@@ -48,6 +48,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
+import com.mochyy.mochymusic.link.isLowRamDevice
 import com.mochyy.mochymusic.link.isTelevision
 
 // one character from each system fallback font titles commonly reach for: japanese, chinese, korean, emoji
@@ -342,7 +343,10 @@ class App : Application(), SingletonImageLoader.Factory {
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         // read from the already-warmed preferences cache so the first image never blocks the main thread
-        val cacheSize = com.mochyy.mochymusic.utils.PreferencesCache.current(dataStore)[MaxImageCacheSizeKey] ?: 512
+        val tv = isTelevision()
+        val lowRam = tv || isLowRamDevice()
+        val defaultDiskCacheMb = if (tv) 128 else 512
+        val cacheSize = com.mochyy.mochymusic.utils.PreferencesCache.current(dataStore)[MaxImageCacheSizeKey] ?: defaultDiskCacheMb
         return ImageLoader.Builder(this).apply {
             components {
                 add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = { AppProxy.sharedClient }))
@@ -355,7 +359,8 @@ class App : Application(), SingletonImageLoader.Factory {
 
             memoryCache {
                 MemoryCache.Builder()
-                    .maxSizePercent(context, 0.15)
+                    // tv boxes and low-ram devices have tighter heaps and smaller storage than phones
+                    .maxSizePercent(context, if (lowRam) 0.08 else 0.15)
                     .build()
             }
             if (cacheSize == 0) {
