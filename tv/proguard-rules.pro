@@ -1,0 +1,5 @@
+-keepattributes Signature,InnerClasses,EnclosingMethod
+-keepattributes *Annotation*
+-keepclassmembers class com.mochyy.mochymusic.tv.data.** { *; }
+-dontwarn io.ktor.**
+-dontwarn org.slf4j.**

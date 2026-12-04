@@ -1,0 +1,154 @@
+package com.mochyy.mochymusic.tv.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.mochyy.mochymusic.tv.BuildConfig
+import com.mochyy.mochymusic.tv.R
+import com.mochyy.mochymusic.tv.data.TvAudioQuality
+import com.mochyy.mochymusic.tv.data.TvSettings
+
+@Composable
+fun TvSettingsScreen(
+    settings: TvSettings,
+    sleepRemainingMinutes: Int?,
+    onToggleLowPower: () -> Unit,
+    onCycleAudioQuality: () -> Unit,
+    onCycleDiskCache: () -> Unit,
+    onToggleKeepScreenOn: () -> Unit,
+    onToggleOledShift: () -> Unit,
+    onCycleSleepTimer: () -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = TvSpace.OverscanX,
+            end = TvSpace.OverscanX,
+            top = 16.dp,
+            bottom = 48.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "header") {
+            Text(stringResource(R.string.settings_title), style = TvText.Title)
+        }
+
+        item(key = "low_power") {
+            SettingRow(
+                title = stringResource(R.string.setting_low_power),
+                subtitle = stringResource(R.string.setting_low_power_desc),
+                value = if (settings.lowPowerMode) "ON" else "OFF",
+                onClick = onToggleLowPower,
+            )
+        }
+
+        item(key = "quality") {
+            SettingRow(
+                title = stringResource(R.string.setting_audio_quality),
+                subtitle = "Lower bitrate saves bandwidth & buffers faster on older TV boxes.",
+                value = settings.audioQuality.label,
+                onClick = onCycleAudioQuality,
+            )
+        }
+
+        item(key = "disk_cache") {
+            SettingRow(
+                title = stringResource(R.string.setting_disk_cache),
+                subtitle = "Applies on next app restart (64 / 128 / 256 MB).",
+                value = "${settings.diskCacheMb} MB",
+                onClick = onCycleDiskCache,
+            )
+        }
+
+        item(key = "sleep_timer") {
+            SettingRow(
+                title = stringResource(R.string.sleep_timer),
+                subtitle = "Automatically pauses playback after the selected time.",
+                value = sleepRemainingMinutes?.let { "$it min" } ?: stringResource(R.string.sleep_off),
+                onClick = onCycleSleepTimer,
+            )
+        }
+
+        item(key = "keep_screen_on") {
+            SettingRow(
+                title = stringResource(R.string.setting_keep_screen_on),
+                subtitle = "Prevents TV screensaver while music is playing.",
+                value = if (settings.keepScreenOn) "ON" else "OFF",
+                onClick = onToggleKeepScreenOn,
+            )
+        }
+
+        item(key = "oled_shift") {
+            SettingRow(
+                title = stringResource(R.string.setting_oled_shift),
+                subtitle = stringResource(R.string.setting_oled_shift_desc),
+                value = if (settings.oledBurnInShift) "ON" else "OFF",
+                onClick = onToggleOledShift,
+            )
+        }
+
+        item(key = "about") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(TvColors.Surface)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("${stringResource(R.string.about_title)} · v${BuildConfig.VERSION_NAME}", style = TvText.Section)
+                Text(stringResource(R.string.about_credits), style = TvText.Sub)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingRow(
+    title: String,
+    subtitle: String,
+    value: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .tvFocusable(shape = RoundedCornerShape(14.dp), scaleOnFocus = 1.02f, onClick = onClick)
+            .background(TvColors.Surface)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, style = TvText.Item)
+            Text(subtitle, style = TvText.Sub)
+        }
+        Text(value, style = TvText.Section.copy(color = TvColors.AccentMuted))
+    }
+}
+
+fun nextAudioQuality(current: TvAudioQuality): TvAudioQuality = when (current) {
+    TvAudioQuality.LOW -> TvAudioQuality.MEDIUM
+    TvAudioQuality.MEDIUM -> TvAudioQuality.HIGH
+    TvAudioQuality.HIGH -> TvAudioQuality.LOW
+}
+
+fun nextDiskCacheMb(current: Int): Int = when (current) {
+    64 -> 128
+    128 -> 256
+    else -> 64
+}
