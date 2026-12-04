@@ -255,7 +255,7 @@ internal fun DiscordActivityPreview(
                 stringResource(R.string.discord_playing_prefix)
             }
         Text(
-            text = prefix + activity.name,
+            text = "${prefix.trimEnd()} ${activity.name}",
             color = DiscordColors.Primary,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
