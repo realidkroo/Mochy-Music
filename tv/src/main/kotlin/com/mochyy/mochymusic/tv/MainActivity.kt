@@ -22,8 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -34,13 +34,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -55,6 +55,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.tv.data.TvSettings
 import com.mochyy.mochymusic.tv.ui.LocalLowPowerMode
+import com.mochyy.mochymusic.tv.ui.MochyBrandMark
+import com.mochyy.mochymusic.tv.ui.TvArtistScreen
 import com.mochyy.mochymusic.tv.ui.TvArtwork
 import com.mochyy.mochymusic.tv.ui.TvColors
 import com.mochyy.mochymusic.tv.ui.TvDetailScreen
@@ -68,6 +70,7 @@ import com.mochyy.mochymusic.tv.ui.TvSpace
 import com.mochyy.mochymusic.tv.ui.TvText
 import com.mochyy.mochymusic.tv.ui.nextAudioQuality
 import com.mochyy.mochymusic.tv.ui.nextDiskCacheMb
+import com.mochyy.mochymusic.tv.ui.nextEqPreset
 import com.mochyy.mochymusic.tv.ui.tvFocusable
 import kotlinx.coroutines.launch
 
@@ -115,12 +118,22 @@ private fun MochyTvRoot(
     val likedTracks by app.store.likedTracks.collectAsState(initial = emptyList())
     val recentTracks by app.store.recentTracks.collectAsState(initial = emptyList())
     val recentSearches by app.store.recentSearches.collectAsState(initial = emptyList())
+    val followedArtists by app.store.followedArtists.collectAsState(initial = emptyList())
+    val savedCollections by app.store.savedCollections.collectAsState(initial = emptyList())
     val playback by app.playback.state.collectAsState()
 
     var activeTab by remember { mutableStateOf(TvTab.HOME) }
-    var detailTarget by remember { mutableStateOf<TvDetailTarget?>(null) }
+    val detailStack = remember { mutableStateListOf<TvDetailTarget>() }
     var railHasFocus by remember { mutableStateOf(false) }
     val railFocus = remember { FocusRequester() }
+
+    val currentDetail = detailStack.lastOrNull()
+
+    fun openDetail(target: TvDetailTarget) {
+        if (detailStack.lastOrNull() != target) {
+            detailStack.add(target)
+        }
+    }
 
     LaunchedEffect(playback.isPlaying, settings.keepScreenOn) {
         onKeepScreenOn(playback.isPlaying && settings.keepScreenOn)
@@ -136,10 +149,14 @@ private fun MochyTvRoot(
         app.playback.setSleepTimer(next)
     }
 
-    // Back from detail -> close detail; Back from tab content -> focus navigation rail first
-    BackHandler(enabled = detailTarget != null || !railHasFocus) {
-        if (detailTarget != null) {
-            detailTarget = null
+    fun cycleEqPreset() {
+        scope.launch { app.store.setEqPreset(nextEqPreset(settings.eqPreset)) }
+    }
+
+    // Back pops detail stack; when at root tab content, focuses navigation rail first
+    BackHandler(enabled = detailStack.isNotEmpty() || !railHasFocus) {
+        if (detailStack.isNotEmpty()) {
+            detailStack.removeAt(detailStack.lastIndex)
         } else {
             runCatching { railFocus.requestFocus() }
         }
@@ -177,7 +194,7 @@ private fun MochyTvRoot(
                     }
                 },
         ) {
-            // Left Navigation Rail (10-foot safe)
+            // Left Navigation Rail (10-foot safe + official Mochy mark)
             Column(
                 modifier = Modifier
                     .width(TvSpace.RailWidth)
@@ -187,16 +204,20 @@ private fun MochyTvRoot(
                     .focusGroup()
                     .onFocusChanged { railHasFocus = it.hasFocus },
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
             ) {
+                MochyBrandMark(size = 28.dp, tint = TvColors.Accent)
+                Spacer(Modifier.height(4.dp))
+                Text("TV", style = TvText.Badge.copy(color = TvColors.TextMuted))
+                Spacer(Modifier.weight(1f))
+
                 TvTab.entries.forEachIndexed { idx, tab ->
-                    val selected = detailTarget == null && activeTab == tab
+                    val selected = currentDetail == null && activeTab == tab
                     Column(
                         modifier = Modifier
                             .then(if (idx == 0) Modifier.focusRequester(railFocus) else Modifier)
                             .fillMaxWidth()
                             .tvFocusable(shape = RoundedCornerShape(14.dp), scaleOnFocus = 1.06f) {
-                                detailTarget = null
+                                detailStack.clear()
                                 activeTab = tab
                             }
                             .background(if (selected) TvColors.CardFocused else TvColors.Surface)
@@ -221,13 +242,14 @@ private fun MochyTvRoot(
                     }
                     Spacer(Modifier.height(8.dp))
                 }
+                Spacer(Modifier.weight(1f))
             }
 
             // Main content area
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 // Compact Now Playing mini pill at top when browsing outside Now Playing
                 val playingTrack = playback.currentTrack
-                if (playingTrack != null && (activeTab != TvTab.NOW_PLAYING || detailTarget != null)) {
+                if (playingTrack != null && (activeTab != TvTab.NOW_PLAYING || currentDetail != null)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -235,11 +257,14 @@ private fun MochyTvRoot(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(stringResource(R.string.app_name), style = TvText.Section)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MochyBrandMark(size = 20.dp)
+                            Text(stringResource(R.string.app_name), style = TvText.Section)
+                        }
                         Row(
                             modifier = Modifier
                                 .tvFocusable(shape = CircleShape, scaleOnFocus = 1.04f) {
-                                    detailTarget = null
+                                    detailStack.clear()
                                     activeTab = TvTab.NOW_PLAYING
                                 }
                                 .background(TvColors.Card)
@@ -259,26 +284,53 @@ private fun MochyTvRoot(
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    val currentDetail = detailTarget
-                    if (currentDetail != null) {
-                        TvDetailScreen(
-                            target = currentDetail,
+                    when (currentDetail) {
+                        is TvDetailTarget.Artist -> TvArtistScreen(
+                            artistId = currentDetail.artistId,
+                            followedArtists = followedArtists,
+                            onToggleFollow = { a -> scope.launch { app.store.toggleFollowArtist(a) } },
                             onPlayTracks = { tracks, idx ->
                                 app.playback.playTracks(tracks, idx, fetchRadioIfSingle = false)
-                                detailTarget = null
+                                detailStack.clear()
                                 activeTab = TvTab.NOW_PLAYING
                             },
+                            onPlayTrack = { track ->
+                                app.playback.playTracks(listOf(track))
+                                detailStack.clear()
+                                activeTab = TvTab.NOW_PLAYING
+                            },
+                            onOpenAlbum = { openDetail(TvDetailTarget.Album(it)) },
+                            onOpenPlaylist = { openDetail(TvDetailTarget.Playlist(it)) },
+                            onOpenArtist = { openDetail(TvDetailTarget.Artist(it)) },
                         )
-                    } else {
-                        when (activeTab) {
+
+                        is TvDetailTarget.Album, is TvDetailTarget.Playlist -> TvDetailScreen(
+                            target = currentDetail,
+                            savedCollections = savedCollections,
+                            onToggleSaveCollection = { c -> scope.launch { app.store.toggleSaveCollection(c) } },
+                            onPlayTracks = { tracks, idx ->
+                                app.playback.playTracks(tracks, idx, fetchRadioIfSingle = false)
+                                detailStack.clear()
+                                activeTab = TvTab.NOW_PLAYING
+                            },
+                            onOpenArtist = { openDetail(TvDetailTarget.Artist(it)) },
+                        )
+
+                        null -> when (activeTab) {
                             TvTab.HOME -> TvHomeScreen(
                                 recentTracks = recentTracks,
+                                likedTracks = likedTracks,
                                 onPlayTrack = { track ->
                                     app.playback.playTracks(listOf(track))
                                     activeTab = TvTab.NOW_PLAYING
                                 },
-                                onOpenAlbum = { detailTarget = TvDetailTarget.Album(it) },
-                                onOpenPlaylist = { detailTarget = TvDetailTarget.Playlist(it) },
+                                onPlayTracks = { tracks, idx ->
+                                    app.playback.playTracks(tracks, idx, fetchRadioIfSingle = false)
+                                    activeTab = TvTab.NOW_PLAYING
+                                },
+                                onOpenAlbum = { openDetail(TvDetailTarget.Album(it)) },
+                                onOpenPlaylist = { openDetail(TvDetailTarget.Playlist(it)) },
+                                onOpenArtist = { openDetail(TvDetailTarget.Artist(it)) },
                             )
                             TvTab.SEARCH -> TvSearchScreen(
                                 recentSearches = recentSearches,
@@ -287,16 +339,22 @@ private fun MochyTvRoot(
                                     app.playback.playTracks(listOf(track))
                                     activeTab = TvTab.NOW_PLAYING
                                 },
-                                onOpenAlbum = { detailTarget = TvDetailTarget.Album(it) },
-                                onOpenPlaylist = { detailTarget = TvDetailTarget.Playlist(it) },
+                                onOpenAlbum = { openDetail(TvDetailTarget.Album(it)) },
+                                onOpenPlaylist = { openDetail(TvDetailTarget.Playlist(it)) },
+                                onOpenArtist = { openDetail(TvDetailTarget.Artist(it)) },
                             )
                             TvTab.LIBRARY -> TvLibraryScreen(
                                 likedTracks = likedTracks,
                                 recentTracks = recentTracks,
+                                followedArtists = followedArtists,
+                                savedCollections = savedCollections,
                                 onPlayTracks = { tracks, idx ->
                                     app.playback.playTracks(tracks, idx, fetchRadioIfSingle = false)
                                     activeTab = TvTab.NOW_PLAYING
                                 },
+                                onOpenArtist = { openDetail(TvDetailTarget.Artist(it)) },
+                                onOpenAlbum = { openDetail(TvDetailTarget.Album(it)) },
+                                onOpenPlaylist = { openDetail(TvDetailTarget.Playlist(it)) },
                             )
                             TvTab.NOW_PLAYING -> TvNowPlayingScreen(
                                 playback = playback,
@@ -306,17 +364,26 @@ private fun MochyTvRoot(
                                 onNext = app.playback::skipNext,
                                 onPrevious = app.playback::skipPrevious,
                                 onSeekBy = app.playback::seekBy,
+                                onSeekTo = app.playback::seekTo,
                                 onToggleLike = { t -> scope.launch { app.store.toggleLike(t) } },
                                 onToggleShuffle = app.playback::toggleShuffle,
                                 onToggleRepeat = app.playback::toggleRepeatOne,
                                 onCycleSleepTimer = ::cycleSleepTimer,
+                                onCycleEqPreset = ::cycleEqPreset,
+                                onSelectLyricsSource = app.playback::selectLyricsSource,
+                                onAdjustLyricsOffset = app.playback::adjustLyricsOffset,
+                                onOpenArtist = { openDetail(TvDetailTarget.Artist(it)) },
                                 onPlayQueueIndex = app.playback::playQueueIndex,
                             )
                             TvTab.SETTINGS -> TvSettingsScreen(
                                 settings = settings,
                                 sleepRemainingMinutes = playback.sleepRemainingMinutes,
+                                audioSessionId = playback.audioSessionId,
                                 onToggleLowPower = { scope.launch { app.store.setLowPowerMode(!settings.lowPowerMode) } },
                                 onCycleAudioQuality = { scope.launch { app.store.setAudioQuality(nextAudioQuality(settings.audioQuality)) } },
+                                onCycleEqPreset = ::cycleEqPreset,
+                                onToggleSpatialAudio = { scope.launch { app.store.setSpatialAudio(!settings.spatialAudio) } },
+                                onToggleLoudnessBoost = { scope.launch { app.store.setLoudnessBoost(!settings.loudnessBoost) } },
                                 onCycleDiskCache = { scope.launch { app.store.setDiskCacheMb(nextDiskCacheMb(settings.diskCacheMb)) } },
                                 onToggleKeepScreenOn = { scope.launch { app.store.setKeepScreenOn(!settings.keepScreenOn) } },
                                 onToggleOledShift = { scope.launch { app.store.setOledShift(!settings.oledBurnInShift) } },

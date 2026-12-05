@@ -21,12 +21,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,12 +48,14 @@ import com.mochyy.mochymusic.tv.data.TvTrack
 import com.mochyy.mochymusic.tv.data.toTvTrack
 import com.music.innertube.YouTube
 import com.music.innertube.models.AlbumItem
+import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.YTItem
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 fun TvSearchScreen(
@@ -62,6 +64,7 @@ fun TvSearchScreen(
     onPlayTrack: (TvTrack) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    onOpenArtist: (String) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<YTItem>>(emptyList()) }
@@ -77,13 +80,19 @@ fun TvSearchScreen(
         scope.launch {
             searching = true
             searchedOnce = true
-            val songs = withContext(Dispatchers.IO) {
-                YouTube.search(clean, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty()
+            val combined = coroutineScope {
+                val artistsDef = async(Dispatchers.IO) {
+                    YouTube.search(clean, YouTube.SearchFilter.FILTER_ARTIST).getOrNull()?.items.orEmpty().take(4)
+                }
+                val songsDef = async(Dispatchers.IO) {
+                    YouTube.search(clean, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty().take(16)
+                }
+                val albumsDef = async(Dispatchers.IO) {
+                    YouTube.search(clean, YouTube.SearchFilter.FILTER_ALBUM).getOrNull()?.items.orEmpty().take(6)
+                }
+                artistsDef.await() + songsDef.await() + albumsDef.await()
             }
-            val albums = withContext(Dispatchers.IO) {
-                YouTube.search(clean, YouTube.SearchFilter.FILTER_ALBUM).getOrNull()?.items.orEmpty().take(6)
-            }
-            results = songs + albums
+            results = combined
             searching = false
         }
     }
@@ -170,14 +179,18 @@ fun TvSearchScreen(
                                         is SongItem -> onPlayTrack(item.toTvTrack())
                                         is AlbumItem -> onOpenAlbum(item.browseId)
                                         is PlaylistItem -> onOpenPlaylist(item.id)
-                                        else -> Unit
+                                        is ArtistItem -> onOpenArtist(item.id)
                                     }
                                 }
                                 .background(TvColors.Surface)
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            TvArtwork(url = item.thumbnail, size = 54.dp, shape = RoundedCornerShape(10.dp))
+                            TvArtwork(
+                                url = item.thumbnail,
+                                size = 54.dp,
+                                shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(10.dp),
+                            )
                             Spacer(Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(item.title, style = TvText.Item, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -185,14 +198,16 @@ fun TvSearchScreen(
                                     is SongItem -> item.artists.joinToString(", ") { it.name }
                                     is AlbumItem -> "Album · ${item.artists?.joinToString(", ") { it.name }.orEmpty()}"
                                     is PlaylistItem -> "Playlist · ${item.author?.name.orEmpty()}"
-                                    else -> ""
+                                    is ArtistItem -> "Artist"
                                 }
                                 if (sub.isNotBlank()) {
                                     Spacer(Modifier.height(2.dp))
                                     Text(sub, style = TvText.Sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
-                            if (item is SongItem && (item.duration ?: 0) > 0) {
+                            if (item is ArtistItem) {
+                                TvBadge(text = "ARTIST", accent = true)
+                            } else if (item is SongItem && (item.duration ?: 0) > 0) {
                                 Text(formatDuration((item.duration ?: 0) * 1000L), style = TvText.Sub)
                             }
                         }

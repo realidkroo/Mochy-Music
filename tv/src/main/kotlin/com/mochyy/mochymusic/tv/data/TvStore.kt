@@ -22,25 +22,35 @@ class TvStore(private val context: Context) {
         TvSettings(
             lowPowerMode = prefs[KEY_LOW_POWER] ?: defaultLowPower,
             audioQuality = prefs[KEY_AUDIO_QUALITY]?.let { runCatching { TvAudioQuality.valueOf(it) }.getOrNull() }
-                ?: TvAudioQuality.MEDIUM,
+                ?: if (defaultLowPower) TvAudioQuality.MEDIUM else TvAudioQuality.HIGH,
             diskCacheMb = prefs[KEY_DISK_CACHE_MB] ?: if (defaultLowPower) 64 else 128,
             keepScreenOn = prefs[KEY_KEEP_SCREEN_ON] ?: true,
             oledBurnInShift = prefs[KEY_OLED_SHIFT] ?: true,
+            eqPreset = prefs[KEY_EQ_PRESET]?.let { runCatching { TvEqPreset.valueOf(it) }.getOrNull() }
+                ?: TvEqPreset.FLAT,
+            spatialAudio = prefs[KEY_SPATIAL_AUDIO] ?: false,
+            loudnessBoost = prefs[KEY_LOUDNESS_BOOST] ?: false,
         )
     }
 
     val likedTracks: Flow<List<TvTrack>> = context.tvDataStore.data.map { prefs ->
-        decodeTrackList(prefs[KEY_LIKED_TRACKS])
+        decodeList<TvTrack>(prefs[KEY_LIKED_TRACKS])
     }
 
     val recentTracks: Flow<List<TvTrack>> = context.tvDataStore.data.map { prefs ->
-        decodeTrackList(prefs[KEY_RECENT_TRACKS])
+        decodeList<TvTrack>(prefs[KEY_RECENT_TRACKS])
     }
 
     val recentSearches: Flow<List<String>> = context.tvDataStore.data.map { prefs ->
-        prefs[KEY_RECENT_SEARCHES]?.let {
-            runCatching { json.decodeFromString<List<String>>(it) }.getOrDefault(emptyList())
-        }.orEmpty()
+        decodeList<String>(prefs[KEY_RECENT_SEARCHES])
+    }
+
+    val followedArtists: Flow<List<TvSavedArtist>> = context.tvDataStore.data.map { prefs ->
+        decodeList<TvSavedArtist>(prefs[KEY_FOLLOWED_ARTISTS])
+    }
+
+    val savedCollections: Flow<List<TvSavedCollection>> = context.tvDataStore.data.map { prefs ->
+        decodeList<TvSavedCollection>(prefs[KEY_SAVED_COLLECTIONS])
     }
 
     suspend fun setLowPowerMode(enabled: Boolean) {
@@ -63,18 +73,48 @@ class TvStore(private val context: Context) {
         context.tvDataStore.edit { it[KEY_OLED_SHIFT] = enabled }
     }
 
+    suspend fun setEqPreset(preset: TvEqPreset) {
+        context.tvDataStore.edit { it[KEY_EQ_PRESET] = preset.name }
+    }
+
+    suspend fun setSpatialAudio(enabled: Boolean) {
+        context.tvDataStore.edit { it[KEY_SPATIAL_AUDIO] = enabled }
+    }
+
+    suspend fun setLoudnessBoost(enabled: Boolean) {
+        context.tvDataStore.edit { it[KEY_LOUDNESS_BOOST] = enabled }
+    }
+
     suspend fun toggleLike(track: TvTrack) {
         context.tvDataStore.edit { prefs ->
-            val list = decodeTrackList(prefs[KEY_LIKED_TRACKS]).toMutableList()
+            val list = decodeList<TvTrack>(prefs[KEY_LIKED_TRACKS]).toMutableList()
             val existing = list.indexOfFirst { it.id == track.id }
             if (existing >= 0) list.removeAt(existing) else list.add(0, track)
             prefs[KEY_LIKED_TRACKS] = json.encodeToString(list.take(MAX_SAVED_TRACKS))
         }
     }
 
+    suspend fun toggleFollowArtist(artist: TvSavedArtist) {
+        context.tvDataStore.edit { prefs ->
+            val list = decodeList<TvSavedArtist>(prefs[KEY_FOLLOWED_ARTISTS]).toMutableList()
+            val existing = list.indexOfFirst { it.id == artist.id }
+            if (existing >= 0) list.removeAt(existing) else list.add(0, artist)
+            prefs[KEY_FOLLOWED_ARTISTS] = json.encodeToString(list.take(MAX_SAVED_ITEMS))
+        }
+    }
+
+    suspend fun toggleSaveCollection(collection: TvSavedCollection) {
+        context.tvDataStore.edit { prefs ->
+            val list = decodeList<TvSavedCollection>(prefs[KEY_SAVED_COLLECTIONS]).toMutableList()
+            val existing = list.indexOfFirst { it.id == collection.id && it.isAlbum == collection.isAlbum }
+            if (existing >= 0) list.removeAt(existing) else list.add(0, collection)
+            prefs[KEY_SAVED_COLLECTIONS] = json.encodeToString(list.take(MAX_SAVED_ITEMS))
+        }
+    }
+
     suspend fun recordPlayed(track: TvTrack) {
         context.tvDataStore.edit { prefs ->
-            val list = decodeTrackList(prefs[KEY_RECENT_TRACKS]).filterNot { it.id == track.id }.toMutableList()
+            val list = decodeList<TvTrack>(prefs[KEY_RECENT_TRACKS]).filterNot { it.id == track.id }.toMutableList()
             list.add(0, track)
             prefs[KEY_RECENT_TRACKS] = json.encodeToString(list.take(MAX_RECENT_TRACKS))
         }
@@ -84,17 +124,15 @@ class TvStore(private val context: Context) {
         val clean = query.trim()
         if (clean.isEmpty()) return
         context.tvDataStore.edit { prefs ->
-            val current = prefs[KEY_RECENT_SEARCHES]?.let {
-                runCatching { json.decodeFromString<List<String>>(it) }.getOrDefault(emptyList())
-            }.orEmpty()
+            val current = decodeList<String>(prefs[KEY_RECENT_SEARCHES])
             val updated = (listOf(clean) + current.filterNot { it.equals(clean, ignoreCase = true) }).take(MAX_SEARCHES)
             prefs[KEY_RECENT_SEARCHES] = json.encodeToString(updated)
         }
     }
 
-    private fun decodeTrackList(raw: String?): List<TvTrack> {
+    private inline fun <reified T> decodeList(raw: String?): List<T> {
         if (raw.isNullOrBlank()) return emptyList()
-        return runCatching { json.decodeFromString<List<TvTrack>>(raw) }.getOrDefault(emptyList())
+        return runCatching { json.decodeFromString<List<T>>(raw) }.getOrDefault(emptyList())
     }
 
     private companion object {
@@ -103,12 +141,18 @@ class TvStore(private val context: Context) {
         val KEY_DISK_CACHE_MB = intPreferencesKey("disk_cache_mb")
         val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val KEY_OLED_SHIFT = booleanPreferencesKey("oled_shift")
+        val KEY_EQ_PRESET = stringPreferencesKey("eq_preset")
+        val KEY_SPATIAL_AUDIO = booleanPreferencesKey("spatial_audio")
+        val KEY_LOUDNESS_BOOST = booleanPreferencesKey("loudness_boost")
         val KEY_LIKED_TRACKS = stringPreferencesKey("liked_tracks_json")
         val KEY_RECENT_TRACKS = stringPreferencesKey("recent_tracks_json")
         val KEY_RECENT_SEARCHES = stringPreferencesKey("recent_searches_json")
+        val KEY_FOLLOWED_ARTISTS = stringPreferencesKey("followed_artists_json")
+        val KEY_SAVED_COLLECTIONS = stringPreferencesKey("saved_collections_json")
 
         const val MAX_SAVED_TRACKS = 200
         const val MAX_RECENT_TRACKS = 40
+        const val MAX_SAVED_ITEMS = 80
         const val MAX_SEARCHES = 12
     }
 }

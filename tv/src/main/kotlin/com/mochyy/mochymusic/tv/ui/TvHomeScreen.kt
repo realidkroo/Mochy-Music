@@ -50,12 +50,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private data class TvPersonalizedMix(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val badge: String,
+    val tracks: List<TvTrack>,
+)
+
 @Composable
 fun TvHomeScreen(
     recentTracks: List<TvTrack>,
+    likedTracks: List<TvTrack>,
     onPlayTrack: (TvTrack) -> Unit,
+    onPlayTracks: (List<TvTrack>, Int) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    onOpenArtist: (String) -> Unit,
 ) {
     var homePage by remember { mutableStateOf<HomePage?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -75,14 +86,24 @@ fun TvHomeScreen(
 
     LaunchedEffect(Unit) { load() }
 
-    val heroTrack: TvTrack? = remember(recentTracks, homePage) {
-        recentTracks.firstOrNull()
-            ?: homePage?.sections
-                ?.asSequence()
-                ?.flatMap { it.items.asSequence() }
-                ?.filterIsInstance<SongItem>()
-                ?.firstOrNull()
-                ?.toTvTrack()
+    val homeSongs = remember(homePage) {
+        homePage?.sections
+            ?.asSequence()
+            ?.flatMap { it.items.asSequence() }
+            ?.filterIsInstance<SongItem>()
+            ?.map { it.toTvTrack() }
+            ?.distinctBy { it.id }
+            ?.toList()
+            .orEmpty()
+    }
+
+    val heroTrack: TvTrack? = remember(recentTracks, likedTracks, homeSongs) {
+        recentTracks.firstOrNull() ?: likedTracks.firstOrNull() ?: homeSongs.firstOrNull()
+    }
+
+    // Lightweight on-device personalized mixes with MMR artist diversity (max 2 per artist)
+    val personalizedMixes = remember(recentTracks, likedTracks, homeSongs) {
+        buildPersonalizedMixes(recentTracks, likedTracks, homeSongs)
     }
 
     LazyColumn(
@@ -97,7 +118,31 @@ fun TvHomeScreen(
     ) {
         if (heroTrack != null) {
             item(key = "hero") {
-                TvCompactHero(track = heroTrack, onPlay = { onPlayTrack(heroTrack) })
+                TvCompactHero(
+                    track = heroTrack,
+                    onPlay = { onPlayTrack(heroTrack) },
+                    onOpenArtist = heroTrack.artistId?.let { id -> { onOpenArtist(id) } },
+                )
+            }
+        }
+
+        if (personalizedMixes.isNotEmpty()) {
+            item(key = "personalized_mixes") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.for_you_mixes), style = TvText.Section)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        items(personalizedMixes, key = { it.id }) { mix ->
+                            TvMediaCard(
+                                title = mix.title,
+                                subtitle = mix.subtitle,
+                                thumbnailUrl = mix.tracks.firstOrNull()?.thumbnailUrl,
+                                badge = mix.badge,
+                                size = 152.dp,
+                                onClick = { onPlayTracks(mix.tracks, 0) },
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -142,14 +187,17 @@ fun TvHomeScreen(
                                 subtitle = item.subtitleText(),
                                 thumbnailUrl = item.thumbnail,
                                 round = item is ArtistItem,
+                                badge = when (item) {
+                                    is AlbumItem -> "ALBUM"
+                                    is PlaylistItem -> "PLAYLIST"
+                                    else -> null
+                                },
                                 onClick = {
                                     when (item) {
                                         is SongItem -> onPlayTrack(item.toTvTrack())
                                         is AlbumItem -> onOpenAlbum(item.browseId)
                                         is PlaylistItem -> onOpenPlaylist(item.id)
-                                        is ArtistItem -> item.radioEndpoint?.videoId?.let { vid ->
-                                            onPlayTrack(TvTrack(vid, item.title, item.title, item.thumbnail))
-                                        }
+                                        is ArtistItem -> onOpenArtist(item.id)
                                     }
                                 },
                             )
@@ -161,15 +209,98 @@ fun TvHomeScreen(
     }
 }
 
+private fun buildPersonalizedMixes(
+    recent: List<TvTrack>,
+    liked: List<TvTrack>,
+    homeSongs: List<TvTrack>,
+): List<TvPersonalizedMix> {
+    val mixes = mutableListOf<TvPersonalizedMix>()
+
+    fun diversify(pool: List<TvTrack>, maxPerArtist: Int = 2, limit: Int = 20): List<TvTrack> {
+        val seenIds = HashSet<String>()
+        val artistCounts = HashMap<String, Int>()
+        val result = ArrayList<TvTrack>(limit)
+        for (t in pool) {
+            if (!seenIds.add(t.id)) continue
+            val key = t.artist.lowercase()
+            val cnt = artistCounts[key] ?: 0
+            if (cnt >= maxPerArtist) continue
+            artistCounts[key] = cnt + 1
+            result.add(t)
+            if (result.size >= limit) break
+        }
+        return result
+    }
+
+    val dailyPool = diversify(liked.take(8) + recent.take(8) + homeSongs.take(12))
+    if (dailyPool.size >= 3) {
+        val artists = dailyPool.map { it.artist.substringBefore(",") }.distinct().take(3).joinToString(", ")
+        mixes.add(
+            TvPersonalizedMix(
+                id = "mix_daily",
+                title = "Daily Mix",
+                subtitle = artists,
+                badge = "FOR YOU",
+                tracks = dailyPool,
+            ),
+        )
+    }
+
+    val heardIds = (recent + liked).mapTo(HashSet()) { it.id }
+    val discoverPool = diversify(homeSongs.filterNot { it.id in heardIds } + homeSongs, maxPerArtist = 1)
+    if (discoverPool.size >= 3) {
+        mixes.add(
+            TvPersonalizedMix(
+                id = "mix_discover",
+                title = "Discover Mix",
+                subtitle = "Fresh picks · ${discoverPool.size} tracks",
+                badge = "EXPLORE",
+                tracks = discoverPool,
+            ),
+        )
+    }
+
+    val repeatPool = diversify(recent + liked, maxPerArtist = 3)
+    if (repeatPool.size >= 3) {
+        mixes.add(
+            TvPersonalizedMix(
+                id = "mix_repeat",
+                title = "On Repeat",
+                subtitle = "Your recent favorites",
+                badge = "REPLAY",
+                tracks = repeatPool,
+            ),
+        )
+    }
+
+    if (liked.size >= 3) {
+        mixes.add(
+            TvPersonalizedMix(
+                id = "mix_liked",
+                title = "Favorites Shuffle",
+                subtitle = "${liked.size} liked songs",
+                badge = "LIKED",
+                tracks = liked.shuffled().take(25),
+            ),
+        )
+    }
+
+    return mixes
+}
+
 @Composable
-private fun TvCompactHero(track: TvTrack, onPlay: () -> Unit) {
+private fun TvCompactHero(
+    track: TvTrack,
+    onPlay: () -> Unit,
+    onOpenArtist: (() -> Unit)?,
+) {
     val lowPower = LocalLowPowerMode.current
     val bgModifier = if (lowPower) {
         Modifier.background(TvColors.Surface)
     } else {
         Modifier.background(
             Brush.horizontalGradient(
-                listOf(Color(0xFF1F1F24), Color(0xFF101012)),
+                listOf(Color(0xFF232026), Color(0xFF141418), Color(0xFF0E0E10)),
             ),
         )
     }
@@ -181,19 +312,26 @@ private fun TvCompactHero(track: TvTrack, onPlay: () -> Unit) {
             .padding(24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TvArtwork(url = track.thumbnailUrl, size = 132.dp, shape = RoundedCornerShape(16.dp))
+        TvArtwork(url = track.thumbnailUrl, size = 136.dp, shape = RoundedCornerShape(16.dp))
         Spacer(Modifier.width(24.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            TvBadge(text = "LISTEN NOW", accent = true)
             Text(track.title, style = TvText.Hero, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist, style = TvText.Section, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(6.dp))
-            Box {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TvPillButton(
                     text = stringResource(R.string.play),
                     icon = Icons.Default.PlayArrow,
                     selected = true,
                     onClick = onPlay,
                 )
+                if (onOpenArtist != null) {
+                    TvPillButton(
+                        text = "View Artist",
+                        onClick = onOpenArtist,
+                    )
+                }
             }
         }
     }
@@ -203,5 +341,5 @@ private fun YTItem.subtitleText(): String? = when (this) {
     is SongItem -> artists.joinToString(", ") { it.name }
     is AlbumItem -> artists?.joinToString(", ") { it.name } ?: year?.toString()
     is PlaylistItem -> author?.name ?: songCountText
-    is ArtistItem -> null
+    is ArtistItem -> "Artist"
 }

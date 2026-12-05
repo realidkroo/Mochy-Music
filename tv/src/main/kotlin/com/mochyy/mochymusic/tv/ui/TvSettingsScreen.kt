@@ -1,5 +1,6 @@
 package com.mochyy.mochymusic.tv.ui
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,24 +16,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.tv.BuildConfig
 import com.mochyy.mochymusic.tv.R
 import com.mochyy.mochymusic.tv.data.TvAudioQuality
+import com.mochyy.mochymusic.tv.data.TvEqPreset
 import com.mochyy.mochymusic.tv.data.TvSettings
+import com.mochyy.mochymusic.tv.isLowRamDevice
 
 @Composable
 fun TvSettingsScreen(
     settings: TvSettings,
     sleepRemainingMinutes: Int?,
+    audioSessionId: Int,
     onToggleLowPower: () -> Unit,
     onCycleAudioQuality: () -> Unit,
+    onCycleEqPreset: () -> Unit,
+    onToggleSpatialAudio: () -> Unit,
+    onToggleLoudnessBoost: () -> Unit,
     onCycleDiskCache: () -> Unit,
     onToggleKeepScreenOn: () -> Unit,
     onToggleOledShift: () -> Unit,
     onCycleSleepTimer: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val isLowRam = context.isLowRamDevice()
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -45,6 +56,41 @@ fun TvSettingsScreen(
     ) {
         item(key = "header") {
             Text(stringResource(R.string.settings_title), style = TvText.Title)
+        }
+
+        item(key = "fx_section") {
+            Text(stringResource(R.string.audio_fx_title), style = TvText.Section)
+        }
+
+        item(key = "eq_preset") {
+            SettingRow(
+                title = stringResource(R.string.audio_fx_preset),
+                subtitle = settings.eqPreset.description,
+                value = settings.eqPreset.label,
+                onClick = onCycleEqPreset,
+            )
+        }
+
+        item(key = "spatial") {
+            SettingRow(
+                title = stringResource(R.string.audio_fx_spatial),
+                subtitle = "Widens stereo soundstage via Android hardware Virtualizer DSP.",
+                value = if (settings.spatialAudio) "ON" else "OFF",
+                onClick = onToggleSpatialAudio,
+            )
+        }
+
+        item(key = "loudness") {
+            SettingRow(
+                title = stringResource(R.string.audio_fx_loudness),
+                subtitle = "Gentle +4.5 dB loudness boost for quiet tracks on TV speakers.",
+                value = if (settings.loudnessBoost) "ON" else "OFF",
+                onClick = onToggleLoudnessBoost,
+            )
+        }
+
+        item(key = "playback_section") {
+            Text("Playback & Performance", style = TvText.Section)
         }
 
         item(key = "low_power") {
@@ -111,6 +157,10 @@ fun TvSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text("${stringResource(R.string.about_title)} · v${BuildConfig.VERSION_NAME}", style = TvText.Section)
+                Text(
+                    "Device: ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · Low-RAM: ${if (isLowRam) "Yes" else "No"} · DSP Session: ${if (audioSessionId > 0) "#$audioSessionId" else "Idle"}",
+                    style = TvText.Sub,
+                )
                 Text(stringResource(R.string.about_credits), style = TvText.Sub)
             }
         }
@@ -145,6 +195,11 @@ fun nextAudioQuality(current: TvAudioQuality): TvAudioQuality = when (current) {
     TvAudioQuality.LOW -> TvAudioQuality.MEDIUM
     TvAudioQuality.MEDIUM -> TvAudioQuality.HIGH
     TvAudioQuality.HIGH -> TvAudioQuality.LOW
+}
+
+fun nextEqPreset(current: TvEqPreset): TvEqPreset {
+    val entries = TvEqPreset.entries
+    return entries[(entries.indexOf(current) + 1) % entries.size]
 }
 
 fun nextDiskCacheMb(current: Int): Int = when (current) {

@@ -1,0 +1,42 @@
+name: Android TV Lite Release Build
+
+on:
+  push:
+    branches: [feat/tv-lite-module]
+    paths:
+      - "tv/**"
+      - "providers/innertube/**"
+      - "providers/youlyplus/**"
+      - "providers/lrclib/**"
+      - ".github/workflows/tv-release.yml"
+  workflow_dispatch:
+
+jobs:
+  build-tv-apks:
+    name: Build Mochy TV APKs (armeabi-v7a, arm64-v8a, universal)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build TV Lite release APKs
+        run: ./gradlew :tv:assembleArmeabiRelease :tv:assembleArm64Release :tv:assembleUniversalRelease --no-daemon
+
+      - name: Inspect APK sizes
+        run: ls -lh tv/build/outputs/apk/*/release/*.apk
+
+      - name: Upload Mochy TV Release APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: mochy-tv-lite-apks
+          path: tv/build/outputs/apk/*/release/*.apk
+          retention-days: 14

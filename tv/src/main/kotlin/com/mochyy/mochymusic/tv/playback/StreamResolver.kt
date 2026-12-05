@@ -6,9 +6,15 @@ import com.music.innertube.models.YouTubeClient
 import com.music.innertube.models.response.PlayerResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 object StreamResolver {
     private val clients = listOf(
+        YouTubeClient.VISIONOS,
+        YouTubeClient.IPADOS,
+        YouTubeClient.ANDROID_VR_1_65_10,
         YouTubeClient.ANDROID_VR_1_61_48,
         YouTubeClient.ANDROID_VR_1_43_32,
         YouTubeClient.ANDROID_VR_NO_AUTH,
@@ -16,13 +22,28 @@ object StreamResolver {
         YouTubeClient.ANDROID_NO_SDK,
     )
 
+    private val probeClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(6, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .build()
+    }
+
     data class ResolvedStream(
         val url: String,
         val userAgent: String,
+        val requestHeaders: Map<String, String>,
         val durationMs: Long,
+        val formatBadge: String,
+        val sourceLabel: String,
     )
 
     suspend fun resolve(videoId: String, quality: TvAudioQuality): Result<ResolvedStream> = withContext(Dispatchers.IO) {
+        if (YouTube.visitorData.isNullOrBlank()) {
+            YouTube.visitorData().getOrNull()?.let { YouTube.visitorData = it }
+        }
+
         var lastError: Throwable? = null
         for (client in clients) {
             val response = YouTube.player(videoId = videoId, client = client).getOrElse {
@@ -31,16 +52,58 @@ object StreamResolver {
             }
             if (response.playabilityStatus.status != "OK") {
                 lastError = IllegalStateException(response.playabilityStatus.reason ?: response.playabilityStatus.status)
+                if (client.ownVisitorId) {
+                    YouTube.visitorData().getOrNull()?.let { YouTube.visitorData = it }
+                }
                 continue
             }
             val format = pickAudioFormat(response, quality) ?: continue
             val url = format.url ?: continue
+            val headers = buildStreamHeaders(client)
+
+            if (!validateStreamUrl(url, client.userAgent, headers)) {
+                lastError = IllegalStateException("Stream URL rejected (${client.friendlyName ?: client.clientName})")
+                continue
+            }
+
             val durationMs = format.approxDurationMs?.toLongOrNull()
                 ?: response.videoDetails?.lengthSeconds?.toLongOrNull()?.times(1000L)
                 ?: 0L
-            return@withContext Result.success(ResolvedStream(url = url, userAgent = client.userAgent, durationMs = durationMs))
+
+            return@withContext Result.success(
+                ResolvedStream(
+                    url = url,
+                    userAgent = client.userAgent,
+                    requestHeaders = headers,
+                    durationMs = durationMs,
+                    formatBadge = formatBadgeFor(format),
+                    sourceLabel = "InnerTube/${client.friendlyName ?: client.clientName}",
+                ),
+            )
         }
         Result.failure(lastError ?: IllegalStateException("No playable audio stream found"))
+    }
+
+    private fun buildStreamHeaders(client: YouTubeClient): Map<String, String> {
+        if (client.isNativeApp) return emptyMap()
+        val origin = client.apiOrigin
+        return mapOf(
+            "Origin" to origin,
+            "Referer" to "$origin/",
+        )
+    }
+
+    private fun validateStreamUrl(url: String, userAgent: String, headers: Map<String, String>): Boolean {
+        return runCatching {
+            val reqBuilder = Request.Builder()
+                .url(url)
+                .header("User-Agent", userAgent)
+                .header("Range", "bytes=0-0")
+            headers.forEach { (k, v) -> reqBuilder.header(k, v) }
+            probeClient.newCall(reqBuilder.build()).execute().use { resp ->
+                resp.code in 200..299 || resp.code == 206
+            }
+        }.getOrDefault(false)
     }
 
     private fun pickAudioFormat(response: PlayerResponse, quality: TvAudioQuality): PlayerResponse.StreamingData.Format? {
@@ -53,5 +116,16 @@ object StreamResolver {
         val withinCap = originals.filter { it.bitrate <= quality.maxBitrate }
         val pool = withinCap.ifEmpty { originals }
         return pool.maxByOrNull { it.bitrate }
+    }
+
+    private fun formatBadgeFor(format: PlayerResponse.StreamingData.Format): String {
+        val mime = format.mimeType.lowercase()
+        val codec = when {
+            mime.contains("opus") || mime.contains("webm") -> "OPUS"
+            mime.contains("mp4a") || mime.contains("aac") || mime.contains("mp4") -> "AAC"
+            else -> "AUDIO"
+        }
+        val kbps = (format.bitrate / 1000).coerceAtLeast(32)
+        return "$codec ${kbps}K"
     }
 }

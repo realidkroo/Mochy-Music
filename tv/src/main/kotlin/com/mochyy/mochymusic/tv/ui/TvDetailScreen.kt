@@ -2,6 +2,7 @@ package com.mochyy.mochymusic.tv.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.tv.R
+import com.mochyy.mochymusic.tv.data.TvSavedCollection
 import com.mochyy.mochymusic.tv.data.TvTrack
 import com.mochyy.mochymusic.tv.data.toTvTrack
 import com.music.innertube.YouTube
@@ -39,18 +43,34 @@ import kotlinx.coroutines.withContext
 sealed interface TvDetailTarget {
     data class Album(val browseId: String) : TvDetailTarget
     data class Playlist(val playlistId: String) : TvDetailTarget
+    data class Artist(val artistId: String) : TvDetailTarget
 }
 
 @Composable
 fun TvDetailScreen(
     target: TvDetailTarget,
+    savedCollections: List<TvSavedCollection>,
+    onToggleSaveCollection: (TvSavedCollection) -> Unit,
     onPlayTracks: (List<TvTrack>, Int) -> Unit,
+    onOpenArtist: (String) -> Unit,
 ) {
     var title by remember(target) { mutableStateOf("") }
     var subtitle by remember(target) { mutableStateOf("") }
+    var yearText by remember(target) { mutableStateOf<String?>(null) }
+    var artistId by remember(target) { mutableStateOf<String?>(null) }
     var coverUrl by remember(target) { mutableStateOf<String?>(null) }
     var tracks by remember(target) { mutableStateOf<List<TvTrack>>(emptyList()) }
     var loading by remember(target) { mutableStateOf(true) }
+
+    val collectionId = when (target) {
+        is TvDetailTarget.Album -> target.browseId
+        is TvDetailTarget.Playlist -> target.playlistId
+        is TvDetailTarget.Artist -> target.artistId
+    }
+    val isAlbum = target is TvDetailTarget.Album
+    val isSaved = remember(savedCollections, collectionId, isAlbum) {
+        savedCollections.any { it.id == collectionId && it.isAlbum == isAlbum }
+    }
 
     LaunchedEffect(target) {
         loading = true
@@ -60,6 +80,8 @@ fun TvDetailScreen(
                 if (page != null) {
                     title = page.album.title
                     subtitle = page.album.artists?.joinToString(", ") { it.name }.orEmpty()
+                    yearText = page.album.year?.toString()
+                    artistId = page.album.artists?.firstOrNull { !it.id.isNullOrBlank() }?.id
                     coverUrl = page.album.thumbnail
                     tracks = page.songs.map { it.toTvTrack() }
                 }
@@ -69,74 +91,139 @@ fun TvDetailScreen(
                 if (page != null) {
                     title = page.playlist.title
                     subtitle = page.playlist.author?.name ?: page.playlist.songCountText.orEmpty()
+                    artistId = page.playlist.author?.id
                     coverUrl = page.playlist.thumbnail
                     tracks = page.songs.map { it.toTvTrack() }
                 }
             }
+            is TvDetailTarget.Artist -> Unit
         }
         loading = false
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = TvSpace.OverscanX, vertical = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(32.dp),
-    ) {
-        Column(
+    val typeBadge = remember(isAlbum, tracks.size) {
+        if (!isAlbum) "PLAYLIST"
+        else when {
+            tracks.size <= 2 -> "SINGLE"
+            tracks.size <= 6 -> "EP"
+            else -> "ALBUM"
+        }
+    }
+
+    val totalMin = remember(tracks) {
+        tracks.sumOf { it.durationSec } / 60
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        TvAmbientBackdrop(artworkUrl = coverUrl, scrimAlpha = 0.78f)
+
+        Row(
             modifier = Modifier
-                .width(260.dp)
-                .fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .fillMaxSize()
+                .padding(horizontal = TvSpace.OverscanX, vertical = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(32.dp),
         ) {
-            TvArtwork(url = coverUrl, size = 220.dp, shape = RoundedCornerShape(18.dp))
-            Text(title.ifBlank { stringResource(R.string.loading) }, style = TvText.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (subtitle.isNotBlank()) {
-                Text(subtitle, style = TvText.Section, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            if (tracks.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier
+                    .width(280.dp)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TvArtwork(url = coverUrl, size = 224.dp, shape = RoundedCornerShape(18.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TvBadge(text = typeBadge, accent = true)
+                    yearText?.let { TvBadge(text = it) }
+                    if (tracks.isNotEmpty()) {
+                        Text("${tracks.size} tracks · ${totalMin}m", style = TvText.Sub)
+                    }
+                }
+                Text(
+                    title.ifBlank { stringResource(R.string.loading) },
+                    style = TvText.Title,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle.isNotBlank()) {
+                    val clickableArtistId = artistId
+                    if (!clickableArtistId.isNullOrBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .tvFocusable(shape = RoundedCornerShape(8.dp), scaleOnFocus = 1.03f) {
+                                    onOpenArtist(clickableArtistId)
+                                }
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = subtitle,
+                                style = TvText.Section.copy(color = TvColors.AccentMuted),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    } else {
+                        Text(subtitle, style = TvText.Section, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (tracks.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TvPillButton(
+                            text = stringResource(R.string.play_all),
+                            icon = Icons.Default.PlayArrow,
+                            selected = true,
+                            onClick = { onPlayTracks(tracks, 0) },
+                        )
+                        TvPillButton(
+                            text = stringResource(R.string.shuffle),
+                            onClick = { onPlayTracks(tracks.shuffled(), 0) },
+                        )
+                    }
                     TvPillButton(
-                        text = stringResource(R.string.play_all),
-                        icon = Icons.Default.PlayArrow,
-                        selected = true,
-                        onClick = { onPlayTracks(tracks, 0) },
-                    )
-                    TvPillButton(
-                        text = stringResource(R.string.shuffle),
-                        onClick = { onPlayTracks(tracks.shuffled(), 0) },
+                        text = if (isSaved) "Saved" else "Save to Library",
+                        icon = if (isSaved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        selected = isSaved,
+                        onClick = {
+                            onToggleSaveCollection(
+                                TvSavedCollection(
+                                    id = collectionId,
+                                    title = title,
+                                    subtitle = subtitle,
+                                    thumbnailUrl = coverUrl,
+                                    isAlbum = isAlbum,
+                                ),
+                            )
+                        },
                     )
                 }
             }
-        }
 
-        if (loading) {
-            Text(stringResource(R.string.loading), style = TvText.Section)
-        } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 36.dp),
-            ) {
-                itemsIndexed(tracks, key = { idx, t -> "${t.id}#$idx" }) { idx, track ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .tvFocusable(shape = RoundedCornerShape(12.dp), scaleOnFocus = 1.02f) {
-                                onPlayTracks(tracks, idx)
+            if (loading) {
+                Text(stringResource(R.string.loading), style = TvText.Section)
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 36.dp),
+                ) {
+                    itemsIndexed(tracks, key = { idx, t -> "${t.id}#$idx" }) { idx, track ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .tvFocusable(shape = RoundedCornerShape(12.dp), scaleOnFocus = 1.02f) {
+                                    onPlayTracks(tracks, idx)
+                                }
+                                .background(TvColors.Surface.copy(alpha = 0.85f))
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("%02d".format(idx + 1), style = TvText.Sub, modifier = Modifier.width(30.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(track.title, style = TvText.Item, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(track.artist, style = TvText.Sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            .background(TvColors.Surface)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("${idx + 1}", style = TvText.Sub, modifier = Modifier.width(28.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(track.title, style = TvText.Item, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(track.artist, style = TvText.Sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (track.durationSec > 0) {
-                            Text(formatDuration(track.durationSec * 1000L), style = TvText.Sub)
+                            if (track.durationSec > 0) {
+                                Text(formatDuration(track.durationSec * 1000L), style = TvText.Sub)
+                            }
                         }
                     }
                 }

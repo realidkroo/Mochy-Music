@@ -95,6 +95,7 @@ extensions.configure<ApplicationExtension> {
 
 dependencies {
     implementation(project(":providers:innertube"))
+    implementation(project(":providers:youlyplus"))
     implementation(project(":providers:lrclib"))
 
     implementation(libs.activity)

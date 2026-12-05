@@ -34,5 +34,12 @@
     <string name="setting_oled_shift">OLED Burn-In Shift</string>
     <string name="setting_oled_shift_desc">Gently shifts Now Playing layout every minute on OLED TVs.</string>
     <string name="about_title">About &amp; Credits</string>
-    <string name="about_credits">Mochy TV is the lightweight Android TV edition of Mochy Music by realidkroo (github.com/realidkroo/Mochy-Music), licensed under GPL-3.0. Built on the shoulders of ViviMusic, Metrolist, InnerTube, and LRCLIB. Free and open source forever.</string>
+    <string name="about_credits">Mochy TV is the lightweight Android TV edition of Mochy Music by realidkroo (github.com/realidkroo/Mochy-Music), licensed under GPL-3.0. Built on the shoulders of ViviMusic, Metrolist, InnerTube, YouLy Plus, and LRCLIB. Free and open source forever.</string>
+    <string name="audio_fx_title">Audio FX (Hardware DSP)</string>
+    <string name="audio_fx_preset">Equalizer Preset</string>
+    <string name="audio_fx_spatial">Spatial Virtualizer</string>
+    <string name="audio_fx_loudness">Loudness Normalization Boost</string>
+    <string name="followed_artists">Followed Artists</string>
+    <string name="saved_albums">Saved Albums &amp; Playlists</string>
+    <string name="for_you_mixes">Personalized Mixes</string>
 </resources>
