@@ -3,7 +3,7 @@
     <string name="home">হোম</string>
     <string name="songs">গান</string>
     <string name="artists">আর্টিস্ট</string>
-    <string name="albums">অ্যালবাম</string>
+    <string name="albums">অ্যালবামগুলো</string>
     <string name="playlists">প্লেলিস্ট</string>
     <plurals name="n_selected">
         <item quantity="one">%d সিলেক্টেড</item>
@@ -280,4 +280,6 @@
     <string name="new_version_available">নতুন ভার্সন এসেছে</string>
     <string name="translation_models">ট্রান্সলেশন মডেল</string>
     <string name="clear_translation_models">ট্রান্সলেশন মডেল ক্লিয়ার করুন</string>
+    <string name="music">সংগীত</string>
+    <string name="view_details">তথ্য দেখুন</string>
 </resources>
