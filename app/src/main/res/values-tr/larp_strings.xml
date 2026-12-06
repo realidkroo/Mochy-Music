@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="larp_mode">Larp modu</string>
-    <string name="larp_mode_desc">67 dopaminini doldur</string>
-    <string name="larp_mode_detail">Oynatıcının hava atmasını sağlar: sahip olmadığın DAC\'lara kadar 768 kHz\'e varan FLAC. Ne kadar sert larp yapacağını seç. Gerçek seste hiçbir şey değişmez.</string>
     <string name="larp_sheet_image">Larpın sınırı yok</string>
     <string name="larp_sheet_title">Bu, oynatıcıdaki bazı bilgileri değiştirecek. LARP\'a hazır mısın?</string>
     <string name="larp_sheet_body">Kapatmayı unutma :)</string>

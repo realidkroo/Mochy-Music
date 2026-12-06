@@ -319,24 +319,18 @@
     <string name="scrobble_page_subtitle">Scrobbling</string>
     <string name="scrobble_account">Akun</string>
     <string name="scrobble_sign_in_title">Masuk ke %1$s</string>
-    <string name="scrobble_sign_in_desc">Simpan riwayat dengar, statistik, dan rekomendasimu di sana</string>
     <string name="scrobble_not_set_up">Belum disiapkan di versi Mochy ini</string>
     <string name="scrobble_to">Scrobble ke %1$s</string>
     <string name="scrobble_signed_in_as">Masuk sebagai %1$s</string>
     <string name="scrobble_paused_signed_in_as">Dijeda. Masuk sebagai %1$s</string>
     <string name="scrobble_open_profile">Buka profilmu</string>
-    <string name="scrobble_open_profile_desc">Scrobble dan statistikmu di %1$s</string>
     <string name="scrobble_sign_out">Keluar</string>
-    <string name="scrobble_sign_out_desc">Mochy berhenti scrobble ke %1$s</string>
     <string name="scrobble_while_listening">Saat kamu mendengarkan</string>
     <string name="scrobble_now_playing">Sedang Diputar</string>
-    <string name="scrobble_now_playing_desc">Tampilkan lagu yang sedang kamu putar di profilmu</string>
     <string name="scrobble_send_likes">Kirim suka</string>
-    <string name="scrobble_send_likes_desc">Lagu yang kamu sukai di sini juga jadi favorit di sana</string>
     <plurals name="scrobble_plays_waiting">
         <item quantity="other">%d putaran menunggu dikirim</item>
     </plurals>
-    <string name="scrobble_plays_waiting_desc">Terkirim sendiri begitu kamu online. Ketuk untuk kirim sekarang</string>
     <string name="scrobble_all_sent">Semua sudah terkirim</string>
     <string name="scrobble_send_later">Belum bisa dikirim. Mochy terus mencoba setiap kamu online.</string>
     <string name="scrobble_signed_in">Masuk ke %1$s sebagai %2$s. Lagu yang kamu putar di-scrobble mulai sekarang.</string>
@@ -887,7 +881,6 @@
     <string name="video_quality_auto_now">Otomatis · %1$s</string>
     <string name="video_quality_size">%1$dp</string>
     <string name="video_quality_fixed_desc">Tetap di ukuran ini. Di koneksi lambat videonya mungkin berhenti untuk memuat</string>
-    <string name="video_quality_settings_desc">Seberapa tajam video YouTube diputar. Otomatis menjaganya tetap lancar di koneksi lambat</string>
     <string name="video_quality_not_loaded">Pilihan ukuran muncul setelah videonya dimuat</string>
     <string name="video_mode_song_info">Info lagu</string>
     <string name="video_mode_whole_video">Tampilkan seluruh video</string>
@@ -978,9 +971,7 @@
     <string name="song_share_as_video_hint">Lagunya diputar dan liriknya mengalir</string>
     <string name="song_share_caption">%1$s · %2$s</string>
     <string name="yt_sync_exclude_title">Jangan kirim musik impor ke YouTube</string>
-    <string name="yt_sync_exclude_desc">Lagu dan playlist dari Spotify dan aplikasi lain tetap di ponsel ini</string>
     <string name="yt_sync_undo_title">Batalkan sinkron terakhir</string>
-    <string name="yt_sync_undo_desc">Mengembalikan suka, pustaka, dan playlist dari sebelum sinkron terakhir</string>
     <string name="yt_sync_undo_dialog_title">Batalkan sinkron terakhir?</string>
     <string name="yt_sync_undo_dialog_body">Pilih tempat pembatalan. Sinkron otomatis dijeda setelah dibatalkan, jadi perubahan tetap sampai kamu tekan Sinkronkan sekarang.</string>
     <string name="yt_sync_undo_phone">Ponsel ini</string>

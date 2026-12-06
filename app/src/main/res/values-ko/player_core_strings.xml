@@ -264,4 +264,5 @@
         <item quantity="one">이전에 가져온 재생목록 %1$d개는 링크가 필요합니다. 각 재생목록 메뉴에서 다시 동기화하세요.</item>
         <item quantity="other">이전에 가져온 재생목록 %1$d개는 링크가 필요합니다. 각 재생목록 메뉴에서 다시 동기화하세요.</item>
     </plurals>
+    <string name="pc_lyrics_submitted_by">제공자</string>
 </resources>

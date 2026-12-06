@@ -89,4 +89,15 @@
     <string name="storage_import_title">보관함을 교체할까요?</string>
     <string name="storage_import_message">현재 Mochy의 보관함, 기록, 다운로드, 설정을 내보낸 데이터로 교체합니다. 로그인 정보는 유지됩니다. 완료하려면 Mochy가 한 번 다시 시작됩니다.</string>
     <string name="storage_import_action">.zip 파일 선택</string>
+    <string name="storage_legend_local_covers">내 파일 곡 커버</string>
+    <string name="storage_clear_local_covers">내 파일 곡 커버 지우기</string>
+    <string name="storage_local_covers_detail">음악 파일에서 저장한 그림 %1$s</string>
+    <string name="storage_clear_local_covers_title">내 파일 곡 커버를 지울까요?</string>
+    <string name="storage_clear_local_covers_message">Mochy가 음악 파일에서 저장한 그림이 삭제돼요. 곡과 원본 파일은 그대로예요. 곡을 재생하면 그림이 다시 생기고, 보관함 → 내 파일 → 다시 검색으로 한꺼번에 되살릴 수 있어요.</string>
+    <string name="storage_clear_local_covers_action">커버 지우기</string>
+    <string name="storage_export_destination">내보낼 위치</string>
+    <string name="storage_export_to_card">%1$s에 내보내기</string>
+    <string name="storage_export_card_detail">메모리 카드의 mochy-preserve 폴더에 저장해요</string>
+    <string name="storage_export_pick_folder">다른 폴더</string>
+    <string name="storage_export_pick_folder_detail">폰이나 메모리 카드의 아무 폴더나 고르세요</string>
 </resources>

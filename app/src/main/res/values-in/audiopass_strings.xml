@@ -58,9 +58,7 @@
     <string name="audiopass_hires">Keluaran hi-res (32-bit)</string>
     <string name="audiopass_exclusive">Eksklusif</string>
     <string name="audiopass_resampler">Resampler hi-fi</string>
-    <string name="audiopass_resampler_desc">Hanya speaker dan colokan headphone. Lagu diubah ke rate ponsel dengan filter yang lebih bersih daripada milik Android.</string>
     <string name="audiopass_passthrough">Passthrough bit-perfect</string>
-    <string name="audiopass_passthrough_desc">Lagu sampai ke DAC apa adanya, tanpa dicampur atau di-resample Android.</string>
     <string name="audiopass_modes">Mode</string>
     <string name="audiopass_mode_song_rate">Rate lagu</string>
     <string name="audiopass_mode_song_rate_desc">Android menjalankan DAC di rate asli tiap lagu. Efek tetap jalan.</string>
@@ -94,7 +92,6 @@
     <string name="audiopass_usb_permission_hint">Android bertanya setiap kali DAC dicolokkan. Sebelum diizinkan, lagu diputar dengan cara biasa.</string>
     <string name="audiopass_usb_no_dac">Colokkan DAC USB, lalu Mochy yang mengurusnya.</string>
     <string name="audiopass_fixed_volume">DAC tanpa volume sendiri</string>
-    <string name="audiopass_fixed_volume_desc">Diputar penuh, jadi hanya kenop DAC yang bisa mengecilkannya. Bisa sangat keras di headphone yang sensitif.</string>
     <string name="audiopass_dac_volume">Volume DAC</string>
     <string name="audiopass_dac_volume_desc">Diatur di DAC itu sendiri, jadi musiknya tidak diskalakan. Tombol volume juga mengaturnya.</string>
     <string name="audiopass_value_db">%1$s dB</string>

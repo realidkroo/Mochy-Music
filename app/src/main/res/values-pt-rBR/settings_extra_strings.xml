@@ -1,27 +1,15 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Experimental Settings -->
     <string name="experimental_settings_title">Experimental</string>
     <string name="experimental_import_sync_title">Importação e sincronização</string>
-    <string name="experimental_import_sync_desc">Importar playlists de outros serviços, sincronizar com o YouTube e exportar um backup</string>
     <string name="experimental_crossmix_tools_title">Ferramentas de teste do CrossMix</string>
-    <string name="experimental_crossmix_tools_desc">Status em tempo real e botão para avançar até a próxima mixagem</string>
-    <string name="experimental_crossmix_tools_detail">Status em tempo real e botão que avança para pouco antes da próxima mixagem; também exibido no CrossMix</string>
     <string name="experimental_show_stream_source_title">Mostrar a origem das músicas</string>
-    <string name="experimental_show_stream_source_desc">Banner que mostra a origem e a qualidade de cada música</string>
-    <string name="experimental_show_stream_source_detail">Um banner no topo informa a origem de cada música — Apple Music, Monochrome ou YouTube — e sua qualidade</string>
     <string name="experimental_force_playback_title">Forçar reprodução</string>
-    <string name="experimental_force_playback_desc">Se um provedor falhar, tentar o próximo</string>
-    <string name="experimental_force_playback_detail">Nunca pare em uma música: se um provedor não conseguir reproduzi-la, o próximo na ordem será tentado; se nenhum conseguir, a faixa será ignorada. Um banner informa qual provedor foi usado.</string>
     <string name="experimental_force_yt_blur_title">Forçar desfoque de 1500 px do YouTube</string>
-    <string name="experimental_force_yt_blur_desc">Substituir o padrão de 120 px; pode aumentar o uso da GPU</string>
     <string name="experimental_force_recap_title">Forçar exibição da retrospectiva mensal</string>
-    <string name="experimental_force_recap_desc">Desbloquear a retrospectiva antecipadamente</string>
-    <string name="experimental_force_recap_detail">Desbloquear agora a retrospectiva que fica atrás do cartão do Mochy, antes da 3ª ou da 10ª música</string>
     <string name="experimental_big_disc_title">Estilos de disco grande</string>
-    <string name="experimental_big_disc_desc">Inacabado — discos grandes que ultrapassam os limites da tela</string>
     <string name="experimental_music_haptics_title">Resposta tátil da música</string>
-    <string name="experimental_music_haptics_desc">Vibrar no ritmo da música — consome bateria</string>
     <string name="experimental_haptic_sensitivity_title">Sensibilidade tátil</string>
     <string name="experimental_haptic_sensitivity_low">Baixa</string>
     <string name="experimental_haptic_sensitivity_medium">Média</string>
@@ -32,12 +20,8 @@
     <string name="experimental_haptic_focus_vibe">Foco na vibração</string>
     <string name="experimental_haptic_focus_bass">Foco nos graves</string>
     <string name="experimental_cipher_title">Cipher</string>
-    <string name="experimental_cipher_desc">Status do script do reprodutor, contagem regressiva e atualização</string>
     <string name="experimental_playback_diagnostics_title">Diagnóstico de reprodução</string>
-    <string name="experimental_playback_diagnostics_desc">Qual cliente forneceu cada faixa e o status do PoToken</string>
     <string name="experimental_repeat_setup_title">Repetir configuração inicial</string>
-    <string name="experimental_repeat_setup_desc">Executar novamente o assistente de configuração</string>
-
     <!-- Cipher Settings -->
     <string name="cipher_settings_title">Cipher</string>
     <string name="cipher_status_not_loaded">Não carregado</string>
@@ -62,25 +46,20 @@
     <string name="cipher_updated_to_player">Atualizado para o reprodutor %1$s</string>
     <string name="cipher_refresh_failed">Falha na atualização — verifique sua conexão e tente novamente</string>
     <string name="cipher_clear_cached_title">Limpar script em cache</string>
-    <string name="cipher_clear_cached_desc">Força um novo download na próxima transmissão</string>
     <string name="cipher_cache_cleared_msg">Script do reprodutor removido do cache</string>
     <string name="cipher_duration_hms">%1$dh %2$02dm %3$02ds</string>
     <string name="cipher_duration_ms">%1$dm %2$02ds</string>
     <string name="cipher_duration_s">%1$ds</string>
     <string name="cipher_duration_zero">0s</string>
-
     <!-- Playback Diagnostics -->
     <string name="playback_diagnostics_title">Diagnóstico de reprodução</string>
     <string name="playback_potoken_ready">PoToken pronto</string>
     <string name="playback_no_potoken">Sem PoToken</string>
     <string name="playback_last_stream">Última transmissão</string>
     <string name="playback_copy_logs_title">Copiar registros</string>
-    <string name="playback_copy_logs_desc">Copiar o registro completo de reprodução para a área de transferência</string>
     <string name="playback_logs_copied_toast">Registro de reprodução copiado</string>
     <string name="playback_clear_logs_title">Limpar registros</string>
-    <string name="playback_clear_logs_desc">Descartar tudo o que foi registrado até agora</string>
     <string name="playback_logs_empty">Ainda não há registros. Reproduza uma faixa e volte aqui.</string>
-
     <!-- Developer Playground -->
     <string name="dev_playground_title">Área de testes do desenvolvedor</string>
     <string name="dev_spaces_back_label">Espaços de desenvolvimento</string>
@@ -94,7 +73,6 @@
     <string name="dev_reported_issues">problemas relatados</string>
     <string name="dev_resolved_issue">problema resolvido</string>
     <string name="dev_experimental_settings_bubble">Configurações experimentais</string>
-
     <!-- Dev Repo Cards -->
     <string name="dev_filter_all">Todos</string>
     <string name="dev_filter_bug">Erro</string>
@@ -113,7 +91,6 @@
     <string name="dev_time_days_ago">há %1$d dias</string>
     <string name="dev_time_months_ago">há %1$d meses</string>
     <string name="dev_time_years_ago">há %1$d anos</string>
-
     <!-- Discord Integration -->
     <string name="discord_no_browser_toast">Não há navegador disponível para abrir a página de login do Discord.</string>
     <string name="discord_settings_title">Discord</string>

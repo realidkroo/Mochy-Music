@@ -47,9 +47,7 @@
     <string name="audiopass_hires">ハイレゾ出力 (32-bit)</string>
     <string name="audiopass_exclusive">排他モード設定</string>
     <string name="audiopass_resampler">Mochy独自 Hi-Fiリサンプラー</string>
-    <string name="audiopass_resampler_desc">スピーカーとヘッドホンジャック専用。Android標準より高精度なフィルターで端末のネイティブレートへ変換します</string>
     <string name="audiopass_passthrough">ビットパーフェクト・パススルー</string>
-    <string name="audiopass_passthrough_desc">Androidのミキシングやリサンプリングを通さず、音源データをそのままDACへ送ります</string>
     <string name="audiopass_modes">出力モード</string>
     <string name="audiopass_mode_song_rate">楽曲レート同期</string>
     <string name="audiopass_mode_song_rate_desc">各楽曲のサンプルレートに合わせてAndroidがDACを動作させます。エフェクトも有効です</string>
@@ -83,7 +81,6 @@
     <string name="audiopass_usb_permission_hint">DAC接続時に毎回Androidの確認が表示されます。許可するまでは通常再生になります</string>
     <string name="audiopass_usb_no_dac">USB DACを接続するとMochyが制御を引き継ぎます</string>
     <string name="audiopass_fixed_volume">音量調整機能のないDAC</string>
-    <string name="audiopass_fixed_volume_desc">最大出力（フルスケール）で再生されるため、機器側のノブでのみ音量を下げられます。高感度イヤホンでは大音量になるためご注意ください</string>
     <string name="audiopass_dac_volume">DACハードウェア音量</string>
     <string name="audiopass_dac_volume_desc">音源データを劣化させずDAC側で直接音量を調整します。端末の音量ボタンとも連動します</string>
     <string name="audiopass_blocker_lossy_direct">非可逆圧縮音源もそのままDACへ送られます（元のデータ段階で圧縮済み）</string>

@@ -48,7 +48,6 @@
         <item quantity="other">필터 %1$d개</item>
     </plurals>
     <string name="eqx_apply_correction">보정 적용</string>
-    <string name="eqx_apply_correction_desc">사용자 곡선 아래에 보정을 적용해 헤드폰 응답을 목표 곡선에 가깝게 맞춥니다</string>
     <string name="eqx_filter_bands">필터 밴드</string>
     <string name="eqx_bands_count">밴드 %1$d개</string>
     <string name="eqx_correct_up_to">보정 상한 주파수</string>
