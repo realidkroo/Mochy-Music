@@ -112,6 +112,38 @@ internal fun LyricsSourceFooter(
                 StarOnGitHubButton(onClick = { uriHandler.safeOpenUri(context, project.repoUrl) })
             }
         }
+        ReadingCredit(rawLyrics)
+    }
+}
+
+// which library the readings over the lines came from, and that they're machine made, only while readings are showing
+@Composable
+private fun ReadingCredit(rawLyrics: String?) {
+    val switch = remember(rawLyrics) {
+        rawLyrics?.let { romanizeSwitchFor(com.mochyy.mochymusic.lyrics.LyricsUtils.parseLyricsCached(it)) }
+    }
+    val (on) = com.mochyy.mochymusic.utils.rememberPreference(switch ?: com.mochyy.mochymusic.constants.LyricsRomanizeJapaneseKey, defaultValue = true)
+    val (script) = com.mochyy.mochymusic.utils.rememberPreference(
+        com.mochyy.mochymusic.constants.LyricsReadingScriptKey,
+        defaultValue = com.mochyy.mochymusic.constants.defaultReadingScript(),
+    )
+    if (switch == null || !on) return
+    val library = when (switch) {
+        com.mochyy.mochymusic.constants.LyricsRomanizeJapaneseKey -> "Kuromoji"
+        com.mochyy.mochymusic.constants.LyricsRomanizeChineseKey -> "TinyPinyin"
+        else -> "Mochy"
+    }
+    // only japanese and chinese turn into hangul, the rest stay in latin letters
+    val inHangul = script == "hangul" && library != "Mochy"
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LabeledText(
+            label = stringResource(R.string.pc_lyrics_reading_source),
+            value = if (inHangul) stringResource(R.string.pc_lyrics_reading_in_hangul, library) else library,
+        )
+        Text(
+            text = stringResource(R.string.pc_lyrics_reading_note),
+            style = FooterTextStyle.copy(fontSize = 13.sp, lineHeight = 18.sp),
+        )
     }
 }
 

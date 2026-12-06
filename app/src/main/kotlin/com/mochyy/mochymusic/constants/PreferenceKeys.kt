@@ -970,6 +970,10 @@ val OpenRouterBaseUrlKey = stringPreferencesKey("openRouterBaseUrl")
 val OpenRouterModelKey = stringPreferencesKey("openRouterModel")
 val TranslateModeKey = stringPreferencesKey("translateMode")
 val TranslateLanguageKey = stringPreferencesKey("translateLanguage")
+// the letters readings are written in: "latin" (romaji, pinyin) or "hangul" (how japanese and chinese sound, in korean letters)
+val LyricsReadingScriptKey = stringPreferencesKey("lyricsReadingScript")
+
+fun defaultReadingScript(): String = if (java.util.Locale.getDefault().language == "ko") "hangul" else "latin"
 /** Language the lyrics are translated FROM; "auto" lets the translator detect it. */
 val TranslateSourceLanguageKey = stringPreferencesKey("translateSourceLanguage")
 // a video's own uploaded translation is used as the lyrics translation when it has one (settings > general)
