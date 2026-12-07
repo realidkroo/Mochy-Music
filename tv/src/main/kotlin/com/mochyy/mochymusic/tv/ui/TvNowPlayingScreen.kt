@@ -1,6 +1,5 @@
 package com.mochyy.mochymusic.tv.ui
 
-import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -69,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -323,17 +323,17 @@ fun TvNowPlayingScreen(
     }
 
     Box(Modifier.fillMaxSize().background(TvColors.Background)) {
-        // Living Apple Music / Mochy mesh blur gradient backdrop
+        // Silky blurred ambient backdrop (software Gaussian-blurred 72px bitmap, works on API 24–37)
         if (motion) {
             Crossfade(track.thumbnailUrl, animationSpec = tween(550), label = "Track backdrop") { artwork ->
                 TvAmbientBackdrop(
                     artworkUrl = artwork,
-                    scrimAlpha = 0.44f,
+                    scrimAlpha = 0.50f,
                     animated = playback.isPlaying && foreground,
                 )
             }
         } else {
-            TvAmbientBackdrop(artworkUrl = track.thumbnailUrl, scrimAlpha = 0.62f, animated = false)
+            TvAmbientBackdrop(artworkUrl = track.thumbnailUrl, scrimAlpha = 0.64f, animated = false)
         }
 
         // Full-bleed stage (half-full live artwork on the left + cinematic lyrics on the right)
@@ -386,7 +386,8 @@ fun TvNowPlayingScreen(
                         ),
                 )
 
-                Column(
+                AnimatedVisibility(
+                    visible = !dockVisible,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth(if (lyricsVisible) 0.90f else 0.58f)
@@ -395,27 +396,30 @@ fun TvNowPlayingScreen(
                             end = 24.dp,
                             bottom = TvSpace.OverscanY + 54.dp,
                         ),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    enter = if (motion) fadeIn(tween(180)) else fadeIn(snap()),
+                    exit = if (motion) fadeOut(tween(120)) else fadeOut(snap()),
                 ) {
-                    Text(
-                        text = track.title,
-                        style = TvText.Hero,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = track.artist,
-                        style = TvText.Section.copy(color = Color.White.copy(alpha = 0.80f)),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (playback.error != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = playback.error,
-                            style = TvText.Sub.copy(color = Color(0xFFFF8A80)),
+                            text = track.title,
+                            style = TvText.Hero,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = track.artist,
+                            style = TvText.Section.copy(color = Color.White.copy(alpha = 0.80f)),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (playback.error != null) {
+                            Text(
+                                text = playback.error,
+                                style = TvText.Sub.copy(color = Color(0xFFFF8A80)),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
@@ -427,6 +431,13 @@ fun TvNowPlayingScreen(
                         .align(Alignment.CenterEnd)
                         .fillMaxWidth(0.50f)
                         .fillMaxHeight()
+                        .background(
+                            Brush.horizontalGradient(
+                                0.0f to Color.Transparent,
+                                0.14f to Color.Black.copy(alpha = 0.28f),
+                                1.0f to Color.Black.copy(alpha = 0.38f),
+                            ),
+                        )
                         .padding(
                             start = 12.dp,
                             end = TvSpace.OverscanX,
@@ -666,9 +677,9 @@ private fun TvPlaybackTimeline(
 }
 
 /**
- * Half-full edge-to-edge live artwork stage inspired by Apple Music / Cider cinema mode.
- * Feathers softly into the blurred mesh backdrop on the right & bottom edges, with subtle
- * Ken Burns breathing & parallax motion while playing (static in Lite / motion-off).
+ * Half-full edge-to-edge live artwork stage.
+ * Uses crisp HD artwork with a calm breathing zoom (no dizzying slide or heavy offscreen FBO)
+ * and lightweight gradient scrims blending smoothly into the blurred backdrop.
  */
 @Composable
 private fun TvHalfFullLiveArtwork(
@@ -679,49 +690,22 @@ private fun TvHalfFullLiveArtwork(
     moving: Boolean,
     fadeRightEdge: Boolean,
 ) {
-    val decodeLimit = if (LocalLowPowerMode.current) 640 else 1080
-    val pixels = with(LocalDensity.current) { maxOf(widthDp, heightDp).roundToPx() }.coerceIn(320, decodeLimit)
-    val transform = if (moving && !artworkUrl.isNullOrBlank()) {
+    val decodeLimit = if (LocalLowPowerMode.current) 720 else 1080
+    val pixels = with(LocalDensity.current) { maxOf(widthDp, heightDp).roundToPx() }.coerceIn(480, decodeLimit)
+    val breathe = if (moving && !artworkUrl.isNullOrBlank()) {
         val loop = rememberInfiniteTransition(label = "LiveArtworkMotion")
         loop.animateFloat(
-            initialValue = -1f,
-            targetValue = 1f,
+            initialValue = 1.00f,
+            targetValue = 1.035f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 11_000, easing = FastOutSlowInEasing),
+                animation = tween(durationMillis = 16_000, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
-            label = "LiveArtworkPhase",
+            label = "LiveArtworkScale",
         )
     } else null
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-            .drawWithContent {
-                drawContent()
-                if (fadeRightEdge) {
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            0.0f to Color.Black,
-                            0.64f to Color.Black,
-                            0.90f to Color.Black.copy(alpha = 0.28f),
-                            1.0f to Color.Transparent,
-                        ),
-                        blendMode = BlendMode.DstIn,
-                    )
-                }
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0.0f to Color.Black,
-                        0.76f to Color.Black,
-                        0.96f to Color.Black.copy(alpha = 0.35f),
-                        1.0f to Color.Transparent,
-                    ),
-                    blendMode = BlendMode.DstIn,
-                )
-            },
-    ) {
+    Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
         Crossfade(artworkUrl, animationSpec = if (motion) tween(520) else snap(), label = "LiveCoverChange") { url ->
             val context = LocalContext.current
             var source by remember(url, pixels) { mutableStateOf(url?.let { largerTvArtwork(it, pixels) }) }
@@ -732,35 +716,34 @@ private fun TvHalfFullLiveArtwork(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                onError = { if (source != url) source = url },
+                onError = {
+                    if (url != null && source != null) {
+                        fallbackTvArtwork(url, source!!)?.let { next -> source = next }
+                    }
+                },
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val phase = transform?.value ?: 0f
-                        val scale = if (transform == null) 1.02f else 1.075f + 0.035f * phase
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = this.size.width * 0.022f * phase
-                        translationY = this.size.height * 0.014f * -phase
+                        val s = breathe?.value ?: 1.0f
+                        scaleX = s
+                        scaleY = s
                     },
             )
         }
-    }
-}
-
-private val videoThumbnailSize = Regex("(default|mqdefault|hqdefault|sddefault|maxresdefault)\\.jpg$")
-
-private fun largerTvArtwork(url: String, pixels: Int): String {
-    val uri = Uri.parse(url)
-    if (uri.scheme != "https" || uri.query != null || uri.fragment != null) return url
-    val host = uri.host ?: return url
-    return when {
-        host == "i.ytimg.com" -> url.replace(videoThumbnailSize, "hqdefault.jpg")
-        host.startsWith("lh") && host.endsWith(".googleusercontent.com") ->
-            "${url.substringBeforeLast('=')}=w${pixels}-h${pixels}-p-l90-rj"
-        host == "yt3.googleusercontent.com" || host == "yt3.ggpht.com" ->
-            "${url.substringBeforeLast('=')}=s$pixels"
-        else -> url
+        if (fadeRightEdge) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            0.0f to Color.Transparent,
+                            0.62f to Color.Transparent,
+                            0.88f to Color.Black.copy(alpha = 0.56f),
+                            1.0f to Color.Black.copy(alpha = 0.88f),
+                        ),
+                    ),
+            )
+        }
     }
 }
 

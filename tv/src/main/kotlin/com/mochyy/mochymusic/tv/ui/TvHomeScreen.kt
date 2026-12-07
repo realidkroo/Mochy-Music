@@ -1,6 +1,7 @@
 package com.mochyy.mochymusic.tv.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -117,8 +118,9 @@ fun TvHomeScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         TvAmbientBackdrop(
             artworkUrl = (currentTrack ?: heroTrack)?.thumbnailUrl,
-            scrimAlpha = 0.68f,
+            scrimAlpha = 0.72f,
             animated = false,
+            topGlowOnly = true,
         )
 
         LazyColumn(
@@ -345,11 +347,9 @@ private fun TvCompactHero(
         modifier = Modifier
             .fillMaxWidth()
             .clip(TvCardShape)
-            .background(TvColors.Surface),
+            .background(Color.White.copy(alpha = 0.07f))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), TvCardShape),
     ) {
-        if (!LocalLowPowerMode.current) {
-            TvAmbientBackdrop(artworkUrl = track.thumbnailUrl, modifier = Modifier.matchParentSize(), scrimAlpha = 0.46f)
-        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(24.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),

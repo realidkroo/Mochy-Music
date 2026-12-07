@@ -41,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -288,6 +290,14 @@ private fun MochyTvRoot(
                             app.playback.togglePlayPause()
                             true
                         }
+                        Key.MediaPause -> {
+                            app.playback.pause()
+                            true
+                        }
+                        Key.MediaPlay -> {
+                            if (!playback.playWhenReady) app.playback.togglePlayPause()
+                            true
+                        }
                         Key.MediaNext -> {
                             app.playback.skipNext()
                             true
@@ -346,8 +356,10 @@ private fun MochyTvRoot(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .zIndex(1f)
+                    .background(TvColors.Background)
+                    .padding(horizontal = TvSpace.OverscanX, vertical = 10.dp)
                     .height(48.dp)
-                    .padding(horizontal = TvSpace.OverscanX)
                     .onFocusChanged { navigationHasFocus = it.hasFocus }
                     .focusGroup(),
             ) {
@@ -407,7 +419,7 @@ private fun MochyTvRoot(
             }
 
             browseState.SaveableStateProvider(currentDetail?.toString() ?: activeTab.name) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                     when (currentDetail) {
                         is TvDetailTarget.Artist -> TvArtistScreen(
                             artistId = currentDetail.artistId,

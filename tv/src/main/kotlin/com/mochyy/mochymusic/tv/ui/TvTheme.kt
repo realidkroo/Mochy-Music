@@ -1,5 +1,7 @@
 package com.mochyy.mochymusic.tv.ui
 
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -33,11 +35,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -59,6 +63,10 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.request.transformations
+import coil3.size.Size
+import coil3.transform.Transformation
 import com.mochyy.mochymusic.tv.R
 import kotlin.math.roundToInt
 
@@ -117,10 +125,119 @@ fun MochyBrandMark(
     )
 }
 
+private val videoThumbnailSize = Regex("(default|mqdefault|hqdefault|sddefault|maxresdefault)\\.jpg$")
+
+internal fun largerTvArtwork(url: String, pixels: Int): String {
+    val uri = Uri.parse(url)
+    if (uri.scheme != "https" || uri.query != null || uri.fragment != null) return url
+    val host = uri.host ?: return url
+    return when {
+        host == "i.ytimg.com" -> {
+            val target = if (pixels >= 540) "maxresdefault.jpg" else "sddefault.jpg"
+            url.replace(videoThumbnailSize, target)
+        }
+        host.startsWith("lh") && host.endsWith(".googleusercontent.com") ->
+            "${url.substringBeforeLast('=')}=w${pixels}-h${pixels}-p-l90-rj"
+        host == "yt3.googleusercontent.com" || host == "yt3.ggpht.com" ->
+            "${url.substringBeforeLast('=')}=s$pixels"
+        else -> url
+    }
+}
+
+internal fun fallbackTvArtwork(originalUrl: String, failedUrl: String): String? {
+    if (failedUrl == originalUrl) return null
+    val uri = Uri.parse(failedUrl)
+    if (uri.host == "i.ytimg.com" && failedUrl.endsWith("maxresdefault.jpg")) {
+        return failedUrl.replace(videoThumbnailSize, "hqdefault.jpg")
+    }
+    return originalUrl
+}
+
 /**
- * Living Apple Music / Mochy-style blurred mesh gradient backdrop driven by the active artwork.
- * Uses tiny 128px decodes to keep RAM minimal on 1-2 GB TV boxes, and automatically degrades
- * to a clean dark surface when Low-Power Mode is active.
+ * Fast pure-Kotlin 3-pass separable box blur (approximates true Gaussian blur) on tiny 72px bitmaps.
+ * Runs once on Coil's background thread (<1ms) and works identically across Android 7–15 (API 24–37),
+ * avoiding Modifier.blur()'s API 31+ no-op and heavy offscreen GPU RenderTarget allocations.
+ */
+private class TvSoftBlurTransformation(
+    private val radius: Int = 8,
+    private val passes: Int = 3,
+) : Transformation() {
+    override val cacheKey: String = "tv_soft_blur_${radius}_$passes"
+
+    override suspend fun transform(input: Bitmap, size: Size): Bitmap {
+        val w = input.width
+        val h = input.height
+        if (w <= 2 || h <= 2 || radius <= 0) return input
+
+        val srcBitmap = if (input.config == Bitmap.Config.ARGB_8888) {
+            input
+        } else {
+            input.copy(Bitmap.Config.ARGB_8888, false)
+        }
+        val pixels = IntArray(w * h)
+        val scratch = IntArray(w * h)
+        srcBitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+        if (srcBitmap !== input) srcBitmap.recycle()
+
+        val r = radius.coerceAtMost(minOf(w, h) - 1)
+        val div = r * 2 + 1
+
+        repeat(passes) {
+            // Horizontal pass: pixels -> scratch
+            for (y in 0 until h) {
+                val row = y * w
+                var sumR = 0
+                var sumG = 0
+                var sumB = 0
+                for (i in -r..r) {
+                    val p = pixels[row + i.coerceIn(0, w - 1)]
+                    sumR += (p ushr 16) and 0xFF
+                    sumG += (p ushr 8) and 0xFF
+                    sumB += p and 0xFF
+                }
+                for (x in 0 until w) {
+                    scratch[row + x] = (0xFF shl 24) or ((sumR / div) shl 16) or ((sumG / div) shl 8) or (sumB / div)
+                    val outP = pixels[row + (x - r).coerceIn(0, w - 1)]
+                    val inP = pixels[row + (x + r + 1).coerceIn(0, w - 1)]
+                    sumR += ((inP ushr 16) and 0xFF) - ((outP ushr 16) and 0xFF)
+                    sumG += ((inP ushr 8) and 0xFF) - ((outP ushr 8) and 0xFF)
+                    sumB += (inP and 0xFF) - (outP and 0xFF)
+                }
+            }
+            // Vertical pass: scratch -> pixels
+            for (x in 0 until w) {
+                var sumR = 0
+                var sumG = 0
+                var sumB = 0
+                for (i in -r..r) {
+                    val p = scratch[i.coerceIn(0, h - 1) * w + x]
+                    sumR += (p ushr 16) and 0xFF
+                    sumG += (p ushr 8) and 0xFF
+                    sumB += p and 0xFF
+                }
+                for (y in 0 until h) {
+                    pixels[y * w + x] = (0xFF shl 24) or ((sumR / div) shl 16) or ((sumG / div) shl 8) or (sumB / div)
+                    val outP = scratch[(y - r).coerceIn(0, h - 1) * w + x]
+                    val inP = scratch[(y + r + 1).coerceIn(0, h - 1) * w + x]
+                    sumR += ((inP ushr 16) and 0xFF) - ((outP ushr 16) and 0xFF)
+                    sumG += ((inP ushr 8) and 0xFF) - ((outP ushr 8) and 0xFF)
+                    sumB += (inP and 0xFF) - (outP and 0xFF)
+                }
+            }
+        }
+
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+            setPixels(pixels, 0, w, 0, 0, w, h)
+        }
+    }
+}
+
+private val BackdropBlurTransform = TvSoftBlurTransformation(radius = 8, passes = 3)
+
+/**
+ * Silky blurred ambient color backdrop driven by the active artwork.
+ * Uses a true software-blurred 72px bitmap so every Android TV version (API 24–37) gets a smooth
+ * painterly color wash with zero pixelation and minimal GPU/RAM overhead.
  */
 @Composable
 fun TvAmbientBackdrop(
@@ -128,33 +245,35 @@ fun TvAmbientBackdrop(
     modifier: Modifier = Modifier,
     scrimAlpha: Float = 0.56f,
     animated: Boolean = false,
+    topGlowOnly: Boolean = false,
 ) {
     val lowPower = LocalLowPowerMode.current
     val motion = LocalTvMotion.current && !lowPower && animated
     val context = LocalContext.current
 
-    Box(modifier = modifier.fillMaxSize().background(TvColors.Background)) {
+    Box(modifier = modifier.fillMaxSize().clipToBounds().background(TvColors.Background)) {
         if (!lowPower && !artworkUrl.isNullOrBlank()) {
             val request = remember(context, artworkUrl) {
                 ImageRequest.Builder(context)
                     .data(artworkUrl)
-                    .size(128) // tiny decode keeps RAM ultra-low while delivering rich color mesh
+                    .size(72)
+                    .allowHardware(false)
+                    .transformations(BackdropBlurTransform)
                     .build()
             }
-            val drift = if (motion) {
-                val loop = rememberInfiniteTransition(label = "BackdropMeshDrift")
+            val breathe = if (motion) {
+                val loop = rememberInfiniteTransition(label = "BackdropBreathe")
                 loop.animateFloat(
-                    initialValue = -1f,
-                    targetValue = 1f,
+                    initialValue = 1.12f,
+                    targetValue = 1.18f,
                     animationSpec = infiniteRepeatable(
-                        animation = tween(durationMillis = 16_000, easing = FastOutSlowInEasing),
+                        animation = tween(durationMillis = 20_000, easing = FastOutSlowInEasing),
                         repeatMode = RepeatMode.Reverse,
                     ),
-                    label = "MeshPhase",
+                    label = "BackdropScale",
                 )
             } else null
 
-            // Primary saturated blur field
             AsyncImage(
                 model = request,
                 contentDescription = null,
@@ -162,47 +281,31 @@ fun TvAmbientBackdrop(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val p = drift?.value ?: 0f
-                        scaleX = 1.38f + 0.06f * p
-                        scaleY = 1.38f - 0.05f * p
-                        translationX = size.width * 0.04f * p
-                        translationY = size.height * 0.03f * -p
-                        alpha = 0.86f
-                    }
-                    .blur(76.dp),
+                        val s = breathe?.value ?: 1.14f
+                        scaleX = s
+                        scaleY = s
+                        alpha = if (topGlowOnly) 0.72f else 0.90f
+                    },
             )
 
-            // Secondary counter-drifting color bloom for organic Apple Music / Mochy mesh depth
-            if (motion) {
-                AsyncImage(
-                    model = request,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val p = drift?.value ?: 0f
-                            scaleX = 1.55f - 0.07f * p
-                            scaleY = 1.55f + 0.07f * p
-                            rotationZ = 18f * p
-                            translationX = size.width * -0.06f * p
-                            translationY = size.height * 0.05f * p
-                            alpha = 0.36f
-                        }
-                        .blur(96.dp),
-                )
-            }
-
-            // Soft cinematic legibility vignette that preserves rich upper/mid artwork hues
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = (scrimAlpha * 0.52f).coerceIn(0.18f, 0.72f)),
-                            0.45f to Color.Black.copy(alpha = (scrimAlpha * 0.76f).coerceIn(0.28f, 0.82f)),
-                            1.0f to Color.Black.copy(alpha = (scrimAlpha + 0.28f).coerceIn(0.68f, 0.94f)),
-                        ),
+                        if (topGlowOnly) {
+                            Brush.verticalGradient(
+                                0.0f to Color.Black.copy(alpha = (scrimAlpha * 0.62f).coerceIn(0.32f, 0.76f)),
+                                0.36f to Color.Black.copy(alpha = (scrimAlpha * 0.88f).coerceIn(0.55f, 0.88f)),
+                                0.62f to TvColors.Background,
+                                1.0f to TvColors.Background,
+                            )
+                        } else {
+                            Brush.verticalGradient(
+                                0.0f to Color.Black.copy(alpha = (scrimAlpha * 0.56f).coerceIn(0.24f, 0.72f)),
+                                0.48f to Color.Black.copy(alpha = (scrimAlpha * 0.78f).coerceIn(0.36f, 0.82f)),
+                                1.0f to Color.Black.copy(alpha = (scrimAlpha + 0.28f).coerceIn(0.68f, 0.94f)),
+                            )
+                        },
                     ),
             )
         }
@@ -265,9 +368,10 @@ fun TvArtwork(
     shape: Shape = RoundedCornerShape(12.dp),
 ) {
     val context = LocalContext.current
-    val px = with(LocalDensity.current) { size.toPx().roundToInt() }.coerceAtLeast(64)
-    val request = remember(context, url, px) {
-        url?.let {
+    val px = with(LocalDensity.current) { size.toPx().roundToInt() }.coerceIn(96, 720)
+    var source by remember(url, px) { mutableStateOf(url?.let { largerTvArtwork(it, px) }) }
+    val request = remember(context, source, px) {
+        source?.let {
             ImageRequest.Builder(context)
                 .data(it)
                 .size(px)
@@ -285,6 +389,11 @@ fun TvArtwork(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onError = {
+                    if (url != null && source != null) {
+                        fallbackTvArtwork(url, source!!)?.let { next -> source = next }
+                    }
+                },
                 modifier = Modifier.matchParentSize(),
             )
         }
@@ -353,10 +462,15 @@ fun TvPillButton(
     } else 1f
     val bg = when {
         focused -> TvColors.Accent
-        selected -> TvColors.AccentMuted
-        else -> Color.White.copy(alpha = 0.11f)
+        selected -> Color.White.copy(alpha = 0.22f)
+        else -> Color.White.copy(alpha = 0.10f)
     }
-    val fg = if (focused || selected) Color.Black else TvColors.TextPrimary
+    val fg = if (focused) Color.Black else TvColors.TextPrimary
+    val borderColor = when {
+        focused -> TvColors.Accent
+        selected -> Color.White.copy(alpha = 0.36f)
+        else -> Color.White.copy(alpha = 0.16f)
+    }
     Row(
         modifier = modifier
             .graphicsLayer {
@@ -365,7 +479,7 @@ fun TvPillButton(
             }
             .clip(CircleShape)
             .background(bg)
-            .border(1.dp, if (focused) TvColors.Accent else Color.White.copy(alpha = 0.18f), CircleShape)
+            .border(if (focused) 2.dp else 1.dp, borderColor, CircleShape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(
                 horizontal = if (compact) 11.dp else 16.dp,

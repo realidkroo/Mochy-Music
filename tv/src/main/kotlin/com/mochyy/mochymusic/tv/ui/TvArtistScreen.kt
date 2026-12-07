@@ -86,7 +86,7 @@ fun TvArtistScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        TvAmbientBackdrop(artworkUrl = artistPage?.artist?.thumbnail, scrimAlpha = 0.50f, animated = true)
+        TvAmbientBackdrop(artworkUrl = artistPage?.artist?.thumbnail, scrimAlpha = 0.56f, animated = false)
 
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
