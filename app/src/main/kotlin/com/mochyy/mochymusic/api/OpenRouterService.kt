@@ -36,7 +36,8 @@ object OpenRouterService {
         model: String,
         mode: String,
         maxRetries: Int = 3,
-        sourceLanguage: String? = null
+        sourceLanguage: String? = null,
+        extraInstructions: String = "",
     ): Result<List<String>> = withContext(Dispatchers.IO) {
         var currentAttempt = 0
 
@@ -45,8 +46,8 @@ object OpenRouterService {
         }
 
         val resolvedUrl = baseUrl.trim().ifBlank { "https://openrouter.ai/api/v1/chat/completions" }.toHttpUrlOrNull()
-        if (resolvedUrl == null || !resolvedUrl.isHttps) {
-            return@withContext Result.failure(Exception("Custom API URL must use HTTPS"))
+        if (resolvedUrl == null || !TranslationProviders.allowsUrl(resolvedUrl)) {
+            return@withContext Result.failure(Exception("The API address must use HTTPS (plain http only works for your own computer or home network)"))
         }
 
         val lines = text.lines()
@@ -131,7 +132,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                     })
                     put(JSONObject().apply {
                         put("role", "user")
-                        put("content", userPrompt)
+                        put("content", if (extraInstructions.isBlank()) userPrompt else "$userPrompt\n\nExtra wishes from the listener (follow them, but keep the JSON array and line count rules):\n${extraInstructions.trim()}")
                     })
                 }
 
