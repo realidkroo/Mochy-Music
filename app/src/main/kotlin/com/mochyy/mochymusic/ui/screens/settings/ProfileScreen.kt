@@ -1,9 +1,4 @@
-// ProfileScreen.kt
-//
-// The Mochy page. A dark header holds the profile ID card over a dot grid, with a giant MOCHY
-// column sliding up the right edge. Pull the header down and it fills the screen, the card flips to
-// a scratch-off barcode, and scratching it opens the month's recap (ui/screens/recap) - which hands
-// back to this header when it's done. Below: listening time (into Stats), version, settings.
+// the mochy page, a dark header holds the profile id card over a dot grid with a giant mochy column sliding up the right edge, pull the header down and it fills the screen and the card flips to a scratch off barcode that opens the month's recap, and below are listening time, version and settings
 
 package com.mochyy.mochymusic.ui.screens.settings
 
@@ -56,8 +51,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -187,7 +180,9 @@ import com.mochyy.mochymusic.ui.screens.update.UpdateHeadline
 import com.mochyy.mochymusic.ui.screens.update.rememberUpdateState
 import com.mochyy.mochymusic.ui.screens.update.showAboutSheet
 import com.mochyy.mochymusic.ui.screens.update.showUpdateSheet
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.stableSystemBars
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.UserProfileViewModel
@@ -274,8 +269,8 @@ fun ProfileScreen(navController: NavController) {
             liveAccountName = null
             return@LaunchedEffect
         }
-        com.music.innertube.YouTube.cookie = innerTubeCookie
-        com.music.innertube.YouTube.accountInfo().onSuccess { liveAccountName = it.name }
+        com.mochyy.mochymusic.backend.CatalogBackend.cookie = innerTubeCookie
+        com.mochyy.mochymusic.backend.CatalogBackend.accountInfo().onSuccess { liveAccountName = it.name }
     }
     val accountName = localUsername.ifBlank { liveAccountName.orEmpty() }
     val totalListeningMs by remember(database) { database.totalListeningTimeMs() }.collectAsState(initial = 0L)
@@ -481,8 +476,7 @@ fun ProfileScreen(navController: NavController) {
         ) {
             val viewportH = constraints.maxHeight.toFloat()
             val inset = with(density) { HomeContentInset.toPx() }
-            // on its side the header is the left pane, the card as big as fits between the logo and the bottom bar
-            // upright on a tablet the id card stops at 380dp instead of stretching across the screen
+            // on its side the header is the left pane with the card as big as fits between the logo and the bottom bar, and upright on a tablet the id card stops at 380dp instead of stretching across the screen
             val maxCardW = with(density) { 380.dp.toPx() }
             val paneW = if (landscape) constraints.maxWidth * LandscapePaneShare else constraints.maxWidth.toFloat()
             val landscapeTop = topPx + with(density) { LandscapeCardTop.toPx() }
@@ -640,8 +634,7 @@ fun ProfileScreen(navController: NavController) {
                                     cardOnScreen = Rect(p, Size(coords.size.width.toFloat(), coords.size.height.toFloat()))
                                 }
                                 .graphicsLayer {
-                                    // under the profile page the card holds still (no frames for nobody),
-                                    // and it eases back into leaning as the page closes over it again
+                                    // under the profile page the card holds still so no frames are spent for nobody, and it eases back into leaning as the page closes over it again
                                     val follow = profile.cardFollow.value
                                     var leanX = profile.heldTiltX
                                     var leanY = profile.heldTiltY
@@ -724,8 +717,7 @@ fun ProfileScreen(navController: NavController) {
                             }
                         }
 
-                        // pull hint: a chevron that, with a recap waiting, turns into words now and then; on its side
-                        // there's nothing to pull, so a tap turns the phone upright and opens the recap
+                        // pull hint, a chevron that turns into words now and then when a recap is waiting, and on its side there's nothing to pull so a tap turns the phone upright and opens the recap
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
@@ -1155,11 +1147,7 @@ private fun VersionCard(
     }
 }
 
-/**
- * The version card's capsule: "About app", or stringResource(R.string.profile_capsule_update) once one is out. The swap pops - the
- * capsule squashes and springs back past its size while the new word grows in on a bounce and
- * the width springs to fit it.
- */
+// the version card's capsule says about app or the update label once one is out, the swap pops with the capsule squashing and springing back while the new word grows in on a bounce and the width springs to fit
 @Composable
 private fun VersionCapsule(update: Boolean, onAbout: () -> Unit) {
     val shown = if (update) stringResource(R.string.profile_capsule_update) else stringResource(R.string.profile_capsule_about)

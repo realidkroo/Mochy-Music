@@ -1,8 +1,4 @@
-// RecapSnippetPlayer.kt
-//
-// The recap plays a bit of your top artist's song and your top song. It does that on its own small
-// player, so the real queue is never touched: the recap pauses the main player when it opens and
-// hands back to it when it closes.
+// the recaps play a bit of the songs behind their pages on their own small player so the real queue is never touched, the recap pauses the main player when it opens and hands back to it when it closes
 
 package com.mochyy.mochymusic.ui.screens.recap
 
@@ -18,10 +14,9 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
-import com.mochyy.mochymusic.constants.AudioQuality
+import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.extensions.toMediaItem
-import com.mochyy.mochymusic.utils.YTPlayerUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,8 +44,8 @@ internal class RecapSnippetPlayer(
         current.playWhenReady = !pause
     }
 
-    /** Starts [songId] from its beginning, fading in. Anything already playing fades out first. */
-    fun play(songId: String, fadeInMs: Long = 1400L) {
+    // starts songId at startMs, fading in; anything already playing fades out first
+    fun play(songId: String, startMs: Long = 0L, fadeInMs: Long = 1400L) {
         if (released || songId == playingId) return
         playingId = songId
         val previous = player
@@ -69,15 +64,13 @@ internal class RecapSnippetPlayer(
                 .setMediaSourceFactory(sources)
                 .build()
                 .apply {
-                    // no focus request: the main player is already paused, and taking focus
-                    // from it would stop it from resuming when the recap hands back
                     setAudioAttributes(
                         AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                         false,
                     )
                     volume = 0f
                     repeatMode = Player.REPEAT_MODE_OFF
-                    setMediaItem(item)
+                    setMediaItem(item, startMs)
                     prepare()
                     playWhenReady = !paused
                 }
@@ -91,7 +84,6 @@ internal class RecapSnippetPlayer(
         }
     }
 
-    /** Fades whatever is playing out and lets it go. */
     fun stop(fadeOutMs: Long = 900L) {
         playingId = null
         job?.cancel()
@@ -107,7 +99,7 @@ internal class RecapSnippetPlayer(
         player = null
     }
 
-    // the song the way the main player would play it, so local files and module songs work too; youtube straight when the service is down
+    // the song the way the main player would play it, so local files and module songs work too; the catalog pack straight when the service is down
     private suspend fun sourceFor(songId: String): Pair<MediaItem, MediaSource.Factory>? {
         songSource?.let { source ->
             val song = withContext(Dispatchers.IO) { runCatching { database.getSongById(songId) }.getOrNull() }
@@ -116,12 +108,12 @@ internal class RecapSnippetPlayer(
         }
         val data = withContext(Dispatchers.IO) {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            YTPlayerUtils.playerResponseForPlayback(songId, audioQuality = AudioQuality.AUTO, connectivityManager = cm).getOrNull()
+            CatalogBackend.resolveAudioStream(videoId = songId, quality = "AUTO", networkMetered = cm.isActiveNetworkMetered).getOrNull()
         } ?: return null
         val http = DefaultHttpDataSource.Factory()
-            .setDefaultRequestProperties(data.streamHeaders)
+            .setDefaultRequestProperties(data.headers)
             .setAllowCrossProtocolRedirects(true)
-        data.streamHeaders["User-Agent"]?.let { http.setUserAgent(it) }
+        data.headers["User-Agent"]?.let { http.setUserAgent(it) }
         return MediaItem.fromUri(data.streamUrl) to DefaultMediaSourceFactory(http)
     }
 
@@ -141,7 +133,6 @@ internal class RecapSnippetPlayer(
         val steps = (durationMs / 16L).coerceAtLeast(1L)
         for (i in 1..steps) {
             val t = i.toFloat() / steps
-            // ears hear loudness logarithmically: a squared ramp sounds even
             val eased = if (to > from) t * t else 1f - (1f - t) * (1f - t)
             p.volume = from + (to - from) * eased
             delay(16L)

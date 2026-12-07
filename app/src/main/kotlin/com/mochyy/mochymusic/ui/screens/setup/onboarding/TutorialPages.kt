@@ -33,8 +33,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,6 +71,9 @@ import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.damageBoundary
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.HighRefreshWhile
 import kotlinx.coroutines.delay
 
@@ -86,8 +87,7 @@ private fun tasksOf(page: Int): List<TutorialTask> = when (page) {
     else -> listOf(TutorialTask.TapChevron, TutorialTask.TapOtherMenu)
 }
 
-// where the whole phone sits for each step: 0 rests its top bezel below the header (bottom fading behind the buttons),
-// 1 glides the whole phone up so its bottom bezel rises clear of the buttons (top fading under the header)
+// where the whoel phone sits for each step, 0 rests its top bezel below the header with the bottom fading behind the buttons and 1 glides the whole phone up so its bottom bezel rises clear of the buttons with the top fading under the header
 private fun frameFor(page: Int, task: TutorialTask?): Float = when (task) {
     TutorialTask.HoldCover, TutorialTask.SwipeCover, TutorialTask.CloseLyrics, TutorialTask.TapOtherMenu -> 0f
     TutorialTask.SwitchCard, TutorialTask.OpenLyrics, TutorialTask.TapChevron -> 1f
@@ -98,8 +98,8 @@ private fun frameFor(page: Int, task: TutorialTask?): Float = when (task) {
 private val PhoneBezel = 8.dp
 private val PhoneOuterCorner = 38.dp
 private val PhoneInnerCorner = PhoneOuterCorner - PhoneBezel
-private val PhoneOuterShape = RoundedCornerShape(PhoneOuterCorner)
-private val PhoneInnerShape = RoundedCornerShape(PhoneInnerCorner)
+private val PhoneOuterShape by squarable { RoundedCornerShape(PhoneOuterCorner) }
+private val PhoneInnerShape by squarable { RoundedCornerShape(PhoneInnerCorner) }
 private val PhoneBezelColor = Color(0xFF3B3B3B)
 private val PhoneTopRestGap = 16.dp
 private val PhoneBottomRestGap = 18.dp

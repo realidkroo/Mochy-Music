@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -69,7 +67,6 @@ import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.entities.SpeedDialItem
 import com.mochyy.mochymusic.di.ModulesEntryPoint
-import com.mochyy.mochymusic.extensions.toggleRepeatMode
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.modules.security.ModuleActionGuard
@@ -124,9 +121,11 @@ import com.mochyy.mochymusic.ui.screens.devices.rememberDevicesLink
 import com.mochyy.mochymusic.ui.screens.devices.showDeviceIntegration
 import com.mochyy.mochymusic.ui.screens.search.searchRoute
 import com.mochyy.mochymusic.ui.screens.settings.devspace.openDevUrl
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.viewmodels.ModulesViewModel
-import com.music.innertube.models.WatchEndpoint
+import com.mochyy.mochymusic.module.catalog.WatchEndpoint
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -597,8 +596,8 @@ internal fun rememberPageActionRunner(page: PageContext): (ActionTarget) -> Unit
                     ButtonKind.Previous -> connection?.seekToPrevious()
                     ButtonKind.Next -> connection?.seekToNext()
                     ButtonKind.Like -> connection?.toggleLike()
-                    ButtonKind.Shuffle -> connection?.player?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
-                    ButtonKind.Repeat -> connection?.player?.toggleRepeatMode()
+                    ButtonKind.Shuffle -> connection?.toggleShuffle()
+                    ButtonKind.Repeat -> connection?.toggleRepeat()
                     ButtonKind.Forward -> connection?.let { it.seekTo((it.player.currentPosition + 10_000L).coerceAtLeast(0L)) }
                     ButtonKind.Rewind -> connection?.let { it.seekTo((it.player.currentPosition - 10_000L).coerceAtLeast(0L)) }
                     ButtonKind.Forward30 -> connection?.let { it.seekTo((it.player.currentPosition + 30_000L).coerceAtLeast(0L)) }

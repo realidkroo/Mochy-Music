@@ -2,7 +2,6 @@
 <resources>
     <!-- device integration: the sheet that lists paired devices -->
     <string name="devices_title">Device integration</string>
-    <string name="devices_row_detail">Link your TV, computer, another phone or a tablet on the same Wi-Fi</string>
     <string name="devices_hero">Connect up to 10 devices on your Wi-Fi: your other phone, tablet, computer, TV, car head unit and more.</string>
     <string name="devices_mine">My devices</string>
     <string name="devices_add_more">Add more devices here</string>
@@ -82,6 +81,7 @@
     <string name="remote_settings_retry">Try again</string>
     <string name="remote_setting_failed">Couldn\'t change that on %1$s</string>
     <string name="remote_seconds">%1$d s</string>
+    <string name="remote_settings_follow">While you control %1$s, the settings you change here change there too.</string>
 
     <!-- the settings a controlling phone sees, sent by the device that has them -->
     <string name="link_section_playback">Playback</string>
@@ -115,4 +115,16 @@
     <string name="link_setting_studio_for_videos">Play the studio version of music videos</string>
     <string name="link_setting_data_saver">Data saver</string>
     <string name="link_setting_player_style">Player look</string>
+    <string name="link_section_now_playing">Now playing</string>
+    <string name="link_setting_pause_on_mute">Pause when muted</string>
+    <string name="link_setting_remember_state">Remember the queue</string>
+    <string name="link_setting_keep_shuffle">Keep shuffle on</string>
+    <string name="link_setting_hide_explicit">Hide explicit songs</string>
+    <string name="link_setting_lyrics_blur">Blur the lyric lines further away</string>
+    <string name="link_setting_animated_covers">Animated covers</string>
+    <string name="link_setting_animated_covers_best">Sharpest animated covers</string>
+    <string name="link_setting_video_background">Music video behind the player</string>
+    <string name="remote_menu_song_details">Song details</string>
+    <string name="remote_menu_youtube_video">YouTube video</string>
+    <string name="remote_menu_high_quality_covers">High quality covers</string>
 </resources>

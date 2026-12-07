@@ -1,12 +1,4 @@
-// LibraryImportFlow.kt
-//
-// "Sync and add your music" from the Library: the onboarding's own import pages - pick a provider,
-// sign in on its page in a browser sheet inside this sheet, choose what to bring in, and for
-// YouTube Music whether to keep it in sync - in one sheet over the Library, instead of sending the
-// user off to the Experimental import screens. Under the providers, a playlist link can be pasted
-// instead of signing in. The pages themselves are the onboarding's; only the steps around them live
-// here. The import runs in the background once started, and the Library's banner turns into its
-// progress bar.
+// sync and add your music from the library, the onboarding's own import pages in one sheet over the library, pick a provider, sign in on its page in a browser sheet, choose what to bring in and for youtube music whether to keep it in sync, instead of sending the user off to the experimental import screens, a playlist link can be pasted under the providers, the pages themselves are the onboarding's and only the steps around them live here, and the import runs in the background once started while the library's banner turns into its progress bar
 
 package com.mochyy.mochymusic.ui.screens.library
 
@@ -25,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +54,7 @@ import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderListPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderSetupPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.SyncOptionsPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.WhatToSyncPage
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.viewmodels.ImportSyncViewModel
 import com.mochyy.mochymusic.viewmodels.OnboardingViewModel
 import com.mochyy.mochymusic.viewmodels.PendingImport

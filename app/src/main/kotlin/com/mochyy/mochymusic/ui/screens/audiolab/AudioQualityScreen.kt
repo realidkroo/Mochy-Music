@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,9 +48,10 @@ import androidx.compose.runtime.collectAsState
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.ModuleFeature
 import com.mochyy.mochymusic.module.jiosaavn.JioSaavnModule
-import com.mochyy.mochymusic.module.applemusic.AppleMusicModule
+import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
 import com.mochyy.mochymusic.modules.SourceModules
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.viewmodels.ModulesViewModel
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.AudioQuality
@@ -122,10 +122,25 @@ fun AudioQualityScreen(navController: NavController, modules: ModulesViewModel =
     val effective = when (first) {
         null -> Effective(AudioQuality.LOW, stringResource(R.string.aq_nothing_on), stringResource(R.string.aq_turn_provider_on))
         MonochromeModule.Id -> Effective(AudioQuality.LOSSLESS, "Monochrome", "FLAC · lossless")
-        AppleMusicModule.Id -> {
-            val pick = entries.firstOrNull { it.module.info.id == first }?.picks?.get(AppleMusicModule.ChoiceQuality)
-            if (pick == AppleMusicModule.OptionHe64) Effective(AudioQuality.MEDIUM, "Apple Music", "HE-AAC 64")
+        ServiceIds.APPLE_MUSIC -> {
+            val pick = entries.firstOrNull { it.module.info.id == first }?.picks?.get("quality")
+            if (pick == "he64") Effective(AudioQuality.MEDIUM, "Apple Music", "HE-AAC 64")
             else Effective(AudioQuality.HIGH, "Apple Music", "AAC 256")
+        }
+        ServiceIds.SPOTIFY -> {
+            val pick = entries.firstOrNull { it.module.info.id == first }?.picks?.get("quality")
+            if (pick == "aac128") Effective(AudioQuality.MEDIUM, "Spotify", "AAC 128")
+            else Effective(AudioQuality.HIGH, "Spotify", "AAC 256")
+        }
+        ServiceIds.NAVIDROME -> {
+            val pick = entries.firstOrNull { it.module.info.id == first }?.picks?.get("quality")
+            when (pick) {
+                "opus192" -> Effective(AudioQuality.HIGH, "Navidrome", "Opus 192")
+                "mp3_320" -> Effective(AudioQuality.HIGH, "Navidrome", "MP3 320")
+                "mp3_192" -> Effective(AudioQuality.MEDIUM, "Navidrome", "MP3 192")
+                "flac" -> Effective(AudioQuality.LOSSLESS, "Navidrome", "FLAC · lossless")
+                else -> Effective(AudioQuality.LOSSLESS, "Navidrome", "Original · lossless")
+            }
         }
         JioSaavnModule.Id -> {
             val pick = entries.firstOrNull { it.id == first }?.picks?.get(JioSaavnModule.ChoiceQuality) ?: JioSaavnModule.Option320
@@ -268,7 +283,9 @@ private fun Footnote(text: String) {
 }
 
 internal fun providerLogo(id: String): Int? = when (id) {
-    AppleMusicModule.Id -> R.drawable.provider_apple_music
+    ServiceIds.APPLE_MUSIC -> R.drawable.provider_apple_music
+    ServiceIds.SPOTIFY -> R.drawable.provider_spotify
+    ServiceIds.NAVIDROME -> R.drawable.provider_navidrome
     MonochromeModule.Id -> R.drawable.provider_monochrome
     SourceModules.YouTubeId -> R.drawable.provider_youtube_music
     else -> null

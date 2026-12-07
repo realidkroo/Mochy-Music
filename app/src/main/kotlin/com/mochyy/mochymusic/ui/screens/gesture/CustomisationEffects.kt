@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +64,8 @@ import com.mochyy.mochymusic.constants.PlayerStatusBarKey
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.AnimationSpeeds
 import com.mochyy.mochymusic.ui.utils.animationSpeedLabel
 import com.mochyy.mochymusic.utils.rememberEnumPreference
@@ -80,7 +81,7 @@ private const val DefaultBlurStrength = 25f
 // the blur card leaves this much room for its preview, narrower than a style card's so the switches fit beside it
 private val BlurPreviewWidth = 104.dp
 
-private val PillShape = RoundedCornerShape(14.dp)
+private val PillShape by squarable { RoundedCornerShape(14.dp) }
 private val PillTextStyleCache = com.mochyy.mochymusic.ui.theme.globalTextStyle(
     TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = (-0.02).em),
 )
@@ -254,20 +255,27 @@ private fun LyricsReadingToggles(modifier: Modifier = Modifier) {
     com.mochyy.mochymusic.ui.screens.audiolab.LabCard(padding = 20.dp, modifier = modifier) {
         com.mochyy.mochymusic.ui.screens.audiolab.LabToggleRow(
             title = stringResource(R.string.customise_lyrics_romanisation),
-            subtitle = stringResource(R.string.customise_lyrics_romanisation_desc),
             checked = romanize,
             onCheckedChange = { on -> languages.forEach { it.value = on } },
         )
         com.mochyy.mochymusic.ui.screens.audiolab.LabToggleRow(
             title = stringResource(R.string.settings_romanize_as_main),
-            subtitle = stringResource(R.string.settings_romanize_as_main_desc),
             checked = asMain,
             onCheckedChange = onAsMain,
             enabled = romanize,
         )
+        val (readingScript, onReadingScript) = rememberPreference(
+            com.mochyy.mochymusic.constants.LyricsReadingScriptKey,
+            defaultValue = com.mochyy.mochymusic.constants.defaultReadingScript(),
+        )
+        com.mochyy.mochymusic.ui.screens.audiolab.LabToggleRow(
+            title = stringResource(R.string.settings_reading_in_hangul),
+            checked = readingScript == "hangul",
+            onCheckedChange = { onReadingScript(if (it) "hangul" else "latin") },
+            enabled = romanize,
+        )
         com.mochyy.mochymusic.ui.screens.audiolab.LabToggleRow(
             title = stringResource(R.string.customise_lyrics_translation),
-            subtitle = stringResource(R.string.customise_lyrics_translation_desc),
             checked = translate,
             onCheckedChange = { on ->
                 onTranslate(on)
@@ -277,7 +285,6 @@ private fun LyricsReadingToggles(modifier: Modifier = Modifier) {
         )
         com.mochyy.mochymusic.ui.screens.audiolab.LabToggleRow(
             title = stringResource(R.string.settings_floating_lyrics),
-            subtitle = stringResource(R.string.settings_floating_lyrics_desc),
             checked = floating,
             onCheckedChange = onFloating,
         )

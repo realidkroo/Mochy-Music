@@ -11,7 +11,10 @@ import com.mochyy.mochymusic.ui.screens.devices.DeviceIntegrationRoute
 import com.mochyy.mochymusic.ui.screens.gesture.FontHighlightKey
 import com.mochyy.mochymusic.ui.screens.settings.importsync.YouTubeSyncRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.IntegrationsRoute
+import com.mochyy.mochymusic.ui.screens.settings.integrations.apple.AppleMusicIntegrationRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.discord.DiscordRoute
+import com.mochyy.mochymusic.ui.screens.settings.integrations.navidrome.NavidromeIntegrationRoute
+import com.mochyy.mochymusic.ui.screens.settings.integrations.spotify.SpotifyRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.scrobbleServiceRoute
 import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute
 
@@ -40,6 +43,7 @@ internal val SettingsCategoriesCatalog: List<SettingsCategoryDef> = listOf(
     SettingsCategoryDef("behaviour", "general_settings", R.string.settings_app_behaviour, R.drawable.settings),
     SettingsCategoryDef("customisation", "customisation_settings", R.string.settings_customisation_category, R.drawable.palette),
     SettingsCategoryDef("storage", "storage_settings", R.string.storage, R.drawable.storage),
+    SettingsCategoryDef("security", SecuritySettingsRoute, R.string.security_settings, R.drawable.security),
     SettingsCategoryDef("integrations", IntegrationsRoute, R.string.integrations, R.drawable.integration),
     SettingsCategoryDef("devices", DeviceIntegrationRoute, R.string.devices_title, R.drawable.cast_connected),
     SettingsCategoryDef("modules", "modules", R.string.settings_modules_category, R.drawable.library_add),
@@ -55,6 +59,7 @@ internal fun findSettingsCategory(raw: String): SettingsCategoryDef? {
         "behaviour", "behavior", "general", "general_settings", "app_behaviour" -> "behaviour"
         "customisation", "customization", "appearance", "customisation_settings" -> "customisation"
         "storage", "storage_settings" -> "storage"
+        "security", "privacy", "security_settings" -> "security"
         "integrations" -> "integrations"
         "devices", "device_integration" -> "devices"
         "modules" -> "modules"
@@ -107,7 +112,6 @@ internal val LocalizedSettingsTitles = mapOf(
     "App behaviour" to R.string.settings_app_behaviour,
     "Playback" to R.string.settings_playback_category,
     "Now playing" to R.string.settings_now_playing,
-    "Disable description on settings" to R.string.settings_hide_descriptions,
     "Cover rounding" to R.string.customise_cover_rounding,
     "Playlist styles" to R.string.customise_playlist_styles,
     "Player styles" to R.string.customise_player_styles,
@@ -128,6 +132,7 @@ internal val LocalizedSettingsPages = mapOf(
     "Now playing" to R.string.settings_now_playing,
     "Customisation" to R.string.settings_customisation_category,
     "Storage" to R.string.storage,
+    "Security & privacy" to R.string.security_settings,
     "Audio Lab" to R.string.settings_audio_lab_category,
     "Modules" to R.string.settings_modules_category,
     "Integrations" to R.string.integrations,
@@ -161,7 +166,6 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Larp mode", "App behaviour", "general_settings", "larp 67 flac 768 khz wadax atlantis dac hi-res lossless bit-perfect flex"),
     SettingsEntry("App language", "App behaviour", "general_settings", "language bahasa locale device system indonesia english translate", R.string.app_language),
     SettingsEntry("Disable App Updates notice", "App behaviour", "general_settings", "update popup notification updater"),
-    SettingsEntry("Disable description on settings", "App behaviour", "general_settings", "hide subtitle text rows titles only"),
     SettingsEntry("Offline mode", "App behaviour", "general_settings", "play downloaded cache offline"),
     SettingsEntry("Data saver", "App behaviour", "general_settings", "data saver mobile metered cellular bandwidth lower quality canvas video"),
     SettingsEntry("Proxy", "App behaviour", ProxySettingsRoute, "proxy socks http server vpn network region country blocked bot sign in"),
@@ -170,6 +174,8 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Pause search history", "App behaviour", "general_settings", "search history pause private incognito privacy", R.string.pause_search_history),
     SettingsEntry("Count plays on YouTube views", "App behaviour", "general_settings", "youtube history plays views report count privacy", R.string.settings_youtube_plays),
     SettingsEntry("Override lyrics sorting", "App behaviour", "general_settings", "lyrics provider order sort priority duet word sync apple music source", R.string.settings_lyrics_order_override),
+    SettingsEntry("Hide AI music", "App behaviour", "general_settings", "ai artificial intelligence generated cover suno udio slop filter recommendations radio autoplay home", R.string.settings_hide_ai_music),
+    SettingsEntry("Artists you marked as AI", "App behaviour", "general_settings", "ai artists hidden blocked marked show again unblock recommendations", R.string.settings_ai_artists),
 
     // Playback
     SettingsEntry("Playback", "Playback", PlaybackSettingsRoute, "background bluetooth shuffle skip silence mute queue failure"),
@@ -194,7 +200,7 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Tinted lyrics", "Now playing", NowPlayingSettingsRoute, "lyrics soft light blend tint colour color cover inactive grey gray lines"),
     SettingsEntry("Floating lyrics overlay bubble", "Now playing", NowPlayingSettingsRoute, "floating lyrics overlay bubble pill other apps draw over", R.string.settings_floating_lyrics),
     SettingsEntry("Lyrics in the notification", "Now playing", NowPlayingSettingsRoute, "lyrics notification lock screen title status bar media line sung", R.string.settings_notification_lyrics),
-    SettingsEntry("Lyrics on the island", "Now playing", NowPlayingSettingsRoute, "lyrics island hyperos xiaomi hyper island live update status bar chip line sung", R.string.settings_island_lyrics),
+    SettingsEntry("Lyrics on the island", "Now playing", NowPlayingSettingsRoute, "lyrics island hyperos xiaomi hyper super island live update status bar chip line sung vivo iqoo originos origin atomic", R.string.settings_island_lyrics),
     SettingsEntry("Always enable Youtube background", "Now playing", NowPlayingSettingsRoute, "youtube video background canvas"),
     SettingsEntry("Video quality", "Now playing", NowPlayingSettingsRoute, "video quality resolution 4k 2160p 1440p 1080p 720p 480p sharp", R.string.video_quality),
     SettingsEntry("Disable auto-playing YouTube video", "Now playing", NowPlayingSettingsRoute, "music video live autoplay cover"),
@@ -217,6 +223,7 @@ internal val SettingsIndex = listOf(
     SettingsEntry("USB DAC passthrough", "Audio Lab", "audio_pass", "bit perfect bitperfect passthrough sample rate dac usb resample"),
     SettingsEntry("Hi-res output", "Audio Lab", "audio_pass", "hi res 24 bit float precision lossless flac quality"),
     SettingsEntry("Hi-fi resampler", "Audio Lab", "audio_pass", "resample sample rate 44.1 48 khz sinc src quality filter"),
+    SettingsEntry("Signal path", "Audio Lab", "audio_pass", "signal path chain integrity score bit perfect bitperfect verify check dac usb exclusive clipping peak", R.string.signal_path_option),
     SettingsEntry("Reverb", "Audio Lab", "audio_fx", "room hall echo space fx effect"),
     SettingsEntry("Loudness", "Audio Lab", "audio_fx", "boost louder compressor limiter night mode fx"),
     SettingsEntry("Audio Normalization", "Audio Lab", "audio_fx", "even out songs loudness volume gain replaygain normalize"),
@@ -225,25 +232,37 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Playback speed", "Audio Lab", "audio_fx", "tempo pitch slowed nightcore preserve pitch"),
     SettingsEntry("Exponential volume", "Audio Lab", "audio_fx", "volume curve logarithmic limit"),
     SettingsEntry("Modules", "Modules", "modules", "apple music source module plugin extension stream subscription"),
-    SettingsEntry("Apple Music", "Modules", "module/applemusic", "apple music itunes subscription stream aac"),
+    SettingsEntry("Apple Music", "Modules", "module/applemusic", "apple music itunes subscription stream aac playlists albums history"),
+    SettingsEntry("Spotify", "Modules", "module/spotify", "spotify module integration playlists albums history canvas"),
     SettingsEntry("Monochrome", "Modules", "module/monochrome", "monochrome lossless flac hi-res tidal"),
     SettingsEntry("Provider order", "Audio Lab", "audio_quality", "source order apple music monochrome youtube priority"),
     SettingsEntry("YouTube Music", "Audio Lab", "audio_quality", "youtube turn off disable provider only monochrome apple music"),
 
     // Integrations
+    SettingsEntry("YouTube Music", "Integrations", YouTubeSyncRoute, "youtube ytm sync account sign in likes library playlists history"),
+    SettingsEntry("Apple Music", "Integrations", AppleMusicIntegrationRoute, "apple music integration playlists albums library history link copy import"),
+    SettingsEntry("Navidrome", "Integrations", NavidromeIntegrationRoute, "navidrome subsonic opensubsonic self hosted flac lossless server playlists albums genres sync"),
+    SettingsEntry("Spotify", "Integrations", SpotifyRoute, "spotify integration playlists liked songs albums history link copy import canvas"),
     SettingsEntry("Discord", "Integrations", DiscordRoute, "discord rich presence rpc status activity listening playing profile behaviour pause clear"),
     SettingsEntry("Last.fm", "Integrations", scrobbleServiceRoute(ScrobbleSite.LASTFM), "lastfm scrobble scrobbling history stats account sign in"),
     SettingsEntry("Libre.fm", "Integrations", scrobbleServiceRoute(ScrobbleSite.LIBREFM), "librefm scrobble scrobbling history stats account sign in"),
     SettingsEntry("ListenBrainz", "Integrations", scrobbleServiceRoute(ScrobbleSite.LISTENBRAINZ), "listenbrainz musicbrainz scrobble scrobbling history stats account token sign in"),
     SettingsEntry("Now Playing", "Integrations", scrobbleServiceRoute(ScrobbleSite.LASTFM), "scrobble now playing status profile lastfm librefm listenbrainz"),
     SettingsEntry("Send likes", "Integrations", scrobbleServiceRoute(ScrobbleSite.LASTFM), "love loved songs lastfm librefm listenbrainz scrobble"),
-    SettingsEntry("YouTube Music", "Integrations", YouTubeSyncRoute, "youtube ytm sync account sign in likes library playlists history"),
 
     // Storage
     SettingsEntry("Storage", "Storage", "storage_settings", "space disk size cache downloads clear free junk delete"),
     SettingsEntry("Music cache limit", "Storage", "storage_settings", "cache size limit space song stream"),
     SettingsEntry("Manage downloads", "Storage", "storage_settings", "downloads delete remove biggest offline space"),
     SettingsEntry("Remove all downloads", "Storage", "storage_settings", "delete clear downloads offline space"),
+
+    // Security & privacy
+    SettingsEntry("Security & privacy", "Security & privacy", SecuritySettingsRoute, "security privacy lock passcode pin screenshot recording http localhost termux", R.string.security_settings),
+    SettingsEntry("Passcode lock", "Security & privacy", SecuritySettingsRoute, "lock pin passcode password profile start open", R.string.security_passcode_lock),
+    SettingsEntry("Hide from screenshots", "Security & privacy", SecuritySettingsRoute, "screenshot screen recording record black secure recents preview drm", R.string.disable_screenshot),
+    SettingsEntry("Block audio recording", "Security & privacy", SecuritySettingsRoute, "audio record capture screen recorder rip drm internal sound", R.string.security_block_audio),
+    SettingsEntry("Allow HTTP", "Security & privacy", SecuritySettingsRoute, "http plain cleartext termux localhost 127.0.0.1 local server port home network lan nas tailscale self hosted module", R.string.security_allow_http),
+    SettingsEntry("Local network & Tailscale", "Security & privacy", SecuritySettingsRoute, "local network lan tailscale nas home server navidrome self hosted module", R.string.module_local_network),
 
     // Experimental & devices
     SettingsEntry("Device integration", "Import & sync", DeviceIntegrationRoute, "tv television android tv google tv phone tablet car head unit pair link sync stream downloads big screen remote control devices"),

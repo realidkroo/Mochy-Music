@@ -64,10 +64,10 @@
     <string name="audiopass_hires">Hi-res output (32-bit)</string>
     <string name="audiopass_exclusive">Exclusibve stugf</string>
     <string name="audiopass_resampler">Mochy own Hi-fi resampler</string>
-    <string name="audiopass_resampler_desc">Speaker and headphone jack only. Songs are brought to the phone\'s own rate with a cleaner filter than Android\'s.</string>
     <string name="audiopass_passthrough">Bit-perfect passthrough</string>
-    <string name="audiopass_passthrough_desc">Songs reach the DAC as they are, without Android mixing or resampling them.</string>
     <string name="audiopass_modes">Modes</string>
+    <string name="audiopass_mode_native">Native</string>
+    <string name="audiopass_mode_native_desc">Mochy decodes FLAC itself with libFLAC and sends every song to the DAC at its own rate, the best way your phone has. Only when the DAC can\'t take a rate does Mochy\'s own filter convert it.</string>
     <string name="audiopass_mode_song_rate">Song\'s rate</string>
     <string name="audiopass_mode_song_rate_desc">Android runs the DAC at each song\'s own rate. Effects keep working.</string>
     <string name="audiopass_mode_bit_perfect">Bit-perfect</string>
@@ -94,6 +94,8 @@
     <string name="audiopass_now_bitperfect">Bit-perfect to %1$s · %2$s kHz · %3$s-bit</string>
     <string name="audiopass_now_untouched">Untouched to %1$s · %2$s kHz · %3$s-bit. The song itself was compressed before it got here.</string>
     <string name="audiopass_now_inexact">Reaching %1$s unchanged, but this song\'s samples were already rounded before Mochy got them.</string>
+    <string name="audiopass_now_converted">Exclusive to %1$s · %2$s → %3$s kHz · %4$s-bit. The DAC can\'t take the song\'s own rate, so Mochy\'s own filter converts it.</string>
+    <string name="audiopass_now_scaled">Exclusive to %1$s · %2$s kHz · %3$s-bit, but with the phone\'s volume below full, Android may scale the samples. For bit-perfect, turn your amp down, then the phone all the way up.</string>
     <string name="audiopass_now_waiting">Its Ready rn. The next song it can take -> straight intto the dac.</string>
     <string name="audiopass_now_fell">A %1$s kHz %2$s-bit song couldn\'t open the DAC this way, so it plays the normal way.</string>
     <string name="audiopass_usb_title">Direct USB</string>
@@ -101,11 +103,12 @@
     <string name="audiopass_usb_permission_hint">Android asks each time the DAC is plugged in. Until you allow it, songs play the normal way.</string>
     <string name="audiopass_usb_no_dac">Plug in a USB DAC and Mochy takes it from here.</string>
     <string name="audiopass_fixed_volume">DACs without a volume of their own</string>
-    <string name="audiopass_fixed_volume_desc">Plays them at full scale, so only their own knob turns them down. This can be very loud with sensitive headphones.</string>
     <string name="audiopass_usb_driver">USB driver</string>
     <string name="audiopass_usb_driver_mochy">Mochy\'s own</string>
     <string name="audiopass_usb_driver_libusb">libusb</string>
     <string name="audiopass_usb_driver_desc">Mochy\'s own talks to the DAC directly. libusb is the open source library many USB audio players use; try it if a DAC clicks, stays silent or won\'t start, then switch back if it\'s no better.</string>
+    <string name="audiopass_every_rate">Every rate, even ones the DAC doesn\'t list</string>
+    <string name="audiopass_every_rate_desc">Sends a song at its own rate even when the DAC says it can\'t play it. Some DACs play it perfectly; others crackle. Try it, and turn it back off if a rate sounds worse.</string>
     <string name="audiopass_dac_volume">DAC volume</string>
     <string name="audiopass_dac_volume_desc">Set on the DAC itself, so the music isn\'t scaled. The volume keys move it too.</string>
     <string name="audiopass_value_db">%1$s dB</string>

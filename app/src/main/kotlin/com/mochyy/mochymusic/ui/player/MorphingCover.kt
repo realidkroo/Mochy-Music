@@ -97,6 +97,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.constants.ThumbnailCornerRadius
 import com.mochyy.mochymusic.extensions.togglePlayPause
+import com.mochyy.mochymusic.ui.component.lookCover
 import com.mochyy.mochymusic.ui.player.models.TrackInfo
 import com.mochyy.mochymusic.ui.utils.resize
 import androidx.compose.runtime.LaunchedEffect
@@ -115,7 +116,7 @@ import com.mochyy.mochymusic.ui.player.flagship.SkipCycleState
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.isActive
-import com.mochyy.mochymusic.canvas.CanvasArtwork
+import com.mochyy.mochymusic.module.catalog.CanvasArtwork
 import com.mochyy.mochymusic.LocalGlassState
 import com.mochyy.mochymusic.constants.CanvasThumbnailAnimationKey
 import com.mochyy.mochymusic.constants.CanvasWifiOnlyKey
@@ -244,13 +245,7 @@ private const val MiniVideoUntil = 0.4f
 
 private val LyricsHeaderCornerRadius = 12.dp
 
-/*
- * Where the cover actually lands in lyrics mode. LyricsScreen's header has to place its hitbox and
- * its menu button against these exact values - the artwork is drawn by the morph layer, not by the
- * header, so the two are only aligned if they agree on the numbers. They previously did not: the
- * header put its 60dp hitbox at statusBar + 14dp while the art rendered at statusBar + 28dp, so
- * taps landed above the artwork and the menu sat 14dp high of the cover's centre.
- */
+// where the cover lands in lyrics mode, the header must place its hitbox and menu button against these exact values or taps land above the artwork
 internal val LyricsHeaderArtSize = 60.dp
 internal val LyricsHeaderArtX = 36.dp
 internal val LyricsHeaderArtTopFromStatusBar = 28.dp
@@ -363,11 +358,10 @@ private fun Modifier.morphLayout(
             floatArrayOf(previousX, previousY, -1f, -1f)
         }
         MorphElement.TEXT -> {
-
             val textX = lerpF(endpointsPx.miniTextXPx, endpointsPx.fullTextXPx, p) + hOffset
             val textY = lerpF(0f, endpointsPx.fullTextYPx + endpointsPx.coverOffset(), p)
-            val textW = lerpF(endpointsPx.miniTextWidthPx, endpointsPx.fullTextWidthPx, p)
-            floatArrayOf(textX, textY, textW, endpointsPx.miniHeightPx)
+            // fixed width during the 0..0.5 fade-out avoids per-frame text relayout and 15+ unique-size offscreen render targets
+            floatArrayOf(textX, textY, endpointsPx.miniTextWidthPx, endpointsPx.miniHeightPx)
         }
         MorphElement.BACKDROP -> {
 
@@ -426,18 +420,11 @@ fun MorphingCover(
     studioArtModifier: Modifier = Modifier,
     /** The editor's top bar frosts the cover, so the glass keeps capturing while it's up. */
     glassActiveInEdit: () -> Boolean = { false },
-    /**
-     * Another player style is the live one and draws the whole open player itself. Only the mini
-     * player's part of this stays: the thumbnail, which fades out as the sheet opens. The flagship's
-     * backdrop, canvas, video and their clocks don't run at all.
-     */
+    // another style draws the whole open plyer itself, so only the mini player's thumbnail stays and the flagship's backdrop, canvas, video and clocks don't run
     alternateStyle: Boolean = false,
     // the full video mode: its video keeps playing in the mini player, as the flagship's does
     miniVideo: Boolean = false,
-    /**
-     * How far the controls under the cover were moved, px down (up when negative): its region
-     * ends where they start, so the cover zooms with them. Read while laying out only.
-     */
+    // how far the controls under the cover were moved in px, its region ends where they start so the cover zooms with them, read while laying out only
     coverOffsetProvider: () -> Float = { 0f },
     // told when a youtube video starts or stops showing on the cover, so the chevron can offer the full video mode
     onVideoShowingChange: (Boolean) -> Unit = {},
@@ -452,8 +439,7 @@ fun MorphingCover(
 
     val isDiscStyle = coverStyle.isDisc && !alternateStyle
 
-    // Without blur the seam can't soften the edge-to-edge cover's bottom into the backdrop, so the
-    // cover fades its own bottom edge out instead - picture, canvas and video alike.
+    // without blur the seam can't soften the edge to edge cover's bottom, so the cover fades its own bottom edge out instead
     val coverBlur = rememberCoverBlurAvailable()
     // the new flagship's sharp cover fades out at its bottom into a blurred copy of itself behind it
     val fadeCoverEdge = (!coverBlur || frostedCover) && coverStyle == PlayerCoverStyle.EDGE_TO_EDGE
@@ -467,13 +453,11 @@ fun MorphingCover(
     val disableVideoAutoplay = rememberPreference(DisableVideoAutoplayKey, defaultValue = false).value || dataSaving
     val currentMetadata by (playerConnection?.mediaMetadata ?: remember { kotlinx.coroutines.flow.MutableStateFlow(null) })
         .collectAsState()
-    // a track that is a video itself (a music video or live row, the Videos search tab) plays that
-    // video here on its own; songs only get one when the video background setting asks for it
+    // a track that is a video itself plays that video here on its own, sogns only get one when the video background setting asks
     val songIsVideo = currentMetadata?.id == trackInfo.mediaId && currentMetadata?.isVideoSong == true
     val trackIsVideo = !disableVideoAutoplay && songIsVideo
     val playVideoBackground = if (alternateStyle) miniVideo else forceVideoBackground || playVideoPref || trackIsVideo
-    // the audio of a track that is a video is that very video, so its own stream lines up exactly and needs no search;
-    // the full video mode asked for the video itself, so it plays its own even with autoplay off, as the mode does
+    // a video track's audio is that very video so it lines up with no search, and the full video mode plays its own even with autoplay off
     val videoInfo = rememberSongVideo(
         mediaId = trackInfo.mediaId,
         title = trackInfo.title,
@@ -513,8 +497,7 @@ fun MorphingCover(
         val miniHeight = pillFrame.height
         val miniArtWidth = animatedMiniArtWidth
         val miniArtHeight = 48.dp * miniScale
-        // 8dp in from the pill's edge, as from its top and bottom, so the cover lines up with the
-        // nav bar's first tab highlight right under it
+        // 8dp in from the pill's edge like its top and bottom, so the cover lines up with the nav bar's frist tab highlight
         val miniArtX = pillFrame.start + 8.dp
         val miniArtY = (miniHeight - miniArtHeight) / 2
 
@@ -607,9 +590,7 @@ fun MorphingCover(
     val longPressEnabled by remember {
         derivedStateOf { progressProvider() > 0.9f && lyricsProgressProvider() < 0.1f }
     }
-    // Read through these inside the gesture detector, which is keyed on nothing: the callers pass
-    // fresh lambdas on every recomposition, and restarting the detector for each one would drop
-    // the second tap of a double tap.
+    // read through these inside the gesture detector, which is keyed on nothing, because restarting it for each fresh lambda would drop the second tap of a double tap
     val currentOnLongPress by androidx.compose.runtime.rememberUpdatedState(onLongPressCover)
     val currentOnDoubleTap by androidx.compose.runtime.rememberUpdatedState(onDoubleTapCover)
     val currentOnTap by androidx.compose.runtime.rememberUpdatedState(onTapCover)
@@ -619,11 +600,7 @@ fun MorphingCover(
         derivedStateOf { !editMode && progressProvider() > 0.9f && lyricsProgressProvider() < 0.6f }
     }
 
-    // Swiping the full-size cover sideways slides the player's row of songs under the finger (see
-    // SongCarousel): the next song's cover comes in as this one goes, and letting go carries on into
-    // it. Only while the cover is the full-size one - the mini player's swipe is the sheet's, and in
-    // the lyrics header it's a thumbnail. On a record, the swipe runs the row of records instead,
-    // the arm and the room staying put.
+    // swiping the full size cover sideways slides the row of songs under the finger, only on the full size cover since the mini player's swipe is the sheet's, and on a record the row of records moves instead
     val carousel = LocalSongCarousel.current
     val currentCarousel by androidx.compose.runtime.rememberUpdatedState(carousel)
     val coverSwipeEnabled by remember(editMode) {
@@ -637,9 +614,7 @@ fun MorphingCover(
     val warpShader = rememberWarpShader()
 
     val warpTimeState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    // Started and stopped from a flow, not keyed on a derived state: read in composition, its flip
-    // recomposed all of this in the first frames of every open.
-    // the new flagship's open player hides the backdrop completely under its cover and mirror, so nothing there needs to move
+    // started and stopped from a flow, read as derived state in composition its flip recomposed all of this in the frist frames of every open, and the new flagship hides the backdrop under its cover
     val backdropHidden = frostedCover && coverBlur && coverStyle == PlayerCoverStyle.EDGE_TO_EDGE
     val appObscured = com.mochyy.mochymusic.LocalAppContentObscured.current
     LaunchedEffect(editMode, alternateStyle, backdropHidden) {
@@ -702,11 +677,10 @@ fun MorphingCover(
     // it leaves with the canvas as the sheet closes, so the picture and its own mirror take over together
     val canvasMirrorAlpha = remember(canvasMirrorOn) { { canvasMirrorOn.value * canvasSheetFade(progressProvider()) } }
 
-    // (The mini player's press tilt is the sheet's own now - see BottomSheet - so it tilts the
-    // pill's outline with what's in it, and eases out into the open instead of snapping off.)
+    // the mini player's press tilt is the sheet's own now, so it tilts the pill's outline with what's in it and eases out into the open
     Box(
         modifier = modifier
-            .glassRoot(glassState, isActive = { !editMode || glassActiveInEdit() })
+            .glassRoot(glassState, isActive = { !alternateStyle && progressProvider() > 0.001f && (!editMode || glassActiveInEdit()) })
     ) {
 
         SheetPillGlass(
@@ -749,10 +723,7 @@ fun MorphingCover(
             backgroundStyle = backgroundStyle,
             coverStyle = coverStyle,
             pureBlack = pureBlack,
-            // The video's backdrop is its reflection under a full-width video, so only the
-            // edge-to-edge cover has one. The squared cover's reflection covered a strip below it,
-            // and the discs play no video at all - both faded the cover's colours out for a bare
-            // grey surface on every song with a video.
+            // the video's backdrop is its reflection under a full width video, so only the edge to edge cover has one, the others faded the colours out for a bare grey surface
             playVideoBackground = playVideoBackground && !alternateStyle && coverStyle == PlayerCoverStyle.EDGE_TO_EDGE && !mirrorsOff,
             ambient = if (ambientBackdrop) ambient else null,
             // the new flagship's cover fades into its moving cover's blurred copy, drawn here with its mirror in one pass
@@ -788,8 +759,7 @@ fun MorphingCover(
             }
         }
 
-        // the cover mirrored under itself, blurred and fading into the moving backdrop; it rides the cover's morph and the song row, so it follows a close, a page opening and a swipe
-        // without blur the cover fades its own bottom out instead, and a mirror starting right under that fade left a hard line
+        // the cover mirrored under itself, blurred and fading into the moving backdrop, and without blur the cover fades its own bottom so a mirror right under it left a hard line
         if (isEdgeToEdge && coverBlur && !alternateStyle && trackInfo.thumbnailUrl != null) {
             // a video plays over the cover with a reflection of its own, and the editor lifts the cover away
             val reflectionKept = animateFloatAsState(
@@ -842,9 +812,7 @@ fun MorphingCover(
             )
         }
 
-        // Behind another style the cover is only the mini player's thumbnail, faded out by 40% open,
-        // where the style itself shows. It stays composed above that, at alpha 0: built at 42% it was
-        // a heavy frame in the middle of every close, and dropped there in the middle of every open.
+        // behind another style the cover is only the mini player's thumbnail faded out by 40% open, kept composed above that at alpha 0 because building it at 42% was a heavy frame mid close
         if (trackInfo.thumbnailUrl != null || isDiscStyle) {
             Box(
                 modifier = Modifier
@@ -862,16 +830,12 @@ fun MorphingCover(
 
                         scaleX = animatedPauseScale
                         scaleY = animatedPauseScale
-                        // A colour filter on a layer forces it offscreen - the whole cover rendered
-                        // into a buffer of its own every frame of the morph. While playing the
-                        // matrix is the identity anyway, so it's only set while the cover is
-                        // (or is turning) grey. A record greys its own pictures instead: offscreen,
-                        // this layer kept nothing outside its box, and a big record (or any
-                        // record's shadow) was cut flat along the bottom the moment it paused.
+                        // a colour filter on a resizing layer allocates a unique exact-size offscreen fbo every frame of the spring, so apply it here only when settled and fold it into coverMorphFade's bucketed saveLayer while flying
+                        val settled = p <= 0.001f || p >= 0.999f
                         val clipped = !isDiscStyle ||
                             discWeight(progressProvider, lyricsProgressProvider) < 0.5f
                         // squared cards clip and grey themselves, a clip or filter here would cut them off at the frame mid-swipe
-                        colorFilter = if (clipped && !squaredCards && animatedPauseSaturation < 0.999f) {
+                        colorFilter = if (settled && clipped && !squaredCards && animatedPauseSaturation < 0.999f) {
                             pauseFilter.forSaturation(animatedPauseSaturation)
                         } else {
                             null
@@ -891,48 +855,13 @@ fun MorphingCover(
                         artShape.radius = lerp(base, LyricsHeaderCornerRadius, lyricsProgressProvider())
                         shape = artShape
                     }
-                    .then(
-
-                        if (longPressEnabled && (onLongPressCover != null || onDoubleTapCover != null || onTapCover != null)) {
-                            Modifier
-                                .pointerInput(isDiscStyle) {
-                                    val likeAt: (Offset) -> Unit = { position ->
-                                        val coordinates = artCoordinates[0]
-                                        val onDoubleTap = currentOnDoubleTap
-                                        if (coordinates != null && coordinates.isAttached && onDoubleTap != null) {
-                                            onDoubleTap(coordinates.localToRoot(position))
-                                        }
-                                    }
-                                    if (isDiscStyle) {
-                                        // a record isn't the background: holding it opens nothing,
-                                        // and a touch beside it (the room round a big record) is
-                                        // left for the player's own hold
-                                        detectDiscDoubleTap(
-                                            onDisc = { p -> com.mochyy.mochymusic.ui.player.customize.isOnDisc(currentCoverStyle, androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()), p) },
-                                            onDoubleTap = likeAt,
-                                        )
-                                    } else {
-                                        detectTapGestures(
-                                            // the cover opens the song's details, like its title does
-                                            onTap = { currentOnTap?.invoke() },
-                                            onLongPress = { currentOnLongPress?.invoke() },
-                                            onDoubleTap = likeAt,
-                                        )
-                                    }
-                                }
-                                // Same layer as the detector, so its tap positions convert exactly.
-                                .onGloballyPositioned { artCoordinates[0] = it }
-                        } else Modifier
-                    )
                     .pointerInput(Unit) {
                         val velocityTracker = VelocityTracker()
                         // A flick faster than this skips however short it was.
                         val flingPx = 500.dp.toPx()
                         val slop = viewConfiguration.touchSlop
 
-                        // Read on the way down (the initial pass), so a sideways swipe is the cover's
-                        // before the sheet above it can take a slightly slanted one for itself; up and
-                        // down is left to the sheet. The mini player's swipe belongs to the sheet too.
+                        // read on the way down so a sideways swipe is the cover's before the sheet can take a slanted one, up and down is left to the sheet, and the mini player's swipe belongs to the sheet too
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                             if (!coverSwipeEnabled) return@awaitEachGesture
@@ -966,8 +895,7 @@ fun MorphingCover(
                                         if (distance < slop) continue
                                         if (kotlin.math.abs(total.x) <= kotlin.math.abs(total.y)) break
                                         swiping = true
-                                        // how far the finger goes for one song: a record's spacing in the
-                                        // row, or the cover's own width
+                                        // how far the finger goes for one sogn, a record's spacing in the row or the cover's own width
                                         spacing = if (swipesDisc) {
                                             com.mochyy.mochymusic.ui.player.customize.discSpacingPx(
                                                 currentCoverStyle,
@@ -1008,9 +936,10 @@ fun MorphingCover(
                     )
             ) {
 
-                // what the new flagship's sharp cover fades into: the same picture (or the playing video or animated cover) blurred, under it
+                // what the new flagship's sharp cover fades into: only visible once the sharp cover's bottom fade starts past halfway open
                 if (frostedCover && isEdgeToEdge && coverBlur) {
-                    Box(
+                    val showBlurredUnder by remember { derivedStateOf { progressProvider() > 0.48f } }
+                    if (showBlurredUnder) Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .coverMorphFade(
@@ -1018,6 +947,12 @@ fun MorphingCover(
                                     coverMorphSideFade(progressProvider()) * (1f - lyricsProgressProvider()).coerceIn(0f, 1f)
                                 },
                                 bottom = null,
+                                inFlight = {
+                                    val p = progressProvider()
+                                    val lp = lyricsProgressProvider()
+                                    (p > 0.001f && p < 0.999f) || (lp > 0.001f && lp < 0.999f)
+                                },
+                                saturation = { if (!squaredCards && (!isDiscStyle || discWeight(progressProvider, lyricsProgressProvider) < 0.5f)) animatedPauseSaturation else 1f },
                             )
                     ) {
                         CarouselPictures(
@@ -1044,11 +979,7 @@ fun MorphingCover(
                             } else Modifier
                         )
                         .coverMorphFade(
-                            // The sides dissolve into the backdrop while the cover flies between
-                            // the mini player and the full player - none at either end, so it
-                            // leaves the pill and lands as sharp as it sits there. Not on the way
-                            // into the lyrics header, which is a thumbnail.
-                            // the squared card flies whole, its sides melting away just looked broken
+                            // the sides dissolve into the backdrop while the cover flies between mini and full player, none at either end and not into the lyrics header, and the squared card flies whole since melting looked broken
                             sides = if (coverStyle == PlayerCoverStyle.SQUARED) NoCoverFade else {
                                 {
                                     coverMorphSideFade(progressProvider()) *
@@ -1057,13 +988,18 @@ fun MorphingCover(
                             },
                             bottom = if (fadeCoverEdge) {
                                 {
-                                    // Only on the full-size cover, never the mini player's or the
-                                    // lyrics header's thumbnail.
+                                    // only on the full size cover, never the mini player's or the lyrics header's thumbnail
                                     val open = ((progressProvider() - 0.5f) / 0.45f).coerceIn(0f, 1f)
                                     open * (1f - lyricsProgressProvider()).coerceIn(0f, 1f)
                                 }
                             } else null,
                             bottomShare = if (frostedCover && coverBlur) FrostedEdgeFadeFraction else CoverEdgeFadeFraction,
+                            inFlight = {
+                                val p = progressProvider()
+                                val lp = lyricsProgressProvider()
+                                (p > 0.001f && p < 0.999f) || (lp > 0.001f && lp < 0.999f)
+                            },
+                            saturation = { if (!squaredCards && (!isDiscStyle || discWeight(progressProvider, lyricsProgressProvider) < 0.5f)) animatedPauseSaturation else 1f },
                         )
                 ) {
 
@@ -1079,6 +1015,8 @@ fun MorphingCover(
                         thumbnailUrl = url,
                         modifier = (if (squaredCards) pictureModifier.then(cardGreyFilter) else pictureModifier)
                             .graphicsLayer { if (pictureHidden(url)) alpha = 0f },
+                        // a look theme's lines go on the mini cover only when another style draws the open player, the flagship's cover grows out of this one and keeps its own look
+                        themed = alternateStyle,
                         // filled as before in the mini player and the lyrics header, zoomed out once open
                         zoom = coverZoom?.let { zoom ->
                             {
@@ -1090,9 +1028,7 @@ fun MorphingCover(
                     )
                 }
 
-                // Each song's canvas rides on its own cover's page, pinned to that song's place in the
-                // row, so a swipe takes it along. The song before keeps its canvas while it slides
-                // away; positioned by "whatever is playing", the old one jumped back over the new cover.
+                // each song's canvas rides on its own cover's page so a swipe takes it along, positioned by whatever is playng the old one jumped back over the new cover
                 val canvasTracks = remember { mutableStateListOf(trackInfo) }
                 LaunchedEffect(trackInfo.mediaId) {
                     val current = trackInfo.mediaId
@@ -1158,6 +1094,8 @@ fun MorphingCover(
                 }
 
                 if (isDiscStyle) {
+                    // isolated so discSpinActive flipping near full expansion never recomposes morphing cover
+                    com.mochyy.mochymusic.ui.utils.OwnScope {
                     DiscCoverStack(
                         style = coverStyle,
                         artworkUrl = trackInfo.thumbnailUrl,
@@ -1174,6 +1112,43 @@ fun MorphingCover(
                             .fillMaxSize()
                             .graphicsLayer { alpha = discWeight(progressProvider, lyricsProgressProvider) },
                     )
+                    }
+                }
+
+                // isolated so crossing the 0.9 expansion threshold never recomposes all of morphing cover
+                if (onLongPressCover != null || onDoubleTapCover != null || onTapCover != null) {
+                    com.mochyy.mochymusic.ui.utils.OwnScope {
+                        if (longPressEnabled) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .pointerInput(isDiscStyle) {
+                                        val likeAt: (Offset) -> Unit = { position ->
+                                            val coordinates = artCoordinates[0]
+                                            val onDoubleTap = currentOnDoubleTap
+                                            if (coordinates != null && coordinates.isAttached && onDoubleTap != null) {
+                                                onDoubleTap(coordinates.localToRoot(position))
+                                            }
+                                        }
+                                        if (isDiscStyle) {
+                                            // a record isn't the background so holding it opens nothing, and a touch beside it is left for the player's own hold
+                                            detectDiscDoubleTap(
+                                                onDisc = { p -> com.mochyy.mochymusic.ui.player.customize.isOnDisc(currentCoverStyle, androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()), p) },
+                                                onDoubleTap = likeAt,
+                                            )
+                                        } else {
+                                            detectTapGestures(
+                                                // the cover opens the song's details, like its title does
+                                                onTap = { currentOnTap?.invoke() },
+                                                onLongPress = { currentOnLongPress?.invoke() },
+                                                onDoubleTap = likeAt,
+                                            )
+                                        }
+                                    }
+                                    .onGloballyPositioned { artCoordinates[0] = it }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1302,10 +1277,7 @@ private fun MiniPreviousButton(progressProvider: () -> Float, endpointsPx: Morph
     }
 }
 
-/**
- * The round highlight behind a pressed mini player button: the nav bar's highlight colour, 4dp
- * past the 36dp button, so the skip button's sits 8dp in from the pill's end like the cover does.
- */
+// the round highlight behind a pressed mini player button, the nav bar's highlight colour 4dp past the 36dp button so it sits 8dp in from the pill's end like the cover
 private val MiniButtonHighlight = RoundedHighlight(
     cornerRadius = 22.dp,
     spillX = 4.dp,
@@ -1343,10 +1315,7 @@ private fun MiniPlayerButton(
     }
 }
 
-/**
- * The mini player's title and artist, flying with the morph and fading out by halfway. Its own
- * function, so the moment it's dropped recomposes only this and not the whole cover.
- */
+// the mini player's title and artist flying with the morph and fading out by halfway, its own function so dropping it recomposes only this
 @Composable
 private fun MiniSongInfo(
     carousel: SongCarousel?,
@@ -1355,9 +1324,7 @@ private fun MiniSongInfo(
     horizontalOffsetProvider: () -> Float,
     endpointsPx: MorphEndpointsPx,
 ) {
-    // The mini player's title is fully faded once the sheet is halfway open, yet it was still
-    // measured at a new width (re-laying its text out) and drawn through its offscreen fade
-    // layer on every frame of the rest of the open and close.
+    // the mini player's title is fully faded by halfway open, yet it was still measured at a new width and drawn through an offscreen fade layer every frame
     val miniTextShown by remember { derivedStateOf { progressProvider() < 0.5f } }
     if (miniTextShown) Box(
         modifier = Modifier
@@ -1431,7 +1398,7 @@ private fun MiniSongLines(title: String, artist: String, album: String, modifier
 }
 
 @Composable
-private fun CoverPicture(thumbnailUrl: String?, modifier: Modifier = Modifier, zoom: (() -> Float)? = null) {
+private fun CoverPicture(thumbnailUrl: String?, modifier: Modifier = Modifier, zoom: (() -> Float)? = null, themed: Boolean = false) {
     val context = LocalContext.current
     val imageRequest = remember(thumbnailUrl) {
         ImageRequest.Builder(context)
@@ -1442,15 +1409,16 @@ private fun CoverPicture(thumbnailUrl: String?, modifier: Modifier = Modifier, z
             .crossfade(false)
             .build()
     }
+    val shown = if (themed) modifier.lookCover() else modifier
     if (zoom != null) {
-        ZoomedCover(model = imageRequest, zoom = zoom, modifier = modifier)
+        ZoomedCover(model = imageRequest, zoom = zoom, modifier = shown)
         return
     }
     AsyncImage(
         model = imageRequest,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        modifier = modifier,
+        modifier = shown,
     )
 }
 
@@ -1477,8 +1445,7 @@ private fun PlayerBackdropCrossfade(
     sheetShown: () -> Boolean = { true },
     modifier: Modifier = Modifier,
 ) {
-    // The video's backdrop is a blurred reflection of it. Without blur there's nothing to draw it
-    // with, so the cover's gradient stays up under the video rather than fading to a bare surface.
+    // the video's backdrop is a blurred reflection, without blur the cover's gradient stays up under the video instead of a bare surface
     val blurAvailable = rememberCoverBlurAvailable()
     val isVideoActive = playVideoBackground && videoInfo != null && blurAvailable
     val videoAlpha = animateFloatAsState(
@@ -1487,8 +1454,7 @@ private fun PlayerBackdropCrossfade(
         label = "videoBackdropAlphaFade"
     )
 
-    // Read in the layers, not here: the lyrics progress moves on every frame of a page opening or
-    // closing, and read in composition it recomposed the whole backdrop on each of them
+    // read in the layers, not here, the lyrics progress moves every frame of a page opening and reading it in composition recomposed the whoel backdrop
     val currentLyricsProgress = androidx.compose.runtime.rememberUpdatedState(lyricsProgressProvider)
     val effectiveVideoAlpha = { (videoAlpha.value * (1f - currentLyricsProgress.value())).coerceIn(0f, 1f) }
     val currentSheetShown = androidx.compose.runtime.rememberUpdatedState(sheetShown)
@@ -1518,9 +1484,7 @@ private fun PlayerBackdropCrossfade(
                     modifier = Modifier.requiredSize(maxWidth, maxHeight),
                 )
             } else if (backgroundStyle != PlayerBackgroundStyle.COVER_GRADIENT) {
-                // One instance for every song: these styles ease between songs themselves (the
-                // Apple Music blobs glide to the new colours), and a second copy built from scratch
-                // for the outgoing song has no colours yet - it showed as a dark flash.
+                // one instance for every song since these styles ease between songs themselves, a second copy for the outgoing song had no colours yet and showed as a dark flash
                 PlayerBackgroundContent(
                     style = backgroundStyle,
                     thumbnailUrl = trackInfo.thumbnailUrl,
@@ -1567,12 +1531,7 @@ private fun PlayerBackdropCrossfade(
     }
 }
 
-/**
- * The cover-gradient backdrop, one per song in the player's row, crossfading along it: a swipe
- * toward the next song fades its backdrop in by exactly how far the finger has gone, and a skip
- * from anywhere fades it over as the row slides. The song before and after are kept built, their
- * pictures loaded, so a fade never waits on one or starts from nothing.
- */
+// the cover gradient backdrop, one per song in the row crossfading along it, with the songs before and after kept built so a fade never waits or starts from nothing
 @Composable
 private fun CoverBackdropFade(
     thumbnailUrl: String?,
@@ -1646,8 +1605,7 @@ private fun VideoBackdropBlur(
             }
 
             if (upright) {
-                // placed from the cover's own box and zoomed about its centre like the cover, so it sits exactly under the sharp one;
-                // the mirror is that very copy flipped about its bottom edge, so the two always meet
+                // placed from the cover's own box and zoomed about its centre so it sits under the sharp one, the mirror is that copy flipped about its bottom edge so they always meet
                 val r = coverRect()
                 if (r[2] <= 0f || r[3] <= 0f) return@mirror
                 val m = magnify()
@@ -1704,53 +1662,63 @@ private fun VideoBackdropBlur(
 // how soft the video's mirror is, in px
 private const val VideoMirrorBlur = 120f
 
-/**
- * Fades the cover into the backdrop: its sides by [sides], and its bottom edge by [bottom] (the
- * stand-in for the seam blur when there's no blur); 0 is none. Everything inside fades - picture,
- * canvas and video - since the masks go over the whole layer, and that layer is offscreen only
- * while some fade shows. The masks are one gradient drawn scaled into place, so a frame of the
- * morph allocates nothing for them.
- */
+// fades the cover into the backdrop by its sides and bottom edge; uses a persistent Offscreen layer only at rest where the size is fixed, and Skia's bucketed saveLayer while resizing in flight so opening the player never allocates dozens of unique-size GPU render targets
 private fun Modifier.coverMorphFade(
     sides: () -> Float,
     bottom: (() -> Float)?,
     // how much of the cover, from its bottom up, the bottom fade covers
     bottomShare: Float = CoverEdgeFadeFraction,
+    inFlight: () -> Boolean = { false },
+    saturation: () -> Float = { 1f },
 ): Modifier = this
     .graphicsLayer {
-        compositingStrategy = if (sides() > 0f || (bottom?.invoke() ?: 0f) > 0f) {
+        val settled = !inFlight()
+        compositingStrategy = if (settled && (sides() > 0f || (bottom?.invoke() ?: 0f) > 0f)) {
             CompositingStrategy.Offscreen
         } else {
             CompositingStrategy.Auto
         }
     }
     .drawWithContent {
-        drawContent()
         val s = sides()
         val b = bottom?.invoke() ?: 0f
-        if (s <= 0f && b <= 0f) return@drawWithContent
-        drawIntoCanvas { canvas ->
-            val native = canvas.nativeCanvas
-            val w = size.width
-            val h = size.height
-            if (s > 0f) {
-                val band = w * CoverSideFadeFraction * s
-                // left edge, then the right one mirrored onto it
-                CoverFadeMask.erase(native, s) { scale(band, h) }
-                CoverFadeMask.erase(native, s) { translate(w, 0f); scale(-band, h) }
+        val flying = inFlight()
+        val sat = if (flying) saturation() else 1f
+        val needsSat = sat < 0.999f
+        val needsErase = s > 0f || b > 0f
+        if (!needsErase && !needsSat) {
+            drawContent()
+            return@drawWithContent
+        }
+        val native = drawContext.canvas.nativeCanvas
+        val w = size.width
+        val h = size.height
+        // saveLayer uses Skia's approximate bucketed scratch pool while resizing instead of leaking dozens of exact-size RenderTargets
+        val layerSave = if (flying) {
+            native.saveLayer(0f, 0f, w, h, if (needsSat) CoverFadeMask.saturationPaint(sat) else null)
+        } else {
+            -1
+        }
+        try {
+            drawContent()
+            if (needsErase) {
+                if (s > 0f) {
+                    val band = w * CoverSideFadeFraction * s
+                    // left edge, then the right one mirrored onto it
+                    CoverFadeMask.erase(native, s) { scale(band, h) }
+                    CoverFadeMask.erase(native, s) { translate(w, 0f); scale(-band, h) }
+                }
+                if (b > 0f) {
+                    // turned so the gradient runs up from the bottom edge
+                    CoverFadeMask.erase(native, b) { translate(0f, h); rotate(-90f); scale(h * bottomShare, w) }
+                }
             }
-            if (b > 0f) {
-                // turned so the gradient runs up from the bottom edge
-                CoverFadeMask.erase(native, b) { translate(0f, h); rotate(-90f); scale(h * bottomShare, w) }
-            }
+        } finally {
+            if (layerSave >= 0) native.restoreToCount(layerSave)
         }
     }
 
-/**
- * The cover's fade masks: a unit square whose gradient erases all of what's under it at x = 0 (the
- * edge) and none at x = 1 (inward), eased so the fade has no visible start or end. Placed on an
- * edge by the canvas transform it's drawn with. Only ever drawn on the main thread.
- */
+// the cover's fade masks, a unit square whose eased gradient erases all at the edge and none inward, placed by the canvas transform and only darwn on the main thread
 private object CoverFadeMask {
     val paint = android.graphics.Paint().apply {
         val steps = 16
@@ -1764,6 +1732,20 @@ private object CoverFadeMask {
             0f, 0f, 1f, 0f, colors, positions, android.graphics.Shader.TileMode.CLAMP,
         )
         xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+    }
+
+    // reused native saturation paint for in-flight paused cover saves so zero objects allocate per frame
+    private var lastSat = Float.NaN
+    private val satMatrix = android.graphics.ColorMatrix()
+    private val satPaint = android.graphics.Paint()
+
+    fun saturationPaint(value: Float): android.graphics.Paint {
+        if (value != lastSat) {
+            lastSat = value
+            satMatrix.setSaturation(value)
+            satPaint.colorFilter = android.graphics.ColorMatrixColorFilter(satMatrix)
+        }
+        return satPaint
     }
 
     /** Erases [strength] (0 to 1) of the gradient's worth under the square [place] puts on an edge. */
@@ -1794,11 +1776,7 @@ private const val SideFadeFullAt = 0.28f
 private const val SideFadeEaseAt = 0.55f
 private const val SideFadeGoneAt = 0.9f
 
-/**
- * How far the cover's sides are faded at sheet progress [p]: rising as the cover leaves the pill,
- * held through the middle of its flight and gone before it lands. Exactly 0 at both ends, where its
- * layer stops being offscreen.
- */
+// how far the cover's sides are faded at sheet progress, rising as it leaves the pill and gone before it lands, exactly 0 at both ends so its layer stops being offscreen
 private fun coverMorphSideFade(p: Float): Float {
     if (p <= 0f || p >= SideFadeGoneAt) return 0f
     val rise = smoothstep(p / SideFadeFullAt)
@@ -1829,10 +1807,7 @@ private class SaturationFilterCache {
 /** The backdrop over the opening sheet is solid from this progress on, the sheet still little more than the pill. */
 private const val BackdropSolidAt = 0.18f
 
-/**
- * The pill's glass is dropped once the sheet is past the first and back as it comes under the
- * second - both where the backdrop over it is already solid ([BackdropSolidAt]).
- */
+// the pill's glass is dropped once the sheet is past the first mark and back under the second, both where the backdrop over it is already solid
 private const val PillGlassUnmountAbove = 0.21f
 private const val PillGlassMountBelow = 0.19f
 
@@ -1842,7 +1817,7 @@ private const val MergedGlassInBy = 0.06f
 private fun sheetBackdropAlpha(p: Float): Float =
     FastOutSlowInEasing.transform((p / BackdropSolidAt).coerceIn(0f, 1f))
 
-// lays its content over the shape the sheet is clipped to (BottomSheet's pill branch): the pill frame's insets and the mini player's height collapsed, the whole screen open, rounded outward so no hairline is left uncovered
+// uses the resting pill size when collapsed and one fixed size while expanding up to unmount, letting the parent sheet clip it instead of allocating 20 different-sized blur render targets during the morph
 private fun Modifier.sheetShapeLayout(
     progressProvider: () -> Float,
     endpointsPx: MorphEndpointsPx,
@@ -1850,23 +1825,21 @@ private fun Modifier.sheetShapeLayout(
     endPx: Float,
 ) = this.layout { measurable, constraints ->
     val p = progressProvider()
-    val left = kotlin.math.floor(startPx * (1f - p)).toInt()
-    val right = kotlin.math.ceil(endpointsPx.fullWidthPx - endPx * (1f - p)).toInt()
-    val height = kotlin.math.ceil(lerpF(endpointsPx.miniHeightPx, endpointsPx.fullHeightPx, p)).toInt()
+    val expanding = p > 0.001f
+    val left = if (expanding) 0 else kotlin.math.floor(startPx).toInt()
+    val right = if (expanding) kotlin.math.ceil(endpointsPx.fullWidthPx).toInt() else kotlin.math.ceil(endpointsPx.fullWidthPx - endPx).toInt()
+    val height = if (expanding) {
+        kotlin.math.ceil(lerpF(endpointsPx.miniHeightPx, endpointsPx.fullHeightPx, PillGlassUnmountAbove)).toInt()
+    } else {
+        kotlin.math.ceil(endpointsPx.miniHeightPx).toInt()
+    }
     val placeable = measurable.measure(
         Constraints.fixed((right - left).coerceAtLeast(1), height.coerceAtLeast(1))
     )
     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(left, 0) }
 }
 
-/**
- * The mini player's glass, and the opening sheet's material until the backdrop is solid over it.
- *
- * It fills the whole shape the sheet is clipped to as that grows. It used to stay a 64dp pill
- * fixed where the mini player was while the sheet grew round it, the backdrop still faint there
- * until 40% open - the app showed through the opening player - and it was dropped a fifth of the
- * way up, with the backdrop only part-way in.
- */
+// the mini player's glass and the opening sheet's material until the backdrop is solid, it fills the whole shape the sheet is clipped to so the app doesn't show through the opening plyer
 @Composable
 private fun SheetPillGlass(
     progressProvider: () -> Float,
@@ -1916,11 +1889,7 @@ private fun SheetPillGlass(
     }
 }
 
-/**
- * The open player's backdrop, growing with the sheet. Solid by [BackdropSolidAt], over the pill's
- * glass, so the opening player is never see-through. Another style draws the open player itself,
- * over this; for it this is only the plain surface that keeps the opening sheet solid.
- */
+// the open player's backdrop growing with the sheet, solid over the pill's glass so the opening plyer is never see through
 @Composable
 private fun SheetBackdrop(
     progressProvider: () -> Float,
@@ -1946,12 +1915,7 @@ private fun SheetBackdrop(
     warpTimeState: androidx.compose.runtime.MutableFloatState,
     lyricsProgressProvider: () -> Float,
 ) {
-    // The cover gradient is composed even while the player is collapsed - at alpha 0 none of it is
-    // drawn - so its picture is loaded and it's built before the open's first frame. Built as the
-    // sheet started moving, it was a heavy frame among the spring's first, and had no picture to
-    // draw for the first of them. The other styles run clocks of their own, so they're still built
-    // as the sheet opens.
-    // the ambient one is built early too: it has nothing to load once the colours are in
+    // the cover gradient is composed even while collapsed at alpha 0 so its picture is loaded before the open's first frame, the ambient one is built early too since it has nothing to load once colours are in
     val composed by remember(alternateStyle, backgroundStyle, ambient) {
         derivedStateOf {
             (!alternateStyle && (backgroundStyle == PlayerBackgroundStyle.COVER_GRADIENT || ambient != null)) || progressProvider() > 0f
@@ -1973,8 +1937,7 @@ private fun SheetBackdrop(
             }
             .background(containerColor)
     ) {
-        // A song without art has no cover gradient: the crossfade would hold the last song's
-        // picture, so it gets the plain surface.
+        // a song without art has no cover gradient, the crossfade would hold the last song's picture so it gets the plain surface
         if (!alternateStyle && (trackInfo.thumbnailUrl != null || backgroundStyle != PlayerBackgroundStyle.COVER_GRADIENT)) {
             PlayerBackdropCrossfade(
                 trackInfo = trackInfo,
@@ -2029,14 +1992,7 @@ private class CanvasMirror {
     var ready by mutableStateOf(false)
 }
 
-/**
- * The cover's canvas - an animated cover, with a video player of its own - over the picture.
- *
- * Built once the open spring has all but come to rest, and kept until the sheet is back down.
- * Built at 92% open it was a heavy frame in the middle of the landing; dropped as a close began, its
- * player's release a moment later held up the shrinking cover. Closing, it fades with the sheet
- * instead of on a clock, and stops playing once it's gone.
- */
+// the cover's canvas over the picture, built once the open spring has nearly settled and kept until the sheet is down, closing it fades with the sheet and stops playing once gone
 @Composable
 private fun CoverCanvasLayer(
     trackInfo: TrackInfo,
@@ -2150,11 +2106,7 @@ private fun Modifier.liquidWarpEffect(
     clip = true
 }
 
-/**
- * A double tap on the record (for the like); a touch that lands beside it - the room round a big
- * record - is left untouched, so the player's hold sees background there. No hold on the record
- * itself: it isn't the background.
- */
+// a double tap on the record for the like, a touch beside it is left alone so the player's hold sees background there, and there's no hold on the record itself
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectDiscDoubleTap(
     onDisc: (Offset) -> Boolean,
     onDoubleTap: (Offset) -> Unit,

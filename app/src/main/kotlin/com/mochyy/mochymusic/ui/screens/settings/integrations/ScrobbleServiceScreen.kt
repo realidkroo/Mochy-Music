@@ -5,7 +5,6 @@ package com.mochyy.mochymusic.ui.screens.settings.integrations
 import android.widget.Toast
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +30,7 @@ import com.mochyy.mochymusic.ui.component.SettingsGroup
 import com.mochyy.mochymusic.ui.component.SettingsGroupStyle
 import com.mochyy.mochymusic.ui.component.SettingsItem
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.IntegrationsViewModel
 
@@ -98,7 +98,6 @@ fun ScrobbleServiceScreen(
                     title = { Text(nowPlayingTitle) },
                     highlightKey = "Now Playing",
                     searchText = nowPlayingTitle,
-                    descriptionText = stringResource(R.string.scrobble_now_playing_desc),
                     icon = painterResource(R.drawable.music_note),
                     iconShape = CircleShape,
                     onClick = { onNowPlayingChange(!nowPlaying) },
@@ -108,7 +107,6 @@ fun ScrobbleServiceScreen(
                     title = { Text(sendLikesTitle) },
                     highlightKey = "Send likes",
                     searchText = sendLikesTitle,
-                    descriptionText = stringResource(R.string.scrobble_send_likes_desc),
                     icon = painterResource(R.drawable.favorite),
                     iconShape = CircleShape,
                     onClick = { onSendLikesChange(!sendLikes) },
@@ -118,7 +116,6 @@ fun ScrobbleServiceScreen(
                     val waiting = pluralStringResource(R.plurals.scrobble_plays_waiting, pending, pending)
                     SettingsItem(
                         title = { Text(waiting) },
-                        descriptionText = stringResource(R.string.scrobble_plays_waiting_desc),
                         icon = painterResource(R.drawable.cloud),
                         iconShape = CircleShape,
                         onClick = viewModel::sendNow,
@@ -146,9 +143,7 @@ private fun ScrobbleAccountGroup(
             SettingsItem(
                 title = { Text(stringResource(R.string.scrobble_sign_in_title, site.label)) },
                 highlightKey = site.label,
-                descriptionText = stringResource(
-                    if (site.backend.isConfigured) R.string.scrobble_sign_in_desc else R.string.scrobble_not_set_up,
-                ),
+                descriptionText = if (site.backend.isConfigured) null else stringResource(R.string.scrobble_not_set_up),
                 icon = painterResource(R.drawable.login),
                 iconShape = CircleShape,
                 enabled = site.backend.isConfigured,
@@ -171,14 +166,12 @@ private fun ScrobbleAccountGroup(
             ),
             SettingsItem(
                 title = { Text(stringResource(R.string.scrobble_open_profile)) },
-                descriptionText = stringResource(R.string.scrobble_open_profile_desc, site.label),
                 icon = painterResource(R.drawable.web_link),
                 iconShape = CircleShape,
                 onClick = { uriHandler.openUri(site.profileUrl(username)) },
             ),
             SettingsItem(
                 title = { Text(stringResource(R.string.scrobble_sign_out)) },
-                descriptionText = stringResource(R.string.scrobble_sign_out_desc, site.label),
                 icon = painterResource(R.drawable.logout),
                 iconShape = CircleShape,
                 onClick = onSignOut,

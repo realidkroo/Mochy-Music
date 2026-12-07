@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mochy Wiki</title>
 <meta name="description" content="Mochy Music's wiki: how the app works, and how to make modules for it.">
+<link rel="canonical" href="https://mochy.fun/wiki/">
+<meta property="og:title" content="Mochy Wiki">
+<meta property="og:description" content="Mochy Music's wiki: how the app works, and how to make modules for it.">
+<meta property="og:url" content="https://mochy.fun/wiki/">
+<meta property="og:image" content="https://mochy.fun/assets/img/og.png">
+<meta property="og:image:width" content="956">
+<meta property="og:image:height" content="566">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mochy Music">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0e0e0f">
 <link rel="icon" href="../assets/img/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -48,7 +58,8 @@
   <a class="press" href="#build"><b>Build it yourself</b><span>clone, build and run mochy, plus how to send a fix</span></a>
   <a class="press" href="#faq"><b>FAQ &amp; safety</b><span>is it safe to log in, and the questions i get most</span></a>
   <a class="press" href="#roadmap"><b>Roadmap</b><span>what's done and what i'm working on</span></a>
-  <a class="press" href="../download.html"><b>Download &amp; changelog</b><span>get the latest arm64 or Universal APK, or read every release note</span></a>
+  <a class="press" href="../download.html"><b>Download Android</b><span>get the latest arm64 or Universal APK, or browse every release note</span></a>
+  <a class="press" href="../download-desktop.html"><b>Download Desktop (Alpha)</b><span>native Rust build for macOS, Windows &amp; Linux</span></a>
 </div>
 <div class="note">tip: press <code>/</code> anywhere to search the wiki.</div>
 </article>
@@ -595,6 +606,7 @@ echo "built build/neon-night.mochyymodule.zip"</code></pre>
 <tr><td><code>appBackground</code> (or <code>background</code>)</td><td>no</td><td><a href="#modules-floating">app-wide custom background</a> behind non-sensitive screens (with up to 4 stacked layers)</td></tr>
 <tr><td><code>menu</code></td><td>no</td><td><a href="#modules-bubble-and-sheets">default bubble popup menu style</a> for players (<code>stack</code>, <code>pill</code>, <code>card</code> or <code>grid</code>)</td></tr>
 <tr><td><code>sheet</code></td><td>no</td><td><a href="#modules-bubble-and-sheets">custom native bottom sheet look</a> (legibility-clamped)</td></tr>
+<tr><td><code>theme</code></td><td>no (its shaders zip only)</td><td><a href="#modules-theme">the rest of the app</a>: square corners, colours, outlines, flicker taps and motion, a shader over every cover and the whole screen, a startup</td></tr>
 <tr><td><code>pages</code></td><td>no</td><td><a href="#modules-pages">pages</a> (up to 20), <a href="#modules-custom-settings">custom settings hubs</a>, modal <code>sheetPage</code>s, and <a href="#modules-takeover">full-app takeovers</a></td></tr>
 <tr><td><code>actions</code></td><td>no</td><td><a href="#modules-callers">rows in the player's ••• menu</a> (up to 12; links, sheets, <code>openSheet</code>, routes, controls, settings)</td></tr>
 <tr><td><code>audio</code></td><td>zip only</td><td><a href="#modules-audio">effects for the mixer</a> (up to 32 liveprog <code>.eel</code> scripts, or signed native <code>.so</code> libraries)</td></tr>
@@ -700,7 +712,7 @@ echo "built build/neon-night.mochyymodule.zip"</code></pre>
 <div class="cards">
   <div><b>From a link</b><span>paste a server's link (<code>https://my-flac.example</code>) or the link to any manifest.json. both work.</span></div>
   <div><b>From GitHub</b><span>paste a github project's link. mochy grabs the module zip from its newest release. <a href="#modules-github">how to set that up</a></span></div>
-  <div><b>From a file</b><span>pick a module's .zip that someone sent you on discord, telegram or as a download.</span></div>
+  <div><b>From a file</b><span>pick a module's .zip, or a <a href="#packs"><code>.mochypck</code> pack</a>, that someone sent you on discord, telegram or as a download.</span></div>
   <div><b>From the catalog</b><span>the list under the link box, read straight from github so it grows without an app update.</span></div>
 </div>
 
@@ -2670,7 +2682,7 @@ half4 main(float2 p) {
 <tr><td><code>canvas</code></td><td><code>animatedCanvas</code> (toggle, alias <code>canvas</code>) · <code>canvasWifiOnly</code> (toggle) · <code>canvasBestQuality</code> (toggle)</td></tr>
 <tr><td><code>video</code></td><td><code>youtubeBackground</code> (toggle, alias <code>playVideoBackground</code>) · <code>disableVideoAutoplay</code> (toggle) · <code>studioForVideos</code> (toggle) · <code>videoQuality</code> (choice: <code>AUTO</code>, <code>Q2160</code>, <code>Q1440</code>, <code>Q1080</code>, <code>Q720</code>, <code>Q480</code>, <code>Q360</code>)</td></tr>
 <tr><td><code>playback</code></td><td><code>skipSilence</code> (toggle) · <code>audioNormalization</code> (toggle, alias <code>normalization</code>) · <code>persistentQueue</code> (toggle) · <code>persistentShuffle</code> (toggle) · <code>autoLoadMore</code> (toggle) · <code>mixWithOtherApps</code> (toggle) · <code>resumeOnBluetooth</code> (toggle) · <code>pauseOnMute</code> (toggle) · <code>keepPlayingWhenClosed</code> (toggle) · <code>dontSkipOnFailure</code> (toggle) · <code>keepScreenOn</code> (toggle) · <code>crossmixMode</code> (choice: <code>CROSSMIX</code>, <code>AUTO_CROSSFADE</code>, <code>MANUAL_CROSSFADE</code>, <code>OFF</code>) · <code>skipBlend</code> (toggle)</td></tr>
-<tr><td><code>behaviour</code><br><span class="aside">(aliases: <code>behavior</code>, <code>general</code>)</span></td><td><code>offlineMode</code> (toggle) · <code>dataSaver</code> (toggle) · <code>dataSaverMobileOnly</code> (toggle) · <code>hideExplicit</code> (toggle) · <code>hideVideoSongs</code> (toggle) · <code>albumsFromLikedSongs</code> (toggle) · <code>localAutoMetadata</code> (toggle) · <code>hideSettingsDescriptions</code> (toggle) · <code>hideUpdateNotice</code> (toggle) · <code>pauseSearchHistory</code> (toggle) · <code>pauseListenHistory</code> (toggle) · <code>lyricsOrderOverride</code> (toggle) · <code>showArtistDescription</code> (toggle) · <code>showArtistSubscribers</code> (toggle) · <code>showMonthlyListeners</code> (toggle) · <code>showArtistVideo</code> (toggle)</td></tr>
+<tr><td><code>behaviour</code><br><span class="aside">(aliases: <code>behavior</code>, <code>general</code>)</span></td><td><code>offlineMode</code> (toggle) · <code>dataSaver</code> (toggle) · <code>dataSaverMobileOnly</code> (toggle) · <code>hideExplicit</code> (toggle) · <code>hideVideoSongs</code> (toggle) · <code>albumsFromLikedSongs</code> (toggle) · <code>localAutoMetadata</code> (toggle) · <code>hideUpdateNotice</code> (toggle) · <code>pauseSearchHistory</code> (toggle) · <code>pauseListenHistory</code> (toggle) · <code>lyricsOrderOverride</code> (toggle) · <code>showArtistDescription</code> (toggle) · <code>showArtistSubscribers</code> (toggle) · <code>showMonthlyListeners</code> (toggle) · <code>showArtistVideo</code> (toggle)</td></tr>
 <tr><td><code>audio_lab</code><br><span class="aside">(alias: <code>audio</code>)</span></td><td><code>audioQuality</code> (choice: <code>AUTO</code>, <code>LOW</code>, <code>MEDIUM</code>, <code>HIGH</code>, <code>LOSSLESS</code>, <code>HI_RES_LOSSLESS</code>, <code>DOLBY_ATMOS</code>) · <code>downloadQuality</code> (choice) · <code>preferUsbDac</code> (toggle) · <code>hiResOutput</code> (toggle) · <code>hiFiResampler</code> (toggle) · <code>spatialAudio</code> (toggle) · <code>musicHaptics</code> (toggle)</td></tr>
 </table></div>
 <p>tip: calling <code>"toggleSetting": "playerStyle"</code> on a <b>choice</b> preference cycles neatly to its next option; use <code>"setSetting": { "key": "blurStrength", "value": "32" }</code> for sliders or specific choices.</p>
@@ -3235,6 +3247,141 @@ half4 main(float2 p) {
   ]
 }</code></pre>
 <div class="note"><b>packaging tip:</b> zip the contents so <code>manifest.json</code> sits at the root of the archive (or one folder deep), and name the file <code>something.mochyymodule.zip</code> so both manual imports and GitHub release auto-updates recognize it immediately.</div>
+</article>
+
+<article class="page" id="modules-theme" data-group="Interfaces" data-title="Whole-app theme">
+<h1>Whole-app theme</h1>
+<p class="sub">corners, colours, outlines, taps, motion, covers, the whole screen and the startup, from one block</p>
+<p>a player, a nav bar or a page restyles one part of mochy. <code>theme</code> restyles all the rest: every screen mochy draws itself, the settings, search, library, the menus, the mini player and the style picker. it doesn't touch mochy's other player styles: someone who picks the flagship under your theme still gets the flagship as it is.</p>
+<pre><code class="json">"theme": {
+  "corners": "square",
+  "outline": 2,
+  "colors": {
+    "background": "#000000", "surface": "#000000",
+    "ink": "#7ADFA0", "muted": "#3C7A55",
+    "accent": "#7ADFA0", "line": "#7ADFA0", "press": "#DFF7E8"
+  },
+  "press": "flicker",
+  "motion": { "style": "flicker", "when": "flicker" },
+  "cover": { "shader": "shaders/cover.agsl", "uniforms": { "pitch": "$lineGap", "fill": 0.62 } },
+  "screen": [ { "shader": "shaders/screen.agsl", "when": "screen", "uniforms": { "curve": "$curve" } } ],
+  "startup": {
+    "when": "boot", "shader": "shaders/boot.agsl",
+    "power": 900, "type": 22, "hold": 650, "cursor": true,
+    "lines": ["MOCHY 128K", "(C)2026 MOCHY MUSIC", "", "Ready"]
+  }
+}</code></pre>
+<div class="tbl"><table>
+<tr><th>field</th><th>what it does</th><th>default</th></tr>
+<tr><td><code>corners</code></td><td><code>"square"</code> turns every corner in mochy's own screens square, circles included: buttons, cards, chips, switches, covers, the nav bar, the mini player and the player sheet as it opens. <code>"mochy"</code> keeps them</td><td>mochy</td></tr>
+<tr><td><code>colors</code></td><td>laid over mochy's dark colours. <code>background</code> the paper behind everything, <code>surface</code> cards and sheets, <code>ink</code> words and icons, <code>muted</code> the quieter words, <code>accent</code> what's lit, <code>line</code> outlines, <code>press</code> a tap's flash. each one is <code>"#RRGGBB"</code> or <code>"$key|#fallback"</code> from a setting; any you leave out stays mochy's</td><td></td></tr>
+<tr><td><code>outline</code></td><td>0–4 dp. above 0, switches, chips, the settings cards, the nav bar's lit tab, the bars' edges and the style picker's buttons are drawn as a line in <code>line</code> instead of filled</td><td>0</td></tr>
+<tr><td><code>press</code></td><td><code>"flicker"</code>: a tap flashes a square in <code>press</code> that catches, drops and flickers out like an old screen. <code>"mochy"</code> keeps the soft highlight</td><td>mochy</td></tr>
+<tr><td><code>motion</code></td><td><code>"flicker"</code> or <code>"glitch"</code> (or <code>{ "style": "glitch", "fps": 12, "when": "key" }</code>): zero-scroll low-fps stepped transitions with broken-tube dropouts, horizontal sync tears and glitch bands on navigation, player overlays, menus and sheets. <code>"mochy"</code> keeps the slides and springs</td><td>mochy</td></tr>
+<tr><td><code>topBar</code></td><td><code>"hidden"</code> (or <code>"hideTopBar": true</code>) hides mochy's top app bar and screen title bars</td><td>mochy</td></tr>
+<tr><td><code>blur</code></td><td><code>false</code> disables frosted glass, progressive blur, element blur, cover blur and backdrop blur everywhere so pure outlines stay crisp</td><td>true</td></tr>
+<tr><td><code>coverTint</code></td><td><code>false</code> (or <code>"tint": false</code>) turns off cover-extracted background gradients on playlists, albums, artists, home cards and home glow</td><td>true</td></tr>
+<tr><td><code>lyrics</code></td><td><code>"terminal"</code> (or <code>{ "style": "terminal", "header": "LYRICS://TTY0", "prompt": "&gt; ", "timestamps": true, "cursor": true, "transport": true, "when": "key" }</code>) renders the lyrics page as a pure-outline terminal readout with tap-to-seek; player <code>lyrics</code> blocks also support <code>"style": "terminal"</code></td><td>mochy</td></tr>
+<tr><td><code>queue</code></td><td><code>"tree"</code> (or <code>{ "style": "tree", "header": "QUEUE://TREE", "collapsible": true, "reorder": true, "remove": true, "when": "key" }</code>) renders the queue as a functional ASCII tree; player <code>queue</code> blocks also support <code>"style": "tree"</code></td><td>mochy</td></tr>
+<tr><td><code>detailLayout</code></td><td><code>"terminal"</code> (framed side-by-side header box + pure-outline actions) or <code>"compact"</code> for playlist and album screens</td><td>mochy</td></tr>
+<tr><td><code>dropdown</code></td><td><code>"outlined"</code> (or <code>{ "style": "outlined", "chevron": "[v]", "chevronOpen": "[^]", "when": "key" }</code>; also active whenever <code>outline &gt; 0</code>) styles dropdown menus and chevrons across all pages with pure outlines and zero grey</td><td>mochy</td></tr>
+<tr><td><code>cover</code></td><td>a shader over every cover mochy draws: lists, home, the hero, library, search, playlists, albums, artist pages and their moving covers, and the mini player while another style draws the open player</td><td></td></tr>
+<tr><td><code>screen</code></td><td>a shader over the whole screen, the player included</td><td></td></tr>
+<tr><td><code>startup</code></td><td>what plays on a cold start in place of mochy's flying logo, below</td><td></td></tr>
+</table></div>
+<p><code>press</code> and <code>motion</code> take a word, or <code>{ "style": "flicker", "when": "key" }</code> so one of your <a href="#modules-settings">settings</a> can switch them off. <code>cover</code> and <code>screen</code> take one shader, or a list where the first whose <code>when</code> holds is used. only one theme is on at a time: the highest look on the modules page that has one, like the font and the glass (<a href="#modules-how">stacking several looks</a>).</p>
+<div class="note">the theme doesn't turn blur off by itself. if your theme has no glass, put <code>"blur": "false"</code> and <code>"elementBlur": "false"</code> in your <a href="#modules-look">look</a>, and the user's own blur comes back when your module goes off.</div>
+
+<h2>The cover and screen shaders</h2>
+<p>both are <a href="#modules-player-shaders">agsl</a> files from your zip that read what's under them as <code>content</code>. mochy fills these in; anything else is yours, from <code>uniforms</code>:</p>
+<div class="tbl"><table>
+<tr><th>uniform</th><th>what it holds</th></tr>
+<tr><td><code>uniform shader content</code></td><td>the cover (video and all), or the whole app</td></tr>
+<tr><td><code>float2 size</code>, <code>float density</code></td><td>its size in pixels, and pixels per dp</td></tr>
+<tr><td><code>layout(color) half4 ink</code>, <code>paper</code></td><td>your <code>ink</code> and <code>background</code> colours</td></tr>
+<tr><td><code>float time</code></td><td>screen only: seconds, about 30 steps a second, only while the app is on screen. leave it out and the screen shader only runs when something changes</td></tr>
+</table></div>
+<p>a uniform can follow one of your settings: <code>"curve": "$curve"</code> reads the setting as a number, a toggle as 1 or 0. so a slider on your module's page bends the screen straight away.</p>
+<pre><code class="glsl">// every cover as thin lines in the ink colour, brighter parts drawn wider
+uniform shader content;
+uniform float2 size;
+uniform float density;
+layout(color) uniform half4 ink;
+layout(color) uniform half4 paper;
+uniform float pitch;
+
+half4 main(float2 p) {
+    half4 c = content.eval(p);
+    float lum = dot(float3(c.rgb), float3(0.2126, 0.7152, 0.0722));
+    float gap = max(2.0, pitch * density);
+    float d = abs(fract(p.y / gap) - 0.5) * 2.0;
+    float line = 1.0 - smoothstep(0.5, 0.6, d);
+    return half4(mix(paper.rgb, ink.rgb, half(lum * line)) * c.a, c.a);
+}</code></pre>
+<div class="note">keep the screen shader light: it runs over every pixel of the phone each time anything on screen changes. a few reads of <code>content</code> per pixel is fine. your words still land where the user taps, so keep any bend small. both need android 13; older phones keep plain covers and a plain screen, and everything else in the theme still works.</div>
+
+<h2>The startup</h2>
+<p>once your theme has been on, the next cold start from the launcher holds the splash's black until your theme has loaded, so mochy's own look never flashes first. with a <code>startup</code>, it then plays:</p>
+<ol>
+<li>your <code>shader</code> for <code>power</code> ms (0–2500), with <code>progress</code> going 0 to 1, plus <code>time</code>, <code>size</code>, <code>density</code>, <code>ink</code> and <code>paper</code>. it keeps drawing behind the words after that.</li>
+<li>your <code>lines</code> (up to 12, 48 letters each) typed one letter every <code>type</code> ms (4–120) in your font and ink, with a block cursor when <code>cursor</code> is on. an empty line is a gap.</li>
+<li>a pause of <code>hold</code> ms, then it flickers out to the app.</li>
+</ol>
+<p>a tap skips to the end, and <code>when</code> lets a setting turn it off. it's never longer than about 5 seconds, and the app loads underneath while it plays.</p>
+
+<h2>Where the theme reaches</h2>
+<ul>
+<li><b>everywhere mochy draws:</b> corners, colours, taps, page motion, settings cards, chips and switches.</li>
+<li><b>your own parts</b> (a <a href="#modules-navbar">nav bar</a>, a <a href="#modules-mini">mini player</a>, a <a href="#modules-player">player</a>) are yours: they keep what you give them. a nav bar's lit tab can be an outline with <code>"indicator": { "type": "pill", "corner": 0, "stroke": 2 }</code>, and a player's <code>cover</code> block can run your cover shader too with <code>"effect": { "shader": "shaders/cover.agsl" }</code>, its video included.</li>
+<li><b>not reached:</b> mochy's other player styles, recap and share cards, the tv screens, and android's own popups. pictures inside your blocks stay as you drew them.</li>
+</ul>
+</article>
+
+<article class="page" id="modules-theme-example" data-group="Interfaces" data-title="Example: RetroCRT">
+<h1>Example: RetroCRT</h1>
+<p class="sub">the whole app on an old green phosphor screen</p>
+<p>RetroCRT is the first module built on the <a href="#modules-theme">whole-app theme</a>. it lives in its own project next to mochy (<code>custommodule/retrocrt</code>), and <code>./build.sh</code> packs it as <code>retrocrt.mochyymodule.zip</code>. add it under <b>Settings → Modules → Add from a file</b>.</p>
+<pre><code>retrocrt/
+├── build.sh          draws the art, zips module/
+├── make_font.py      vt323 redrawn as scanlines
+├── make_art.py       pixel icons, icon and banner
+└── module/
+    ├── manifest.json
+    ├── fonts/        RetroScanline.ttf, RetroScanlineBold.ttf, OFL.txt
+    ├── images/       tab-*.png, play, pause, next, previous, heart
+    └── shaders/      cover.agsl, screen.agsl, boot.agsl</code></pre>
+
+<h2>What each part uses</h2>
+<div class="tbl"><table>
+<tr><th>you see</th><th>it comes from</th></tr>
+<tr><td>square everything, black paper, soft mint-green words</td><td><code>theme.corners</code> and <code>theme.colors</code></td></tr>
+<tr><td>green outlines instead of pills</td><td><code>theme.outline: 2</code></td></tr>
+<tr><td>no blur anywhere</td><td><code>look</code>: <code>blur</code>, <code>elementBlur</code> and <code>enableProgressiveBlur</code> set to false</td></tr>
+<tr><td>covers as green lines, moving ones too</td><td><code>theme.cover</code> with <code>shaders/cover.agsl</code></td></tr>
+<tr><td>green phosphor, scanlines, curve, fringe, rolling bar</td><td><code>theme.screen</code> with <code>shaders/screen.agsl</code>, its uniforms following the Screen effect settings</td></tr>
+<tr><td>taps flash, pages and the player flicker on</td><td><code>theme.press</code> and <code>theme.motion</code>, both behind the Flicker setting</td></tr>
+<tr><td>the tube warming up and typing its boot lines</td><td><code>theme.startup</code> with <code>shaders/boot.agsl</code>, behind the Boot screen setting</td></tr>
+<tr><td>letters made of thin bars, everywhere</td><td><a href="#modules-fonts"><code>font</code></a> with <code>"scope": "app"</code></td></tr>
+<tr><td>the framed cover, square PLAY / previous / next, the blinking cursor</td><td>its <a href="#modules-player">player</a>: <code>box</code> blocks with <code>stroke</code> and <code>corner: 0</code>, a <code>cover</code> with <code>effect</code>, <a href="#modules-player-keyframes">keyframes</a> for the flicker and blink</td></tr>
+<tr><td>pixel tabs with a square round the lit one</td><td>its <a href="#modules-navbar">nav bar</a> with an outlined <code>indicator</code></td></tr>
+<tr><td>its own row in the mini player</td><td><a href="#modules-mini"><code>mini</code></a> with pixel play, pause and next</td></tr>
+</table></div>
+
+<h2>Its settings</h2>
+<div class="tbl"><table>
+<tr><th>setting</th><th>what it changes</th></tr>
+<tr><td>Screen effect</td><td>the whole screen shader on or off</td></tr>
+<tr><td>Green phosphor screen</td><td>the <code>phosphor</code> uniform: everything green, or the app's own colours behind the scanlines</td></tr>
+<tr><td>Tube curve, Colour fringe</td><td>sliders feeding <code>curve</code> and <code>fringe</code></td></tr>
+<tr><td>Rolling bar</td><td>the <code>roll</code> uniform; the shader declares <code>time</code>, so the screen keeps ticking about 30 times a second</td></tr>
+<tr><td>Flicker</td><td>the <code>when</code> on <code>press</code> and <code>motion</code></td></tr>
+<tr><td>Boot screen</td><td>the <code>when</code> on <code>startup</code></td></tr>
+<tr><td>Cover line spacing</td><td><code>"pitch": "$lineGap"</code> on the cover shader</td></tr>
+</table></div>
+
+<h2>The font</h2>
+<p><code>make_font.py</code> takes <a href="https://fonts.google.com/specimen/VT323">VT323</a>, samples each row of its pixel grid, and draws every row as one thin bar with a dark gap under it, so the letters look like a crt seen up close. VT323 is under the SIL Open Font License, so the scanline cut is too, renamed RetroCRT Scanline, with the licence in the zip.</p>
+<div class="note">the shaders need android 13. older phones still get the square corners, the colours, the outlines, the flicker, the font, the player and the typed boot lines.</div>
 </article>
 
 <article class="page" id="modules-interface-example" data-group="Interfaces" data-title="Example: Liquid Glass">
@@ -3833,7 +3980,8 @@ module.exports = {
 <p class="sub">a <code>.mochypck</code> brings the online stuff, you pick which one</p>
 <p>a <b>pack</b> is one file that adds the parts of mochy that need the internet: search, home, artist and album pages, streaming, lyrics, covers, animated canvas and song info. without one, mochy is a local player that plays the music on your phone. add a pack and all of that switches on. remove it and mochy goes back to local only, nothing else changes.</p>
 <div class="note warn">packs need a mochy with <b>settings → modules → module packs (.mochypck)</b>. if you don't see that row, your mochy is too old for packs.</div>
-<p>a pack is different from the other modules in one big way: it's real kotlin code that runs inside mochy, not a json file mochy reads. that's why it can do things a manifest can't, like a whole catalog with its own login. and that's why mochy checks it so carefully before it runs anything.</p>
+<p>a pack is different from the other modules in one big way: it's real kotlin code, not a json file mochy reads. that's why it can do things a manifest can't, like a whole catalog with its own login. and that's why mochy checks it so carefully, and keeps anyone else's code locked away in a <a href="#packs--how-mochy-keeps-it-safe">sandbox</a>.</p>
+<p>a pack can also <a href="#packs-modules">bring modules along</a>: looks, players, bars and pages inside the pack, or ones from the module store. you pick which ones you want when you add it.</p>
 
 <h2>What a pack can add</h2>
 <p>one pack can hold several <b>providers</b>, each adding one or more of these. they share one copy of their code and one connection, so a pack with five providers is not five times slower.</p>
@@ -3851,23 +3999,26 @@ module.exports = {
 <ol>
   <li>open <b>settings → modules → module packs</b>, or tap <b>manage modules &amp; packs</b> on the offline home screen.</li>
   <li>tap <b>choose .mochypck or .zip</b> and pick the file, or paste the link to a github project that has a pack in its newest release.</li>
-  <li>mochy checks the file and shows you what it adds, its providers, who made it and its sha-256 fingerprint. tap <b>add</b>.</li>
+  <li>mochy checks the file and shows you what it adds, its providers, who made it and its sha-256 fingerprint. if it brings modules, each one has a switch, so turn off the ones you don't want. tap <b>add</b>.</li>
 </ol>
-<p>everything the pack adds works straight away. to take it out, tap remove on its card on the same page.</p>
+<p>everything the pack adds works straight away. to take it out, tap remove on its card on the same page. if it added modules, mochy asks whether those go too, and keeps them unless you say so.</p>
 
 <h2>Official and community packs</h2>
 <div class="cards">
-  <div><b>✅ Verified official pack</b><span>signed with mochy's own key, so it comes from me. you get the green badge.</span></div>
-  <div><b>⚠️ Community pack</b><span>made by anyone else. mochy shows an amber warning with everything the pack can do, and only adds it once you say yes. only add packs from people you trust.</span></div>
+  <div><b>✅ Verified official pack</b><span>signed with mochy's own key, so it comes from me. you get the green badge, and its code runs right inside mochy like mochy's own.</span></div>
+  <div><b>⚠️ Community pack</b><span>made by anyone else. mochy shows an amber warning with everything the pack can do, and only adds it once you say yes. its code runs in the sandbox, never inside mochy.</span></div>
 </div>
 
 <h2>How mochy keeps it safe</h2>
 <ul>
   <li><b>every byte is checked.</b> the file carries a sha-256 for itself, its index and every file inside. if one byte is off, mochy refuses it before a single line of its code runs.</li>
   <li><b>checked again on every launch.</b> mochy remembers the fingerprint you said yes to, and a pack that changed since then doesn't load.</li>
-  <li><b>it can't reach the rest of the app.</b> pack code only sees android, java and mochy's bridge. it can't touch your library, your saved logins or mochy's screens, it only answers what mochy asks it.</li>
+  <li><b>community code runs in a sandbox.</b> it gets its own locked process from android, with no files, no keys and no internet of its own. it can't read your library, your saved logins, mochy's settings or anything else on the phone. the only thing it can do is answer what mochy asks.</li>
+  <li><b>its internet goes through mochy.</b> every request a community pack makes is sent by mochy for it, and mochy turns away any request that carries one of your logins or tokens.</li>
+  <li><b>it can't pose as another module.</b> a community pack can't use the id of a module you already have, so it can never take over that module's saved sign-in.</li>
   <li><b>read-only on the phone.</b> the code mochy unpacks is locked read-only before it's loaded, which is also what android 14 and newer ask for.</li>
 </ul>
+<div class="note">because of the sandbox, a community pack needs android 8 or newer (8.1 when its code is split over several dex files), and it can't bring native <code>.so</code> libraries, keep files of its own or open a webview. packs signed with mochy's key don't have those limits. a community pack can still see what mochy asks it, like the songs you search for, so only add packs from people you trust.</div>
 </article>
 
 <article class="page" id="packs-make" data-group="Module packs" data-title="Make your own pack">
@@ -3990,6 +4141,45 @@ mochypck extract my-pack.mochypck --out ./unpacked</code></pre>
 <pre><code>gh release create v1.0.0 my-pack.mochypck --title "My Pack 1.0.0"</code></pre>
 </article>
 
+<article class="page" id="packs-modules" data-group="Module packs" data-title="Bring modules along">
+<h1>Bring modules along</h1>
+<p class="sub">a pack can set up the look too, not only the sources</p>
+<p>next to its providers, a pack can bring <b>modules</b>: a look, a player, a nav bar, pages, anything that lives on the phone. put the zips inside the pack, or name modules from the module store. when someone adds your pack they see the list with a switch on each, and every one they leave on is added like any other module. after that it's a normal module: they can change its settings or remove it on its own.</p>
+<div class="flow"><div>pack.json<small>"modules": [...]</small></div><i>→</i><div>mochypck compile<small>checks every zip</small></div><i>→</i><div>add sheet<small>a switch for each</small></div><i>→</i><div>added one by one<small>checked again</small></div></div>
+
+<h2>In pack.json</h2>
+<pre><code class="json">"modules": [
+  { "zip": "modules/neon-night.mochyymodule.zip" },
+  { "zip": "modules/glass-bar.zip", "name": "Glass bar", "selected": false },
+  { "store": "1311234567890123456", "item": "glass", "name": "Liquid Glass" }
+]</code></pre>
+<ul>
+  <li><code>zip</code> is a module zip next to <code>pack.json</code>. the tool copies it into the pack and takes its name from the zip's manifest, unless you give one.</li>
+  <li><code>store</code> is the number of a module's post in the module store, and <code>item</code> picks one module out of a store pack. mochy fetches it from the store when the pack is added, so give it a <code>name</code> people can read before that.</li>
+  <li><code>selected</code> is whether its switch starts on. default true.</li>
+  <li>up to 32 modules per pack, and each zip up to 40 MB.</li>
+</ul>
+
+<h2>What a zip in a pack can be</h2>
+<p>a zip inside a pack has to be something that only lives on the phone. the tool checks this when it builds the pack, and mochy checks it all again when the pack is added, so a pack made some other way gets the same answer.</p>
+<div class="tbl"><table>
+<tr><th>in the zip</th><th>ok?</th></tr>
+<tr><td>a manifest.json, pictures, fonts, shaders, json for a look, player, bar or pages</td><td>yes ✓</td></tr>
+<tr><td><code>"code"</code> in the manifest, or any <code>.apk</code>, <code>.dex</code>, <code>.jar</code> or <code>.so</code></td><td>no, code only comes in as a provider</td></tr>
+<tr><td><code>"url"</code> in the manifest</td><td>no, a pack can't point mochy at a server of its choosing</td></tr>
+<tr><td>another zip, apk or jar inside, even renamed to <code>.png</code></td><td>no, mochy looks at what a file is, not just its name</td></tr>
+<tr><td>paths like <code>../</code> that climb out of the folder</td><td>no</td></tr>
+</table></div>
+
+<h2>What mochy does when someone adds it</h2>
+<ul>
+  <li><b>it never replaces a module you have.</b> if one of the modules is already on the phone and didn't come from this pack, its switch is off with "you already have it". an update of your own pack can update the modules it added itself.</li>
+  <li><b>store modules come only from the store.</b> a pack can name a store post by its number and nothing else, mochy fetches it with its own store sign-in, and it's checked exactly like adding it from the store. if you're not signed in to the store, the switch says so.</li>
+  <li><b>a module that doesn't go in doesn't stop the rest.</b> the pack and the other modules are still added, and a note says which one didn't and why.</li>
+  <li><b>removing the pack asks.</b> the remove dialog has a switch to take the modules it added too. it's off, so they stay unless you say so.</li>
+</ul>
+</article>
+
 <article class="page" id="packs-json" data-group="Module packs" data-title="pack.json">
 <h1>pack.json</h1>
 <p class="sub">every field, and every capability</p>
@@ -4008,6 +4198,7 @@ mochypck extract my-pack.mochypck --out ./unpacked</code></pre>
 <tr><td><code>assetsDir</code></td><td>a folder next to pack.json whose files go into the pack (icons, banners).</td></tr>
 <tr><td><code>icon</code>, <code>banner</code></td><td>paths inside that folder.</td></tr>
 <tr><td><code>providers</code></td><td>at least one, see below.</td></tr>
+<tr><td><code>modules</code></td><td>modules the pack brings along, see <a href="#packs-modules">bring modules along</a>.</td></tr>
 </table></div>
 
 <h2>Each provider</h2>
@@ -4023,6 +4214,15 @@ mochypck extract my-pack.mochypck --out ./unpacked</code></pre>
 <tr><td><code>isLastResort</code></td><td>for lyrics: only asked when no other source found any, handy for auto captions.</td></tr>
 <tr><td><code>icon</code>, <code>banner</code>, <code>projectName</code>, <code>projectUrl</code>, <code>websiteUrl</code></td><td>for the provider's own page, so people know where the data comes from.</td></tr>
 <tr><td><code>choices</code>, <code>fields</code></td><td>settings for the provider: <code>choices</code> are picks from a list (like a quality), <code>fields</code> are text boxes and switches (like a server link).</td></tr>
+</table></div>
+
+<h2>Each module</h2>
+<div class="tbl"><table>
+<tr><th>field</th><th>what it is</th></tr>
+<tr><td><code>zip</code></td><td>a module zip next to pack.json. use this or <code>store</code>, not both.</td></tr>
+<tr><td><code>store</code>, <code>item</code></td><td>a module store post's number, and which module of a store pack.</td></tr>
+<tr><td><code>name</code></td><td>what the add sheet shows. needed for a store module, taken from the manifest for a zip.</td></tr>
+<tr><td><code>selected</code></td><td>whether its switch starts on. default true.</td></tr>
 </table></div>
 
 <h2>Capabilities</h2>
@@ -4457,14 +4657,16 @@ val cover = rememberCover(song)</code></pre>
   <nav class="footer-links" aria-label="Mochy links">
     <a href="#welcome">Docs</a>
     <a href="../changelog.html">Changelog</a>
-    <a href="https://github.com/realidkroo/Mochy-Music">Github</a>
-    <a href="https://discord.gg/NTmqVphbRY">Join discord</a>
-    <a href="../download.html">Download now</a>
+    <a href="../download.html">Download Android</a>
+    <a href="../download-desktop.html">Download Desktop</a>
+    <a href="https://github.com/realidkroo/Mochy-Music">GitHub</a>
+    <a href="https://discord.gg/NTmqVphbRY">Discord</a>
+    <a href="https://www.reddit.com/r/Mochy/">Subreddit</a>
   </nav>
-  <img class="footer-art" src="../assets/img/mochy-phone.webp?v=2" alt="" width="648" height="1100" loading="lazy" decoding="async">
+  <img class="footer-art" src="../assets/img/mochy-phone.webp?v=3" alt="" width="648" height="1095" loading="lazy" decoding="async">
 </footer>
 </div>
-<script src="../assets/js/site.js?v=20261107g" defer></script>
+<script src="../assets/js/site.js?v=20261204a" defer></script>
 <script src="../assets/js/wiki.js?v=20261125a" defer></script>
 </body>
 </html>

@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -72,6 +70,8 @@ import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 
 @Immutable
 private data class LeadDevEntry(
@@ -333,6 +333,13 @@ private val Licenses =
             subtitle = "by libusb · optional USB DAC transport (conveyed under GPL-3.0)",
             url = "https://github.com/libusb/libusb/blob/master/COPYING",
             assetPath = Lgpl21Asset,
+        ),
+        LicenseEntry(
+            tag = "BSD-3-Clause",
+            title = "libFLAC · BSD 3-Clause License",
+            subtitle = "by Josh Coalson & the Xiph.Org Foundation · Audio Pass native FLAC decoder",
+            url = "https://github.com/xiph/flac/blob/master/COPYING.Xiph",
+            assetPath = ThirdPartyNoticesAsset,
         ),
         LicenseEntry(
             tag = "Unlicense / MIT / ISC",

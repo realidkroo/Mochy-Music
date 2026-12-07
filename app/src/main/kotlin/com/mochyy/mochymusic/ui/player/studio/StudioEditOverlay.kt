@@ -33,8 +33,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -92,7 +90,9 @@ import com.mochyy.mochymusic.ui.player.customize.displayName
 import com.mochyy.mochymusic.ui.player.customize.isDisc
 import com.mochyy.mochymusic.ui.player.styles.Responsive
 import com.mochyy.mochymusic.ui.player.styles.rememberResponsive
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.makeTimeString
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -110,11 +110,7 @@ internal val PlayerBackgroundStyle.studioName: String
 
 private fun inter(size: TextUnit, weight: FontWeight = FontWeight.Bold) = studioText(size, weight)
 
-/**
- * Everything of the editor that draws over the player: its top bar, the cover editor (cover
- * styles sideways, the backgrounds below), and the middle part and the menu as copies of the live
- * controls, which peel away from where the real ones sit.
- */
+// everything of the editor that draws over the player, its top bar, the cover editor with cover styles sideways and backgrounds below, and the middle part and the menu as copies of the live controls which peel away from where the real ones sit
 @Composable
 fun StudioEditOverlay(
     parts: StudioParts,
@@ -184,10 +180,7 @@ fun StudioEditOverlay(
     }
 }
 
-/**
- * The editor's top bar, the way the playlist page does its own: the round back button, the title
- * beside it, and the content under it frosted and darkened toward the top.
- */
+// the editor's top bar the way the playlist page does its own, the round back button, the title beside it and the content under it frosted and darkened toward the top
 @Composable
 internal fun StudioTopBar(
     studio: PlayerStudioState,
@@ -330,8 +323,7 @@ private fun CoverEditor(
     val gapPx = with(density) { CardGap.toPx() }
     val maxW = with(density) { w.toDp() }
     val maxH = with(density) { h.toDp() }
-    // the other covers sit where the live one does, moved with the controls under it (nothing is
-    // held while this editor is open, so it's read once)
+    // the other covers sit where the live one does moved with the controls under it, nothing is held while this editor is open so it's read once
     val coverOffset = with(density) { (parts.tweaks?.controlsOffset() ?: 0f).toDp() }
     val inBackdrop by remember(studio) { derivedStateOf { studio.backdrop.value > 0.5f } }
 
@@ -384,8 +376,7 @@ private fun CoverEditor(
                             1 -> {
                                 val flick = (-velocity.x / stride).coerceIn(-3f, 3f)
                                 val target = (page.value + flick * 0.3f).roundToInt().coerceIn(0, last)
-                                // the style under it applies once it comes to rest; a swipe before
-                                // then just carries on from wherever it is
+                                // the style under it applies once it comes to rest, a swipe before then just carries on from wherever it is
                                 page.animateTo(target.toFloat(), velocity = flick) {
                                     if (backdrop) {
                                         currentBackgrounds.getOrNull(target)?.let(currentOnBackground)
@@ -479,8 +470,7 @@ private fun CoverEditor(
             }
         }
 
-        // the disc's label: tap it for what it says. With an album card in front of the disc, the
-        // card is the target: the disc's middle is under it
+        // the disc's label, tap it for what it says, and with an album card in front of the disc the card is the target since the disc's middle is under it
         if (coverStyle.isDisc) {
             val art = parts.anchors.cover.value
             if (art.width > 0f) {

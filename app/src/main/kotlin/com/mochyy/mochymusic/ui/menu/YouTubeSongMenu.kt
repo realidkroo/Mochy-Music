@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -55,8 +54,8 @@ import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
-import com.music.innertube.YouTube
-import com.music.innertube.models.SongItem
+import com.mochyy.mochymusic.backend.CatalogBackend
+import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.LocalDownloadUtil
 import com.mochyy.mochymusic.LocalPlayerConnection
@@ -76,6 +75,7 @@ import com.mochyy.mochymusic.ui.component.ListDialog
 import com.mochyy.mochymusic.ui.component.LocalBottomSheetPageState
 import com.mochyy.mochymusic.ui.component.Material3MenuGroup
 import com.mochyy.mochymusic.ui.component.Material3MenuItemData
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.ShowMediaInfo
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.joinByBullet
@@ -222,8 +222,7 @@ fun YouTubeSongMenu(
         ),
     ) {
         item {
-            // Download and Play next are what people open a song's menu for, so they get the two
-            // big cards. Then the song-menu mock's four rows - add to playlist, share, album, artist.
+            // download and play next are what people open a song's menu for so they get the two big cards, then the song menu mock's four rows, add to playlist, share, album and artist
             SheetActionCardRow {
                 SheetDownloadCard(
                     downloadState = download?.state,
@@ -396,7 +395,7 @@ fun YouTubeSongMenu(
                                 },
                                 onClick = {
                                     coroutineScope.launch {
-                                        YouTube.feedback(listOf(song.historyRemoveToken!!))
+                                        CatalogBackend.feedback(listOf(song.historyRemoveToken!!))
                                         delay(500)
                                         onHistoryRemoved()
                                         onDismiss()
@@ -446,7 +445,7 @@ fun YouTubeSongMenu(
                                 val isInLibrary = librarySong?.song?.inLibrary != null
 
                                 coroutineScope.launch {
-                                    YouTube.toggleSongLibrary(song.id, !isInLibrary)
+                                    CatalogBackend.toggleSongLibrary(song.id, !isInLibrary)
                                 }
 
                                 if (isInLibrary) {

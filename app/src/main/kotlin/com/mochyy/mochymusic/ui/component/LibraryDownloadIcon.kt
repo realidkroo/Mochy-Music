@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.LocalDownloadUtil
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.utils.resize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -67,12 +67,7 @@ private class DroppedCover(val key: String, val url: String?) {
     val depth = Animatable(0f)
 }
 
-/**
- * The Library tab's icon, which turns into a download badge while songs download. The icon shrinks
- * away and a circled download badge pops out in its place; each song's cover drops into the badge
- * with a bounce, and a bulk download piles them up, the older covers peeking out behind. The
- * badge's outline fills as the batch goes. Once everything is done it pops back into the icon.
- */
+// the library tab's icon which turns into a download badge while songs download, the icon shrinks away and a circled download badge pops out in its place, each song's cover drops into the badge with a bounce and a bulk download piles them up with the older covers peeking out behind, the badge's outline fills as the batch goes and once everything is done it pops back into the icon
 @Composable
 fun LibraryDownloadIcon(icon: @Composable () -> Unit) {
     val downloadUtil = LocalDownloadUtil.current

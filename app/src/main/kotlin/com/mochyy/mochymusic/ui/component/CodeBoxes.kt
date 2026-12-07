@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -46,14 +44,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * Boxes the typed code fills in, over a hidden field that takes the keyboard. [masked] shows a dot
- * for each digit, [splitAfter] leaves a wider gap after that many boxes (a passcode reads as 3 + 3).
- */
+// boxes the typed code fills in over a hidden field that takes the keyboard, masked shows a dot for each digit and split after leaves a wider gap after that many boxes so a passcode reads as 3 and 3
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CodeBoxes(

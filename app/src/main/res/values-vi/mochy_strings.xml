@@ -307,24 +307,18 @@
     <string name="scrobble_page_subtitle">Scrobble</string>
     <string name="scrobble_account">Tài khoản</string>
     <string name="scrobble_sign_in_title">Đăng nhập vào %1$s</string>
-    <string name="scrobble_sign_in_desc">Lưu lịch sử nghe, thống kê và gợi ý của bạn tại đó</string>
     <string name="scrobble_not_set_up">Chưa được thiết lập trong bản Mochy này</string>
     <string name="scrobble_to">Scrobble tới %1$s</string>
     <string name="scrobble_signed_in_as">Đã đăng nhập với tên %1$s</string>
     <string name="scrobble_paused_signed_in_as">Đã tạm dừng. Đã đăng nhập với tên %1$s</string>
     <string name="scrobble_open_profile">Mở hồ sơ của bạn</string>
-    <string name="scrobble_open_profile_desc">Lượt scrobble và thống kê của bạn trên %1$s</string>
     <string name="scrobble_sign_out">Đăng xuất</string>
-    <string name="scrobble_sign_out_desc">Mochy sẽ ngừng scrobble tới %1$s</string>
     <string name="scrobble_while_listening">Khi bạn nghe nhạc</string>
     <string name="scrobble_now_playing">Đang phát</string>
-    <string name="scrobble_now_playing_desc">Hiện bài hát bạn đang nghe lên hồ sơ</string>
     <string name="scrobble_send_likes">Gửi lượt thích</string>
-    <string name="scrobble_send_likes_desc">Thích một bài hát ở đây thì bên đó cũng được thích</string>
     <plurals name="scrobble_plays_waiting">
         <item quantity="other">%d lượt nghe đang chờ gửi</item>
     </plurals>
-    <string name="scrobble_plays_waiting_desc">Chúng sẽ tự động được gửi khi bạn có mạng. Chạm để gửi ngay</string>
     <string name="scrobble_all_sent">Đã gửi hết</string>
     <string name="scrobble_send_later">Chưa gửi được. Mochy sẽ thử lại mỗi khi bạn có mạng.</string>
     <string name="scrobble_signed_in">Đã đăng nhập vào %1$s với tên %2$s. Từ giờ các bài hát bạn nghe sẽ được scrobble.</string>
@@ -847,7 +841,6 @@
     <string name="video_quality_auto_desc">Tự giảm chất lượng khi mạng chậm để không bị đứng hình</string>
     <string name="video_quality_auto_now">Tự động · %1$s</string>
     <string name="video_quality_fixed_desc">Giữ nguyên mức này, có thể tạm dừng để tải khi mạng chậm</string>
-    <string name="video_quality_settings_desc">Độ nét của video YouTube</string>
     <string name="video_quality_not_loaded">Các mức chất lượng sẽ hiện sau khi video tải xong</string>
     <string name="video_quality_sharp_desc">Nếu video và điện thoại của bạn hỗ trợ, sẽ tốn nhiều dữ liệu hơn hẳn</string>
     <string name="video_mode_song_info">Thông tin bài hát</string>
@@ -936,9 +929,7 @@
     <string name="song_share_as_video">Chia sẻ dưới dạng video</string>
     <string name="song_share_as_video_hint">Bài hát phát và lời chạy theo</string>
     <string name="yt_sync_exclude_title">Không gửi nhạc đã nhập lên YouTube</string>
-    <string name="yt_sync_exclude_desc">Bài hát và danh sách phát từ Spotify và các ứng dụng khác chỉ ở lại trên điện thoại này</string>
     <string name="yt_sync_undo_title">Hoàn tác lần đồng bộ gần nhất</string>
-    <string name="yt_sync_undo_desc">Khôi phục lượt thích, thư viện và danh sách phát về trước lần đồng bộ gần nhất</string>
     <string name="yt_sync_undo_dialog_title">Hoàn tác lần đồng bộ gần nhất?</string>
     <string name="yt_sync_undo_dialog_body">Chọn nơi cần hoàn tác. Đồng bộ tự động sẽ tạm dừng sau khi hoàn tác, nên các thay đổi được giữ nguyên cho đến khi bạn nhấn Đồng bộ ngay.</string>
     <string name="yt_sync_undo_phone">Điện thoại này</string>
@@ -957,7 +948,6 @@
     <string name="not_recommended_done">Chúng tôi sẽ không đề xuất bài hát này nữa</string>
     <string name="atmos_streaming_note">Apple chỉ mã hóa Atmos cho FairPlay và Monochrome phát FLAC âm thanh nổi, nên Atmos đến từ một module được thêm qua liên kết: hãy đặt lựa chọn Dolby Atmos của module đó thành Atmos. Các tệp âm thanh vòm của riêng bạn cũng được xử lý.</string>
     <string name="settings_blend_skips">Hòa trộn khi chuyển bài</string>
-    <string name="settings_blend_skips_desc">Tải trước các bài hát ở hai phía, để khi bấm qua bài hoặc quay lại sẽ chuyển mượt sang bài đó</string>
     <string name="settings_blend_ahead">Số bài tải trước</string>
     <plurals name="settings_blend_ahead_value">
         <item quantity="other">%d bài hát</item>
@@ -965,7 +955,6 @@
     <string name="settings_blend_ahead_desc">Tải trước nhiều bài hơn giúp chuyển mượt khi bạn bấm qua nhiều bài liên tiếp. Sẽ tốn thêm một chút dữ liệu.</string>
     <string name="settings_blend_ahead_saver">Chế độ tiết kiệm dữ liệu đang bật, nên chỉ bài kế tiếp được tải trước.</string>
     <string name="settings_persistent_shuffle">Giữ phát ngẫu nhiên</string>
-    <string name="settings_persistent_shuffle_desc">Phát ngẫu nhiên vẫn bật khi bạn phát danh sách phát hoặc album khác, cho đến khi bạn tắt</string>
     <string name="auto_download_new_songs">Tải xuống bài hát mới</string>
     <string name="speed_only_this_song">Chỉ lưu cho bài hát này</string>
     <string name="speed_only_this_song_detail">%1$s giữ nguyên tốc độ và cao độ này. Các bài hát khác phát như bình thường.</string>
@@ -981,7 +970,6 @@
     <string name="radio_started">Đã bật đài. Các bài hát giống %1$s sẽ phát tiếp theo và đài sẽ tiếp tục phát.</string>
     <string name="radio_failed">Không bắt đầu được đài cho bài hát này. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="settings_studio_for_videos">Bản phòng thu cho video nhạc</string>
-    <string name="settings_studio_for_videos_desc">Video nhạc sẽ phát bản thu phòng thu của bài hát nếu có, không kèm đoạn diễn hài hay hiệu ứng âm thanh của video</string>
     <string name="playing_studio_version">Đang phát bản phòng thu</string>
     <string name="recent_searches">Tìm kiếm gần đây</string>
     <string name="recent_searches_clear">Xóa</string>

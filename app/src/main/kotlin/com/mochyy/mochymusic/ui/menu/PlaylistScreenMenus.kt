@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.ui.menu
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -16,11 +18,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
@@ -49,17 +51,11 @@ import com.mochyy.mochymusic.ui.component.SheetActionCard
 import com.mochyy.mochymusic.ui.component.SheetActionCardRow
 import com.mochyy.mochymusic.ui.component.SheetDownloadCard
 import com.mochyy.mochymusic.ui.component.SheetSearchLauncher
+import com.mochyy.mochymusic.ui.component.TopToaster
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import kotlinx.coroutines.launch
 
-/**
- * The menu behind a playlist screen's "more" button, laid out as in the mock: a search that opens
- * the screen's own song search, Download and Edit playlist as two cards (with Re-sync as a third
- * for a playlist imported from a service), then Play next, Sort by, Edit order and Add to
- * playlist - and the rest of the options as they were.
- *
- * Sort by and Edit order are the screen's sort dialog and its lock on reordering; they used to be
- * "Sort order" and "Lock/Unlock editing" further down the list.
- */
+// the menu behind a playlist screen's more button laid out as in the mock, a search that opens the screen's own song search, download and edit playlist as two cards with re-sync as a third for imported playlists, then play next, sort by, edit order and add to playlist
 @Composable
 fun LocalPlaylistMenu(
     playlist: Playlist,
@@ -84,16 +80,35 @@ fun LocalPlaylistMenu(
     onMixIt: (() -> Unit)? = null,
     /** Lets Re-sync open a service's sign-in page; without it, it can only run the ones that need none. */
     navController: NavController? = null,
+    // opens the review of songs that are in here more than once
+    onRemoveDuplicates: (() -> Unit)? = null,
 ) {
+    val database = LocalDatabase.current
     val isYouTubePlaylist = playlist.playlist.browseId != null
+    val imported by remember(database, playlist.id) { database.importedPlaylist(playlist.id) }.collectAsState(initial = null)
+    val shareUrl = remember(playlist.playlist.browseId, imported) {
+        when {
+            !playlist.playlist.browseId.isNullOrBlank() ->
+                "https://music.youtube.com/playlist?list=${playlist.playlist.browseId}"
+            !imported?.remoteUrl.isNullOrBlank() -> imported?.remoteUrl
+            !imported?.remoteId.isNullOrBlank() -> when (imported?.source) {
+                "spotify" -> "https://open.spotify.com/playlist/${imported?.remoteId}"
+                "tidal" -> "https://tidal.com/browse/playlist/${imported?.remoteId}"
+                "deezer" -> "https://www.deezer.com/playlist/${imported?.remoteId}"
+                "youtube_music" -> "https://music.youtube.com/playlist?list=${imported?.remoteId}"
+                "apple_music" -> imported?.remoteId?.takeIf { it.startsWith("pl.") }?.let { "https://music.apple.com/playlist/$it" }
+                else -> null
+            }
+            else -> null
+        }
+    }
     val resync = rememberPlaylistResync(playlist.id, playlist.playlist.browseId, navController, onDismiss)
     var showAddToPlaylist by remember { mutableStateOf(false) }
     val topSong = remember(songs) {
         songs.minWithOrNull(compareBy({ it.map.position }, { it.map.id }))?.song
     }
 
-    // Adds every song of this playlist to another one. Opens over this menu, which comes back
-    // forward behind it.
+    // adds every song of this playlist to another one, opens over this menu which comes back forward behind it
     AddToPlaylistDialog(
         isVisible = showAddToPlaylist,
         onGetSong = { songs.map { it.song.id } },
@@ -105,8 +120,7 @@ fun LocalPlaylistMenu(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            // The sheet only caps its height; a short screen or a large font scrolls instead of
-            // cutting the last options off.
+            // the sheet only caps its height so a short screen or a large font scrolls instead of cutting the last options off
             .verticalScroll(rememberScrollState())
             .padding(bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()),
     ) {
@@ -260,6 +274,19 @@ fun LocalPlaylistMenu(
                         { showAddToPlaylist = true }
                     } else null,
                 ),
+                if (onRemoveDuplicates != null && playlist.playlist.isEditable) {
+                    Material3MenuItemData(
+                        title = { Text(stringResource(R.string.playlist_menu_duplicates)) },
+                        description = { Text(stringResource(R.string.playlist_menu_duplicates_desc)) },
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.content_copy),
+                                contentDescription = null
+                            )
+                        },
+                        onClick = if (songs.size >= 2) onRemoveDuplicates else null,
+                    )
+                } else null,
             )
         )
 
@@ -303,6 +330,26 @@ fun LocalPlaylistMenu(
                     )
                 )
 
+                if (shareUrl != null) {
+                    add(
+                        Material3MenuItemData(
+                            title = { Text(stringResource(R.string.copy_link)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.link),
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                cm?.setPrimaryClip(ClipData.newPlainText(playlist.playlist.name, shareUrl))
+                                TopToaster.show(text = context.getString(R.string.link_copied), iconRes = R.drawable.link)
+                                onDismiss()
+                            }
+                        )
+                    )
+                }
+
                 add(
                     Material3MenuItemData(
                         title = { Text(stringResource(R.string.share)) },
@@ -314,10 +361,9 @@ fun LocalPlaylistMenu(
                             )
                         },
                         onClick = {
-                            val shareText = if (isYouTubePlaylist) {
-                                "https://music.youtube.com/playlist?list=${playlist.playlist.browseId}"
-                            } else {
-                                songs.joinToString("\n") { it.song.song.title }
+                            val shareText = shareUrl ?: songs.joinToString("\n") { item ->
+                                val artists = item.song.artists.joinToString(", ") { it.name }
+                                if (artists.isNotBlank()) "${item.song.song.title} — $artists" else item.song.song.title
                             }
                             val sendIntent: Intent = Intent().apply {
                                 action = Intent.ACTION_SEND
@@ -380,11 +426,7 @@ fun CachePlaylistMenu(
     onDismiss: () -> Unit
 ) = QueueAndDownloadCards(downloadState, onQueue, onDownload, onDismiss)
 
-/**
- * The menu of a playlist the app makes for you (auto, top, cache). Queueing it up and saving it
- * offline are the two things it offers, so both are big cards; with [onSearch], a search for its
- * songs leads, as on a playlist's menu.
- */
+// the menu of a playlist the app makes for you like auto, top and cache, queueing it up and saving it offline are the two things it offers so both are big cards, and with on search a search for its songs leads
 @Composable
 private fun QueueAndDownloadCards(
     downloadState: Int,

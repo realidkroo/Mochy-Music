@@ -4,7 +4,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- android 16 only promotes a notification to a live update with this; it's what hyperos 4 puts on its island (lyrics, the update download) -->
+    <!-- android 16 only promotes a notification to a live update with this; it's what hyperos puts on its island (lyrics, the update download) -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -33,14 +33,11 @@
     <!-- Optional: If you also need to scan for Bluetooth devices -->
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
 
-    <!-- Library > Local: lets Mochy find the songs already on the phone. Android 13 has its own
-         audio permission; older phones need the general storage one. -->
+    <!-- library local lets mochy find the songs alredy on the phone, android 13 has its own audio permission and older phones need the general storage one -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
-    <!-- Settings > Storage: downloads and the song cache can live in any folder the user picks. They're
-         kept in the player's own format, which needs plain file access there: all files access on
-         Android 11+, the old storage permission (with legacy storage on Android 10) before. -->
+    <!-- settings storage lets downloads and the song cache live in any folder the user picks, they're kept in the player's own format which needs plain file access there, all files access on android 11 and up and the old storage permission before -->
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
@@ -69,6 +66,8 @@
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
         <package android:name="com.facebook.katana" />
+        <!-- vivo's music card, so island lyrics know the phone has an origin island and the card can bind on android 11+ -->
+        <package android:name="com.vivo.musicwidgetmix" />
         <!-- the migration sheet looks for the new mochy, its own app from 10.0.0 on (MoveToNewMochyViewModel) -->
         <package android:name="com.mochy.mochymusic" />
         <package android:name="com.mochy.mochymusic.debug" />
@@ -92,6 +91,13 @@
         <uses-library
             android:name="org.apache.http.legacy"
             android:required="false" />
+
+        <!-- community .mochypck code runs here: its own isolated process with no files, keys or network of its own -->
+        <service
+            android:name=".modules.pack.sandbox.PackSandboxService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":pack_sandbox" />
 
         <activity
             android:name=".ui.screens.CrashActivity"
@@ -1105,8 +1111,7 @@
                 <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
-            <!-- vivo's music card on originos (lock screen, atomic island) looks for this before it offers the heart, the loop
-                 button, lyrics and its lists; it still connects with the browser action above (playback/OriginCard.kt) -->
+            <!-- vivo's music card on originos looks for this before it offers the heart, the loop button, lyrics and its lists, it still connects with the browser action above -->
             <intent-filter>
                 <action android:name="com.vivo.musicwidgetmix.support.service" />
             </intent-filter>

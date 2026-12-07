@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
@@ -29,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -69,7 +67,9 @@ import com.mochyy.mochymusic.eq.EqSettings
 import com.mochyy.mochymusic.playback.audio.AudioOutputs
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.component.pressBounce
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.AudioLabViewModel
@@ -217,7 +217,9 @@ private fun equalizerStatus(eq: EqSettings, userPresets: Map<String, String>): S
 @Composable
 private fun qualityName(q: AudioQuality, firstProvider: String?): String = when (firstProvider) {
     com.mochyy.mochymusic.module.monochrome.MonochromeModule.Id -> stringResource(R.string.lab_quality_monochrome)
-    com.mochyy.mochymusic.module.applemusic.AppleMusicModule.Id -> stringResource(R.string.lab_quality_apple_music)
+    com.mochyy.mochymusic.module.ServiceIds.APPLE_MUSIC -> stringResource(R.string.lab_quality_apple_music)
+    com.mochyy.mochymusic.module.ServiceIds.SPOTIFY -> "Spotify · AAC"
+    com.mochyy.mochymusic.module.ServiceIds.NAVIDROME -> "Navidrome · Lossless"
     else -> stringResource(
         R.string.lab_quality_youtube,
         stringResource(
@@ -393,7 +395,9 @@ private fun BoxScope.FxSketch(active: Boolean) {
 private fun BoxScope.QualitySketch(quality: AudioQuality, firstProvider: String?) {
     val fine = when {
         firstProvider == com.mochyy.mochymusic.module.monochrome.MonochromeModule.Id -> 1f
-        firstProvider == com.mochyy.mochymusic.module.applemusic.AppleMusicModule.Id -> 0.65f
+        firstProvider == com.mochyy.mochymusic.module.ServiceIds.NAVIDROME -> 1f
+        firstProvider == com.mochyy.mochymusic.module.ServiceIds.APPLE_MUSIC -> 0.65f
+        firstProvider == com.mochyy.mochymusic.module.ServiceIds.SPOTIFY -> 0.65f
         quality == AudioQuality.LOW -> 0f
         quality == AudioQuality.MEDIUM -> 0.35f
         else -> 0.65f

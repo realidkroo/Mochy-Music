@@ -12,10 +12,10 @@ import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import androidx.sqlite.db.SupportSQLiteQuery
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.SongItem
-import com.music.innertube.pages.AlbumPage
-import com.music.innertube.pages.ArtistPage
+import com.mochyy.mochymusic.module.catalog.PlaylistItem
+import com.mochyy.mochymusic.module.catalog.SongItem
+import com.mochyy.mochymusic.module.catalog.AlbumPage
+import com.mochyy.mochymusic.module.catalog.ArtistPage
 import com.mochyy.mochymusic.constants.AlbumSortType
 import com.mochyy.mochymusic.constants.ArtistSongSortType
 import com.mochyy.mochymusic.constants.ArtistSortType
@@ -953,22 +953,22 @@ interface DatabaseDao {
 
     @Transaction
     @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
-    @Query("SELECT * FROM album WHERE bookmarkedAt IS NOT NULL ORDER BY title")
+    @Query("SELECT * FROM album WHERE isUploaded = 1 ORDER BY title")
     fun albumsUploadedByNameAsc(): Flow<List<Album>>
 
     @Transaction
     @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
-    @Query("SELECT * FROM album WHERE bookmarkedAt IS NOT NULL ORDER BY year")
+    @Query("SELECT * FROM album WHERE isUploaded = 1 ORDER BY year")
     fun albumsUploadedByYearAsc(): Flow<List<Album>>
 
     @Transaction
     @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
-    @Query("SELECT * FROM album WHERE bookmarkedAt IS NOT NULL ORDER BY songCount")
+    @Query("SELECT * FROM album WHERE isUploaded = 1 ORDER BY songCount")
     fun albumsUploadedBySongCountAsc(): Flow<List<Album>>
 
     @Transaction
     @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
-    @Query("SELECT * FROM album WHERE bookmarkedAt IS NOT NULL ORDER BY duration")
+    @Query("SELECT * FROM album WHERE isUploaded = 1 ORDER BY duration")
     fun albumsUploadedByLengthAsc(): Flow<List<Album>>
 
     @Transaction
@@ -979,7 +979,7 @@ interface DatabaseDao {
         FROM album
                  JOIN song
                       ON song.albumId = album.id
-        WHERE bookmarkedAt IS NOT NULL
+        WHERE album.isUploaded = 1
         GROUP BY album.id
         ORDER BY SUM(song.totalPlayTime)
     """
@@ -1317,6 +1317,10 @@ interface DatabaseDao {
 
     @Query("UPDATE song SET isDownloaded = :downloaded, dateDownload = :date WHERE id = :songId")
     fun updateDownloadedInfo(songId: String, downloaded: Boolean, date: LocalDateTime?)
+
+    // a song downloaded again (a playlist downloaded over, a retry) keeps the date it first finished, or sorting by date added scrambled after every batch
+    @Query("UPDATE song SET dateDownload = CASE WHEN isDownloaded = 1 AND dateDownload IS NOT NULL THEN dateDownload ELSE :date END, isDownloaded = 1 WHERE id = :songId")
+    fun markDownloaded(songId: String, date: LocalDateTime)
 
     @Transaction
     @Query("SELECT * FROM song WHERE isUploaded = 1 ORDER BY dateDownload")
@@ -1804,8 +1808,7 @@ interface DatabaseDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun insert(imported: ImportedSong)
 
-    // Only songs still in the library or liked count as a service's: one taken back out of both
-    // is gone from the user's music, and listing it under "Spotify" would bring it back.
+    // only songs still in the library or liked count as a service's, one taken back out of both is gone from the user's music and listing it under spotify would bring it back
 
     @Query(
         "SELECT imported_song.source, COUNT(*) AS songCount FROM imported_song " +
@@ -1853,10 +1856,7 @@ interface DatabaseDao {
     @Query("SELECT DISTINCT songId FROM imported_song")
     fun importedSongIds(): List<String>
 
-    /**
-     * The songs imported from anywhere but [source]. YouTube sync passes its own source: the songs
-     * it brought in follow the YouTube library, so they may leave it again.
-     */
+    // the songs imported from anywhere but the source, youtube sync passes its own source since the songs it brought in follow the youtube library so they may leave it again
     @Query("SELECT DISTINCT songId FROM imported_song WHERE source != :source")
     fun importedSongIdsExcept(source: String): List<String>
 

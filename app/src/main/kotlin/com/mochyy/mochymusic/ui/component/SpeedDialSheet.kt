@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,12 +53,15 @@ import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.playback.PlayerConnection
 import com.mochyy.mochymusic.playback.queues.YouTubeAlbumRadio
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
-import com.music.innertube.models.AlbumItem
-import com.music.innertube.models.ArtistItem
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.SongItem
-import com.music.innertube.models.WatchEndpoint
-import com.music.innertube.models.YTItem
+import com.mochyy.mochymusic.module.catalog.AlbumItem
+import com.mochyy.mochymusic.module.catalog.ArtistItem
+import com.mochyy.mochymusic.module.catalog.PlaylistItem
+import com.mochyy.mochymusic.module.catalog.SongItem
+import com.mochyy.mochymusic.module.catalog.WatchEndpoint
+import com.mochyy.mochymusic.module.catalog.CatalogItem
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -73,7 +74,7 @@ private const val PickHops = 9
 
 private val SheetInset = 24.dp
 private val PageGap = 12.dp
-private val PageShape = RoundedCornerShape(26.dp)
+private val PageShape by squarable { RoundedCornerShape(26.dp) }
 private val PagePadding = 14.dp
 private val TileGap = 10.dp
 private val AvatarSize = 52.dp
@@ -85,12 +86,12 @@ private val EmptySlot = Color.White.copy(alpha = 0.04f)
 /** your speed dial in a sheet: nine tiles a page, sliding on to the next page when there are more */
 @Composable
 fun SpeedDialSheet(
-    items: StateFlow<List<YTItem>>,
-    pinnedItems: StateFlow<List<YTItem>>,
+    items: StateFlow<List<CatalogItem>>,
+    pinnedItems: StateFlow<List<CatalogItem>>,
     ownerName: String?,
     avatarUrl: String?,
-    onOpen: (YTItem) -> Unit,
-    onMenu: (YTItem) -> Unit,
+    onOpen: (CatalogItem) -> Unit,
+    onMenu: (CatalogItem) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -243,14 +244,14 @@ private fun SpeedDialHeader(
 // one card of up to nine tiles; a short last page keeps empty slots so every card is the same size
 @Composable
 private fun SpeedDialPage(
-    tiles: List<YTItem>,
+    tiles: List<CatalogItem>,
     pinnedIds: Set<String>,
     nowPlayingId: String?,
     isPlaying: State<Boolean>,
     pickedId: MutableState<String?>,
     pickPop: () -> Float,
-    onOpen: (YTItem) -> Unit,
-    onMenu: (YTItem) -> Unit,
+    onOpen: (CatalogItem) -> Unit,
+    onMenu: (CatalogItem) -> Unit,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(TileGap),
@@ -302,14 +303,14 @@ private fun SpeedDialPage(
 }
 
 // random only starts what can play straight away; the library's own playlists have to be loaded first
-private fun YTItem.canPlayRightAway(): Boolean = when (this) {
+private fun CatalogItem.canPlayRightAway(): Boolean = when (this) {
     is SongItem -> true
     is AlbumItem -> playlistId.isNotBlank()
     is PlaylistItem -> !id.startsWith("LP") && id != "liked"
     is ArtistItem -> radioEndpoint != null || shuffleEndpoint != null
 }
 
-private fun playSpeedDialItem(item: YTItem, playerConnection: PlayerConnection) {
+private fun playSpeedDialItem(item: CatalogItem, playerConnection: PlayerConnection) {
     when (item) {
         is SongItem -> playerConnection.playQueue(YouTubeQueue.radio(item.toMediaMetadata()))
         is AlbumItem -> playerConnection.playQueue(YouTubeAlbumRadio(item.playlistId))

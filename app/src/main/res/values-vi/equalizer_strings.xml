@@ -44,7 +44,6 @@
         <item quantity="other">%1$d bộ lọc</item>
     </plurals>
     <string name="eqx_apply_correction">Áp dụng hiệu chỉnh</string>
-    <string name="eqx_apply_correction_desc">Làm phẳng đáp ứng của tai nghe này theo mục tiêu, bên dưới đường cong của bạn</string>
     <string name="eqx_filter_bands">Số dải lọc</string>
     <string name="eqx_bands_count">%1$d dải</string>
     <string name="eqx_correct_up_to">Hiệu chỉnh đến</string>

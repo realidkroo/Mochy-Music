@@ -9,26 +9,28 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.importer.account.AccountService
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.MochyModule
-import com.mochyy.mochymusic.module.applemusic.AppleMusicModule
+import com.mochyy.mochymusic.module.ServiceHeaders
+import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.modules.security.ModuleUrlGuard
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.screens.settings.importsync.CaptureWebContent
 import com.mochyy.mochymusic.ui.screens.settings.importsync.onSignInTick
 import com.mochyy.mochymusic.ui.screens.settings.importsync.showBrowserSignInSheet
+import com.mochyy.mochymusic.ui.screens.settings.importsync.spotifySignedInCookie
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderSquircle
 import com.mochyy.mochymusic.viewmodels.ModulesViewModel
 
-// domains belonging to mochy's own logins that a third-party module can't hijack via shared webview cookies
+// domains belonging to mochy's own logins that an untrusted third-party module can't hijack via shared webview cookies
 private val ProtectedSignInHosts = setOf(
     "google.com", "youtube.com", "googleapis.com", "discord.com", "discordapp.com",
     "spotify.com", "dropbox.com", "onedrive.live.com", "live.com", "microsoftonline.com",
-    "last.fm", "libre.fm", "listenbrainz.org", "musicbrainz.org", "mochy-module-feed.mochyy.workers.dev",
+    "last.fm", "libre.fm", "listenbrainz.org", "musicbrainz.org", "feed.mochy.fun", "mochy-module-feed.mochyy.workers.dev",
 )
 
-private fun isAllowedSignInUrl(url: String, builtIn: Boolean): Boolean {
+private fun isAllowedSignInUrl(url: String, trusted: Boolean): Boolean {
     if (!url.startsWith("https://", ignoreCase = true)) return false
     if (!ModuleUrlGuard.isSafeRemoteUrl(url)) return false
-    if (builtIn) return true
+    if (trusted) return true
     val host = runCatching { java.net.URI(url).host?.lowercase()?.trimEnd('.') }.getOrNull() ?: return false
     return ProtectedSignInHosts.none { blocked -> host == blocked || host.endsWith(".$blocked") }
 }
@@ -36,14 +38,17 @@ private fun isAllowedSignInUrl(url: String, builtIn: Boolean): Boolean {
 /** opens the module's sign-in; [onDone] hears how it went once the account is in, the sheet closes itself */
 fun PopupSheetState.showModuleSignInSheet(module: MochyModule, viewModel: ModulesViewModel, onDone: (AccountState) -> Unit) {
     val spec = module.signIn ?: return
-    val builtIn = module.info.id == AppleMusicModule.Id
-    if (!isAllowedSignInUrl(spec.startUrl, builtIn) || spec.sessionOrigins.any { !isAllowedSignInUrl(it, builtIn) }) {
+    val id = module.info.id
+    val trusted = (id == ServiceIds.APPLE_MUSIC || id == ServiceIds.SPOTIFY) && viewModel.isOfficialOrBuiltIn(id)
+    if (!isAllowedSignInUrl(spec.startUrl, trusted) || spec.sessionOrigins.any { !isAllowedSignInUrl(it, trusted) }) {
         onDone(AccountState.Expired("lol nice try"))
         return
     }
-    val id = module.info.id
-    // apple music is the import's apple music: same page, same scripts pressing sign in and reading musickit's tokens
-    val importService = if (id == AppleMusicModule.Id) AccountService.APPLE_MUSIC else null
+    val importService = when (id) {
+        ServiceIds.APPLE_MUSIC -> AccountService.APPLE_MUSIC
+        ServiceIds.SPOTIFY -> AccountService.SPOTIFY
+        else -> null
+    }
     showBrowserSignInSheet(
         title = { stringResource(R.string.module_sign_in_to, module.info.name) },
         icon = {
@@ -71,6 +76,11 @@ fun PopupSheetState.showModuleSignInSheet(module: MochyModule, viewModel: Module
                     onApplePageProbe = { viewModel.onApplePageProbe(id, it, finish) },
                     onCookies = { viewModel.onAppleCookies(id, it, finish) },
                 )
+                if (id == ServiceIds.SPOTIFY) {
+                    spotifySignedInCookie()?.let { spDc ->
+                        viewModel.onSignInHeader(id, ServiceHeaders.SPOTIFY_COOKIE, spDc, "https://open.spotify.com/", finish)
+                    }
+                }
             },
             onExit = close,
             onUrlChange = onUrlChange,

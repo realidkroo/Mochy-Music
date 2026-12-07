@@ -79,11 +79,7 @@ class MochyWidgetManager @Inject constructor(
     /** One update at a time: they share the cached artwork, and they no longer run on one thread. */
     private val updating = kotlinx.coroutines.sync.Mutex()
 
-    /**
-     * Redraws every placed widget. Runs off the main thread: the system calls and bitmap work here
-     * used to run on it every 200ms while music played, taking frames from whatever was on screen.
-     * Does nothing at all, not even load the artwork, when no widget is placed.
-     */
+    // redraws every placed widget off the main thread since the system calls and bitmap work here used to run on it every 200ms while music played and took frames from whatever was on screen, and does nothing at all not even load the artwork when no widget is placed
     suspend fun updateWidgets(
         title: String,
         artist: String,
@@ -260,16 +256,12 @@ class MochyWidgetManager @Inject constructor(
                     bindProgress(partial, duration, currentPosition)
                     appWidgetManager.partiallyUpdateAppWidget(tick.toIntArray(), partial)
                 } else {
-                    // a full drawing drops the old flip, a progress partial would replay it and blink the 4x2 every second
-                    tick.forEach { id ->
-                        appWidgetManager.updateAppWidget(
-                            id,
-                            createNowPlaying4x2RemoteViews(
-                                title, artist, isPlaying, isLiked, duration, currentPosition,
-                                staticLyric = true,
-                            )
-                        )
-                    }
+                    // a full drawing drops the old flip, built once and reused across every 4x2 instance
+                    val views = createNowPlaying4x2RemoteViews(
+                        title, artist, isPlaying, isLiked, duration, currentPosition,
+                        staticLyric = true,
+                    )
+                    tick.forEach { id -> appWidgetManager.updateAppWidget(id, views) }
                 }
             }
         }

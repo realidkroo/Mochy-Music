@@ -98,6 +98,13 @@
     <string name="pc_info_provider">Provider</string>
     <string name="pc_info_format_about">Format &amp; about</string>
     <string name="pc_info_force_change">Force change</string>
+    <string name="pc_provider_search_title">Search on provider</string>
+    <string name="pc_provider_search_hint">Find the exact song on a provider and force playback from the start.</string>
+    <string name="pc_provider_search_placeholder">Search song or artist…</string>
+    <string name="pc_provider_search_direct">Force match “%1$s” on %2$s</string>
+    <string name="pc_provider_search_direct_sub">Send this exact query straight to the provider and play from 0:00</string>
+    <string name="pc_provider_search_empty">No matches found. Edit the title or try another provider.</string>
+    <string name="pc_provider_search_no_providers">Enable a source provider in Modules to search here.</string>
     <string name="pc_star_github">Star on GitHub</string>
     <string name="pc_added_one">Added %1$s to %2$s</string>
     <string name="pc_added_many">Added %1$d songs to %2$s</string>
@@ -265,4 +272,7 @@
         <item quantity="one">%1$d older import needs its link, so re-sync it from its own menu.</item>
         <item quantity="other">%1$d older imports need their link, so re-sync them from their own menus.</item>
     </plurals>
+    <string name="pc_lyrics_reading_source">Pronunciation</string>
+    <string name="pc_lyrics_reading_in_hangul">%1$s, in Hangul</string>
+    <string name="pc_lyrics_reading_note">Pronunciation is worked out automatically, so some words may not match how they\'re actually sung.</string>
 </resources>

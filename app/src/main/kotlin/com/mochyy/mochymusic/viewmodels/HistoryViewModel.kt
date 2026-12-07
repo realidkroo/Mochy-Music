@@ -5,8 +5,8 @@ package com.mochyy.mochymusic.viewmodels
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.music.innertube.YouTube
-import com.music.innertube.pages.HistoryPage
+import com.mochyy.mochymusic.backend.CatalogBackend
+import com.mochyy.mochymusic.module.catalog.HistoryPage
 import com.mochyy.mochymusic.constants.HideVideoSongsKey
 import com.mochyy.mochymusic.constants.HistorySource
 import com.mochyy.mochymusic.db.MusicDatabase
@@ -60,13 +60,10 @@ constructor(
             // null until the first read, so a page can tell loading from never played
             }.flowOn(Dispatchers.Default).stateIn<Map<LocalDate, List<com.mochyy.mochymusic.db.entities.EventWithSong>>?>(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    init {
-        fetchRemoteHistory()
-    }
-
+    // only fetch remote YouTube history on demand; HistoryScreen reads local synced events directly
     fun fetchRemoteHistory() {
         viewModelScope.launch(Dispatchers.IO) {
-            YouTube.musicHistory().onSuccess {
+            CatalogBackend.musicHistory().onSuccess {
                 historyPage.value = it
             }.onFailure {
                 reportException(it)

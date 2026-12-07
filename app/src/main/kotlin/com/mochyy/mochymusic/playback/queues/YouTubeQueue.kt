@@ -3,12 +3,13 @@
 package com.mochyy.mochymusic.playback.queues
 
 import androidx.media3.common.MediaItem
-import com.music.innertube.YouTube
-import com.music.innertube.models.SongItem
-import com.music.innertube.models.WatchEndpoint
-import com.music.innertube.pages.NextResult
+import com.mochyy.mochymusic.backend.CatalogBackend
+import com.mochyy.mochymusic.module.catalog.SongItem
+import com.mochyy.mochymusic.module.catalog.WatchEndpoint
+import com.mochyy.mochymusic.module.catalog.NextResult
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.models.MediaMetadata
+import com.mochyy.mochymusic.utils.AiMusicFilter
 import com.mochyy.mochymusic.utils.NotRecommended
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.delay
@@ -39,23 +40,20 @@ class YouTubeQueue(
 
             for (attempt in 0..MAX_RETRIES) {
                 try {
-                    var nextResult = YouTube.next(endpoint, continuation).getOrThrow()
+                    var nextResult = CatalogBackend.next(endpoint, continuation).getOrThrow()
 
-                    // A bare videoId endpoint (or a signed-out / unpersonalized session) often returns
-                    // just the song itself — sometimes even with a non-null continuation that yields
-                    // nothing similar. Always upgrade to the song's RDAMVM radio station when <= 1 item.
+                    // a bare video id endpoint or a signed out session often returns just the song itself, even with a continuation that yields nothing similar, so with one item or less always upgrade to the song's radio station
                     if (nextResult.items.size <= 1) {
                         radioEndpoint()?.let { radio ->
-                            YouTube.next(radio).getOrNull()
+                            CatalogBackend.next(radio).getOrNull()
                                 ?.takeIf { it.items.size > nextResult.items.size }
                                 ?.let { nextResult = it }
                         }
                     }
 
-                    // Conversely, if RDAMVM itself came back with <= 1 song, try bare videoId (which can
-                    // resolve via automixPreviewVideoRenderer) before falling back to related / artist songs.
+                    // the other way round, if the radio itself came back with one song or less try the bare video id which can resolve via the automix preview before falling back to related and artist songs
                     if (nextResult.items.size <= 1 && isSongRadioEndpoint(endpoint) && seedId != null) {
-                        YouTube.next(WatchEndpoint(videoId = seedId)).getOrNull()
+                        CatalogBackend.next(WatchEndpoint(videoId = seedId)).getOrNull()
                             ?.takeIf { it.items.size > nextResult.items.size }
                             ?.let { nextResult = it }
                     }
@@ -66,8 +64,7 @@ class YouTubeQueue(
                     var items = nextResult.items.map { it.toMediaItem() }
                     var index = nextResult.currentIndexFor(seedId)
 
-                    // If YouTube's radio/up-next still gave <= 1 track, populate similar songs from
-                    // the Related tab (and as a last resort the artist's tracks) so radio never stalls.
+                    // if youtube's radio or up next still gave one track or less, fill in similar songs from the related tab and as a last resort the artist's tracks so radio never stalls
                     if (mix && items.size <= 1 && seedId != null) {
                         val extra = fallbackSimilarItems(seedId, nextResult.relatedEndpoint)
                         if (extra.isNotEmpty()) {
@@ -88,12 +85,12 @@ class YouTubeQueue(
                     if (!mix) {
                         return@withContext Queue.Status(title = nextResult.title, items = items, mediaItemIndex = index)
                     }
-                    // the song you started from still plays even if you hid it, only what youtube adds around it goes
-                    val hidden = NotRecommended.songs
+                    // the song you started from still plays even if you hid it or it's ai, only what youtube adds around it goes
+                    val dropped = droppedFromMix()
                     return@withContext Queue.Status(
                         title = nextResult.title,
-                        items = items.filterIndexed { i, item -> i == index || item.mediaId !in hidden },
-                        mediaItemIndex = index - items.take(index).count { it.mediaId in hidden },
+                        items = items.filterIndexed { i, item -> i == index || !dropped(item) },
+                        mediaItemIndex = index - items.take(index).count(dropped),
                     )
                 } catch (e: Exception) {
                     lastException = e
@@ -107,17 +104,16 @@ class YouTubeQueue(
                 }
             }
 
-            // Final fallback: even if YouTube.next failed on all retries, try Related / Artist tracks
-            // so Start Radio still queues similar songs around the selected track.
+            // final fallback, even if the backend failed on all retries try related or artist tracks so start radio still queues similar songs around the selected track
             if (seedId != null && isMix()) {
                 val extra = fallbackSimilarItems(seedId, relatedEndpoint = null)
                 val seed = preloadItem?.toMediaItem()
                 if (extra.isNotEmpty() || seed != null) {
-                    val hidden = NotRecommended.songs
+                    val dropped = droppedFromMix()
                     val combined = buildList {
                         if (seed != null) add(seed)
                         extra.forEach { candidate ->
-                            if (candidate.mediaId != seedId && candidate.mediaId !in hidden) add(candidate)
+                            if (candidate.mediaId != seedId && !dropped(candidate)) add(candidate)
                         }
                     }.distinctBy { it.mediaId }
                     if (combined.isNotEmpty()) {
@@ -132,19 +128,19 @@ class YouTubeQueue(
 
     private suspend fun fallbackSimilarItems(
         seedId: String,
-        relatedEndpoint: com.music.innertube.models.BrowseEndpoint?,
+        relatedEndpoint: com.mochyy.mochymusic.module.catalog.BrowseEndpoint?,
     ): List<MediaItem> {
         val resolvedRelated = relatedEndpoint
-            ?: runCatching { YouTube.next(WatchEndpoint(videoId = seedId)).getOrNull()?.relatedEndpoint }.getOrNull()
+            ?: runCatching { CatalogBackend.next(WatchEndpoint(videoId = seedId)).getOrNull()?.relatedEndpoint }.getOrNull()
         val relatedSongs = resolvedRelated?.let { ep ->
-            runCatching { YouTube.related(ep).getOrNull()?.songs.orEmpty().map { it.toMediaItem() } }
+            runCatching { CatalogBackend.related(ep).getOrNull()?.songs.orEmpty().map { it.toMediaItem() } }
                 .getOrDefault(emptyList())
         }.orEmpty()
         if (relatedSongs.isNotEmpty()) return relatedSongs
 
         val artistId = preloadItem?.artists?.firstNotNullOfOrNull { it.id } ?: return emptyList()
         return runCatching {
-            YouTube.artist(artistId).getOrNull()?.sections.orEmpty()
+            CatalogBackend.artist(artistId).getOrNull()?.sections.orEmpty()
                 .flatMap { it.items }
                 .filterIsInstance<SongItem>()
                 .map { it.toMediaItem() }
@@ -161,24 +157,30 @@ class YouTubeQueue(
 
             for (attempt in 0..MAX_RETRIES) {
                 try {
-                    val nextResult = YouTube.next(endpoint, currentContinuation).getOrThrow()
+                    val nextResult = CatalogBackend.next(endpoint, currentContinuation).getOrThrow()
                     endpoint = nextResult.endpoint
                     continuation = nextResult.continuation
                     failedPageLoads = 0
                     val items = nextResult.items.map { it.toMediaItem() }
-                    return@withContext if (isMix()) items.filter { it.mediaId !in NotRecommended } else items
+                    return@withContext if (isMix()) items.filterNot(droppedFromMix()) else items
                 } catch (e: Exception) {
                     lastException = e
                     if (attempt < MAX_RETRIES) delay(RETRY_DELAY_MS * (attempt + 1))
                 }
             }
-            // Only give up on the continuation after repeated failed loads, so one network
-            // blip doesn't permanently end the queue.
+            // only give up on the continuation after repeated failed loads, so one network blip doesn't permanently end the queue
             if (++failedPageLoads >= MAX_FAILED_PAGE_LOADS) {
                 continuation = null
             }
             throw lastException ?: Exception("Failed to get next page")
         }
+    }
+
+    // what a mix leaves out: songs you asked us not to recommend, and ai-made ones while that filter is on
+    private fun droppedFromMix(): (MediaItem) -> Boolean {
+        val hidden = NotRecommended.songs
+        val hideAi = AiMusicFilter.isOn
+        return { item -> item.mediaId in hidden || (hideAi && AiMusicFilter.looksAi(item)) }
     }
 
     // a song on its own or a radio is youtube picking for you, curated (RDCLAK) and normal playlists and albums play as they are
@@ -209,10 +211,7 @@ class YouTubeQueue(
         internal fun isSongRadioEndpoint(endpoint: WatchEndpoint): Boolean =
             endpoint.playlistId?.startsWith("RDAMVM") == true
 
-        /**
-         * Ensures a standalone song click (not from an album or playlist) starts the song's
-         * YouTube Music radio mix (`RDAMVM<id>`) rather than a bare single-video endpoint.
-         */
+        // makes a standalone song click, not from an album or playlist, start the song's youtube music radio mix insted of a bare single video endpoint
         fun forSong(endpoint: WatchEndpoint?, song: MediaMetadata): YouTubeQueue {
             val resolved = if (endpoint?.playlistId != null) endpoint else radioWatchEndpoint(song.id)
             return YouTubeQueue(resolved, song)

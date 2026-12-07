@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_language_search">Pesquisar idiomas</string>
     <string name="app_language_follow_device">Igual ao idioma do celular</string>
@@ -6,32 +6,17 @@
     <string name="app_language_update_failed">Não foi possível alterar o idioma do aplicativo. Tente novamente.</string>
     <string name="general_app_settings">Configurações gerais do aplicativo</string>
     <string name="settings_updates_notice">Desativar avisos de atualização do aplicativo</string>
-    <string name="settings_updates_notice_desc">Nenhum aviso será exibido, a menos que você abra o atualizador</string>
     <string name="settings_offline_mode">Modo off-line</string>
-    <string name="settings_offline_mode_desc">Reproduzir apenas músicas baixadas</string>
     <string name="settings_data_saver">Economia de dados</string>
-    <string name="settings_data_saver_desc">Transmissões mais leves e sem Canvas ou planos de fundo em vídeo</string>
-    <string name="settings_data_saver_detail">O YouTube reproduz a transmissão mais leve disponível, e os módulos são reproduzidos em qualidade Alta em vez de Sem perdas. Capas do Canvas e planos de fundo em vídeo permanecem desativados, mas o modo de vídeo completo continua funcionando quando você o abre.</string>
     <string name="settings_data_saver_mobile">Somente com dados móveis</string>
-    <string name="settings_data_saver_mobile_desc">No Wi-Fi, tudo é reproduzido normalmente</string>
     <string name="settings_local_auto_metadata">Metadados automáticos de músicas locais</string>
-    <string name="settings_local_auto_metadata_desc">Associar automaticamente faixas locais aos metadados on-line</string>
     <string name="settings_disable_video_autoplay">Desativar reprodução automática de vídeos do YouTube</string>
-    <string name="settings_disable_video_autoplay_desc">Vídeos musicais e apresentações ao vivo serão reproduzidos com a capa, em vez do vídeo</string>
     <string name="settings_youtube_translations">Traduções do YouTube</string>
-    <string name="settings_youtube_translations_desc">Usar as legendas traduzidas do próprio vídeo ao traduzir letras</string>
-    <string name="settings_youtube_translations_detail">Quando um vídeo tem legendas no seu idioma, elas são usadas em vez de uma tradução automática</string>
     <string name="settings_sync_lyrics_video">Sincronizar letras com vídeos musicais</string>
-    <string name="settings_sync_lyrics_video_desc">Alinhar as letras às legendas do próprio vídeo</string>
-    <string name="settings_sync_lyrics_video_detail">As letras geralmente são sincronizadas com a versão do álbum. Em um vídeo musical, elas são ajustadas para acompanhar as legendas assim que forem carregadas</string>
     <string name="settings_dont_skip_failure">Não pular em caso de falha</string>
-    <string name="settings_dont_skip_failure_desc">Permanecer na transmissão com erro em vez de pular para a próxima</string>
-    <string name="settings_dont_skip_failure_detail">Quando uma transmissão falhar, permaneça nela em vez de pular para a próxima faixa após alguns segundos</string>
     <string name="settings_skip_timeout">Tempo limite para pular</string>
     <string name="settings_seconds_short">%1$d s</string>
     <string name="settings_youtube_plays">Contabilizar reproduções no YouTube</string>
-    <string name="settings_youtube_plays_desc">As músicas que você ouve contam como reproduções no YouTube</string>
-    <string name="settings_youtube_plays_detail">Quando uma música toca pelo tempo necessário para entrar no seu histórico, o Mochy informa isso ao YouTube, assim como o aplicativo YouTube Music. Quando você está conectado, a reprodução também aparece no seu histórico do YouTube. Músicas puladas, arquivos locais e qualquer conteúdo reproduzido off-line nunca são enviados</string>
     <string name="settings_playback_category">Reprodução</string>
     <string name="settings_customisation_category">Personalização</string>
     <string name="settings_audio_lab_category">Laboratório de áudio</string>

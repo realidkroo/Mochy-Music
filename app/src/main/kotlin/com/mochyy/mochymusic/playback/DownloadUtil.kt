@@ -11,14 +11,16 @@ import android.net.ConnectivityManager
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.media3.database.DatabaseProvider
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import com.mochyy.mochymusic.R
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import com.mochyy.mochymusic.utils.followAppProxy
-import com.music.innertube.YouTube
+import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.constants.AudioQuality
 import com.mochyy.mochymusic.constants.DownloadQuality
 import com.mochyy.mochymusic.constants.DownloadQualityKey
@@ -27,7 +29,7 @@ import com.mochyy.mochymusic.constants.OfflineModeKey
 import com.mochyy.mochymusic.module.TrackQuery
 import com.mochyy.mochymusic.modules.SourceModules
 import com.mochyy.mochymusic.utils.dataStore
-import com.music.innertube.models.IpVersion
+import com.mochyy.mochymusic.module.catalog.IpVersion
 import okhttp3.Dns
 import java.net.InetAddress
 import java.net.Inet4Address
@@ -46,7 +48,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.mochyy.mochymusic.di.DownloadCache
 import com.mochyy.mochymusic.ui.utils.resize
-import com.mochyy.mochymusic.utils.YTPlayerUtils
 import com.mochyy.mochymusic.utils.enumPreference
 import com.mochyy.mochymusic.utils.youtubeIdOrNull
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -87,6 +88,7 @@ constructor(
     private val lyricsHelper: LyricsHelper,
 ) {
     private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
+    private val appContext = context.applicationContext
     private val downloadQuality by enumPreference(context, DownloadQualityKey, DownloadQuality.HIGH)
     private val ipVersion by enumPreference(context, IpVersionKey, IpVersion.AUTO)
     /** Each song's stream url and when it stops working (ms since 1970); read on the download threads. */
@@ -94,6 +96,9 @@ constructor(
 
     // the providers each song's download already failed from, so its next try goes further down the download order
     private val failedProviders = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
+
+    // short reason shown in the download sheet when a song fails, cleared as soon as it tries again
+    private val failureReasons = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** Per-track stream request headers, so a cached url is replayed with its client's Origin. */
     private val songStreamHeaders = java.util.concurrent.ConcurrentHashMap<String, Map<String, String>>()
@@ -112,17 +117,10 @@ constructor(
 
     private val _batch = MutableStateFlow(TransferBatch())
 
-    /**
-     * The songs downloaded since the last time nothing was downloading, with how far each has got,
-     * for the Library's progress card and sheet. A finished batch stays until the next download
-     * starts, so the sheet can still save it as a playlist.
-     */
+    // the songs downloaded since the last time nothing was downloading with how far each has got, for the library's progress card and sheet, a finished batch stays until the next download starts so the sheet can still save it as a playlist
     val batch: StateFlow<TransferBatch> = _batch.asStateFlow()
 
-    // Straight from the network, never through the player's cache. The player caches the stream it
-    // played, which is often another format than the download asks for (a lower quality, another
-    // client's stream). A download that took the cached start from there and the rest from its own
-    // stream was two files glued together: the song played for a few seconds, then went silent.
+    // straight from the network and never through the player's cache, the cached stream is often another format than the download asks for and gluing the two made a song that played a few seconds then went silent
     private val dataSourceFactory =
         ResolvingDataSource.Factory(
             com.mochyy.mochymusic.link.LanHttpDataSource.Factory(
@@ -150,6 +148,9 @@ constructor(
             // a tv copying a song its linked phone already has takes the phone's file, the very same song and much quicker
             com.mochyy.mochymusic.link.PhoneFiles.streamUrl(mediaId)?.let { return@Factory dataSpec.withUri(it.toUri()) }
 
+            // a song a paired computer shares is saved from the computer's own file
+            com.mochyy.mochymusic.link.phone.ComputerFiles.streamUrl(mediaId)?.let { return@Factory dataSpec.withUri(it.toUri()) }
+
             moduleDownload(mediaId)?.let { found ->
                 return@Factory dataSpec.buildUpon()
                     .setUri(found.url.toUri())
@@ -157,8 +158,7 @@ constructor(
                     .build()
             }
 
-            // only while it still works. This used to keep the url's lifetime instead of when it ends,
-            // and compare the wrong way round, so a dead url was reused for every retry of a download
+            // only while it still works, this used to keep the url's lifetime instead of wehn it ends and compared the wrong way round so a dead url was reused for every retry
             songUrlCache[mediaId]?.takeIf { it.second > System.currentTimeMillis() }?.let {
                 return@Factory dataSpec
                     .withUri(it.first.toUri())
@@ -166,19 +166,15 @@ constructor(
             }
 
             val playbackData = runBlocking(Dispatchers.IO) {
-                YTPlayerUtils.playerResponseForPlayback(
-                    mediaId,
-                    audioQuality = downloadQuality.youTubeQuality,
-                    connectivityManager = connectivityManager,
+                CatalogBackend.resolveAudioStream(
+                    videoId = mediaId,
+                    quality = downloadQuality.youTubeQuality.name,
+                    networkMetered = connectivityManager.isActiveNetworkMetered,
                 )
             }.getOrThrow()
-            val format = playbackData.format
 
-            // Picking up part way with a fresh url that gives another format would glue two files
-            // together. Fail instead: the failed download is wiped (see forgetStream), so trying
-            // again starts the whole song over in one format.
-            val startedItag = downloadItags.put(mediaId, format.itag)
-            if (dataSpec.position > 0 && startedItag != null && startedItag != format.itag) {
+            val startedItag = downloadItags.put(mediaId, playbackData.itag)
+            if (dataSpec.position > 0 && startedItag != null && startedItag != playbackData.itag) {
                 throw java.io.IOException("Stream format changed part way through the download of $mediaId")
             }
 
@@ -186,17 +182,15 @@ constructor(
                 upsert(
                     FormatEntity(
                         id = mediaId,
-                        itag = format.itag,
-                        mimeType = format.mimeType.split(";")[0],
-                        codecs = format.mimeType.substringAfter("codecs=", "").removeSurrounding("\""),
-                        bitrate = format.bitrate,
-                        sampleRate = format.audioSampleRate,
-                        // some formats don't say; the real size is saved when the download finishes.
-                        // Asserting it here failed those songs' downloads every time they were tried
-                        contentLength = format.contentLength ?: 0L,
-                        loudnessDb = playbackData.audioConfig?.loudnessDb,
-                        perceptualLoudnessDb = playbackData.audioConfig?.perceptualLoudnessDb,
-                        playbackUrl = playbackData.playbackTracking?.videostatsPlaybackUrl?.baseUrl
+                        itag = playbackData.itag,
+                        mimeType = playbackData.mimeType.split(";")[0],
+                        codecs = playbackData.mimeType.substringAfter("codecs=", "").removeSurrounding("\""),
+                        bitrate = playbackData.bitrate,
+                        sampleRate = playbackData.sampleRate,
+                        contentLength = playbackData.contentLength ?: 0L,
+                        loudnessDb = playbackData.loudnessDb,
+                        perceptualLoudnessDb = playbackData.perceptualLoudnessDb,
+                        playbackUrl = playbackData.tracking?.playbackUrl
                     ),
                 )
 
@@ -212,9 +206,9 @@ constructor(
                 } else {
                     SongEntity(
                         id = mediaId,
-                        title = playbackData.videoDetails?.title ?: "Unknown",
-                        duration = playbackData.videoDetails?.lengthSeconds?.toIntOrNull() ?: 0,
-                        thumbnailUrl = playbackData.videoDetails?.thumbnail?.thumbnails?.lastOrNull()?.url?.resize(1200, 1200),
+                        title = playbackData.title ?: "Unknown",
+                        duration = playbackData.durationSec ?: 0,
+                        thumbnailUrl = playbackData.thumbnailUrl?.resize(1200, 1200),
                         dateDownload = now,
                         isDownloaded = false
                     )
@@ -223,9 +217,10 @@ constructor(
                 upsert(updatedSong)
 
                 updatedSong.thumbnailUrl?.let { url ->
+                    // disk-only precache so background downloads don't flood coil's ram cache with 1200 px covers
                     val request = ImageRequest.Builder(context)
                         .data(url)
-                        .memoryCachePolicy(CachePolicy.ENABLED)
+                        .memoryCachePolicy(CachePolicy.DISABLED)
                         .diskCachePolicy(CachePolicy.ENABLED)
                         .build()
                     SingletonImageLoader.get(context).enqueue(request)
@@ -233,14 +228,14 @@ constructor(
             }
 
             val streamUrl = playbackData.streamUrl.let {
-                "${it}&range=0-${format.contentLength ?: 10000000}"
+                "${it}&range=0-${playbackData.contentLength ?: 10000000}"
             }
 
-            songUrlCache[mediaId] = streamUrl to System.currentTimeMillis() + playbackData.streamExpiresInSeconds * 1000L
-            songStreamHeaders[mediaId] = playbackData.streamHeaders
+            songUrlCache[mediaId] = streamUrl to System.currentTimeMillis() + playbackData.expiresInSeconds * 1000L
+            songStreamHeaders[mediaId] = playbackData.headers
             dataSpec
                 .withUri(streamUrl.toUri())
-                .withRequestHeaders(dataSpec.httpRequestHeaders + playbackData.streamHeaders)
+                .withRequestHeaders(dataSpec.httpRequestHeaders + playbackData.headers)
         }
 
     val downloadNotificationHelper =
@@ -271,16 +266,22 @@ constructor(
 
                         scope.launch {
                             when (download.state) {
+                                Download.STATE_QUEUED,
+                                Download.STATE_DOWNLOADING -> {
+                                    failureReasons.remove(download.request.id)
+                                }
                                 Download.STATE_COMPLETED -> {
-                                    database.updateDownloadedInfo(download.request.id, true, LocalDateTime.now())
+                                    database.markDownloaded(download.request.id, LocalDateTime.now())
                                     recordDownloadedLength(download)
                                     moduleDownloads.remove(download.request.id)
                                     failedProviders.remove(download.request.id)
+                                    failureReasons.remove(download.request.id)
                                     downloadItags.remove(download.request.id)
                                     saveLyrics(download.request.id)
                                 }
                                 Download.STATE_FAILED -> {
                                     database.updateDownloadedInfo(download.request.id, false, null)
+                                    failureReasons[download.request.id] = friendlyFailureReason(finalException)
                                     forgetStream(download.request.id)
                                     // kept by R8 in release builds, unlike Timber: the reason is the only clue
                                     android.util.Log.w(LOG_TAG, "Download of ${download.request.id} failed", finalException)
@@ -288,11 +289,21 @@ constructor(
                                 Download.STATE_STOPPED,
                                 Download.STATE_REMOVING -> {
                                     database.updateDownloadedInfo(download.request.id, false, null)
+                                    clearRetryState(download.request.id)
                                 }
                                 else -> {
                                 }
                             }
                         }
+                    }
+
+                    // drop removed entries from memory right away so cancelling and re-downloading starts clean
+                    override fun onDownloadRemoved(downloadManager: DownloadManager, download: Download) {
+                        val id = download.request.id
+                        downloads.update { map ->
+                            if (id in map) map.toMutableMap().apply { remove(id) } else map
+                        }
+                        clearRetryState(id)
                     }
                 }
             )
@@ -315,6 +326,7 @@ constructor(
                 songUrlCache.entries.removeIf { it.value.second <= now }
                 songStreamHeaders.keys.retainAll(songUrlCache.keys)
                 failedProviders.clear()
+                failureReasons.clear()
                 moduleDownloads.clear()
                 downloadItags.clear()
             }
@@ -323,9 +335,7 @@ constructor(
         scope.launch { followBatches() }
         scope.launch { followAutoDownloads(context) }
 
-        // Offline mode holds downloads where they are rather than failing them: they carry on
-        // when it's turned off. Only then - resuming whenever offline mode reads off, at every
-        // start included, would undo downloads paused for any other reason.
+        // offline mode holds downloads where they are rather than failing them and they carry on when it's turned off, only then since resuming whenever offline reads off would undo downloads paused for another reason
         scope.launch {
             var wasOffline = false
             context.dataStore.data
@@ -344,13 +354,47 @@ constructor(
         }
     }
 
-    // a failed download retries with a fresh stream from the next provider down, and drops its bytes so two formats never get glued together
+    // a failed download retries with a fresh stream from the next provider down, and resets once every provider has had a turn
     private fun forgetStream(mediaId: String) {
         songUrlCache.remove(mediaId)
         songStreamHeaders.remove(mediaId)
         downloadItags.remove(mediaId)
-        moduleDownloads.remove(mediaId)?.let { failed -> failedProviders.merge(mediaId, setOf(failed.providerId)) { a, b -> a + b } }
+        val failedModule = moduleDownloads.remove(mediaId)
+        if (failedModule != null) {
+            failedProviders.merge(mediaId, setOf(failedModule.providerId)) { a, b -> a + b }
+        } else {
+            failedProviders.remove(mediaId)
+        }
         runCatching { downloadCache.removeResource(mediaId) }
+    }
+
+    // a cancelled or removed download drops all cached urls and failed providers so a retry starts fresh
+    private fun clearRetryState(mediaId: String) {
+        songUrlCache.remove(mediaId)
+        songStreamHeaders.remove(mediaId)
+        downloadItags.remove(mediaId)
+        moduleDownloads.remove(mediaId)
+        failedProviders.remove(mediaId)
+        failureReasons.remove(mediaId)
+    }
+
+    // turn the raw download exception into a short reason the user can act on in the progress sheet
+    private fun friendlyFailureReason(error: Exception?): String {
+        if (OfflineMode.isOn) return appContext.getString(R.string.lib_transfer_failed_offline)
+        val chain = generateSequence<Throwable>(error) { it.cause }.take(6).toList()
+        if (chain.any { it is java.net.UnknownHostException || it is java.net.ConnectException || it is java.net.SocketTimeoutException || it is java.net.NoRouteToHostException }) {
+            return appContext.getString(R.string.lib_transfer_failed_offline)
+        }
+        if (chain.any { it is HttpDataSource.InvalidResponseCodeException && it.responseCode in setOf(403, 404, 410) }) {
+            return appContext.getString(R.string.lib_transfer_failed_unavailable)
+        }
+        val msg = chain.mapNotNull { it.message?.lowercase() }.joinToString(" ")
+        return when {
+            "enospc" in msg || "no space" in msg -> appContext.getString(R.string.lib_transfer_failed_storage)
+            "no source" in msg || "no provider" in msg || "essentials" in msg -> appContext.getString(R.string.lib_transfer_failed_no_source)
+            "403" in msg || "404" in msg || "410" in msg || "unavailable" in msg || "expired" in msg -> appContext.getString(R.string.lib_transfer_failed_unavailable)
+            else -> appContext.getString(R.string.lib_transfer_failed)
+        }
     }
 
     /** the first module in the download order with a whole file of [mediaId]; null when youtube comes first or nothing else has it */
@@ -403,28 +447,20 @@ constructor(
     /** One lyrics lookup at a time: an album finishing downloading would otherwise ask every provider at once per song. */
     private val lyricsLock = Mutex()
 
-    /**
-     * A downloaded song's lyrics, saved with it so they're there offline. Lyrics were only ever
-     * fetched when a song played with lyrics on, so a download played offline had none. A song
-     * that already has lyrics keeps them; one saved as "not found" is asked again.
-     */
+    // a downloaded song's lyrics saved with it so they're there offline, a song that already has lyrics keeps them and one no source had is asked again only after a week
     private suspend fun saveLyrics(songId: String) {
         if (OfflineMode.isOn) return
         lyricsLock.withLock {
             val stored = database.lyrics(songId).first()
-            if (stored != null && stored.lyrics != LyricsEntity.LYRICS_NOT_FOUND) return
+            if (stored?.stillStands() == true) return
             val song = database.song(songId).first() ?: return
             val found = runCatching { lyricsHelper.getLyrics(song.toMediaMetadata()) }.getOrNull() ?: return
             if (found.provider == LyricsHelper.NoConnectionProvider) return
-            database.query { upsert(LyricsEntity(id = songId, lyrics = found.lyrics, provider = found.provider)) }
+            database.query { upsert(LyricsEntity.fromLookup(songId, found.lyrics, found.provider)) }
         }
     }
 
-    /**
-     * The downloaded file's real size into the song's format record. Playback checks the download
-     * holds the whole song against that size, and a FLAC is several times the size YouTube's
-     * stream was recorded at.
-     */
+    // the downloaded file's real size into the song's format record, playback checks the download holds the whoel song against that size and a flac is several times the size youtube's stream was recorded at
     private suspend fun recordDownloadedLength(download: Download) {
         val length = download.contentLength.takeIf { it > 0 } ?: return
         val format = database.format(download.request.id).first() ?: return
@@ -438,17 +474,17 @@ constructor(
             DownloadQuality.LOW -> AudioQuality.LOW
         }
 
-    /**
-     * Keeps [batch] up to date. The manager only reports a download starting, finishing or
-     * failing, never how far along it is, so while anything downloads this asks twice a second.
-     * Nothing is polled while idle: it waits for [downloads] to show a download under way.
-     */
+    // polls active download progress only while a ui screen is actually observing _batch, avoiding 500 ms main-thread hops in background
     private suspend fun followBatches() {
         while (true) {
             downloads.first { map -> map.values.any { it.isUnderWay } }
             val ids = LinkedHashSet<String>()
             val songs = HashMap<String, com.mochyy.mochymusic.db.entities.Song?>()
             while (true) {
+                if (_batch.subscriptionCount.value == 0) {
+                    _batch.subscriptionCount.first { it > 0 }
+                    if (downloads.value.values.none { it.isUnderWay }) break
+                }
                 // the manager may only be read on the thread it was made on
                 val running = kotlinx.coroutines.withContext(Dispatchers.Main) {
                     downloadManager.currentDownloads.filter { it.isUnderWay }
@@ -526,6 +562,7 @@ constructor(
             // unknown until the server says how big the file is
             progress = ((download?.percentDownloaded ?: 0f) / 100f).coerceIn(0f, 1f),
             songId = id,
+            error = failureReasons[id],
         )
 
     fun getDownload(songId: String): Flow<Download?> =

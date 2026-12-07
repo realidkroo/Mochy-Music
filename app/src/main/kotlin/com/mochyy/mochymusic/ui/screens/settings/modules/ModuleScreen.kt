@@ -19,14 +19,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -54,10 +56,14 @@ import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.ItemListModule
 import com.mochyy.mochymusic.module.ModuleFeature
 import com.mochyy.mochymusic.module.ServerListModule
-import com.mochyy.mochymusic.module.applemusic.AppleMusicModule
+import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.coverTintBackground
+import com.mochyy.mochymusic.ui.screens.settings.integrations.apple.AppleMusicIntegrationRoute
+import com.mochyy.mochymusic.ui.screens.settings.integrations.navidrome.NavidromeIntegrationRoute
+import com.mochyy.mochymusic.ui.screens.settings.integrations.spotify.SpotifyRoute
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.viewmodels.ModulesViewModel
@@ -138,6 +144,15 @@ fun ModuleScreen(navController: NavController, id: String, viewModel: ModulesVie
                     onCheck = { viewModel.verify(id) },
                     onSignOut = { viewModel.signOut(id) },
                 )
+                val integrationRoute = when (id) {
+                    ServiceIds.APPLE_MUSIC -> AppleMusicIntegrationRoute
+                    ServiceIds.SPOTIFY -> SpotifyRoute
+                    ServiceIds.NAVIDROME -> NavidromeIntegrationRoute
+                    else -> null
+                }
+                if (integrationRoute != null) {
+                    OpenIntegrationCard(onClick = { navController.navigate(integrationRoute) })
+                }
                 if (entry.adds(ModuleFeature.AudioSource)) DataSaverCard(entry)
                 ModuleOptions(
                     entry = entry,
@@ -157,7 +172,7 @@ fun ModuleScreen(navController: NavController, id: String, viewModel: ModulesVie
                         navController.navigateUp()
                     }
                 }
-                if (id == AppleMusicModule.Id) {
+                if (id == ServiceIds.APPLE_MUSIC) {
                     Spacer(Modifier.height(14.dp))
                     Text(
                         stringResource(R.string.module_apple_limits), fontFamily = InterFontFamily, fontSize = 12.sp,
@@ -257,12 +272,56 @@ internal fun BackButton(onClick: () -> Unit) {
 }
 
 @Composable
+private fun OpenIntegrationCard(onClick: () -> Unit) {
+    Spacer(Modifier.height(10.dp))
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White.copy(alpha = 0.1f), com.mochyy.mochymusic.ui.theme.RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+    ) {
+        Icon(
+            painterResource(R.drawable.integration),
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(R.string.svc_integration_open_integration),
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+                color = Color.White,
+            )
+            Text(
+                stringResource(R.string.svc_integration_open_integration_desc),
+                fontFamily = InterFontFamily,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = Color.White.copy(alpha = 0.65f),
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Icon(
+            painterResource(R.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.7f),
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
 private fun RemoveButton(onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0x33FF453A), androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+            .background(Color(0x33FF453A), com.mochyy.mochymusic.ui.theme.RoundedCornerShape(22.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 15.dp),
     ) {

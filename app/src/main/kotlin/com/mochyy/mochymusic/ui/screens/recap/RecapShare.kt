@@ -153,7 +153,6 @@ internal class RecapExportState {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
 // the sheet
 
 // the app's own sheet, with photo, video, and (on the receipt page) a full-receipt export
@@ -374,8 +373,7 @@ private fun ShareWideTile(
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// photo & full receipt
+// photo and full receipt
 
 /** the story as it stands on screen, without the progress bar or the guide, as a png */
 internal suspend fun exportRecapPhoto(context: Context, captureLayer: GraphicsLayer, monthLabel: String): Boolean {
@@ -460,7 +458,6 @@ internal suspend fun exportRecapReceipt(
     }
 }
 
-// ---------------------------------------------------------------------------------------------
 // video
 
 /** what a video export needs from the story on screen */
@@ -537,6 +534,8 @@ internal class RewarpVideoRequest(
     val screenWidthDp: Float,
     val songSource: DataSource.Factory?,
     val database: MusicDatabase,
+    // where each song starts in the story, so a page's clip has the same part of it
+    val songStarts: Map<String, Long>,
 )
 
 // the yearly page on screen as a 9:16 clip: the page on its own from its first frame to its last, squeezed into ten seconds when longer
@@ -591,7 +590,7 @@ internal suspend fun exportRewarpVideo(
     try {
         frames.warmUp(6)
         val song = request.bundle.snippetFor(chapter)?.let { id ->
-            request.songSource?.let { source -> songAudio(request.database, id, source, clipMs) }
+            request.songSource?.let { source -> songAudio(request.database, id, source, clipMs, request.songStarts[id] ?: 0L) }
         }
         val out = newExportFile(context, "mp4", "rewrap-${request.bundle.year}")
         try {
@@ -612,10 +611,10 @@ internal suspend fun exportRewarpVideo(
 
 private class SongAudio(val id: String, val item: MediaItem, val sources: MediaSource.Factory)
 
-private suspend fun songAudio(database: MusicDatabase, songId: String, source: DataSource.Factory, clipMs: Long): SongAudio {
+private suspend fun songAudio(database: MusicDatabase, songId: String, source: DataSource.Factory, clipMs: Long, startMs: Long = 0L): SongAudio {
     val song = withContext(Dispatchers.IO) { runCatching { database.getSongById(songId) }.getOrNull() }
     val item = song?.toMediaItem() ?: MediaItem.Builder().setMediaId(songId).setUri(songId).setCustomCacheKey(songId).build()
-    return SongAudio(songId, clippedItem(item.buildUpon(), 0L, clipMs), DefaultMediaSourceFactory(source))
+    return SongAudio(songId, clippedItem(item.buildUpon(), startMs, clipMs), DefaultMediaSourceFactory(source))
 }
 
 // one pass of the encoder: compose draws every frame on a hand-moved clock, the song (if any) runs under it
@@ -789,7 +788,6 @@ internal fun RecapBundle.snippetFor(chapter: RecapChapter): String? = when (chap
     else -> null
 }
 
-// ---------------------------------------------------------------------------------------------
 // files
 
 private fun exportDir(context: Context): File = File(context.cacheDir, ExportDir).apply { mkdirs() }

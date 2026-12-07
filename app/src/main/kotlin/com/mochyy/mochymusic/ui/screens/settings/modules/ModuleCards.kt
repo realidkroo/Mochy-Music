@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -41,14 +39,17 @@ import com.mochyy.mochymusic.modules.SourceModules
 import com.mochyy.mochymusic.modules.skin.ActiveSkin
 import com.mochyy.mochymusic.modules.skin.SkinSource
 import com.mochyy.mochymusic.ui.component.AppSwitch
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.utils.rememberDataSaverActive
 import java.text.DateFormat
 import java.util.Date
 
 /** a card on a module's page: a lighter wash over whatever colour the page took, so it reads on any banner */
 internal val PageCardColor = Color.White.copy(alpha = 0.10f)
-internal val PageCardShape = RoundedCornerShape(22.dp)
+internal val PageCardShape by squarable { RoundedCornerShape(22.dp) }
 internal val PageSoftText = Color.White.copy(alpha = 0.62f)
 
 @Composable
@@ -72,10 +73,14 @@ internal fun EnableCard(entry: ModuleEntry, onChange: (Boolean) -> Unit) {
     val on = entry.enabled && signedIn
     val what = buildList {
         if (entry.adds(ModuleFeature.AudioSource)) add(stringResource(R.string.module_use_songs, name))
+        if (entry.adds(ModuleFeature.Catalog)) add(stringResource(R.string.module_adds_catalog))
         if (entry.adds(ModuleFeature.Lyrics)) add(stringResource(R.string.module_use_lyrics))
+        if (entry.adds(ModuleFeature.Cover)) add(stringResource(R.string.module_adds_cover))
+        if (entry.adds(ModuleFeature.Canvas)) add(stringResource(R.string.module_adds_canvas))
         if (entry.adds(ModuleFeature.Metadata)) add(stringResource(R.string.module_use_metadata))
         if (entry.adds(ModuleFeature.Look)) add(stringResource(R.string.module_use_look))
         if (entry.adds(ModuleFeature.AudioProcessor)) add(stringResource(R.string.module_use_audio))
+        if (entry.adds(ModuleFeature.Integration)) add(stringResource(R.string.module_use_integration, name))
     }
     PageCard(padding = 14) {
         Row(
@@ -114,6 +119,14 @@ internal fun InfoCard(entry: ModuleEntry, onRaise: () -> Unit) {
         is ModuleOrigin.Web -> origin.base.substringAfter("://")
         is ModuleOrigin.File -> origin.fileName
         is ModuleOrigin.Code -> origin.fileName
+        is ModuleOrigin.Pack -> {
+            val trust = when {
+                origin.preinstalled -> R.string.modules_pack_preinstalled
+                origin.official -> R.string.modules_pack_verified
+                else -> R.string.modules_pack_community
+            }
+            "${origin.packName} (${stringResource(trust)})"
+        }
     }
     PageCard(padding = 18) {
         Text(stringResource(R.string.module_info), fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = PageSoftText)
@@ -217,6 +230,27 @@ internal fun DataSaverCard(entry: ModuleEntry) {
             if (cap != null) stringResource(R.string.module_data_saver_capped, cap.label) else stringResource(R.string.module_data_saver_no_cap),
             fontFamily = InterFontFamily, fontSize = 12.sp, lineHeight = 17.sp, color = PageSoftText,
         )
+    }
+}
+
+/** lets a module reach servers on the home network and tailscale; this phone and mochy itself stay out of reach either way */
+@Composable
+internal fun LocalNetworkCard(on: Boolean, onChange: (Boolean) -> Unit) {
+    Spacer(Modifier.height(10.dp))
+    PageCard(padding = 14) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onChange(!on) }) {
+            Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.85f)), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.network_node), null, tint = Color.Black, modifier = Modifier.size(14.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                stringResource(R.string.module_local_network), fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp, color = Color.White, modifier = Modifier.weight(1f),
+            )
+            AppSwitch(checked = on, onCheckedChange = onChange)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.module_local_network_desc), fontFamily = InterFontFamily, fontSize = 12.sp, lineHeight = 17.sp, color = PageSoftText)
     }
 }
 

@@ -64,7 +64,6 @@
     <string name="rc_story_journey_started">%1$s đã bắt đầu hành trình cùng Mochy vào ngày</string>
     <string name="rc_story_journey_listening">và bạn đã nghe nhạc với tổng thời gian là</string>
     <string name="rc_story_journey_bye">hẹn gặp lại nhé!</string>
-    <string name="rc_story_tap">CHẠM!</string>
     <string name="rc_story_month_is">%1$s đã đi được</string>
     <string name="rc_story_out_of_100" formatted="false">trên 100%</string>
     <string name="rc_story_weekday_at_this_time">và vào lúc này,</string>
@@ -77,21 +76,6 @@
     </plurals>
     <string name="rc_story_more_than_second">nhiều hơn ngày xếp thứ hai của bạn!</string>
     <string name="rc_story_nothing_close">không ngày nào sánh bằng!</string>
-    <string name="rc_story_again">Lặp đi\nlặp lại\nmãi</string>
-    <string name="rc_story_this_artist">nghệ sĩ\nnày..</string>
-    <string name="rc_story_recognize_artist">Nhận ra\nnghệ sĩ này?</string>
-    <string name="rc_story_favorite_artist">là nghệ sĩ bạn yêu thích nhất tháng này!</string>
-    <plurals name="rc_story_plays">
-        <item quantity="other">%1$d lượt phát</item>
-    </plurals>
-    <string name="rc_story_x_plays">x lượt phát</string>
-    <string name="rc_story_plays_bang">lượt phát!</string>
-    <string name="rc_story_might_recognize">Có thể bạn\nnhận ra bài này!</string>
-    <string name="rc_story_which_one">hmm, là bài nào nhỉ...</string>
-    <string name="rc_story_hear_melody">Nghe\ngiai điệu..</string>
-    <string name="rc_story_title_by">%1$s của\n%2$s</string>
-    <string name="rc_story_favourite_song">Bài hát yêu thích nhất\ntháng này!!!</string>
-    <string name="rc_story_bill">Xem hóa đơn của bạn nào</string>
     <string name="rc_story_receipt_recap">Re\'cap %1$s</string>
     <string name="rc_story_receipt_printed">in lúc %1$s/%2$s</string>
     <string name="rc_story_receipt_top_artist">Nghệ sĩ hàng đầu</string>

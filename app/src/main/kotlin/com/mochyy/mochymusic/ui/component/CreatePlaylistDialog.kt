@@ -12,13 +12,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import com.music.innertube.YouTube
+import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.LocalDatabase
+import com.mochyy.mochymusic.LocalSyncUtils
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.InnerTubeCookieKey
 import com.mochyy.mochymusic.constants.YtSyncNewPlaylistsKey
 import com.mochyy.mochymusic.db.entities.PlaylistEntity
 import com.mochyy.mochymusic.extensions.isSyncEnabled
+import com.mochyy.mochymusic.module.catalog.parseCookieString
 import com.mochyy.mochymusic.playlistcover.CoverChoice
 import com.mochyy.mochymusic.playlistcover.PlaylistCoverStyle
 import com.mochyy.mochymusic.playlistcover.PlaylistCovers
@@ -29,16 +31,7 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.time.LocalDateTime
 
-/**
- * Creating a playlist, as a sheet (the "Create playlist" mock): a carousel of generated covers -
- * or a picture of the user's own - then the title and description. The name is kept for the old
- * dialog this replaces; it is shown through the app's popup system like every other sheet, and
- * [onDismiss] is called once it has closed, however it was closed.
- *
- * @param topSongId the song the playlist is being made for, if there is one. It becomes the top
- *   song, so the covers take their colours from its [topSongArtworkUrl]; without one they take a
- *   colour of their own and are redrawn from the first song that is added.
- */
+// creating a playlist as a sheet like the create playlist mock, a carousel of generated covers or a picture of the user's own then the title and description, the name is kept for the old dialog this replaces and it's shown through the popup system, and the top song is the one the playlist is made for so the covers take their colours from its artwork and without one they take a colour of their own
 @Composable
 fun CreatePlaylistDialog(
     onDismiss: () -> Unit,
@@ -50,11 +43,15 @@ fun CreatePlaylistDialog(
 ) {
     val menuState = LocalMenuState.current
     val database = LocalDatabase.current
+    val syncUtils = LocalSyncUtils.current
     val context = LocalContext.current
     val appContext = context.applicationContext
 
     val innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
-    val isSignedIn = innerTubeCookie.isNotEmpty()
+    val isSignedIn = remember(innerTubeCookie) {
+        val parsed = runCatching { parseCookieString(innerTubeCookie) }.getOrDefault(emptyMap())
+        "SAPISID" in parsed || "__Secure-3PAPISID" in parsed
+    }
     val syncNewPlaylists by rememberPreference(YtSyncNewPlaylistsKey, false)
 
     // Decided up front so the cover's file, its seeded colours and the playlist all agree on it.
@@ -64,8 +61,7 @@ fun CreatePlaylistDialog(
         form.sync = allowSyncing && syncNewPlaylists && isSignedIn
     }
 
-    // The sheet's content is composed later, by the popup host, from lambdas made here - what can
-    // change after that is read through these.
+    // the sheet's content is composed later by the popup host from lambdas made here, so what can change after that is read through these
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val currentOnCreated by rememberUpdatedState(onPlaylistCreated)
     val signedIn by rememberUpdatedState(isSignedIn)
@@ -91,7 +87,7 @@ fun CreatePlaylistDialog(
                                 val browseId = when {
                                     form.sync && signedIn ->
                                         // a failed YouTube create still leaves the user a local playlist
-                                        runCatching { YouTube.createPlaylist(name) }.getOrNull()
+                                        runCatching { CatalogBackend.createPlaylist(name) }.getOrNull()
                                     form.sync -> {
                                         Timber.tag("CreatePlaylistDialog").w("Not signed in")
                                         form.busy = false
@@ -121,6 +117,10 @@ fun CreatePlaylistDialog(
                                     description = form.description.trim().ifBlank { null },
                                 )
                                 database.query { insert(playlist) }
+                                // if syncing was requested but offline/YouTube failed, queue it so the next sync creates & mirrors it automatically
+                                if (form.sync && signedIn && browseId == null) {
+                                    syncUtils.queuePlaylistCreate(playlistId, name)
+                                }
 
                                 withContext(Dispatchers.Main) {
                                     currentOnCreated?.invoke(playlistId)

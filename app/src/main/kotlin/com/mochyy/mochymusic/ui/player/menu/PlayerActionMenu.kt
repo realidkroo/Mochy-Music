@@ -64,6 +64,7 @@ import com.mochyy.mochymusic.LocalDownloadUtil
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.CanvasBestQualityKey
+import com.mochyy.mochymusic.constants.DisableAiFilterKey
 import com.mochyy.mochymusic.constants.KeepScreenOn
 import com.mochyy.mochymusic.constants.PlayVideoBackgroundKey
 import com.mochyy.mochymusic.constants.VideoQuality
@@ -84,6 +85,8 @@ import com.mochyy.mochymusic.ui.component.SheetDownloadCard
 import com.mochyy.mochymusic.ui.component.SheetHeaderGap
 import com.mochyy.mochymusic.ui.component.SheetIcon
 import com.mochyy.mochymusic.ui.menu.AddToPlaylistDialog
+import com.mochyy.mochymusic.extensions.toMediaItem
+import com.mochyy.mochymusic.ui.screens.devices.rememberDevicesLink
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
@@ -91,11 +94,7 @@ import kotlinx.coroutines.flow.flowOf
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
 
-/**
- * @param fromLyrics true when the menu was opened from the lyrics page. The lyrics tools are only
- *   meaningful there — offering "edit lyrics" or "refetch lyrics" from the player, where there may
- *   not even be lyrics on screen, is an action with no visible consequence.
- */
+// fromlyrics is true when the menu was opened from the lyrics page, the lyrics tools only make sense there since offering edit or refetch lyrics from the player has no visible consequence
 @Composable
 fun PlayerActionMenu(
     onDismiss: () -> Unit,
@@ -110,6 +109,8 @@ fun PlayerActionMenu(
     onEqualizer: (() -> Unit)? = null,
     // opens a page of the app for a module's row (its own page, a search)
     onOpenRoute: ((String) -> Unit)? = null,
+    // opens song details for the playing song
+    onSongDetails: (() -> Unit)? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val trackInfo by playerConnection.uiState.trackInfo.collectAsState()
@@ -129,6 +130,7 @@ fun PlayerActionMenu(
     // only a song autoplay picked is ours to stop recommending, a song you chose yourself stays as it is
     val queue by playerConnection.queueSnapshot.collectAsState()
     val isAutoplaySong = queue.items.getOrNull(queue.currentIndex)?.isAutoplay == true
+    val (aiFilterOff) = rememberPreference(DisableAiFilterKey, defaultValue = false)
 
     var showChoosePlaylistDialog by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
@@ -144,16 +146,18 @@ fun PlayerActionMenu(
     // the song as it was when the row was tapped, so a skip doesn't swap the sheet's song under you
     var songToEdit by remember { mutableStateOf<com.mochyy.mochymusic.models.MediaMetadata?>(null) }
     var songForVideo by remember { mutableStateOf<com.mochyy.mochymusic.models.MediaMetadata?>(null) }
-    val videoBackgroundOn by rememberPreference(PlayVideoBackgroundKey, defaultValue = false)
+    val (videoBackgroundOn, setVideoBackgroundOn) = rememberPreference(PlayVideoBackgroundKey, defaultValue = false)
+    val (canvasBestQuality, setCanvasBestQuality) = rememberPreference(CanvasBestQualityKey, defaultValue = true)
+    val devicesLink = rememberDevicesLink()
+    val steered by devicesLink.remote.target.collectAsState()
+    val steeredNow by devicesLink.remote.now.collectAsState()
 
-    // Only touched by the lyrics section. hiltViewModel() itself is cheap, but the flows are
-    // collected lazily so a menu opened from the player does no lyrics work at all.
+    // only touched by the lyrics section, the flows are collected lazily so a menu opened from the player does no lyrics work at all
     val lyricsMenuViewModel: com.mochyy.mochymusic.viewmodels.LyricsMenuViewModel = hiltViewModel()
     val lyricsMetadata by playerConnection.mediaMetadata.collectAsState()
     val lyricsEntity by playerConnection.currentLyrics.collectAsState(initial = null)
 
-    // Shared by this menu and every sheet it opens, so they stack: the menu shrinks back and
-    // peeks above "Change device output", a lyrics tool, etc. instead of being dimmed under it.
+    // shared by this menu and every sheet it opens so they stack, the menu shrinks back and peeks above the sheet on top of it instead of being dimmed under it
     val sheetStack = rememberMenuSheetStack()
 
     CompositionLocalProvider(LocalMenuSheetStack provides sheetStack) {
@@ -215,16 +219,168 @@ fun PlayerActionMenu(
 
                 Spacer(modifier = Modifier.height(SheetHeaderGap))
 
-                // Opened from the lyrics page, the lyrics tools are what the menu is for, so they
-                // come first and take the two big cards.
+                // while steering a desktop, phone or tv, keep the phone's sheet design but show only the items that apply to the steered player
+                if (steered != null) {
+                    SheetActionCardRow {
+                        if (currentMetadata?.id?.startsWith("LOCAL_") != true) SheetDownloadCard(
+                            downloadState = download?.state,
+                            onDownload = {
+                                currentMetadata?.let { metadata ->
+                                    database.transaction { insert(metadata) }
+                                    val request = DownloadRequest.Builder(metadata.id, metadata.id.toUri())
+                                        .setCustomCacheKey(metadata.id)
+                                        .setData(metadata.title.toByteArray())
+                                        .build()
+                                    DownloadService.sendAddDownload(
+                                        context, ExoDownloadService::class.java, request, false,
+                                    )
+                                }
+                            },
+                            onRemove = {
+                                currentMetadata?.let { metadata ->
+                                    DownloadService.sendRemoveDownload(
+                                        context, ExoDownloadService::class.java, metadata.id, false,
+                                    )
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        SheetActionCard(
+                            icon = R.drawable.playlist_play,
+                            title = stringResource(R.string.play_next),
+                            enabled = currentMetadata != null,
+                            onClick = {
+                                currentMetadata?.let { playerConnection.playNext(it.toMediaItem()) }
+                                onDismiss()
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(SectionGap))
+
+                    // the steered device's own volume, missing for a device too old to say it
+                    val steeredVolume = steeredNow?.volume
+                    val steeredName = steered?.name
+                    if (steeredVolume != null && steeredName != null) {
+                        VolumeCard(
+                            icon = R.drawable.volume_up,
+                            title = steeredName,
+                            value = steeredVolume,
+                            onValueChange = { next -> devicesLink.remote.setVolume(next) },
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    MenuRow(
+                        icon = R.drawable.cast,
+                        title = stringResource(R.string.menu_change_output),
+                        onClick = { showAudioDevices = true },
+                    )
+
+                    Spacer(modifier = Modifier.height(SectionGap))
+
+                    MenuRow(
+                        icon = R.drawable.playlist_add,
+                        title = stringResource(R.string.add_to_playlist),
+                        enabled = currentMetadata != null,
+                        onClick = { showChoosePlaylistDialog = true },
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRow(
+                        icon = R.drawable.share,
+                        title = stringResource(R.string.share),
+                        enabled = currentMetadata != null,
+                        onClick = {
+                            currentMetadata?.let { metadata ->
+                                onDismiss()
+                                com.mochyy.mochymusic.ui.player.share.song.SongShare.open(metadata)
+                            }
+                        },
+                    )
+                    val albumId = currentMetadata?.album?.id
+                    if (!albumId.isNullOrBlank() && onOpenRoute != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        MenuRow(
+                            icon = R.drawable.album,
+                            title = stringResource(R.string.view_album),
+                            onClick = {
+                                onDismiss()
+                                onOpenRoute("album/$albumId")
+                            },
+                        )
+                    }
+                    val artistId = currentMetadata?.artists?.firstOrNull { !it.id.isNullOrBlank() }?.id
+                    if (!artistId.isNullOrBlank() && onOpenRoute != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        MenuRow(
+                            icon = R.drawable.artist,
+                            title = stringResource(R.string.view_artist),
+                            onClick = {
+                                onDismiss()
+                                onOpenRoute("artist/$artistId")
+                            },
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(SectionGap))
+
+                    MenuRow(
+                        icon = R.drawable.radio,
+                        title = stringResource(R.string.start_radio),
+                        enabled = currentMetadata != null && currentMetadata?.localUri == null,
+                        onClick = {
+                            playerConnection.startRadioSeamlessly()
+                            onDismiss()
+                        },
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRow(
+                        icon = R.drawable.queue_music,
+                        title = stringResource(R.string.add_to_queue),
+                        enabled = currentMetadata != null,
+                        onClick = {
+                            currentMetadata?.let { playerConnection.addToQueue(it.toMediaItem()) }
+                            onDismiss()
+                        },
+                    )
+
+                    Spacer(modifier = Modifier.height(SectionGap))
+
+                    if (onSongDetails != null) {
+                        MenuRow(
+                            icon = R.drawable.info,
+                            title = stringResource(R.string.remote_menu_song_details),
+                            enabled = currentMetadata != null,
+                            onClick = {
+                                onDismiss()
+                                onSongDetails()
+                            },
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    MenuRow(
+                        icon = R.drawable.play,
+                        title = stringResource(R.string.remote_menu_youtube_video),
+                        onClick = { setVideoBackgroundOn(!videoBackgroundOn) },
+                        trailing = { AppSwitch(checked = videoBackgroundOn, onCheckedChange = setVideoBackgroundOn) },
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRow(
+                        icon = R.drawable.star,
+                        title = stringResource(R.string.remote_menu_high_quality_covers),
+                        onClick = { setCanvasBestQuality(!canvasBestQuality) },
+                        trailing = { AppSwitch(checked = canvasBestQuality, onCheckedChange = setCanvasBestQuality) },
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SleepTimerRow(onClick = { showSleepTimer = true })
+                } else {
+                // opened from the lyrics page the lyrics tools are what the menu is for, so they come first and take the two big cards
                 if (fromLyrics) {
                     SheetActionCardRow {
                         SheetActionCard(
                             icon = R.drawable.translate,
                             title = stringResource(R.string.menu_ai_translation),
-                            // Greyed out until the AI translation settings are filled in — an
-                            // enabled button that silently does nothing is worse than a disabled
-                            // one that says so.
+                            // greyed out until the ai translation settings are filled in, an enabled button that silently does nothing is worse than a disabled one that says so
                             enabled = false,
                             onClick = {},
                             modifier = Modifier.weight(1f),
@@ -239,9 +395,7 @@ fun PlayerActionMenu(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Refetch removed — picking a provider already re-fetches, so a separate
-                    // button that re-ran the same query with unchanged settings had no visible
-                    // outcome.
+                    // refetch removed since picking a provider already re-fetches and a separate button that re-ran the same query had no visible outcome
                     MenuRow(
                         icon = R.drawable.lyrics,
                         title = stringResource(R.string.video_mode_lyrics_provider),
@@ -295,8 +449,7 @@ fun PlayerActionMenu(
                         downloadState = download?.state,
                         onDownload = {
                             currentMetadata?.let { metadata ->
-                                // The song has to be in the database for the download to be
-                                // listed and played back from there.
+                                // the song has to be in the database for the download to be listed and played back from there
                                 database.transaction { insert(metadata) }
                                 val request = DownloadRequest.Builder(metadata.id, metadata.id.toUri())
                                     .setCustomCacheKey(metadata.id)
@@ -449,6 +602,18 @@ fun PlayerActionMenu(
                         },
                     )
                 }
+                // any online song can be called out as ai, its artists then stay out of what youtube picks for you
+                if (!aiFilterOff && steered == null && currentMetadata?.id?.startsWith("LOCAL_") == false) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRow(
+                        icon = R.drawable.sparks,
+                        title = stringResource(R.string.ai_music_menu),
+                        onClick = {
+                            onDismiss()
+                            playerConnection.markCurrentAsAi()
+                        },
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(SectionGap))
 
@@ -462,6 +627,7 @@ fun PlayerActionMenu(
                 )
 
                 ModuleMenuRows(currentMetadata, onDismiss, onOpenRoute, onCustomise = { showSkinCustomise = true })
+                }
             }
     }
 

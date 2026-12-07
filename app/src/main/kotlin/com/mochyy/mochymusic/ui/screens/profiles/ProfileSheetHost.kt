@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,18 +64,15 @@ import com.mochyy.mochymusic.ui.screens.setup.onboarding.MarqueeStrip
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.Onb
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProfileIdCard
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.idCardName
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import kotlin.math.roundToInt
 
 /** the id card as the Mochy page draws it, for the morph copy that flies into the profile sheet */
 @Immutable
 data class CardLook(val username: String, val photo: Any?, val cardNumber: String, val joinedText: String)
 
-/**
- * Opens the profile sheet inside [PopupSheetState] out of the Mochy page's ID card.
- * Holding the card morphs it straight into the active profile's row inside the rising sheet, and
- * dismissing the sheet morphs it right back. Pushing Edit / Create / Delete onto the same
- * [PopupSheetState] makes the profile sheet recede cleanly behind them.
- */
+// opens the profile sheet inside the popup sheet state out of the mochy page's id card, holding the card morphs it straight into the active profile's row inside the rising sheet and dismissing the sheet morphs it right back, pushing edit, create or delete onto the same state makes the profile sheet recede cleanly behind them
 @Stable
 class ProfileSheetController {
     var isOpen by mutableStateOf(false)
@@ -173,11 +168,7 @@ private val CardStripColor = Color(0xFF1B1B1B)
 private val RowStripColor = Color(0xFF4F4F4F)
 private val CardCorner = 22.dp
 
-/**
- * Overlay drawn above [PopupSheetHost] while the profile sheet opens or closes: morphs the Mochy
- * page's ID card (frame, circular photo, username, right strip, and 3D lean) straight into the
- * active profile's row inside the sheet, and plays the reverse when the sheet dismisses.
- */
+// overlay drawn above the popup host whlie the profile sheet opens or closes, it morphs the mochy page's id card with its frame, circular photo, username, right strip and 3d lean straight into the active profile's row inside the sheet and plays the reverse when the sheet dismisses
 @Composable
 fun ProfileSheetHost(controller: ProfileSheetController) {
     if (!controller.isOpen) return

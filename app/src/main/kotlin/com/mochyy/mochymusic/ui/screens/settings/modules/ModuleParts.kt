@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,14 +42,16 @@ import coil3.compose.SubcomposeAsyncImage
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.ModuleFeature
-import com.mochyy.mochymusic.module.applemusic.AppleMusicModule
+import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
 import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.modules.ModuleOrigin
 import com.mochyy.mochymusic.modules.browser.ModuleFeed
 import com.mochyy.mochymusic.modules.security.ModuleUrlGuard
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import java.io.File
 
 /** the darker card a module's row and the empty slots sit on, the mock's #131313 */
@@ -63,7 +63,9 @@ internal val StatusOff = Color(0xFF5C5C63)
 internal val StatusTrouble = Color(0xFFFFB340)
 
 private fun logoFor(id: String): Int? = when (id) {
-    AppleMusicModule.Id -> R.drawable.provider_apple_music
+    ServiceIds.APPLE_MUSIC -> R.drawable.provider_apple_music
+    ServiceIds.SPOTIFY -> R.drawable.provider_spotify
+    ServiceIds.NAVIDROME -> R.drawable.provider_navidrome
     MonochromeModule.Id -> R.drawable.provider_monochrome
     else -> null
 }
@@ -148,6 +150,10 @@ internal fun featureIcon(feature: ModuleFeature): Int = when (feature) {
     ModuleFeature.Look -> R.drawable.palette
     ModuleFeature.Metadata -> R.drawable.info
     ModuleFeature.AudioProcessor -> R.drawable.graphic_eq
+    ModuleFeature.Catalog -> R.drawable.search_outline
+    ModuleFeature.Cover -> R.drawable.image
+    ModuleFeature.Canvas -> R.drawable.slow_motion_video
+    ModuleFeature.Integration -> R.drawable.integration
 }
 
 internal fun featureLabel(feature: ModuleFeature): Int = when (feature) {
@@ -156,6 +162,10 @@ internal fun featureLabel(feature: ModuleFeature): Int = when (feature) {
     ModuleFeature.Look -> R.string.module_adds_look
     ModuleFeature.Metadata -> R.string.module_adds_metadata
     ModuleFeature.AudioProcessor -> R.string.module_adds_audio
+    ModuleFeature.Catalog -> R.string.module_adds_catalog
+    ModuleFeature.Cover -> R.string.module_adds_cover
+    ModuleFeature.Canvas -> R.string.module_adds_canvas
+    ModuleFeature.Integration -> R.string.module_adds_integration
 }
 
 /** "Songs · Lyrics", what a module adds in a few words */
@@ -181,27 +191,39 @@ internal fun statusColor(entry: ModuleEntry): Color = when {
 
 /** where it came from and its version */
 @Composable
-internal fun moduleOrigin(entry: ModuleEntry): String = stringResource(
-    when (entry.origin) {
-        ModuleOrigin.BuiltIn -> R.string.module_origin_built_in
-        is ModuleOrigin.App -> R.string.module_origin_app
-        is ModuleOrigin.Web -> R.string.module_origin_web
-        is ModuleOrigin.File, is ModuleOrigin.Code -> R.string.module_origin_file
-    },
-    entry.module.info.version,
-)
+internal fun moduleOrigin(entry: ModuleEntry): String = when (val origin = entry.origin) {
+    is ModuleOrigin.Pack -> "${origin.packName} · v${entry.module.info.version}"
+    else -> stringResource(
+        when (origin) {
+            ModuleOrigin.BuiltIn -> R.string.module_origin_built_in
+            is ModuleOrigin.App -> R.string.module_origin_app
+            is ModuleOrigin.Web -> R.string.module_origin_web
+            is ModuleOrigin.File, is ModuleOrigin.Code -> R.string.module_origin_file
+            is ModuleOrigin.Pack -> R.string.module_origin_file
+        },
+        entry.module.info.version,
+    )
+}
 
 /** a module only changes how mochy looks (or adds pages and menu rows), it brings nothing to play or read */
 internal val ModuleEntry.isLookOnly: Boolean
-    get() = adds(ModuleFeature.Look) && !adds(ModuleFeature.AudioSource) && !adds(ModuleFeature.Lyrics) && !adds(ModuleFeature.Metadata)
+    get() = adds(ModuleFeature.Look) &&
+        !adds(ModuleFeature.AudioSource) &&
+        !adds(ModuleFeature.Lyrics) &&
+        !adds(ModuleFeature.Metadata) &&
+        !adds(ModuleFeature.Catalog) &&
+        !adds(ModuleFeature.Cover) &&
+        !adds(ModuleFeature.Canvas) &&
+        !adds(ModuleFeature.Integration)
 
 /** a module that only brings effects for the mixer */
 internal val ModuleEntry.isEffectsOnly: Boolean
     get() = adds(ModuleFeature.AudioProcessor) && module.adds.all { it == ModuleFeature.AudioProcessor }
 
-/** a module added from a link or a zip, the only kind that can be removed */
+/** a module added from a link, zip, or .mochypck pack, the only kinds that can be removed; a preinstalled pack is only switched off */
 internal val ModuleEntry.removable: Boolean
-    get() = origin is ModuleOrigin.Web || origin is ModuleOrigin.File || origin is ModuleOrigin.Code
+    get() = origin is ModuleOrigin.Web || origin is ModuleOrigin.File || origin is ModuleOrigin.Code ||
+        (origin is ModuleOrigin.Pack && !origin.preinstalled)
 
 @Composable
 internal fun StatusDot(color: Color, size: Dp = 10.dp, modifier: Modifier = Modifier) {

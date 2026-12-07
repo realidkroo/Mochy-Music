@@ -1,15 +1,11 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="stage_title_first">3D</string>
     <string name="stage_title_second">Simulação</string>
-
     <string name="stage_card_title">Simulação 3D</string>
-    <string name="stage_card_sub">Separa os elementos da música e posiciona cada um ao seu redor em uma sala que você pode moldar.</string>
     <string name="stage_open">Abrir a sala</string>
-    <string name="stage_toggle_sub">Vocais, graves e o restante da mixagem, cada um na posição escolhida. Melhor experiência com fones.</string>
     <string name="stage_room_hint">Arraste um ponto para movê-lo, use dois dedos para alterar a altura e arraste a sala para girá-la</string>
     <string name="stage_reset_view">Redefinir visualização</string>
-
     <string name="stage_source_vocal">Vocal</string>
     <string name="stage_source_center">Centro</string>
     <string name="stage_source_left">Esquerda</string>
@@ -25,7 +21,6 @@
     <string name="stage_remove">Remover</string>
     <string name="stage_mute">Silenciar</string>
     <string name="stage_solo">Solo</string>
-
     <string name="stage_axis_side">Esquerda para direita</string>
     <string name="stage_axis_height">Altura</string>
     <string name="stage_axis_depth">Frente para trás</string>
@@ -41,7 +36,6 @@
     <string name="stage_facing_ahead">Diretamente à frente</string>
     <string name="stage_facing_left">%1$d° à esquerda</string>
     <string name="stage_facing_right">%1$d° à direita</string>
-
     <string name="stage_presets">Salas</string>
     <string name="stage_preset_studio">Estúdio</string>
     <string name="stage_preset_living">Sala de estar</string>
@@ -49,7 +43,6 @@
     <string name="stage_preset_on_stage">No palco</string>
     <string name="stage_preset_around">Ao redor</string>
     <string name="stage_preset_hall">Salão</string>
-
     <string name="stage_room">Sala</string>
     <string name="stage_room_size">Tamanho</string>
     <string name="stage_room_size_value">%1$s × %2$s m</string>
@@ -58,7 +51,6 @@
     <string name="stage_walls_concrete">Concreto</string>
     <string name="stage_room_amount">Som da sala</string>
     <string name="stage_output_level">Nível de saída</string>
-
     <string name="stage_output">Reproduzindo em</string>
     <string name="stage_output_phone">Alto-falante do celular</string>
     <string name="stage_output_wired">Fones com fio</string>
@@ -75,7 +67,6 @@
     <string name="stage_speakers_stereo">Estéreo simples</string>
     <string name="stage_speakers_3d">Manter 3D</string>
     <string name="stage_speakers_note">O som 3D foi criado para dois ouvidos. Em um alto-falante, o estéreo simples mantém a disposição entre esquerda e direita, sem alterar a sala.</string>
-
     <string name="stage_surround_note">Músicas surround e Atmos usam seus próprios canais como fontes sonoras, a partir da próxima música.</string>
     <string name="stage_credit">Medições de ouvido do conjunto KEMAR do MIT Media Lab, por Bill Gardner e Keith Martin.</string>
     <string name="stage_spatial_note">A Simulação 3D está ativada e posiciona o som no espaço.</string>

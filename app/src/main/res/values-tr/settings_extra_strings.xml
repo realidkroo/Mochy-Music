@@ -2,25 +2,13 @@
 <resources>
     <string name="experimental_settings_title">Deneysel</string>
     <string name="experimental_import_sync_title">İçe aktar ve senkronize et</string>
-    <string name="experimental_import_sync_desc">Diğer servislerden çalma listelerini getir, YouTube ile senkronize et, yedek dışa aktar</string>
     <string name="experimental_crossmix_tools_title">Crossmix test araçları</string>
-    <string name="experimental_crossmix_tools_desc">Canlı durum ve karışıma atlama düğmesi</string>
-    <string name="experimental_crossmix_tools_detail">Canlı durum ve bir sonraki karışımdan hemen öncesine atlayan bir düğme; Crossmix\'te de görünür</string>
     <string name="experimental_show_stream_source_title">Şarkıların nereden çaldığını göster</string>
-    <string name="experimental_show_stream_source_desc">Her şarkının kaynağını ve kalitesini gösteren şerit</string>
-    <string name="experimental_show_stream_source_detail">Üstteki şerit her şarkının kaynağını yazar: Apple Music, Monochrome veya YouTube, ve kalitesi</string>
     <string name="experimental_force_playback_title">Oynatmayı zorla</string>
-    <string name="experimental_force_playback_desc">Bir sağlayıcı başarısız olursa bir sonrakini dene</string>
-    <string name="experimental_force_playback_detail">Bir şarkıda asla durma: bir sağlayıcı çalamıyorsa sağlayıcı sırasındaki bir sonraki çalar; hiçbiri çalamıyorsa atlanır. Hangisinin çaldığını bir şerit söyler</string>
     <string name="experimental_force_yt_blur_title">YouTube bulanıklığını 1500 piksele zorla</string>
-    <string name="experimental_force_yt_blur_desc">120 piksel varsayılanını geçersiz kılar; GPU yükünü artırabilir</string>
     <string name="experimental_force_recap_title">Aylık özeti zorla göster</string>
-    <string name="experimental_force_recap_desc">Özetin kilidini erken aç</string>
-    <string name="experimental_force_recap_detail">3. veya 10. şarkıyı beklemeden Mochy kartının arkasındaki özetin kilidini şimdi aç</string>
     <string name="experimental_big_disc_title">Büyük disk kapak stilleri</string>
-    <string name="experimental_big_disc_desc">Bitmemiş — ekranın dışına taşan dev diskler</string>
     <string name="experimental_music_haptics_title">Müzik titreşimi</string>
-    <string name="experimental_music_haptics_desc">Ritme göre titret — pili tüketir</string>
     <string name="experimental_haptic_sensitivity_title">Titreşim hassasiyeti</string>
     <string name="experimental_haptic_sensitivity_low">Düşük</string>
     <string name="experimental_haptic_sensitivity_medium">Orta</string>
@@ -31,11 +19,8 @@
     <string name="experimental_haptic_focus_vibe">Atmosfere odaklan</string>
     <string name="experimental_haptic_focus_bass">Basa odaklan</string>
     <string name="experimental_cipher_title">Cipher</string>
-    <string name="experimental_cipher_desc">Oynatıcı betiğinin durumu, geri sayım ve yenileme</string>
     <string name="experimental_playback_diagnostics_title">Oynatma teşhisi</string>
-    <string name="experimental_playback_diagnostics_desc">Her parçayı hangi istemcinin sunduğu ve PoToken durumu</string>
     <string name="experimental_repeat_setup_title">İlk kurulumu tekrarla</string>
-    <string name="experimental_repeat_setup_desc">Kurulum sihirbazını yeniden çalıştır</string>
     <string name="cipher_settings_title">Cipher</string>
     <string name="cipher_status_not_loaded">Yüklenmedi</string>
     <string name="cipher_status_stale">Eski — sonraki oynatmada yenilenir</string>
@@ -59,7 +44,6 @@
     <string name="cipher_updated_to_player">Oynatıcı %1$s sürümüne güncellendi</string>
     <string name="cipher_refresh_failed">Yenileme başarısız — bağlantını kontrol edip tekrar dene</string>
     <string name="cipher_clear_cached_title">Önbellekteki betiği temizle</string>
-    <string name="cipher_clear_cached_desc">Sonraki akışta yeni bir indirme zorunlu kılar</string>
     <string name="cipher_cache_cleared_msg">Önbellekteki oynatıcı betiği temizlendi</string>
     <string name="cipher_duration_hms">%1$ds %2$02ddk %3$02dsn</string>
     <string name="cipher_duration_ms">%1$ddk %2$02dsn</string>
@@ -70,10 +54,8 @@
     <string name="playback_no_potoken">PoToken yok</string>
     <string name="playback_last_stream">Son akış</string>
     <string name="playback_copy_logs_title">Kayıtları kopyala</string>
-    <string name="playback_copy_logs_desc">Tüm oynatma kaydını panoya kopyala</string>
     <string name="playback_logs_copied_toast">Oynatma kaydı kopyalandı</string>
     <string name="playback_clear_logs_title">Kayıtları temizle</string>
-    <string name="playback_clear_logs_desc">Şimdiye kadar yakalanan her şeyi çöpe at</string>
     <string name="playback_logs_empty">Henüz bir şey yakalanmadı. Bir parça çal ve geri dön.</string>
     <string name="dev_playground_title">Geliştirici oyun alanı</string>
     <string name="dev_spaces_back_label">Geliştirici Alanları</string>

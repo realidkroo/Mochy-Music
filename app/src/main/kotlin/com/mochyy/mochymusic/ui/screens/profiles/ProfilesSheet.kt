@@ -37,8 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -79,6 +77,8 @@ import com.mochyy.mochymusic.ui.screens.profile.showEditProfileSheet
 import com.mochyy.mochymusic.ui.screens.recap.Emphasized
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.Onb
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.OnbError
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.viewmodels.TransferStep
 import com.mochyy.mochymusic.viewmodels.TransferViewModel
 import kotlinx.coroutines.launch
@@ -86,12 +86,7 @@ import java.time.LocalDate
 
 private enum class AfterUnlock { Switch, Edit }
 
-/**
- * The profile sheet: everyone on this phone, edit/delete/export pills under each, and "Create new
- * profile". Every secondary action (Edit, Create, Delete, Passcode unlock) pushes a new frame onto
- * the same [popup] stack so the profile sheet smoothly recedes behind it instead of being replaced
- * or killed, and comes right back forward when dismissed.
- */
+// the profile sheet, everyone on this phone with edit, delete and export pills under each and create new profile, every secondary action pushes a new frame onto the same popup stack so the profile sheet recedes behind it insted of being replaced or killed and comes right back forward when dismissed
 @Composable
 internal fun ProfilesSheetContent(
     controller: ProfileSheetController,

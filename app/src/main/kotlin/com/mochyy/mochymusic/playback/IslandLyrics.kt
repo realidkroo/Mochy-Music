@@ -17,6 +17,7 @@ import com.mochyy.mochymusic.car.CarLyricsSource
 import com.mochyy.mochymusic.constants.IslandLyricsKey
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.utils.dataStore
+import com.mochyy.mochymusic.utils.requestPromotedOngoing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -28,7 +29,7 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-// the line being sung as an android 16 live update: hyperos 4 lifts it onto its island as the icon plus that line, other phones show a status bar chip
+// the line being sung as an android 16 live update: hyperos lifts it onto its island as the icon plus that line, other phones show a status bar chip
 @RequiresApi(36)
 class IslandLyrics(
     private val context: Context,
@@ -45,6 +46,8 @@ class IslandLyrics(
     private var job: Job? = null
     private var shown: Shown? = null
     private var channelMade = false
+    // set when this phone's skin broke building the live update, so it stops trying instead of failing every line
+    private var broken = false
 
     private val openApp by lazy {
         PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -91,7 +94,7 @@ class IslandLyrics(
         if (shown != null) post(song, null)
         val lyrics = source.load(song)?.takeIf { it.synced }
         // with live updates turned off for mochy the post would land as a plain notification in the shade, changing every line
-        if (lyrics == null || !manager.canPostPromotedNotifications()) {
+        if (lyrics == null || broken || !manager.canPostPromotedNotifications()) {
             hide()
             return
         }
@@ -99,13 +102,20 @@ class IslandLyrics(
             val current = player()
             // playWhenReady stays on while the next song buffers, so the island doesn't drop out and back in at every song change
             val playingNow = current.playWhenReady && current.playbackState != Player.STATE_IDLE && current.playbackState != Player.STATE_ENDED
-            when {
+            val waitMs = when {
                 // the next song is a moment from reaching this loop, so the island keeps what it says until then
-                current.currentMediaItem?.mediaId != song.id -> Unit
-                !playingNow -> hide()
-                else -> post(song, sungLine(lyrics, current.currentPosition))
+                current.currentMediaItem?.mediaId != song.id -> PlayingTickMs
+                !playingNow -> {
+                    hide()
+                    PausedTickMs
+                }
+                else -> {
+                    val pos = current.currentPosition
+                    post(song, sungLine(lyrics, pos))
+                    lyrics.nextChangeInMs(pos, current.playbackParameters.speed, minMs = PlayingTickMs, maxMs = 1_500L)
+                }
             }
-            delay(if (playingNow) PlayingTickMs else PausedTickMs)
+            delay(waitMs)
         }
     }
 
@@ -118,6 +128,7 @@ class IslandLyrics(
 
     // the island shows the short text, the shade shows the line over the song and its artists
     private fun post(song: MediaMetadata, line: String?) {
+        if (broken) return
         val last = shown
         if (last != null && last.mediaId == song.id && last.line == line) return
         shown = Shown(song.id, line)
@@ -129,12 +140,23 @@ class IslandLyrics(
             artists.isBlank() -> song.title
             else -> context.getString(R.string.island_lyrics_song, song.title, artists)
         }
-        val notification = Notification.Builder(context, ChannelId)
+        // a skin missing part of the live update api would otherwise take the whole music service down with it
+        val notification = runCatching { build(title, text) }.getOrElse {
+            broken = true
+            hide()
+            return
+        }
+        // without the notification permission android throws on some phones instead of dropping it quietly
+        runCatching { manager.notify(NotificationId, notification) }
+    }
+
+    private fun build(title: String, text: String): Notification =
+        Notification.Builder(context, ChannelId)
             .setSmallIcon(R.drawable.mochy_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setShortCriticalText(title)
-            .setRequestPromotedOngoing(true)
+            .requestPromotedOngoing(true)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
@@ -142,9 +164,6 @@ class IslandLyrics(
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(openApp)
             .build()
-        // without the notification permission android throws on some phones instead of dropping it quietly
-        runCatching { manager.notify(NotificationId, notification) }
-    }
 
     private fun hide() {
         if (shown == null) return
@@ -152,7 +171,7 @@ class IslandLyrics(
         manager.cancel(NotificationId)
     }
 
-    // low importance keeps it from buzzing on every line, and hyperos 4 still lifts a low channel's live update onto the island
+    // low importance keeps it from buzzing on every line, and hyperos still lifts a low channel's live update onto the island
     private fun makeChannel() {
         if (channelMade) return
         channelMade = true

@@ -96,11 +96,11 @@ import com.mochyy.mochymusic.ui.menu.toggleSavedPlaylist
 import com.mochyy.mochymusic.ui.utils.backToMain
 import com.mochyy.mochymusic.utils.makeTimeString
 import com.mochyy.mochymusic.viewmodels.OnlinePlaylistViewModel
-import com.music.innertube.models.AlbumItem
-import com.music.innertube.models.ArtistItem
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.SongItem
-import com.music.innertube.models.WatchEndpoint
+import com.mochyy.mochymusic.module.catalog.AlbumItem
+import com.mochyy.mochymusic.module.catalog.ArtistItem
+import com.mochyy.mochymusic.module.catalog.PlaylistItem
+import com.mochyy.mochymusic.module.catalog.SongItem
+import com.mochyy.mochymusic.module.catalog.WatchEndpoint
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -403,8 +403,7 @@ fun OnlinePlaylistScreen(
                     )
                 }
 
-                // Home's cards on the page's own inset: the same corners, type and spacing as
-                // every other row of covers, and each one grows into its page like from Home
+                // home's cards on the page's own inset with the same corners, type and spacing as every other row of covers, and each one grows into its page like from home
                 item(key = "related_items") {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = PlaylistInset),

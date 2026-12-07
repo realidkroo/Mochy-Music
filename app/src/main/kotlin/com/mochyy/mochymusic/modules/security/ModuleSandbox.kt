@@ -38,7 +38,6 @@ import com.mochyy.mochymusic.constants.FloatingLyricsKey
 import com.mochyy.mochymusic.constants.HiFiResamplerKey
 import com.mochyy.mochymusic.constants.HiResOutputKey
 import com.mochyy.mochymusic.constants.HideExplicitKey
-import com.mochyy.mochymusic.constants.HideSettingsDescriptionsKey
 import com.mochyy.mochymusic.constants.HideUpdateNoticeKey
 import com.mochyy.mochymusic.constants.HideVideoSongsKey
 import com.mochyy.mochymusic.constants.HomeStyle
@@ -99,10 +98,7 @@ import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
-/**
- * static gpu-dos check for module agsl/sksl shaders before skia compiles them.
- * blocks unbounded while/do loops, huge for-loop bounds, excessive texture taps, and directives.
- */
+// static gpu dos check for module shaders before skia compiles them, blocks unbounded loops, huge loop bounds, excessive texture taps and directives
 internal object ShaderSecurityGuard {
 
     const val MaxShaderBytes = 64 * 1024
@@ -155,10 +151,7 @@ internal object ShaderSecurityGuard {
         source.replace(BlockComment, " ").replace(LineComment, " ")
 }
 
-/**
- * strict allowlist of routes a module caller, button, menu item or custom settings page may open.
- * blocks login, backup, proxy, cipher, imports, diagnostics and any unknown or traversed route.
- */
+// strict allowlist of routes a module caller, button, menu item or custom settings page may open, blocks login, backup, proxy, cipher, imports, diagnostics and any unknown or traversed route
 internal object SafeModuleRoutes {
 
     private val PlainRoutes = setOf(
@@ -219,7 +212,7 @@ internal object SafeModuleRoutes {
     private val SensitivePrefixes = setOf(
         "login", "youtube_sync", "backup", "proxy_settings", "cipher_settings",
         "account_import", "import_sync", "import_providers", "import_tunemymusic", "import_progress",
-        "discord", "scrobble_service", "setup", "dev_playground", "experimental_settings",
+        "integrations_settings", "discord", "scrobble_service", "setup", "dev_playground", "experimental_settings",
         "playback_diagnostics", "modules", "module", "module_browser",
     )
 
@@ -262,10 +255,7 @@ internal object SafeModuleRoutes {
     }
 }
 
-/**
- * strict allowlist of non-sensitive mochy preference keys a custom settings page may show and toggle.
- * accounts, cookies, passwords, tokens, proxy, backups, screenshot flags and dev tools are never here.
- */
+// strict allowlist of non sensitive preference keys a custom settings page may show and toggle, accounts, cookies, passwords, tokens, proxy, backups, screenshot flags and dev tools are never here
 internal object SafeAppSettings {
 
     sealed interface Spec {
@@ -458,7 +448,6 @@ internal object SafeAppSettings {
         Toggle("hidevideosongs", "behaviour", "Hide video songs", "Filter music videos from artist shelves", HideVideoSongsKey, default = false),
         Toggle("albumsfromlikedsongs", "behaviour", "Albums from liked songs", "Show albums of liked tracks in Library", AlbumsFromLikedSongsKey, default = false),
         Toggle("localautometadata", "behaviour", "Local song auto metadata", "Match local files with artwork and lyrics", LocalSongAutoMetadataKey, default = false),
-        Toggle("hidesettingsdescriptions", "behaviour", "Hide settings descriptions", "Show titles only in settings lists", HideSettingsDescriptionsKey, default = false),
         Toggle("hideupdatenotice", "behaviour", "Hide update notice", "Suppress update banner popups", HideUpdateNoticeKey, default = false),
         Toggle("pausesearchhistory", "behaviour", "Pause search history", "Stop recording new searches", PauseSearchHistoryKey, default = false),
         Toggle("pauselistenhistory", "behaviour", "Pause listen history", "Stop recording listening history", PauseListenHistoryKey, default = false),
@@ -552,9 +541,7 @@ internal object SafeAppSettings {
     }
 }
 
-/**
- * runtime rate-limiting, sheet-nesting cap, and final-url secret check for module callers.
- */
+// runtime rate limiting, sheet nesting cap and final url secret check for module callers
 internal object ModuleActionGuard {
 
     const val MaxModuleSheetDepth = 2

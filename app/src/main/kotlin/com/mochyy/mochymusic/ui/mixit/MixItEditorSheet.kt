@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -66,7 +64,9 @@ import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.SheetPillButton
 import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.component.pressBounce
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.resize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -74,9 +74,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-/**
- * Opens the Mix It Transition Editor bottom sheet for one consecutive song pair ([outSong] -> [inSong]).
- */
+// opens the mix it transition editor bottom sheet for one consecutive song pair
 internal fun PopupSheetState.showMixItTransitionEditor(
     playlistId: String,
     outSong: Song,
@@ -232,7 +230,10 @@ private fun MixItEditorContent(
             val cached = withContext(Dispatchers.IO) { conn.cachedTrackAnalysis(outSong.id) }
             if (cached != null) outAnalysis = cached
             val result = if (cached?.complete == true && cached.waveform.isNotEmpty()) cached
-            else conn.analyzeTrackForMixIt(outItem) ?: cached
+            // the wave fills in left to right as the song decodes, instead of appearing only at the end
+            else conn.analyzeTrackForMixIt(outItem) { partial ->
+                if (partial.analyzedMs > (outAnalysis?.analyzedMs ?: 0L)) outAnalysis = partial
+            } ?: cached
             if (result != null) outAnalysis = result
             analyzingOut = false
             result
@@ -241,7 +242,9 @@ private fun MixItEditorContent(
             val cached = withContext(Dispatchers.IO) { conn.cachedTrackAnalysis(inSong.id) }
             if (cached != null) inAnalysis = cached
             val result = if (cached?.complete == true && cached.waveform.isNotEmpty()) cached
-            else conn.analyzeTrackForMixIt(inItem) ?: cached
+            else conn.analyzeTrackForMixIt(inItem) { partial ->
+                if (partial.analyzedMs > (inAnalysis?.analyzedMs ?: 0L)) inAnalysis = partial
+            } ?: cached
             if (result != null) inAnalysis = result
             analyzingIn = false
             result
@@ -865,11 +868,7 @@ private fun EditPointTogglePill(
     }
 }
 
-/**
- * 3-line synced lyrics preview starting directly at the Start Box timestamp ([atMsProvider]),
- * showing the line at the start of the yellow box first, followed by the next 2 upcoming lines.
- * Derived on the active line index so 60 Hz preview playback only recomposes when the line advances.
- */
+// a 3 line synced lyrics preview starting right at the start box timestamp, showing the line at the start of the yellow box first then the next 2 upcoming lines, derived on the active line index so 60 hz preview playback only recomposes when the line advances
 @Composable
 private fun SyncedLyricsSnippet(
     lines: List<LyricsEntry>,
@@ -881,8 +880,7 @@ private fun SyncedLyricsSnippet(
     val startIdx by remember(lines) {
         androidx.compose.runtime.derivedStateOf {
             val atMs = currentAtMs()
-            // Prefer the first line beginning at/inside the start box (within 400ms tolerance),
-            // falling back to the active line being sung right at the start edge.
+            // prefer the first line beginning at or inside the start box within 400ms, falling back to the active line being sung right at the start edge
             val upcoming = lines.indexOfFirst { it.time >= atMs - 400L }
             when {
                 upcoming >= 0 && lines[upcoming].time <= atMs + 2_500L -> upcoming

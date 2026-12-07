@@ -48,7 +48,6 @@
         <item quantity="other">%1$d filtre</item>
     </plurals>
     <string name="eqx_apply_correction">Düzeltmeyi uygula</string>
-    <string name="eqx_apply_correction_desc">Bu kulaklıkları kendi eğrinin altında hedefe doğru düzleştirir</string>
     <string name="eqx_filter_bands">Filtre bantları</string>
     <string name="eqx_bands_count">%1$d bant</string>
     <string name="eqx_correct_up_to">Şuraya kadar düzelt</string>

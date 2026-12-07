@@ -48,8 +48,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -93,6 +91,8 @@ import com.mochyy.mochymusic.ui.launch.LocalLaunchIntro
 import com.mochyy.mochymusic.ui.screens.recap.Emphasized
 import com.mochyy.mochymusic.ui.screens.recap.EmphasizedAccelerate
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.Onb
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.isWideLayout
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import kotlinx.coroutines.coroutineScope
@@ -105,7 +105,8 @@ object ProfileGate {
     fun needed(context: Context): Boolean = needed ?: synchronized(this) {
         needed ?: run {
             val picked = Profiles.takePickedBeforeRestart(context)
-            Profiles.mustPick(context) || (!picked && Profiles.profiles.value.size >= 2)
+            // a passcode locks mochy on every start, even when it's the only profile
+            Profiles.mustPick(context) || (!picked && (Profiles.profiles.value.size >= 2 || Profiles.active()?.hasPasscode == true))
         }.also { needed = it }
     }
 
@@ -132,12 +133,7 @@ private fun revealAt(progress: Float, order: Int): Float {
     return Emphasized.transform((millis / RevealItemMillis).coerceIn(0f, 1f))
 }
 
-/**
- * "Who's listening?" before the launch intro. Waits for the system splash to step aside, then
- * slides up cleanly with staggered content entrance. Black (or the held launch intro) covers the
- * app until someone is picked, so a locked profile never shows through. Picking the open profile
- * slides the sheet back down and lets the intro play; anyone else restarts the app into them.
- */
+// who's listening before the launch intro, waits for the system splash to step aside then slides up cleanly with a staggered content entrance, black or the held launch intro covers the app until someone is picked so a locked profile never shows through, picking the open profile slides the sheet back down and lets the intro play and anyone else restarts the app into them
 @Composable
 fun WhosListening(onDone: () -> Unit) {
     val context = LocalContext.current
@@ -146,7 +142,11 @@ fun WhosListening(onDone: () -> Unit) {
     val launchIntro = LocalLaunchIntro.current
     val profiles by Profiles.profiles.collectAsState()
     val activeId by Profiles.activeId.collectAsState()
-    var page by remember { mutableStateOf<WhoPage>(WhoPage.Pick) }
+    // the only profile, locked, goes straight to its passcode instead of a row of one circle
+    var page by remember {
+        val only = Profiles.profiles.value.singleOrNull()?.takeIf { it.hasPasscode }
+        mutableStateOf<WhoPage>(only?.let { WhoPage.Unlock(it.id) } ?: WhoPage.Pick)
+    }
     var opening by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
     var cropping by remember { mutableStateOf(false) }
@@ -157,8 +157,7 @@ fun WhosListening(onDone: () -> Unit) {
     val contentReveal = remember { Animatable(0f) }
     val wide = isWideLayout()
     val statusTop = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
-    // when LaunchIntro's solid black + mark is already covering the app behind us, we can dim smoothly
-    // over the mark as the sheet slides up; otherwise stay opaque black so nothing behind ever peeks through
+    // when the launch intro's solid black and mark is already covering the app behind us we can dim smoothly over the mark as the sheet slides up, otherwise stay opaque black so nothing behind ever peeks through
     val introCoversApp = launchIntro != null && !launchIntro.done
 
     LaunchedEffect(Unit) {

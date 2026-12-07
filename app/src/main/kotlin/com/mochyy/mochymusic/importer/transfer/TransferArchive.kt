@@ -73,6 +73,7 @@ internal object TransferArchive {
         "nanosonic_eq_profiles" to "nanosonic_eq_profiles",
         "listening_signals" to "listening_signals",
         "not_recommended" to com.mochyy.mochymusic.utils.NotRecommended.PREFS_NAME,
+        "ai_artists" to com.mochyy.mochymusic.utils.AiMusicFilter.PREFS_NAME,
         "source_modules" to "source_modules",
         "display" to "mochy_settings",
         "mixer" to "mixer",
@@ -97,7 +98,7 @@ internal object TransferArchive {
         OpenRouterApiKey, DeeplApiKey, ProxyUsernameKey, ProxyPasswordKey,
     ).map { it.name }.toSet()
 
-    // what stays behind in the files folder: the streaming cache, settings (sent as json), caches, crash notes, the saved queue, folder picks android won't hand over, and code modules, which only run signed with this app's own key
+    // what stays behind in the files folder: the streaming cache, settings (sent as json), caches, crash notes, the saved queue, folder picks android won't hand over, and code modules, which only run signed with this app's own key; module files, module data and packs travel
     private val FilesLeftBehind = setOf(
         "exoplayer", "datastore", "cipher_cache", "local_music_folders.txt", "last_crash.txt",
         "persistent_queue.data", "persistent_automix.data", "persistent_player_state.data",

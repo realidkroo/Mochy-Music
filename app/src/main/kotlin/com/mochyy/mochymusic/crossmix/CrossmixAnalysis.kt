@@ -59,20 +59,14 @@ data class TrackAnalysis(
         return 0f
     }
 
-    /**
-     * Returns `(peak, body)` over `[startMs, endMs]` so each drawn waveform bar catches every
-     * kick/snare transient without aliasing and can render a brighter inner RMS core.
-     */
+    // returns the peak and body over the strat and end so each drawn waveform bar catches every kick and snare transient without aliasing and can render a brighter inner rms core
     fun waveformSlice(startMs: Long, endMs: Long): Pair<Float, Float> {
         val out = FloatArray(2)
         waveformSliceInto(startMs, endMs, out)
         return out[0] to out[1]
     }
 
-    /**
-     * Zero-allocation variant of [waveformSlice] writing `(peak, body)` into `out[0]` and `out[1]`
-     * for 120 Hz canvas drawing without per-bar boxing.
-     */
+    // zero allocation variant of the waveform slice writing the peak and body into the out array for 120 hz canvas drawing without per bar boxing
     fun waveformSliceInto(startMs: Long, endMs: Long, out: FloatArray) {
         if (endMs <= 0L) {
             out[0] = 0f
@@ -229,6 +223,31 @@ class StreamingTrackAnalyzer {
     }
 
     val analyzedMs: Long get() = totalSamples * 1_000L / SampleRate
+
+    /** the wave decoded so far, quiet past it up to [totalMs], so the editor can draw it filling in; no beats or key yet */
+    fun preview(totalMs: Long): TrackAnalysis? {
+        if (rms.size < FramesPerSecondF) return null
+        val sofar = waveformEnvelope(rms.toArray())
+        val buckets = maxOf(sofar.size, (totalMs / 1_000f * WaveformRateHz).toInt())
+        return TrackAnalysis(
+            analyzedMs = analyzedMs,
+            complete = false,
+            bpm = null,
+            bpmConfidence = 0f,
+            beatsMs = LongArray(0),
+            barBeats = IntArray(0),
+            sectionBars = IntArray(0),
+            key = null,
+            keyConfidence = 0f,
+            leadingSilenceEndMs = 0L,
+            trailingSilenceStartMs = maxOf(totalMs, analyzedMs),
+            energy = FloatArray(0),
+            bass = FloatArray(0),
+            brightness = FloatArray(0),
+            vibe = Vibe(energy = 0f, danceability = 0f, brightness = 0f, bassWeight = 0f, minor = false),
+            waveform = sofar.copyOf(buckets),
+        )
+    }
 
     fun finish(complete: Boolean): TrackAnalysis? {
         val frames = flux.size

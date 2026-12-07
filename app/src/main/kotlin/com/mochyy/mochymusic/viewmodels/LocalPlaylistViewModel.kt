@@ -50,14 +50,20 @@ constructor(
     val playlist =
         database
             .playlist(playlistId)
-            .stateIn(viewModelScope, SharingStarted.Lazily, null)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    // the same two way merge as the automatic sync, so songs added here that youtube doesn't have yet stay instead of being wiped
+    suspend fun syncNow(): Boolean {
+        val browseId = playlist.value?.playlist?.browseId ?: return false
+        return syncUtils.syncPlaylistNow(browseId, playlistId)
+    }
 
     /** Custom Mix It transitions saved for consecutive song pairs in this playlist. */
     val transitions: StateFlow<Map<Pair<String, String>, PlaylistTransition>> =
         database
             .playlistTransitions(playlistId)
             .map { list -> list.associateBy { it.fromSongId to it.toSongId } }
-            .stateIn(viewModelScope, SharingStarted.Lazily, emptyMap())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     fun setMixItEnabled(enabled: Boolean) {
         database.query { setPlaylistMixItEnabled(playlistId, enabled) }
@@ -76,7 +82,7 @@ constructor(
     val imported =
         database
             .importedPlaylist(playlistId)
-            .stateIn(viewModelScope, SharingStarted.Lazily, null)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val playlistSongs: StateFlow<List<PlaylistSong>> =
         combine(
             database.playlistSongs(playlistId),
@@ -119,7 +125,7 @@ constructor(
 
                 PlaylistSongSortType.PLAY_TIME -> filteredSongs.sortedBy { it.song.song.totalPlayTime }
             }.reversed(sortDescending && sortType != PlaylistSongSortType.CUSTOM)
-        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
         viewModelScope.launch {
@@ -129,9 +135,7 @@ constructor(
             }
         }
 
-        // A generated cover takes its colours from the playlist's top song and carries its title:
-        // when either changes it is drawn again. Any other cover - a picture the user chose, a
-        // remote playlist's own image, the collage of songs - is left exactly as it is.
+        // a generated cover takes its colours from the playlist's top song and carries its title so when either changes it is drawn again, and any other cover like a picture the user chose, a remote playlist's own image or the collage of songs is left exactly as it is
         viewModelScope.launch {
             combine(playlist.filterNotNull(), database.playlistSongs(playlistId)) { entity, songs ->
                 val top = songs.minWithOrNull(compareBy({ it.map.position }, { it.map.id }))?.song
