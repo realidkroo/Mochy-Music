@@ -105,7 +105,7 @@
   background: rgba(14, 14, 15, 0.14);
 }
 
-/* Channel segmented switch (Stable / Nightly) */
+/* Channel segmented switch (Stable / Beta / Nightly) */
 .rel-segmented {
   display: inline-flex;
   gap: 6px;
@@ -143,6 +143,14 @@
 }
 .rel-segmented[data-channel="nightly"] .rel-seg-indicator {
   transform: translateX(calc(100% + 6px));
+}
+/* three tabs while a beta line is running: Stable | Beta | Nightly */
+.rel-segmented[data-count="3"] .rel-seg-indicator { width: calc((100% - 22px) / 3); }
+.rel-segmented[data-count="3"][data-channel="beta"] .rel-seg-indicator {
+  transform: translateX(calc(100% + 6px));
+}
+.rel-segmented[data-count="3"][data-channel="nightly"] .rel-seg-indicator {
+  transform: translateX(calc(200% + 12px));
 }
 
 /* the outlined word drifting behind the top of the page, like the homepage's */
@@ -606,6 +614,8 @@
   .os-tabs { width: 100%; }
   .os-tab { flex: 1; justify-content: center; min-height: 42px; padding: 10px; }
   .platform-switch { width: 100%; }
+  .rel-segmented { width: 100%; }
+  .rel-segmented button { min-width: 0; padding: 9px 10px; }
   .platform-switch a, .platform-switch button { flex: 1; justify-content: center; min-height: 40px; }
   .rel-list-box { padding: 4px 18px; border-radius: 22px; }
   .build-card { min-height: 180px; padding: 22px 20px 18px 22px; }

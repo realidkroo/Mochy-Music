@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Download Mochy for Android</title>
-<meta name="description" content="Download the latest stable or nightly Mochy Music APK for Android and Android TV (arm64 &amp; Universal).">
+<meta name="description" content="Download the latest stable, beta or nightly Mochy Music APK for Android and Android TV (arm64 &amp; Universal).">
 <link rel="canonical" href="https://mochy.fun/download.html">
 <meta property="og:title" content="Download Mochy for Android">
-<meta property="og:description" content="Download the latest stable or nightly Mochy Music APK for Android and Android TV (arm64 &amp; Universal).">
+<meta property="og:description" content="Download the latest stable, beta or nightly Mochy Music APK for Android and Android TV (arm64 &amp; Universal).">
 <meta property="og:url" content="https://mochy.fun/download.html">
 <meta property="og:image" content="https://mochy.fun/assets/img/og.png">
 <meta property="og:image:width" content="956">
@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
 <link rel="stylesheet" href="assets/css/site.css?v=20261204c">
 <link rel="stylesheet" href="assets/css/home.css?v=20261204c">
-<link rel="stylesheet" href="assets/css/releases.css?v=20261204c">
+<link rel="stylesheet" href="assets/css/releases.css?v=20261207a">
 <script>document.documentElement.classList.add("js");</script>
 </head>
 <body class="dots home-page rel-page" data-page="download">
@@ -59,9 +59,10 @@
         <a href="download-desktop.html">Desktop <span class="platform-tag">Alpha</span></a>
       </nav>
 
-      <div class="rel-segmented" role="group" aria-label="Build channel" data-channel="stable">
+      <div class="rel-segmented" role="group" aria-label="Build channel" data-channel="stable" data-count="3">
         <span class="rel-seg-indicator" aria-hidden="true"></span>
         <button id="channelStable" class="press" type="button" aria-pressed="true">Stable</button>
+        <button id="channelBeta" class="press" type="button" aria-pressed="false">Beta 10</button>
         <button id="channelNightly" class="press" type="button" aria-pressed="false">Nightly</button>
       </div>
     </div>
@@ -71,6 +72,7 @@
         <h1 id="dlTitle">Download for Android</h1>
         <p class="dl-facts"><span id="dlStatVer">Latest</span><span id="dlStatDate">Loading…</span><span><b id="dlStatTotal">—</b> downloads</span></p>
         <p id="nightlyNote" class="dl-note" hidden>Built from the newest code every day. Expect bugs, and back up your library first.</p>
+        <p id="betaNote" class="dl-note" hidden>The next big version, still being tested. It may have rough edges, so back up your library first.</p>
         <div id="dlPre" class="dl-pre-banner" hidden>
           <span class="rel-badge pre">Pre-release</span>
           <span id="dlPreText"></span>
@@ -167,6 +169,6 @@
 </footer>
 
 <script src="assets/js/site.js?v=20261204c" defer></script>
-<script src="assets/js/releases.js?v=20261204c" defer></script>
+<script src="assets/js/releases.js?v=20261207a" defer></script>
 </body>
 </html>
