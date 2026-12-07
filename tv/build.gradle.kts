@@ -117,6 +117,7 @@ dependencies {
     implementation(libs.media3.session)
 
     implementation(libs.ktor.serialization.json)
+    implementation("com.google.zxing:core:3.5.3")
 
     coreLibraryDesugaring(libs.desugaring)
     testImplementation(libs.junit)

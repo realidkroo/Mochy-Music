@@ -1,5 +1,15 @@
 package com.mochyy.mochymusic.tv.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,6 +63,7 @@ import com.mochyy.mochymusic.tv.R
 import kotlin.math.roundToInt
 
 val LocalLowPowerMode = compositionLocalOf { false }
+val LocalTvMotion = compositionLocalOf { true }
 
 object TvColors {
     val Background = Color(0xFF000000)
@@ -88,8 +99,8 @@ object TvText {
     val Item = Base.copy(fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium)
     val Sub = Base.copy(fontSize = 12.sp, lineHeight = 16.sp, color = TvColors.TextSecondary)
     val Badge = Base.copy(fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.06.em)
-    val LyricActive = Hero.copy(fontSize = 28.sp, lineHeight = 38.sp)
-    val LyricInactive = LyricActive.copy(fontSize = 21.sp, lineHeight = 30.sp, color = TvColors.TextMuted)
+    val LyricActive = Hero.copy(fontSize = 32.sp, lineHeight = 42.sp)
+    val LyricInactive = LyricActive.copy(fontSize = 23.sp, lineHeight = 32.sp, color = TvColors.TextMuted)
 }
 
 @Composable
@@ -107,16 +118,19 @@ fun MochyBrandMark(
 }
 
 /**
- * Ambient blurred artwork backdrop for Now Playing & Detail headers.
- * Automatically degrades to a flat dark gradient when Low-Power Mode is active.
+ * Living Apple Music / Mochy-style blurred mesh gradient backdrop driven by the active artwork.
+ * Uses tiny 128px decodes to keep RAM minimal on 1-2 GB TV boxes, and automatically degrades
+ * to a clean dark surface when Low-Power Mode is active.
  */
 @Composable
 fun TvAmbientBackdrop(
     artworkUrl: String?,
     modifier: Modifier = Modifier,
-    scrimAlpha: Float = 0.72f,
+    scrimAlpha: Float = 0.56f,
+    animated: Boolean = false,
 ) {
     val lowPower = LocalLowPowerMode.current
+    val motion = LocalTvMotion.current && !lowPower && animated
     val context = LocalContext.current
 
     Box(modifier = modifier.fillMaxSize().background(TvColors.Background)) {
@@ -124,28 +138,70 @@ fun TvAmbientBackdrop(
             val request = remember(context, artworkUrl) {
                 ImageRequest.Builder(context)
                     .data(artworkUrl)
-                    .size(160) // tiny decode size keeps RAM ultra-low even on 1-2 GB TV boxes
+                    .size(128) // tiny decode keeps RAM ultra-low while delivering rich color mesh
                     .build()
             }
+            val drift = if (motion) {
+                val loop = rememberInfiniteTransition(label = "BackdropMeshDrift")
+                loop.animateFloat(
+                    initialValue = -1f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 16_000, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                    label = "MeshPhase",
+                )
+            } else null
+
+            // Primary saturated blur field
             AsyncImage(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .blur(64.dp)
-                    .graphicsLayer { alpha = 0.55f },
+                    .graphicsLayer {
+                        val p = drift?.value ?: 0f
+                        scaleX = 1.38f + 0.06f * p
+                        scaleY = 1.38f - 0.05f * p
+                        translationX = size.width * 0.04f * p
+                        translationY = size.height * 0.03f * -p
+                        alpha = 0.86f
+                    }
+                    .blur(76.dp),
             )
+
+            // Secondary counter-drifting color bloom for organic Apple Music / Mochy mesh depth
+            if (motion) {
+                AsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val p = drift?.value ?: 0f
+                            scaleX = 1.55f - 0.07f * p
+                            scaleY = 1.55f + 0.07f * p
+                            rotationZ = 18f * p
+                            translationX = size.width * -0.06f * p
+                            translationY = size.height * 0.05f * p
+                            alpha = 0.36f
+                        }
+                        .blur(96.dp),
+                )
+            }
+
+            // Soft cinematic legibility vignette that preserves rich upper/mid artwork hues
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Black.copy(alpha = scrimAlpha * 0.78f),
-                                Color.Black.copy(alpha = scrimAlpha),
-                                Color.Black.copy(alpha = 0.96f),
-                            ),
+                            0.0f to Color.Black.copy(alpha = (scrimAlpha * 0.52f).coerceIn(0.18f, 0.72f)),
+                            0.45f to Color.Black.copy(alpha = (scrimAlpha * 0.76f).coerceIn(0.28f, 0.82f)),
+                            1.0f to Color.Black.copy(alpha = (scrimAlpha + 0.28f).coerceIn(0.68f, 0.94f)),
                         ),
                     ),
             )
@@ -183,7 +239,14 @@ fun Modifier.tvFocusable(
     val lowPower = LocalLowPowerMode.current
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val scale = if (focused && !lowPower) scaleOnFocus else 1f
+    val motion = LocalTvMotion.current && !lowPower && scaleOnFocus != 1f
+    val scale = if (motion) {
+        animateFloatAsState(
+            targetValue = if (focused) scaleOnFocus else 1f,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+            label = "TV focus",
+        ).value
+    } else 1f
     return this
         .graphicsLayer {
             scaleX = scale
@@ -280,23 +343,29 @@ fun TvPillButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val lowPower = LocalLowPowerMode.current
+    val motion = LocalTvMotion.current && !LocalLowPowerMode.current
+    val scale = if (motion) {
+        animateFloatAsState(
+            targetValue = if (focused) 1.06f else 1f,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+            label = "TV button focus",
+        ).value
+    } else 1f
     val bg = when {
         focused -> TvColors.Accent
         selected -> TvColors.AccentMuted
-        else -> TvColors.Card
+        else -> Color.White.copy(alpha = 0.11f)
     }
     val fg = if (focused || selected) Color.Black else TvColors.TextPrimary
     Row(
         modifier = modifier
             .graphicsLayer {
-                val s = if (focused && !lowPower) 1.05f else 1f
-                scaleX = s
-                scaleY = s
+                scaleX = scale
+                scaleY = scale
             }
             .clip(CircleShape)
             .background(bg)
-            .border(1.dp, if (focused) TvColors.Accent else TvColors.Border, CircleShape)
+            .border(1.dp, if (focused) TvColors.Accent else Color.White.copy(alpha = 0.18f), CircleShape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(
                 horizontal = if (compact) 11.dp else 16.dp,
@@ -333,10 +402,11 @@ fun TvPlayerTransport(
     icon: Int,
     label: String,
     primary: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(if (primary) 54.dp else 42.dp)
             .tvFocusable(shape = CircleShape, scaleOnFocus = 1f, onClick = onClick)
             .padding(4.dp),

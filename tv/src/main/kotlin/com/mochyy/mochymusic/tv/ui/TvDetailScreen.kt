@@ -28,9 +28,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,12 +42,14 @@ import com.mochyy.mochymusic.tv.data.TvTrack
 import com.mochyy.mochymusic.tv.data.toTvTrack
 import com.music.innertube.YouTube
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 sealed interface TvDetailTarget {
     data class Album(val browseId: String) : TvDetailTarget
     data class Playlist(val playlistId: String) : TvDetailTarget
     data class Artist(val artistId: String) : TvDetailTarget
+    data class Category(val title: String, val browseId: String, val params: String?) : TvDetailTarget
     data object Profile : TvDetailTarget
 }
 
@@ -64,16 +68,20 @@ fun TvDetailScreen(
     var coverUrl by remember(target) { mutableStateOf<String?>(null) }
     var tracks by remember(target) { mutableStateOf<List<TvTrack>>(emptyList()) }
     var loading by remember(target) { mutableStateOf(true) }
+    var continuation by remember(target) { mutableStateOf<String?>(null) }
+    var loadingMore by remember(target) { mutableStateOf(false) }
+    var loadMoreFailed by remember(target) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     val collectionId = when (target) {
         is TvDetailTarget.Album -> target.browseId
-        is TvDetailTarget.Playlist -> target.playlistId
+        is TvDetailTarget.Playlist -> target.playlistId.removePrefix("VL")
         is TvDetailTarget.Artist -> target.artistId
-        TvDetailTarget.Profile -> return
+        is TvDetailTarget.Category, TvDetailTarget.Profile -> return
     }
     val isAlbum = target is TvDetailTarget.Album
     val isSaved = remember(savedCollections, collectionId, isAlbum) {
-        savedCollections.any { it.id == collectionId && it.isAlbum == isAlbum }
+        savedCollections.any { it.isAlbum == isAlbum && (if (isAlbum) it.id else it.id.removePrefix("VL")) == collectionId }
     }
 
     LaunchedEffect(target) {
@@ -98,9 +106,10 @@ fun TvDetailScreen(
                     artistId = page.playlist.author?.id
                     coverUrl = page.playlist.thumbnail
                     tracks = page.songs.map { it.toTvTrack() }
+                    continuation = page.songsContinuation
                 }
             }
-            is TvDetailTarget.Artist, TvDetailTarget.Profile -> Unit
+            is TvDetailTarget.Artist, is TvDetailTarget.Category, TvDetailTarget.Profile -> Unit
         }
         loading = false
     }
@@ -119,7 +128,7 @@ fun TvDetailScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        TvAmbientBackdrop(artworkUrl = coverUrl, scrimAlpha = 0.78f)
+        TvAmbientBackdrop(artworkUrl = coverUrl, scrimAlpha = 0.50f, animated = true)
 
         Row(
             modifier = Modifier
@@ -129,12 +138,12 @@ fun TvDetailScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .width(280.dp)
+                    .width(292.dp)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TvArtwork(url = coverUrl, size = 184.dp, shape = TvCardShape)
+                TvArtwork(url = coverUrl, size = 228.dp, shape = TvCardShape)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TvBadge(text = typeBadge, accent = true)
                     yearText?.let { TvBadge(text = it) }
@@ -217,7 +226,7 @@ fun TvDetailScreen(
                                 .tvFocusable(scaleOnFocus = 1.02f) {
                                     onPlayTracks(tracks, idx)
                                 }
-                                .background(TvColors.Surface.copy(alpha = 0.85f))
+                                .background(Color.White.copy(alpha = 0.08f))
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -228,6 +237,32 @@ fun TvDetailScreen(
                             }
                             if (track.durationSec > 0) {
                                 Text(formatDuration(track.durationSec * 1000L), style = TvText.Sub)
+                            }
+                        }
+                    }
+                    val next = continuation
+                    if (next != null && tracks.size < 500) {
+                        item(key = "playlist_more") {
+                            val label = when {
+                                loadingMore -> R.string.loading
+                                loadMoreFailed -> R.string.retry
+                                else -> R.string.tv_load_more_songs
+                            }
+                            TvPillButton(text = stringResource(label)) {
+                                if (!loadingMore) {
+                                    loadingMore = true
+                                    scope.launch {
+                                        val page = withContext(Dispatchers.IO) {
+                                            YouTube.playlistContinuation(next).getOrNull()
+                                        }
+                                        loadMoreFailed = page == null
+                                        if (page != null) {
+                                            tracks = (tracks + page.songs.map { it.toTvTrack() }).take(500)
+                                            continuation = page.continuation?.takeIf { it != next }
+                                        }
+                                        loadingMore = false
+                                    }
+                                }
                             }
                         }
                     }

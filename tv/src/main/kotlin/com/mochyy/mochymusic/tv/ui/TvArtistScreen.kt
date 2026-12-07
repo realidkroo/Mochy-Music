@@ -86,7 +86,7 @@ fun TvArtistScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        TvAmbientBackdrop(artworkUrl = artistPage?.artist?.thumbnail, scrimAlpha = 0.78f)
+        TvAmbientBackdrop(artworkUrl = artistPage?.artist?.thumbnail, scrimAlpha = 0.50f, animated = true)
 
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -107,36 +107,38 @@ fun TvArtistScreen(
                     verticalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
                     item(key = "artist_hero") {
-                        Row(
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(TvCardShape)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            Color.White.copy(alpha = 0.08f),
-                                            Color.Black.copy(alpha = 0.45f),
-                                        ),
-                                    ),
-                                )
-                                .padding(24.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(24.dp),
+                                .background(Color.Black.copy(alpha = 0.36f)),
                         ) {
                             TvArtwork(
                                 url = artistPage.artist.thumbnail,
-                                size = 148.dp,
-                                shape = CircleShape,
+                                size = 290.dp,
+                                shape = TvCardShape,
+                                modifier = Modifier.align(Alignment.CenterEnd),
+                            )
+                            Box(
+                                Modifier.matchParentSize().background(
+                                    Brush.horizontalGradient(
+                                        0.48f to Color.Black.copy(alpha = 0.74f),
+                                        0.82f to Color.Black.copy(alpha = 0.28f),
+                                        1f to Color.Transparent,
+                                    ),
+                                ),
                             )
                             Column(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .fillMaxWidth(0.72f)
+                                    .align(Alignment.CenterStart)
+                                    .padding(24.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                TvBadge(text = "ARTIST", accent = true)
                                 Text(
                                     text = artistPage.artist.title,
                                     style = TvText.Hero,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 val meta = listOfNotNull(
@@ -198,7 +200,7 @@ fun TvArtistScreen(
                                     .tvFocusable(scaleOnFocus = 1.02f) {
                                         onPlayTracks(topSongs, idx)
                                     }
-                                    .background(TvColors.Surface.copy(alpha = 0.85f))
+                                    .background(Color.White.copy(alpha = 0.08f))
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {

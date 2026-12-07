@@ -32,6 +32,8 @@ class TvStore(private val context: Context) {
                 ?: TvEqPreset.FLAT,
             spatialAudio = prefs[KEY_SPATIAL_AUDIO] ?: false,
             loudnessBoost = prefs[KEY_LOUDNESS_BOOST] ?: false,
+            onboardingComplete = prefs[KEY_ONBOARDING] ?: false,
+            motionEnabled = prefs[KEY_MOTION] ?: true,
         )
     }
 
@@ -68,6 +70,22 @@ class TvStore(private val context: Context) {
 
     suspend fun setLowPowerMode(enabled: Boolean) {
         context.tvDataStore.edit { it[KEY_LOW_POWER] = enabled }
+    }
+
+    suspend fun completeOnboarding(lite: Boolean) {
+        context.tvDataStore.edit { prefs ->
+            if (prefs[KEY_ONBOARDING] == true) return@edit
+            prefs[KEY_LOW_POWER] = lite
+            if (prefs[KEY_AUDIO_QUALITY] == null) {
+                prefs[KEY_AUDIO_QUALITY] = (if (lite) TvAudioQuality.MEDIUM else TvAudioQuality.HIGH).name
+            }
+            if (prefs[KEY_DISK_CACHE_MB] == null) prefs[KEY_DISK_CACHE_MB] = if (lite) 64 else 128
+            prefs[KEY_ONBOARDING] = true
+        }
+    }
+
+    suspend fun setMotionEnabled(enabled: Boolean) {
+        context.tvDataStore.edit { it[KEY_MOTION] = enabled }
     }
 
     suspend fun setAudioQuality(quality: TvAudioQuality) {
@@ -119,10 +137,27 @@ class TvStore(private val context: Context) {
     suspend fun toggleSaveCollection(collection: TvSavedCollection) {
         context.tvDataStore.edit { prefs ->
             val list = decodeList<TvSavedCollection>(prefs[KEY_SAVED_COLLECTIONS]).toMutableList()
-            val existing = list.indexOfFirst { it.id == collection.id && it.isAlbum == collection.isAlbum }
+            val existing = list.indexOfFirst {
+                it.isAlbum == collection.isAlbum &&
+                    if (collection.isAlbum) it.id == collection.id else it.id.removePrefix("VL") == collection.id.removePrefix("VL")
+            }
             if (existing >= 0) list.removeAt(existing) else list.add(0, collection)
             prefs[KEY_SAVED_COLLECTIONS] = json.encodeToString(list.take(MAX_SAVED_ITEMS))
         }
+    }
+
+    internal suspend fun saveImportedPlaylist(collection: TvSavedCollection): Boolean {
+        var saved = false
+        context.tvDataStore.edit { prefs ->
+            val list = decodeList<TvSavedCollection>(prefs[KEY_SAVED_COLLECTIONS])
+            val existing = list.any { !it.isAlbum && it.id.removePrefix("VL") == collection.id }
+            if (existing || list.size < MAX_SAVED_ITEMS) {
+                val updated = list.filterNot { !it.isAlbum && it.id.removePrefix("VL") == collection.id }
+                prefs[KEY_SAVED_COLLECTIONS] = json.encodeToString(listOf(collection) + updated)
+                saved = true
+            }
+        }
+        return saved
     }
 
     suspend fun recordPlayed(track: TvTrack) {
@@ -150,6 +185,8 @@ class TvStore(private val context: Context) {
 
     private companion object {
         val KEY_LOW_POWER = booleanPreferencesKey("low_power_mode")
+        val KEY_ONBOARDING = booleanPreferencesKey("onboarding_complete")
+        val KEY_MOTION = booleanPreferencesKey("motion_enabled")
         val KEY_AUDIO_QUALITY = stringPreferencesKey("audio_quality")
         val KEY_DISK_CACHE_MB = intPreferencesKey("disk_cache_mb")
         val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")

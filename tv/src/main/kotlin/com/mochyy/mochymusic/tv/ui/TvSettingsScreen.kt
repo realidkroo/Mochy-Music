@@ -34,6 +34,8 @@ fun TvSettingsScreen(
     sleepRemainingMinutes: Int?,
     audioSessionId: Int,
     onToggleLowPower: () -> Unit,
+    onToggleMotion: () -> Unit,
+    onImportPlaylist: () -> Unit,
     onCycleAudioQuality: () -> Unit,
     onCycleEqPreset: () -> Unit,
     onToggleSpatialAudio: () -> Unit,
@@ -69,6 +71,15 @@ fun TvSettingsScreen(
                 )
                 Text(stringResource(R.string.profile_settings_title), style = TvText.Title)
             }
+        }
+
+        item(key = "phone_import") {
+            SettingRow(
+                title = stringResource(R.string.tv_import_title),
+                subtitle = stringResource(R.string.tv_import_subtitle),
+                value = stringResource(R.string.tv_import_open),
+                onClick = onImportPlaylist,
+            )
         }
 
         item(key = "fx_section") {
@@ -108,11 +119,22 @@ fun TvSettingsScreen(
 
         item(key = "low_power") {
             SettingRow(
-                title = stringResource(R.string.setting_low_power),
+                title = stringResource(R.string.tv_experience_mode),
                 subtitle = stringResource(R.string.setting_low_power_desc),
-                value = if (settings.lowPowerMode) "ON" else "OFF",
+                value = stringResource(if (settings.lowPowerMode) R.string.tv_mode_lite else R.string.tv_mode_normal),
                 onClick = onToggleLowPower,
             )
+        }
+
+        if (!settings.lowPowerMode) {
+            item(key = "motion") {
+                SettingRow(
+                    title = stringResource(R.string.tv_motion),
+                    subtitle = stringResource(R.string.tv_motion_description),
+                    value = if (settings.motionEnabled) "ON" else "OFF",
+                    onClick = onToggleMotion,
+                )
+            }
         }
 
         item(key = "quality") {

@@ -29,9 +29,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.util.Calendar
 import com.mochyy.mochymusic.tv.R
 import com.mochyy.mochymusic.tv.data.TvTrack
 import com.mochyy.mochymusic.tv.data.toTvTrack
@@ -104,34 +106,53 @@ fun TvHomeScreen(
         buildPersonalizedMixes(recentTracks, likedTracks, homeSongs)
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = TvSpace.OverscanX,
-            end = TvSpace.OverscanX,
-            top = 16.dp,
-            bottom = 48.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-        if (currentTrack != null) {
-            item(key = "continue_listening") {
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .tvFocusable(scaleOnFocus = 1.01f, onClick = onOpenPlayer)
-                        .background(TvColors.Card)
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TvArtwork(url = currentTrack.thumbnailUrl, size = 44.dp, shape = TvCardShape)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(stringResource(R.string.continue_listening), style = TvText.Sub)
-                        Text(currentTrack.title, style = TvText.Item, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val greeting = remember {
+        when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+            in 5..11 -> "Good morning"
+            in 12..17 -> "Good afternoon"
+            else -> "Good evening"
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        TvAmbientBackdrop(
+            artworkUrl = (currentTrack ?: heroTrack)?.thumbnailUrl,
+            scrimAlpha = 0.68f,
+            animated = false,
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = TvSpace.OverscanX,
+                end = TvSpace.OverscanX,
+                top = 16.dp,
+                bottom = 48.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            item(key = "greeting") {
+                Text(greeting, style = TvText.Title)
+            }
+
+            if (currentTrack != null) {
+                item(key = "continue_listening") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .tvFocusable(scaleOnFocus = 1.01f, onClick = onOpenPlayer)
+                            .background(Color.White.copy(alpha = 0.10f))
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TvArtwork(url = currentTrack.thumbnailUrl, size = 48.dp, shape = TvCardShape)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(R.string.continue_listening), style = TvText.Sub)
+                            Text(currentTrack.title, style = TvText.Item, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
-        }
 
         if (heroTrack != null) {
             item(key = "hero") {
@@ -140,6 +161,24 @@ fun TvHomeScreen(
                     onPlay = { onPlayTrack(heroTrack) },
                     onOpenArtist = heroTrack.artistId?.let { id -> { onOpenArtist(id) } },
                 )
+            }
+        }
+
+        if (recentTracks.isNotEmpty()) {
+            item(key = "recent") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.recently_played), style = TvText.Section)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        items(recentTracks, key = { it.id }) { track ->
+                            TvMediaCard(
+                                title = track.title,
+                                subtitle = track.artist,
+                                thumbnailUrl = track.thumbnailUrl,
+                                onClick = { onPlayTrack(track) },
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -156,24 +195,6 @@ fun TvHomeScreen(
                                 badge = mix.badge,
                                 size = 152.dp,
                                 onClick = { onPlayTracks(mix.tracks, 0) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        if (recentTracks.isNotEmpty()) {
-            item(key = "recent") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.recently_played), style = TvText.Section)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        items(recentTracks, key = { it.id }) { track ->
-                            TvMediaCard(
-                                title = track.title,
-                                subtitle = track.artist,
-                                thumbnailUrl = track.thumbnailUrl,
-                                onClick = { onPlayTrack(track) },
                             )
                         }
                     }
@@ -231,6 +252,7 @@ fun TvHomeScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -335,7 +357,6 @@ private fun TvCompactHero(
         ) {
             TvArtwork(url = track.thumbnailUrl, size = 150.dp, shape = TvCardShape)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                TvBadge(text = "LISTEN NOW", accent = true)
                 Text(track.title, style = TvText.Hero, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(track.artist, style = TvText.Section.copy(color = TvColors.TextSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))

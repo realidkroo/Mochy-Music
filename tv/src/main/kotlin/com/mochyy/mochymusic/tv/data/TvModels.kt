@@ -77,6 +77,8 @@ data class TvSettings(
     val eqPreset: TvEqPreset = TvEqPreset.FLAT,
     val spatialAudio: Boolean = false,
     val loudnessBoost: Boolean = false,
+    val onboardingComplete: Boolean = false,
+    val motionEnabled: Boolean = true,
 )
 
 data class LyricWord(

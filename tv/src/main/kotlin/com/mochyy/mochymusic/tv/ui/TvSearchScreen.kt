@@ -3,11 +3,13 @@ package com.mochyy.mochymusic.tv.ui
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,10 +41,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -57,6 +61,8 @@ import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.YTItem
+import com.music.innertube.pages.BrowseResult
+import com.music.innertube.pages.MoodAndGenres
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -69,6 +75,7 @@ class TvSearchState {
     var query by mutableStateOf("")
     var results by mutableStateOf<List<YTItem>>(emptyList())
     var searchedOnce by mutableStateOf(false)
+    var categories by mutableStateOf<List<MoodAndGenres>?>(null)
     var newReleases by mutableStateOf<List<AlbumItem>?>(null)
 }
 
@@ -76,10 +83,14 @@ class TvSearchState {
 private fun TvDiscoverContent(
     recentSearches: List<String>,
     albums: List<AlbumItem>?,
+    categories: List<MoodAndGenres>,
     releasesError: Boolean,
+    categoriesError: Boolean,
     onSearch: (String) -> Unit,
+    onOpenCategory: (TvDetailTarget.Category) -> Unit,
     onOpenAlbum: (String) -> Unit,
-    onRetry: () -> Unit,
+    onRetryReleases: () -> Unit,
+    onRetryCategories: () -> Unit,
 ) {
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -98,13 +109,60 @@ private fun TvDiscoverContent(
             }
         }
 
+        categories.forEachIndexed { index, group ->
+            item(key = "categories_$index") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(group.title, style = TvText.Section)
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp, horizontal = 3.dp),
+                    ) {
+                        items(group.items) { item ->
+                            val shape = RoundedCornerShape(14.dp)
+                            val color = Color(item.stripeColor.toInt()).copy(alpha = 1f)
+                            Box(
+                                modifier = Modifier
+                                    .width(144.dp)
+                                    .height(58.dp)
+                                    .tvFocusable(shape = shape, scaleOnFocus = 1f) {
+                                        onOpenCategory(
+                                            TvDetailTarget.Category(
+                                                item.title, item.endpoint.browseId, item.endpoint.params,
+                                            ),
+                                        )
+                                    }
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(lerp(TvColors.Card, color, 0.27f), lerp(TvColors.Card, color, 0.44f)),
+                                        ),
+                                    )
+                                    .padding(horizontal = 14.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                Text(item.title, style = TvText.Item, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (categoriesError) {
+            item(key = "categories_error") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.explore_categories_unavailable), style = TvText.Sub)
+                    TvPillButton(text = stringResource(R.string.retry), onClick = onRetryCategories)
+                }
+            }
+        }
+
         item(key = "new_releases") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.explore_new_releases), style = TvText.Section)
                 when {
                     releasesError || albums?.isEmpty() == true -> {
                         Text(stringResource(R.string.explore_unavailable), style = TvText.Sub)
-                        TvPillButton(text = stringResource(R.string.retry), onClick = onRetry)
+                        TvPillButton(text = stringResource(R.string.retry), onClick = onRetryReleases)
                     }
                     albums == null -> Text(stringResource(R.string.loading), style = TvText.Sub)
                     else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -128,6 +186,7 @@ fun TvSearchScreen(
     searchState: TvSearchState,
     recentSearches: List<String>,
     onRecordSearch: (String) -> Unit,
+    onOpenCategory: (TvDetailTarget.Category) -> Unit,
     onPlayTrack: (TvTrack) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
@@ -135,16 +194,38 @@ fun TvSearchScreen(
 ) {
     var query by searchState::query
     var results by searchState::results
+    var editingQuery by remember { mutableStateOf(false) }
+    var returnToQueryButton by remember { mutableStateOf(false) }
     var searching by remember { mutableStateOf(false) }
     var searchedOnce by searchState::searchedOnce
     var focusNewResults by remember { mutableStateOf(false) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
     var releasesError by remember { mutableStateOf(false) }
+    var categoriesError by remember { mutableStateOf(false) }
+    var categoriesAttempt by remember { mutableIntStateOf(0) }
     var releasesAttempt by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
     val firstResultFocus = remember { FocusRequester() }
     val searchButtonFocus = remember { FocusRequester() }
+    val queryButtonFocus = remember { FocusRequester() }
+    val queryFieldFocus = remember { FocusRequester() }
+
+    LaunchedEffect(editingQuery) {
+        if (editingQuery) {
+            queryFieldFocus.requestFocus()
+            keyboard?.show()
+        } else if (returnToQueryButton) {
+            queryButtonFocus.requestFocus()
+            returnToQueryButton = false
+        }
+    }
+
+    BackHandler(enabled = editingQuery) {
+        keyboard?.hide()
+        returnToQueryButton = true
+        editingQuery = false
+    }
 
     LaunchedEffect(releasesAttempt, searchedOnce) {
         if (!searchedOnce && searchState.newReleases == null) {
@@ -155,10 +236,25 @@ fun TvSearchScreen(
         }
     }
 
+    LaunchedEffect(categoriesAttempt, searchedOnce) {
+        if (!searchedOnce && searchState.categories == null) {
+            categoriesError = false
+            withContext(Dispatchers.IO) { YouTube.moodAndGenres() }
+                .onSuccess { groups ->
+                    val available = groups.filter { it.items.isNotEmpty() }
+                    if (available.isEmpty()) categoriesError = true
+                    else searchState.categories = available
+                }
+                .onFailure { categoriesError = true }
+        }
+    }
+
     fun runSearch(q: String) {
         val clean = q.trim()
         if (clean.isEmpty()) return
         keyboard?.hide()
+        if (editingQuery) searchButtonFocus.requestFocus()
+        editingQuery = false
         query = clean
         onRecordSearch(clean)
         searchJob?.cancel()
@@ -202,27 +298,43 @@ fun TvSearchScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            BasicTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                textStyle = TvText.Item.copy(color = TvColors.TextPrimary),
-                cursorBrush = SolidColor(TvColors.Accent),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { runSearch(query) }),
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(CircleShape)
-                    .background(TvColors.Card)
-                    .border(1.dp, TvColors.Border, CircleShape)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                decorationBox = { inner ->
-                    if (query.isEmpty()) {
-                        Text(stringResource(R.string.search_hint), style = TvText.Sub)
-                    }
-                    inner()
-                },
-            )
+            val hint = stringResource(R.string.search_hint)
+            val queryStyle = TvText.Item.copy(color = TvColors.TextPrimary)
+            val fieldSurface = Modifier
+                .background(TvColors.Card, CircleShape)
+                .border(1.dp, TvColors.Border, CircleShape)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+            if (editingQuery) {
+                BasicTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    textStyle = queryStyle,
+                    cursorBrush = SolidColor(TvColors.Accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { runSearch(query) }),
+                    modifier = Modifier.weight(1f).focusRequester(queryFieldFocus).then(fieldSurface),
+                    decorationBox = { inner ->
+                        if (query.isEmpty()) Text(hint, style = TvText.Sub)
+                        inner()
+                    },
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(queryButtonFocus)
+                        .tvFocusable(shape = CircleShape, scaleOnFocus = 1f) { editingQuery = true }
+                        .then(fieldSurface),
+                ) {
+                    Text(
+                        text = query.ifEmpty { hint },
+                        style = if (query.isEmpty()) TvText.Sub else queryStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             TvPillButton(
                 text = stringResource(R.string.search_button),
                 icon = Icons.Default.Search,
@@ -242,6 +354,8 @@ fun TvSearchScreen(
             if (searchedOnce) {
                 TvPillButton(text = stringResource(R.string.clear_search)) {
                     searchButtonFocus.requestFocus()
+                    keyboard?.hide()
+                    editingQuery = false
                     searchJob?.cancel()
                     searching = false
                     focusNewResults = false
@@ -257,10 +371,14 @@ fun TvSearchScreen(
             !searchedOnce -> TvDiscoverContent(
                 recentSearches = recentSearches,
                 albums = searchState.newReleases,
+                categories = searchState.categories.orEmpty(),
+                onOpenCategory = onOpenCategory,
                 releasesError = releasesError,
+                categoriesError = categoriesError,
                 onSearch = ::runSearch,
                 onOpenAlbum = onOpenAlbum,
-                onRetry = {
+                onRetryCategories = { categoriesAttempt++ },
+                onRetryReleases = {
                     searchState.newReleases = null
                     releasesAttempt++
                 },
@@ -317,6 +435,68 @@ fun TvSearchScreen(
                                 TvBadge(text = "ARTIST", accent = true)
                             } else if (item is SongItem && (item.duration ?: 0) > 0) {
                                 Text(formatDuration((item.duration ?: 0) * 1000L), style = TvText.Sub)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun TvCategoryScreen(
+    target: TvDetailTarget.Category,
+    onOpenItem: (YTItem) -> Unit,
+) {
+    var sections by remember(target) { mutableStateOf<List<BrowseResult.Item>?>(null) }
+    var failed by remember(target) { mutableStateOf(false) }
+    var attempt by remember(target) { mutableIntStateOf(0) }
+
+    LaunchedEffect(target, attempt) {
+        failed = false
+        withContext(Dispatchers.IO) { YouTube.browse(target.browseId, target.params) }
+            .onSuccess { result -> sections = result.items.filter { it.items.isNotEmpty() } }
+            .onFailure { failed = true }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = TvSpace.OverscanX, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(target.title, style = TvText.Title)
+        val loadedSections = sections
+        when {
+            failed -> {
+                Text(stringResource(R.string.explore_unavailable), style = TvText.Sub)
+                TvPillButton(text = stringResource(R.string.retry)) { attempt++ }
+            }
+            loadedSections == null -> Text(stringResource(R.string.loading), style = TvText.Sub)
+            loadedSections.isEmpty() -> Text(stringResource(R.string.no_results), style = TvText.Sub)
+            else -> LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(bottom = 32.dp),
+            ) {
+                items(loadedSections) { section ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        section.title?.let { Text(it, style = TvText.Section) }
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                        ) {
+                            items(section.items) { item ->
+                                TvMediaCard(
+                                    title = item.title,
+                                    subtitle = when (item) {
+                                        is SongItem -> item.artists.joinToString { it.name }
+                                        is AlbumItem -> item.artists.orEmpty().joinToString { it.name }
+                                        is PlaylistItem -> item.author?.name
+                                        is ArtistItem -> null
+                                    },
+                                    thumbnailUrl = item.thumbnail,
+                                    round = item is ArtistItem,
+                                    onClick = { onOpenItem(item) },
+                                )
                             }
                         }
                     }
