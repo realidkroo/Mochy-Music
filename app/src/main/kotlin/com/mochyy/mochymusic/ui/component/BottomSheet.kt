@@ -91,7 +91,7 @@ import kotlin.math.pow
 
 private val PlayerSheetAnimationSpec = spring<Dp>(
     dampingRatio = 0.96f,
-    stiffness = 220f
+    stiffness = 80f
 )
 
 // how far past the touch slop a drag has to go, summed over the whole drag, before the sheet opens or closes for it
@@ -111,7 +111,7 @@ private val SheetCloseTravel = 36.dp
 private val SheetOpenTravel = 36.dp
 
 // how quickly a sheet let go of still settles (the soft spring's own pace); a faster finger raises it
-private const val SettleOmega = 14.83f
+private const val SettleOmega = 8.94f
 private const val MaxSettleOmega = 42f
 
 // how far the mini player has to be pulled down over the drag before it's dismissed, which stops playback and clears the queue

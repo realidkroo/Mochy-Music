@@ -445,7 +445,8 @@ fun LyricsScreen(
         if (!followPlayback) return@LaunchedEffect
         snapshotFlow { anchorIndex }.collectLatest { target ->
         if (target !in lines.indices) {
-            if (lines.isNotEmpty()) listState.scrollToItem(0, 0)
+            // before the first line the page glides back to the top, unsynced lyrics have no line to follow so they stay where they were read
+            if (!unsynced && lines.isNotEmpty()) listState.animateScrollToItem(0)
             return@collectLatest
         }
         val targetRow = rowOfLine[target]
