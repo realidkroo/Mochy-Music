@@ -36,8 +36,16 @@ object TidalConnector : AccountConnector {
                 }
                 429 -> throw AccountRetryLater(response.retryAfterSeconds?.coerceIn(2, 30) ?: 5)
                 else -> {
-                    // some tokens are refused by /sessions but carry the user in the token itself
-                    val (userId, jwtCountry) = jwtUser(token) ?: (null to null)
+                    // some tokens are refused by /sessions but carry the user in the token itself or respond on /users/me
+                    var (userId, jwtCountry) = jwtUser(token) ?: (null to null)
+                    if (userId == null) {
+                        val me = runCatching { AccountHttp.get("$API/users/me", auth, SERVICE) }.getOrNull()
+                        if (me?.status == 200) {
+                            val obj = AccountHttp.parse(me.body)
+                            userId = obj?.idString("id") ?: obj?.idString("userId")
+                            jwtCountry = obj?.string("countryCode") ?: jwtCountry
+                        }
+                    }
                     if (userId != null) {
                         val country = jwtCountry?.takeIf { probeValid(auth, userId, it) } ?: probeCountry(auth, userId)
                         if (country != null) {
@@ -83,7 +91,7 @@ object TidalConnector : AccountConnector {
         val payload = token.split('.').getOrNull(1) ?: return null
         val claims = AccountHttp.parse(String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)))
             ?: return null
-        val userId = claims.idString("uid") ?: return null
+        val userId = claims.idString("uid") ?: claims.idString("sub") ?: return null
         val country = claims.string("cc")
         userId to country
     }.getOrNull()
