@@ -132,6 +132,16 @@ fun AudioQualityScreen(navController: NavController, modules: ModulesViewModel =
             if (pick == "aac128") Effective(AudioQuality.MEDIUM, "Spotify", "AAC 128")
             else Effective(AudioQuality.HIGH, "Spotify", "AAC 256")
         }
+        ServiceIds.NAVIDROME -> {
+            val pick = entries.firstOrNull { it.module.info.id == first }?.picks?.get("quality")
+            when (pick) {
+                "opus192" -> Effective(AudioQuality.HIGH, "Navidrome", "Opus 192")
+                "mp3_320" -> Effective(AudioQuality.HIGH, "Navidrome", "MP3 320")
+                "mp3_192" -> Effective(AudioQuality.MEDIUM, "Navidrome", "MP3 192")
+                "flac" -> Effective(AudioQuality.LOSSLESS, "Navidrome", "FLAC · lossless")
+                else -> Effective(AudioQuality.LOSSLESS, "Navidrome", "Original · lossless")
+            }
+        }
         JioSaavnModule.Id -> {
             val pick = entries.firstOrNull { it.id == first }?.picks?.get(JioSaavnModule.ChoiceQuality) ?: JioSaavnModule.Option320
             Effective(if (pick == JioSaavnModule.Option96) AudioQuality.MEDIUM else AudioQuality.HIGH, "JioSaavn", "AAC $pick")
@@ -275,6 +285,7 @@ private fun Footnote(text: String) {
 internal fun providerLogo(id: String): Int? = when (id) {
     ServiceIds.APPLE_MUSIC -> R.drawable.provider_apple_music
     ServiceIds.SPOTIFY -> R.drawable.provider_spotify
+    ServiceIds.NAVIDROME -> R.drawable.provider_navidrome
     MonochromeModule.Id -> R.drawable.provider_monochrome
     SourceModules.YouTubeId -> R.drawable.provider_youtube_music
     else -> null

@@ -11,6 +11,7 @@ import com.mochyy.mochymusic.module.DiagnosticStep
 import com.mochyy.mochymusic.module.ExtendedMetadataModule
 import com.mochyy.mochymusic.module.IntegrationAlbum
 import com.mochyy.mochymusic.module.IntegrationCapability
+import com.mochyy.mochymusic.module.IntegrationCategory
 import com.mochyy.mochymusic.module.IntegrationHistoryEntry
 import com.mochyy.mochymusic.module.IntegrationPlaylist
 import com.mochyy.mochymusic.module.IntegrationProfile
@@ -327,6 +328,12 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     override suspend fun personalizedShelves(): List<IntegrationShelf> =
         if (!supportsServiceIntegration) emptyList() else Wire.decodeOrDefault(
             call("integrationPersonalizedShelves"),
+            emptyList(),
+        )
+
+    override suspend fun categories(): List<IntegrationCategory> =
+        if (!supportsServiceIntegration) emptyList() else Wire.decodeOrDefault(
+            call("integrationCategories"),
             emptyList(),
         )
 

@@ -41,6 +41,13 @@ internal fun ProviderLogo(providerId: String, name: String, size: Dp) {
     when (providerId) {
         SourceModules.YouTubeId -> ProviderSquircle(service = AccountService.YOUTUBE_MUSIC, size = size)
         "applemusic" -> ProviderSquircle(service = AccountService.APPLE_MUSIC, size = size)
+        "spotify" -> ProviderSquircle(service = AccountService.SPOTIFY, size = size)
+        "navidrome" -> Image(
+            painter = painterResource(R.drawable.provider_navidrome),
+            contentDescription = name,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(size).clip(SquircleShape),
+        )
         "monochrome" -> Image(
             painter = painterResource(R.drawable.provider_monochrome),
             contentDescription = name,

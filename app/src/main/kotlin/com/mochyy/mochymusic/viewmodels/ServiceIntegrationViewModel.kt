@@ -714,6 +714,7 @@ class ServiceIntegrationViewModel @Inject constructor(
     private fun importSourceFor(serviceId: String): ImportSource? = when (serviceId) {
         ServiceIds.APPLE_MUSIC -> ImportSource.APPLE_MUSIC
         ServiceIds.SPOTIFY -> ImportSource.SPOTIFY
+        ServiceIds.NAVIDROME -> ImportSource.NAVIDROME
         else -> null
     }
 

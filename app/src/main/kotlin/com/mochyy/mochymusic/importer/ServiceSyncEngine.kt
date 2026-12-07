@@ -3,7 +3,9 @@
 package com.mochyy.mochymusic.importer
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.backend.ServiceLinkResolver
 import com.mochyy.mochymusic.constants.AppleMusicAutoSyncKey
@@ -11,14 +13,18 @@ import com.mochyy.mochymusic.constants.AppleMusicSyncHistoryKey
 import com.mochyy.mochymusic.constants.AppleMusicSyncLikesKey
 import com.mochyy.mochymusic.constants.AppleMusicSyncPlaylistsKey
 import com.mochyy.mochymusic.constants.LastAppleMusicSyncKey
+import com.mochyy.mochymusic.constants.LastNavidromeSyncKey
 import com.mochyy.mochymusic.constants.LastSpotifySyncKey
+import com.mochyy.mochymusic.constants.NavidromeAutoSyncKey
+import com.mochyy.mochymusic.constants.NavidromeSyncHistoryKey
+import com.mochyy.mochymusic.constants.NavidromeSyncLikesKey
+import com.mochyy.mochymusic.constants.NavidromeSyncPlaylistsKey
 import com.mochyy.mochymusic.constants.SpotifyAutoSyncKey
 import com.mochyy.mochymusic.constants.SpotifySyncHistoryKey
 import com.mochyy.mochymusic.constants.SpotifySyncLikesKey
 import com.mochyy.mochymusic.constants.SpotifySyncPlaylistsKey
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.entities.Event
-import com.mochyy.mochymusic.db.entities.PlaylistEntity
 import com.mochyy.mochymusic.db.entities.PlaylistSongMap
 import com.mochyy.mochymusic.db.entities.SongEntity
 import com.mochyy.mochymusic.extensions.isInternetConnected
@@ -27,8 +33,10 @@ import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.module.IntegrationPlaylist
 import com.mochyy.mochymusic.module.IntegrationTrack
 import com.mochyy.mochymusic.module.ServiceIds
+import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.utils.get
+import com.mochyy.mochymusic.viewmodels.ServiceHomeProvider
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -39,6 +47,9 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,12 +58,15 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import timber.log.Timber
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -65,8 +79,8 @@ data class ServiceSyncStatus(
 )
 
 /**
- * Low-RAM, low-CPU two-way library sync & permanent all-time listening history archive engine
- * for separate Spotify and Apple Music service packs.
+ * Fast, parallelized, low-RAM two-way library sync & permanent all-time listening history archive
+ * for separate Spotify, Apple Music, and Navidrome service packs.
  */
 @Singleton
 class ServiceSyncEngine @Inject constructor(
@@ -78,16 +92,49 @@ class ServiceSyncEngine @Inject constructor(
             Timber.w(e, "ServiceSyncEngine coroutine failed")
         },
     )
-    private val mutex = Mutex()
+    private val perServiceMutex = ConcurrentHashMap<String, Mutex>()
     private val lastAutoSyncMs = ConcurrentHashMap<String, Long>()
 
     private val _status = MutableStateFlow<Map<String, ServiceSyncStatus>>(emptyMap())
     val status: StateFlow<Map<String, ServiceSyncStatus>> = _status.asStateFlow()
 
+    private fun mutexFor(serviceId: String): Mutex = perServiceMutex.computeIfAbsent(serviceId) { Mutex() }
+
+    private data class ServicePrefKeys(
+        val autoSync: Preferences.Key<Boolean>,
+        val syncHistory: Preferences.Key<Boolean>,
+        val syncLikes: Preferences.Key<Boolean>,
+        val syncPlaylists: Preferences.Key<Boolean>,
+        val lastSync: Preferences.Key<Long>,
+    )
+
+    private fun keysFor(serviceId: String): ServicePrefKeys = when (serviceId) {
+        ServiceIds.SPOTIFY -> ServicePrefKeys(
+            autoSync = SpotifyAutoSyncKey,
+            syncHistory = SpotifySyncHistoryKey,
+            syncLikes = SpotifySyncLikesKey,
+            syncPlaylists = SpotifySyncPlaylistsKey,
+            lastSync = LastSpotifySyncKey,
+        )
+        ServiceIds.NAVIDROME -> ServicePrefKeys(
+            autoSync = NavidromeAutoSyncKey,
+            syncHistory = NavidromeSyncHistoryKey,
+            syncLikes = NavidromeSyncLikesKey,
+            syncPlaylists = NavidromeSyncPlaylistsKey,
+            lastSync = LastNavidromeSyncKey,
+        )
+        else -> ServicePrefKeys(
+            autoSync = AppleMusicAutoSyncKey,
+            syncHistory = AppleMusicSyncHistoryKey,
+            syncLikes = AppleMusicSyncLikesKey,
+            syncPlaylists = AppleMusicSyncPlaylistsKey,
+            lastSync = LastAppleMusicSyncKey,
+        )
+    }
+
     fun refreshMeta(serviceId: String) {
         scope.launch {
-            val lastKey = if (serviceId == ServiceIds.SPOTIFY) LastSpotifySyncKey else LastAppleMusicSyncKey
-            val lastSec = runCatching { context.dataStore.get(lastKey, 0L) }.getOrDefault(0L)
+            val lastSec = runCatching { context.dataStore.get(keysFor(serviceId).lastSync, 0L) }.getOrDefault(0L)
             val archived = ServiceHistoryArchive.count(context, serviceId)
             updateStatus(serviceId) {
                 it.copy(lastSyncedAtSec = lastSec, archivedHistoryCount = archived)
@@ -98,14 +145,13 @@ class ServiceSyncEngine @Inject constructor(
     /** gently syncs any signed-in external service whose auto-sync toggle is on, honoring a 5-minute cooldown */
     fun syncConnectedInBackground() {
         if (!context.isInternetConnected()) return
-        listOf(ServiceIds.SPOTIFY, ServiceIds.APPLE_MUSIC).forEach { serviceId ->
+        SupportedServices.forEach { serviceId ->
             if (!ServiceIntegrationBackend.isSignedIn(serviceId)) return@forEach
             val now = System.currentTimeMillis()
             val last = lastAutoSyncMs[serviceId] ?: 0L
             if (now - last < AUTO_SYNC_COOLDOWN_MS) return@forEach
             scope.launch {
-                val autoKey = if (serviceId == ServiceIds.SPOTIFY) SpotifyAutoSyncKey else AppleMusicAutoSyncKey
-                if (context.dataStore.get(autoKey, true)) {
+                if (context.dataStore.get(keysFor(serviceId).autoSync, true)) {
                     lastAutoSyncMs[serviceId] = System.currentTimeMillis()
                     runSync(serviceId, manual = false)
                 }
@@ -113,7 +159,7 @@ class ServiceSyncEngine @Inject constructor(
         }
     }
 
-    /** runs an explicit full sync (all-time history + likes + playlists) for Spotify or Apple Music */
+    /** runs an explicit fast sync (all-time history + likes + playlists) for Spotify, Apple Music, or Navidrome */
     fun syncNow(serviceId: String) {
         scope.launch { runSync(serviceId, manual = true) }
     }
@@ -126,7 +172,7 @@ class ServiceSyncEngine @Inject constructor(
                 updateStatus(serviceId) { it.copy(message = "Offline — history sync will resume when connected.") }
                 return@launch
             }
-            mutex.withLock {
+            mutexFor(serviceId).withLock {
                 updateStatus(serviceId) { it.copy(running = true, label = "Syncing all-time history…", message = null) }
                 try {
                     val added = syncHistoryLocked(serviceId)
@@ -158,7 +204,7 @@ class ServiceSyncEngine @Inject constructor(
         if (song.localUri != null || song.id.startsWith("LOCAL_")) return
         val now = System.currentTimeMillis()
         val artistStr = song.artists.joinToString(", ") { it.name }
-        listOf(ServiceIds.SPOTIFY, ServiceIds.APPLE_MUSIC).forEach { serviceId ->
+        SupportedServices.forEach { serviceId ->
             if (!ServiceIntegrationBackend.isSignedIn(serviceId)) return@forEach
             scope.launch {
                 val track = IntegrationTrack(
@@ -178,7 +224,7 @@ class ServiceSyncEngine @Inject constructor(
         }
     }
 
-    /** two-way write: pushes a Like/Unlike action from Mochy back to signed-in Spotify & Apple Music accounts */
+    /** two-way write: pushes a Like/Unlike action from Mochy back to signed-in Spotify, Apple Music & Navidrome accounts */
     fun pushLikeBySongIdIfEnabled(song: SongEntity) {
         if (song.isLocal || !context.isInternetConnected()) return
         scope.launch {
@@ -190,7 +236,7 @@ class ServiceSyncEngine @Inject constructor(
         }
     }
 
-    /** two-way write: pushes a Like/Unlike action from Mochy back to signed-in Spotify & Apple Music accounts */
+    /** two-way write: pushes a Like/Unlike action from Mochy back to signed-in service accounts */
     fun pushLikeIfEnabled(
         title: String,
         artists: List<String>,
@@ -200,12 +246,9 @@ class ServiceSyncEngine @Inject constructor(
     ) {
         if (!context.isInternetConnected()) return
         scope.launch {
-            listOf(
-                ServiceIds.SPOTIFY to SpotifySyncLikesKey,
-                ServiceIds.APPLE_MUSIC to AppleMusicSyncLikesKey,
-            ).forEach { (serviceId, toggleKey) ->
+            SupportedServices.forEach { serviceId ->
                 if (!ServiceIntegrationBackend.isSignedIn(serviceId)) return@forEach
-                if (!context.dataStore.get(toggleKey, true)) return@forEach
+                if (!context.dataStore.get(keysFor(serviceId).syncLikes, true)) return@forEach
                 val mod = ServiceIntegrationBackend.module(serviceId) ?: return@forEach
                 val link = runCatching { mod.matchTrackLink(title, artists, album, durationMs, null) }.getOrNull() ?: return@forEach
                 val trackId = extractIdFromShareUrl(link) ?: return@forEach
@@ -214,38 +257,28 @@ class ServiceSyncEngine @Inject constructor(
         }
     }
 
-    /** two-way write: pushes a local rename of a Spotify/Apple-linked playlist back to the remote service */
+    /** two-way write: pushes a local rename of a service-linked playlist back to the remote service */
     fun pushPlaylistRenameIfLinked(playlistId: String, newName: String) {
         if (!context.isInternetConnected()) return
         scope.launch {
             val imported = database.getImportedPlaylist(playlistId) ?: return@launch
             val remoteId = imported.remoteId ?: return@launch
-            val serviceId = when (imported.source) {
-                ImportSource.SPOTIFY.key -> ServiceIds.SPOTIFY
-                ImportSource.APPLE_MUSIC.key -> ServiceIds.APPLE_MUSIC
-                else -> return@launch
-            }
-            val toggleKey = if (serviceId == ServiceIds.SPOTIFY) SpotifySyncPlaylistsKey else AppleMusicSyncPlaylistsKey
-            if (!ServiceIntegrationBackend.isSignedIn(serviceId) || !context.dataStore.get(toggleKey, true)) return@launch
+            val serviceId = serviceIdForImportKey(imported.source) ?: return@launch
+            if (!ServiceIntegrationBackend.isSignedIn(serviceId) || !context.dataStore.get(keysFor(serviceId).syncPlaylists, true)) return@launch
             ServiceIntegrationBackend.module(serviceId)?.let { mod ->
                 runCatching { mod.renameServicePlaylist(remoteId, newName) }
             }
         }
     }
 
-    /** two-way write: pushes newly added songs in a Spotify/Apple-linked playlist back to the remote service */
+    /** two-way write: pushes newly added songs in a service-linked playlist back to the remote service */
     fun pushPlaylistTracksAddedIfLinked(playlistId: String, songs: List<MediaMetadata>) {
         if (songs.isEmpty() || !context.isInternetConnected()) return
         scope.launch {
             val imported = database.getImportedPlaylist(playlistId) ?: return@launch
             val remoteId = imported.remoteId ?: return@launch
-            val serviceId = when (imported.source) {
-                ImportSource.SPOTIFY.key -> ServiceIds.SPOTIFY
-                ImportSource.APPLE_MUSIC.key -> ServiceIds.APPLE_MUSIC
-                else -> return@launch
-            }
-            val toggleKey = if (serviceId == ServiceIds.SPOTIFY) SpotifySyncPlaylistsKey else AppleMusicSyncPlaylistsKey
-            if (!ServiceIntegrationBackend.isSignedIn(serviceId) || !context.dataStore.get(toggleKey, true)) return@launch
+            val serviceId = serviceIdForImportKey(imported.source) ?: return@launch
+            if (!ServiceIntegrationBackend.isSignedIn(serviceId) || !context.dataStore.get(keysFor(serviceId).syncPlaylists, true)) return@launch
             val mod = ServiceIntegrationBackend.module(serviceId) ?: return@launch
             val remoteTrackIds = songs.mapNotNull { song ->
                 val link = runCatching {
@@ -272,41 +305,56 @@ class ServiceSyncEngine @Inject constructor(
             return
         }
 
-        val isSpotify = serviceId == ServiceIds.SPOTIFY
-        val syncHistory = context.dataStore.get(if (isSpotify) SpotifySyncHistoryKey else AppleMusicSyncHistoryKey, true)
-        val syncLikes = context.dataStore.get(if (isSpotify) SpotifySyncLikesKey else AppleMusicSyncLikesKey, true)
-        val syncPlaylists = context.dataStore.get(if (isSpotify) SpotifySyncPlaylistsKey else AppleMusicSyncPlaylistsKey, true)
+        val keys = keysFor(serviceId)
+        val syncHistory = context.dataStore.get(keys.syncHistory, true)
+        val syncLikes = context.dataStore.get(keys.syncLikes, true)
+        val syncPlaylists = context.dataStore.get(keys.syncPlaylists, true)
 
-        mutex.withLock {
+        mutexFor(serviceId).withLock {
             updateStatus(serviceId) { it.copy(running = true, label = "Syncing ${mod.info.name}…", message = null) }
             try {
                 var historyAdded = 0
                 var likesAdded = 0
                 var playlistsUpdated = 0
 
-                if (syncHistory) {
-                    updateStatus(serviceId) { it.copy(label = "Archiving listening history…") }
-                    historyAdded = syncHistoryLocked(serviceId)
-                }
-                if (syncLikes || syncPlaylists) {
-                    val remoteLists = mod.playlists(limit = if (manual) 200 else 50)
-                    if (syncLikes) {
-                        val likedCol = remoteLists.firstOrNull { it.isLiked }
-                        if (likedCol != null) {
-                            updateStatus(serviceId) { it.copy(label = "Syncing liked songs…") }
-                            likesAdded = syncLikedCollectionLocked(serviceId, likedCol, maxTracks = if (manual) 300 else 60)
+                // Fetch recent history & playlists list concurrently so the initial round-trip is instant!
+                val (prefetchedPlaylists, historyResult) = coroutineScope {
+                    val plDef = async {
+                        if (syncLikes || syncPlaylists) {
+                            runCatching { mod.playlists(limit = if (manual) 150 else 40) }.getOrDefault(emptyList())
+                        } else {
+                            emptyList()
                         }
                     }
-                    if (syncPlaylists) {
-                        val userPlaylists = remoteLists.filterNot { it.isLiked || it.isLibrary }
-                        updateStatus(serviceId) { it.copy(label = "Syncing playlists…") }
-                        playlistsUpdated = syncPlaylistsLocked(serviceId, userPlaylists, maxPlaylists = if (manual) 40 else 8)
+                    val histDef = async {
+                        if (syncHistory) {
+                            updateStatus(serviceId) { it.copy(label = "Archiving listening history…") }
+                            syncHistoryLocked(serviceId)
+                        } else {
+                            0
+                        }
+                    }
+                    plDef.await() to histDef.await()
+                }
+                historyAdded = historyResult
+
+                if (syncLikes) {
+                    val likedCol = prefetchedPlaylists.firstOrNull { it.isLiked }
+                    if (likedCol != null) {
+                        updateStatus(serviceId) { it.copy(label = "Checking liked songs…") }
+                        likesAdded = syncLikedCollectionLocked(serviceId, likedCol, maxTracks = if (manual) 200 else 50)
+                    }
+                }
+                if (syncPlaylists) {
+                    val userPlaylists = prefetchedPlaylists.filterNot { it.isLiked || it.isLibrary }
+                    if (userPlaylists.isNotEmpty()) {
+                        updateStatus(serviceId) { it.copy(label = "Checking playlists…") }
+                        playlistsUpdated = syncPlaylistsLocked(serviceId, userPlaylists, maxPlaylists = if (manual) 30 else 8)
                     }
                 }
 
                 val nowSec = System.currentTimeMillis() / 1000L
-                val lastKey = if (isSpotify) LastSpotifySyncKey else LastAppleMusicSyncKey
-                context.dataStore.edit { it[lastKey] = nowSec }
+                context.dataStore.edit { it[keys.lastSync] = nowSec }
                 val archived = ServiceHistoryArchive.count(context, serviceId)
 
                 val summary = buildList {
@@ -339,6 +387,42 @@ class ServiceSyncEngine @Inject constructor(
         }
     }
 
+    /**
+     * Resolves a batch of IntegrationTracks concurrently (up to 6 at a time) with instant native-module
+     * fallback when CatalogBackend isn't installed or misses, keeping Apple Music / Spotify / Navidrome
+     * sync fast, responsive, and never stuck on sequential YouTube lookups.
+     */
+    private suspend fun resolveTracksFast(
+        serviceId: String,
+        tracks: List<IntegrationTrack>,
+        matcher: TrackMatcher?,
+        onProgress: ((done: Int, total: Int) -> Unit)? = null,
+    ): List<Pair<IntegrationTrack, SongItem>> {
+        if (tracks.isEmpty()) return emptyList()
+        val total = tracks.size
+        val done = AtomicInteger(0)
+        val gate = Semaphore(MATCH_CONCURRENCY)
+        val useCatalog = matcher != null && CatalogBackend.isAvailable.value
+        return coroutineScope {
+            tracks.map { track ->
+                async {
+                    val item = if (useCatalog) {
+                        gate.withPermit {
+                            ServiceHomeProvider.toPlayableSongItem(track, serviceId, matcher)
+                        }
+                    } else {
+                        ServiceHomeProvider.toPlayableSongItem(track, serviceId, null)
+                    }
+                    val count = done.incrementAndGet()
+                    if (count == total || count % 4 == 0) {
+                        onProgress?.invoke(count, total)
+                    }
+                    track to item
+                }
+            }.awaitAll()
+        }
+    }
+
     private suspend fun syncHistoryLocked(serviceId: String): Int {
         val mod = ServiceIntegrationBackend.module(serviceId) ?: return 0
         val source = importSourceOf(serviceId)
@@ -348,16 +432,23 @@ class ServiceSyncEngine @Inject constructor(
         val unmirrored = ServiceHistoryArchive.mergeRemote(context, serviceId, recent)
         if (unmirrored.isEmpty()) return 0
 
-        val matcher = TrackMatcher(ImportMatches.get(context), source)
-        val mirroredKeys = HashSet<String>()
-        val toInsert = mutableListOf<Pair<com.mochyy.mochymusic.module.catalog.SongItem, ServiceHistoryArchive.ArchivedEntry>>()
+        val batch = unmirrored.take(50)
+        val matcher = if (CatalogBackend.isAvailable.value) TrackMatcher(ImportMatches.get(context), source) else null
+        val byTrack = resolveTracksFast(
+            serviceId = serviceId,
+            tracks = batch.map { it.track },
+            matcher = matcher,
+            onProgress = { done, total ->
+                updateStatus(serviceId) { it.copy(label = "Syncing history ($done/$total)…") }
+            },
+        )
+        matcher?.flush()
 
-        for (entry in unmirrored.take(50)) {
-            val matched = matcher.match(entry.track.toImportedTrack()) ?: continue
-            toInsert += matched to entry
-            mirroredKeys += entry.key
+        val mirroredKeys = HashSet<String>()
+        val toInsert = batch.zip(byTrack).map { (archived, pair) ->
+            mirroredKeys += archived.key
+            pair.second to archived
         }
-        matcher.flush()
 
         if (toInsert.isNotEmpty()) {
             val zone = ZoneId.systemDefault()
@@ -388,11 +479,33 @@ class ServiceSyncEngine @Inject constructor(
         val remoteTracks = mod.playlistTracks(likedPlaylist).take(maxTracks)
         if (remoteTracks.isEmpty()) return 0
 
-        val matcher = TrackMatcher(ImportMatches.get(context), source)
-        val matched = remoteTracks.mapNotNull { t ->
-            matcher.match(t.toImportedTrack())?.let { item -> t to item }
-        }.distinctBy { it.second.id }
-        matcher.flush()
+        // Fast pre-filter: skip songs ALREADY liked in Mochy (0 network calls on repeat syncs!)
+        val alreadyLikedKeys = runCatching {
+            database.likedSongsByCreateDateAsc().first().mapTo(HashSet()) { song ->
+                normalizedTrackKey(song.song.title, song.artists.firstOrNull()?.name.orEmpty())
+            }
+        }.getOrDefault(emptySet())
+        val alreadyLikedIds = runCatching {
+            database.likedSongsByCreateDateAsc().first().mapTo(HashSet()) { it.song.id }
+        }.getOrDefault(emptySet())
+
+        val candidates = remoteTracks.filter { t ->
+            val key = normalizedTrackKey(t.title, t.artist)
+            val svcId = t.id?.let { "svc:$serviceId:$it" }
+            key !in alreadyLikedKeys && (svcId == null || svcId !in alreadyLikedIds)
+        }
+        if (candidates.isEmpty()) return 0
+
+        val matcher = if (CatalogBackend.isAvailable.value) TrackMatcher(ImportMatches.get(context), source) else null
+        val matched = resolveTracksFast(
+            serviceId = serviceId,
+            tracks = candidates,
+            matcher = matcher,
+            onProgress = { done, total ->
+                updateStatus(serviceId) { it.copy(label = "Syncing liked songs ($done/$total)…") }
+            },
+        ).distinctBy { it.second.id }
+        matcher?.flush()
         if (matched.isEmpty()) return 0
 
         var added = 0
@@ -423,22 +536,35 @@ class ServiceSyncEngine @Inject constructor(
         val existingImported = database.importedPlaylists().first()
             .filter { it.source == source.key && it.remoteId != null }
             .associateBy { it.remoteId }
-        val matcher = TrackMatcher(ImportMatches.get(context), source)
+        val targets = remotePlaylists.filter { it.id in existingImported }.take(maxPlaylists)
+        if (targets.isEmpty()) return 0
+
+        val matcher = if (CatalogBackend.isAvailable.value) TrackMatcher(ImportMatches.get(context), source) else null
         var updatedCount = 0
 
-        // Sync already-imported playlists for this service (keeps RAM/CPU low and respects user choice!)
-        val targets = remotePlaylists.filter { it.id in existingImported }.take(maxPlaylists)
-        for (remote in targets) {
-            val imp = existingImported[remote.id] ?: continue
-            val localPlaylist = database.playlist(imp.playlistId).first() ?: continue
-            val tracks = mod.playlistTracks(remote).map { it.toImportedTrack() }
-            if (tracks.isEmpty()) continue
+        targets.forEachIndexed { idx, remote ->
+            val imp = existingImported[remote.id] ?: return@forEachIndexed
+            val localPlaylist = database.playlist(imp.playlistId).first() ?: return@forEachIndexed
+            updateStatus(serviceId) {
+                it.copy(label = "Syncing playlist ${idx + 1}/${targets.size}: ${remote.name}…")
+            }
+            val rawTracks = mod.playlistTracks(remote)
+            if (rawTracks.isEmpty()) return@forEachIndexed
+            val importedTracks = rawTracks.map { it.toImportedTrack() }
 
-            val fresh = record.newTracks(imp.playlistId, tracks)
-            if (fresh.isEmpty()) continue
+            val freshImported = record.newTracks(imp.playlistId, importedTracks)
+            if (freshImported.isEmpty()) return@forEachIndexed
 
-            val matched = fresh.mapNotNull { t -> matcher.match(t) }.distinctBy { it.id }
-            if (matched.isEmpty()) continue
+            val freshKeys = freshImported.mapTo(HashSet()) { normalizedTrackKey(it.title, it.artist) }
+            val freshRaw = rawTracks.filter { normalizedTrackKey(it.title, it.artist) in freshKeys }
+                .ifEmpty { rawTracks.takeLast(freshImported.size) }
+
+            val matched = resolveTracksFast(
+                serviceId = serviceId,
+                tracks = freshRaw,
+                matcher = matcher,
+            ).map { it.second }.distinctBy { it.id }
+            if (matched.isEmpty()) return@forEachIndexed
 
             val existingSongs = database.playlistSongs(imp.playlistId).first()
             val existingIds = existingSongs.mapTo(HashSet()) { it.song.id }
@@ -456,18 +582,33 @@ class ServiceSyncEngine @Inject constructor(
             record.remember(
                 source = source,
                 playlistId = imp.playlistId,
-                tracks = tracks,
+                tracks = importedTracks,
                 origin = PlaylistOrigin(remoteId = remote.id, remoteUrl = remote.shareUrl),
             )
         }
-        matcher.flush()
+        matcher?.flush()
         return updatedCount
+    }
+
+    private fun normalizedTrackKey(title: String, artist: String): String {
+        val t = title.lowercase().replace(Regex("[^a-z0-9\\u00c0-\\u024f]+"), " ").trim()
+        val a = artist.substringBefore(',').substringBefore('&').lowercase()
+            .replace(Regex("[^a-z0-9\\u00c0-\\u024f]+"), " ").trim()
+        return "$t|$a"
     }
 
     private fun importSourceOf(serviceId: String): ImportSource = when (serviceId) {
         ServiceIds.SPOTIFY -> ImportSource.SPOTIFY
         ServiceIds.APPLE_MUSIC -> ImportSource.APPLE_MUSIC
+        ServiceIds.NAVIDROME -> ImportSource.NAVIDROME
         else -> ImportSource.OTHER
+    }
+
+    private fun serviceIdForImportKey(sourceKey: String): String? = when (sourceKey) {
+        ImportSource.SPOTIFY.key -> ServiceIds.SPOTIFY
+        ImportSource.APPLE_MUSIC.key -> ServiceIds.APPLE_MUSIC
+        ImportSource.NAVIDROME.key -> ServiceIds.NAVIDROME
+        else -> null
     }
 
     private fun extractIdFromShareUrl(url: String): String? =
@@ -488,6 +629,8 @@ class ServiceSyncEngine @Inject constructor(
 
     companion object {
         private const val AUTO_SYNC_COOLDOWN_MS = 5L * 60 * 1000
+        private const val MATCH_CONCURRENCY = 6
+        private val SupportedServices = listOf(ServiceIds.SPOTIFY, ServiceIds.APPLE_MUSIC, ServiceIds.NAVIDROME)
 
         fun from(context: Context): ServiceSyncEngine? = runCatching {
             EntryPointAccessors.fromApplication(context.applicationContext, Accessor::class.java).serviceSyncEngine()

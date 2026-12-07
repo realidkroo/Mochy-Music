@@ -141,7 +141,7 @@ class ModuleFeed @Inject constructor(
         // the sign-in page opens in a browser, so the build's signature rides along in the link instead of a header
         val (time, signature) = StoreSignature.sign(context, "GET", "/login", state) ?: return null
         prefs.edit { putString(StateKey, "${System.currentTimeMillis()}|$state") }
-        return Uri.parse("$FeedUrl/login").buildUpon()
+        return Uri.parse("$LoginUrl/login").buildUpon()
             .appendQueryParameter("state", state)
             .appendQueryParameter("t", time)
             .appendQueryParameter("sig", signature)
@@ -340,6 +340,8 @@ class ModuleFeed @Inject constructor(
     companion object {
         // the worker's address (see the mochy-module-feed project); blank makes the browser say it isn't set up
         const val FeedUrl = "https://feed.mochy.fun"
+        // Discord OAuth2 callback is registered on the workers.dev host; /login shares the same worker and session store
+        const val LoginUrl = "https://mochy-module-feed.mochyy.workers.dev"
         // public r2 host for store icons and pictures so image loads skip the worker
         const val AssetsUrl = "https://cdn.mochy.fun"
 

@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.backend
 
 import com.mochyy.mochymusic.module.AccountState
+import com.mochyy.mochymusic.module.IntegrationCategory
 import com.mochyy.mochymusic.module.IntegrationSearchResult
 import com.mochyy.mochymusic.module.IntegrationShelf
 import com.mochyy.mochymusic.module.IntegrationTopStats
@@ -59,6 +60,11 @@ object ServiceIntegrationBackend {
     suspend fun personalizedShelves(serviceId: String): List<IntegrationShelf> {
         val module = byId[serviceId] ?: return emptyList()
         return runCatching { module.personalizedShelves() }.getOrDefault(emptyList())
+    }
+
+    suspend fun categories(serviceId: String): List<IntegrationCategory> {
+        val module = byId[serviceId] ?: return emptyList()
+        return runCatching { module.categories() }.getOrDefault(emptyList())
     }
 
     suspend fun recommendations(

@@ -5,6 +5,8 @@
     <string name="integration_apple_music_desc">Playlists, albums, history, links &amp; playback</string>
     <string name="integration_spotify_name">Spotify</string>
     <string name="integration_spotify_desc">Playlists, albums, history, links &amp; Canvas</string>
+    <string name="integration_navidrome_name">Navidrome</string>
+    <string name="integration_navidrome_desc">Self-hosted OpenSubsonic lossless streaming &amp; library</string>
     <string name="integration_connected_as">Connected · %1$s</string>
     <string name="integration_connected">Connected</string>
 
@@ -101,6 +103,18 @@
     <string name="svc_pack_install_button">Open Modules to install pack</string>
     <string name="spotify_pack_highlights">Unlocks Widevine AAC 256/128 streaming, Spotify Search, Made For You &amp; custom algorithm, Top Stats, Smart Radio, Spotify link copy, All-Time History, and Canvas.</string>
     <string name="apple_pack_highlights">Unlocks Widevine AAC 256/HE-AAC streaming, Listen Now recommendations, Apple Music Search, playlists, saved albums, Apple Music link copy, and All-Time History.</string>
+    <string name="navidrome_integration_subtitle">Self-hosted Navidrome / OpenSubsonic lossless streaming, library, playlists &amp; genres</string>
+    <string name="navidrome_pack_highlights">Unlocks bit-perfect lossless FLAC/raw streaming, Navidrome Home &amp; Search replacement, playlists, Starred Songs, albums, server genres, and two-way sync.</string>
+    <string name="navidrome_connect_title">Connect to Navidrome</string>
+    <string name="navidrome_url_hint">Server URL (e.g. https://music.example.com)</string>
+    <string name="navidrome_username_hint">Username</string>
+    <string name="navidrome_password_hint">Password</string>
+    <string name="navidrome_auth_token">Token (MD5 + salt)</string>
+    <string name="navidrome_auth_legacy">Legacy (hex)</string>
+    <string name="navidrome_network_hint">Using a local LAN, Tailscale, or plain HTTP server? Tap here to enable Local network &amp; Tailscale / Allow HTTP in Security &amp; privacy.</string>
+    <string name="navidrome_connect_button">Connect server</string>
+    <string name="navidrome_connecting">Connecting…</string>
+    <string name="navidrome_connect_failed">Could not connect. Check server URL, credentials, and Security &amp; privacy network toggles.</string>
     <string name="svc_integration_tab_for_you">For You</string>
     <string name="svc_integration_tab_search">Search</string>
     <string name="svc_integration_tab_all_history">All-Time</string>

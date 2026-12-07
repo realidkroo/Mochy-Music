@@ -9,11 +9,13 @@ import kotlinx.serialization.Serializable
 object ServiceIds {
     const val APPLE_MUSIC = "applemusic"
     const val SPOTIFY = "spotify"
+    const val NAVIDROME = "navidrome"
 }
 
-/** pseudo-headers exchanged between Mochy's WebView sign-in sheet and service modules */
+/** pseudo-headers exchanged between Mochy's sign-in sheets and service modules */
 object ServiceHeaders {
     const val SPOTIFY_COOKIE = "mochy-spotify-cookie"
+    const val NAVIDROME_CREDENTIALS = "mochy-navidrome-credentials"
 }
 
 /** localized names Apple Music assigns to the built-in Favorite Songs smart playlist across storefronts */
@@ -155,6 +157,17 @@ data class IntegrationShelf(
     val playlists: List<IntegrationPlaylist> = emptyList(),
 )
 
+/** a browse category / genre tile (e.g. Apple Music Genres, Spotify Browse Categories, Navidrome Genres) */
+@Serializable
+data class IntegrationCategory(
+    val id: String,
+    val title: String,
+    val subtitle: String? = null,
+    val colorHex: Long? = null,
+    val artworkUrl: String? = null,
+    val query: String? = null,
+)
+
 /** personal listening stats (Spotify Wrapped-style top tracks & top artists per time range) */
 @Serializable
 data class IntegrationTopStats(
@@ -218,6 +231,9 @@ interface ServiceIntegrationModule : MochyModule {
 
     /** personalized shelves for Home / For You (Made For You, Daily Mixes, New Releases, Discover Weekly, etc.) */
     suspend fun personalizedShelves(): List<IntegrationShelf> = emptyList()
+
+    /** browse categories / genres for the Search browse grid (Apple Music Genres, Spotify Categories, Navidrome Genres) */
+    suspend fun categories(): List<IntegrationCategory> = emptyList()
 
     /** smart radio / custom algorithm track recommendations seeded by service track/artist ids */
     suspend fun recommendations(

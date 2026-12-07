@@ -285,6 +285,7 @@ constructor(
     private fun importSourceOf(serviceId: String): ImportSource = when (serviceId) {
         ServiceIds.SPOTIFY -> ImportSource.SPOTIFY
         ServiceIds.APPLE_MUSIC -> ImportSource.APPLE_MUSIC
+        ServiceIds.NAVIDROME -> ImportSource.NAVIDROME
         else -> ImportSource.OTHER
     }
 }

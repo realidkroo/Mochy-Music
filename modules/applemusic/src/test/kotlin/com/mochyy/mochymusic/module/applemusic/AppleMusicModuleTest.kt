@@ -354,4 +354,24 @@ class AppleMusicModuleTest {
         assertTrue(module.addTracksToPlaylist("p.created", listOf("1740212434")))
         assertTrue(host.requests.any { it.method == "PUT" && "/v1/me/ratings/songs/1740212434" in it.url })
     }
+
+    @Test
+    fun `categories merges featured Apple Music categories with live storefront genres`() = runBlocking {
+        val (module, _) = signedInModule { req ->
+            when {
+                "/v1/catalog/us/genres" in req.url -> HttpResponse(
+                    200,
+                    """{"data":[{"id":"34","attributes":{"name":"Music"}},{"id":"14","attributes":{"name":"Pop"}},{"id":"18","attributes":{"name":"Hip-Hop/Rap"}}]}""".toByteArray(),
+                )
+                else -> null
+            }
+        }
+        module.verifyAccount()
+
+        val categories = module.categories()
+        assertTrue(categories.any { it.title == "Spatial Audio" && it.subtitle == "Featured" })
+        assertTrue(categories.any { it.title == "Pop" && it.subtitle == "Genres" })
+        assertTrue(categories.any { it.title == "Hip-Hop/Rap" && it.subtitle == "Genres" })
+        assertTrue(categories.none { it.title == "Music" })
+    }
 }

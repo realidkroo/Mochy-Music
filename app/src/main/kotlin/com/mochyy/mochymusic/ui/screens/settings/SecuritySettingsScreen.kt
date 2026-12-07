@@ -20,6 +20,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.BlockAudioCaptureKey
 import com.mochyy.mochymusic.constants.DisableScreenshotKey
 import com.mochyy.mochymusic.constants.AllowHttpKey
+import com.mochyy.mochymusic.constants.AllowLocalNetworkKey
 import com.mochyy.mochymusic.profiles.Profiles
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.SettingsItem
@@ -64,7 +65,6 @@ private fun lockItems(): List<SettingsItem> {
             checked = locked,
             // the switch only moves once the sheet has set or removed the passcode
             onCheckedChange = { on -> overlay.showPasscodeSheet(active.id, if (on) PasscodeChange.Set else PasscodeChange.Remove) },
-            description = stringResource(R.string.security_passcode_lock_desc),
         ),
         linkItem(
             key = "Change passcode",
@@ -96,7 +96,6 @@ private fun privacyItems(): List<SettingsItem> {
             icon = painterResource(R.drawable.screenshot),
             checked = hidden,
             onCheckedChange = setHidden,
-            description = stringResource(R.string.disable_screenshot_desc),
         ),
         // other apps can only record what's playing from android 10 on, so there's nothing to block before it
         switchItem(
@@ -106,7 +105,6 @@ private fun privacyItems(): List<SettingsItem> {
             checked = blockAudio,
             onCheckedChange = setBlockAudio,
             visible = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
-            description = stringResource(R.string.security_block_audio_desc),
         ),
     )
 }
@@ -114,6 +112,7 @@ private fun privacyItems(): List<SettingsItem> {
 @Composable
 private fun networkItems(): List<SettingsItem> {
     val (allowHttp, setAllowHttp) = rememberPreference(AllowHttpKey, defaultValue = false)
+    val (allowLocalNetwork, setAllowLocalNetwork) = rememberPreference(AllowLocalNetworkKey, defaultValue = false)
     return listOf(
         switchItem(
             key = "Allow HTTP",
@@ -121,7 +120,13 @@ private fun networkItems(): List<SettingsItem> {
             icon = painterResource(R.drawable.web_link),
             checked = allowHttp,
             onCheckedChange = setAllowHttp,
-            description = stringResource(R.string.security_allow_http_desc),
+        ),
+        switchItem(
+            key = "Local network & Tailscale",
+            title = stringResource(R.string.module_local_network),
+            icon = painterResource(R.drawable.network_node),
+            checked = allowLocalNetwork,
+            onCheckedChange = setAllowLocalNetwork,
         ),
     )
 }

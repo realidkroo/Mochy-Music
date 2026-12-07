@@ -73,7 +73,7 @@ object ServiceLinkResolver {
             artists = song.artists.map { it.name },
             album = song.album?.title,
             durationMs = song.duration.takeIf { it > 0 }?.times(1000L),
-        )?.takeIf { it.startsWith("https://") }
+        )?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
         if (url != null) {
             if (cache.size >= MAX_CACHE) cache.clear()
             cache[key] = url

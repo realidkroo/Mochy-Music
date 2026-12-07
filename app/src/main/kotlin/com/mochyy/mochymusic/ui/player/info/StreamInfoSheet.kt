@@ -4,7 +4,9 @@ package com.mochyy.mochymusic.ui.player.info
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -27,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -49,6 +52,7 @@ import com.mochyy.mochymusic.ui.player.menu.LocalMenuSheetStack
 import com.mochyy.mochymusic.ui.player.menu.MenuSheetSurface
 import com.mochyy.mochymusic.ui.player.menu.SongHeader
 import com.mochyy.mochymusic.ui.player.menu.rememberMenuSheetStack
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.rememberPreference
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -63,6 +67,7 @@ fun StreamInfoSheet(onDismiss: () -> Unit) {
     val metadata by playerConnection.mediaMetadata.collectAsState()
     val song = metadata ?: return
     var showForce by remember { mutableStateOf(false) }
+    var showProviderSearch by remember { mutableStateOf(false) }
     // pinned when the banner is tapped, so skipping ahead doesn't swap the song under a read halfway through
     var analysing by remember { mutableStateOf<Triple<MediaItem, MediaMetadata, String?>?>(null) }
     val stack = LocalMenuSheetStack.current ?: rememberMenuSheetStack()
@@ -96,7 +101,12 @@ fun StreamInfoSheet(onDismiss: () -> Unit) {
                     InfoDivider()
                     InfoSectionTitle(stringResource(R.string.pc_info_provider))
                     Spacer(Modifier.height(12.dp))
-                    ProviderRow(service, from, onForce = { showForce = true })
+                    ProviderRow(
+                        service = service,
+                        from = from,
+                        onForce = { showForce = true },
+                        onSearch = { showProviderSearch = true },
+                    )
                     NerdsDivider()
                     AudioAnalysisBanner(onClick = {
                         analysing = playerConnection.player.currentMediaItem?.takeIf { it.mediaId == song.id }?.let { Triple(it, song, from?.providerId) }
@@ -120,6 +130,14 @@ fun StreamInfoSheet(onDismiss: () -> Unit) {
             ForceProviderSheet(currentProviderId = from?.providerId, onDismiss = { showForce = false })
         }
 
+        if (showProviderSearch) {
+            ProviderSearchSheet(
+                song = song,
+                currentProviderId = from?.providerId,
+                onDismiss = { showProviderSearch = false },
+            )
+        }
+
         analysing?.let { (item, pinned, providerId) ->
             AudioAnalysisSheet(item = item, song = pinned, providerId = providerId, onDismiss = { analysing = null })
         }
@@ -128,8 +146,19 @@ fun StreamInfoSheet(onDismiss: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProviderRow(service: MusicService, from: PlayingFrom?, onForce: () -> Unit) {
+private fun ProviderRow(
+    service: MusicService,
+    from: PlayingFrom?,
+    onForce: () -> Unit,
+    onSearch: () -> Unit,
+) {
     val uriHandler = LocalUriHandler.current
+    val modules = service.sourceModules
+    val order by modules.order.collectAsState()
+    val youTubeOn by modules.youTubeEnabled.collectAsState()
+    val entries by modules.entries.collectAsState()
+    val hasProviders = remember(order, youTubeOn, entries) { order.any { modules.isUsable(it) } }
+
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         if (from == null) {
             LoadingBar(width = 64.dp, height = 64.dp)
@@ -144,33 +173,62 @@ private fun ProviderRow(service: MusicService, from: PlayingFrom?, onForce: () -
         ProviderLogo(from.providerId, from.name, 64.dp)
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = from.name,
-                color = Color.White,
-                fontSize = 18.sp,
-                lineHeight = 22.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.02).em,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // larping, the source swears it's handing over the master
             val larp = com.mochyy.mochymusic.ui.player.rememberLarpMode()
             val quality = if (larp != null) com.mochyy.mochymusic.ui.player.larpQualityText(larp) else from.quality
-            quality?.let {
-                Text(text = it, color = InfoMuted, fontSize = 12.sp, lineHeight = 16.sp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = from.name,
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.02).em,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (!quality.isNullOrBlank()) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = quality,
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
-            Spacer(Modifier.height(8.dp))
-            // side by side when they fit, the second one on its own line when they don't
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(10.dp))
+            // side by side when they fit, wrapping cleanly when they don't
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 // only a module that publishes its code gets the star; others say nothing rather than a dead button
-                val sourceUrl = service.sourceModules.module(from.providerId)?.info?.sourceUrl
+                val sourceUrl = modules.module(from.providerId)?.info?.sourceUrl
                 if (sourceUrl != null) {
                     InfoPill(text = stringResource(R.string.pc_star_github), filled = false, onClick = { runCatching { uriHandler.openUri(sourceUrl) } })
                 }
-                // a file on the phone has nowhere else to come from
-                if (from.providerId != PlayingFrom.Device) {
+                if (hasProviders || from.providerId != PlayingFrom.Device) {
                     InfoPill(text = stringResource(R.string.pc_info_force_change), filled = true, onClick = onForce)
+                    InfoCircleIconButton(
+                        iconRes = R.drawable.search_outline,
+                        contentDescription = stringResource(R.string.pc_provider_search_title),
+                        onClick = onSearch,
+                    )
                 }
             }
         }

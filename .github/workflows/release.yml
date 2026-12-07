@@ -133,7 +133,7 @@ jobs:
               universal) tasks="$tasks :app:assembleUniversal$suffix" ;;
             esac
           done
-          tasks="$tasks :modules:spotify-pack:compileMochyPack$packCap :modules:applemusic-pack:compileMochyPack$packCap"
+          tasks="$tasks :modules:spotify-pack:compileMochyPack$packCap :modules:applemusic-pack:compileMochyPack$packCap :modules:navidrome-pack:compileMochyPack$packCap"
           ./gradlew $tasks --no-configuration-cache --console=plain --warning-mode summary
 
       - name: Check the APKs carry the right key
@@ -157,7 +157,7 @@ jobs:
           done
           packSuffix=""
           [ "$VARIANT" = "debug" ] && packSuffix="-debug"
-          for svc in spotify applemusic; do
+          for svc in spotify applemusic navidrome; do
             packApk="modules/$svc-pack/build/outputs/apk/$VARIANT/$svc-pack-$VARIANT.apk"
             packFile="modules/$svc-pack/build/outputs/mochy-$svc$packSuffix.mochypck"
             if [ ! -f "$packApk" ] || [ ! -f "$packFile" ]; then

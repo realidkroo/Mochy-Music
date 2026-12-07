@@ -341,6 +341,42 @@ class ModulesViewModel @Inject constructor(
         signedIn.set(false)
     }
 
+    /** submits Navidrome / OpenSubsonic server credentials through the module bridge and verifies /rest/ping.view */
+    suspend fun connectNavidrome(
+        serverUrl: String,
+        username: String,
+        password: String,
+        legacyAuth: Boolean,
+    ): AccountState {
+        val id = com.mochyy.mochymusic.module.ServiceIds.NAVIDROME
+        val module = registry.module(id) ?: return AccountState.Expired("Navidrome pack is not installed.")
+        val payload = JSONObject().apply {
+            put("url", serverUrl.trim())
+            put("username", username.trim())
+            put("password", password)
+            put("authMode", if (legacyAuth) "legacy" else "token")
+        }.toString()
+        val state = withContext(Dispatchers.IO) {
+            runCatching {
+                module.onSignInHeader(
+                    com.mochyy.mochymusic.module.ServiceHeaders.NAVIDROME_CREDENTIALS,
+                    payload,
+                    serverUrl.trim(),
+                )
+                module.verifyAccount()
+            }.getOrElse { e ->
+                AccountState.Expired(e.message ?: "Failed to reach Navidrome server.")
+            }
+        }
+        if (state is AccountState.SignedIn) {
+            modules.setEnabled(id, true)
+        } else {
+            modules.refresh()
+        }
+        com.mochyy.mochymusic.backend.ServiceIntegrationBackend.notifyAccountChanged()
+        return state
+    }
+
     /** what the import's musickit probe read off music.apple.com: the same two tokens the web player sends as headers */
     fun onApplePageProbe(id: String, raw: String?, onDone: (AccountState) -> Unit) {
         if (raw.isNullOrBlank() || raw == "null") return

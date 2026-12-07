@@ -32,6 +32,7 @@ import com.mochyy.mochymusic.ui.screens.settings.integrations.ScrobbleServiceRou
 import com.mochyy.mochymusic.ui.screens.settings.integrations.apple.AppleMusicIntegrationRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.backup.BackupRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.discord.DiscordRoute
+import com.mochyy.mochymusic.ui.screens.settings.integrations.navidrome.NavidromeIntegrationRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.spotify.SpotifyRoute
 import com.mochyy.mochymusic.ui.screens.settings.modules.ModulesRoute
 import com.mochyy.mochymusic.ui.screens.settings.storage.StorageRoute
@@ -58,6 +59,7 @@ val SettingsPaneRoutes = setOf(
     IntegrationsRoute,
     AppleMusicIntegrationRoute,
     SpotifyRoute,
+    NavidromeIntegrationRoute,
     DiscordRoute,
     ScrobbleServiceRoute,
     BackupRoute,

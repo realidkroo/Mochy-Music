@@ -236,6 +236,10 @@ class BridgeTest {
         val shelves = module.personalizedShelves()
         assertEquals("Made For You", shelves.single().title)
 
+        val categories = module.categories()
+        assertEquals("Spatial Audio", categories.single().title)
+        assertEquals(0xFFFA233BL, categories.single().colorHex)
+
         val recs = module.recommendations(seedTracks = listOf("t1"))
         assertEquals("Rec for t1", recs.single().title)
 
