@@ -1356,7 +1356,8 @@ class MusicService :
         }.combine(audioLab.mixer.state) { lab, mixer -> lab.copy(mixer = mixer.enabled) }
         combine(dataStore.data, labSound, playerVolume, activePlaylistMixItEnabledFlow) { prefs, lab, volume, mixIt ->
             val blockers = passBlockersOf(prefs, lab, volume)
-            if (mixIt) blockers + com.mochyy.mochymusic.playback.audio.pass.PassBlocker.TRANSITIONS else blockers
+            // its own reason: the crossfade switch can't turn a playlist's mix it off, so naming it crossfade left people stuck
+            if (mixIt) blockers + com.mochyy.mochymusic.playback.audio.pass.PassBlocker.PLAYLIST_MIX_IT else blockers
         }
             .distinctUntilChanged()
             .collect(scope) { _passBlockers.value = it }

@@ -148,7 +148,7 @@
     <string name="module_items_nothing">There\'s nothing in there %1$s can use.</string>
     <string name="module_items_broken">What\'s in there is broken, so it can\'t run. Ask whoever made it for a fixed copy.</string>
     <string name="module_items_too_big">That\'s too big for %1$s to take.</string>
-    <string name="modules_file_not_signed">This module runs its own code, so it has to be signed with the same key as your Mochy, and this copy isn\'t. Get the one made for your build of Mochy.</string>
+    <string name="modules_file_not_signed">Can\'t install: this .zip carries its own app code, and Mochy only runs code signed with Mochy\'s own key. Its author can ship it as a .mochypck module pack instead, which Mochy runs in a sandbox.</string>
     <string name="modules_code_broken">This module\'s code didn\'t start. It may be made for a different version of Mochy.</string>
     <string name="modules_github_no_release">That GitHub project hasn\'t published a release yet. Ask whoever made it to publish one with the module\'s .zip attached.</string>
     <string name="modules_github_no_module">The newest release has no module in it. Mochy looks for a .zip with \"mochyymodule\" in its name, like glass.mochyymodule.zip.</string>

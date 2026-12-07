@@ -157,7 +157,11 @@ class SourceModules @Inject constructor(
         val asked = mutableListOf<String>()
         for (id in order) {
             if (id in skip || !usable(id)) continue
-            if (id == activeCatalogId && YouTubeId in order && usable(YouTubeId)) continue
+            // the active catalog pack plays through the catalog slot, so it's tried where it sits in the list rather than being passed over until that slot
+            if (id == activeCatalogId && YouTubeId in order && YouTubeId !in skip && usable(YouTubeId)) {
+                asked += YouTubeId
+                break
+            }
             asked += id
             if (id == YouTubeId) break
         }
