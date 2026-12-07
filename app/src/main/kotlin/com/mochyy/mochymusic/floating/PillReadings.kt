@@ -36,7 +36,7 @@ internal fun readingSettings(context: Context): Flow<ReadingSettings> = context.
         ReadingSettings(
             romanize = RomanizeLanguageKeys.associateWith { prefs[it] ?: true },
             romanizedAsMain = prefs[LyricsRomanizeAsMainKey] ?: false,
-            language = prefs[TranslateLanguageKey]?.takeIf { it.isNotBlank() } ?: "en",
+            language = prefs[TranslateLanguageKey]?.takeIf { it.isNotBlank() } ?: com.mochyy.mochymusic.constants.defaultTranslateLanguage(),
             sourceLanguage = prefs[TranslateSourceLanguageKey]?.takeIf { it.isNotBlank() } ?: "auto",
             mode = prefs[TranslateModeKey] ?: "line",
             hangul = (prefs[com.mochyy.mochymusic.constants.LyricsReadingScriptKey] ?: com.mochyy.mochymusic.constants.defaultReadingScript()) == "hangul",

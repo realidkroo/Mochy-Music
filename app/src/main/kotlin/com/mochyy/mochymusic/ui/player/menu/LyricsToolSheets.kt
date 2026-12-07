@@ -467,12 +467,14 @@ private fun rememberTranslationTargets(): List<Pair<String, String>> {
 @Composable
 fun LyricsTranslationSheet(onDismiss: () -> Unit) {
     // same default as the lyrics screen, the sheet used to default to nothing while the screen used en so they disagreed
-    val (target, setTarget) = rememberPreference(TranslateLanguageKey, defaultValue = "en")
+    val (target, setTarget) = rememberPreference(TranslateLanguageKey, defaultValue = com.mochyy.mochymusic.constants.defaultTranslateLanguage())
     val (source, setSource) = rememberPreference(TranslateSourceLanguageKey, defaultValue = "auto")
     val (sessionWide, setSessionWide) = rememberPreference(TranslateLyricsKey, defaultValue = false)
     val targets = rememberTranslationTargets()
     var picking by remember { mutableStateOf(false) }
     var pickingSource by remember { mutableStateOf(false) }
+    var pickingEngine by remember { mutableStateOf(false) }
+    val (engine, setEngine) = rememberPreference(com.mochyy.mochymusic.constants.AiProviderKey, defaultValue = "OpenRouter")
 
     val status by LyricsTranslationHelper.status.collectAsState()
     val translationOn by LyricsTranslationHelper.translationOn.collectAsState()
@@ -550,6 +552,8 @@ fun LyricsTranslationSheet(onDismiss: () -> Unit) {
                 AppSwitch(checked = sessionWide, onCheckedChange = setSessionWide)
             }
 
+            TranslationEngineSection(onPickEngine = { pickingEngine = true })
+
             Spacer(modifier = Modifier.height(18.dp))
 
             // the action lives here not on the lyrics page since this is where the target language is chosen, and it's disabled until a target exists
@@ -614,6 +618,15 @@ fun LyricsTranslationSheet(onDismiss: () -> Unit) {
             // the picker closes itself after a pick and then ondismiss drops it, while a translation is showing the lyrics screen re-translates into the new language
             onPick = { setTarget(it) },
             onDismiss = { picking = false },
+        )
+    }
+    if (pickingEngine) {
+        LanguagePickerSheet(
+            title = stringResource(R.string.ps_translate_engine),
+            selected = com.mochyy.mochymusic.api.TranslationProviders.of(engine).id,
+            options = com.mochyy.mochymusic.api.TranslationProviders.all.map { it.id to engineLabel(it) },
+            onPick = { setEngine(it) },
+            onDismiss = { pickingEngine = false },
         )
     }
     if (pickingSource) {
@@ -807,5 +820,139 @@ internal fun PillButton(
         if (trailing != null) {
             Box(modifier = Modifier.align(Alignment.CenterEnd).padding(end = 9.dp)) { trailing() }
         }
+    }
+}
+
+@Composable
+private fun engineLabel(p: com.mochyy.mochymusic.api.TranslationProvider): String = when (p.id) {
+    "Google" -> stringResource(R.string.ps_translate_engine_google)
+    "Ollama" -> stringResource(R.string.ps_translate_engine_ollama)
+    "Custom" -> stringResource(R.string.ps_translate_engine_custom)
+    else -> p.label
+}
+
+// which service translates, its key, model and address, how it translates and the listener's own wishes; everything the AI path reads, so nothing is stuck on english or one provider
+@Composable
+private fun TranslationEngineSection(onPickEngine: () -> Unit) {
+    val (engineId) = rememberPreference(com.mochyy.mochymusic.constants.AiProviderKey, defaultValue = "OpenRouter")
+    val engine = com.mochyy.mochymusic.api.TranslationProviders.of(engineId)
+    val (aiKey, setAiKey) = rememberPreference(com.mochyy.mochymusic.constants.OpenRouterApiKey, defaultValue = "")
+    val (deeplKey, setDeeplKey) = rememberPreference(com.mochyy.mochymusic.constants.DeeplApiKey, defaultValue = "")
+    val (model, setModel) = rememberPreference(com.mochyy.mochymusic.constants.OpenRouterModelKey, defaultValue = "")
+    val (baseUrl, setBaseUrl) = rememberPreference(com.mochyy.mochymusic.constants.OpenRouterBaseUrlKey, defaultValue = "")
+    val (mode, setMode) = rememberPreference(com.mochyy.mochymusic.constants.TranslateModeKey, defaultValue = "line")
+    val (wishes, setWishes) = rememberPreference(com.mochyy.mochymusic.constants.TranslateInstructionsKey, defaultValue = "")
+
+    Spacer(modifier = Modifier.height(18.dp))
+    Text(text = stringResource(R.string.ps_translate_engine), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    Spacer(modifier = Modifier.height(8.dp))
+    PillButton(label = engineLabel(engine), onClick = onPickEngine)
+
+    val keyMissing = engine.needsKey && (if (engine.id == "DeepL") deeplKey else aiKey).isBlank()
+    if (engine.id == "Google" || keyMissing) {
+        SheetHint(stringResource(if (engine.id == "Google") R.string.ps_translate_engine_google_hint else R.string.ps_translate_key_missing_hint))
+    }
+
+    if (engine.needsKey) {
+        SheetField(
+            label = stringResource(R.string.ps_translate_api_key),
+            value = if (engine.id == "DeepL") deeplKey else aiKey,
+            onChange = { if (engine.id == "DeepL") setDeeplKey(it.trim()) else setAiKey(it.trim()) },
+            secret = true,
+        )
+        engine.keyPage?.let { SheetHint(stringResource(R.string.ps_translate_key_where, it)) }
+    }
+    if (engine.id == "Custom" || engine.id == "Ollama") {
+        SheetField(
+            label = stringResource(R.string.ps_translate_api_url),
+            value = baseUrl.takeIf { it != "https://openrouter.ai/api/v1" }.orEmpty(),
+            onChange = { setBaseUrl(it.trim()) },
+            placeholder = engine.chatUrl.ifBlank { "https://example.com/v1/chat/completions" },
+        )
+        if (engine.id == "Custom") {
+            SheetField(
+                label = stringResource(R.string.ps_translate_api_key_optional),
+                value = aiKey,
+                onChange = { setAiKey(it.trim()) },
+                secret = true,
+            )
+        }
+    }
+    if (engine.isAi) {
+        SheetField(
+            label = stringResource(R.string.ps_translate_model),
+            value = model,
+            onChange = { setModel(it.trim()) },
+            placeholder = engine.defaultModel.ifBlank { stringResource(R.string.ps_translate_model_hint) },
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(text = stringResource(R.string.ps_translate_mode), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(8.dp))
+        // translate the meaning, write how it sounds in the target language's letters (english lyrics in hangul, say), or romanise
+        listOf(
+            "line" to R.string.ps_translate_mode_meaning,
+            "Transcribed" to R.string.ps_translate_mode_sound,
+            "Romanized" to R.string.ps_translate_mode_romanized,
+        ).forEach { (id, label) ->
+            val on = mode == id || (id == "line" && mode !in setOf("Transcribed", "Romanized"))
+            PillButton(label = stringResource(label), highlighted = on, onClick = { setMode(id) })
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+
+        SheetField(
+            label = stringResource(R.string.ps_translate_wishes),
+            value = wishes,
+            onChange = setWishes,
+            placeholder = stringResource(R.string.ps_translate_wishes_hint),
+            singleLine = false,
+        )
+    }
+}
+
+@Composable
+private fun SheetHint(text: String) {
+    Text(
+        text = text,
+        color = Color(0xFF9A9A9A),
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
+    )
+}
+
+@Composable
+private fun SheetField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    placeholder: String = "",
+    secret: Boolean = false,
+    singleLine: Boolean = true,
+) {
+    Spacer(modifier = Modifier.height(12.dp))
+    Text(text = label, color = Color(0xFF9A9A9A), fontSize = 12.sp)
+    Spacer(modifier = Modifier.height(6.dp))
+    Box(
+        contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (singleLine) Modifier.height(44.dp) else Modifier.height(88.dp))
+            .clip(if (singleLine) RoundedCornerShape(50) else RoundedCornerShape(18.dp))
+            .background(MenuRowSurface)
+            .padding(horizontal = 16.dp, vertical = if (singleLine) 0.dp else 12.dp)
+    ) {
+        if (value.isEmpty() && placeholder.isNotEmpty()) {
+            Text(text = placeholder, color = Color(0xFF8A8A8A), fontSize = 13.sp, maxLines = if (singleLine) 1 else 3, overflow = TextOverflow.Ellipsis)
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = singleLine,
+            textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
+            cursorBrush = SolidColor(Color.White),
+            visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }

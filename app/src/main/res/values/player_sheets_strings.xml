@@ -345,4 +345,23 @@
     </plurals>
     <!-- pronunciation in hangul -->
     <string name="settings_reading_in_hangul">Readings in Hangul (Japanese, Chinese)</string>
+    <!-- translation engine -->
+    <string name="ps_translate_engine">Translation engine</string>
+    <string name="ps_translate_engine_google">Google Translate (free, no key)</string>
+    <string name="ps_translate_engine_ollama">Ollama (your own computer)</string>
+    <string name="ps_translate_engine_custom">Custom (OpenAI compatible)</string>
+    <string name="ps_translate_engine_google_hint">Works without an account. Pick an AI engine for more natural lyrics, pronunciation in your own letters and your own wishes.</string>
+    <string name="ps_translate_key_missing_hint">No key yet, so Google Translate is used until you add one.</string>
+    <string name="ps_translate_api_key">API key</string>
+    <string name="ps_translate_api_key_optional">API key (if your server needs one)</string>
+    <string name="ps_translate_key_where">Get a key at %1$s</string>
+    <string name="ps_translate_api_url">Server address</string>
+    <string name="ps_translate_model">Model</string>
+    <string name="ps_translate_model_hint">The model name your server uses</string>
+    <string name="ps_translate_mode">How to translate</string>
+    <string name="ps_translate_mode_meaning">Meaning (translation)</string>
+    <string name="ps_translate_mode_sound">Pronunciation in the target language\'s letters</string>
+    <string name="ps_translate_mode_romanized">Romanisation (Latin letters)</string>
+    <string name="ps_translate_wishes">Your wishes for the AI</string>
+    <string name="ps_translate_wishes_hint">e.g. casual tone, keep it singable, leave names untranslated</string>
 </resources>

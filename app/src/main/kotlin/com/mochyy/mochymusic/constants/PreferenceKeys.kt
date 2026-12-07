@@ -996,6 +996,21 @@ val TranslateLanguageKey = stringPreferencesKey("translateLanguage")
 val LyricsReadingScriptKey = stringPreferencesKey("lyricsReadingScript")
 
 fun defaultReadingScript(): String = if (java.util.Locale.getDefault().language == "ko") "hangul" else "latin"
+
+// extra wishes added to the AI's translation prompt, like "casual speech" or "keep it singable"
+val TranslateInstructionsKey = stringPreferencesKey("translateInstructions")
+
+// the translation target before one is picked: the app's own language, it used to be english for everyone
+fun defaultTranslateLanguage(): String {
+    val locale = java.util.Locale.getDefault()
+    return when (locale.language) {
+        "zh" -> if (locale.country in setOf("TW", "HK", "MO") || locale.script == "Hant") "zh-TW" else "zh-CN"
+        "he" -> "iw"
+        "fil" -> "tl"
+        "" -> "en"
+        else -> locale.language
+    }
+}
 /** Language the lyrics are translated FROM; "auto" lets the translator detect it. */
 val TranslateSourceLanguageKey = stringPreferencesKey("translateSourceLanguage")
 // a video's own uploaded translation is used as the lyrics translation when it has one (settings > general)

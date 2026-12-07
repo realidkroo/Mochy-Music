@@ -69,7 +69,7 @@ fun LyricsReadings(
     }
 
     // translations, one effect owns them and whenever the lyrics, the toggle or any translation setting changes it shows the stored translation if one matches and otherwise translates, before it translated inside a collector that had captured the language when the screen opened so switching language kept translating into the old one
-    val (translateLanguage) = rememberPreference(TranslateLanguageKey, defaultValue = "en")
+    val (translateLanguage) = rememberPreference(TranslateLanguageKey, defaultValue = com.mochyy.mochymusic.constants.defaultTranslateLanguage())
     val (translateSourceLanguage) = rememberPreference(TranslateSourceLanguageKey, defaultValue = "auto")
     val (translateMode) = rememberPreference(TranslateModeKey, defaultValue = "line")
     val (translateSessionWide) = rememberPreference(TranslateLyricsKey, defaultValue = false)
@@ -84,6 +84,7 @@ fun LyricsReadings(
     val (openRouterModel) = rememberPreference(OpenRouterModelKey, defaultValue = "")
     val (deeplKey) = rememberPreference(DeeplApiKey, defaultValue = "")
     val (deeplFormality) = rememberPreference(DeeplFormalityKey, defaultValue = "default")
+    val (translateInstructions) = rememberPreference(com.mochyy.mochymusic.constants.TranslateInstructionsKey, defaultValue = "")
     val (youtubeTranslations) = rememberPreference(YouTubeCaptionTranslationKey, defaultValue = true)
     val playerConnection = com.mochyy.mochymusic.LocalPlayerConnection.current
 
@@ -96,14 +97,14 @@ fun LyricsReadings(
 
     LaunchedEffect(
         lines, translationOn, translateLanguage, translateSourceLanguage, translateMode,
-        aiProvider, openRouterKey, deeplKey, youtubeTranslations,
+        aiProvider, openRouterKey, deeplKey, youtubeTranslations, openRouterModel, openRouterBaseUrl, translateInstructions,
     ) {
         if (lines.isEmpty()) return@LaunchedEffect
         if (!translationOn) {
             lines.forEach { it.translatedTextFlow.value = null }
             return@LaunchedEffect
         }
-        val target = translateLanguage.ifBlank { "en" }
+        val target = translateLanguage.ifBlank { com.mochyy.mochymusic.constants.defaultTranslateLanguage() }
 
         // a translation someone uploaded to the video beats any machine one, so it's tried first
         val metadata = playerConnection?.mediaMetadata?.value?.takeIf { it.id == songId }
@@ -162,6 +163,7 @@ fun LyricsReadings(
                 deeplFormality = deeplFormality,
                 songId = songId.orEmpty(),
                 database = database,
+                extraInstructions = translateInstructions,
             )
         }
     }
@@ -270,8 +272,9 @@ suspend fun readSong(
     }
 }
 
+// google translate is used when this is false, so Google itself and a preset still missing its key both land there
 internal fun hasAiKeyFor(provider: String, openRouterKey: String, deeplKey: String): Boolean =
-    if (provider == "DeepL") deeplKey.isNotBlank() else openRouterKey.isNotBlank()
+    com.mochyy.mochymusic.api.TranslationProviders.hasKeyFor(provider, openRouterKey, deeplKey)
 
 // every language the readings can be switched off for; the style page's one switch sets them all
 val RomanizeLanguageKeys = listOf(
