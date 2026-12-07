@@ -268,7 +268,9 @@ fun BottomSheet(
                     }
             ) {
                 if (!state.isCollapsed && !state.isDismissed) {
-                    BackHandler(onBack = state::collapseSoft)
+                    BackHandler {
+                        if (state.backInterceptor?.invoke() != true) state.collapseSoft()
+                    }
                 }
 
                 // composing the sheet content is expensive and gating it on not collapsed built the whole player the instant a drag started, so once shown keep it composed and let alpha hide it
@@ -825,7 +827,9 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectSh
 @Composable
 private fun SheetBackHandler(state: BottomSheetState) {
     if (!state.isCollapsed && !state.isDismissed) {
-        BackHandler(onBack = state::collapseSoft)
+        BackHandler {
+            if (state.backInterceptor?.invoke() != true) state.collapseSoft()
+        }
     }
 }
 
@@ -843,6 +847,9 @@ class BottomSheetState(
     // where the sheet was last sent, kept across the new states made when the bounds change so it holds through a resize while the value catches up
     private val anchor: () -> Int = { -1 },
 ) : DraggableState by draggableState {
+    /** Optional handler run before collapsing on Back (e.g. closing Lyrics or Queue first). */
+    var backInterceptor: (() -> Boolean)? = null
+
     val dismissedBound: Dp
         get() = animatable.lowerBound!!
 
