@@ -28,6 +28,7 @@ internal data class ReadingSettings(
     val language: String,
     val sourceLanguage: String,
     val mode: String,
+    val hangul: Boolean,
 )
 
 internal fun readingSettings(context: Context): Flow<ReadingSettings> = context.dataStore.data
@@ -38,6 +39,7 @@ internal fun readingSettings(context: Context): Flow<ReadingSettings> = context.
             language = prefs[TranslateLanguageKey]?.takeIf { it.isNotBlank() } ?: "en",
             sourceLanguage = prefs[TranslateSourceLanguageKey]?.takeIf { it.isNotBlank() } ?: "auto",
             mode = prefs[TranslateModeKey] ?: "line",
+            hangul = (prefs[com.mochyy.mochymusic.constants.LyricsReadingScriptKey] ?: com.mochyy.mochymusic.constants.defaultReadingScript()) == "hangul",
         )
     }
     .distinctUntilChanged()
@@ -45,7 +47,7 @@ internal fun readingSettings(context: Context): Flow<ReadingSettings> = context.
 // every line's romanisation, worked out the way the lyrics page does it; null when the song is in nothing mochy romanises
 internal suspend fun romanizedLines(lines: List<LyricsEntry>, settings: ReadingSettings): List<LineReading?>? {
     val out = arrayOfNulls<LineReading>(lines.size)
-    readSong(lines, allowed = { settings.romanize[it] != false }) { index, reading -> out[index] = reading }
+    readSong(lines, allowed = { settings.romanize[it] != false }, hangul = settings.hangul) { index, reading -> out[index] = reading }
     return out.takeIf { found -> found.any { !it?.text.isNullOrBlank() } }?.toList()
 }
 

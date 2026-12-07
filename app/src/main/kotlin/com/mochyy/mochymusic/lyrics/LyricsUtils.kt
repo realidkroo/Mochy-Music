@@ -963,20 +963,26 @@ object LyricsUtils {
     }
 
     // romanises japanese text once with the whole sentence for context, since kuromoji picks a kanji's reading from its neighbours, and keeps each token's character range for regrouping
-    suspend fun romanizeJapaneseAligned(text: String): List<Pair<IntRange, String>> =
+    // spoken: how the word is said rather than spelled (the particle は as wa, 東京 as toーkyoー), with each long vowel kept as a dash, for the hangul readings
+    suspend fun romanizeJapaneseAligned(text: String, spoken: Boolean = false): List<Pair<IntRange, String>> =
         withContext(Dispatchers.Default) {
             val tokens = kuromojiTokenizer.tokenize(text)
+            fun readingOf(token: com.atilika.kuromoji.ipadic.Token): String {
+                val said = token.pronunciation?.takeIf { spoken && it.isNotEmpty() && it != "*" }
+                    ?: readingOf(token.surface, token.reading)
+                return if (spoken) said.replace('ー', '-') else said
+            }
             tokens.mapIndexed { index, token ->
-                val reading = readingOf(token.surface, token.reading)
-                val nextReading = tokens.getOrNull(index + 1)?.let { readingOf(it.surface, it.reading) }
+                val reading = readingOf(token)
+                val nextReading = tokens.getOrNull(index + 1)?.let { readingOf(it) }
                 val start = token.position
                 (start until start + token.surface.length) to katakanaToRomaji(reading, nextReading)
             }
         }
 
     // per word readings placed over the characters they belong to, using kuromoji's own tokens because regrouping onto apple's syllable timings repeated readings, null when there's nothing to show
-    suspend fun rubyFor(text: String, script: Script): List<RubyToken>? = when (script) {
-        Script.KANA -> romanizeJapaneseAligned(text)
+    suspend fun rubyFor(text: String, script: Script, spoken: Boolean = false): List<RubyToken>? = when (script) {
+        Script.KANA -> romanizeJapaneseAligned(text, spoken)
             .mapNotNull { (range, reading) ->
                 val clean = reading.trim()
                 // latin runs inside japanese lyrics are already readable so a reading over them is noise

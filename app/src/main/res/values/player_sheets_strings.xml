@@ -343,4 +343,6 @@
         <item quantity="one">%1$d line selected</item>
         <item quantity="other">%1$d lines selected</item>
     </plurals>
+    <!-- pronunciation in hangul -->
+    <string name="settings_reading_in_hangul">Readings in Hangul (Japanese, Chinese)</string>
 </resources>

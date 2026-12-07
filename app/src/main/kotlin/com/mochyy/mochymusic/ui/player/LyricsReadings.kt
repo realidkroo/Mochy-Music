@@ -55,10 +55,11 @@ fun LyricsReadings(
     val context = LocalContext.current
     // every language switch, in the order of RomanizeLanguageKeys; the list never changes, so reading them in a loop is safe
     val switches = RomanizeLanguageKeys.map { key -> rememberPreference(key, defaultValue = true).value }
+    val (readingScript) = rememberPreference(com.mochyy.mochymusic.constants.LyricsReadingScriptKey, defaultValue = com.mochyy.mochymusic.constants.defaultReadingScript())
 
-    LaunchedEffect(lines, switches) {
+    LaunchedEffect(lines, switches, readingScript) {
         val allowed = RomanizeLanguageKeys.zip(switches).toMap()
-        readSong(lines, allowed = { allowed[it] != false }) { index, reading ->
+        readSong(lines, allowed = { allowed[it] != false }, hangul = readingScript == "hangul") { index, reading ->
             val entry = lines[index]
             // the pieces first, so whoever sees the reading land finds its timing already there
             entry.romanizedWordsFlow.value = reading?.words
@@ -203,6 +204,8 @@ private fun switchFor(body: String, script: LyricsUtils.Script): Preferences.Key
 suspend fun readSong(
     lines: List<LyricsEntry>,
     allowed: (Preferences.Key<Boolean>) -> Boolean,
+    // japanese and chinese readings in hangul instead of romaji and pinyin
+    hangul: Boolean = false,
     onLine: (index: Int, reading: LineReading?) -> Unit,
 ) = withContext(Dispatchers.Default) {
     // the whole song decides the language: a kanji line alone looks chinese, and an english verse alone looks like nothing
@@ -227,7 +230,9 @@ suspend fun readSong(
 
     suspend fun readLine(entry: LyricsEntry): LineReading {
         // japanese and chinese get ruby over each word like furigana; alphabets only get a line underneath
-        val ruby = LyricsUtils.rubyFor(entry.text, script)
+        val ruby = LyricsUtils.rubyFor(entry.text, script, spoken = hangul)?.let { tokens ->
+            if (hangul) tokens.map { it.copy(text = com.mochyy.mochymusic.lyrics.HangulReading.convert(it.text, script)) } else tokens
+        }
         // the whole line's reading too, ruby or not: it's what the line says when the romanisation is shown as the line itself
         val romanized = if (ruby != null) LyricsUtils.readingLine(entry.text, ruby) else romanizeOne(entry.text)
         val reading = romanized?.takeIf { it.isNotBlank() && it != entry.text }
