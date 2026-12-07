@@ -58,9 +58,7 @@
     <string name="audiopass_hires">Hi-res çıkış (32-bit)</string>
     <string name="audiopass_exclusive">Özel mod</string>
     <string name="audiopass_resampler">Mochy\'nin kendi hi-fi yeniden örnekleyicisi</string>
-    <string name="audiopass_resampler_desc">Sadece hoparlör ve kulaklık girişi. Şarkılar Android\'inkinden daha temiz bir filtreyle telefonun kendi oranına getirilir.</string>
     <string name="audiopass_passthrough">Bit-perfect doğrudan geçiş</string>
-    <string name="audiopass_passthrough_desc">Şarkılar DAC\'a olduğu gibi ulaşır; Android onları mikslemez ya da yeniden örneklemez.</string>
     <string name="audiopass_modes">Modlar</string>
     <string name="audiopass_mode_song_rate">Şarkının oranı</string>
     <string name="audiopass_mode_song_rate_desc">Android, DAC\'ı her şarkının kendi oranında çalıştırır. Efektler çalışmaya devam eder.</string>
@@ -94,7 +92,6 @@
     <string name="audiopass_usb_permission_hint">Android, DAC her takıldığında sorar. İzin verene kadar şarkılar normal şekilde çalar.</string>
     <string name="audiopass_usb_no_dac">Bir USB DAC tak, gerisini Mochy halleder.</string>
     <string name="audiopass_fixed_volume">Kendi ses seviyesi olmayan DAC\'lar</string>
-    <string name="audiopass_fixed_volume_desc">Onları tam ölçekte çalar, bu yüzden sadece kendi düğmesi sesini kısar. Hassas kulaklıklarla bu çok yüksek olabilir.</string>
     <string name="audiopass_dac_volume">DAC ses düzeyi</string>
     <string name="audiopass_dac_volume_desc">DAC\'ın kendisinde ayarlanır, böylece müzik ölçeklenmez. Ses tuşları da onu hareket ettirir.</string>
     <string name="audiopass_value_db">%1$s dB</string>

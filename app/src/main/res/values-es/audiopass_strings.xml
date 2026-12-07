@@ -5,7 +5,6 @@
     <string name="audiopass_title_first">Ajustes</string>
     <string name="audiopass_title_second">de DAC</string>
     <string name="audiopass_joined">%1$s · %2$s</string>
-
     <string name="audiopass_status_label">estado</string>
     <string name="audiopass_status_connected">Conectado</string>
     <string name="audiopass_status_driven">Gestionado por Mochy</string>
@@ -15,7 +14,6 @@
     <string name="audiopass_status_none_hint">Conecta un DAC USB o vincula tus audífonos.</string>
     <string name="audiopass_kind_usb">DAC USB</string>
     <string name="audiopass_kind_speaker">Altavoz del teléfono</string>
-
     <string name="audiopass_info_dac">DAC</string>
     <string name="audiopass_info_maker">Fabricante</string>
     <string name="audiopass_info_usb">Audio USB</string>
@@ -31,7 +29,6 @@
     <string name="audiopass_info_also">También admite</string>
     <string name="audiopass_info_output">Salida</string>
     <string name="audiopass_info_playing">En reproducción</string>
-
     <string name="audiopass_value_uac">UAC %1$d</string>
     <string name="audiopass_value_uac_async">UAC %1$d · funciona con su propio reloj</string>
     <string name="audiopass_value_any_rate">Cualquier frecuencia</string>
@@ -48,7 +45,6 @@
     <string name="audiopass_value_jack">Conector de audífonos (Jack)</string>
     <string name="audiopass_value_le_audio">LE Audio</string>
     <string name="audiopass_value_unknown">No compartido por el sistema aún</string>
-
     <string name="audiopass_bt_reencoded">Bluetooth siempre recodifica la música, por lo que no es estrictamente Bit-Perfect. Un mejor códec pierde menos detalles.</string>
     <string name="audiopass_bt_lossless">aptX Lossless mantiene calidad CD con señal óptima.</string>
     <string name="audiopass_bt_better">Tus audífonos admiten %1$s, pero se reproduce en %2$s. Puedes cambiarlo en Opciones de desarrollador.</string>
@@ -58,15 +54,12 @@
     <string name="audiopass_bt_permission">Mostrar códec</string>
     <string name="audiopass_bt_permission_hint">Mochy necesita permiso de Dispositivos cercanos para detectar el códec en uso.</string>
     <string name="audiopass_bt_unknown_hint">Este dispositivo mostrará el códec tan pronto como cambie.</string>
-
     <string name="audiopass_options">Opciones</string>
     <string name="audiopass_prefer_usb">Usar el DAC al conectar</string>
     <string name="audiopass_hires">Salida de alta resolución (32-bit)</string>
     <string name="audiopass_exclusive">Modo exclusivo</string>
     <string name="audiopass_resampler">Resampleador Hi-Fi propio de Mochy</string>
-    <string name="audiopass_resampler_desc">Solo para altavoces y conector de audífonos. Procesa el audio con un filtro más limpio que el mezclador de Android.</string>
     <string name="audiopass_passthrough">Pasarela Bit-perfect (Passthrough)</string>
-    <string name="audiopass_passthrough_desc">El audio llega al DAC tal como es, sin mezclas ni resampleos de Android.</string>
     <string name="audiopass_modes">Modos</string>
     <string name="audiopass_mode_song_rate">Frecuencia original de la canción</string>
     <string name="audiopass_mode_song_rate_desc">Android ejecuta el DAC a la frecuencia propia de cada canción. Los efectos permanecen activos.</string>
@@ -79,7 +72,6 @@
     <string name="audiopass_mode_exclusive_dac">DAC integrado</string>
     <string name="audiopass_mode_exclusive_dac_desc">Para reproductores con DAC propio: la salida de audífonos se abre exclusivamente para Mochy.</string>
     <string name="audiopass_mode_needs">Requiere Android %1$s</string>
-
     <string name="audiopass_blockers_title">Bit-perfect esperará a que estos ajustes se desactivan</string>
     <string name="audiopass_blockers_clear_title">Sin interferencias activas</string>
     <string name="audiopass_blockers_button">Desactivar estos ajustes</string>
@@ -101,14 +93,12 @@
     <string name="audiopass_usb_permission_hint">Android solicitará confirmación al conectar el DAC USB.</string>
     <string name="audiopass_usb_no_dac">Conecta un DAC USB y Mochy tomará el control.</string>
     <string name="audiopass_fixed_volume">DACs sin control de volumen propio</string>
-    <string name="audiopass_fixed_volume_desc">Reproduce a escala completa. Ten cuidado al usar audífonos de alta sensibilidad.</string>
     <string name="audiopass_dac_volume">Volumen del DAC</string>
     <string name="audiopass_dac_volume_desc">Ajustado en el propio hardware del DAC.</string>
     <string name="audiopass_value_db">%1$s dB</string>
     <string name="audiopass_blocker_lossy_direct">Las canciones con pérdida van al DAC sin procesado adicional.</string>
     <string name="audiopass_blockers_restore">Volver a activar estos ajustes</string>
     <string name="audiopass_beta">BETA</string>
-
     <string name="audiopass_stat_label">Pasarela (Passthrough)</string>
     <string name="audiopass_stat_off">Desactivado, el audio procesa por el mezclador de Android</string>
     <string name="audiopass_stat_song_rate">Frecuencia original: Android aún procesa la mezcla</string>
@@ -123,7 +113,6 @@
     <string name="audiopass_stat_skip_no_access">Mochy no tiene acceso al DAC todavía. Toca Permitir acceso USB en Audio Pass</string>
     <string name="audiopass_stat_skip_dac_cant">Tu DAC no admite la frecuencia o profundidad de bits de esta canción</string>
     <string name="audiopass_stat_unknown">Activado, pero esta canción se reprodujo del modo estándar</string>
-
     <string name="audiopass_offer_title">Hay ajustes interfiriendo con la pasarela</string>
     <string name="audiopass_offer_body">Passthrough requiere que nada altere el sonido. Actualmente activos:</string>
     <string name="audiopass_offer_keep">Mantenerlos activos</string>

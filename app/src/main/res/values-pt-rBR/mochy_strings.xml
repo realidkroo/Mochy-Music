@@ -1,13 +1,11 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="explore">Explorar</string>
     <string name="tab_explore">Explorar</string>
     <string name="tab_Suggestions">Sugestões</string>
     <string name="tab_album">Álbum</string>
-
     <string name="local_history">Local</string>
     <string name="remote_history">Remoto</string>
-
     <string name="charts">Paradas</string>
     <string name="back_button_desc">Voltar</string>
     <string name="no_title">Sem título</string>
@@ -25,15 +23,13 @@
     <string name="other_results">Outros</string>
     <string name="parsed_from_link">Obtido do link</string>
     <string name="album_text">Álbum</string>
-	<string name="by_text">Por </string>
-	<string name="artist">Artista </string>
-	<string name="explicit">Explícito</string>
-	
+    <string name="by_text">Por </string>
+    <string name="artist">Artista </string>
+    <string name="explicit">Explícito</string>
     <string name="weeks">Semanas</string>
     <string name="months">Meses</string>
     <string name="years">Anos</string>
     <string name="continuous">Contínuo</string>
-
     <string name="liked">Curtidas</string>
     <string name="offline">Baixadas</string>
     <string name="my_top">Mais ouvidas</string>
@@ -57,7 +53,6 @@
     <string name="text_color">Cor do texto</string>
     <string name="secondary_text_color">Cor do texto secundário</string>
     <string name="background_color">Cor do plano de fundo</string>
-
     <string name="added_to_play_next">Adicionado para reproduzir a seguir</string>
     <string name="added_to_queue">Adicionado à fila</string>
     <string name="remove_from_cache">Remover do cache</string>
@@ -76,7 +71,6 @@
     <string name="show_artist_video_desc">Exibir um vídeo em loop ao lado do nome do artista na página dele</string>
     <string name="show_artist_background_video">Mostrar vídeo de fundo do artista</string>
     <string name="show_artist_background_video_desc">Exibir uma animação em vídeo atrás da imagem do artista</string>
-
     <!-- Menu descriptions -->
     <string name="download_playlist_desc">Baixar todas as músicas para reprodução off-line</string>
     <string name="remove_download_playlist_desc">Remover todas as músicas baixadas desta playlist</string>
@@ -92,7 +86,6 @@
     <string name="link_copied">Link copiado para a área de transferência</string>
     <string name="starting_radio">Iniciando rádio</string>
     <string name="now_playing">Reproduzindo agora</string>
-
     <string name="lyrics">Letras</string>
     <string name="close">Fechar</string>
     <string name="minimum_volume">Volume mínimo</string>
@@ -109,9 +102,7 @@
     <string name="show_album_canvas_desc">Exibir Canvas animado no álbum</string>
     <string name="rotating_thumbnail">Miniatura giratória</string>
     <string name="rotating_thumbnail_desc">Ativar efeito de animação de rotação na miniatura</string>
-
     <string name="already_in_playlist">Já está na playlist:</string>
-
     <plurals name="n_element">
         <item quantity="one">%d item</item>
         <item quantity="other">%d itens</item>
@@ -120,23 +111,19 @@
         <item quantity="one">%d vez</item>
         <item quantity="other">%d vezes</item>
     </plurals>
-
     <string name="seek_backward">Voltar 5 segundos</string>
     <string name="seek_forward">Avançar 5 segundos</string>
     <string name="seek_forward_dynamic">Avançar %1$d segundos</string>
     <string name="seek_backward_dynamic">Voltar %1$d segundos</string>
     <string name="seek_seconds_addup">Avanço progressivo</string>
     <string name="seek_seconds_addup_description">Quando ativado, adiciona mais 5 segundos a cada novo avanço.</string>
-
     <string name="continue_playing_next_in_queue">Continuar reproduzindo a próxima música da fila</string>
     <string name="next_in_queue">Próxima na fila</string>
     <string name="upcoming_recommendations">Próximas recomendações</string>
     <string name="continue_playing">Continuar reproduzindo</string>
     <string name="similar_content">Conteúdo semelhante</string>
-
     <string name="login_settings">Configurações de login</string>
     <string name="general_settings">Configurações gerais</string>
-
     <string name="player_background_style">Estilo do plano de fundo do reprodutor</string>
     <string name="player_background_solid">Sólido</string>
     <string name="follow_theme">Seguir o tema</string>
@@ -185,7 +172,6 @@
     <string name="skip_silence_desc">Avançar rapidamente pelos trechos silenciosos das músicas</string>
     <string name="skip_silence_instant">Pular o silêncio instantaneamente</string>
     <string name="skip_silence_instant_desc">Avançar durante os momentos de silêncio em vez de acelerar a reprodução</string>
-
     <string name="google">Google</string>
     <string name="discord">Discord</string>
     <string name="advanced_login">Entrar com token</string>
@@ -195,14 +181,12 @@
     <string name="ytm_sync">Sincronizar automaticamente com sua conta do YouTube Music</string>
     <string name="yt_sync">Sincronização automática com a conta</string>
     <string name="more_content">Mais conteúdo</string>
-    
     <!-- Playlist cover edit -->
     <string name="edit_playlist_cover">Editar capa da playlist</string>
     <string name="edit_playlist_cover_note">Observação: sua conta precisa estar vinculada a um número de telefone e verificada no YouTube Music para alterar a capa da playlist.</string>
     <string name="edit_playlist_cover_note_wait">Depois de selecionar uma imagem, aguarde um momento até que a nova capa apareça na playlist.</string>
     <string name="choose_from_library">Escolher da biblioteca</string>
     <string name="remove_custom_image">Remover imagem personalizada</string>
-
     <!-- General -->
     <string name="general">Geral</string>
     <string name="proxy">Proxy</string>
@@ -226,7 +210,6 @@
     <string name="enable_authentication">Ativar autenticação</string>
     <string name="discord_use_details">Usar detalhes em vez do estado</string>
     <string name="discord_use_details_description">Destacar o título da música em vez dos nomes dos artistas</string>
-
     <string name="audio_quality_max">Máxima (beta)</string>
     <string name="enable_similar_content">Ativar conteúdo semelhante</string>
     <string name="similar_content_desc">Adicionar automaticamente mais músicas semelhantes quando a fila chegar ao fim</string>
@@ -238,18 +221,14 @@
     <string name="min_playback_duration_description">Tempo mínimo de uma música que precisa ser reproduzido para que ela seja considerada ouvida</string>
     <string name="percentage_format">%d%%</string>
     <string name="minimum_playback_duration">Duração mínima de reprodução</string>
-
     <string name="import_online">Importar playlists \"m3u\"</string>
     <string name="import_csv">Importar playlists \"csv\"</string>
     <string name="playlist_add_local_to_synced_note">Observação: não é possível adicionar músicas locais a playlists sincronizadas/remotas. As demais combinações são válidas.</string>
-
     <string name="auto_download_on_like">Baixar automaticamente ao curtir</string>
     <string name="auto_download_on_like_desc">Baixar músicas automaticamente quando você curtir</string>
-
     <string name="swipe_sensitivity">Sensibilidade do gesto no minirreprodutor</string>
     <string name="swipe_sensitivity_desc">Ajustar a sensibilidade dos gestos de deslizar para mudar de música</string>
     <string name="sensitivity_percentage">%1$d%%</string>
-
     <string name="clear_song_cache_dialog">Tem certeza de que deseja limpar todas as músicas em cache?</string>
     <string name="clear_image_cache_dialog">Tem certeza de que deseja limpar todas as imagens em cache?</string>
     <string name="clear_downloads_dialog">Tem certeza de que deseja limpar todos os downloads?</string>
@@ -257,17 +236,12 @@
     <string name="logout_dialog_message">Deseja manter toda a biblioteca e os demais dados?</string>
     <string name="logout_keep_data">Manter dados</string>
     <string name="logout_clear_data">Limpar dados</string>
-
     <string name="disable">Desativar</string>
-
     <string name="pause_remote_listen_history">Pausar o compartilhamento do histórico de reprodução com o YouTube Music</string>
     <string name="not_logged_in_youtube">Você não está conectado ao YouTube</string>
-
     <string name="default_links">Abrir links compatíveis</string>
     <string name="open_app_settings_error">Não foi possível abrir as configurações do aplicativo</string>
-
     <string name="release_notes">Notas da versão</string>
-
     <string name="all_time">Todo o período</string>
     <string name="past_24_hours">Últimas 24 horas</string>
     <string name="past_week">Última semana</string>
@@ -292,14 +266,12 @@
         <item quantity="one">1 segundo</item>
         <item quantity="other">%d segundos</item>
     </plurals>
-
     <!-- Player Settings -->
     <string name="disable_load_more_when_repeat_all">Desativar carregamento adicional ao repetir tudo</string>
     <string name="disable_load_more_when_repeat_all_desc">Não carregar automaticamente mais músicas nem conteúdo semelhante quando o modo Repetir tudo estiver ativado</string>
     <string name="pause_music_when_media_is_muted">Pausar a música quando o áudio da mídia estiver silenciado</string>
     <string name="resume_on_bluetooth_connect">Retomar ao conectar Bluetooth</string>
     <string name="keep_screen_on_when_player_is_expanded">Manter a tela ligada quando o reprodutor estiver expandido</string>
-
     <string name="crossfade">Transição suave entre músicas</string>
     <string name="crossfade_desc">Criar uma transição entre as músicas</string>
     <string name="crossfade_duration">Duração da transição</string>
@@ -309,7 +281,6 @@
     <string name="crossfade_beta_message">A transição suave é um recurso novo e pode apresentar erros. Se encontrar algum problema, informe-o.
 
 Este recurso desativa a transferência direta de áudio devido a limitações técnicas.</string>
-
     <!-- Romanization Settings -->
     <string name="lyrics_romanization_cyrillic">Cirílico</string>
     <string name="lyrics_romanize_title">Romanização</string>
@@ -336,10 +307,8 @@ Por padrão, o idioma é determinado com base na música inteira. Com esta opç�
 Caso não tenha problemas, recomendamos manter esta opção desativada.</string>
     <string name="line_by_line_dialog_enable">Ativar</string>
     <string name="romanize_current_track">Romanizar faixa atual</string>
-
     <!-- Lyrics Offset Settings -->
     <string name="lyrics_offset">Ajuste de sincronização das letras</string>
-
     <!-- Material 3 Settings Sections -->
     <string name="settings_section_ui">Interface</string>
     <string name="settings_section_privacy">Privacidade e segurança</string>
@@ -347,26 +316,21 @@ Caso não tenha problemas, recomendamos manter esta opção desativada.</string>
     <string name="settings_section_player_content">Reprodutor e conteúdo</string>
     <string name="settings_section_storage">Armazenamento e dados</string>
     <string name="settings_section_system">Sistema e sobre</string>
-
     <!-- Updater -->
     <string name="updater">Atualizador</string>
     <string name="check_for_updates">Verificar atualizações automaticamente</string>
     <string name="update_available_title">Atualização disponível</string>
     <string name="update_channel_name">Atualizações do aplicativo</string>
     <string name="update_channel_desc">Notificações sobre novas versões</string>
-
     <!-- Offload -->
     <string name="audio_offload">Ativar transferência direta de áudio</string>
     <string name="audio_offload_description">Usar a rota de transferência direta de áudio durante a reprodução. Desativá-la pode aumentar o consumo de energia, mas pode ser útil caso ocorram problemas na reprodução ou no pós-processamento do áudio.</string>
     <string name="audio_offload_disabled_by_crossfade">Desativado porque a transição suave está ativa</string>
-
     <!-- Google Cast -->
     <string name="google_cast">Google Cast</string>
     <string name="google_cast_description">Ativar a transmissão de áudio para Chromecast e outros dispositivos compatíveis com Cast</string>
-
     <string name="lyrics_romanize_macedonian">Romanizar letras em macedônio</string>
     <string name="lyrics_romanize_as_main">Exibir letras romanizadas como principais</string>
-
     <string name="integrations">Integrações</string>
     <string name="username">Nome de usuário</string>
     <string name="password">Senha</string>
@@ -376,25 +340,19 @@ Caso não tenha problemas, recomendamos manter esta opção desativada.</string>
     <string name="scrobble_page_subtitle">Registro de reproduções</string>
     <string name="scrobble_account">Conta</string>
     <string name="scrobble_sign_in_title">Entrar no %1$s</string>
-    <string name="scrobble_sign_in_desc">Mantenha seu histórico de reprodução, estatísticas e recomendações nesse serviço</string>
     <string name="scrobble_not_set_up">Não configurado nesta versão do Mochy</string>
     <string name="scrobble_to">Registrar reproduções em %1$s</string>
     <string name="scrobble_signed_in_as">Conectado como %1$s</string>
     <string name="scrobble_paused_signed_in_as">Pausado. Conectado como %1$s</string>
     <string name="scrobble_open_profile">Abrir seu perfil</string>
-    <string name="scrobble_open_profile_desc">Suas reproduções registradas e estatísticas em %1$s</string>
     <string name="scrobble_sign_out">Desconectar</string>
-    <string name="scrobble_sign_out_desc">O Mochy deixará de registrar suas reproduções no %1$s</string>
     <string name="scrobble_while_listening">Durante a reprodução</string>
     <string name="scrobble_now_playing">Reproduzindo agora</string>
-    <string name="scrobble_now_playing_desc">Mostrar no seu perfil a música que está tocando no momento</string>
     <string name="scrobble_send_likes">Enviar curtidas</string>
-    <string name="scrobble_send_likes_desc">Curtir uma música aqui também registra a curtida nesse serviço</string>
     <plurals name="scrobble_plays_waiting">
         <item quantity="one">%d reprodução aguardando envio</item>
         <item quantity="other">%d reproduções aguardando envio</item>
     </plurals>
-    <string name="scrobble_plays_waiting_desc">As reproduções são enviadas automaticamente quando você volta a ficar on-line. Toque para enviá-las agora.</string>
     <string name="scrobble_all_sent">Tudo enviado</string>
     <string name="scrobble_send_later">Ainda não foi possível enviar. O Mochy continuará tentando sempre que você estiver on-line.</string>
     <string name="scrobble_signed_in">Conectado ao %1$s como %2$s. A partir de agora, as músicas que você reproduzir serão registradas.</string>
@@ -408,7 +366,6 @@ Caso não tenha problemas, recomendamos manter esta opção desativada.</string>
     <string name="scrobble_sign_in_busy">O %1$s não conseguiu conectar você no momento. Tente novamente daqui a pouco.</string>
     <string name="scrobble_sign_in_offline">Não foi possível acessar o %1$s. Verifique sua conexão e tente novamente.</string>
     <string name="scrobble_sign_up">Ainda não tem uma conta? Crie uma em %1$s</string>
-
     <!-- Last.fm -->
     <string name="lastfm_integration">Integração com o Last.fm</string>
     <string name="enable_scrobbling">Ativar registro de reproduções</string>
@@ -416,14 +373,12 @@ Caso não tenha problemas, recomendamos manter esta opção desativada.</string>
     <string name="last_fm_send_likes">Enviar curtidas/descurtidas</string>
     <string name="last_fm_send_likes_description">Curtir ou descurtir músicas no Last.fm quando elas forem curtidas ou descurtidas no Mochy</string>
     <string name="logging_in">Conectando…</string>
-
     <string name="scrobbling_configuration">Configuração do registro de reproduções</string>
     <string name="scrobble_min_track_duration">Registrar músicas com duração superior a</string>
     <string name="scrobble_delay_percent">Percentual de atraso para registro</string>
     <string name="scrobble_delay_minutes">Atraso do registro em minutos</string>
     <string name="hide_video_songs">Ocultar músicas em vídeo</string>
     <string name="hide_youtube_shorts">Ocultar Shorts do YouTube</string>
-
     <string name="details_desc">Ver informações da música</string>
     <string name="edit_desc">Alterar o título ou o artista</string>
     <string name="start_radio_desc">Criar uma estação com base neste item</string>
@@ -445,7 +400,6 @@ Caso não tenha problemas, recomendamos manter esta opção desativada.</string>
     <string name="cache_size_warning_title">Atenção!</string>
     <string name="cache_size_warning_message">Você escolheu um limite de cache menor do que o espaço usado atualmente pelo aplicativo (%1$s). Se continuar, o aplicativo poderá remover alguns itens de %2$s do cache para respeitar o novo limite. Deseja continuar?</string>
     <string name="cache_size_warning_confirm">Continuar</string>
-
     <!-- Lyrics Animation Styles -->
     <string name="lyrics_animation_style">Estilo da animação palavra por palavra</string>
     <string name="none">Nenhum</string>
@@ -504,7 +458,6 @@ do ano</string>
     <string name="wrapped_playlist_title">Sua Retrospectiva %s</string>
     <string name="wrapped_create_playlist">Criar playlist</string>
     <string name="wrapped_playlist_saved">Playlist salva</string>
-
     <!-- Equalizer UI -->
     <plurals name="profiles_count">
         <item quantity="one">%d perfil</item>
@@ -526,7 +479,6 @@ do ano</string>
     <string name="import_error_title">Erro de importação</string>
     <string name="error_title">Erro</string>
     <string name="error_eq_apply_failed">Falha ao aplicar o perfil do equalizador: %1$s</string>
-
     <!-- mochyEqualizer Strings -->
     <string name="mochy_equalizer">mochyEqualizer</string>
     <string name="mochy_equalizer_desc">Ajuste acústico e efeitos em nível profissional</string>
@@ -567,7 +519,6 @@ do ano</string>
     <string name="eq_manage_presets">Gerenciar predefinições</string>
     <string name="eq_delete_selected">Excluir</string>
     <string name="eq_no_custom_presets">Nenhuma predefinição personalizada encontrada</string>
-
     <!-- Hardcoded strings -->
     <string name="found_in_settings_content">Encontrado em Configurações &gt; Conteúdo</string>
     <string name="plays">reproduções</string>
@@ -582,13 +533,11 @@ do ano</string>
     <string name="copied_artist">Artista copiado</string>
     <string name="error_playing">Erro ao reproduzir</string>
     <string name="failed_to_parse_proxy">Não foi possível interpretar a URL do proxy.</string>
-
     <!-- Playback errors -->
     <string name="error_playback_failed">Falha na reprodução</string>
     <string name="error_copied">Informações do erro copiadas para a área de transferência</string>
     <string name="copy_error">Copiar erro</string>
     <string name="error_copy_hint">Copiar informações do erro para ajudar os desenvolvedores a diagnosticar o problema</string>
-
     <!-- Widget strings -->
     <string name="album_art">Capa do álbum</string>
     <string name="no_song_playing">Nenhuma música em reprodução</string>
@@ -604,21 +553,18 @@ do ano</string>
     <string name="turntable_widget_description">Widget de música circular com controles de reprodução e curtida</string>
     <string name="widget_music_player">Reprodutor de música</string>
     <string name="widget_turntable">Vitrola</string>
-
     <!-- Player Client Settings -->
     <string name="player_client">Cliente do reprodutor</string>
     <string name="player_client_android_vr">Android VR</string>
     <string name="player_client_android_vr_desc">Opção mais rápida. URLs de transmissão direta sem descriptografia de assinatura. Recomendado para a maioria dos usuários.</string>
     <string name="player_client_web_remix">Web Remix</string>
     <string name="player_client_web_remix_desc">Mais lento, mas compatível com formatos premium. Usa descriptografia de assinatura em JavaScript, o que adiciona cerca de 5 a 10 segundos ao início da reprodução.</string>
-
     <!-- Decryption Library Settings -->
     <string name="decryption_library">Biblioteca de descriptografia</string>
     <string name="decryption_library_newpipe">NewPipe Extractor (oficial)</string>
     <string name="decryption_library_newpipe_desc">Biblioteca oficial da equipe NewPipe. É a mais atualizada em relação às mudanças do YouTube. Recomendada como padrão. Se falhar, usa automaticamente a API do PipePipe como alternativa.</string>
     <string name="decryption_library_pipepipe_api">API do PipePipe</string>
     <string name="decryption_library_pipepipe_api_desc">Descriptografia baseada em API usando o MetroExtractor. É mais rápida, mas depende de uma API externa. Se falhar, usa automaticamente o NewPipe como alternativa.</string>
-
     <!-- Listen Together -->
     <string name="together">Juntos</string>
     <string name="listen_together">Ouvir juntos</string>
@@ -713,7 +659,6 @@ do ano</string>
     <string name="listen_together_no_blocked_users">Nenhum usuário bloqueado</string>
     <string name="unblock">Desbloquear</string>
     <string name="user_blocked_by_host">Usuário bloqueado pelo anfitrião</string>
-
     <!-- AI Lyrics Translation -->
     <string name="ai_lyrics_translation">Tradução de letras por IA</string>
     <string name="ai_translating_lyrics">Traduzindo letras…</string>
@@ -750,7 +695,6 @@ do ano</string>
     <string name="ai_deepl_formality_default">Padrão</string>
     <string name="ai_deepl_formality_more">Mais formal</string>
     <string name="ai_deepl_formality_less">Menos formal</string>
-
     <!-- Crash Handler -->
     <string name="crash_title">O aplicativo parou</string>
     <string name="crash_description">Ocorreu um erro inesperado. Compartilhe o relatório de falha para nos ajudar a corrigir o problema.</string>
@@ -760,7 +704,6 @@ do ano</string>
     <string name="crash_report_subject">Relatório de falha do Mochy</string>
     <string name="crash_close">Fechar</string>
     <string name="crash_no_log">Nenhum registro de falha disponível</string>
-
     <!-- Theme Palette Names -->
     <string name="palette_dynamic">Dinâmica</string>
     <string name="palette_crimson">Carmesim</string>
@@ -782,7 +725,6 @@ do ano</string>
     <string name="palette_brown">Marrom</string>
     <string name="palette_grey">Cinza</string>
     <string name="palette_blue_grey">Cinza-azulado</string>
-
     <!-- Theme Content Descriptions -->
     <string name="cd_back">Voltar</string>
     <string name="cd_pure_black_mode">Modo preto absoluto</string>
@@ -793,7 +735,6 @@ do ano</string>
     <string name="play_all">Reproduzir tudo</string>
     <string name="enable_high_refresh_rate">Ativar alta taxa de atualização</string>
     <string name="enable_high_refresh_rate_desc">Forçar a tela a usar a maior taxa de atualização compatível (por exemplo, 120 Hz)</string>
-
     <!-- Music Recognition -->
     <string name="recognition">Reconhecimento</string>
     <string name="recognize_music">Reconhecer música</string>
@@ -811,7 +752,6 @@ do ano</string>
     <string name="hold_to_recognize">Mantenha pressionado o ícone de pesquisa para reconhecer uma música</string>
     <string name="play_on_app">Reproduzir no Mochy</string>
     <string name="recognized_track">Faixa reconhecida</string>
-
     <!-- CSV Import Strings -->
     <string name="map_csv_columns">Mapear colunas do CSV</string>
     <string name="first_row_is_header">A primeira linha é o cabeçalho</string>
@@ -824,7 +764,6 @@ do ano</string>
     <string name="column_label">Coluna %d</string>
     <string name="csv_import_failed">Falha ao importar o arquivo CSV</string>
     <string name="csv_preview_failed">Falha ao gerar a prévia do arquivo CSV</string>
-
     <!-- Discord Integration Redesign -->
     <string name="discord_integration_settings">Integração com o Discord</string>
     <string name="discord_status">Status</string>
@@ -873,7 +812,6 @@ acesso rápido</string>
     <string name="speed_dial_picking">Escolhendo…</string>
     <string name="randomize_home_order">Embaralhar ordem da tela inicial</string>
     <string name="randomize_home_order_desc">Reorganizar aleatoriamente as seções da tela inicial usando prioridades ponderadas</string>
-
     <!-- Daily Discover -->
     <string name="daily_discover_sounds_like">Parece com %1$s</string>
     <string name="your_daily_discover">Sua descoberta diária</string>
@@ -887,7 +825,7 @@ acesso rápido</string>
     <string name="monthly_listeners">Mensais</string>
     <string name="unlock_queue">Desbloquear fila</string>
     <string name="lock_queue">Bloquear fila</string>
-<!--    //Members-->
+    <!--    //Members-->
 
     <!-- ShowMediaInfo -->
     <string name="song_info">Informações da música</string>
@@ -899,8 +837,7 @@ acesso rápido</string>
     <string name="song_info_views_count">%s visualizações</string>
     <string name="song_info_likes_count">%s curtidas</string>
     <string name="song_info_no_description">Nenhuma descrição disponível</string>
-
-<!--    changelog-->
+    <!--    changelog-->
     <string name="error_loading_changelog">Erro ao carregar o registro de alterações</string>
     <string name="no_old_releases_with_changelog">Nenhuma versão antiga com registro de alterações encontrada</string>
     <string name="failed_to_fetch_changelog">Falha ao buscar o registro de alterações</string>
@@ -913,7 +850,6 @@ acesso rápido</string>
     <string name="version_code">Código da versão</string>
     <string name="namespace">Namespace</string>
     <string name="telegram_channel">Telegram</string>
-
     <!-- Onboarding -->
     <string name="welcome_to">Bem-vindo ao</string>
     <string name="welcome_lets_listen">Vamos começar a ouvir!</string>
@@ -943,38 +879,28 @@ acesso rápido</string>
     </string-array>
     <string name="welcome_preparing_subtitle">Vamos deixar tudo pronto para você.</string>
     <string name="get_started">Começar</string>
-
     <string name="perm_required">Obrigatória</string>
     <string name="perm_permissions">Permissões</string>
     <string name="perm_intro_text">Estas permissões são necessárias para o funcionamento correto do Mochy. Conceda-as para continuar.</string>
-
     <string name="perm_notif_title">Notificações</string>
     <string name="perm_notif_desc">Saiba imediatamente quando uma música estiver tocando e controle a reprodução pela barra de notificações.</string>
-
     <string name="perm_install_title">Instalação de aplicativos</string>
     <string name="perm_install_desc">Necessária para baixar e instalar atualizações do aplicativo sem complicações.</string>
-
     <string name="feat_discover">Descobrir</string>
     <string name="feat_features">Recursos</string>
     <string name="feat_intro">Explore tudo o que o Mochy oferece para sua experiência musical.</string>
-
     <string name="feat_lyrics_title">Letras inteligentes</string>
     <string name="feat_lyrics_desc">Aproveite letras sincronizadas palavra por palavra para milhões de músicas.</string>
-
     <string name="feat_download_title">Reprodução off-line</string>
     <string name="feat_download_desc">Baixe suas faixas favoritas e ouça em qualquer lugar, a qualquer hora.</string>
-
     <string name="feat_quality_title">Qualidade premium</string>
     <string name="feat_quality_desc">Transmita e baixe músicas.</string>
-
     <string name="feat_update_title">Atualizações dinâmicas</string>
     <string name="feat_update_desc">Mantenha o aplicativo sempre atualizado com nosso atualizador integrado.</string>
-
     <string name="feat_license_title">Licença</string>
     <string name="feat_license_desc">Licença Pública Geral GNU v3.0</string>
     <string name="feat_github_title">GitHub</string>
     <string name="feat_github_desc">Projeto de código aberto</string>
-
     <string name="join_telegram">Entrar no nosso canal do Telegram</string>
     <string name="welcome_update_check">Verificar</string>
     <string name="welcome_update_status">Atualizado</string>
@@ -997,7 +923,6 @@ acesso rápido</string>
     <string name="update_info_title">Informações da atualização</string>
     <string name="manual_delete_hint_title">Limpeza manual</string>
     <string name="manual_delete_hint_desc">Você também pode excluir os arquivos manualmente. Remover APKs antigos pode ajudar o atualizador a funcionar corretamente.</string>
-
     <!-- Playback Log -->
     <string name="logs_heading">Registros</string>
     <string name="playback_logs">Registros de reprodução</string>
@@ -1046,7 +971,6 @@ acesso rápido</string>
     <string name="video_quality_auto_now">Automática · %1$s</string>
     <string name="video_quality_size">%1$dp</string>
     <string name="video_quality_fixed_desc">Mantém esta qualidade, mas pode pausar para carregar em conexões lentas</string>
-    <string name="video_quality_settings_desc">Define a nitidez dos vídeos do YouTube</string>
     <string name="video_quality_not_loaded">As resoluções aparecerão quando o vídeo carregar</string>
     <string name="video_quality_4k">4K</string>
     <string name="video_quality_sharp_desc">Se o vídeo e seu celular forem compatíveis, usa muito mais dados</string>
@@ -1057,18 +981,14 @@ acesso rápido</string>
     <string name="canvas_quality_light">Mais leve</string>
     <string name="canvas_quality_light_desc">Uma versão menor que carrega mais rápido e economiza dados</string>
     <string name="canvas_best_quality">Capas animadas mais nítidas</string>
-    <string name="canvas_best_quality_desc">Reproduz a melhor versão disponível, até 4K. A economia de dados desativa esse recurso.</string>
     <string name="video_mode_song_info">Informações da música</string>
     <string name="recap_tap_hint">toque aqui para ver sua retrospectiva!!</string>
     <string name="experimental_unlock_landscape">Ativar modo paisagem</string>
-    <string name="experimental_unlock_landscape_desc">Permitir que o aplicativo gire para a orientação horizontal</string>
-    <string name="experimental_unlock_landscape_detail">Desativado: o aplicativo permanece na vertical, independentemente de como você segurar o celular. Ativado: a tela gira junto com o celular e organiza as páginas lado a lado. Este recurso ainda está em desenvolvimento, então algumas telas podem apresentar problemas.</string>
     <string name="player_rotate">Girar</string>
     <string name="player_turn_upright">Girar para a vertical</string>
     <string name="experimental_stream_backend">Mecanismo de transmissão</string>
     <string name="experimental_stream_backend_innertubex">InnerTubeX e, depois, o clássico</string>
     <string name="experimental_stream_backend_classic">Somente o clássico</string>
-    <string name="experimental_stream_backend_detail">Define como o YouTube encontra a transmissão das músicas. O InnerTubeX é tentado primeiro; as músicas que ele não consegue reproduzir são encaminhadas ao método clássico, para que a reprodução continue. A opção \"Somente o clássico\" ignora o InnerTubeX. Toque para alternar.</string>
     <string name="video_mode_whole_video">Mostrar vídeo completo</string>
     <string name="video_mode_whole_video_desc">Desativado: o vídeo é ampliado para preencher a tela.</string>
     <plurals name="video_mode_seek_seconds">
@@ -1169,12 +1089,8 @@ acesso rápido</string>
     <string name="song_share_romanisation_main_hint">O cartão exibe a romanização; o texto original aparece abaixo</string>
     <string name="song_share_translation_hint">Cada linha no seu idioma, logo abaixo</string>
     <string name="song_share_caption">%1$s · %2$s</string>
-    <!-- a meta app id from developers.facebook.com; while it's empty instagram and facebook get the finished video instead of a story with a sticker -->
-    <string name="meta_app_id" translatable="false"/>
     <string name="yt_sync_exclude_title">Não enviar músicas importadas ao YouTube</string>
-    <string name="yt_sync_exclude_desc">Músicas e playlists do Spotify e de outros aplicativos permanecem neste celular</string>
     <string name="yt_sync_undo_title">Desfazer última sincronização</string>
-    <string name="yt_sync_undo_desc">Restaurar curtidas, biblioteca e playlists anteriores à última sincronização</string>
     <string name="yt_sync_undo_dialog_title">Desfazer a última sincronização?</string>
     <string name="yt_sync_undo_dialog_body">Escolha onde desfazer. A sincronização automática será pausada depois disso, para manter as alterações até você tocar em Sincronizar agora.</string>
     <string name="yt_sync_undo_phone">Este celular</string>
@@ -1188,7 +1104,6 @@ acesso rápido</string>
         <item quantity="other">Alterações desfeitas, mas não foi possível remover %1$d curtidas do YouTube. Tente novamente mais tarde.</item>
     </plurals>
     <string name="yt_sync_lost_likes_title">Restaurar curtidas perdidas</string>
-    <string name="yt_sync_lost_likes_desc">Restaurar músicas curtidas que foram removidas por engano durante uma sincronização</string>
     <plurals name="yt_sync_lost_likes_dialog_title">
         <item quantity="one">Restaurar 1 curtida?</item>
         <item quantity="other">Restaurar %1$d curtidas?</item>
@@ -1209,10 +1124,8 @@ acesso rápido</string>
     <string name="not_recommended_menu">Não recomendar novamente</string>
     <string name="not_recommended_done">Esta música não será mais recomendada</string>
     <string name="atmos_streaming_note">A Apple codifica o Atmos apenas para FairPlay, e o Monochrome transmite FLAC estéreo. Portanto, o Atmos vem de um módulo adicionado por link: defina a opção Dolby Atmos desse módulo como Atmos. Seus próprios arquivos de som surround também são renderizados.</string>
-
     <!-- skips that cross over, the studio version of music videos, recent searches -->
     <string name="settings_blend_skips">Misturar ao pular</string>
-    <string name="settings_blend_skips_desc">Carrega antecipadamente as músicas anterior e seguinte para que pulos, gestos e músicas escolhidas sejam integrados à reprodução com a duração da transição e os efeitos selecionados</string>
     <string name="settings_blend_ahead">Músicas carregadas antecipadamente</string>
     <plurals name="settings_blend_ahead_value">
         <item quantity="one">%d música</item>
@@ -1220,9 +1133,6 @@ acesso rápido</string>
     </plurals>
     <string name="settings_blend_ahead_desc">Carregar mais músicas antecipadamente mantém a transição suave quando você pula várias faixas seguidas. Isso consome um pouco mais de dados.</string>
     <string name="settings_blend_ahead_saver">A economia de dados está ativada; por isso, apenas a próxima música será carregada antecipadamente.</string>
-
-    <!-- crossmix: the dj-style transition and how the listener can shape it -->
-    <string name="crossmix_desc">No estilo de um DJ: analisa o ritmo, as batidas, o tom, a energia e a posição dos vocais de cada música. Depois escolhe a transição ideal e sincroniza as duas batidas, evitando que dois vocais se sobreponham.</string>
     <string name="crossmix_style_title">Transição</string>
     <string name="crossmix_style_desc">Deixe o Mochy escolher a transição ideal para cada par de músicas ou use sempre a mesma.</string>
     <string name="crossmix_style_auto">Deixar o Mochy escolher</string>
@@ -1238,27 +1148,20 @@ acesso rápido</string>
     <string name="crossmix_tempo_gentle">Leve</string>
     <string name="crossmix_tempo_full">Total</string>
     <string name="crossmix_stunts_title">Efeitos especiais</string>
-    <string name="crossmix_stunts_desc">Giros reversos, paradas de fita, subidas e quedas quando a energia muda entre as músicas</string>
     <string name="crossmix_always_mix_title">Sempre misturar</string>
-    <string name="crossmix_always_mix_desc">As duas músicas serão reproduzidas juntas em todas as transições, mesmo quando as batidas não estiverem alinhadas. Desativado, o CrossMix poderá iniciar a próxima música apenas no final ou fazer uma transição gradual.</string>
     <string name="crossmix_mixing_note">Mixando…</string>
     <string name="transition_title">Transição</string>
     <string name="transition_music_heading">Transições musicais</string>
     <string name="transition_off">Desativada (não gosto de diversão)</string>
-    <string name="transition_off_desc">Cada música termina antes de a próxima começar</string>
     <string name="transition_selected">Selecionada</string>
     <string name="transition_auto">Transição automática</string>
-    <string name="transition_auto_desc">Uma transição suave de %1$d segundos entre cada música e a próxima</string>
     <string name="transition_manual">Transição manual</string>
-    <string name="transition_manual_desc">Escolha por quanto tempo cada música se mistura à próxima</string>
     <string name="transition_manual_length">Duração</string>
     <string name="transition_seconds">%1$ds</string>
     <string name="transition_crossmix">CrossMix</string>
     <string name="transition_transport_heading">Transições ao pausar, reproduzir, avançar e retroceder</string>
     <string name="transition_fade_title">Ativar transição gradual</string>
-    <string name="transition_fade_desc">Reduz o volume suavemente ao pausar, pular ou escolher outra música e aumenta novamente ao reproduzir</string>
     <string name="settings_persistent_shuffle">Manter modo aleatório ativado</string>
-    <string name="settings_persistent_shuffle_desc">A reprodução aleatória permanece ativada ao iniciar outra playlist ou álbum, até que você a desative</string>
     <string name="auto_download_new_songs">Baixar novas músicas</string>
     <string name="speed_only_this_song">Salvar apenas para esta música</string>
     <string name="speed_only_this_song_detail">%1$s mantém esta velocidade e este tom. As outras músicas serão reproduzidas normalmente.</string>
@@ -1274,7 +1177,6 @@ acesso rápido</string>
     <string name="radio_started">Rádio ativada. Músicas semelhantes a %1$s serão reproduzidas em seguida, e a rádio continuará tocando.</string>
     <string name="radio_failed">Não foi possível iniciar uma rádio para esta música. Verifique sua conexão e tente novamente.</string>
     <string name="settings_studio_for_videos">Versão de estúdio para vídeos musicais</string>
-    <string name="settings_studio_for_videos_desc">Quando disponível, reproduz a gravação de estúdio da música em vez do vídeo musical, sem esquetes ou efeitos sonoros do vídeo</string>
     <string name="playing_studio_version">Reproduzindo a versão de estúdio</string>
     <string name="recent_searches">Pesquisas recentes</string>
     <string name="recent_searches_clear">Limpar</string>

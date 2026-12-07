@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="larp_mode">Larp 모드</string>
-    <string name="larp_mode_desc">67 도파민 충전</string>
-    <string name="larp_mode_detail">플레이어에 최대 768 kHz FLAC과 실제로 갖고 있지 않은 DAC를 표시해 자랑할 수 있습니다. 얼마나 과장할지 선택하세요. 실제 소리는 바뀌지 않습니다.</string>
     <string name="larp_sheet_image">과장에는 한계가 없습니다</string>
     <string name="larp_sheet_title">플레이어에 표시되는 일부 정보가 바뀝니다. 과장할 준비가 되었나요?</string>
     <string name="larp_sheet_body">나중에 끄는 것 잊지 마세요 :)</string>

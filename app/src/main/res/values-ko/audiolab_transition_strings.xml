@@ -13,7 +13,6 @@
     <string name="xmix_crossmix_desc">DJ처럼 각 곡의 템포, 박자, 조성, 에너지와 보컬 위치를 분석하고 27가지 전환 중 가장 적합한 방식을 선택하여 두 보컬이 겹치지 않게 합니다</string>
     <string name="xmix_crossmix_desc_unavailable">아직 조정 중이므로 켤 수 없습니다. 각 곡의 템포, 박자, 조성과 보컬을 분석하는 DJ 스타일 믹스입니다</string>
     <string name="xmix_gapless">갭리스 앨범 유지</string>
-    <string name="xmix_gapless_desc">끊김 없이 이어지는 앨범의 곡은 믹싱하지 않고 그대로 재생합니다</string>
     <string name="xmix_in_progress">작업 중</string>
     <string name="xmix_transport_title">일시정지, 재생, 다음 및 이전 곡 전환</string>
     <string name="xmix_fade_enable">페이드 사용</string>
@@ -28,9 +27,5 @@
     <string name="xmix_effect_far_away">멀어지며 사라지기</string>
     <string name="xmix_effect_reverb">풍성한 잔향</string>
     <string name="xmix_effect_filter">필터 스윕</string>
-    <string name="xmix_status_title">크로스믹스 상태</string>
-    <string name="xmix_status_empty">아직 없습니다. 다음 곡을 재생 대기열에 넣고 곡을 재생하세요</string>
     <string name="xmix_test_title">이 곡에서 테스트</string>
-    <string name="xmix_test_desc">다음 곡으로 믹싱합니다</string>
-    <string name="xmix_test_detail">다음 곡으로의 믹스를 계획한 뒤 믹스 시작 몇 초 전으로 이동합니다</string>
 </resources>
