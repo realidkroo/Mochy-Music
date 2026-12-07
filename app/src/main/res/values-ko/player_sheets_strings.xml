@@ -235,7 +235,7 @@
     <string name="ps_studio_visualizer">시각화</string>
     <string name="ps_studio_visualizer_desc">커버 주위의 막대가 음악에 맞춰 움직입니다</string>
     <string name="ps_studio_poster">포스터</string>
-    <string name="ps_studio_what_to_change">변경할 항목</string>
+    <string name="ps_studio_what_to_change">교체할 항목</string>
     <string name="ps_studio_selected">선택됨</string>
     <string name="ps_cover_edge_to_edge">화면 전체 채우기</string>
     <string name="ps_cover_squared">정사각형</string>
