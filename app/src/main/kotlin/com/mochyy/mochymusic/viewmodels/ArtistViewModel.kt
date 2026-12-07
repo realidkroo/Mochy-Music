@@ -188,8 +188,20 @@ class ArtistViewModel @Inject constructor(
             val hideExplicit = context.dataStore.get(HideExplicitKey, false)
             val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
             val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, true)
-            if (!CatalogBackend.isAvailable.value) return@launch
-            CatalogBackend.artist(artistId)
+            // the pack can still be starting when the page opens; giving up at once left the page loading for good
+            if (withTimeoutOrNull(10_000) { CatalogBackend.isAvailable.first { it } } == null) return@launch
+            // an artist saved without an online id (youtube uploads, local files) only has a made-up "LA…" id no source knows, so find the real one by name
+            val onlineId = if (ArtistEntity.isGeneratedId(artistId)) {
+                val name = database.artist(artistId).first()?.artist?.name
+                // shortcut: takes the source's top artist match for the name, like search suggestions do; a common name can land on someone else
+                name?.let { CatalogBackend.search(it, com.mochyy.mochymusic.module.catalog.SearchFilter.FILTER_ARTIST).getOrNull() }
+                    ?.items?.filterIsInstance<com.mochyy.mochymusic.module.catalog.ArtistItem>()?.firstOrNull()?.id
+            } else artistId
+            if (onlineId == null) {
+                if (_page.value == null) _loadFailed.value = true
+                return@launch
+            }
+            CatalogBackend.artist(onlineId)
                 .onSuccess { page ->
                     val filteredSections = page.sections
                         .map { section ->

@@ -119,4 +119,11 @@
     <string name="audiopass_usb_driver_mochy">Mochy 자체 드라이버</string>
     <string name="audiopass_usb_driver_libusb">libusb</string>
     <string name="audiopass_usb_driver_desc">Mochy 자체 드라이버는 DAC와 직접 통신해요. libusb는 여러 USB 오디오 플레이어가 쓰는 오픈소스 라이브러리예요. DAC에서 딸깍 소리가 나거나, 소리가 안 나거나, 시작이 안 되면 바꿔 보고, 나아지지 않으면 다시 돌려 주세요.</string>
+    <string name="audiopass_mode_native">네이티브</string>
+    <string name="audiopass_mode_native_desc">Mochy가 libFLAC으로 FLAC을 직접 디코딩하고, 모든 곡을 원래 샘플레이트 그대로 DAC에 보내요. 휴대폰에서 할 수 있는 가장 좋은 방식이에요. DAC가 지원하지 않는 샘플레이트일 때만 Mochy 자체 필터로 변환해요.</string>
+    <string name="audiopass_blocker_mix_it">재생 중인 재생목록의 Mix It (해당 재생목록 설정에서 끌 수 있어요)</string>
+    <string name="audiopass_now_converted">%1$s 독점 출력 · %2$s → %3$s kHz · %4$s비트. DAC가 곡의 원래 샘플레이트를 지원하지 않아 Mochy 자체 필터로 변환하고 있어요.</string>
+    <string name="audiopass_now_scaled">%1$s 독점 출력 · %2$s kHz · %3$s비트. 하지만 휴대폰 볼륨이 최대가 아니라서 Android가 샘플을 조정할 수 있어요. 비트 퍼펙트로 들으려면 앰프 볼륨을 낮춘 뒤 휴대폰 볼륨을 끝까지 올리세요.</string>
+    <string name="audiopass_every_rate">DAC 목록에 없는 샘플레이트까지 모두 사용</string>
+    <string name="audiopass_every_rate_desc">DAC가 재생할 수 없다고 하는 경우에도 곡을 원래 샘플레이트로 보내요. 완벽하게 재생하는 DAC도 있고 지직거리는 DAC도 있어요. 사용해 보고 소리가 나빠지는 샘플레이트가 있으면 다시 끄세요.</string>
 </resources>
