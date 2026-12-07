@@ -54,12 +54,13 @@ object TranslationProviders {
         }
     }
 
+    private val PrivateIpv4 = Regex("^(?:10\\.\\d{1,3}|192\\.168|172\\.(?:1[6-9]|2\\d|3[01]))\\.\\d{1,3}\\.\\d{1,3}$")
+
     // plain http only on this phone or the home network, for a model running on your own computer; anything else must be https
     fun allowsUrl(url: okhttp3.HttpUrl): Boolean {
         if (url.isHttps) return true
         val host = url.host
-        return host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2" || host.endsWith(".local") ||
-            host.startsWith("192.168.") || host.startsWith("10.") ||
-            Regex("^172\\.(1[6-9]|2\\d|3[01])\\.").containsMatchIn(host)
+        return host == "localhost" || host == "127.0.0.1" || host == "::1" || host.endsWith(".local") ||
+            PrivateIpv4.matches(host)
     }
 }
