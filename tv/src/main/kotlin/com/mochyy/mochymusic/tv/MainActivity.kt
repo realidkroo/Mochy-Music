@@ -534,6 +534,8 @@ private fun MochyTvRoot(
                                         currentTrack = playback.currentTrack,
                                         recentTracks = recentTracks,
                                         likedTracks = likedTracks,
+                                        followedArtists = followedArtists,
+                                        savedCollections = savedCollections,
                                         onOpenPlayer = ::openPlayer,
                                         onPlayTrack = { track ->
                                             app.playback.playTracks(listOf(track))
