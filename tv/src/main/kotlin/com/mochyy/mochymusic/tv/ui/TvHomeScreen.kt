@@ -11,12 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -31,8 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,8 +56,10 @@ private data class TvPersonalizedMix(
 
 @Composable
 fun TvHomeScreen(
+    currentTrack: TvTrack?,
     recentTracks: List<TvTrack>,
     likedTracks: List<TvTrack>,
+    onOpenPlayer: () -> Unit,
     onPlayTrack: (TvTrack) -> Unit,
     onPlayTracks: (List<TvTrack>, Int) -> Unit,
     onOpenAlbum: (String) -> Unit,
@@ -116,6 +114,25 @@ fun TvHomeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
+        if (currentTrack != null) {
+            item(key = "continue_listening") {
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .tvFocusable(scaleOnFocus = 1.01f, onClick = onOpenPlayer)
+                        .background(TvColors.Card)
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TvArtwork(url = currentTrack.thumbnailUrl, size = 44.dp, shape = TvCardShape)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(stringResource(R.string.continue_listening), style = TvText.Sub)
+                        Text(currentTrack.title, style = TvText.Item, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+
         if (heroTrack != null) {
             item(key = "hero") {
                 TvCompactHero(
@@ -177,6 +194,14 @@ fun TvHomeScreen(
             }
         } else {
             val sections = homePage?.sections.orEmpty().filter { it.items.isNotEmpty() }
+            if (sections.isEmpty() && heroTrack == null) {
+                item(key = "empty") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(R.string.empty_home), style = TvText.Section)
+                        TvPillButton(text = stringResource(R.string.retry), icon = Icons.Default.Refresh, onClick = ::load)
+                    }
+                }
+            }
             itemsIndexed(sections, key = { idx, s -> "${s.title}#$idx" }) { _, section ->
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(section.title, style = TvText.Section)
@@ -294,43 +319,36 @@ private fun TvCompactHero(
     onPlay: () -> Unit,
     onOpenArtist: (() -> Unit)?,
 ) {
-    val lowPower = LocalLowPowerMode.current
-    val bgModifier = if (lowPower) {
-        Modifier.background(TvColors.Surface)
-    } else {
-        Modifier.background(
-            Brush.horizontalGradient(
-                listOf(Color(0xFF232026), Color(0xFF141418), Color(0xFF0E0E10)),
-            ),
-        )
-    }
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .then(bgModifier)
-            .padding(24.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(TvCardShape)
+            .background(TvColors.Surface),
     ) {
-        TvArtwork(url = track.thumbnailUrl, size = 136.dp, shape = RoundedCornerShape(16.dp))
-        Spacer(Modifier.width(24.dp))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            TvBadge(text = "LISTEN NOW", accent = true)
-            Text(track.title, style = TvText.Hero, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.artist, style = TvText.Section, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TvPillButton(
-                    text = stringResource(R.string.play),
-                    icon = Icons.Default.PlayArrow,
-                    selected = true,
-                    onClick = onPlay,
-                )
-                if (onOpenArtist != null) {
+        if (!LocalLowPowerMode.current) {
+            TvAmbientBackdrop(artworkUrl = track.thumbnailUrl, modifier = Modifier.matchParentSize(), scrimAlpha = 0.46f)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TvArtwork(url = track.thumbnailUrl, size = 150.dp, shape = TvCardShape)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                TvBadge(text = "LISTEN NOW", accent = true)
+                Text(track.title, style = TvText.Hero, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(track.artist, style = TvText.Section.copy(color = TvColors.TextSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TvPillButton(
-                        text = "View Artist",
-                        onClick = onOpenArtist,
+                        text = stringResource(R.string.play),
+                        icon = Icons.Default.PlayArrow,
+                        selected = true,
+                        onClick = onPlay,
                     )
+                    if (onOpenArtist != null) {
+                        TvPillButton(text = "View Artist", onClick = onOpenArtist)
+                    }
                 }
             }
         }

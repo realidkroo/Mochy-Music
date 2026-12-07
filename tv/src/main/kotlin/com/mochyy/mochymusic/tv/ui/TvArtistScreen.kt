@@ -110,7 +110,7 @@ fun TvArtistScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(22.dp))
+                                .clip(TvCardShape)
                                 .background(
                                     Brush.horizontalGradient(
                                         listOf(
@@ -195,7 +195,7 @@ fun TvArtistScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .tvFocusable(shape = RoundedCornerShape(12.dp), scaleOnFocus = 1.02f) {
+                                    .tvFocusable(scaleOnFocus = 1.02f) {
                                         onPlayTracks(topSongs, idx)
                                     }
                                     .background(TvColors.Surface.copy(alpha = 0.85f))

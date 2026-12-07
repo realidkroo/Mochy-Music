@@ -49,6 +49,7 @@ plan.md
 implementation_plan.md
 transcript_*.txt
 docs/*
+!docs/android-tv.md
 !docs/index.html
 !docs/download.html
 !docs/download-desktop.html

@@ -8,11 +8,13 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.mochyy.mochymusic.tv.isLowRamDevice
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 private val Context.tvDataStore by preferencesDataStore(name = "mochy_tv_lite")
+private val Context.playbackDataStore by preferencesDataStore(name = "mochy_tv_playback")
 
 class TvStore(private val context: Context) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -51,6 +53,17 @@ class TvStore(private val context: Context) {
 
     val savedCollections: Flow<List<TvSavedCollection>> = context.tvDataStore.data.map { prefs ->
         decodeList<TvSavedCollection>(prefs[KEY_SAVED_COLLECTIONS])
+    }
+
+    internal suspend fun readPlaybackSnapshot(): TvPlaybackSnapshot? {
+        val raw = context.playbackDataStore.data.first()[KEY_PLAYBACK_SNAPSHOT] ?: return null
+        return runCatching { json.decodeFromString<TvPlaybackSnapshot>(raw) }
+            .getOrNull()?.takeIf { it.currentTrack != null }
+    }
+
+    internal suspend fun savePlaybackSnapshot(snapshot: TvPlaybackSnapshot) {
+        val raw = json.encodeToString(snapshot)
+        context.playbackDataStore.edit { it[KEY_PLAYBACK_SNAPSHOT] = raw }
     }
 
     suspend fun setLowPowerMode(enabled: Boolean) {
@@ -149,6 +162,7 @@ class TvStore(private val context: Context) {
         val KEY_RECENT_SEARCHES = stringPreferencesKey("recent_searches_json")
         val KEY_FOLLOWED_ARTISTS = stringPreferencesKey("followed_artists_json")
         val KEY_SAVED_COLLECTIONS = stringPreferencesKey("saved_collections_json")
+        val KEY_PLAYBACK_SNAPSHOT = stringPreferencesKey("playback_snapshot_json")
 
         const val MAX_SAVED_TRACKS = 200
         const val MAX_RECENT_TRACKS = 40

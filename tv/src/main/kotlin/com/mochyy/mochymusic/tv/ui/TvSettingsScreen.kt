@@ -9,14 +9,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.tv.BuildConfig
@@ -55,7 +57,18 @@ fun TvSettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "header") {
-            Text(stringResource(R.string.settings_title), style = TvText.Title)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painterResource(R.drawable.nav_profile),
+                    contentDescription = null,
+                    modifier = Modifier.size(52.dp),
+                    tint = TvColors.TextPrimary,
+                )
+                Text(stringResource(R.string.profile_settings_title), style = TvText.Title)
+            }
         }
 
         item(key = "fx_section") {
@@ -151,7 +164,7 @@ fun TvSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(TvCardShape)
                     .background(TvColors.Surface)
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -177,8 +190,8 @@ private fun SettingRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .tvFocusable(shape = RoundedCornerShape(14.dp), scaleOnFocus = 1.02f, onClick = onClick)
-            .background(TvColors.Surface)
+            .tvFocusable(scaleOnFocus = 1.02f, onClick = onClick)
+            .background(TvColors.Card)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),

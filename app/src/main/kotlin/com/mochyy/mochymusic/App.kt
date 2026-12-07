@@ -1,4 +1,5 @@
 // App.kt
+// Mochy Music was created by realidkroo: https://github.com/realidkroo/mochy-music.
 
 package com.mochyy.mochymusic
 

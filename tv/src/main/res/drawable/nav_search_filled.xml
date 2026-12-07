@@ -1,0 +1,5 @@
+<!-- Path geometry from the matching mobile navigation asset. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24.56dp" android:viewportWidth="43" android:viewportHeight="44">
+    <path android:pathData="M0.0,17.0 A17.0,17.0 0 1,0 34.0,17.0 A17.0,17.0 0 1,0 0.0,17.0 Z" android:fillColor="#FFFFFF" />
+    <path android:pathData="M15.5334,15.1218 L40.1218,41.4666" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" />
+</vector>

@@ -1,24 +1,33 @@
 package com.mochyy.mochymusic.tv.playback
 
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.session.MediaSession
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.mochyy.mochymusic.tv.MainActivity
 import com.mochyy.mochymusic.tv.data.LrcParser
 import com.mochyy.mochymusic.tv.data.LyricLine
 import com.mochyy.mochymusic.tv.data.TvAudioQuality
 import com.mochyy.mochymusic.tv.data.TvLyricSource
+import com.mochyy.mochymusic.tv.data.TvPlaybackSnapshot
 import com.mochyy.mochymusic.tv.data.TvStore
 import com.mochyy.mochymusic.tv.data.TvTrack
 import com.mochyy.mochymusic.tv.data.toTvTrack
@@ -30,19 +39,25 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 data class PlaybackUiState(
     val currentTrack: TvTrack? = null,
     val queue: List<TvTrack> = emptyList(),
     val currentIndex: Int = -1,
     val isPlaying: Boolean = false,
+    val playWhenReady: Boolean = false,
     val isBuffering: Boolean = false,
     val positionMs: Long = 0L,
     val positionUpdatedAtMs: Long = 0L,
@@ -71,11 +86,48 @@ class TvPlaybackController(
     private val audioFx = TvAudioEffectsEngine()
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
+    private var systemQueueJob: Job? = null
+    private var radioJob: Job? = null
     private var resolveJob: Job? = null
     private var lyricsJob: Job? = null
     private var sleepJob: Job? = null
     private var progressJob: Job? = null
     private var settingsJob: Job? = null
+    private var resolvingStream = false
+    private var pendingHistory: TvTrack? = null
+
+    private val snapshotJob = scope.launch(Dispatchers.Main) {
+        val snapshot = try {
+            store.readPlaybackSnapshot()
+        } catch (error: IOException) {
+            Log.w("TvPlayback", "Unable to read the playback snapshot", error)
+            null
+        }
+        if (snapshot != null && _state.value.currentTrack == null) {
+            pendingHistory = snapshot.currentTrack
+            _state.value = _state.value.copy(
+                queue = snapshot.queue,
+                currentIndex = snapshot.currentIndex,
+                currentTrack = snapshot.currentTrack,
+                positionMs = snapshot.resumePosition(),
+                durationMs = snapshot.durationMs,
+                shuffleEnabled = snapshot.shuffleEnabled,
+                repeatOne = snapshot.repeatOne,
+            )
+        }
+        state.map {
+            TvPlaybackSnapshot.capture(
+                it.queue, it.currentIndex, it.positionMs, it.durationMs,
+                it.isPlaying, it.shuffleEnabled, it.repeatOne,
+            )
+        }.filterNotNull().distinctUntilChanged().collect { snapshotToSave ->
+            try {
+                store.savePlaybackSnapshot(snapshotToSave)
+            } catch (error: IOException) {
+                Log.w("TvPlayback", "Unable to save the playback snapshot", error)
+            }
+        }
+    }
 
     init {
         settingsJob = scope.launch(Dispatchers.Main) {
@@ -112,14 +164,44 @@ class TvPlaybackController(
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (resolvingStream) return
                 _state.value = _state.value.copy(
                     isPlaying = isPlaying,
                     positionMs = exo.currentPosition.coerceAtLeast(0L),
                     positionUpdatedAtMs = System.currentTimeMillis(),
                 )
+                if (isPlaying) {
+                    val track = pendingHistory ?: return
+                    if (exo.currentMediaItem?.mediaId != track.id) return
+                    pendingHistory = null
+                    scope.launch(Dispatchers.Main) {
+                        try {
+                            store.recordPlayed(track)
+                        } catch (error: IOException) {
+                            Log.w("TvPlayback", "Unable to record playback history", error)
+                        }
+                    }
+                }
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!resolvingStream) _state.value = _state.value.copy(playWhenReady = playWhenReady)
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (resolvingStream) return
+                _state.value = _state.value.copy(
+                    positionMs = newPosition.positionMs.coerceAtLeast(0L),
+                    positionUpdatedAtMs = System.currentTimeMillis(),
+                )
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (resolvingStream) return
                 val sid = exo.audioSessionId
                 if (sid > 0 && !audioFx.isAttached) {
                     audioFx.attachToSession(sid)
@@ -130,30 +212,28 @@ class TvPlaybackController(
                     audioSessionId = sid.takeIf { it > 0 } ?: _state.value.audioSessionId,
                 )
                 if (playbackState == Player.STATE_ENDED) {
-                    if (_state.value.repeatOne) {
-                        exo.seekTo(0)
-                        exo.play()
-                    } else {
-                        skipNext()
+                    val current = _state.value
+                    when {
+                        current.repeatOne -> {
+                            exo.seekTo(0)
+                            exo.play()
+                        }
+                        current.hasNextTrack() -> skipNext()
+                        else -> exo.pause()
                     }
                 }
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                if (resolvingStream) return
                 _state.value = _state.value.copy(
                     isBuffering = false,
                     isPlaying = false,
+                    playWhenReady = false,
                     error = error.localizedMessage ?: "Playback failed",
                 )
             }
         })
-
-        // Wire Android TV MediaSession for hardware remote buttons & system Now Playing card
-        mediaSession = runCatching {
-            MediaSession.Builder(context, exo)
-                .setId("mochy_tv_session")
-                .build()
-        }.getOrNull()
 
         if (exo.audioSessionId > 0) {
             audioFx.attachToSession(exo.audioSessionId)
@@ -163,6 +243,86 @@ class TvPlaybackController(
         player = exo
         startProgressLoop()
         return exo
+    }
+
+    @OptIn(UnstableApi::class)
+    fun systemSession(): MediaSession {
+        mediaSession?.let { return it }
+        val exo = ensurePlayer()
+        val transport = object : ForwardingSimpleBasePlayer(exo) {
+            override fun getState(): SimpleBasePlayer.State {
+                val base = super.getState()
+                val current = _state.value
+                val commands = base.availableCommands.buildUpon()
+                    .addIf(Player.COMMAND_SEEK_TO_NEXT, current.hasNextTrack() && exo.mediaItemCount > 0)
+                    .addIf(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, current.hasNextTrack() && exo.mediaItemCount > 0)
+                    .addIf(Player.COMMAND_SEEK_TO_PREVIOUS, exo.mediaItemCount > 0)
+                    .addIf(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, current.currentIndex > 0 && exo.mediaItemCount > 0)
+                    .build()
+                return base.buildUpon().setAvailableCommands(commands).build()
+            }
+
+            override fun handleSeek(index: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> =
+                when (seekCommand) {
+                    Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> {
+                        skipNext()
+                        Futures.immediateVoidFuture()
+                    }
+                    Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> {
+                        skipPrevious()
+                        Futures.immediateVoidFuture()
+                    }
+                    else -> super.handleSeek(index, positionMs, seekCommand)
+                }
+
+            override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+                when {
+                    resolvingStream -> _state.value = _state.value.copy(playWhenReady = playWhenReady)
+                    playWhenReady && _state.value.error != null -> retryCurrentTrack()
+                    playWhenReady && exo.playbackState == Player.STATE_ENDED -> {
+                        exo.seekTo(0L)
+                        exo.play()
+                    }
+                    else -> return super.handleSetPlayWhenReady(playWhenReady)
+                }
+                return Futures.immediateVoidFuture()
+            }
+
+            fun refreshQueueCommands() = invalidateState()
+        }
+        systemQueueJob = scope.launch(Dispatchers.Main) {
+            state.map { it.hasNextTrack() to (it.currentIndex > 0) }
+                .distinctUntilChanged()
+                .collect { transport.refreshQueueCommands() }
+        }
+        val openPlayer = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_NOW_PLAYING),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return MediaSession.Builder(context, transport)
+            .setId("mochy_tv_session")
+            .setSessionActivity(openPlayer)
+            .setCallback(object : MediaSession.Callback {
+                override fun onConnect(
+                    session: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                ): MediaSession.ConnectionResult {
+                    if (!controller.isTrusted && controller.packageName != context.packageName) {
+                        return MediaSession.ConnectionResult.reject()
+                    }
+                    val commands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
+                        .remove(Player.COMMAND_SET_MEDIA_ITEM)
+                        .remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+                        .build()
+                    return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                        .setAvailablePlayerCommands(commands)
+                        .build()
+                }
+            })
+            .build()
+            .also { mediaSession = it }
     }
 
     private fun startProgressLoop() {
@@ -184,23 +344,25 @@ class TvPlaybackController(
 
     fun playTracks(tracks: List<TvTrack>, startIndex: Int = 0, fetchRadioIfSingle: Boolean = true) {
         if (tracks.isEmpty()) return
+        radioJob?.cancel()
         val index = startIndex.coerceIn(0, tracks.lastIndex)
         _state.value = _state.value.copy(
             queue = tracks,
             currentIndex = index,
             error = null,
         )
-        loadAndPlayIndex(index)
+        loadAndPlayIndex(index, newSelection = true)
 
         if (fetchRadioIfSingle && tracks.size == 1) {
             val seed = tracks[0]
-            scope.launch(Dispatchers.IO) {
-                val radio = YouTube.next(WatchEndpoint(videoId = seed.id)).getOrNull()
-                    ?.items
-                    .orEmpty()
-                    .map { it.toTvTrack() }
-                    .filterNot { it.id == seed.id }
-                    .take(24)
+            radioJob = scope.launch(Dispatchers.Main) {
+                val radio = withContext(Dispatchers.IO) {
+                    YouTube.next(WatchEndpoint(videoId = seed.id)).getOrNull()
+                        ?.items.orEmpty()
+                        .map { it.toTvTrack() }
+                        .filterNot { it.id == seed.id }
+                        .take(24)
+                }
                 if (radio.isNotEmpty() && _state.value.currentTrack?.id == seed.id) {
                     _state.value = _state.value.copy(queue = _state.value.queue + radio)
                 }
@@ -231,34 +393,44 @@ class TvPlaybackController(
     fun playQueueIndex(index: Int) {
         if (index !in _state.value.queue.indices) return
         _state.value = _state.value.copy(currentIndex = index, error = null)
-        loadAndPlayIndex(index)
+        loadAndPlayIndex(index, newSelection = true)
     }
 
     @OptIn(UnstableApi::class)
-    private fun loadAndPlayIndex(index: Int) {
-        val track = _state.value.queue.getOrNull(index) ?: return
-        _state.value = _state.value.copy(
+    private fun loadAndPlayIndex(index: Int, newSelection: Boolean) {
+        val current = _state.value
+        val track = current.queue.getOrNull(index) ?: return
+        resolveJob?.cancel()
+        resolvingStream = true
+        player?.pause()
+        if (newSelection) pendingHistory = track
+        val needsLyrics = newSelection || (current.lyrics.isEmpty() && !current.lyricsLoading)
+        _state.value = current.copy(
             currentTrack = track,
             isBuffering = true,
-            positionMs = 0L,
+            isPlaying = false,
+            playWhenReady = true,
+            positionMs = if (newSelection) 0L else current.positionMs,
             positionUpdatedAtMs = System.currentTimeMillis(),
-            durationMs = track.durationSec * 1000L,
-            lyrics = emptyList(),
-            lyricsLoading = true,
-            lyricsOffsetMs = 0L,
+            durationMs = if (newSelection) track.durationSec * 1000L else current.durationMs,
+            lyrics = if (newSelection) emptyList() else current.lyrics,
+            lyricsLoading = needsLyrics || current.lyricsLoading,
+            lyricsOffsetMs = if (newSelection) 0L else current.lyricsOffsetMs,
             formatBadge = null,
             streamSourceLabel = null,
             error = null,
         )
 
-        scope.launch(Dispatchers.IO) { store.recordPlayed(track) }
-        loadLyrics(track, preferredSource = TvLyricSource.YOULY_PLUS, allowFallback = true)
+        if (needsLyrics) {
+            val source = if (newSelection) TvLyricSource.YOULY_PLUS else current.lyricSource
+            loadLyrics(track, preferredSource = source, allowFallback = true)
+        }
 
-        resolveJob?.cancel()
         resolveJob = scope.launch {
             val quality: TvAudioQuality = runCatching { store.settings.first().audioQuality }
                 .getOrDefault(TvAudioQuality.HIGH)
             val resolved = StreamResolver.resolve(track.id, quality)
+            ensureActive()
             resolved.onSuccess { stream ->
                 withContext(Dispatchers.Main) {
                     val exo = ensurePlayer()
@@ -288,9 +460,14 @@ class TvPlaybackController(
 
                     val source = ProgressiveMediaSource.Factory(dataSourceFactory)
                         .createMediaSource(mediaItem)
-                    exo.setMediaSource(source)
+                    val selected = _state.value
+                    val resumeAt = selected.positionMs.takeIf {
+                        stream.durationMs <= 0L || it < stream.durationMs
+                    } ?: 0L
+                    resolvingStream = false
+                    exo.setMediaSource(source, resumeAt)
                     exo.prepare()
-                    exo.play()
+                    if (selected.playWhenReady) exo.play()
 
                     _state.value = _state.value.copy(
                         durationMs = stream.durationMs.takeIf { it > 0L } ?: _state.value.durationMs,
@@ -299,11 +476,16 @@ class TvPlaybackController(
                     )
                 }
             }.onFailure { err ->
-                _state.value = _state.value.copy(
-                    isBuffering = false,
-                    isPlaying = false,
-                    error = err.message ?: "Unable to load stream",
-                )
+                withContext(Dispatchers.Main) {
+                    player?.clearMediaItems()
+                    resolvingStream = false
+                    _state.value = _state.value.copy(
+                        isBuffering = false,
+                        isPlaying = false,
+                        playWhenReady = false,
+                        error = err.message ?: "Unable to load stream",
+                    )
+                }
             }
         }
     }
@@ -377,51 +559,67 @@ class TvPlaybackController(
                 }
             }
 
-            if (_state.value.currentTrack?.id == track.id) {
-                _state.value = _state.value.copy(
-                    lyrics = resolvedLines,
-                    lyricSource = resolvedSource,
-                    lyricsLoading = false,
-                )
+            withContext(Dispatchers.Main) {
+                if (_state.value.currentTrack?.id == track.id) {
+                    _state.value = _state.value.copy(
+                        lyrics = resolvedLines,
+                        lyricSource = resolvedSource,
+                        lyricsLoading = false,
+                    )
+                }
             }
         }
     }
 
     fun togglePlayPause() {
         scope.launch(Dispatchers.Main) {
-            val exo = player ?: return@launch
-            if (exo.isPlaying) exo.pause() else exo.play()
+            val exo = player
+            val current = _state.value
+            when {
+                resolvingStream -> _state.value = current.copy(playWhenReady = !current.playWhenReady)
+                current.error != null || exo == null || exo.mediaItemCount == 0 -> retryCurrentTrack()
+                exo.playbackState == Player.STATE_ENDED -> {
+                    exo.seekTo(0L)
+                    exo.play()
+                }
+                exo.playWhenReady -> exo.pause()
+                else -> exo.play()
+            }
         }
     }
 
+    fun retryCurrentTrack() {
+        if (!resolvingStream) loadAndPlayIndex(_state.value.currentIndex, newSelection = false)
+    }
+
     fun pause() {
-        scope.launch(Dispatchers.Main) { player?.pause() }
+        scope.launch(Dispatchers.Main) {
+            if (resolvingStream) _state.value = _state.value.copy(playWhenReady = false) else player?.pause()
+        }
     }
 
     fun seekTo(targetMs: Long) {
         scope.launch(Dispatchers.Main) {
-            val exo = player ?: return@launch
-            val dur = exo.duration.takeIf { it > 0 } ?: _state.value.durationMs
-            val clamped = targetMs.coerceIn(0L, dur.coerceAtLeast(0L))
-            exo.seekTo(clamped)
-            _state.value = _state.value.copy(
-                positionMs = clamped,
-                positionUpdatedAtMs = System.currentTimeMillis(),
-            )
+            updatePlaybackPosition(targetMs)
         }
     }
 
     fun seekBy(deltaMs: Long) {
         scope.launch(Dispatchers.Main) {
-            val exo = player ?: return@launch
-            val dur = exo.duration.takeIf { it > 0 } ?: _state.value.durationMs
-            val target = (exo.currentPosition + deltaMs).coerceIn(0L, dur.coerceAtLeast(0L))
-            exo.seekTo(target)
-            _state.value = _state.value.copy(
-                positionMs = target,
-                positionUpdatedAtMs = System.currentTimeMillis(),
-            )
+            val position = activePlayer()?.currentPosition ?: _state.value.positionMs
+            updatePlaybackPosition(position + deltaMs)
         }
+    }
+
+    private fun activePlayer(): ExoPlayer? =
+        player?.takeIf { !resolvingStream && it.currentMediaItem != null }
+
+    private fun updatePlaybackPosition(targetMs: Long) {
+        val exo = activePlayer()
+        val duration = exo?.duration?.takeIf { it > 0 } ?: _state.value.durationMs
+        val target = targetMs.coerceIn(0L, duration.coerceAtLeast(0L))
+        exo?.seekTo(target)
+        _state.value = _state.value.copy(positionMs = target, positionUpdatedAtMs = System.currentTimeMillis())
     }
 
     fun skipNext() {
@@ -439,13 +637,9 @@ class TvPlaybackController(
 
     fun skipPrevious() {
         scope.launch(Dispatchers.Main) {
-            val exo = player
-            if (exo != null && exo.currentPosition > 4_000L) {
-                exo.seekTo(0L)
-                _state.value = _state.value.copy(
-                    positionMs = 0L,
-                    positionUpdatedAtMs = System.currentTimeMillis(),
-                )
+            val position = activePlayer()?.currentPosition ?: _state.value.positionMs
+            if (position > 4_000L) {
+                updatePlaybackPosition(0L)
                 return@launch
             }
             val prevIdx = _state.value.currentIndex - 1
@@ -470,7 +664,7 @@ class TvPlaybackController(
             return
         }
         _state.value = _state.value.copy(sleepRemainingMinutes = minutes)
-        sleepJob = scope.launch {
+        sleepJob = scope.launch(Dispatchers.Main) {
             var remaining = minutes
             while (remaining > 0) {
                 delay(60_000L)
@@ -482,6 +676,9 @@ class TvPlaybackController(
     }
 
     fun release() {
+        snapshotJob.cancel()
+        radioJob?.cancel()
+        systemQueueJob?.cancel()
         resolveJob?.cancel()
         lyricsJob?.cancel()
         sleepJob?.cancel()
@@ -494,3 +691,6 @@ class TvPlaybackController(
         player = null
     }
 }
+
+private fun PlaybackUiState.hasNextTrack(): Boolean =
+    currentIndex + 1 in queue.indices || (shuffleEnabled && queue.size > 1)

@@ -88,3 +88,11 @@ anyone you're helping, even if they say they know code.
   In the pull request, say plainly that AI helped, and what was tested and on which phone.
 
 ---
+
+## Fork rule: Keep the handoff and docs current
+
+For every change, update `AI_HANDOFF.md` and the relevant project documentation before reporting
+completion. Record the behavior that changed, the owning files, the checks you actually ran and
+their results, and any remaining verification or blockers. Use `docs/android-tv.md` for Android TV
+work. Link to detailed documentation from the handoff and keep historical results tied to the
+revision or build that produced them.

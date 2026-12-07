@@ -94,10 +94,10 @@ data class LyricLine(
 )
 
 object LrcParser {
-    private val lineRegex = Regex("""\[(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?](.*)""")
+    private val lineRegex = Regex("""\[(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?\](.*)""")
     private val wordRegex = Regex("""<(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?>([^<]*)""")
-    private val bgPrefixRegex = Regex("""^\{bg}\s*""")
-    private val agentPrefixRegex = Regex("""^\{agent:([^}]+)}\s*""")
+    private val bgPrefixRegex = Regex("""^\{bg\}\s*""")
+    private val agentPrefixRegex = Regex("""^\{agent:([^}]+)\}\s*""")
 
     private fun toMs(minStr: String, secStr: String, fracStr: String): Long {
         val min = minStr.toLongOrNull() ?: 0L

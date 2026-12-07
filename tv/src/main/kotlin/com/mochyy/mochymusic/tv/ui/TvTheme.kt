@@ -1,6 +1,5 @@
 package com.mochyy.mochymusic.tv.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,90 +28,82 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.mochyy.mochymusic.tv.R
 import kotlin.math.roundToInt
 
 val LocalLowPowerMode = compositionLocalOf { false }
 
 object TvColors {
     val Background = Color(0xFF000000)
-    val Surface = Color(0xFF111113)
-    val Card = Color(0xFF1A1A1D)
-    val CardFocused = Color(0xFF28282D)
+    val Surface = Color(0xFF141414)
+    val Card = Color(0xFF1A1A1A)
+    val CardFocused = Color(0xFF333333)
     val Accent = Color(0xFFFFFFFF)
-    val AccentMuted = Color(0xFF9AD0FF)
+    val AccentMuted = Color(0xFFE0E0E0)
     val TextPrimary = Color(0xFFFFFFFF)
-    val TextSecondary = Color(0xFFB8B8BE)
-    val TextMuted = Color(0xFF7A7A82)
-    val Border = Color(0xFF2B2B30)
+    val TextSecondary = Color(0xFFB0B0B0)
+    val TextMuted = Color(0xFF888888)
+    val Border = Color(0xFF2C2C2C)
 }
 
 object TvSpace {
     val OverscanX = 40.dp
     val OverscanY = 24.dp
-    val RailWidth = 88.dp
     val CardSize = 140.dp
 }
 
+val TvCardShape = RoundedCornerShape(25.dp)
+
 object TvText {
-    val Hero = TextStyle(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = TvColors.TextPrimary)
-    val Title = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, color = TvColors.TextPrimary)
-    val Section = TextStyle(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = TvColors.TextSecondary)
-    val Item = TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = TvColors.TextPrimary)
-    val Sub = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal, color = TvColors.TextSecondary)
-    val Badge = TextStyle(fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp, color = TvColors.TextPrimary)
-    val LyricActive = TextStyle(fontSize = 28.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = TvColors.TextPrimary)
-    val LyricInactive = TextStyle(fontSize = 21.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, color = TvColors.TextMuted)
+    private val Inter = FontFamily(
+        Font(R.font.inter_regular, FontWeight.Normal),
+        Font(R.font.inter_bold, FontWeight.Bold),
+    )
+    private val Base = TextStyle(fontFamily = Inter, color = TvColors.TextPrimary, letterSpacing = (-0.02).em)
+
+    val Hero = Base.copy(fontSize = 32.sp, lineHeight = 37.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.04).em)
+    val Title = Hero.copy(fontSize = 24.sp, lineHeight = 30.sp)
+    val Section = Base.copy(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+    val Item = Base.copy(fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium)
+    val Sub = Base.copy(fontSize = 12.sp, lineHeight = 16.sp, color = TvColors.TextSecondary)
+    val Badge = Base.copy(fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.06.em)
+    val LyricActive = Hero.copy(fontSize = 28.sp, lineHeight = 38.sp)
+    val LyricInactive = LyricActive.copy(fontSize = 21.sp, lineHeight = 30.sp, color = TvColors.TextMuted)
 }
 
-/** Official Mochy rounded play-triangle brand mark (pure Compose Canvas, 0 extra assets). */
 @Composable
 fun MochyBrandMark(
     size: Dp = 28.dp,
     tint: Color = TvColors.Accent,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier.size(size)) {
-        val w = this.size.width
-        val h = this.size.height
-        val stroke = w * 0.095f
-        val path = Path().apply {
-            moveTo(w * 0.24f, h * 0.17f)
-            lineTo(w * 0.84f, h * 0.50f)
-            lineTo(w * 0.24f, h * 0.83f)
-            close()
-        }
-        drawPath(
-            path = path,
-            color = tint,
-            style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
-        drawCircle(
-            color = tint,
-            radius = w * 0.085f,
-            center = Offset(w * 0.44f, h * 0.50f),
-        )
-    }
+    Icon(
+        painter = painterResource(R.drawable.ic_mochy_mark),
+        contentDescription = null,
+        modifier = modifier.size(size),
+        tint = tint,
+    )
 }
 
 /**
@@ -183,7 +176,7 @@ fun TvBadge(
 
 @Composable
 fun Modifier.tvFocusable(
-    shape: Shape = RoundedCornerShape(14.dp),
+    shape: Shape = TvCardShape,
     scaleOnFocus: Float = 1.05f,
     onClick: () -> Unit,
 ): Modifier {
@@ -246,7 +239,7 @@ fun TvMediaCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = if (round) CircleShape else RoundedCornerShape(14.dp)
+    val shape = if (round) CircleShape else TvCardShape
     Column(modifier = modifier.width(size)) {
         Box {
             TvArtwork(
@@ -290,10 +283,10 @@ fun TvPillButton(
     val lowPower = LocalLowPowerMode.current
     val bg = when {
         focused -> TvColors.Accent
-        selected -> Color.White.copy(alpha = 0.22f)
+        selected -> TvColors.AccentMuted
         else -> TvColors.Card
     }
-    val fg = if (focused) Color.Black else TvColors.TextPrimary
+    val fg = if (focused || selected) Color.Black else TvColors.TextPrimary
     Row(
         modifier = modifier
             .graphicsLayer {
@@ -320,6 +313,49 @@ fun TvPillButton(
             style = (if (compact) TvText.Sub else TvText.Item).copy(color = fg, fontWeight = FontWeight.Medium),
             maxLines = 1,
         )
+    }
+}
+
+@Composable
+fun TvBackButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier = modifier
+            .size(42.dp)
+            .tvFocusable(shape = CircleShape, scaleOnFocus = 1f, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.nav_back), tint = TvColors.Accent)
+    }
+}
+
+@Composable
+fun TvPlayerTransport(
+    icon: Int,
+    label: String,
+    primary: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(if (primary) 54.dp else 42.dp)
+            .tvFocusable(shape = CircleShape, scaleOnFocus = 1f, onClick = onClick)
+            .padding(4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(if (primary) TvColors.Accent else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(icon),
+                contentDescription = label,
+                modifier = Modifier.size(if (primary) 22.dp else 18.dp),
+                tint = if (primary) Color.Black else TvColors.Accent,
+            )
+        }
     }
 }
 

@@ -4,9 +4,14 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -70,12 +76,17 @@ import com.mochyy.mochymusic.tv.playback.PlaybackUiState
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TvNowPlayingScreen(
     playback: PlaybackUiState,
     settings: TvSettings,
+    ambientMode: Boolean,
+    onAmbientModeChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
     isLiked: Boolean,
     onTogglePlayPause: () -> Unit,
+    onRetry: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onSeekBy: (Long) -> Unit,
@@ -91,8 +102,18 @@ fun TvNowPlayingScreen(
     onPlayQueueIndex: (Int) -> Unit,
 ) {
     val track = playback.currentTrack
+    val backFocus = remember { FocusRequester() }
+    LaunchedEffect(track == null) {
+        if (!ambientMode) backFocus.requestFocus()
+    }
     if (track == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            TvBackButton(
+                modifier = Modifier.align(Alignment.TopStart)
+                    .padding(horizontal = TvSpace.OverscanX, vertical = TvSpace.OverscanY)
+                    .focusRequester(backFocus),
+                onClick = onBack,
+            )
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 MochyBrandMark(size = 44.dp, tint = TvColors.TextMuted)
                 Text(stringResource(R.string.nav_now_playing), style = TvText.Title)
@@ -102,8 +123,18 @@ fun TvNowPlayingScreen(
     }
 
     val lowPower = LocalLowPowerMode.current
-    var ambientMode by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
+    val enterAmbientFocus = remember { FocusRequester() }
+    val exitAmbientFocus = remember { FocusRequester() }
+    var restoreAmbientFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(ambientMode) {
+        if (ambientMode) {
+            exitAmbientFocus.requestFocus()
+        } else if (restoreAmbientFocus) {
+            enterAmbientFocus.requestFocus()
+            restoreAmbientFocus = false
+        }
+    }
     var shiftStep by remember { mutableIntStateOf(0) }
 
     // 60fps interpolated playback clock for silky word-by-word YouLy Plus karaoke
@@ -165,7 +196,8 @@ fun TvNowPlayingScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val artworkSize = (maxHeight - 336.dp).coerceIn(92.dp, 160.dp)
         TvAmbientBackdrop(artworkUrl = track.thumbnailUrl, scrimAlpha = 0.72f)
 
         Column(
@@ -189,15 +221,15 @@ fun TvNowPlayingScreen(
                 },
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Top bar: Mochy mark + audio format / stream source / EQ badges
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MochyBrandMark(size = 22.dp)
-                    Text("NOW PLAYING", style = TvText.Badge.copy(color = TvColors.TextSecondary))
+                    if (!ambientMode) {
+                        TvBackButton(modifier = Modifier.focusRequester(backFocus), onClick = onBack)
+                    }
                     playback.formatBadge?.let { TvBadge(text = it, accent = true) }
                     playback.streamSourceLabel?.let { TvBadge(text = it) }
                     if (settings.eqPreset.name != "FLAT") {
@@ -229,13 +261,17 @@ fun TvNowPlayingScreen(
             ) {
                 // Left column: artwork, metadata, progress, D-pad transport
                 Column(
-                    modifier = Modifier.weight(if (ambientMode) 0.40f else 0.46f),
-                    verticalArrangement = Arrangement.spacedBy(11.dp),
+                    modifier = Modifier
+                        .weight(if (ambientMode) 0.40f else 0.46f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
                     TvArtwork(
                         url = track.thumbnailUrl,
-                        size = if (ambientMode) 264.dp else 214.dp,
-                        shape = RoundedCornerShape(20.dp),
+                        size = if (ambientMode) 240.dp else artworkSize,
+                        shape = TvCardShape,
                     )
                     Text(track.title, style = TvText.Hero, maxLines = 2, overflow = TextOverflow.Ellipsis)
 
@@ -261,6 +297,9 @@ fun TvNowPlayingScreen(
 
                     if (playback.error != null) {
                         Text(playback.error, style = TvText.Sub.copy(color = Color(0xFFFF8A80)))
+                        if (!ambientMode) {
+                            TvPillButton(text = stringResource(R.string.retry), onClick = onRetry)
+                        }
                     }
 
                     val progress = if (playback.durationMs > 0L) {
@@ -283,15 +322,15 @@ fun TvNowPlayingScreen(
                     }
 
                     if (!ambientMode) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TvPillButton(text = "Prev", onClick = onPrevious)
-                            TvPillButton(
-                                text = if (playback.isPlaying) stringResource(R.string.pause) else stringResource(R.string.play),
-                                icon = Icons.Default.PlayArrow,
-                                selected = true,
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TvPlayerTransport(R.drawable.skip_previous, "Previous", onClick = onPrevious)
+                            TvPlayerTransport(
+                                icon = if (playback.playWhenReady) R.drawable.pause else R.drawable.play,
+                                label = stringResource(if (playback.playWhenReady) R.string.pause else R.string.play),
+                                primary = true,
                                 onClick = onTogglePlayPause,
                             )
-                            TvPillButton(text = "Next", onClick = onNext)
+                            TvPlayerTransport(R.drawable.skip_next, stringResource(R.string.playing_next), onClick = onNext)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TvPillButton(
@@ -311,7 +350,7 @@ fun TvNowPlayingScreen(
                                 onClick = onToggleRepeat,
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             val timerLabel = playback.sleepRemainingMinutes?.let { "${it}m" } ?: stringResource(R.string.sleep_off)
                             TvPillButton(
                                 text = "${stringResource(R.string.sleep_timer)}: $timerLabel",
@@ -334,13 +373,19 @@ fun TvNowPlayingScreen(
                             TvPillButton(
                                 text = stringResource(R.string.living_room_mode),
                                 compact = true,
-                                onClick = { ambientMode = true; showQueue = false },
+                                modifier = Modifier.focusRequester(enterAmbientFocus),
+                                onClick = {
+                                    showQueue = false
+                                    restoreAmbientFocus = true
+                                    onAmbientModeChange(true)
+                                },
                             )
                         }
                     } else {
                         TvPillButton(
                             text = "Exit ${stringResource(R.string.living_room_mode)}",
-                            onClick = { ambientMode = false },
+                            modifier = Modifier.focusRequester(exitAmbientFocus),
+                            onClick = { onAmbientModeChange(false) },
                         )
                     }
                 }

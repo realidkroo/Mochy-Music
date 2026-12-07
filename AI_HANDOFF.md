@@ -1,6 +1,6 @@
 # Mochy Music — Engineering Notes & AI Handoff Guide
 
-> **Last updated:** 2026-12-06  
+> **Last updated:** 2026-12-07\
 > **Fork (`origin`):** `https://github.com/fk0u/Mochy-Music.git`  
 > **Upstream (`upstream`):** `https://github.com/realidkroo/Mochy-Music.git`  
 > **Local workspace:** `/Users/kou/Documents/Mochy-Music`  
@@ -12,7 +12,7 @@
 
 | Branch | Target Platform | Latest Commit | Status |
 |---|---|---|---|
-| `feat/tv-lite-module` *(current HEAD)* | **Android TV Standalone (`:tv`)** — `com.mochyy.mochymusic.tv` | `c08549df` | Built & pushed. `arm64` & `armeabi-v7a` release APKs **2.6 MB** each. |
+| `feat/tv-lite-module` *(checked out)* | **Android TV Standalone (`:tv`)** — `com.mochyy.mochymusic.tv` | Upstream `main` integrated at `e5f57d49` through merge `4e2bb356` | Includes navigation and playback recovery. See the TV verification record below. |
 | `feat/macos-desktop` | **Desktop (`:desktop`)** — macOS (arm64 & x64) + Windows (x64) | `bb0b9819` | Built, tested & pushed. GitHub Actions CI **3/3 GREEN**. |
 | `feat/lightweight-android-tv` | Upstream Android app lightweight TV optimizations | PR #475 | PR opened upstream. |
 
@@ -27,6 +27,7 @@
 3. **Never commit secrets or `local.properties`.**
 4. **Always disclose AI assistance and exact verification commands/tests run** when opening any PR.
 5. **Confirm with the user before opening upstream PRs.**
+6. **Update this handoff and the relevant project docs for every change.** Record implementation, verified checks, and open work.
 
 ---
 
@@ -69,15 +70,29 @@ JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" \
   ./gradlew :tv:compileArm64DebugKotlin :tv:assembleArmeabiRelease :tv:assembleArm64Release --no-daemon
 
 ls -lh tv/build/outputs/apk/*/release/*.apk
-# Expected: ~2.6 MB for both tv-arm64-release.apk and tv-armeabi-release.apk
+# Report the size of the APKs produced by the current build.
 ```
 
-### Suggested Next Steps for Android TV
-1. **Live Device / Emulator QA**: Install `tv-arm64-release.apk` or `tv-armeabi-release.apk` via `adb install -r` on an Android TV / Google TV emulator or real box and verify D-pad focus traversal across Home → Artist → Album → Now Playing → Settings.
-2. **Living-Room Screensaver / Audio Visualizer**: Add a lightweight Canvas bar visualizer in Ambient Mode (gated by `!lowPowerMode`).
-3. **Optional YouTube Music Account Sync / Cookie Sign-In**: QR-code or device-code sign-in flow so users can sync their YouTube Music library & playlists to TV.
-4. **Unit Tests for `:tv`**: Add JVM unit tests for `LrcParser` (word-synced YouLy Plus + `{bg}` + fallback plain text), `buildPersonalizedMixes` (MMR diversity), and `StreamResolver` format selection.
-5. **Android TV Leanback Launcher Banner**: Verify `drawable/tv_banner` & launcher metadata look crisp on Android TV home screen.
+### Android TV Production Roadmap
+
+Scope is the standalone TV app and its phone playback reference. Assume one active listener per device on Android TV or Google TV, including 1–2 GB boxes.
+
+| Phase | Work | Acceptance |
+|---|---|---|
+| 1. System media | Connect the existing player to a Media3 foreground playback service. Publish media controls and metadata and open Now Playing from the notification. Keep remote skips on the same queue as the TV player. | From Home, ongoing audio has a foreground service and a media notification. Play, pause, previous, and next affect the same session. Opening the notification reaches Now Playing. Confirm idle playback produces no notification. |
+| 2. Remote-first UX | Use Home, Explore, and Library in the top menu and open Profile & Settings from the profile icon. Give Now Playing a dedicated screen with Back and open the active session from Continue Listening on Home. Keep full-screen Ambient Mode, preserve the previous page, restore focus, and cancel obsolete searches. | Complete Home → Explore → Artist → Album → Now Playing and open Profile & Settings using D-pad and Back. Long titles fit the player controls, focus stays visible, and Ambient Mode remains usable in Low-Power Mode. |
+| 3. Playback and mobile parity | Restore the queue and position after a process restart. Record history once playback actually starts. Keep provider failures recoverable and add opt-in lightweight visualizer work after profiling. | Pause, reconnect, and resume a saved queue without silently autoplaying after restart. Validate unavailable tracks, no network, and repeat and shuffle at queue boundaries. |
+| 4. Release gate | Add parser and queue regression coverage, profile low-RAM play and browse, and verify optimized APKs on emulator images and with authorized device coverage. | Test launcher visibility, system controls, media notification, long background playback, and memory on supported Android versions. Record which launchers expose a Now Playing card and which expose only system media controls. |
+
+Phase 1 and the first two remote UX changes are implemented locally. An Android 15 emulator verified that idle playback produced no media notification, active playback published one, audio kept playing after Home, and the system Next command advanced the TV queue. TV launcher presentation and the remaining acceptance cases still need runtime coverage. The phone reference is `app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt`. Its platform-specific widgets, account sync and library browsing require separate feature work.
+
+Phase 3 restores the last TV queue and position in a paused state. The saved snapshot keeps up to 200 tracks around the current song, checkpoints every 10 seconds during playback, and saves the exact position on pause. Play and Retry request a fresh stream. History records a track after audio actually starts. The snapshot tests cover queue bounds, checkpoint precision, and restoring playback options. Queue editing, visualizer work, and device coverage remain open.
+
+### Local Changes and Verification
+
+The latest top menu has **Home**, **Explore**, and **Library**, with a circular shortcut to **Profile & Settings**. Explore combines search and new releases. Now Playing opens when selecting a track, from **Continue Listening** on Home, or from the system media notification. See [Android TV development and verification](docs/android-tv.md) for owning files, test commands, verified results, and remaining checks. Keep physical TV testing off unless the user changes the current restriction.
+
+The upstream sync kept `:providers:innertube`, `:providers:lrclib`, and `:providers:youlyplus` from the TV branch. Upstream removed these Gradle projects, and `:tv` still imports and builds against them directly. The sync kept upstream's mobile module configuration.
 
 ---
 
@@ -117,4 +132,4 @@ ls -lh tv/build/outputs/apk/*/release/*.apk
 
 ## 6. Quick Kickoff Prompt for Next AI
 
-> "We are working on `/Users/kou/Documents/Mochy-Music` (fork `fk0u/Mochy-Music`, upstream `realidkroo/Mochy-Music`). Read `AGENTS.md` and `AI_HANDOFF.md` first. Currently checked out on `feat/tv-lite-module` (Android TV standalone `:tv`, 2.6 MB release APKs) and `feat/macos-desktop` (Desktop app, 3/3 CI green). Always use `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` for Gradle. Continue from the Suggested Next Steps in `AI_HANDOFF.md`."
+> We are working on `/Users/kou/Documents/Mochy-Music` (fork `fk0u/Mochy-Music`, upstream `realidkroo/Mochy-Music`). Read `AGENTS.md`, `AI_HANDOFF.md`, and `docs/android-tv.md` first. Verify the checked-out branch and preserve the local working-tree changes. For TV work, continue from the Android TV Production Roadmap and the open checks in the TV guide. Use `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` for Gradle. Update the handoff and the relevant docs after every change.

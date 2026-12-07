@@ -1,0 +1,3 @@
+Mochy TV is a lightweight music player designed for Android TV remotes. Browse music, open artist and album pages, and follow synchronized lyrics from your sofa.
+
+The TV edition grew out of Mochy Music by realidkroo (https://github.com/realidkroo/mochy-music).

@@ -1,6 +1,8 @@
 package com.mochyy.mochymusic.tv.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +46,7 @@ sealed interface TvDetailTarget {
     data class Album(val browseId: String) : TvDetailTarget
     data class Playlist(val playlistId: String) : TvDetailTarget
     data class Artist(val artistId: String) : TvDetailTarget
+    data object Profile : TvDetailTarget
 }
 
 @Composable
@@ -66,6 +69,7 @@ fun TvDetailScreen(
         is TvDetailTarget.Album -> target.browseId
         is TvDetailTarget.Playlist -> target.playlistId
         is TvDetailTarget.Artist -> target.artistId
+        TvDetailTarget.Profile -> return
     }
     val isAlbum = target is TvDetailTarget.Album
     val isSaved = remember(savedCollections, collectionId, isAlbum) {
@@ -96,7 +100,7 @@ fun TvDetailScreen(
                     tracks = page.songs.map { it.toTvTrack() }
                 }
             }
-            is TvDetailTarget.Artist -> Unit
+            is TvDetailTarget.Artist, TvDetailTarget.Profile -> Unit
         }
         loading = false
     }
@@ -126,10 +130,11 @@ fun TvDetailScreen(
             Column(
                 modifier = Modifier
                     .width(280.dp)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TvArtwork(url = coverUrl, size = 224.dp, shape = RoundedCornerShape(18.dp))
+                TvArtwork(url = coverUrl, size = 184.dp, shape = TvCardShape)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TvBadge(text = typeBadge, accent = true)
                     yearText?.let { TvBadge(text = it) }
@@ -209,7 +214,7 @@ fun TvDetailScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .tvFocusable(shape = RoundedCornerShape(12.dp), scaleOnFocus = 1.02f) {
+                                .tvFocusable(scaleOnFocus = 1.02f) {
                                     onPlayTracks(tracks, idx)
                                 }
                                 .background(TvColors.Surface.copy(alpha = 0.85f))
