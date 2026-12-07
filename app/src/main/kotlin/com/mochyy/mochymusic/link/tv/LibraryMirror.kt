@@ -83,7 +83,7 @@ internal object LibraryMirror {
                         else -> values.put(name, cursor.getString(index))
                     }
                 }
-                live.insert(table, SQLiteDatabase.CONFLICT_REPLACE, values)
+                LinkRows.insertQuoted(live, table, SQLiteDatabase.CONFLICT_REPLACE, values)
             }
         }
     }
