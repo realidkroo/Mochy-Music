@@ -39,17 +39,18 @@ AGENTS.md
 # the root rule files are public on purpose, so every fork's AI reads them
 !/CLAUDE.md
 !/AGENTS.md
+.codex-attachments/
 .kotlin/
 assetscon/
 apk-generated/
 .build_number
 
 # Notes & plans
+AI_HANDOFF.md
 plan.md
 implementation_plan.md
 transcript_*.txt
 docs/*
-!docs/android-tv.md
 !docs/index.html
 !docs/download.html
 !docs/download-desktop.html
