@@ -422,16 +422,20 @@ fun SubSettingsSearchBar(
             )
 
             if (query.isNotEmpty()) {
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.size(8.dp))
-                Icon(
-                    painter = painterResource(R.drawable.close),
-                    contentDescription = stringResource(R.string.settings_clear_search),
-                    tint = Color.White.copy(alpha = 0.7f),
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .clickable { onQueryChange("") }
-                )
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.close),
+                        contentDescription = stringResource(R.string.settings_clear_search),
+                        tint = Color.White.copy(alpha = 0.7f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }

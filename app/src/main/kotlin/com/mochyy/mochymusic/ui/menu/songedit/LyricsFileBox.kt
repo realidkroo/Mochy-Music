@@ -45,8 +45,8 @@ import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import kotlinx.coroutines.launch
 
-// .lrc and .ttml files often come without a proper type, so the picker also lets plain binary files through
-private val LyricsFileTypes = arrayOf("text/*", "application/octet-stream", "application/xml", "application/ttml+xml", "application/x-subrip")
+// .lrc and .ttml files often come without a proper type, so allow any file and let LyricsFileReader validate
+private val LyricsFileTypes = arrayOf("*/*")
 
 // the dashed "add lyrics" box from the song edit sheet and the lyrics provider sheet; once a file is picked it shows it with a cross to drop it
 @Composable

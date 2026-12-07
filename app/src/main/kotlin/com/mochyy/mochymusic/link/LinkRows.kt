@@ -58,8 +58,26 @@ internal object LinkRows {
                     else -> values.put(name, value.toString())
                 }
             }
-            if (values.size() > 0) runCatching { db.insert(table, conflict, values) }
+            if (values.size() > 0) runCatching { insertQuoted(db, table, conflict, values) }
         }
+    }
+
+    // android's sqlite insert leaves reserved column names like order and index unquoted
+    fun insertQuoted(db: SupportSQLiteDatabase, table: String, conflict: Int, values: ContentValues) {
+        if (values.size() == 0) return
+        val conflictClause = when (conflict) {
+            SQLiteDatabase.CONFLICT_REPLACE -> "OR REPLACE "
+            SQLiteDatabase.CONFLICT_IGNORE -> "OR IGNORE "
+            SQLiteDatabase.CONFLICT_ABORT -> "OR ABORT "
+            SQLiteDatabase.CONFLICT_FAIL -> "OR FAIL "
+            SQLiteDatabase.CONFLICT_ROLLBACK -> "OR ROLLBACK "
+            else -> ""
+        }
+        val keys = values.keySet().toList()
+        val columnsSql = keys.joinToString(", ") { "`$it`" }
+        val args = Array<Any?>(keys.size) { index -> values.get(keys[index]) }
+        val sql = "INSERT ${conflictClause}INTO `$table` ($columnsSql) VALUES (${placeholders(keys.size)})"
+        db.execSQL(sql, args)
     }
 
     // every real table in a database, without sqlite's and room's own bookkeeping

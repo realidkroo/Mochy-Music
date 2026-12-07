@@ -57,6 +57,7 @@ fun PopupSheetState.showDeviceSheet(link: DevicesLink, deviceId: String) {
     var sheet: PopupSheetHandle? = null
     sheet = showWithHandle(
         buttonBar = { SheetButton(stringResource(R.string.devices_ok), Modifier.fillMaxWidth()) { sheet?.dismiss() } },
+        tag = "device_sheet_$deviceId",
     ) {
         DeviceSheetContent(link, deviceId, onClose = { sheet?.dismiss() })
     }

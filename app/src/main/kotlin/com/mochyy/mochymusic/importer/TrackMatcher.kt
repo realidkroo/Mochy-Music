@@ -99,7 +99,7 @@ class TrackMatcher(
     }
 
     /** best result at or above accept, looking first at ones within a few seconds of the track's length since live, sped-up or extended takes run a different length */
-    private fun pick(track: ImportedTrack, scored: List<Pair<SongItem, Double>>, accept: Double): SongItem? {
+    internal fun pick(track: ImportedTrack, scored: List<Pair<SongItem, Double>>, accept: Double = SONG_ACCEPT): SongItem? {
         val sourceSeconds = track.durationMs?.takeIf { it > 0 }?.div(1000.0)
         if (sourceSeconds != null) {
             scored.filter { (song, _) -> song.duration?.let { abs(it - sourceSeconds) <= CLOSE_SECONDS } == true }
@@ -129,7 +129,7 @@ class TrackMatcher(
         return emptyList()
     }
 
-    private fun score(track: ImportedTrack, candidate: SongItem): Double {
+    internal fun score(track: ImportedTrack, candidate: SongItem): Double {
         val targetTitle = normalizeTitle(track.title)
         val candidateTitle = normalizeTitle(candidate.title)
         var titleScore = similarity(targetTitle, candidateTitle)
@@ -156,8 +156,10 @@ class TrackMatcher(
         } * VERSION_PENALTY
 
         if (titleScore < MIN_TITLE) return 0.0
+        // punish unrelated artists so homonymous songs don't pass on title and duration alone
+        val artistMismatchPenalty = if (targetArtists.isNotEmpty() && candidateArtists.isNotEmpty() && artistScore < 0.2) 0.45 else 0.0
         return titleScore * 0.5 + artistScore * 0.25 + durationScore * 0.25 +
-            albumScore(track.album, candidate.album?.name) + uploadScore(candidate) - versionPenalty
+            albumScore(track.album, candidate.album?.name) + uploadScore(candidate) - versionPenalty - artistMismatchPenalty
     }
 
     /** small lift for the same album and a penalty for a live or tour album the source isn't on, live albums often title tracks plainly so the title alone can't tell */
