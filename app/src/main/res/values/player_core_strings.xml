@@ -265,4 +265,7 @@
         <item quantity="one">%1$d older import needs its link, so re-sync it from its own menu.</item>
         <item quantity="other">%1$d older imports need their link, so re-sync them from their own menus.</item>
     </plurals>
+    <string name="pc_lyrics_reading_source">Pronunciation</string>
+    <string name="pc_lyrics_reading_in_hangul">%1$s, in Hangul</string>
+    <string name="pc_lyrics_reading_note">Pronunciation is worked out automatically, so some words may not match how they\'re actually sung.</string>
 </resources>

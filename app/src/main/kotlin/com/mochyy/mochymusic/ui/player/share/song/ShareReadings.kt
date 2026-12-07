@@ -75,7 +75,8 @@ internal fun ShareLyricReadings(session: SongShareSession) {
             session.readingChoice = session.readingChoice.copy(romanize = switch != null && context.dataStore.get(switch, true))
         }
         val found = HashMap<LyricsEntry, LineReading>()
-        readSong(lines, allowed = { true }) { index, reading ->
+        val hangul = context.dataStore.get(com.mochyy.mochymusic.constants.LyricsReadingScriptKey, com.mochyy.mochymusic.constants.defaultReadingScript()) == "hangul"
+        readSong(lines, allowed = { true }, hangul = hangul) { index, reading ->
             if (reading?.text != null) found[lines[index]] = reading
         }
         session.lineReadings = found

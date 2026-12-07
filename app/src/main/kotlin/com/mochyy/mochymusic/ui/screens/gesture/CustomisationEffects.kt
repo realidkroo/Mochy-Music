@@ -264,6 +264,16 @@ private fun LyricsReadingToggles(modifier: Modifier = Modifier) {
             onCheckedChange = onAsMain,
             enabled = romanize,
         )
+        val (readingScript, onReadingScript) = rememberPreference(
+            com.mochyy.mochymusic.constants.LyricsReadingScriptKey,
+            defaultValue = com.mochyy.mochymusic.constants.defaultReadingScript(),
+        )
+        com.mochyy.mochymusic.ui.screens.audiolab.LabToggleRow(
+            title = stringResource(R.string.settings_reading_in_hangul),
+            checked = readingScript == "hangul",
+            onCheckedChange = { onReadingScript(if (it) "hangul" else "latin") },
+            enabled = romanize,
+        )
         com.mochyy.mochymusic.ui.screens.audiolab.LabToggleRow(
             title = stringResource(R.string.customise_lyrics_translation),
             checked = translate,
