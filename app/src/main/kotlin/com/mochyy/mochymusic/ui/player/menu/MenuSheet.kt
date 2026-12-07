@@ -104,7 +104,9 @@ private const val LockedDragResistance = 0.18f
 
 private const val LockedDragMaxPx = 90f
 
-private const val FlingThreshold = 700f
+private const val FlingThresholdDp = 1000
+private const val FastDismissThresholdDp = 1800
+private const val DismissDragPastRestDp = 48
 
 /** A covered sheet shrinks to this scale (about its top edge)... */
 private const val RecedeScale = 0.9f
@@ -411,13 +413,16 @@ fun MenuSheetSurface(
                 )
         )
 
+        val flingThresholdPx = with(density) { FlingThresholdDp.dp.toPx() }
+        val fastDismissThresholdPx = with(density) { FastDismissThresholdDp.dp.toPx() }
+        val dismissDragPastRestPx = with(density) { DismissDragPastRestDp.dp.toPx() }
         fun settle(velocity: Float) {
             pulling = false
             val current = offsetPx.floatValue
             val target = when {
                 !dismissEnabled -> restingOffsetPx
-                velocity > FlingThreshold -> if (current > restingOffsetPx * 0.6f) closedOffsetPx else restingOffsetPx
-                velocity < -FlingThreshold -> 0f
+                velocity > flingThresholdPx -> if (current > restingOffsetPx + dismissDragPastRestPx || (velocity > fastDismissThresholdPx && current >= restingOffsetPx * 0.9f)) closedOffsetPx else restingOffsetPx
+                velocity < -flingThresholdPx -> 0f
                 else -> listOf(0f, restingOffsetPx, closedOffsetPx).minBy { kotlin.math.abs(it - current) }
             }
             if (target >= closedOffsetPx && dismissEnabled) {
@@ -457,7 +462,7 @@ fun MenuSheetSurface(
 
                 override suspend fun onPreFling(available: Velocity): Velocity {
                     if (offsetPx.floatValue > 0f && available.y < 0f) {
-                        settle(-available.y)
+                        settle(available.y)
                         return available
                     }
                     return Velocity.Zero
