@@ -159,8 +159,12 @@ fun OnlineSearchResult(
     val summary = viewModel.summaryPage
     val serviceResult = viewModel.serviceResult
     val activeCategories = if (activeServiceName != null) ServiceSearchCategories else SearchCategories
+    val summaryFailed = viewModel.summaryFailed
     val itemsPage by remember(searchFilter) {
         derivedStateOf { searchFilter?.value?.let { viewModel.viewStateMap[it] } }
+    }
+    val filterFailed by remember(searchFilter) {
+        derivedStateOf { searchFilter?.value?.let { viewModel.failedFilters[it] == true } ?: false }
     }
 
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) {
@@ -481,12 +485,22 @@ fun OnlineSearchResult(
 
                     val page = summary
                     if (page == null) {
-                        item(key = "loading") {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().height(220.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                SearchLoadingDots()
+                        if (summaryFailed) {
+                            item(key = "summary_error") {
+                                SearchStatusMessage(
+                                    message = stringResource(R.string.error_unknown),
+                                    actionLabel = stringResource(R.string.retry),
+                                    onAction = viewModel::retry,
+                                )
+                            }
+                        } else {
+                            item(key = "loading") {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    SearchLoadingDots()
+                                }
                             }
                         }
                     } else {
@@ -539,30 +553,36 @@ fun OnlineSearchResult(
                                 }
                             }
                         }
+                        if (top == null && !renderedSection) {
+                            item(key = "summary_empty") {
+                                SearchStatusMessage(message = stringResource(R.string.search_no_results))
+                            }
+                        }
                     }
                 } else {
                     val page = itemsPage
                     if (page == null) {
-                        item(key = "filter_loading") {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().height(220.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                SearchLoadingDots()
+                        if (filterFailed) {
+                            item(key = "filter_error") {
+                                SearchStatusMessage(
+                                    message = stringResource(R.string.error_unknown),
+                                    actionLabel = stringResource(R.string.retry),
+                                    onAction = viewModel::retry,
+                                )
+                            }
+                        } else {
+                            item(key = "filter_loading") {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    SearchLoadingDots()
+                                }
                             }
                         }
                     } else if (page.items.isEmpty()) {
                         item(key = "filter_empty") {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().height(220.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.search_no_results),
-                                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-                                    color = SearchColors.Secondary,
-                                )
-                            }
+                            SearchStatusMessage(message = stringResource(R.string.search_no_results))
                         }
                     } else {
                         val chunked = page.items.chunked(columns)
@@ -1237,5 +1257,47 @@ private fun ServiceSearchMetaRow(
             }
         }
         SearchRule(horizontalPadding = SearchHorizontalPadding)
+    }
+}
+
+@Composable
+private fun SearchStatusMessage(
+    message: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(220.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 24.dp),
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+                color = SearchColors.Secondary,
+            )
+            if (actionLabel != null && onAction != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = SearchColors.Primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(100.dp))
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .clickable(onClick = onAction)
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                )
+            }
+        }
     }
 }
