@@ -89,6 +89,7 @@
     <string name="audiopass_blocker_normalization">Even out songs (normalization)</string>
     <string name="audiopass_blocker_speed">Speed or pitch changed</string>
     <string name="audiopass_blocker_transitions">Crossfade or a fade effect</string>
+    <string name="audiopass_blocker_mix_it">Mix it on the playlist that\'s playing (turn it off in that playlist\'s settings)</string>
     <string name="audiopass_blocker_silence">Skip silence or haptics</string>
     <string name="audiopass_blocker_lossy">Lossy songs (YouTube, Apple Music) always play the normal way.</string>
     <string name="audiopass_now_bitperfect">Bit-perfect to %1$s · %2$s kHz · %3$s-bit</string>

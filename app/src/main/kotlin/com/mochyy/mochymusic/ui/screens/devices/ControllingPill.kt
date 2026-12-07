@@ -56,7 +56,8 @@ fun ControllingPill(modifier: Modifier = Modifier) {
     LaunchedEffect(target) { target?.let { shown = it } }
 
     AnimatedVisibility(
-        visible = target != null,
+        // steps aside while a sheet is up: it floats over the sheet, so a tap on it both closed the sheet as an outside tap and opened another, stacking them
+        visible = target != null && !sheets.isVisible,
         enter = fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = 500f), initialScale = 0.6f),
         exit = fadeOut(tween(180)) + scaleOut(tween(200), targetScale = 0.6f),
         modifier = modifier,
