@@ -345,6 +345,7 @@ fun LyricsScreen(
     }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialRow)
     var followPlayback by remember { mutableStateOf(true) }
+    var lastSongId by remember { mutableStateOf(mediaMetadata?.id) }
 
     // What the card is showing: the page's copy of it (a line, or the dots of a gap) is what the card grows into.
     val cardSlot by remember(lines) { derivedStateOf { tickerSlot(lines, progress.value.position + lyricsOffsetMs.value) } }
@@ -430,11 +431,23 @@ fun LyricsScreen(
         label = "lyricsImmersion",
     )
 
+    LaunchedEffect(mediaMetadata?.id) {
+        val currentId = mediaMetadata?.id
+        if (currentId == lastSongId) return@LaunchedEffect
+        lastSongId = currentId
+        followPlayback = true
+        immersive = false
+        listState.scrollToItem(0, 0)
+    }
+
     // collected rather than keyed on the line: a key is read in composition and recomposed the whole page on every line change
     LaunchedEffect(followPlayback, lines, motionStyle) {
         if (!followPlayback) return@LaunchedEffect
         snapshotFlow { anchorIndex }.collectLatest { target ->
-        if (target !in lines.indices) return@collectLatest
+        if (target !in lines.indices) {
+            if (lines.isNotEmpty()) listState.scrollToItem(0, 0)
+            return@collectLatest
+        }
         val targetRow = rowOfLine[target]
 
         val viewportHeight = snapshotFlow { listState.layoutInfo.viewportSize.height }
