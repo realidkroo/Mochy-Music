@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
 import javax.inject.Inject
 
@@ -66,7 +67,8 @@ constructor(
             // a saved album can start its automix before YouTube has answered
             album?.album?.playlistId?.let { if (playlistId.value.isEmpty()) playlistId.value = it }
             album?.artists?.firstOrNull()?.id?.let(::loadMoreByArtist)
-            if (!CatalogBackend.isAvailable.value) return@launch
+            // the pack can still be starting when the page opens; giving up at once left the page loading for good
+            if (withTimeoutOrNull(10_000) { CatalogBackend.isAvailable.first { it } } == null) return@launch
             CatalogBackend
                 .album(albumId)
                 .onSuccess {

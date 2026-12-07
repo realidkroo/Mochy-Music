@@ -111,7 +111,14 @@ fun PlayerBackgroundPreview(
 
 @Composable
 private fun SolidBackground(pureBlack: Boolean, modifier: Modifier = Modifier) {
-    val color = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+    // a deep shade of the cover's own colour; the app's scheme leaves surfaceContainer at material's fixed grey, so it never followed the song
+    val seed = com.mochyy.mochymusic.LocalArtworkColor.current
+    val tint = remember(seed) {
+        val hsl = FloatArray(3)
+        androidx.core.graphics.ColorUtils.colorToHSL(seed.toArgb(), hsl)
+        Color(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(hsl[0], (hsl[1] * 0.55f).coerceIn(0.08f, 0.34f), 0.14f)))
+    }
+    val color by animateColorAsState(if (pureBlack) Color.Black else tint, tween(600), label = "solidBackground")
     Box(modifier = modifier.background(color))
 }
 

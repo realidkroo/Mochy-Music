@@ -1154,4 +1154,13 @@
         <item quantity="one">1 like is back in Liked songs.</item>
         <item quantity="other">좋아요 %1$d개가 좋아요 표시한 곡에 돌아왔어요.</item>
     </plurals>
+    <string name="computer_songs_title">%1$s의 노래</string>
+    <string name="computer_songs_count">노래 %1$d곡. 탭하면 컴퓨터에서 재생해요.</string>
+    <string name="computer_songs_empty">%1$s에서 아직 공유하는 노래가 없어요. 그쪽 Mochy에서 노래 공유를 켜고 앱을 열어 두세요.</string>
+    <string name="computer_save">이 휴대폰에 복사</string>
+    <string name="computer_copying">%1$s을(를) 이 휴대폰에 복사하는 중…</string>
+    <string name="computer_copied">%1$s이(가) 이 휴대폰의 Music/Mochy에 저장되었어요</string>
+    <string name="computer_copy_failed">%1$s을(를) 복사하지 못했어요. 두 기기가 같은 Wi-Fi에 연결되어 있는지 확인하고 다시 시도하세요.</string>
+    <string name="ai_music_menu">AI 음악이에요</string>
+    <string name="ai_music_done">앞으로 %1$s은(는) 추천에서 제외할게요</string>
 </resources>

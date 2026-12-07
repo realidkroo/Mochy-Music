@@ -45,7 +45,10 @@ internal class SandboxBridge(
 
     override fun start(id: Long, method: String, args: String, data: ByteArray?, reply: BridgeReply) {
         PackSandbox.beginCall()
-        val once = ReplyServer(reply, onFinish = PackSandbox::endCall)
+        lateinit var fail: (String) -> Unit
+        val once = ReplyServer(reply, onFinish = { PackSandbox.untrack(fail); PackSandbox.endCall() })
+        fail = { once.failed(it) }
+        PackSandbox.track(fail)
         runCatching {
             val (service, handle) = live()
             service.start(handle, id, method, Blob.of(args), data?.let(Blob::of), once)

@@ -265,4 +265,14 @@
         <item quantity="other">이전에 가져온 재생목록 %1$d개는 링크가 필요합니다. 각 재생목록 메뉴에서 다시 동기화하세요.</item>
     </plurals>
     <string name="pc_lyrics_submitted_by">제공자</string>
+    <string name="pc_provider_search_title">제공처에서 검색</string>
+    <string name="pc_provider_search_hint">제공처에서 정확한 곡을 찾아 처음부터 강제로 재생해요.</string>
+    <string name="pc_provider_search_placeholder">곡 또는 아티스트 검색…</string>
+    <string name="pc_provider_search_direct">%2$s에서 “%1$s” 강제 매칭</string>
+    <string name="pc_provider_search_direct_sub">이 검색어를 그대로 제공처에 보내고 0:00부터 재생해요</string>
+    <string name="pc_provider_search_empty">일치하는 결과가 없어요. 제목을 수정하거나 다른 제공처를 사용해 보세요.</string>
+    <string name="pc_provider_search_no_providers">여기서 검색하려면 모듈에서 소스 제공처를 켜세요.</string>
+    <string name="pc_lyrics_reading_source">발음</string>
+    <string name="pc_lyrics_reading_in_hangul">%1$s, 한글 발음</string>
+    <string name="pc_lyrics_reading_note">발음은 자동으로 만들어지므로 일부 단어는 실제로 부르는 발음과 다를 수 있어요.</string>
 </resources>
