@@ -17,14 +17,14 @@
     <string name="back_content_desc">Retour</string>
     <string name="settings_title">Paramètres</string>
     <string name="changelog">Journal des modifications</string>
-    <string name="installing_system_update">Installing system\nupdate…</string>
+    <string name="installing_system_update">Installation de la\nmise à jour système…</string>
     <string name="making_update_ready">Préparation de la mise à jour, cela peut prendre un certain temps.</string>
     <string name="your_app_getting_better">Votre application s\'améliore encore…</string>
     <string name="update_includes_features">Cette mise à jour comprend de nouvelles fonctionnalités et les dernières nouveautés de mochy Music %1$s, pour rendre votre application encore plus utile. Pour en savoir plus, rendez-vous sur %2$s.</string>
     <string name="whats_new">Quoi de neuf ?</string>
     <string name="update_available">Mise à jour</string>
     <string name="checking_for_updates">Recherche de mises à jour…</string>
-    <string name="cant_check_updates">Can\'t check for\nupdates</string>
+    <string name="cant_check_updates">Vérification des mises\nà jour impossible</string>
     <string name="app_up_to_date">L\'application est à jour</string>
     <string name="version">Version %1$s</string>
     <string name="released">Date de sortie : %1$s</string>
@@ -78,4 +78,17 @@
     <string name="new_update">Nouvelle mise à jour</string>
     <string name="release_date_v">Date de sortie : %1$s</string>
     <string name="update_size_v">Taille : %1$s Mo</string>
+    <string name="channel_switch_to_nightly">Passer en nightly</string>
+    <string name="channel_switch_to_release">Passer en version stable</string>
+    <string name="channel_release_waits">Nécessite une version plus récente</string>
+    <string name="channel_nightly_title">Changement\nde canal</string>
+    <string name="channel_nightly_tagline">oh là là, regardez toutes ces jolies nouveautés ! j\'espère que ça ira… enfin… j\'espère.</string>
+    <string name="channel_nightly_question">Vous êtes sûr ?</string>
+    <string name="channel_nightly_warning">Les versions Nightly peuvent être instables, et vous pouvez recevoir jusqu\'à 5 mises à jour par jour, même si le risque reste assez faible. C\'est comme ça. Revenir à une version stable plus ancienne peut aussi endommager vos données.</string>
+    <string name="channel_release_title">Retour en\nversion stable</string>
+    <string name="channel_release_tagline">une version stable plus récente que votre nightly est sortie, vous pouvez donc y revenir.</string>
+    <string name="channel_release_warning">Vous recevrez la prochaine version stable en mise à jour, et les nightlies n\'apparaîtront plus.</string>
+    <string name="channel_yes">Oui</string>
+    <string name="channel_no">Non</string>
+    <string name="update_allow_unknown_apps">Autorisez Mochy à installer des applications inconnues dans les Paramètres, puis revenez appuyer sur Installer ici.</string>
 </resources>
