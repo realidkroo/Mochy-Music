@@ -53,7 +53,6 @@
     <string name="tv_similar_artists">비슷한 아티스트</string>
     <string name="tv_lyrics">가사</string>
     <string name="tv_song_info">곡 정보</string>
-    <string name="tv_source">출처</string>
     <string name="tv_flagship_square">플래그십 정사각형</string>
     <string name="tv_like">좋아요</string>
     <string name="tv_unlike">좋아요 취소</string>
@@ -147,4 +146,6 @@
     <string name="tv_pair_sheet_by_address">주소로 연결</string>
     <string name="tv_pair_sheet_address_detail">TV의 코드 아래에 표시된 주소를 입력한 다음 코드를 입력하세요</string>
     <string name="tv_pair_address_hint">192.168.1.20</string>
+    <string name="tv_lyrics_provider">가사 제공처</string>
+    <string name="tv_go_to_playlists">플레이리스트로 가기</string>
 </resources>

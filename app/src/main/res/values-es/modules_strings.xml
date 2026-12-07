@@ -222,7 +222,6 @@
     <string name="module_store_fork_devs">La tienda solo responde a compilaciones oficiales con firmas autorizadas.</string>
     <string name="module_store_fork_get">Obtener Mochy oficial</string>
     <string name="experimental_simulate_fork_title">Simular ser un fork</string>
-    <string name="experimental_simulate_fork_desc">La tienda tratará este dispositivo como un fork para pruebas.</string>
     <string name="module_store_update_title">Hay una actualización</string>
     <string name="module_store_update_versions">%1$s → %2$s</string>
     <string name="module_store_update_newer">Se publicó una versión más reciente.</string>
@@ -239,14 +238,12 @@
     <string name="module_store_preview">Vista previa de %1$s</string>
     <string name="module_store_open_post">Ver publicación en Discord</string>
     <string name="module_store_gone">Este módulo ya no está disponible en la tienda.</string>
-
     <string name="module_page_play">Reproducir</string>
     <string name="module_page_shuffle">Aleatorio</string>
     <string name="module_page_original">Abrir página de Mochy</string>
     <string name="module_page_use_player">Usar este reproductor</string>
     <string name="module_page_more_songs">Mostrar más</string>
     <string name="module_page_no_player">Activa este módulo para ver su reproductor aquí.</string>
-
     <string name="skin_bar_up_next">A continuación</string>
     <string name="skin_bar_nothing_next">Nada en la cola</string>
     <string name="skin_bar_no_lyrics">Sin letra para esta canción</string>

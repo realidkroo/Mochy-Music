@@ -2,7 +2,6 @@
 <resources>
     <!-- integración de dispositivos -->
     <string name="devices_title">Integración de dispositivos</string>
-    <string name="devices_row_detail">Vincula tu TV, otro teléfono o una tablet en el mismo Wi-Fi</string>
     <string name="devices_hero">Conecta hasta 10 dispositivos en tu Wi-Fi: tu otro teléfono, tablet, TV, sistema del auto y más.</string>
     <string name="devices_mine">Mis dispositivos</string>
     <string name="devices_add_more">Añadir más dispositivos aquí</string>
@@ -23,7 +22,6 @@
     <string name="devices_kind_tablet">Tablet</string>
     <string name="devices_kind_tv">TV</string>
     <string name="devices_kind_car">Automóvil</string>
-
     <string name="devices_ok">Aceptar</string>
     <string name="devices_remote_control">Habilitar control remoto</string>
     <string name="devices_remote_control_tv_detail">Reproducir, saltar y cambiar ajustes desde este teléfono</string>
@@ -37,7 +35,6 @@
     <string name="devices_sync_now">Sincronizar ahora</string>
     <string name="devices_sync_asked">%1$s está obteniendo tu biblioteca actualizada</string>
     <string name="devices_unlink_question">¿Desvincular %1$s? Mantendrá lo que ya tiene.</string>
-
     <string name="devices_add_title">Añadir dispositivo</string>
     <string name="devices_pairing_code">Código de modo vinculación</string>
     <string name="devices_detected">Detectado</string>
@@ -53,7 +50,6 @@
     <string name="devices_pair_full">Uno de los dispositivos alcanzó el límite de 10. Desvincula uno primero.</string>
     <string name="devices_pair_failed">No se pudo acceder. Asegúrate de estar en la misma red Wi-Fi.</string>
     <string name="devices_pair_outdated">Ese dispositivo ejecuta una versión anterior de Mochy. Actualízalo.</string>
-
     <string name="remote_controlling">Controlando %1$s</string>
     <string name="remote_stop">Detener control</string>
     <string name="remote_playing">Reproduciendo</string>
@@ -75,7 +71,6 @@
     <string name="remote_settings_retry">Reintentar</string>
     <string name="remote_setting_failed">No se pudo cambiar eso en %1$s</string>
     <string name="remote_seconds">%1$d s</string>
-
     <string name="link_section_playback">Reproducción</string>
     <string name="link_section_audio_lab">Laboratorio de audio</string>
     <string name="link_section_youtube">YouTube</string>

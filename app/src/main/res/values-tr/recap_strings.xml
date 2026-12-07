@@ -74,7 +74,6 @@
     <string name="rc_story_journey_started">Mochy\'deki yolculuğuna %1$s tarihinde başladın</string>
     <string name="rc_story_journey_listening">ve toplam şu kadar süre müzik dinledin:</string>
     <string name="rc_story_journey_bye">hoşça kal, yoldaşlar!</string>
-    <string name="rc_story_tap">DOKUN!</string>
     <string name="rc_story_month_is">%1$s şu:</string>
     <string name="rc_story_out_of_100" formatted="false">%100\'ün içinden</string>
     <string name="rc_story_weekday_at_this_time">ve bu saatte,</string>
@@ -89,22 +88,6 @@
     </plurals>
     <string name="rc_story_more_than_second">2. sırandan daha fazla!</string>
     <string name="rc_story_nothing_close">hiçbir şey yaklaşamıyor bile!</string>
-    <string name="rc_story_again">Tekrar\nve\ntekrar</string>
-    <string name="rc_story_this_artist">bu\nsanatçı..</string>
-    <string name="rc_story_recognize_artist">Bu\nsanatçıyı\ntanıyor musun?</string>
-    <string name="rc_story_favorite_artist">bu ay senin favorin!</string>
-    <plurals name="rc_story_plays">
-        <item quantity="one">%1$d çalma</item>
-        <item quantity="other">%1$d çalma</item>
-    </plurals>
-    <string name="rc_story_x_plays">Çalma sayısı</string>
-    <string name="rc_story_plays_bang">Çalma!</string>
-    <string name="rc_story_might_recognize">Bunu\ntanıyabilirsin!</string>
-    <string name="rc_story_which_one">hmm, hangisi...</string>
-    <string name="rc_story_hear_melody">Melodiyi\nduymak için..</string>
-    <string name="rc_story_title_by">%1$s\n%2$s tarafından</string>
-    <string name="rc_story_favourite_song">Bu ayın favori\nşarkısın!!!</string>
-    <string name="rc_story_bill">Hesabını görelim</string>
     <string name="rc_story_receipt_recap">%1$s özeti</string>
     <string name="rc_story_receipt_printed">%1$s/%2$s tarihinde yazdırıldı</string>
     <string name="rc_story_receipt_top_artist">En iyi sanatçı</string>

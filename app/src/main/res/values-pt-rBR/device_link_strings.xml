@@ -1,8 +1,7 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- device integration: the sheet that lists paired devices -->
     <string name="devices_title">Integração entre dispositivos</string>
-    <string name="devices_row_detail">Conecte sua TV, outro celular ou tablet na mesma rede Wi-Fi</string>
     <string name="devices_hero">Conecte até 10 dispositivos à sua rede Wi-Fi: outro celular, tablet, TV, central multimídia do carro e muito mais.</string>
     <string name="devices_mine">Meus dispositivos</string>
     <string name="devices_add_more">Adicione mais dispositivos aqui</string>
@@ -23,7 +22,6 @@
     <string name="devices_kind_tablet">Tablet</string>
     <string name="devices_kind_tv">TV</string>
     <string name="devices_kind_car">Carro</string>
-
     <!-- one device's own sheet -->
     <string name="devices_ok">OK</string>
     <string name="devices_remote_control">Ativar controle remoto</string>
@@ -38,7 +36,6 @@
     <string name="devices_sync_now">Sincronizar agora</string>
     <string name="devices_sync_asked">%1$s está recebendo sua biblioteca atualizada</string>
     <string name="devices_unlink_question">Desconectar %1$s? Ele manterá o que já possui.</string>
-
     <!-- adding a device -->
     <string name="devices_add_title">Adicionar dispositivo</string>
     <string name="devices_pairing_code">Código do modo de pareamento</string>
@@ -55,7 +52,6 @@
     <string name="devices_pair_full">Um dos dispositivos já atingiu o limite de 10 conexões. Desconecte um primeiro.</string>
     <string name="devices_pair_failed">Não foi possível conectar. Confira se ambos estão na mesma rede Wi-Fi.</string>
     <string name="devices_pair_outdated">Esse dispositivo está usando uma versão antiga do Mochy. Atualize-o e tente o código novamente</string>
-
     <!-- remote control mode -->
     <string name="remote_controlling">Controlando %1$s</string>
     <string name="remote_stop">Parar de controlar</string>
@@ -78,7 +74,6 @@
     <string name="remote_settings_retry">Tentar novamente</string>
     <string name="remote_setting_failed">Não foi possível alterar isso em %1$s</string>
     <string name="remote_seconds">%1$d s</string>
-
     <!-- the settings a controlling phone sees, sent by the device that has them -->
     <string name="link_section_playback">Reprodução</string>
     <string name="link_section_audio_lab">Laboratório de áudio</string>

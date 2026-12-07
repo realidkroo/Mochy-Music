@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="devices_title">Cihaz entegrasyonu</string>
-    <string name="devices_row_detail">Aynı Wi-Fi\'daki TV\'ni, başka bir telefonu veya tableti bağla</string>
     <string name="devices_hero">Wi-Fi\'ında 10 cihaza kadar bağlan: diğer telefonun, tabletin, TV\'n, araç ünitesi ve daha fazlası.</string>
     <string name="devices_mine">Cihazlarım</string>
     <string name="devices_add_more">Buraya daha fazla cihaz ekle</string>

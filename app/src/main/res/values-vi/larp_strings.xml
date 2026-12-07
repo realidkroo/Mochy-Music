@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="larp_mode">Chế độ larp</string>
-    <string name="larp_mode_desc">Nạp đầy 67 dopamine của bạn</string>
-    <string name="larp_mode_detail">Khiến trình phát khoe hàng: FLAC lên tới 768 kHz, qua những chiếc DAC bạn không hề có. Chọn mức larp tùy thích. Âm thanh thật không thay đổi gì cả.</string>
     <string name="larp_sheet_image">Larp không có giới hạn</string>
     <string name="larp_sheet_title">Thao tác này sẽ đổi một số thông tin trên trình phát. Sẵn sàng LARP chưa?</string>
     <string name="larp_sheet_body">Đừng quên tắt đi nhé :)</string>

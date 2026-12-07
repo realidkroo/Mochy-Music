@@ -13,7 +13,6 @@
     <string name="module_origin_web">Từ liên kết · v%1$s</string>
     <string name="module_origin_file">Từ tệp · v%1$s</string>
     <string name="modules_find_more">Tìm thêm nguồn</string>
-    <string name="modules_bar">Tìm thêm module tại Mochy’s Bar &lt;3</string>
     <string name="modules_third_party">Module do người khác tạo ra, nên mọi báo cáo về module bên thứ ba sẽ bị bỏ qua. Muốn tự làm module của riêng bạn?</string>
     <string name="modules_third_party_docs">Xem tài liệu</string>
     <string name="modules_looks">Module giao diện</string>

@@ -49,7 +49,6 @@
         <item quantity="other">%1$d filtros</item>
     </plurals>
     <string name="eqx_apply_correction">Aplicar corrección</string>
-    <string name="eqx_apply_correction_desc">Nivela la respuesta de los audífonos según el perfil objetivo</string>
     <string name="eqx_filter_bands">Bandas de filtro</string>
     <string name="eqx_bands_count">%1$d bandas</string>
     <string name="eqx_correct_up_to">Corregir hasta</string>
