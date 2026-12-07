@@ -21,6 +21,7 @@ import com.mochyy.mochymusic.module.ModuleArt
 import com.mochyy.mochymusic.module.ModuleChoice
 import com.mochyy.mochymusic.module.ModuleFeature
 import com.mochyy.mochymusic.module.ModuleField
+import com.mochyy.mochymusic.module.ModuleIdentity
 import com.mochyy.mochymusic.module.ModuleInfo
 import com.mochyy.mochymusic.module.ModuleItem
 import com.mochyy.mochymusic.module.ModuleServer
@@ -70,6 +71,8 @@ internal object Wire {
         val isExtendedMetadata: Boolean = false,
         val isServiceIntegration: Boolean = false,
         val integrationCapabilities: Set<IntegrationCapability> = emptySet(),
+        val category: String? = null,
+        val flairs: List<String> = emptyList(),
     )
 
     val Empty = JsonObject(emptyMap())
@@ -125,6 +128,10 @@ internal object Wire {
         } else {
             put("isServiceIntegration", false)
         }
+        if (module is ModuleIdentity) {
+            put("category", module.category)
+            put("flairs", strings(module.flairs))
+        }
     }
 
     fun aboutFrom(o: JsonObject) = About(
@@ -144,6 +151,9 @@ internal object Wire {
         isExtendedMetadata = o.bool("isExtendedMetadata"),
         isServiceIntegration = o.bool("isServiceIntegration"),
         integrationCapabilities = o.strings("integrationCapabilities").mapNotNull { enumOrNull<IntegrationCapability>(it) }.toSet(),
+        // an older zip never sends these, so they read as missing and mochy works them out itself
+        category = o.text("category"),
+        flairs = o.strings("flairs"),
     )
 
     private fun infoToJson(info: ModuleInfo) = buildJsonObject {

@@ -5,6 +5,7 @@ package com.mochyy.mochymusic.modules.local
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.LookModule
 import com.mochyy.mochymusic.module.ModuleArt
+import com.mochyy.mochymusic.module.ModuleIdentity
 import com.mochyy.mochymusic.module.ModuleFeature
 import com.mochyy.mochymusic.module.ModuleField
 import com.mochyy.mochymusic.module.ModuleFields
@@ -25,7 +26,7 @@ import com.mochyy.mochymusic.modules.web.WebModuleManifest
 import com.mochyy.mochymusic.modules.web.resolveModuleArt
 import java.io.File
 
-internal class LocalModule(private val manifest: WebModuleManifest, files: File?) : LookModule, ModuleArt, ModuleFields, SkinSource, FieldRanges, AudioModule {
+internal class LocalModule(private val manifest: WebModuleManifest, files: File?) : LookModule, ModuleArt, ModuleFields, ModuleIdentity, SkinSource, FieldRanges, AudioModule {
 
     override val info = ModuleInfo(
         id = idFor(manifest),
@@ -53,6 +54,10 @@ internal class LocalModule(private val manifest: WebModuleManifest, files: File?
     override val icon: String? = resolveModuleArt(manifest.icon, files, base = null)
 
     override val banner: String? = resolveModuleArt(manifest.banner, files, base = null)
+
+    override val category: String? = manifest.categoryName
+
+    override val flairs: List<String> = manifest.flairNames
 
     private val settings = ManifestSettings(manifest)
 

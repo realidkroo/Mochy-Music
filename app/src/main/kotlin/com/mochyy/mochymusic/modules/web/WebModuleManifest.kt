@@ -58,7 +58,24 @@ internal data class WebModuleManifest(
     val theme: JsonElement? = null,
     // effects for the mixer: liveprog scripts in the zip, and for a module with its own code a native library (ModuleAudio.kt)
     val audio: JsonElement? = null,
+    // which shelf it sits on and a few short tags, raw json so a list where a word was expected can't sink the manifest
+    val category: JsonElement? = null,
+    val flairs: JsonElement? = null,
 ) {
+    /** the category as written, checked against mochy's own list later */
+    val categoryName: String? get() = (category as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** its flairs as a list or one comma line, three at most */
+    val flairNames: List<String>
+        get() {
+            val raw = when (val f = flairs) {
+                is kotlinx.serialization.json.JsonArray -> f.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                is JsonPrimitive -> f.contentOrNull?.split(',').orEmpty()
+                else -> emptyList()
+            }
+            return raw.map { it.trim() }.filter { it.isNotEmpty() && it.length <= 24 }.distinct().take(3)
+        }
+
     @Serializable
     data class Setting(
         val key: String = "",

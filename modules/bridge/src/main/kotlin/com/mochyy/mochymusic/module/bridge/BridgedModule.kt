@@ -29,6 +29,7 @@ import com.mochyy.mochymusic.module.ModuleArt
 import com.mochyy.mochymusic.module.ModuleChoice
 import com.mochyy.mochymusic.module.ModuleField
 import com.mochyy.mochymusic.module.ModuleFields
+import com.mochyy.mochymusic.module.ModuleIdentity
 import com.mochyy.mochymusic.module.ModuleHost
 import com.mochyy.mochymusic.module.ModuleItem
 import com.mochyy.mochymusic.module.ModuleServer
@@ -110,13 +111,16 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     CanvasModule,
     ServiceIntegrationModule,
     ModuleArt,
-    ModuleFields {
+    ModuleFields,
+    ModuleIdentity {
 
     override val info = about.info
     override val adds = about.adds
     override val signIn = about.signIn
     override val icon = about.icon
     override val banner = about.banner
+    override val category = about.category
+    override val flairs = about.flairs
     val itemsLabel: String = about.itemsLabel
     val itemsAbout: String = about.itemsAbout
 

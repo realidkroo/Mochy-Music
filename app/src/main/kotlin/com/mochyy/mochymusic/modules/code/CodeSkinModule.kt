@@ -9,6 +9,7 @@ import com.mochyy.mochymusic.module.LyricsModule
 import com.mochyy.mochymusic.module.MetadataModule
 import com.mochyy.mochymusic.module.MochyModule
 import com.mochyy.mochymusic.module.ModuleArt
+import com.mochyy.mochymusic.module.ModuleIdentity
 import com.mochyy.mochymusic.module.ModuleChoice
 import com.mochyy.mochymusic.module.ModuleFeature
 import com.mochyy.mochymusic.module.ModuleField
@@ -41,7 +42,7 @@ internal class CodeSkinModule private constructor(
     private val manifest: WebModuleManifest,
     files: File?,
     nativeDir: File?,
-) : SourceModule, LyricsModule, LookModule, MetadataModule, ModuleArt, ModuleFields, SkinSource, FieldRanges, AudioModule, AutoCloseable {
+) : SourceModule, LyricsModule, LookModule, MetadataModule, ModuleArt, ModuleFields, ModuleIdentity, SkinSource, FieldRanges, AudioModule, AutoCloseable {
 
     override val info: ModuleInfo get() = inner.info
 
@@ -69,6 +70,14 @@ internal class CodeSkinModule private constructor(
     override val icon: String? = resolveModuleArt(manifest.icon, files, base = null) ?: inner.icon
 
     override val banner: String? = resolveModuleArt(manifest.banner, files, base = null) ?: inner.banner
+
+    /** its own code draws a live surface, which is what a minigame is */
+    val hasSurface: Boolean get() = inner.surface != null
+
+    // the zip's manifest speaks first, then whatever its own code says about itself
+    override val category: String? = manifest.categoryName ?: inner.category
+
+    override val flairs: List<String> = manifest.flairNames.ifEmpty { inner.flairs }
 
     private val settings = ManifestSettings(manifest)
 
@@ -114,7 +123,8 @@ internal class CodeSkinModule private constructor(
         /** returns [inner] untouched when the manifest has no skin, look or art of its own (so older code zips like js modules stay as-is) */
         fun wrap(inner: BridgedModule, manifest: WebModuleManifest?, files: File?, nativeDir: File? = null): MochyModule {
             if (manifest == null) return inner
-            val hasExtras = manifest.changesLook || manifest.icon != null || manifest.banner != null || manifest.settings.isNotEmpty() || manifest.bringsAudio
+            val hasExtras = manifest.changesLook || manifest.icon != null || manifest.banner != null || manifest.settings.isNotEmpty() || manifest.bringsAudio ||
+                manifest.categoryName != null || manifest.flairNames.isNotEmpty()
             return if (hasExtras) CodeSkinModule(inner, manifest, files, nativeDir) else inner
         }
     }

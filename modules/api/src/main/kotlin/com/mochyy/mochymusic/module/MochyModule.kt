@@ -38,6 +38,12 @@ interface ModuleArt : MochyModule {
     val banner: String? get() = null
 }
 
+/** what shelf a module sits on (looks, sources, integrations, audio_fx, minigames, lyrics, info, tools) and up to three short flairs; mochy works both out from adds when they're missing */
+interface ModuleIdentity : MochyModule {
+    val category: String? get() = null
+    val flairs: List<String> get() = emptyList()
+}
+
 /** how a module's setting is shown: a line to type in, a list to pick from, or a switch */
 enum class FieldKind { Text, Select, Toggle }
 
