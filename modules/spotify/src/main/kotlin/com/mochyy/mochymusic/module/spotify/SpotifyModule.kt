@@ -189,7 +189,8 @@ class SpotifyModule : SourceModule, ServiceIntegrationModule {
 
     override fun accountState(): AccountState = when {
         accessToken == null && spDc == null -> AccountState.SignedOut
-        host.storage.get(KeyExpired) != null -> AccountState.Expired(host.storage.get(KeyExpired)!!)
+        // no !!: a background token refresh can clear this between the two reads (crashed on open)
+        host.storage.get(KeyExpired) != null -> AccountState.Expired(host.storage.get(KeyExpired) ?: "Session expired")
         else -> AccountState.SignedIn(host.storage.get(KeyAccountLabel) ?: "Signed in")
     }
 

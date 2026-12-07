@@ -1310,6 +1310,12 @@ class SyncUtils @Inject constructor(
                 val pendingAdds = PlaylistAddedHere.added(context, playlistId).filter { it in localIdSet }
                 val pendingRemovals = PlaylistAddedHere.pendingRemovals(context, playlistId).filter { it !in localIdSet }.toSet()
 
+                // an expired YouTube session returns the playlist with no songs; trusting it wiped every synced song
+                if (remoteSongs.isEmpty() && localIds.any { it !in localFileIdSet && it !in pendingAdds }) {
+                    Timber.w("syncPlaylist: Remote list came back empty ($browseId), leaving local playlist as is")
+                    return@onSuccess
+                }
+
                 // 1. Push any pending local removals that YouTube still has.
                 val pushedRemovals = mutableSetOf<String>()
                 val failedRemovals = mutableSetOf<String>()
