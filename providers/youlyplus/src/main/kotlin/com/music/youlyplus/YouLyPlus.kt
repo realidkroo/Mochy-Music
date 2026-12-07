@@ -81,8 +81,8 @@ object YouLyPlus {
                 remaining.removeAll { it.first == winServer }
 
                 val lrc = winLyrics?.let { resp ->
-                    resp.syncedLyrics?.takeIf { it.isNotBlank() }
-                        ?: resp.lyrics?.convertToLrc()?.takeIf { it.isNotBlank() }
+                    resp.lyrics?.convertToLrc()?.takeIf { it.isNotBlank() }
+                        ?: resp.syncedLyrics?.takeIf { it.isNotBlank() }
                         ?: resp.plainLyrics?.takeIf { it.isNotBlank() }
                 }
                 if (!lrc.isNullOrBlank()) {
@@ -111,8 +111,8 @@ object YouLyPlus {
                 runCatching {
                     val response = fetchFromServer(server, title, artist, duration, album, id, isrc)
                     if (response != null) {
-                        response.syncedLyrics?.takeIf { it.isNotBlank() }
-                            ?: response.lyrics?.convertToLrc()?.takeIf { it.isNotBlank() }
+                        response.lyrics?.convertToLrc()?.takeIf { it.isNotBlank() }
+                            ?: response.syncedLyrics?.takeIf { it.isNotBlank() }
                             ?: response.plainLyrics?.takeIf { it.isNotBlank() }
                     } else null
                 }.getOrNull()
@@ -150,14 +150,22 @@ object YouLyPlus {
             if (!syllabus.isNullOrEmpty()) {
                 val sb = StringBuilder(lineTimestamp)
                 sb.append(marker)
-                // the api times syllables and carries word boundaries in the text itself, so spaces are supplied only when a line has none at all
+                // the api times syllables and carries word boundaries in the text itself, so spaces are supplied only when a line has none at all and is not CJK/Hangul syllable-timed
                 val spacedByApi = syllabus.dropLast(1).any { it.text?.lastOrNull()?.isWhitespace() == true }
+                val hasCjkOrHangul = syllabus.any { syl ->
+                    syl.text?.any { ch ->
+                        ch in '\uAC00'..'\uD7AF' || ch in '\u1100'..'\u11FF' ||
+                            ch in '\u3130'..'\u318F' || ch in '\u3040'..'\u30FF' ||
+                            ch in '\u4E00'..'\u9FFF'
+                    } == true
+                }
                 syllabus.forEachIndexed { index, syl ->
                     val sylTime = syl.time ?: 0L
+                    val sylText = syl.text ?: ""
                     sb.append(formatTime(sylTime, isSyllable = true))
-                    sb.append(syl.text ?: "")
+                    sb.append(sylText)
 
-                    if (!spacedByApi && index < syllabus.lastIndex && syl.text?.lastOrNull()?.isWhitespace() != true) {
+                    if (!spacedByApi && !hasCjkOrHangul && index < syllabus.lastIndex && sylText.lastOrNull()?.isWhitespace() != true) {
                         sb.append(" ")
                     }
                 }

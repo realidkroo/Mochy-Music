@@ -59,6 +59,7 @@ fun TvDetailScreen(
     savedCollections: List<TvSavedCollection>,
     onToggleSaveCollection: (TvSavedCollection) -> Unit,
     onPlayTracks: (List<TvTrack>, Int) -> Unit,
+    onTrackLongClick: (TvTrack) -> Unit = {},
     onOpenArtist: (String) -> Unit,
 ) {
     var title by remember(target) { mutableStateOf("") }
@@ -128,12 +129,17 @@ fun TvDetailScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        TvAmbientBackdrop(artworkUrl = coverUrl, scrimAlpha = 0.50f, animated = true)
+        TvAmbientBackdrop(artworkUrl = coverUrl, scrimAlpha = 0.56f, animated = false)
 
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = TvSpace.OverscanX, vertical = 20.dp),
+                .padding(
+                    start = TvSpace.OverscanX,
+                    end = TvSpace.OverscanX,
+                    top = TvSpace.TopBarOverlayOffset,
+                    bottom = 20.dp,
+                ),
             horizontalArrangement = Arrangement.spacedBy(32.dp),
         ) {
             Column(
@@ -223,7 +229,10 @@ fun TvDetailScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .tvFocusable(scaleOnFocus = 1.02f) {
+                                .tvFocusable(
+                                    scaleOnFocus = 1.02f,
+                                    onLongClick = { onTrackLongClick(track) },
+                                ) {
                                     onPlayTracks(tracks, idx)
                                 }
                                 .background(Color.White.copy(alpha = 0.08f))

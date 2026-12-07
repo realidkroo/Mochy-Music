@@ -18,6 +18,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.allowHardware
 import coil3.request.crossfade
 import com.mochyy.mochymusic.tv.data.TvStore
+import com.mochyy.mochymusic.tv.link.TvMochyLinkManager
 import com.mochyy.mochymusic.tv.playback.TvPlaybackController
 import com.music.innertube.YouTube
 import com.music.innertube.models.YouTubeLocale
@@ -36,11 +37,14 @@ class MochyTvApp : Application(), SingletonImageLoader.Factory {
         private set
     lateinit var playback: TvPlaybackController
         private set
+    lateinit var link: TvMochyLinkManager
+        private set
 
     override fun onCreate() {
         super.onCreate()
         store = TvStore(this)
         playback = TvPlaybackController(this, store, appScope)
+        link = TvMochyLinkManager(this, store, playback, appScope)
 
         val locale = Locale.getDefault()
         YouTube.locale = YouTubeLocale(

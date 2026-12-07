@@ -34,6 +34,7 @@ class TvStore(private val context: Context) {
             loudnessBoost = prefs[KEY_LOUDNESS_BOOST] ?: false,
             onboardingComplete = prefs[KEY_ONBOARDING] ?: false,
             motionEnabled = prefs[KEY_MOTION] ?: true,
+            crossfadeSec = prefs[KEY_CROSSFADE_SEC] ?: if (defaultLowPower) 0 else 5,
         )
     }
 
@@ -116,6 +117,10 @@ class TvStore(private val context: Context) {
         context.tvDataStore.edit { it[KEY_LOUDNESS_BOOST] = enabled }
     }
 
+    suspend fun setCrossfadeSec(seconds: Int) {
+        context.tvDataStore.edit { it[KEY_CROSSFADE_SEC] = seconds.coerceIn(0, 12) }
+    }
+
     suspend fun toggleLike(track: TvTrack) {
         context.tvDataStore.edit { prefs ->
             val list = decodeList<TvTrack>(prefs[KEY_LIKED_TRACKS]).toMutableList()
@@ -194,6 +199,7 @@ class TvStore(private val context: Context) {
         val KEY_EQ_PRESET = stringPreferencesKey("eq_preset")
         val KEY_SPATIAL_AUDIO = booleanPreferencesKey("spatial_audio")
         val KEY_LOUDNESS_BOOST = booleanPreferencesKey("loudness_boost")
+        val KEY_CROSSFADE_SEC = intPreferencesKey("crossfade_sec")
         val KEY_LIKED_TRACKS = stringPreferencesKey("liked_tracks_json")
         val KEY_RECENT_TRACKS = stringPreferencesKey("recent_tracks_json")
         val KEY_RECENT_SEARCHES = stringPreferencesKey("recent_searches_json")

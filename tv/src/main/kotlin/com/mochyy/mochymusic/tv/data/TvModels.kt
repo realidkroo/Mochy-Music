@@ -13,6 +13,7 @@ data class TvTrack(
     val albumTitle: String? = null,
     val artistId: String? = null,
     val albumId: String? = null,
+    val isVideo: Boolean = false,
 )
 
 @Serializable
@@ -40,6 +41,7 @@ fun SongItem.toTvTrack(): TvTrack = TvTrack(
     albumTitle = album?.name,
     artistId = artists.firstOrNull { !it.id.isNullOrBlank() }?.id,
     albumId = album?.id,
+    isVideo = isVideoSong,
 )
 
 enum class TvAudioQuality(val label: String, val maxBitrate: Int) {
@@ -79,6 +81,7 @@ data class TvSettings(
     val loudnessBoost: Boolean = false,
     val onboardingComplete: Boolean = false,
     val motionEnabled: Boolean = true,
+    val crossfadeSec: Int = 5,
 )
 
 data class LyricWord(

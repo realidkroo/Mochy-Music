@@ -27,6 +27,8 @@ import com.mochyy.mochymusic.tv.data.TvAudioQuality
 import com.mochyy.mochymusic.tv.data.TvEqPreset
 import com.mochyy.mochymusic.tv.data.TvSettings
 import com.mochyy.mochymusic.tv.isLowRamDevice
+import com.mochyy.mochymusic.tv.link.TvLinkPhase
+import com.mochyy.mochymusic.tv.link.TvLinkUiState
 
 @Composable
 fun TvSettingsScreen(
@@ -44,6 +46,12 @@ fun TvSettingsScreen(
     onToggleKeepScreenOn: () -> Unit,
     onToggleOledShift: () -> Unit,
     onCycleSleepTimer: () -> Unit,
+    onCycleCrossfade: () -> Unit = {},
+    linkState: TvLinkUiState = TvLinkUiState(),
+    onOpenPhonePairing: () -> Unit = {},
+    onTogglePhoneControl: () -> Unit = {},
+    onCheckPhoneNow: () -> Unit = {},
+    onUnlinkPhone: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val isLowRam = context.isLowRamDevice()
@@ -53,7 +61,7 @@ fun TvSettingsScreen(
         contentPadding = PaddingValues(
             start = TvSpace.OverscanX,
             end = TvSpace.OverscanX,
-            top = 16.dp,
+            top = TvSpace.TopBarOverlayOffset,
             bottom = 48.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -70,6 +78,53 @@ fun TvSettingsScreen(
                     tint = TvColors.TextPrimary,
                 )
                 Text(stringResource(R.string.profile_settings_title), style = TvText.Title)
+            }
+        }
+
+        item(key = "phone_link_section") {
+            Text("Phone Link (Mochy Remote)", style = TvText.Section)
+        }
+
+        val linkedPhone = linkState.phone
+        if (linkedPhone == null) {
+            item(key = "pair_phone") {
+                SettingRow(
+                    title = "Connect Mochy Phone",
+                    subtitle = "Pair with the Mochy Music phone app on the same Wi-Fi to control playback and send songs to this TV.",
+                    value = "Pair",
+                    onClick = onOpenPhonePairing,
+                )
+            }
+        } else {
+            val statusLabel = when (linkState.phase) {
+                TvLinkPhase.CONNECTED -> "Connected"
+                TvLinkPhase.LOOKING -> "Looking..."
+                TvLinkPhase.AWAY -> "Phone away"
+                TvLinkPhase.UNLINKED -> "Unlinked"
+            }
+            item(key = "linked_phone_status") {
+                SettingRow(
+                    title = "Linked: ${linkedPhone.name}",
+                    subtitle = "${linkedPhone.host}:${linkedPhone.port} · Tap to check connection now.",
+                    value = statusLabel,
+                    onClick = onCheckPhoneNow,
+                )
+            }
+            item(key = "phone_control_toggle") {
+                SettingRow(
+                    title = "Allow Phone Remote Control",
+                    subtitle = "Let ${linkedPhone.name} play songs, skip, seek, and adjust volume on this TV.",
+                    value = if (linkState.controlAllowed) "ON" else "OFF",
+                    onClick = onTogglePhoneControl,
+                )
+            }
+            item(key = "unlink_phone") {
+                SettingRow(
+                    title = "Unlink Phone",
+                    subtitle = "Disconnect ${linkedPhone.name} from this TV.",
+                    value = "Unlink",
+                    onClick = onUnlinkPhone,
+                )
             }
         }
 
@@ -143,6 +198,18 @@ fun TvSettingsScreen(
                 subtitle = "Lower bitrate saves bandwidth & buffers faster on older TV boxes.",
                 value = settings.audioQuality.label,
                 onClick = onCycleAudioQuality,
+            )
+        }
+
+        item(key = "crossfade") {
+            SettingRow(
+                title = "Crossfade / AutoMix",
+                subtitle = "Smoothly blends the end of one song into the next (music only, skipped on videos).",
+                value = when (settings.crossfadeSec) {
+                    0 -> "OFF"
+                    else -> "${settings.crossfadeSec}s AutoMix"
+                },
+                onClick = onCycleCrossfade,
             )
         }
 
@@ -241,4 +308,12 @@ fun nextDiskCacheMb(current: Int): Int = when (current) {
     64 -> 128
     128 -> 256
     else -> 64
+}
+
+fun nextCrossfadeSec(current: Int): Int = when (current) {
+    0 -> 3
+    3 -> 5
+    5 -> 8
+    8 -> 12
+    else -> 0
 }

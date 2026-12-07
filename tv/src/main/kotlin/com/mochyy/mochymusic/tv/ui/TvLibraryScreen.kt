@@ -29,6 +29,7 @@ fun TvLibraryScreen(
     followedArtists: List<TvSavedArtist>,
     savedCollections: List<TvSavedCollection>,
     onPlayTracks: (List<TvTrack>, Int) -> Unit,
+    onTrackLongClick: (TvTrack) -> Unit = {},
     onOpenArtist: (String) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
@@ -38,7 +39,7 @@ fun TvLibraryScreen(
         contentPadding = PaddingValues(
             start = TvSpace.OverscanX,
             end = TvSpace.OverscanX,
-            top = 16.dp,
+            top = TvSpace.TopBarOverlayOffset,
             bottom = 48.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(26.dp),
@@ -72,6 +73,7 @@ fun TvLibraryScreen(
                                 title = track.title,
                                 subtitle = track.artist,
                                 thumbnailUrl = track.thumbnailUrl,
+                                onLongClick = { onTrackLongClick(track) },
                                 onClick = { onPlayTracks(likedTracks, idx) },
                             )
                         }
@@ -132,6 +134,7 @@ fun TvLibraryScreen(
                                 title = track.title,
                                 subtitle = track.artist,
                                 thumbnailUrl = track.thumbnailUrl,
+                                onLongClick = { onTrackLongClick(track) },
                                 onClick = { onPlayTracks(recentTracks, idx) },
                             )
                         }

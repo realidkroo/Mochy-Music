@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import android.view.SurfaceView
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -14,10 +15,12 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.session.MediaSession
 import com.google.common.util.concurrent.Futures
@@ -51,6 +54,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 data class PlaybackUiState(
     val currentTrack: TvTrack? = null,
@@ -73,6 +79,8 @@ data class PlaybackUiState(
     val audioSessionId: Int = 0,
     val error: String? = null,
     val sleepRemainingMinutes: Int? = null,
+    val isVideoMode: Boolean = false,
+    val videoAspectRatio: Float = 16f / 9f,
 )
 
 class TvPlaybackController(
@@ -85,6 +93,8 @@ class TvPlaybackController(
 
     private val audioFx = TvAudioEffectsEngine()
     private var player: ExoPlayer? = null
+    private var incomingPlayer: ExoPlayer? = null
+    private var videoSurfaceView: SurfaceView? = null
     private var mediaSession: MediaSession? = null
     private var systemQueueJob: Job? = null
     private var radioJob: Job? = null
@@ -93,6 +103,13 @@ class TvPlaybackController(
     private var sleepJob: Job? = null
     private var progressJob: Job? = null
     private var settingsJob: Job? = null
+    private var preloadJob: Job? = null
+    private var crossfadeJob: Job? = null
+    private var crossfadeSec: Int = 5
+    private var preloadedTrackId: String? = null
+    private var preloadedNextIndex: Int = -1
+    private var preloadedStream: StreamResolver.ResolvedStream? = null
+    private var crossfading: Boolean = false
     private var resolvingStream = false
     private var pendingHistory: TvTrack? = null
 
@@ -132,6 +149,7 @@ class TvPlaybackController(
     init {
         settingsJob = scope.launch(Dispatchers.Main) {
             store.settings.collectLatest { s ->
+                crossfadeSec = s.crossfadeSec
                 audioFx.updateSettings(s.eqPreset, s.spatialAudio, s.loudnessBoost)
             }
         }
@@ -156,8 +174,18 @@ class TvPlaybackController(
             )
             .setHandleAudioBecomingNoisy(true)
             .build()
+        exo.videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
 
         exo.addListener(object : Player.Listener {
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0) {
+                    val ratio = (videoSize.width.toFloat() * videoSize.pixelWidthHeightRatio) / videoSize.height.toFloat()
+                    if (ratio in 0.25f..4.0f) {
+                        _state.value = _state.value.copy(videoAspectRatio = ratio)
+                    }
+                }
+            }
+
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 audioFx.attachToSession(audioSessionId)
                 _state.value = _state.value.copy(audioSessionId = audioSessionId)
@@ -241,8 +269,21 @@ class TvPlaybackController(
         }
 
         player = exo
+        videoSurfaceView?.let { exo.setVideoSurfaceView(it) }
         startProgressLoop()
         return exo
+    }
+
+    fun attachVideoSurface(view: SurfaceView?) {
+        videoSurfaceView = view
+        player?.setVideoSurfaceView(view)
+    }
+
+    fun detachVideoSurface(view: SurfaceView) {
+        if (videoSurfaceView === view) {
+            videoSurfaceView = null
+            player?.clearVideoSurfaceView(view)
+        }
     }
 
     @OptIn(UnstableApi::class)
@@ -331,14 +372,174 @@ class TvPlaybackController(
             while (true) {
                 val exo = player
                 if (exo != null && exo.isPlaying) {
+                    val pos = exo.currentPosition.coerceAtLeast(0L)
+                    val dur = exo.duration.takeIf { it > 0 } ?: _state.value.durationMs
                     _state.value = _state.value.copy(
-                        positionMs = exo.currentPosition.coerceAtLeast(0L),
+                        positionMs = pos,
                         positionUpdatedAtMs = System.currentTimeMillis(),
-                        durationMs = exo.duration.takeIf { it > 0 } ?: _state.value.durationMs,
+                        durationMs = dur,
                     )
+                    maybeDriveAutoMix(pos, dur)
                 }
                 delay(250)
             }
+        }
+    }
+
+    private fun cancelCrossfade(restoreVolume: Boolean = true) {
+        preloadJob?.cancel()
+        preloadJob = null
+        crossfadeJob?.cancel()
+        crossfadeJob = null
+        crossfading = false
+        preloadedTrackId = null
+        preloadedNextIndex = -1
+        preloadedStream = null
+        incomingPlayer?.release()
+        incomingPlayer = null
+        if (restoreVolume) player?.volume = 1f
+    }
+
+    private fun peekNextIndex(current: PlaybackUiState): Int {
+        if (current.queue.isEmpty()) return -1
+        return if (current.shuffleEnabled && current.queue.size > 1) {
+            (current.queue.indices - current.currentIndex).firstOrNull() ?: -1
+        } else {
+            val next = current.currentIndex + 1
+            if (next in current.queue.indices) next else -1
+        }
+    }
+
+    private fun maybeDriveAutoMix(posMs: Long, durMs: Long) {
+        val fadeSec = crossfadeSec
+        if (fadeSec <= 0 || crossfading || resolvingStream) return
+        val current = _state.value
+        if (current.isVideoMode || current.repeatOne || durMs <= (fadeSec + 6) * 1000L) return
+        val nextIdx = peekNextIndex(current)
+        if (nextIdx !in current.queue.indices) return
+        val nextTrack = current.queue[nextIdx]
+        if (nextTrack.isVideo) return
+
+        val remainingMs = durMs - posMs
+        val fadeMs = fadeSec * 1000L
+
+        if (remainingMs in (fadeMs + 500L)..(fadeMs + 7_000L) && preloadedTrackId != nextTrack.id && preloadJob?.isActive != true) {
+            preloadedTrackId = nextTrack.id
+            preloadedNextIndex = nextIdx
+            preloadedStream = null
+            preloadJob = scope.launch {
+                val quality = runCatching { store.settings.first().audioQuality }.getOrDefault(TvAudioQuality.HIGH)
+                val res = StreamResolver.resolve(nextTrack.id, quality, hintIsVideo = false)
+                res.onSuccess { stream ->
+                    if (!stream.isVideo && preloadedTrackId == nextTrack.id) {
+                        preloadedStream = stream
+                    }
+                }
+            }
+        }
+
+        val readyStream = preloadedStream
+        if (remainingMs in 300L..fadeMs && readyStream != null && preloadedTrackId == nextTrack.id) {
+            startAutoMixCrossfade(nextIdx, nextTrack, readyStream, remainingMs.coerceIn(1_500L, fadeMs))
+        }
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun startAutoMixCrossfade(
+        nextIndex: Int,
+        nextTrack: TvTrack,
+        stream: StreamResolver.ResolvedStream,
+        durationMs: Long,
+    ) {
+        val outgoing = player ?: return
+        crossfading = true
+        preloadedStream = null
+        preloadedTrackId = null
+
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(12_000, 24_000, 1_000, 2_000)
+            .build()
+        val incoming = ExoPlayer.Builder(context)
+            .setLoadControl(loadControl)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .setUsage(C.USAGE_MEDIA)
+                    .build(),
+                false,
+            )
+            .build()
+        incomingPlayer = incoming
+
+        val dataSourceFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(stream.userAgent)
+            .setAllowCrossProtocolRedirects(true)
+            .apply {
+                if (stream.requestHeaders.isNotEmpty()) setDefaultRequestProperties(stream.requestHeaders)
+            }
+        val mediaItem = MediaItem.Builder()
+            .setUri(stream.url)
+            .setMediaId(nextTrack.id)
+            .build()
+        val source = ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
+
+        incoming.volume = 0f
+        incoming.setMediaSource(source, 0L)
+        incoming.prepare()
+        incoming.play()
+
+        crossfadeJob = scope.launch(Dispatchers.Main) {
+            val steps = (durationMs / 50L).coerceAtLeast(10L).toInt()
+            for (step in 1..steps) {
+                val t = step.toFloat() / steps.toFloat()
+                // Equal-power crossfade curve for seamless DJ-style AutoMix transition
+                outgoing.volume = cos(t * (PI / 2.0)).toFloat().coerceIn(0f, 1f)
+                incoming.volume = sin(t * (PI / 2.0)).toFloat().coerceIn(0f, 1f)
+                delay(50L)
+            }
+            incoming.volume = 1f
+            outgoing.pause()
+
+            // Hand off seamlessly to main player at incoming's exact position so MediaSession + AudioFX stay bound
+            val handoffPos = incoming.currentPosition.coerceAtLeast(0L)
+            incoming.release()
+            incomingPlayer = null
+
+            val metadata = MediaMetadata.Builder()
+                .setTitle(nextTrack.title)
+                .setArtist(nextTrack.artist)
+                .setAlbumTitle(nextTrack.albumTitle)
+                .apply { nextTrack.thumbnailUrl?.let { setArtworkUri(Uri.parse(it)) } }
+                .build()
+            val handoffItem = MediaItem.Builder()
+                .setUri(stream.url)
+                .setMediaId(nextTrack.id)
+                .setMediaMetadata(metadata)
+                .build()
+            val handoffSource = ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(handoffItem)
+
+            pendingHistory = nextTrack
+            outgoing.volume = 1f
+            outgoing.setMediaSource(handoffSource, handoffPos)
+            outgoing.prepare()
+            outgoing.play()
+
+            crossfading = false
+            _state.value = _state.value.copy(
+                currentIndex = nextIndex,
+                currentTrack = nextTrack,
+                positionMs = handoffPos,
+                positionUpdatedAtMs = System.currentTimeMillis(),
+                durationMs = stream.durationMs.takeIf { it > 0L } ?: (nextTrack.durationSec * 1000L),
+                formatBadge = stream.formatBadge,
+                streamSourceLabel = stream.sourceLabel,
+                isVideoMode = false,
+                lyrics = emptyList(),
+                lyricsLoading = true,
+                lyricsOffsetMs = 0L,
+                error = null,
+            )
+            loadLyrics(nextTrack, preferredSource = TvLyricSource.YOULY_PLUS, allowFallback = true)
         }
     }
 
@@ -361,6 +562,7 @@ class TvPlaybackController(
                         ?.items.orEmpty()
                         .map { it.toTvTrack() }
                         .filterNot { it.id == seed.id }
+                        .filter { if (!seed.isVideo) !it.isVideo else true }
                         .take(24)
                 }
                 if (radio.isNotEmpty() && _state.value.currentTrack?.id == seed.id) {
@@ -396,15 +598,26 @@ class TvPlaybackController(
         loadAndPlayIndex(index, newSelection = true)
     }
 
+    fun removeQueueIndex(index: Int) {
+        val current = _state.value
+        if (index !in current.queue.indices || index == current.currentIndex) return
+        val updated = current.queue.toMutableList().apply { removeAt(index) }
+        val adjustedCurrent = if (index < current.currentIndex) current.currentIndex - 1 else current.currentIndex
+        _state.value = current.copy(queue = updated, currentIndex = adjustedCurrent)
+    }
+
     @OptIn(UnstableApi::class)
     private fun loadAndPlayIndex(index: Int, newSelection: Boolean) {
         val current = _state.value
         val track = current.queue.getOrNull(index) ?: return
+        cancelCrossfade(restoreVolume = true)
         resolveJob?.cancel()
         resolvingStream = true
         player?.pause()
         if (newSelection) pendingHistory = track
-        val needsLyrics = newSelection || (current.lyrics.isEmpty() && !current.lyricsLoading)
+        val isVideoHint = track.isVideo
+        if (isVideoHint) lyricsJob?.cancel()
+        val needsLyrics = !isVideoHint && (newSelection || (current.lyrics.isEmpty() && !current.lyricsLoading))
         _state.value = current.copy(
             currentTrack = track,
             isBuffering = true,
@@ -413,12 +626,13 @@ class TvPlaybackController(
             positionMs = if (newSelection) 0L else current.positionMs,
             positionUpdatedAtMs = System.currentTimeMillis(),
             durationMs = if (newSelection) track.durationSec * 1000L else current.durationMs,
-            lyrics = if (newSelection) emptyList() else current.lyrics,
-            lyricsLoading = needsLyrics || current.lyricsLoading,
+            lyrics = if (isVideoHint || newSelection) emptyList() else current.lyrics,
+            lyricsLoading = if (isVideoHint) false else (needsLyrics || current.lyricsLoading),
             lyricsOffsetMs = if (newSelection) 0L else current.lyricsOffsetMs,
             formatBadge = null,
             streamSourceLabel = null,
             error = null,
+            isVideoMode = isVideoHint,
         )
 
         if (needsLyrics) {
@@ -427,12 +641,21 @@ class TvPlaybackController(
         }
 
         resolveJob = scope.launch {
-            val quality: TvAudioQuality = runCatching { store.settings.first().audioQuality }
-                .getOrDefault(TvAudioQuality.HIGH)
-            val resolved = StreamResolver.resolve(track.id, quality)
+            val currentSettings = runCatching { store.settings.first() }.getOrNull()
+            val quality: TvAudioQuality = currentSettings?.audioQuality ?: TvAudioQuality.HIGH
+            val maxVideoHeight = if (currentSettings?.lowPowerMode == true) 720 else 1080
+            val resolved = StreamResolver.resolve(
+                videoId = track.id,
+                quality = quality,
+                hintIsVideo = isVideoHint,
+                maxVideoHeight = maxVideoHeight,
+            )
             ensureActive()
             resolved.onSuccess { stream ->
                 withContext(Dispatchers.Main) {
+                    if (stream.isVideo) {
+                        lyricsJob?.cancel()
+                    }
                     val exo = ensurePlayer()
                     val dataSourceFactory = DefaultHttpDataSource.Factory()
                         .setUserAgent(stream.userAgent)
@@ -452,14 +675,25 @@ class TvPlaybackController(
                         }
                         .build()
 
-                    val mediaItem = MediaItem.Builder()
+                    val audioItem = MediaItem.Builder()
                         .setUri(stream.url)
                         .setMediaId(track.id)
                         .setMediaMetadata(metadata)
                         .build()
 
-                    val source = ProgressiveMediaSource.Factory(dataSourceFactory)
-                        .createMediaSource(mediaItem)
+                    val sourceFactory = ProgressiveMediaSource.Factory(dataSourceFactory)
+                    val audioSource = sourceFactory.createMediaSource(audioItem)
+                    val source = if (stream.isVideo && !stream.videoUrl.isNullOrBlank()) {
+                        val videoItem = MediaItem.Builder()
+                            .setUri(stream.videoUrl)
+                            .setMediaId("${track.id}_video")
+                            .build()
+                        val videoSource = sourceFactory.createMediaSource(videoItem)
+                        MergingMediaSource(videoSource, audioSource)
+                    } else {
+                        audioSource
+                    }
+
                     val selected = _state.value
                     val resumeAt = selected.positionMs.takeIf {
                         stream.durationMs <= 0L || it < stream.durationMs
@@ -473,6 +707,9 @@ class TvPlaybackController(
                         durationMs = stream.durationMs.takeIf { it > 0L } ?: _state.value.durationMs,
                         formatBadge = stream.formatBadge,
                         streamSourceLabel = stream.sourceLabel,
+                        isVideoMode = stream.isVideo,
+                        lyrics = if (stream.isVideo) emptyList() else _state.value.lyrics,
+                        lyricsLoading = if (stream.isVideo) false else _state.value.lyricsLoading,
                     )
                 }
             }.onFailure { err ->
@@ -491,8 +728,10 @@ class TvPlaybackController(
     }
 
     fun selectLyricsSource(source: TvLyricSource) {
-        val track = _state.value.currentTrack ?: return
-        _state.value = _state.value.copy(
+        val current = _state.value
+        val track = current.currentTrack ?: return
+        if (current.isVideoMode || track.isVideo) return
+        _state.value = current.copy(
             lyricSource = source,
             lyrics = emptyList(),
             lyricsLoading = true,
@@ -509,6 +748,83 @@ class TvPlaybackController(
         _state.value = _state.value.copy(lyricsOffsetMs = 0L)
     }
 
+    private data class LyricQueryVariant(
+        val title: String,
+        val artist: String,
+        val durationSec: Int,
+        val album: String?,
+        val id: String?,
+    )
+
+    private fun buildLyricQueryVariants(track: TvTrack): List<LyricQueryVariant> {
+        val stripNoiseRegex = Regex(
+            """\s*[\(\[](?:feat\.?|ft\.?|featuring|prod\.?|official\s+.*|audio|video|mv|m/v|lyric.*|remaster.*|ver\.?|version|korean\s+ver\.?|english\s+ver\.?)[^\)\]]*[\)\]]""",
+            RegexOption.IGNORE_CASE,
+        )
+        val parenRegex = Regex("""[\(\[]([^\)\]]+)[\)\]]""")
+        val hasHangul: (String) -> Boolean = { s -> s.any { it in '\uAC00'..'\uD7AF' || it in '\u3130'..'\u318F' } }
+        val hasLatin: (String) -> Boolean = { s -> s.any { it in 'A'..'Z' || it in 'a'..'z' } }
+
+        val rawTitle = track.title.trim()
+        val rawArtist = track.artist.trim()
+        val cleanTitle = stripNoiseRegex.replace(rawTitle, "").trim().ifBlank { rawTitle }
+        val primaryArtist = rawArtist.substringBefore(",").substringBefore("&").substringBefore(" x ").trim().ifBlank { rawArtist }
+
+        val titleCandidates = LinkedHashSet<String>()
+        titleCandidates.add(rawTitle)
+        titleCandidates.add(cleanTitle)
+        // Bilingual Korean+English titles like "밤양갱 (Bam Yang Gang)" or "첫 만남은 계획대로 되지 않아 (plot twist)"
+        val beforeParen = cleanTitle.substringBefore("(").substringBefore("[").trim()
+        if (beforeParen.length >= 2) titleCandidates.add(beforeParen)
+        parenRegex.findAll(cleanTitle).forEach { m ->
+            val inside = m.groupValues[1].trim()
+            if (inside.length >= 2 && !inside.contains("feat", ignoreCase = true) && !inside.contains("ver", ignoreCase = true)) {
+                titleCandidates.add(inside)
+            }
+        }
+        // Handle "English / 한국어" or "한국어 - English"
+        if (cleanTitle.contains(" / ")) {
+            cleanTitle.split(" / ").map { it.trim() }.filter { it.length >= 2 }.forEach { titleCandidates.add(it) }
+        }
+
+        val artistCandidates = LinkedHashSet<String>()
+        artistCandidates.add(rawArtist)
+        artistCandidates.add(primaryArtist)
+        val artistBeforeParen = primaryArtist.substringBefore("(").substringBefore("[").trim()
+        if (artistBeforeParen.length >= 2) artistCandidates.add(artistBeforeParen)
+        parenRegex.findAll(primaryArtist).forEach { m ->
+            val inside = m.groupValues[1].trim()
+            if (inside.length >= 2) artistCandidates.add(inside)
+        }
+        // If mixed Hangul + Latin artist without parens (e.g. "아이유 IU"), also extract Latin-only & Hangul-only
+        if (hasHangul(primaryArtist) && hasLatin(primaryArtist)) {
+            val latinOnly = primaryArtist.replace(Regex("""[^\x20-\x7E]"""), " ").replace(Regex("""\s+"""), " ").trim()
+            val hangulOnly = primaryArtist.replace(Regex("""[A-Za-z0-9()\[\]\-_,&]"""), " ").replace(Regex("""\s+"""), " ").trim()
+            if (latinOnly.length >= 2) artistCandidates.add(latinOnly)
+            if (hangulOnly.isNotEmpty()) artistCandidates.add(hangulOnly)
+        }
+
+        val variants = ArrayList<LyricQueryVariant>()
+        val seen = HashSet<String>()
+        fun addVariant(t: String, a: String, dur: Int, alb: String?, id: String?) {
+            val key = "${t.lowercase()}|${a.lowercase()}|$dur|${alb.orEmpty()}"
+            if (seen.add(key)) variants.add(LyricQueryVariant(t, a, dur, alb, id))
+        }
+
+        // 1. Exact metadata with track ID
+        addVariant(rawTitle, rawArtist, if (track.durationSec > 0) track.durationSec else -1, track.albumTitle, track.id)
+        // 2. Cleaned title + primary artist with relaxed album/duration (helps K-Pop tracks whose YT duration differs by 2-4s)
+        addVariant(cleanTitle, primaryArtist, -1, null, track.id)
+        // 3. Bilingual title/artist cross-variants (capped to keep network requests lean)
+        for (t in titleCandidates.take(4)) {
+            for (a in artistCandidates.take(3)) {
+                addVariant(t, a, -1, null, null)
+                if (variants.size >= 6) return variants
+            }
+        }
+        return variants
+    }
+
     private fun loadLyrics(
         track: TvTrack,
         preferredSource: TvLyricSource = TvLyricSource.YOULY_PLUS,
@@ -521,43 +837,85 @@ class TvPlaybackController(
             } else {
                 listOf(preferredSource)
             }
+            val variants = buildLyricQueryVariants(track)
 
-            var resolvedLines: List<LyricLine> = emptyList()
-            var resolvedSource: TvLyricSource = preferredSource
+            var bestLines: List<LyricLine> = emptyList()
+            var bestSource: TvLyricSource = preferredSource
+            var bestHasWordSync = false
 
-            for (source in order) {
-                val raw = when (source) {
-                    TvLyricSource.YOULY_PLUS -> YouLyPlus.getLyrics(
-                        title = track.title,
-                        artist = track.artist,
-                        duration = if (track.durationSec > 0) track.durationSec else -1,
-                        album = track.albumTitle,
-                        id = track.id,
-                    ).getOrNull()
+            outer@ for (source in order) {
+                when (source) {
+                    TvLyricSource.YOULY_PLUS -> {
+                        for (v in variants) {
+                            val raw = YouLyPlus.getLyrics(
+                                title = v.title,
+                                artist = v.artist,
+                                duration = v.durationSec,
+                                album = v.album,
+                                id = v.id,
+                            ).getOrNull()
+                            if (!raw.isNullOrBlank()) {
+                                val parsed = LrcParser.parse(raw)
+                                if (parsed.isNotEmpty()) {
+                                    val wordSynced = parsed.any { it.words.isNotEmpty() }
+                                    if (wordSynced) {
+                                        bestLines = parsed
+                                        bestSource = source
+                                        bestHasWordSync = true
+                                        break@outer
+                                    } else if (bestLines.isEmpty()) {
+                                        bestLines = parsed
+                                        bestSource = source
+                                    }
+                                }
+                            }
+                        }
+                        if (bestLines.isNotEmpty()) break@outer
+                    }
 
-                    TvLyricSource.LRCLIB -> LrcLib.getLyrics(
-                        title = track.title,
-                        artist = track.artist,
-                        duration = if (track.durationSec > 0) track.durationSec else -1,
-                        album = track.albumTitle,
-                    ).getOrNull()
+                    TvLyricSource.LRCLIB -> {
+                        for (v in variants.take(4)) {
+                            val raw = LrcLib.getLyrics(
+                                title = v.title,
+                                artist = v.artist,
+                                duration = v.durationSec,
+                                album = v.album,
+                            ).getOrNull()
+                            if (!raw.isNullOrBlank()) {
+                                val parsed = LrcParser.parse(raw)
+                                if (parsed.isNotEmpty()) {
+                                    val isSynced = parsed.first().timeMs >= 0L
+                                    if (isSynced || bestLines.isEmpty()) {
+                                        bestLines = parsed
+                                        bestSource = source
+                                        if (isSynced) break@outer
+                                    }
+                                }
+                            }
+                        }
+                        if (bestLines.isNotEmpty()) break@outer
+                    }
 
-                    TvLyricSource.YOUTUBE_MUSIC -> runCatching {
-                        val nextResult = YouTube.next(WatchEndpoint(videoId = track.id)).getOrNull()
-                        val lyricsEndpoint = nextResult?.lyricsEndpoint ?: return@runCatching null
-                        YouTube.lyrics(lyricsEndpoint).getOrNull()
-                    }.getOrNull()
-                }
-
-                if (!raw.isNullOrBlank()) {
-                    val parsed = LrcParser.parse(raw)
-                    if (parsed.isNotEmpty()) {
-                        resolvedLines = parsed
-                        resolvedSource = source
-                        break
+                    TvLyricSource.YOUTUBE_MUSIC -> {
+                        val raw = runCatching {
+                            val nextResult = YouTube.next(WatchEndpoint(videoId = track.id)).getOrNull()
+                            val lyricsEndpoint = nextResult?.lyricsEndpoint ?: return@runCatching null
+                            YouTube.lyrics(lyricsEndpoint).getOrNull()
+                        }.getOrNull()
+                        if (!raw.isNullOrBlank()) {
+                            val parsed = LrcParser.parse(raw)
+                            if (parsed.isNotEmpty() && bestLines.isEmpty()) {
+                                bestLines = parsed
+                                bestSource = source
+                                break@outer
+                            }
+                        }
                     }
                 }
             }
+
+            val resolvedLines = bestLines
+            val resolvedSource = if (bestHasWordSync || bestLines.isNotEmpty()) bestSource else preferredSource
 
             withContext(Dispatchers.Main) {
                 if (_state.value.currentTrack?.id == track.id) {
@@ -594,6 +952,7 @@ class TvPlaybackController(
 
     fun pause() {
         scope.launch(Dispatchers.Main) {
+            cancelCrossfade(restoreVolume = true)
             if (resolvingStream) _state.value = _state.value.copy(playWhenReady = false) else player?.pause()
         }
     }
@@ -676,6 +1035,7 @@ class TvPlaybackController(
     }
 
     fun release() {
+        cancelCrossfade(restoreVolume = false)
         snapshotJob.cancel()
         radioJob?.cancel()
         systemQueueJob?.cancel()

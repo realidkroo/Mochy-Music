@@ -2,6 +2,7 @@ package com.mochyy.mochymusic.tv.playback
 
 import com.mochyy.mochymusic.tv.data.TvAudioQuality
 import com.music.innertube.YouTube
+import com.music.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_ATV
 import com.music.innertube.models.YouTubeClient
 import com.music.innertube.models.response.PlayerResponse
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +33,8 @@ object StreamResolver {
 
     data class ResolvedStream(
         val url: String,
+        val videoUrl: String? = null,
+        val isVideo: Boolean = false,
         val userAgent: String,
         val requestHeaders: Map<String, String>,
         val durationMs: Long,
@@ -39,7 +42,12 @@ object StreamResolver {
         val sourceLabel: String,
     )
 
-    suspend fun resolve(videoId: String, quality: TvAudioQuality): Result<ResolvedStream> = withContext(Dispatchers.IO) {
+    suspend fun resolve(
+        videoId: String,
+        quality: TvAudioQuality,
+        hintIsVideo: Boolean = false,
+        maxVideoHeight: Int = 1080,
+    ): Result<ResolvedStream> = withContext(Dispatchers.IO) {
         if (YouTube.visitorData.isNullOrBlank()) {
             YouTube.visitorData().getOrNull()?.let { YouTube.visitorData = it }
         }
@@ -57,9 +65,65 @@ object StreamResolver {
                 }
                 continue
             }
+
+            val videoType = response.videoDetails?.musicVideoType
+            val isVideo = when {
+                videoType == MUSIC_VIDEO_TYPE_ATV -> false
+                !videoType.isNullOrBlank() -> true
+                else -> hintIsVideo
+            }
+            val headers = buildStreamHeaders(client)
+
+            if (isVideo) {
+                val adaptiveVideo = pickVideoFormat(response, maxVideoHeight)
+                val adaptiveAudio = pickAudioFormat(response, quality)
+                val muxedVideo = if (adaptiveVideo == null || adaptiveAudio == null) {
+                    pickMuxedVideoFormat(response, maxVideoHeight)
+                } else null
+
+                if (adaptiveVideo?.url != null && adaptiveAudio?.url != null &&
+                    validateStreamUrl(adaptiveAudio.url!!, client.userAgent, headers) &&
+                    validateStreamUrl(adaptiveVideo.url!!, client.userAgent, headers)
+                ) {
+                    val durationMs = adaptiveAudio.approxDurationMs?.toLongOrNull()
+                        ?: adaptiveVideo.approxDurationMs?.toLongOrNull()
+                        ?: response.videoDetails?.lengthSeconds?.toLongOrNull()?.times(1000L)
+                        ?: 0L
+                    val videoTag = adaptiveVideo.qualityLabel ?: adaptiveVideo.height?.let { "${it}p" } ?: "VIDEO"
+                    return@withContext Result.success(
+                        ResolvedStream(
+                            url = adaptiveAudio.url!!,
+                            videoUrl = adaptiveVideo.url!!,
+                            isVideo = true,
+                            userAgent = client.userAgent,
+                            requestHeaders = headers,
+                            durationMs = durationMs,
+                            formatBadge = "$videoTag · ${formatBadgeFor(adaptiveAudio)}",
+                            sourceLabel = "InnerTube/${client.friendlyName ?: client.clientName}",
+                        ),
+                    )
+                } else if (muxedVideo?.url != null && validateStreamUrl(muxedVideo.url!!, client.userAgent, headers)) {
+                    val durationMs = muxedVideo.approxDurationMs?.toLongOrNull()
+                        ?: response.videoDetails?.lengthSeconds?.toLongOrNull()?.times(1000L)
+                        ?: 0L
+                    val videoTag = muxedVideo.qualityLabel ?: muxedVideo.height?.let { "${it}p" } ?: "VIDEO"
+                    return@withContext Result.success(
+                        ResolvedStream(
+                            url = muxedVideo.url!!,
+                            videoUrl = null,
+                            isVideo = true,
+                            userAgent = client.userAgent,
+                            requestHeaders = headers,
+                            durationMs = durationMs,
+                            formatBadge = "$videoTag MP4",
+                            sourceLabel = "InnerTube/${client.friendlyName ?: client.clientName}",
+                        ),
+                    )
+                }
+            }
+
             val format = pickAudioFormat(response, quality) ?: continue
             val url = format.url ?: continue
-            val headers = buildStreamHeaders(client)
 
             if (!validateStreamUrl(url, client.userAgent, headers)) {
                 lastError = IllegalStateException("Stream URL rejected (${client.friendlyName ?: client.clientName})")
@@ -73,6 +137,8 @@ object StreamResolver {
             return@withContext Result.success(
                 ResolvedStream(
                     url = url,
+                    videoUrl = null,
+                    isVideo = isVideo,
                     userAgent = client.userAgent,
                     requestHeaders = headers,
                     durationMs = durationMs,
@@ -104,6 +170,36 @@ object StreamResolver {
                 resp.code in 200..299 || resp.code == 206
             }
         }.getOrDefault(false)
+    }
+
+    private fun pickVideoFormat(
+        response: PlayerResponse,
+        maxHeight: Int,
+    ): PlayerResponse.StreamingData.Format? {
+        val candidates = response.streamingData?.adaptiveFormats
+            .orEmpty()
+            .filter { !it.isAudio && !it.url.isNullOrBlank() && (it.height ?: 0) > 0 }
+        if (candidates.isEmpty()) return null
+
+        // Prefer hardware-friendly H.264 (avc1 / mp4) for broad Android TV box compatibility
+        val h264 = candidates.filter { it.mimeType.contains("avc1", ignoreCase = true) || it.mimeType.contains("video/mp4", ignoreCase = true) }
+        val pool = h264.ifEmpty { candidates }
+        val withinCap = pool.filter { (it.height ?: 0) <= maxHeight }
+        return withinCap.ifEmpty { pool }
+            .maxWithOrNull(compareBy<PlayerResponse.StreamingData.Format> { it.height ?: 0 }.thenBy { it.bitrate })
+    }
+
+    private fun pickMuxedVideoFormat(
+        response: PlayerResponse,
+        maxHeight: Int,
+    ): PlayerResponse.StreamingData.Format? {
+        val candidates = response.streamingData?.formats
+            .orEmpty()
+            .filter { !it.isAudio && !it.url.isNullOrBlank() }
+        if (candidates.isEmpty()) return null
+        val withinCap = candidates.filter { (it.height ?: 0) <= maxHeight }
+        return withinCap.ifEmpty { candidates }
+            .maxWithOrNull(compareBy<PlayerResponse.StreamingData.Format> { it.height ?: 0 }.thenBy { it.bitrate })
     }
 
     private fun pickAudioFormat(response: PlayerResponse, quality: TvAudioQuality): PlayerResponse.StreamingData.Format? {

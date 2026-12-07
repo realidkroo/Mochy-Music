@@ -12,27 +12,38 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,11 +53,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +79,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -68,6 +88,7 @@ import coil3.request.transformations
 import coil3.size.Size
 import coil3.transform.Transformation
 import com.mochyy.mochymusic.tv.R
+import com.mochyy.mochymusic.tv.data.TvTrack
 import kotlin.math.roundToInt
 
 val LocalLowPowerMode = compositionLocalOf { false }
@@ -90,6 +111,7 @@ object TvSpace {
     val OverscanX = 40.dp
     val OverscanY = 24.dp
     val CardSize = 140.dp
+    val TopBarOverlayOffset = 84.dp
 }
 
 val TvCardShape = RoundedCornerShape(25.dp)
@@ -333,15 +355,18 @@ fun TvBadge(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Modifier.tvFocusable(
     shape: Shape = TvCardShape,
     scaleOnFocus: Float = 1.05f,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier {
     val lowPower = LocalLowPowerMode.current
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    var longPressConsumed by remember { mutableStateOf(false) }
     val motion = LocalTvMotion.current && !lowPower && scaleOnFocus != 1f
     val scale = if (motion) {
         animateFloatAsState(
@@ -350,14 +375,55 @@ fun Modifier.tvFocusable(
             label = "TV focus",
         ).value
     } else 1f
+    val longPressKeyMod = if (onLongClick != null) {
+        Modifier.onPreviewKeyEvent { event ->
+            val isSelect = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
+            if (!isSelect) return@onPreviewKeyEvent false
+            when (event.type) {
+                KeyEventType.KeyDown -> {
+                    val native = event.nativeKeyEvent
+                    if (!longPressConsumed && (native.isLongPress || native.repeatCount >= 4)) {
+                        longPressConsumed = true
+                        onLongClick()
+                        true
+                    } else {
+                        longPressConsumed
+                    }
+                }
+                KeyEventType.KeyUp -> {
+                    if (longPressConsumed) {
+                        longPressConsumed = false
+                        true
+                    } else {
+                        false
+                    }
+                }
+                else -> false
+            }
+        }
+    } else {
+        Modifier
+    }
     return this
+        .then(longPressKeyMod)
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
         }
         .clip(shape)
         .then(if (focused) Modifier.border(2.5.dp, TvColors.Accent, shape) else Modifier)
-        .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+        .then(
+            if (onLongClick != null) {
+                Modifier.combinedClickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                )
+            } else {
+                Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            },
+        )
 }
 
 @Composable
@@ -409,6 +475,7 @@ fun TvMediaCard(
     badge: String? = null,
     size: Dp = TvSpace.CardSize,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val shape = if (round) CircleShape else TvCardShape
@@ -418,7 +485,7 @@ fun TvMediaCard(
                 url = thumbnailUrl,
                 size = size,
                 shape = shape,
-                modifier = Modifier.tvFocusable(shape = shape, onClick = onClick),
+                modifier = Modifier.tvFocusable(shape = shape, onLongClick = onLongClick, onClick = onClick),
             )
             if (!badge.isNullOrBlank() && !round) {
                 Box(
@@ -540,6 +607,132 @@ fun TvPlayerTransport(
                 tint = if (primary) Color.Black else TvColors.Accent,
             )
         }
+    }
+}
+
+/**
+ * Apple TV–style acrylic glass context menu revealed by holding OK on any track card or row.
+ */
+@Composable
+fun TvTrackContextMenuDialog(
+    track: TvTrack,
+    isLiked: Boolean,
+    onPlay: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
+    onToggleLike: () -> Unit,
+    onOpenArtist: ((String) -> Unit)?,
+    onOpenAlbum: ((String) -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    val firstFocus = remember { FocusRequester() }
+    val shape = RoundedCornerShape(24.dp)
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            modifier = Modifier
+                .widthIn(min = 340.dp, max = 420.dp)
+                .clip(shape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF1F1F26).copy(alpha = 0.94f),
+                            Color(0xFF121216).copy(alpha = 0.96f),
+                        ),
+                    ),
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+            ) {
+                TvArtwork(url = track.thumbnailUrl, size = 54.dp, shape = RoundedCornerShape(12.dp))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(track.title, style = TvText.Section, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, style = TvText.Sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            TvContextMenuRow(
+                label = stringResource(R.string.play),
+                icon = Icons.Default.PlayArrow,
+                modifier = Modifier.focusRequester(firstFocus),
+                onClick = { onDismiss(); onPlay() },
+            )
+            TvContextMenuRow(
+                label = stringResource(R.string.playing_next),
+                icon = Icons.Default.Add,
+                onClick = { onDismiss(); onPlayNext() },
+            )
+            TvContextMenuRow(
+                label = "Add to Queue",
+                icon = Icons.Default.Add,
+                onClick = { onDismiss(); onAddToQueue() },
+            )
+            TvContextMenuRow(
+                label = if (isLiked) stringResource(R.string.tv_player_liked) else stringResource(R.string.tv_player_like),
+                icon = if (isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                onClick = { onDismiss(); onToggleLike() },
+            )
+            val artistId = track.artistId?.takeIf { it.isNotBlank() }
+            if (artistId != null && onOpenArtist != null) {
+                TvContextMenuRow(
+                    label = stringResource(R.string.tv_player_view_artist),
+                    icon = Icons.Default.Person,
+                    onClick = { onDismiss(); onOpenArtist(artistId) },
+                )
+            }
+            val albumId = track.albumId?.takeIf { it.isNotBlank() }
+            if (albumId != null && onOpenAlbum != null) {
+                TvContextMenuRow(
+                    label = "Open Album",
+                    icon = Icons.Default.PlayArrow,
+                    onClick = { onDismiss(); onOpenAlbum(albumId) },
+                )
+            }
+            LaunchedEffect(Unit) { firstFocus.requestFocus() }
+        }
+    }
+}
+
+@Composable
+private fun TvContextMenuRow(
+    label: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (focused) TvColors.Accent else Color.White.copy(alpha = 0.06f))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (focused) Color.Black else TvColors.TextPrimary,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = label,
+            style = TvText.Item.copy(
+                color = if (focused) Color.Black else TvColors.TextPrimary,
+                fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

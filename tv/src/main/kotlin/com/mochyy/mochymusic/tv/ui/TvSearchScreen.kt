@@ -67,9 +67,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.max
+import kotlin.math.min
 
 class TvSearchState {
     var query by mutableStateOf("")
@@ -188,6 +191,7 @@ fun TvSearchScreen(
     onRecordSearch: (String) -> Unit,
     onOpenCategory: (TvDetailTarget.Category) -> Unit,
     onPlayTrack: (TvTrack) -> Unit,
+    onTrackLongClick: (TvTrack) -> Unit = {},
     onOpenAlbum: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
@@ -200,6 +204,7 @@ fun TvSearchScreen(
     var searchedOnce by searchState::searchedOnce
     var focusNewResults by remember { mutableStateOf(false) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
+    var liveSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     var releasesError by remember { mutableStateOf(false) }
     var categoriesError by remember { mutableStateOf(false) }
     var categoriesAttempt by remember { mutableIntStateOf(0) }
@@ -249,6 +254,22 @@ fun TvSearchScreen(
         }
     }
 
+    LaunchedEffect(query, editingQuery) {
+        val clean = query.trim()
+        if (clean.length < 2) {
+            liveSuggestions = emptyList()
+            return@LaunchedEffect
+        }
+        delay(280L)
+        val fetched = withContext(Dispatchers.IO) {
+            YouTube.searchSuggestions(clean).getOrNull()?.queries.orEmpty()
+        }
+        liveSuggestions = fetched
+            .filterNot { it.equals(clean, ignoreCase = true) }
+            .distinctBy { it.lowercase() }
+            .take(6)
+    }
+
     fun runSearch(q: String) {
         val clean = q.trim()
         if (clean.isEmpty()) return
@@ -262,16 +283,51 @@ fun TvSearchScreen(
             searching = true
             searchedOnce = true
             val combined = coroutineScope {
+                val suggestionsDef = async(Dispatchers.IO) {
+                    YouTube.searchSuggestions(clean).getOrNull()
+                }
                 val artistsDef = async(Dispatchers.IO) {
                     YouTube.search(clean, YouTube.SearchFilter.FILTER_ARTIST).getOrNull()?.items.orEmpty().take(4)
                 }
                 val songsDef = async(Dispatchers.IO) {
-                    YouTube.search(clean, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty().take(16)
+                    YouTube.search(clean, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty().take(14)
+                }
+                val videosDef = async(Dispatchers.IO) {
+                    YouTube.search(clean, YouTube.SearchFilter.FILTER_VIDEO).getOrNull()?.items.orEmpty().take(6)
                 }
                 val albumsDef = async(Dispatchers.IO) {
                     YouTube.search(clean, YouTube.SearchFilter.FILTER_ALBUM).getOrNull()?.items.orEmpty().take(6)
                 }
-                artistsDef.await() + songsDef.await() + albumsDef.await()
+
+                val sugg = suggestionsDef.await()
+                val recommended = sugg?.recommendedItems.orEmpty()
+                val primary = recommended + artistsDef.await() + songsDef.await() + albumsDef.await() + videosDef.await()
+
+                // Fuzzy typo recovery: if primary results are weak/empty and YouTube suggested a corrected query, also fetch it
+                val correctedQuery = sugg?.queries?.firstOrNull()?.takeIf { !it.equals(clean, ignoreCase = true) }
+                val fallbackItems = if (primary.size < 4 && correctedQuery != null) {
+                    YouTube.search(correctedQuery, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty().take(10)
+                } else {
+                    emptyList()
+                }
+
+                val deduped = (primary + fallbackItems).distinctBy { "${it::class.simpleName}:${it.id}" }
+                deduped.sortedByDescending { item ->
+                    val sub = when (item) {
+                        is SongItem -> item.artists.joinToString(" ") { it.name }
+                        is AlbumItem -> item.artists?.joinToString(" ") { it.name }.orEmpty()
+                        is PlaylistItem -> item.author?.name.orEmpty()
+                        is ArtistItem -> ""
+                    }
+                    val fuzzy = tvFuzzyMatchScore(clean, item.title, sub)
+                    val typeBoost = when {
+                        item is SongItem && !item.isVideoSong -> 0.14f
+                        item is ArtistItem -> 0.10f
+                        item is AlbumItem -> 0.06f
+                        else -> 0.0f
+                    }
+                    fuzzy + typeBoost
+                }
             }
             ensureActive()
             results = combined
@@ -290,7 +346,12 @@ fun TvSearchScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = TvSpace.OverscanX, vertical = 16.dp),
+            .padding(
+                start = TvSpace.OverscanX,
+                end = TvSpace.OverscanX,
+                top = TvSpace.TopBarOverlayOffset,
+                bottom = 16.dp,
+            ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(
@@ -366,6 +427,14 @@ fun TvSearchScreen(
             }
         }
 
+        if (liveSuggestions.isNotEmpty()) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(liveSuggestions, key = { "sugg_$it" }) { suggestion ->
+                    TvPillButton(text = suggestion, compact = true) { runSearch(suggestion) }
+                }
+            }
+        }
+
         when {
             searching -> Text(stringResource(R.string.loading), style = TvText.Section)
             !searchedOnce -> TvDiscoverContent(
@@ -400,7 +469,12 @@ fun TvSearchScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(if (idx == 0) Modifier.focusRequester(firstResultFocus) else Modifier)
-                                .tvFocusable(scaleOnFocus = 1.02f) {
+                                .tvFocusable(
+                                    scaleOnFocus = 1.02f,
+                                    onLongClick = if (item is SongItem) {
+                                        { onTrackLongClick(item.toTvTrack()) }
+                                    } else null,
+                                ) {
                                     when (item) {
                                         is SongItem -> onPlayTrack(item.toTvTrack())
                                         is AlbumItem -> onOpenAlbum(item.browseId)
@@ -431,10 +505,19 @@ fun TvSearchScreen(
                                     Text(sub, style = TvText.Sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
-                            if (item is ArtistItem) {
-                                TvBadge(text = "ARTIST", accent = true)
-                            } else if (item is SongItem && (item.duration ?: 0) > 0) {
-                                Text(formatDuration((item.duration ?: 0) * 1000L), style = TvText.Sub)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                when {
+                                    item is ArtistItem -> TvBadge(text = "ARTIST", accent = true)
+                                    item is AlbumItem -> TvBadge(text = "ALBUM")
+                                    item is SongItem && item.isVideoSong -> TvBadge(text = "VIDEO", accent = true)
+                                    item is SongItem -> TvBadge(text = "SONG")
+                                }
+                                if (item is SongItem && (item.duration ?: 0) > 0) {
+                                    Text(formatDuration((item.duration ?: 0) * 1000L), style = TvText.Sub)
+                                }
                             }
                         }
                     }
@@ -461,7 +544,12 @@ internal fun TvCategoryScreen(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = TvSpace.OverscanX, vertical = 16.dp),
+        modifier = Modifier.fillMaxSize().padding(
+            start = TvSpace.OverscanX,
+            end = TvSpace.OverscanX,
+            top = TvSpace.TopBarOverlayOffset,
+            bottom = 16.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(target.title, style = TvText.Title)
@@ -504,4 +592,64 @@ internal fun TvCategoryScreen(
             }
         }
     }
+}
+
+/**
+ * Lightweight fuzzy similarity scorer combining exact/prefix/substring matches with
+ * token-level Levenshtein similarity so typos and mixed Korean+English queries rank accurately.
+ */
+internal fun tvFuzzyMatchScore(query: String, title: String, subtitle: String): Float {
+    val q = query.lowercase().trim()
+    if (q.isEmpty()) return 0f
+    val t = title.lowercase().trim()
+    val s = subtitle.lowercase().trim()
+    val combined = "$t $s".trim()
+
+    if (t == q) return 1.0f
+    if (t.startsWith(q)) return 0.92f
+    if (t.contains(q)) return 0.84f
+    if (combined.contains(q)) return 0.76f
+
+    val qTokens = q.split(Regex("""\s+""")).filter { it.isNotEmpty() }
+    val targetTokens = combined.split(Regex("""[\s,\-·()\[\]/]+""")).filter { it.isNotEmpty() }
+    if (qTokens.isEmpty() || targetTokens.isEmpty()) return levenshteinSimilarity(q, t)
+
+    var tokenSum = 0f
+    for (qt in qTokens) {
+        var best = 0f
+        for (tt in targetTokens) {
+            val score = when {
+                tt == qt -> 1.0f
+                tt.startsWith(qt) -> 0.90f
+                tt.contains(qt) -> 0.80f
+                else -> levenshteinSimilarity(qt, tt)
+            }
+            if (score > best) best = score
+        }
+        tokenSum += best
+    }
+    val avgTokenScore = tokenSum / qTokens.size.toFloat()
+    val wholeTitleScore = levenshteinSimilarity(q, t)
+    return max(avgTokenScore, wholeTitleScore)
+}
+
+private fun levenshteinSimilarity(a: String, b: String): Float {
+    if (a == b) return 1f
+    val maxLen = max(a.length, b.length)
+    if (maxLen == 0) return 1f
+    if (a.isEmpty() || b.isEmpty()) return 0f
+    var prev = IntArray(b.length + 1) { it }
+    var curr = IntArray(b.length + 1)
+    for (i in 1..a.length) {
+        curr[0] = i
+        val ca = a[i - 1]
+        for (j in 1..b.length) {
+            val cost = if (ca == b[j - 1]) 0 else 1
+            curr[j] = min(min(curr[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost)
+        }
+        val tmp = prev
+        prev = curr
+        curr = tmp
+    }
+    return (1f - (prev[b.length].toFloat() / maxLen.toFloat())).coerceIn(0f, 1f)
 }

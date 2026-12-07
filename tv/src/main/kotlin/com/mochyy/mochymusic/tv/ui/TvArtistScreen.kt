@@ -56,6 +56,7 @@ fun TvArtistScreen(
     onToggleFollow: (TvSavedArtist) -> Unit,
     onPlayTracks: (List<TvTrack>, Int) -> Unit,
     onPlayTrack: (TvTrack) -> Unit,
+    onTrackLongClick: (TvTrack) -> Unit = {},
     onOpenAlbum: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
@@ -101,7 +102,7 @@ fun TvArtistScreen(
                     contentPadding = PaddingValues(
                         start = TvSpace.OverscanX,
                         end = TvSpace.OverscanX,
-                        top = 18.dp,
+                        top = TvSpace.TopBarOverlayOffset,
                         bottom = 48.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -197,7 +198,10 @@ fun TvArtistScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .tvFocusable(scaleOnFocus = 1.02f) {
+                                    .tvFocusable(
+                                        scaleOnFocus = 1.02f,
+                                        onLongClick = { onTrackLongClick(track) },
+                                    ) {
                                         onPlayTracks(topSongs, idx)
                                     }
                                     .background(Color.White.copy(alpha = 0.08f))
