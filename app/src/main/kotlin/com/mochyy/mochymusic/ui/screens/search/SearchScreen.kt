@@ -244,8 +244,10 @@ fun SearchScreen(
         }
     }
 
+    // only lets go of focus this page's own field holds, a page leaving after the next one opened must not close that one's keyboard
+    var fieldFocused by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
-        onDispose { focusManager.clearFocus() }
+        onDispose { if (fieldFocused) focusManager.clearFocus() }
     }
 
     val showBrowse by remember { derivedStateOf { activeProgress.value < 0.995f } }
@@ -358,7 +360,10 @@ fun SearchScreen(
                     null
                 },
                 focusRequester = focusRequester,
-                onFocusChanged = { focused -> if (focused) active = true },
+                onFocusChanged = { focused ->
+                    fieldFocused = focused
+                    if (focused) active = true
+                },
                 readOnlyClick = if (!active) {
                     { active = true }
                 } else {

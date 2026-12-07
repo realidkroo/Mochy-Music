@@ -655,6 +655,7 @@ internal val PassBlocker.label: Int
         PassBlocker.NORMALIZATION -> R.string.audiopass_blocker_normalization
         PassBlocker.SPEED -> R.string.audiopass_blocker_speed
         PassBlocker.TRANSITIONS -> R.string.audiopass_blocker_transitions
+        PassBlocker.PLAYLIST_MIX_IT -> R.string.audiopass_blocker_mix_it
         PassBlocker.SILENCE_OR_HAPTICS -> R.string.audiopass_blocker_silence
     }
 
