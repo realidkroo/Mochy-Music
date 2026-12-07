@@ -219,4 +219,7 @@
     <string name="rw_hero_share">공유</string>
     <string name="rw_outro_title">내년에\n또 만나요</string>
     <string name="rw_outro_hint">길게 눌러 공유하면\n깜짝 선물이 있어요!</string>
+    <string name="rw_card_user_yearly">%1$s | 연간</string>
+    <string name="rw_card_yearly">연간</string>
+    <string name="rw_card_minutes_listened">분 감상</string>
 </resources>

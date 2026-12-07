@@ -84,6 +84,7 @@ import com.mochyy.mochymusic.module.catalog.StreamTrackingInfo
 import com.mochyy.mochymusic.module.catalog.VideoCaptionsInfo
 import com.mochyy.mochymusic.module.catalog.WatchEndpoint
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -620,14 +621,16 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
 
     private suspend fun call(method: String, args: JsonObject = Wire.Empty, data: ByteArray? = null, onStep: (String) -> Unit = {}): JsonElement {
         val id = callIds.incrementAndGet()
-        val answer = suspendCancellableCoroutine { continuation ->
+        // a page the pack never answers would load forever; page loads get a limit, slow work like adding a zip doesn't
+        val limit = if (method in PageCalls) PageCallLimitMs else Long.MAX_VALUE
+        val answer = withTimeoutOrNull(limit) { suspendCancellableCoroutine<String> { continuation ->
             continuation.invokeOnCancellation { bridge.cancel(id) }
             bridge.start(id, method, args.toString(), data, object : BridgeReply {
                 override fun step(json: String) = onStep(json)
                 override fun done(json: String) = continuation.resume(json)
                 override fun failed(message: String) = continuation.resumeWithException(IOException(message))
             })
-        }
+        } } ?: throw IOException("The pack didn't answer in time")
         return Wire.parse(answer)
     }
 
@@ -669,6 +672,13 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
 
     companion object {
         const val ModuleSideClass = "com.mochyy.mochymusic.module.bridge.ModuleSide"
+
+        private const val PageCallLimitMs = 30_000L
+        private val PageCalls = setOf(
+            "artist", "artistItems", "artistItemsContinuation", "album", "albumSongs",
+            "playlist", "playlistContinuation", "browse", "home", "explore", "charts",
+            "moodAndGenres", "newReleaseAlbums", "related",
+        )
 
         /** builds a bridged module for entry on the far side of bridge; accepts api v3 (legacy zips) and v4 (byos packs) */
         fun open(bridge: ModuleBridge, entry: String): BridgedModule {

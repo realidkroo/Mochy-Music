@@ -205,4 +205,16 @@
     <string name="settings_island_lyrics_permission">아일랜드에 가사가 보이려면 Mochy의 실시간 업데이트를 켜 주세요</string>
     <string name="island_lyrics_channel">아일랜드 가사</string>
     <string name="island_lyrics_song">%1$s · %2$s</string>
+    <string name="settings_section_recommendations">추천</string>
+    <string name="settings_hide_ai_music">AI 음악 숨기기</string>
+    <string name="settings_hide_ai_music_desc">AI 커버와 AI로 만든 곡을 홈, 라디오, 자동 재생에서 제외해요</string>
+    <string name="settings_ai_artists">AI로 표시한 아티스트</string>
+    <string name="settings_ai_artists_none">아직 없음</string>
+    <plurals name="settings_ai_artists_count">
+        <item quantity="other">아티스트 %d명</item>
+    </plurals>
+    <string name="ai_artists_title">AI로 표시한 아티스트</string>
+    <string name="ai_artists_hint">이 아티스트들은 홈, 라디오, 자동 재생에서 제외돼요. 탭하면 다시 표시돼요.</string>
+    <string name="ai_artists_empty">아직 아무것도 없어요. AI 곡이 섞여 나오면 플레이어 메뉴를 열고 AI 음악이에요를 탭하세요.</string>
+    <string name="ai_artists_show_again">다시 표시</string>
 </resources>

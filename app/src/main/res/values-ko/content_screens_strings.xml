@@ -105,4 +105,23 @@
     <string name="about_license_loading">라이선스 내용을 불러오는 중…</string>
     <string name="about_license_open_online">GitHub에서 보기 →</string>
     <string name="about_license_failed">앱에 들어 있는 라이선스 파일을 읽지 못했어요.</string>
+    <string name="playlist_menu_duplicates">중복 곡 제거</string>
+    <string name="playlist_menu_duplicates_desc">이 재생목록에 두 번 이상 들어 있는 곡 검토</string>
+    <string name="duplicates_title">중복 곡</string>
+    <string name="duplicates_looking">두 번 들어 있는 곡을 찾는 중…</string>
+    <string name="duplicates_none">이 재생목록의 모든 곡은 한 번씩만 들어 있어요.</string>
+    <string name="duplicates_hint">체크한 사본은 제거돼요. 똑같은 곡은 미리 체크되어 있고, 뮤직비디오 같은 다른 버전은 직접 체크하지 않으면 그대로 남아요.</string>
+    <string name="duplicates_group">%1$s · %2$s</string>
+    <string name="duplicates_row_first">재생목록의 첫 번째 · #%1$d</string>
+    <string name="duplicates_row_same">같은 곡 · #%1$d</string>
+    <string name="duplicates_row_video">뮤직비디오 · #%1$d</string>
+    <string name="duplicates_row_version">다른 버전 · #%1$d</string>
+    <string name="duplicates_nothing_ticked">제거할 사본을 체크하세요</string>
+    <string name="duplicates_removing">제거하는 중…</string>
+    <plurals name="duplicates_remove">
+        <item quantity="other">%d곡 제거</item>
+    </plurals>
+    <plurals name="duplicates_removed">
+        <item quantity="other">%2$s에서 중복 곡 %1$d개를 제거했어요</item>
+    </plurals>
 </resources>

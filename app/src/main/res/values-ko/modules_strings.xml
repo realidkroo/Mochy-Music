@@ -303,4 +303,29 @@
     <string name="skin_surface_btn_slot">S%1$d</string>
     <string name="skin_surface_fullscreen">전체 화면</string>
     <string name="skin_surface_fullscreen_exit">전체 화면 끝내기</string>
+    <string name="module_adds_integration">연동</string>
+    <string name="module_use_integration">설정 → 연동에서 %1$s 계정을 연결해 재생목록, 저장한 앨범, 기록, 링크를 사용할 수 있어요.</string>
+    <string name="module_local_network">로컬 네트워크 및 Tailscale</string>
+    <string name="module_local_network_desc">이 모듈이 직접 운영하는 서버처럼 홈 네트워크나 Tailscale에 있는 서버에 접속할 수 있게 해요. 이 휴대폰이나 Mochy 자체에는 여전히 접근할 수 없어요. 믿을 수 있는 모듈에만 켜세요.</string>
+    <string name="module_local_network_added">이 모듈은 로컬 네트워크나 Tailscale에 있어서 로컬 서버에 접속할 수 있도록 허용되었어요. 이 휴대폰에는 여전히 접근할 수 없으며, 모듈 페이지에서 끌 수 있어요.</string>
+    <string name="module_this_phone_added">이 모듈은 Termux에서 실행되는 서버처럼 이 휴대폰의 서버에 있어요. 그 포트 하나에만 접속할 수 있고 휴대폰의 다른 곳에는 접근할 수 없어요.</string>
+    <string name="modules_link_needs_http">이 서버는 이 휴대폰에 있거나 네트워크에서 일반 http를 사용해요. 설정 → 보안 및 개인정보에서 HTTP 허용을 켜고 다시 시도하세요.</string>
+    <string name="module_http_off">HTTP 허용이 꺼져 있어요. 이 모듈을 사용하려면 설정 → 보안 및 개인정보에서 켜세요.</string>
+    <string name="module_server_needs_local">이 서버는 로컬 네트워크나 Tailscale에 있어요. 이 모듈 페이지에서 로컬 네트워크 및 Tailscale을 켠 다음 다시 추가하세요.</string>
+    <string-array name="module_store_terms">
+        <item>Discord 계정에서 가져오는 정보</item>
+        <item>로그인하면 스토어가 Discord에 사용자 ID, 이름, 아바타, Mochy\'s Bar 가입 여부, 그 서버에서 가진 역할을 요청해요. 그게 전부예요. 메시지, DM, 친구, 이메일, 비밀번호는 절대 보지 않아요.</item>
+        <item>보관하는 정보</item>
+        <item>스토어 서버는 몇 분마다 아직 서버에 있는지 확인하기 위해 Discord 로그인 정보를 보관해요. 휴대폰에는 무작위 세션 코드만 저장돼요. 스토어 하단에서 로그아웃하면 그 세션이 삭제돼요.</item>
+        <item>Mochy\'s Bar 멤버 유지</item>
+        <item>스토어는 Mochy\'s Bar 멤버 전용이에요. 서버를 나가거나 추방되면 스토어를 이용할 수 없어요. 이미 추가한 모듈은 계속 작동해요.</item>
+        <item>커뮤니티 모듈</item>
+        <item>모듈은 Mochy가 아닌 커뮤니티가 만들어요. 믿을 수 있는 모듈만 추가하세요. Mochy는 모듈의 동작에 책임지지 않아요.</item>
+        <item>유료 모듈</item>
+        <item>유료 모듈은 제작자가 Discord에서 판매해요. Discord에서 이용 권한이 확인되면 다운로드할 수 있어요.</item>
+        <item>공식 빌드 전용</item>
+        <item>스토어는 Mochy 공식 빌드에서만 작동해요. 포크나 수정된 버전에서는 사용할 수 없어요.</item>
+        <item>변경 사항</item>
+        <item>이 약관은 바뀔 수 있어요. 바뀌면 다음 방문 전에 다시 동의를 요청할게요.</item>
+    </string-array>
 </resources>

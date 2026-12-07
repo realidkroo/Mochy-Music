@@ -46,5 +46,8 @@ data class ArtistEntity(
         private const val Letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
         fun generateArtistId() = "LA" + CharArray(8) { Letters[Random.nextInt(Letters.length)] }.concatToString()
+
+        /** made by [generateArtistId]: no online source knows it */
+        fun isGeneratedId(id: String) = id.length == 10 && id.startsWith("LA") && id.all { it in Letters }
     }
 }

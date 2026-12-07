@@ -167,4 +167,24 @@
     <string name="tutorial_tap_chevron">꺾쇠 버튼을 눌러 빠른 메뉴를 열어 보세요</string>
     <string name="tutorial_tap_other_menu">기타 메뉴를 눌러 설정 시트를 열어 보세요</string>
     <string name="tutorial_menu_done">곡 옵션과 플레이어 설정은 이 시트에 더 있어요. 어떤 시트든 아래로 밀면 닫혀요.</string>
+    <string name="onb_pack_title">필수 모듈팩을 골라 볼까요</string>
+    <string name="onb_pack_body">온라인으로 스트리밍하고 싶다고 해 볼게요. 모듈팩은 자체 스트리밍 백엔드와 검색, 여러 기능을 함께 가져올 수 있어요. 다음 화면에서는 온라인 스트리밍에 꼭 필요한 모듈팩만 보여 드릴게요. 지금은 건너뛰고 나중에 모듈 스토어에서 언제든 설치할 수 있어요. 필수 모듈팩을 설치하기 전까지도 Mochy는 오프라인 로컬 전용 플레이어로 모든 기능을 사용할 수 있어요.</string>
+    <string name="onb_pack_note">모듈팩은 서드파티가 만든 것이므로 삭제 요청은 각 제작자에게 보내 주세요. Mochy는 모듈팩이 실행될 공간만 제공해요.</string>
+    <string name="onb_pack_skip">아니요, 건너뛸래요. 오프라인으로 쓸게요</string>
+    <string name="essentials_title">필수 팩</string>
+    <string name="essentials_subtitle">지금은 하나만 고를 수 있어요</string>
+    <string name="essentials_by">제작: %1$s</string>
+    <string name="essentials_by_version">제작: %1$s · %2$s</string>
+    <string name="essentials_loading">필수 팩을 찾는 중…</string>
+    <string name="essentials_unavailable">목록을 불러오지 못했어요. 연결 상태를 확인하고 다시 시도하세요.</string>
+    <string name="essentials_empty">아직 필수 팩이 없어요. 지금은 건너뛰고 나중에 모듈 스토어에서 추가하세요.</string>
+    <string name="essentials_installing">설치하는 중…</string>
+    <string name="essentials_installed">설치됨</string>
+    <string name="essentials_preinstalled">기본 설치됨</string>
+    <string name="essentials_preinstalled_note">Mochy에 기본으로 들어 있어요. 설정 → 모듈에서 언제든 끌 수 있어요.</string>
+    <string name="essentials_install_changed">승인된 이후 이 팩의 파일이 바뀌어서 설치하지 않았어요.</string>
+    <string name="essentials_install_broken">이 팩을 설치하지 못했어요. 잠시 후 다시 시도하세요.</string>
+    <string name="essentials_install_offline">이 팩을 다운로드하지 못했어요. 연결 상태를 확인하고 다시 시도하세요.</string>
+    <string name="essentials_install_not_signed">이 팩은 이 버전의 Mochy용으로 서명되지 않았어요.</string>
+    <string name="essentials_install_no_release">이 팩은 아직 설치할 수 있는 릴리스가 없어요.</string>
 </resources>

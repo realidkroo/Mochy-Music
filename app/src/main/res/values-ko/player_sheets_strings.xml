@@ -235,7 +235,7 @@
     <string name="ps_studio_visualizer">시각화</string>
     <string name="ps_studio_visualizer_desc">커버 주위의 막대가 음악에 맞춰 움직입니다</string>
     <string name="ps_studio_poster">포스터</string>
-    <string name="ps_studio_what_to_change">교체할 항목</string>
+    <string name="ps_studio_what_to_change">변경할 항목</string>
     <string name="ps_studio_selected">선택됨</string>
     <string name="ps_cover_edge_to_edge">화면 전체 채우기</string>
     <string name="ps_cover_squared">정사각형</string>
@@ -340,4 +340,26 @@
     <string name="ps_cover_zoom_desc">왼쪽으로 밀면 커버 전체를 볼 수 있어요</string>
     <string name="ps_module_edit_hint">바꿀 부분을 눌러 주세요</string>
     <string name="ps_module_edit_hint_hold">눌러서 바꾸고, 길게 눌러 크기를 조절하세요</string>
+    <string name="ps_device_link_play_there">Mochy · 탭하면 그 기기에서 재생</string>
+    <string name="ps_device_link_playing_there">Mochy · 그 기기에서 재생 중</string>
+    <string name="ps_remote_stream_from">%2$s에서 받아 %1$s에서 재생 중</string>
+    <string name="settings_reading_in_hangul">한글 발음 표기 (일본어, 중국어)</string>
+    <string name="ps_translate_engine">번역 엔진</string>
+    <string name="ps_translate_engine_google">Google 번역 (무료, 키 필요 없음)</string>
+    <string name="ps_translate_engine_ollama">Ollama (내 컴퓨터)</string>
+    <string name="ps_translate_engine_custom">사용자 지정 (OpenAI 호환)</string>
+    <string name="ps_translate_engine_google_hint">계정 없이 사용할 수 있어요. 더 자연스러운 가사, 내 언어 문자로 된 발음 표기, 원하는 요청 사항을 반영하려면 AI 엔진을 고르세요.</string>
+    <string name="ps_translate_key_missing_hint">아직 키가 없어서 키를 추가할 때까지 Google 번역을 사용해요.</string>
+    <string name="ps_translate_api_key">API 키</string>
+    <string name="ps_translate_api_key_optional">API 키 (서버에서 필요한 경우)</string>
+    <string name="ps_translate_key_where">%1$s에서 키를 발급받으세요</string>
+    <string name="ps_translate_api_url">서버 주소</string>
+    <string name="ps_translate_model">모델</string>
+    <string name="ps_translate_model_hint">서버에서 사용하는 모델 이름</string>
+    <string name="ps_translate_mode">번역 방식</string>
+    <string name="ps_translate_mode_meaning">의미 (번역)</string>
+    <string name="ps_translate_mode_sound">대상 언어 문자로 발음 표기</string>
+    <string name="ps_translate_mode_romanized">로마자 표기 (라틴 문자)</string>
+    <string name="ps_translate_wishes">AI에게 바라는 점</string>
+    <string name="ps_translate_wishes_hint">예: 편한 말투, 노래로 부를 수 있게, 이름은 번역하지 않기</string>
 </resources>

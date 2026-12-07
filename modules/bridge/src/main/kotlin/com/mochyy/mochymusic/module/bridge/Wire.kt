@@ -86,7 +86,10 @@ internal object Wire {
 
     inline fun <reified T> decodeOrNull(element: JsonElement?): T? {
         if (element == null || element is JsonNull) return null
-        return runCatching { json.decodeFromString<T>(element.toString()) }.getOrNull()
+        // an answer that doesn't fit the model used to vanish into "no answer from source pack"; say why so it can be fixed
+        return runCatching { json.decodeFromString<T>(element.toString()) }
+            .onFailure { System.err.println("Wire: couldn't read the pack's answer: ${it.message?.take(500)}") }
+            .getOrNull()
     }
 
     inline fun <reified T> decodeOrDefault(element: JsonElement?, default: T): T = decodeOrNull<T>(element) ?: default
