@@ -410,6 +410,14 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                             onClick = { open("modules") }
                         )
 
+                        // the whole app as nodes: which module answers search, streams, lyrics and the rest
+                        CategoryBubble(
+                            title = stringResource(R.string.app_manager),
+                            iconRes = R.drawable.network_node,
+                            selected = false,
+                            onClick = { open(com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoute) }
+                        )
+
                         // pages the modules that are on bring to settings, right under modules
                         com.mochyy.mochymusic.ui.screens.settings.modules.ModuleSettingsPages(open = open, selected = selected)
                     }

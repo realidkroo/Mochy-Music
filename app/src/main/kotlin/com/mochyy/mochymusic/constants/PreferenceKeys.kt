@@ -168,11 +168,6 @@ val HomeSearchProviderKey = stringPreferencesKey("homeSearchProvider")
 val SpotifyClientModeKey = booleanPreferencesKey("spotifyClientMode")
 /** Preferred link format when copying a song link: "auto", "youtube", "spotify", or "applemusic". */
 val PreferredShareLinkSourceKey = stringPreferencesKey("preferredShareLinkSource")
-val SpotifyAutoSyncKey = booleanPreferencesKey("spotifyAutoSync")
-val SpotifySyncHistoryKey = booleanPreferencesKey("spotifySyncHistory")
-val SpotifySyncLikesKey = booleanPreferencesKey("spotifySyncLikes")
-val SpotifySyncPlaylistsKey = booleanPreferencesKey("spotifySyncPlaylists")
-val LastSpotifySyncKey = longPreferencesKey("lastSpotifySync")
 val AppleMusicAutoSyncKey = booleanPreferencesKey("appleMusicAutoSync")
 val AppleMusicSyncHistoryKey = booleanPreferencesKey("appleMusicSyncHistory")
 val AppleMusicSyncLikesKey = booleanPreferencesKey("appleMusicSyncLikes")
@@ -1086,6 +1081,8 @@ val CanvasBestQualityKey = booleanPreferencesKey("canvasBestQuality")
 val KeepCanvasesKey = booleanPreferencesKey("keepCanvases")
 // which canvas sources get asked first; spotify only joins once it's turned on and signed in on its own page
 val CanvasOrderKey = stringPreferencesKey("canvasOrder")
+// the canvas sources in the order people dragged them (apple_music, tidal, spotify), filled once from the old six-way order
+val CanvasSourcesKey = stringPreferencesKey("canvasSources")
 val SpotifyCanvasKey = booleanPreferencesKey("spotifyCanvas")
 
 enum class CanvasSource { APPLE_MUSIC, TIDAL, SPOTIFY }

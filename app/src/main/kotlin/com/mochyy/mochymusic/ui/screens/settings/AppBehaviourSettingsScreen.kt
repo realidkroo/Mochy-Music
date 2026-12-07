@@ -35,10 +35,6 @@ import com.mochyy.mochymusic.constants.HideUpdateNoticeKey
 import com.mochyy.mochymusic.constants.LarpLevelKey
 import com.mochyy.mochymusic.constants.LarpModeKey
 import com.mochyy.mochymusic.constants.LocalSongAutoMetadataKey
-import com.mochyy.mochymusic.constants.LyricsOrderOverrideKey
-import com.mochyy.mochymusic.constants.LyricsProviderOrderKey
-import com.mochyy.mochymusic.constants.PreferredLyricsProvider
-import com.mochyy.mochymusic.constants.PreferredLyricsProviderKey
 import com.mochyy.mochymusic.constants.OfflineModeKey
 import com.mochyy.mochymusic.constants.PauseSearchHistoryKey
 import com.mochyy.mochymusic.constants.ProxyEnabledKey
@@ -48,9 +44,9 @@ import com.mochyy.mochymusic.constants.YtReportPlaysKey
 import com.mochyy.mochymusic.core.updater.saveUpdateNotificationsSetting
 import com.mochyy.mochymusic.i18n.AppLanguage
 import com.mochyy.mochymusic.i18n.activityOrNull
-import com.mochyy.mochymusic.lyrics.LyricsProviderRegistry
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
+import com.mochyy.mochymusic.ui.screens.settings.appmanager.showSlotSheet
 import com.mochyy.mochymusic.ui.component.SettingsItem
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
 import com.mochyy.mochymusic.ui.component.SubSettingsSearchBar
@@ -78,7 +74,7 @@ fun AppBehaviourSettingsScreen(navController: NavController) {
         SettingsSection(stringResource(R.string.settings_section_network), networkItems(navController).matching(query))
         SettingsSection(stringResource(R.string.settings_section_library_privacy), libraryItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_recommendations), recommendationItems().matching(query))
-        SettingsSection(stringResource(R.string.settings_section_lyrics), lyricsItems().matching(query))
+        SettingsSection(stringResource(R.string.settings_section_lyrics), lyricsItems(navController).matching(query))
         SettingsSection(stringResource(R.string.settings_related), relatedItems(navController).matching(query))
         Spacer(Modifier.height(140.dp))
     }
@@ -292,37 +288,29 @@ private fun recommendationItems(): List<SettingsItem> {
     )
 }
 
-// lyrics normally go to whoever has the most features, this lets the user's own provider order decide instead
+// the lyrics sources are the app graph's lyrics slot: the row opens its sheet, where the order and who wins are set
 @Composable
-private fun lyricsItems(): List<SettingsItem> {
-    val (overridden, setOverridden) = rememberPreference(LyricsOrderOverrideKey, defaultValue = false)
-    val (savedOrder, setSavedOrder) = rememberPreference(LyricsProviderOrderKey, defaultValue = "")
-    val (preferred) = rememberEnumPreference(PreferredLyricsProviderKey, defaultValue = PreferredLyricsProvider.YOULYPLUS)
+private fun lyricsItems(navController: NavController): List<SettingsItem> {
+    val appManager: com.mochyy.mochymusic.viewmodels.AppManagerViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val slots by appManager.slots.collectAsState()
     val overlay = LocalZoomOutOverlayState.current
-    val order = remember(savedOrder, preferred) {
-        LyricsProviderRegistry.effectiveProviderOrder(savedOrder, preferred).filterNot(LyricsProviderRegistry::isLastResort)
-    }
-    val openSheet = {
-        overlay.showLyricsProviderSortSheet(order) { sorted ->
-            setSavedOrder(LyricsProviderRegistry.serializeProviderOrder(sorted))
-            setOverridden(true)
-        }
-    }
-    val title = stringResource(R.string.settings_lyrics_order_override)
+    val lyrics = slots[com.mochyy.mochymusic.modules.graph.Slot.Lyrics]
+    val title = stringResource(R.string.settings_lyrics_sources)
     return listOf(
-        // like larp mode: the row opens the sheet, turning the switch on asks for an order first, off just stops using it
         SettingsItem(
             title = { Text(title) },
             highlightKey = "Override lyrics sorting",
             searchText = title,
-            descriptionText = if (overridden) {
-                stringResource(R.string.settings_lyrics_order_override_on, LyricsProviderRegistry.getDisplayName(order.first()))
-            } else null,
+            descriptionText = lyrics?.rows?.firstOrNull { !it.paused }?.name,
             icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.Sort),
             iconShape = CircleShape,
-            onClick = openSheet,
-            trailingContent = {
-                AppSwitch(checked = overridden, onCheckedChange = { on -> if (on) openSheet() else setOverridden(false) })
+            onClick = {
+                overlay.showSlotSheet(
+                    com.mochyy.mochymusic.modules.graph.Slot.Lyrics,
+                    appManager,
+                    onOpenModule = { id -> navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.moduleRoute(id)) },
+                    onOpenGraph = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.appmanager.appManagerRoute(com.mochyy.mochymusic.modules.graph.Slot.Lyrics)) },
+                )
             },
         ),
     )

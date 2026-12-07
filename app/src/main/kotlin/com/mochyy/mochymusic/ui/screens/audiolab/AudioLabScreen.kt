@@ -7,7 +7,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.unit.em
@@ -65,18 +64,16 @@ import com.mochyy.mochymusic.constants.DefaultTransitionMode
 import com.mochyy.mochymusic.eq.EqPresets
 import com.mochyy.mochymusic.eq.EqSettings
 import com.mochyy.mochymusic.playback.audio.AudioOutputs
-import com.mochyy.mochymusic.ui.component.damageBoundary
-import com.mochyy.mochymusic.ui.component.pressBounce
+import com.mochyy.mochymusic.ui.component.HubCardColor
+import com.mochyy.mochymusic.ui.component.hubCard
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
-import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.AudioLabViewModel
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private val HubCard = Color(0xFF222225)
 private val Sketch = Color(0xFF6A6A70)
 
 @Composable
@@ -218,7 +215,6 @@ private fun equalizerStatus(eq: EqSettings, userPresets: Map<String, String>): S
 private fun qualityName(q: AudioQuality, firstProvider: String?): String = when (firstProvider) {
     com.mochyy.mochymusic.module.monochrome.MonochromeModule.Id -> stringResource(R.string.lab_quality_monochrome)
     com.mochyy.mochymusic.module.ServiceIds.APPLE_MUSIC -> stringResource(R.string.lab_quality_apple_music)
-    com.mochyy.mochymusic.module.ServiceIds.SPOTIFY -> "Spotify · AAC"
     com.mochyy.mochymusic.module.ServiceIds.NAVIDROME -> "Navidrome · Lossless"
     else -> stringResource(
         R.string.lab_quality_youtube,
@@ -249,11 +245,7 @@ private fun BigHubCard(
             .fillMaxWidth()
             // at least the mock's height; a big system font makes it taller instead of cutting it
             .heightIn(min = 128.dp)
-            .pressBounce(interaction, pressedScale = 0.97f)
-            .clip(RoundedCornerShape(26.dp))
-            .background(HubCard)
-            .clickable(interaction, null, onClick = onClick)
-            .damageBoundary(),
+            .hubCard(interaction, 26.dp, onClick),
     ) {
         Box(Modifier.matchParentSize()) { sketch() }
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 18.dp)) {
@@ -282,11 +274,7 @@ private fun SmallHubCard(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .pressBounce(interaction, pressedScale = 0.97f)
-            .clip(RoundedCornerShape(20.dp))
-            .background(HubCard)
-            .clickable(interaction, null, onClick = onClick)
-            .damageBoundary(),
+            .hubCard(interaction, 20.dp, onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(Modifier.matchParentSize()) { sketch() }
@@ -353,7 +341,7 @@ private fun BoxScope.EqualizerSketch(eq: EqSettings) {
                 drawLine(Sketch, Offset(x, top), Offset(x, bottom), 4.dp.toPx(), StrokeCap.Round)
                 val bob = level.punch * 4.dp.toPx() * sin(t * 9f + i * 2f)
                 val y = (top + bottom) / 2 - (gain / 12f) * (bottom - top) / 2 + bob
-                drawCircle(HubCard, 11.dp.toPx(), Offset(x, y))
+                drawCircle(HubCardColor, 11.dp.toPx(), Offset(x, y))
                 drawCircle(if (eq.enabled) Color(0xFF9A9AA0) else Sketch, 11.dp.toPx(), Offset(x, y), style = Stroke(4.dp.toPx()))
             }
         }
@@ -397,7 +385,6 @@ private fun BoxScope.QualitySketch(quality: AudioQuality, firstProvider: String?
         firstProvider == com.mochyy.mochymusic.module.monochrome.MonochromeModule.Id -> 1f
         firstProvider == com.mochyy.mochymusic.module.ServiceIds.NAVIDROME -> 1f
         firstProvider == com.mochyy.mochymusic.module.ServiceIds.APPLE_MUSIC -> 0.65f
-        firstProvider == com.mochyy.mochymusic.module.ServiceIds.SPOTIFY -> 0.65f
         quality == AudioQuality.LOW -> 0f
         quality == AudioQuality.MEDIUM -> 0.35f
         else -> 0.65f
