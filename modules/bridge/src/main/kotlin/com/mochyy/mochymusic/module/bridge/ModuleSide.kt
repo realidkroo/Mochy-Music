@@ -249,6 +249,7 @@ class ModuleSide : ModuleBridge, SurfaceBridge {
         "integrationResolveLink" -> integration().resolveLink(args.text("url").orEmpty())?.let { Wire.encode(it) } ?: JsonNull
         "integrationSearch" -> Wire.encode(integration().search(args.text("query").orEmpty(), args.int("limit") ?: 20))
         "integrationPersonalizedShelves" -> Wire.encode(integration().personalizedShelves())
+        "integrationCategories" -> Wire.encode(integration().categories())
         "integrationRecommendations" -> Wire.encode(
             integration().recommendations(
                 seedTracks = args.strings("seedTracks"),

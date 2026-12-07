@@ -30,6 +30,7 @@ enum class ImportSource(val key: String, val label: String) {
     YOUTUBE_MUSIC("youtube_music", "YouTube Music"),
     DEEZER("deezer", "Deezer"),
     SOUNDCLOUD("soundcloud", "SoundCloud"),
+    NAVIDROME("navidrome", "Navidrome"),
 
     /** a file or a service with no name of its own (a tunemymusic csv, a mochy backup) */
     OTHER("other", "other sources");

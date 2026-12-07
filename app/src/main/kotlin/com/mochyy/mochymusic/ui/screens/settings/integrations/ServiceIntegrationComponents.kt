@@ -99,6 +99,8 @@ internal fun ServiceIntegrationPage(
     brandTint: Color,
     navController: NavController,
     packHighlights: String = "",
+    showLinkPaste: Boolean = true,
+    customSignInContent: (@Composable (onConnected: () -> Unit) -> Unit)? = null,
     extraContent: (@Composable () -> Unit)? = null,
     viewModel: ServiceIntegrationViewModel = hiltViewModel(),
     modulesViewModel: ModulesViewModel = hiltViewModel(),
@@ -159,21 +161,25 @@ internal fun ServiceIntegrationPage(
 
             // Primary sign-in or Sync + Refresh/Verify/Sign-out bar
             if (!isSignedIn) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .clickable(onClick = ::startSignIn),
-                ) {
-                    Text(
-                        text = stringResource(R.string.svc_integration_sign_in, title),
-                        color = Color.Black,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                if (customSignInContent != null) {
+                    customSignInContent { viewModel.onSignedInComplete() }
+                } else {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .clickable(onClick = ::startSignIn),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.svc_integration_sign_in, title),
+                            color = Color.Black,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
             } else {
                 val syncing = state.syncStatus.running
@@ -264,19 +270,21 @@ internal fun ServiceIntegrationPage(
         }
 
         // Quick link paste & import card (works even when signed out or pack not installed!)
-        Spacer(Modifier.height(14.dp))
-        ServiceLinkPasteCard(
-            serviceName = title,
-            value = state.linkInput,
-            resolving = state.linkResolving,
-            error = state.linkError,
-            onValueChange = viewModel::updateLinkInput,
-            onImport = {
-                viewModel.resolveLinkInput { parsed, sourceLabel ->
-                    importViewModel.offer(parsed, sourceLabel)
-                }
-            },
-        )
+        if (showLinkPaste) {
+            Spacer(Modifier.height(14.dp))
+            ServiceLinkPasteCard(
+                serviceName = title,
+                value = state.linkInput,
+                resolving = state.linkResolving,
+                error = state.linkError,
+                onValueChange = viewModel::updateLinkInput,
+                onImport = {
+                    viewModel.resolveLinkInput { parsed, sourceLabel ->
+                        importViewModel.offer(parsed, sourceLabel)
+                    }
+                },
+            )
+        }
 
         // Signed-in library explorer (Playlists / Albums / All-Time History)
         if (isSignedIn) {

@@ -9,6 +9,7 @@ import com.mochyy.mochymusic.module.HttpResponse
 import com.mochyy.mochymusic.module.IntegrationAlbum
 import com.mochyy.mochymusic.module.IntegrationArtist
 import com.mochyy.mochymusic.module.IntegrationCapability
+import com.mochyy.mochymusic.module.IntegrationCategory
 import com.mochyy.mochymusic.module.IntegrationHistoryEntry
 import com.mochyy.mochymusic.module.IntegrationPlaylist
 import com.mochyy.mochymusic.module.IntegrationProfile
@@ -87,6 +88,9 @@ class AppleMusicModule : SourceModule, ServiceIntegrationModule {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val matches = ConcurrentHashMap<String, CatalogTrack>()
     private val misses = ConcurrentHashMap<String, Long>()
+    private val playlistTracksCache = ConcurrentHashMap<String, Pair<Long, List<IntegrationTrack>>>()
+    @Volatile private var playlistsCache: Pair<Long, List<IntegrationPlaylist>>? = null
+    @Volatile private var categoriesCache: Pair<Long, List<IntegrationCategory>>? = null
 
     override fun attach(host: ModuleHost) {
         this.host = host
@@ -208,17 +212,27 @@ class AppleMusicModule : SourceModule, ServiceIntegrationModule {
             .forEach { host.storage.set(it, null) }
         matches.clear()
         misses.clear()
+        playlistTracksCache.clear()
+        playlistsCache = null
+        categoriesCache = null
     }
 
     override fun trimMemory() {
         matches.clear()
         misses.clear()
+        playlistTracksCache.clear()
+        playlistsCache = null
+        categoriesCache = null
     }
 
     // ---- service integration: playlists, albums, history, links -------------------------------
 
     override suspend fun playlists(limit: Int): List<IntegrationPlaylist> {
         if (userToken == null) return emptyList()
+        val now = System.currentTimeMillis()
+        playlistsCache?.let { (at, cached) ->
+            if (now - at < 60_000L && cached.isNotEmpty()) return cached.take(limit.coerceIn(1, 500) + 1)
+        }
         if (storefront == null) verifyAccount()
         val sf = storefront ?: "us"
         val maxItems = limit.coerceIn(1, 500)
@@ -270,16 +284,23 @@ class AppleMusicModule : SourceModule, ServiceIntegrationModule {
                 isLibrary = true,
             ),
         )
+        playlistsCache = System.currentTimeMillis() to result.toList()
         return result
     }
 
     override suspend fun playlistTracks(playlist: IntegrationPlaylist): List<IntegrationTrack> {
         if (userToken == null && !playlist.id.startsWith("pl.")) return emptyList()
+        val now = System.currentTimeMillis()
+        playlistTracksCache[playlist.id]?.let { (at, cached) ->
+            if (now - at < 120_000L) return cached
+        }
         val sf = storefront ?: "us"
         // Catalog / Listen Now / Search playlists use catalog ids (pl.xxxx), not library ids (p.xxxx)
         if (playlist.id.startsWith("pl.")) {
             val dev = developerToken().takeIf { it.isNotBlank() } ?: return emptyList()
-            return resolveCatalogPlaylist(sf, playlist.id, dev)?.tracks.orEmpty()
+            val tracks = resolveCatalogPlaylist(sf, playlist.id, dev)?.tracks.orEmpty()
+            if (tracks.isNotEmpty()) playlistTracksCache[playlist.id] = now to tracks
+            return tracks
         }
         val path = if (playlist.id == LibrarySongsId || playlist.isLibrary) {
             "/v1/me/library/songs?limit=100&include=catalog"
@@ -287,9 +308,11 @@ class AppleMusicModule : SourceModule, ServiceIntegrationModule {
             "/v1/me/library/playlists/${playlist.id}/tracks?limit=100&include=catalog"
         }
         val tracks = mutableListOf<IntegrationTrack>()
-        forEachApiPage(path, maxItems = 5_000) { item ->
+        forEachApiPage(path, maxItems = 1_000) { item ->
             parseAppleTrackItem(item, sf)?.let { tracks += it }
         }
+        if (playlistTracksCache.size > 24) playlistTracksCache.clear()
+        playlistTracksCache[playlist.id] = now to tracks
         return tracks
     }
 
@@ -601,6 +624,98 @@ class AppleMusicModule : SourceModule, ServiceIntegrationModule {
         return shelves
     }
 
+    override suspend fun categories(): List<IntegrationCategory> {
+        val now = System.currentTimeMillis()
+        categoriesCache?.let { (at, cached) ->
+            if (now - at < 30 * 60_000L && cached.isNotEmpty()) return cached
+        }
+        val sf = storefront ?: "us"
+        val dev = developerToken().takeIf { it.isNotBlank() }
+        val result = mutableListOf<IntegrationCategory>()
+        val seen = HashSet<String>()
+
+        // Curated Apple Music editorial browse categories first
+        val featured = listOf(
+            IntegrationCategory("apple:cat:spatial", "Spatial Audio", "Featured", 0xFFFA233BL, query = "Spatial Audio Hits"),
+            IntegrationCategory("apple:cat:hits", "Apple Music Hits", "Featured", 0xFFFF2D55L, query = "Apple Music Hits"),
+            IntegrationCategory("apple:cat:chill", "Chill", "Featured", 0xFF32ADE6L, query = "Chill Apple Music"),
+            IntegrationCategory("apple:cat:focus", "Focus", "Featured", 0xFF5856D6L, query = "Focus Instrumental"),
+            IntegrationCategory("apple:cat:workout", "Fitness & Workout", "Featured", 0xFFFF6B35L, query = "Workout Hits"),
+            IntegrationCategory("apple:cat:sleep", "Sleep", "Featured", 0xFF2C3E75L, query = "Sleep Sounds Ambient"),
+            IntegrationCategory("apple:cat:party", "Party", "Featured", 0xFFAF52DEL, query = "Party Dance Hits"),
+            IntegrationCategory("apple:cat:throwbacks", "Throwbacks", "Featured", 0xFFE67E22L, query = "Throwback Classics"),
+        )
+        featured.forEach { cat ->
+            if (seen.add(cat.title.lowercase())) result += cat
+        }
+
+        // Live storefront genres from Apple Music Catalog API (/v1/catalog/{sf}/genres)
+        if (dev != null) {
+            val res = catalogGet("/v1/catalog/$sf/genres?limit=50", dev)
+            if (res.ok) {
+                parse(res).array("data").orEmpty().forEach { elem ->
+                    val obj = elem.jsonObject
+                    val id = obj.string("id") ?: return@forEach
+                    val name = obj["attributes"]?.jsonObject?.string("name")?.trim() ?: return@forEach
+                    if (id == "34" || name.equals("Music", ignoreCase = true)) return@forEach
+                    if (seen.add(name.lowercase())) {
+                        result += IntegrationCategory(
+                            id = "apple:genre:$id",
+                            title = name,
+                            subtitle = "Genres",
+                            colorHex = appleGenreColor(name),
+                            query = name,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Curated fallback genres when offline or anonymous token returned sparse list
+        if (result.size <= featured.size) {
+            listOf(
+                "Pop", "Hip-Hop/Rap", "R&B/Soul", "Alternative", "Rock", "Electronic",
+                "Dance", "Indie", "K-Pop", "J-Pop", "Jazz", "Classical",
+                "Country", "Latin", "Metal", "Afrobeats", "Soundtrack", "Singer/Songwriter",
+            ).forEachIndexed { idx, genre ->
+                if (seen.add(genre.lowercase())) {
+                    result += IntegrationCategory(
+                        id = "apple:genre:fallback:$idx",
+                        title = genre,
+                        subtitle = "Genres",
+                        colorHex = appleGenreColor(genre),
+                        query = genre,
+                    )
+                }
+            }
+        }
+
+        categoriesCache = now to result
+        return result
+    }
+
+    private fun appleGenreColor(name: String): Long {
+        val lower = name.lowercase()
+        return when {
+            "pop" in lower && "k-pop" !in lower && "j-pop" !in lower -> 0xFFFF2D55L
+            "hip-hop" in lower || "rap" in lower -> 0xFFFF9500L
+            "r&b" in lower || "soul" in lower -> 0xFFAF52DEL
+            "alternative" in lower || "indie" in lower -> 0xFF00C7BEL
+            "rock" in lower -> 0xFFD9383AL
+            "electronic" in lower || "dance" in lower -> 0xFF5856D6L
+            "k-pop" in lower -> 0xFFFF375FL
+            "j-pop" in lower || "anime" in lower -> 0xFFFF6482L
+            "jazz" in lower -> 0xFF3478F6L
+            "classical" in lower -> 0xFF8E8E93L
+            "country" in lower -> 0xFFD4883BL
+            "latin" in lower -> 0xFFFF5E3AL
+            "metal" in lower -> 0xFF48484AL
+            "afrobeat" in lower || "reggae" in lower -> 0xFF30D158L
+            "soundtrack" in lower -> 0xFF64D2FFL
+            else -> AppleGenrePalette[(name.hashCode() and 0x7FFFFFFF) % AppleGenrePalette.size]
+        }
+    }
+
     override suspend fun recommendations(
         seedTracks: List<String>,
         seedArtists: List<String>,
@@ -737,6 +852,7 @@ class AppleMusicModule : SourceModule, ServiceIntegrationModule {
         }.toString()
         val res = apiMutate("/v1/me/library/playlists", "POST", body)
         if (!res.ok) return null
+        playlistsCache = null
         val item = parse(res).array("data")?.firstOrNull()?.jsonObject ?: return null
         val id = item.string("id") ?: return null
         val attrs = item["attributes"]?.jsonObject
@@ -765,7 +881,9 @@ class AppleMusicModule : SourceModule, ServiceIntegrationModule {
                 }
             })
         }.toString()
-        return apiMutate("/v1/me/library/playlists/$playlistId/tracks", "POST", body).ok
+        return apiMutate("/v1/me/library/playlists/$playlistId/tracks", "POST", body).ok.also { ok ->
+            if (ok) playlistTracksCache.remove(playlistId)
+        }
     }
 
     private fun apiMutate(path: String, method: String, body: String?): HttpResponse {
@@ -1300,6 +1418,12 @@ class AppleMusicModule : SourceModule, ServiceIntegrationModule {
             "br" to "Brazil", "mx" to "Mexico",
         )
         private const val MissMemoryMs = 30L * 60 * 1000
+
+        private val AppleGenrePalette = longArrayOf(
+            0xFFFA233BL, 0xFFFF2D55L, 0xFF5856D6L, 0xFF00C7BEL,
+            0xFFFF9500L, 0xFFAF52DEL, 0xFF3478F6L, 0xFF30D158L,
+            0xFFFF5E3AL, 0xFF64D2FFL, 0xFFE67E22L, 0xFFD9383AL,
+        )
 
         /** Apple turns non-browser clients away; the web player's own headers */
         private val webHeaders = mapOf(

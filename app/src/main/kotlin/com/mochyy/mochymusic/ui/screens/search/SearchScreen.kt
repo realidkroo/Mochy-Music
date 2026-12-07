@@ -403,7 +403,16 @@ private fun SearchBrowseContent(
                     modifier = Modifier.padding(horizontal = SearchHorizontalPadding, vertical = 16.dp),
                 )
             }
-        } else if (!catalogAvailable && activeServiceName != null) {
+        } else if (list == null) {
+            item(key = "loading") {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SearchLoadingDots()
+                }
+            }
+        } else if (list.isEmpty() && activeServiceName != null) {
             item(key = "service_search_ready") {
                 Box(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = SearchHorizontalPadding, vertical = 48.dp),
@@ -414,15 +423,6 @@ private fun SearchBrowseContent(
                         style = MaterialTheme.typography.bodyMedium,
                         color = SearchColors.Secondary,
                     )
-                }
-            }
-        } else if (list == null) {
-            item(key = "loading") {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(220.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    SearchLoadingDots()
                 }
             }
         } else {
@@ -458,9 +458,17 @@ private fun SearchBrowseContent(
                                     coverKey(item.endpoint.browseId, item.endpoint.params)
                                 ].orEmpty(),
                                 onClick = {
-                                    navController.navigate(
-                                        "genre/${item.endpoint.browseId}?params=${item.endpoint.params}"
-                                    )
+                                    if (item.endpoint.browseId.startsWith(com.mochyy.mochymusic.viewmodels.SERVICE_CATEGORY_PREFIX)) {
+                                        val categoryQuery = com.mochyy.mochymusic.viewmodels.parseServiceCategoryQuery(
+                                            item.endpoint.browseId,
+                                            item.title,
+                                        )
+                                        navController.navigate(searchRoute(categoryQuery))
+                                    } else {
+                                        navController.navigate(
+                                            "genre/${item.endpoint.browseId}?params=${item.endpoint.params}"
+                                        )
+                                    }
                                 },
                                 modifier = Modifier.weight(1f),
                             )

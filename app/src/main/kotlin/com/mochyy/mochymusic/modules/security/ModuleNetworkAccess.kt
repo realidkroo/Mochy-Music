@@ -12,7 +12,10 @@ internal object ModuleNetworkAccess {
     // allow http in security & privacy; off (the default), no module reaches a server on this phone or uses plain http on the home network
     @Volatile var httpAllowed = false
 
-    fun allows(moduleId: String?): Boolean = moduleId != null && moduleId in allowed
+    // local network & tailscale in security & privacy; when on, modules may reach servers on the home network or tailscale
+    @Volatile var localNetworkAllowed = false
+
+    fun allows(moduleId: String?): Boolean = localNetworkAllowed || (moduleId != null && moduleId in allowed)
 
     fun reachOf(moduleId: String?): ModuleUrlGuard.Reach {
         val port = moduleId?.let { phonePorts[it] }

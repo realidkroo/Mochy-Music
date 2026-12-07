@@ -30,6 +30,7 @@ import com.mochyy.mochymusic.ui.screens.settings.importsync.rememberYouTubeSigne
 import com.mochyy.mochymusic.ui.screens.settings.integrations.apple.AppleMusicIntegrationRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.backup.BackupRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.discord.DiscordRoute
+import com.mochyy.mochymusic.ui.screens.settings.integrations.navidrome.NavidromeIntegrationRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.spotify.SpotifyRoute
 import com.mochyy.mochymusic.utils.rememberPreference
 
@@ -39,6 +40,7 @@ const val IntegrationsRoute = "integrations_settings"
 private val YouTubeMusicRed = Color(0xFFFF0000)
 private val AppleMusicPink = Color(0xFFFA233B)
 private val SpotifyGreen = Color(0xFF1DB954)
+private val NavidromeBlue = Color(0xFF0084FF)
 // backup has no brand of its own, so its white cloud sits on a plain blue tile
 private val BackupBlue = Color(0xFF2F7CF6)
 
@@ -55,6 +57,9 @@ fun IntegrationsScreen(navController: NavController) {
     val spotifyMod = remember(refreshTick) { ServiceIntegrationBackend.module(ServiceIds.SPOTIFY) }
     val spotifyState = remember(refreshTick) { spotifyMod?.accountState() }
     val spotifyProfile = remember(refreshTick) { spotifyMod?.profile() }
+    val navidromeMod = remember(refreshTick) { ServiceIntegrationBackend.module(ServiceIds.NAVIDROME) }
+    val navidromeState = remember(refreshTick) { navidromeMod?.accountState() }
+    val navidromeProfile = remember(refreshTick) { navidromeMod?.profile() }
 
     val ytDesc = if (ytSignedIn) {
         ytName.takeIf { it.isNotBlank() }?.let { stringResource(R.string.integration_connected_as, it) }
@@ -75,6 +80,13 @@ fun IntegrationsScreen(navController: NavController) {
         spotifyState is AccountState.SignedIn -> spotifyProfile?.displayName?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.integration_connected_as, it) }
             ?: stringResource(R.string.integration_connected)
         else -> stringResource(R.string.integration_spotify_desc)
+    }
+
+    val navidromeDesc = when {
+        navidromeMod == null -> stringResource(R.string.integration_pack_not_installed)
+        navidromeState is AccountState.SignedIn -> navidromeProfile?.handle?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.integration_connected_as, it) }
+            ?: stringResource(R.string.integration_connected)
+        else -> stringResource(R.string.integration_navidrome_desc)
     }
 
     SubSettingsScaffold(
@@ -102,6 +114,13 @@ fun IntegrationsScreen(navController: NavController) {
                 icon = R.drawable.provider_spotify,
                 iconBackground = SpotifyGreen,
                 onClick = { navController.navigate(SpotifyRoute) },
+            )
+            IntegrationRow(
+                name = stringResource(R.string.integration_navidrome_name),
+                description = navidromeDesc,
+                icon = R.drawable.provider_navidrome,
+                iconBackground = NavidromeBlue,
+                onClick = { navController.navigate(NavidromeIntegrationRoute) },
             )
             IntegrationRow(
                 name = "Discord",

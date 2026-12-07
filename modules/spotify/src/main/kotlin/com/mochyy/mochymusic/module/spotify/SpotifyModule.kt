@@ -8,6 +8,7 @@ import com.mochyy.mochymusic.module.HttpResponse
 import com.mochyy.mochymusic.module.IntegrationAlbum
 import com.mochyy.mochymusic.module.IntegrationArtist
 import com.mochyy.mochymusic.module.IntegrationCapability
+import com.mochyy.mochymusic.module.IntegrationCategory
 import com.mochyy.mochymusic.module.IntegrationHistoryEntry
 import com.mochyy.mochymusic.module.IntegrationPlaylist
 import com.mochyy.mochymusic.module.IntegrationProfile
@@ -723,6 +724,46 @@ class SpotifyModule : SourceModule, ServiceIntegrationModule {
         }
 
         return shelves
+    }
+
+    override suspend fun categories(): List<IntegrationCategory> {
+        val result = mutableListOf<IntegrationCategory>()
+        val seen = HashSet<String>()
+        if (ensureToken() != null) {
+            val page = webApiGetJson("$ApiBase/browse/categories?limit=30")
+            val items = (page?.path("categories", "items") as? JsonArray).orEmpty()
+            items.forEachIndexed { idx, el ->
+                val o = el as? JsonObject ?: return@forEachIndexed
+                val id = o.str("id") ?: return@forEachIndexed
+                val name = o.str("name")?.trim()?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
+                if (seen.add(name.lowercase())) {
+                    result += IntegrationCategory(
+                        id = "spotify:cat:$id",
+                        title = name,
+                        subtitle = "Browse All",
+                        colorHex = SpotifyCategoryPalette[idx % SpotifyCategoryPalette.size],
+                        artworkUrl = largestImage(o["icons"] as? JsonArray),
+                        query = name,
+                    )
+                }
+            }
+        }
+        if (result.isEmpty()) {
+            listOf(
+                "Pop", "Hip-Hop", "R&B", "Indie", "Rock", "Electronic",
+                "K-Pop", "Chill", "Workout", "Focus", "Mood", "Throwbacks",
+                "Jazz", "Classical", "Latin", "Afrobeats", "Metal", "Soundtracks",
+            ).forEachIndexed { idx, name ->
+                result += IntegrationCategory(
+                    id = "spotify:cat:fallback:$idx",
+                    title = name,
+                    subtitle = "Browse All",
+                    colorHex = SpotifyCategoryPalette[idx % SpotifyCategoryPalette.size],
+                    query = name,
+                )
+            }
+        }
+        return result
     }
 
     override suspend fun recommendations(
@@ -2199,6 +2240,12 @@ class SpotifyModule : SourceModule, ServiceIntegrationModule {
             KeyAppPlatform, KeyAppVersion, KeyVerified, KeyExpired, KeyAccountLabel,
             KeyProfileName, KeyProfileHandle, KeyProfileAvatar, KeyProfileRegion,
             KeyProfilePlan, KeyProfileUrl, KeyQueries,
+        )
+
+        private val SpotifyCategoryPalette = longArrayOf(
+            0xFF1DB954L, 0xFFE8115BL, 0xFF8D67ABL, 0xFF1E3264L,
+            0xFFBA5D07L, 0xFFE91429L, 0xFF0D73ECL, 0xFF503750L,
+            0xFF148A08L, 0xFFD84000L, 0xFF777777L, 0xFF27856AL,
         )
     }
 }

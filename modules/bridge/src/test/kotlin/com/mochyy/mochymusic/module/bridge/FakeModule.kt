@@ -7,6 +7,7 @@ import com.mochyy.mochymusic.module.HttpRequest
 import com.mochyy.mochymusic.module.IntegrationAlbum
 import com.mochyy.mochymusic.module.IntegrationArtist
 import com.mochyy.mochymusic.module.IntegrationCapability
+import com.mochyy.mochymusic.module.IntegrationCategory
 import com.mochyy.mochymusic.module.IntegrationHistoryEntry
 import com.mochyy.mochymusic.module.IntegrationPlaylist
 import com.mochyy.mochymusic.module.IntegrationProfile
@@ -204,6 +205,10 @@ class FakeIntegrationModule : ServiceIntegrationModule {
 
     override suspend fun personalizedShelves() = listOf(
         IntegrationShelf(id = "mfy", title = "Made For You", playlists = playlists(1)),
+    )
+
+    override suspend fun categories() = listOf(
+        IntegrationCategory(id = "cat1", title = "Spatial Audio", subtitle = "Featured", colorHex = 0xFFFA233BL, query = "Spatial Audio"),
     )
 
     override suspend fun recommendations(seedTracks: List<String>, seedArtists: List<String>, limit: Int) =

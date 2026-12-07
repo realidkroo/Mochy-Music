@@ -61,6 +61,7 @@ import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.coverTintBackground
 import com.mochyy.mochymusic.ui.screens.settings.integrations.apple.AppleMusicIntegrationRoute
+import com.mochyy.mochymusic.ui.screens.settings.integrations.navidrome.NavidromeIntegrationRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.spotify.SpotifyRoute
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
@@ -146,20 +147,13 @@ fun ModuleScreen(navController: NavController, id: String, viewModel: ModulesVie
                 val integrationRoute = when (id) {
                     ServiceIds.APPLE_MUSIC -> AppleMusicIntegrationRoute
                     ServiceIds.SPOTIFY -> SpotifyRoute
+                    ServiceIds.NAVIDROME -> NavidromeIntegrationRoute
                     else -> null
                 }
                 if (integrationRoute != null) {
                     OpenIntegrationCard(onClick = { navController.navigate(integrationRoute) })
                 }
                 if (entry.adds(ModuleFeature.AudioSource)) DataSaverCard(entry)
-                // a zip with nothing but looks never reaches the network, and one on this phone is let in by its own switch in security & privacy
-                if (entry.origin !is com.mochyy.mochymusic.modules.ModuleOrigin.File && !viewModel.isOnThisPhone(id)) {
-                    var localNetwork by remember(id) { mutableStateOf(viewModel.hasLocalNetwork(id)) }
-                    LocalNetworkCard(localNetwork) { on ->
-                        localNetwork = on
-                        viewModel.setLocalNetwork(id, on)
-                    }
-                }
                 ModuleOptions(
                     entry = entry,
                     onPick = { choice, option -> viewModel.setPick(id, choice, option) },

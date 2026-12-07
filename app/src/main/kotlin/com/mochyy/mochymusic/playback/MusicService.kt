@@ -5815,14 +5815,25 @@ class MusicService :
 
     // the first provider in the order that is on, hasn't failed on this song and has it, null hands it to the backend and none left throws
     private suspend fun routeStream(mediaId: String): com.mochyy.mochymusic.playback.custom.CustomStreamResult? {
-        // offline no provider is asked, the song plays if cached and is skipped if not, imported files are never looked for online
-        if (com.mochyy.mochymusic.utils.OfflineMode.isOn || mediaId.startsWith("LOCAL_")) return null
+        // offline no provider is asked, the song plays if cached and is skipped if not
+        if (com.mochyy.mochymusic.utils.OfflineMode.isOn) return null
         forcedRoutes[mediaId]?.let { forced ->
-            if (forced.providerId == com.mochyy.mochymusic.modules.SourceModules.YouTubeId) return youTubeRoute(mediaId)
+            if (forced.providerId == com.mochyy.mochymusic.modules.SourceModules.YouTubeId) {
+                return if (forced.forcedVideoId != null) {
+                    forcedYouTubeStream(mediaId, forced) ?: run {
+                        forcedRoutes.remove(mediaId)
+                        if (mediaId.startsWith("LOCAL_")) null else youTubeRoute(mediaId)
+                    }
+                } else {
+                    youTubeRoute(mediaId)
+                }
+            }
             forcedModuleStream(mediaId, forced)?.let { return it }
             // the picked provider doesn't have it any more: the usual order takes over
             forcedRoutes.remove(mediaId)
         }
+        // imported files are never looked for online unless explicitly forced by the user
+        if (mediaId.startsWith("LOCAL_")) return null
         val skip = recentFailures(mediaId)
         // a fresh lookup: a notice from one that never got to play no longer holds
         if (skip.isEmpty()) decoderNotices.remove(mediaId)
@@ -5908,25 +5919,63 @@ class MusicService :
         )
     }
 
-    private suspend fun resolveWith(module: com.mochyy.mochymusic.module.SourceModule, mediaId: String): com.mochyy.mochymusic.module.SourceStream? {
-        val track = trackQueryOf(mediaId) ?: return null
+    private suspend fun resolveWith(
+        module: com.mochyy.mochymusic.module.SourceModule,
+        mediaId: String,
+        overrideQuery: com.mochyy.mochymusic.module.TrackQuery? = null,
+    ): com.mochyy.mochymusic.module.SourceStream? {
+        val track = overrideQuery ?: trackQueryOf(mediaId) ?: return null
         val result = module.resolve(track, sourceModules.picks(module.info.id))
         return (result as? com.mochyy.mochymusic.module.ResolveResult.Found)?.stream
             ?.let { com.mochyy.mochymusic.modules.security.ModuleUrlGuard.sanitizeStream(it, sourceModules.reachOf(module.info.id)) }
             ?.takeIf { com.mochyy.mochymusic.modules.DeviceDecoders.canPlay(it) }
     }
 
-    // the stream the switch already found is used once; a later replay asks the provider again
+    // the stream the switch already found is used once; a later replay asks the provider again (keeping any custom matched query)
     private suspend fun forcedModuleStream(mediaId: String, forced: ForcedRoute): com.mochyy.mochymusic.playback.custom.CustomStreamResult? {
         val module = sourceModules.module(forced.providerId) ?: return null
         val stream = forced.freshStream?.also { forced.freshStream = null }
-            ?: runCatching { resolveWith(module, mediaId) }.getOrNull()
+            ?: runCatching { resolveWith(module, mediaId, forced.overrideQuery) }.getOrNull()
             ?: return null
         return moduleStream(mediaId, module, stream)
     }
 
+    private suspend fun forcedYouTubeStream(mediaId: String, forced: ForcedRoute): com.mochyy.mochymusic.playback.custom.CustomStreamResult? {
+        val targetId = forced.forcedVideoId ?: return youTubeRoute(mediaId)
+        val youTube = com.mochyy.mochymusic.modules.SourceModules.YouTubeId
+        var qualityLabel = forced.freshYouTubeQuality
+        val url = forced.freshYouTubeUrl?.also { forced.freshYouTubeUrl = null }
+            ?: CatalogBackend.resolveAudioStream(
+                videoId = targetId,
+                quality = audioQuality.name,
+                networkMetered = connectivityManager.isActiveNetworkMetered,
+            ).getOrNull()?.also { resolved ->
+                if (qualityLabel == null) qualityLabel = formatYouTubeQuality(resolved)
+            }?.streamUrl
+            ?: return null
+        resolvedSourceIds[mediaId] = youTube
+        forgetModuleFacts(mediaId)
+        notePlayingFrom(mediaId, PlayingFrom(youTube, "YouTube Music", qualityLabel, targetId))
+        return com.mochyy.mochymusic.playback.custom.CustomStreamResult(
+            streamUrl = url,
+            source = "YouTube Music",
+            cacheKey = "${ModuleCacheKeyPrefix}youtube|$mediaId|$targetId",
+        )
+    }
+
+    private fun formatYouTubeQuality(stream: com.mochyy.mochymusic.module.catalog.BackendAudioStream): String? {
+        val codec = when {
+            stream.mimeType.contains("opus", ignoreCase = true) -> "Opus"
+            stream.mimeType.contains("mp4a", ignoreCase = true) || stream.mimeType.contains("aac", ignoreCase = true) -> "AAC"
+            stream.mimeType.contains("flac", ignoreCase = true) -> "FLAC"
+            else -> null
+        }
+        val kbps = (stream.bitrate / 1000).takeIf { it > 0 }
+        return listOfNotNull(codec, kbps?.let { "${it}k" }).joinToString(" ").ifBlank { null }
+    }
+
     private inner class ProviderSwitchHost : ProviderSwitch.Host {
-        override fun currentMediaId(): String? = player.currentMediaItem?.mediaId?.takeIf { !it.startsWith("LOCAL_") }
+        override fun currentMediaId(): String? = player.currentMediaItem?.mediaId
 
         override fun holdPlayback(): Boolean {
             val wasPlaying = player.playWhenReady
@@ -5938,8 +5987,9 @@ class MusicService :
 
         override suspend fun resolve(providerId: String, mediaId: String): ForcedRoute? = withContext(Dispatchers.IO) {
             if (providerId == com.mochyy.mochymusic.modules.SourceModules.YouTubeId) {
+                val ytId = com.mochyy.mochymusic.utils.youtubeIdOrNull(mediaId) ?: return@withContext null
                 CatalogBackend.resolveAudioStream(
-                    videoId = mediaId,
+                    videoId = ytId,
                     quality = audioQuality.name,
                     networkMetered = connectivityManager.isActiveNetworkMetered,
                 ).getOrNull() ?: return@withContext null
@@ -5949,12 +5999,40 @@ class MusicService :
             resolveWith(module, mediaId)?.let { ForcedRoute(providerId, it) }
         }
 
-        override fun switchTo(mediaId: String, route: ForcedRoute, play: Boolean) {
+        override suspend fun resolveWithQuery(
+            providerId: String,
+            mediaId: String,
+            query: com.mochyy.mochymusic.module.TrackQuery,
+            videoId: String?,
+        ): ForcedRoute? = withContext(Dispatchers.IO) {
+            if (providerId == com.mochyy.mochymusic.modules.SourceModules.YouTubeId) {
+                val targetId = videoId ?: query.videoId ?: com.mochyy.mochymusic.utils.youtubeIdOrNull(mediaId) ?: return@withContext null
+                val stream = CatalogBackend.resolveAudioStream(
+                    videoId = targetId,
+                    quality = audioQuality.name,
+                    networkMetered = connectivityManager.isActiveNetworkMetered,
+                ).getOrNull() ?: return@withContext null
+                return@withContext ForcedRoute(
+                    providerId = providerId,
+                    freshStream = null,
+                    overrideQuery = query,
+                    forcedVideoId = targetId,
+                    freshYouTubeUrl = stream.streamUrl,
+                    freshYouTubeQuality = formatYouTubeQuality(stream),
+                )
+            }
+            val module = sourceModules.module(providerId) ?: return@withContext null
+            resolveWith(module, mediaId, overrideQuery = query)?.let {
+                ForcedRoute(providerId = providerId, freshStream = it, overrideQuery = query)
+            }
+        }
+
+        override fun switchTo(mediaId: String, route: ForcedRoute, play: Boolean, fromStart: Boolean) {
             forcedRoutes[mediaId] = route
             failedSources.remove(mediaId)
             failedSourcesAt.remove(mediaId)
             val index = player.currentMediaItemIndex
-            val position = player.currentPosition
+            val position = if (fromStart) 0L else player.currentPosition
             // stopping releases the song's source; preparing again fetches it, now from the picked provider
             player.stop()
             player.prepare()

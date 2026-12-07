@@ -16,6 +16,7 @@ import com.mochyy.mochymusic.backend.ExtendedMetadataBackend
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.constants.EnableMonochromeBackendKey
 import com.mochyy.mochymusic.constants.AllowHttpKey
+import com.mochyy.mochymusic.constants.AllowLocalNetworkKey
 import com.mochyy.mochymusic.eq.mixer.ModuleProcessors
 import com.mochyy.mochymusic.lyrics.LyricsProviderRegistry
 import com.mochyy.mochymusic.lyrics.ModuleLyricsProvider
@@ -196,9 +197,12 @@ class ModuleRegistry @Inject constructor(
         prefs.all.forEach { (key, value) ->
             if (key.startsWith(LocalNetworkKey) && value == true) ModuleNetworkAccess.set(key.removePrefix(LocalNetworkKey), true)
         }
-        // allow http in security & privacy, read on every call through reachOf and the guard
+        // allow http and local network / tailscale in security & privacy, read on every call through reachOf and the guard
         scope.launch {
             context.dataStore.data.map { it[AllowHttpKey] == true }.distinctUntilChanged().collect { ModuleNetworkAccess.httpAllowed = it }
+        }
+        scope.launch {
+            context.dataStore.data.map { it[AllowLocalNetworkKey] == true }.distinctUntilChanged().collect { ModuleNetworkAccess.localNetworkAllowed = it }
         }
     }
 
