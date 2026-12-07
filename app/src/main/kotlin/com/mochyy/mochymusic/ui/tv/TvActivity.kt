@@ -129,6 +129,12 @@ class TvActivity : ComponentActivity() {
         playerConnection?.isUiVisible?.value = false
         unbindService(serviceConnection)
         phoneSync.pause()
+        // free ui-only caches when the tv app leaves the screen while music keeps playing in the background
+        if (!isChangingConfigurations) {
+            (application as? com.mochyy.mochymusic.App)?.let {
+                com.mochyy.mochymusic.utils.AppMemory.onWindowHidden(it, it.applicationScope)
+            }
+        }
         super.onStop()
     }
 

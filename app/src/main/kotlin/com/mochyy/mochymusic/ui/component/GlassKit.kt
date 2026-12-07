@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import com.mochyy.mochymusic.constants.DisableBlurKey
+import com.mochyy.mochymusic.link.isTelevision
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.utils.rememberPreference
 
@@ -516,7 +517,10 @@ const val FlatBarScrimAlpha = 0.45f
 @Composable
 fun rememberProgressiveBlur(): Boolean {
     if (LookTheme.noBlur) return false
-    val (enabled) = rememberPreference(com.mochyy.mochymusic.constants.EnableProgressiveBlurKey, defaultValue = true)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // tvs default to flat blur to avoid multi-pass gpu cost on entry-level boxes unless the user turns it on
+    val defaultEnabled = remember(context) { !context.isTelevision() }
+    val (enabled) = rememberPreference(com.mochyy.mochymusic.constants.EnableProgressiveBlurKey, defaultValue = defaultEnabled)
     return enabled
 }
 

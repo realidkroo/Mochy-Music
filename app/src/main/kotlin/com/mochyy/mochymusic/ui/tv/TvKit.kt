@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.mochyy.mochymusic.link.isLowRamDevice
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.utils.resize
 import kotlin.math.roundToInt
@@ -177,11 +178,15 @@ internal fun TvCover(
     shape: Shape = RoundedCornerShape(14.dp),
     contentScale: ContentScale = ContentScale.Crop,
 ) {
+    val context = LocalContext.current
     val px = with(LocalDensity.current) { size.toPx().roundToInt() }.coerceAtLeast(64)
+    val request = remember(context, url, px) {
+        url?.let { ImageRequest.Builder(context).data(it.resize(px, px)).size(px).build() }
+    }
     Box(modifier.clip(shape).drawWithCache { onDrawBehind { drawRect(TvColors.Placeholder.copy(alpha = 0.35f)) } }) {
-        if (url != null) {
+        if (request != null) {
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(url.resize(px, px)).size(px).build(),
+                model = request,
                 contentDescription = null,
                 contentScale = contentScale,
                 modifier = Modifier.matchParentSize(),
@@ -194,8 +199,13 @@ internal fun TvCover(
 @Composable
 internal fun TvBackdropImage(url: String?, modifier: Modifier = Modifier, alignment: Alignment = Alignment.Center) {
     if (url == null) return
+    val context = LocalContext.current
+    val backdropPx = remember(context) { if (context.isLowRamDevice()) BackdropLowRamPx else BackdropPx }
+    val request = remember(context, url, backdropPx) {
+        ImageRequest.Builder(context).data(url.resize(backdropPx, backdropPx)).size(backdropPx).build()
+    }
     AsyncImage(
-        model = ImageRequest.Builder(LocalContext.current).data(url.resize(BackdropPx, BackdropPx)).size(BackdropPx).build(),
+        model = request,
         contentDescription = null,
         contentScale = ContentScale.Crop,
         alignment = alignment,
@@ -204,6 +214,7 @@ internal fun TvBackdropImage(url: String?, modifier: Modifier = Modifier, alignm
 }
 
 private const val BackdropPx = 900
+private const val BackdropLowRamPx = 540
 
 // the welcome and phone pages' dot grid, built once per size and drawn as one path
 internal fun Modifier.tvDots(spacing: Dp = 16.dp, color: Color = TvColors.Dot): Modifier = drawWithCache {
