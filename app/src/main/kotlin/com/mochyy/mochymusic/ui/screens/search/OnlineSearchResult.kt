@@ -617,11 +617,7 @@ fun OnlineSearchResult(
                     )
                     .padding(top = statusTop + SearchTopClearance - 4.dp, bottom = 14.dp),
             ) {
-                SearchCategoryRow(
-                    categories = activeCategories.map { stringResource(it.first) },
-                    selectedIndex = selectedIndex,
-                    onSelect = { index -> viewModel.filter.value = activeCategories[index].second },
-                )
+                SearchHeaderRows(viewModel, activeCategories, selectedIndex)
             }
         } else SearchGlassTopBar(
             glassState = glassState,
@@ -632,11 +628,7 @@ fun OnlineSearchResult(
                 SearchAvatar(imageUrl = profilePicStr.ifBlank { null }, onClick = { navController.navigateToTab("settings") })
             },
             below = {
-                SearchCategoryRow(
-                    categories = activeCategories.map { stringResource(it.first) },
-                    selectedIndex = selectedIndex,
-                    onSelect = { index -> viewModel.filter.value = activeCategories[index].second },
-                )
+                SearchHeaderRows(viewModel, activeCategories, selectedIndex)
             },
         ) {
             SearchField(
@@ -1257,6 +1249,30 @@ private fun ServiceSearchMetaRow(
             }
         }
         SearchRule(horizontalPadding = SearchHorizontalPadding)
+    }
+}
+
+// the sources in the app graph's search stack, when there's more than one, over the result kinds
+@Composable
+private fun SearchHeaderRows(
+    viewModel: OnlineSearchViewModel,
+    categories: List<Pair<Int, com.mochyy.mochymusic.module.catalog.SearchFilter?>>,
+    selectedIndex: Int,
+) {
+    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        val sources = viewModel.sources
+        if (sources.size > 1) {
+            SearchCategoryRow(
+                categories = sources.map { it.second },
+                selectedIndex = sources.indexOfFirst { it.first == viewModel.selectedSource }.coerceAtLeast(0),
+                onSelect = { index -> viewModel.selectSource(sources[index].first) },
+            )
+        }
+        SearchCategoryRow(
+            categories = categories.map { stringResource(it.first) },
+            selectedIndex = selectedIndex,
+            onSelect = { index -> viewModel.filter.value = categories[index].second },
+        )
     }
 }
 

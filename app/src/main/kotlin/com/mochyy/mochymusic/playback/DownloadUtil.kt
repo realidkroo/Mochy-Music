@@ -145,6 +145,9 @@ constructor(
             // an imported file has no online copy: looking it up by name downloaded some other recording under its id
             if (mediaId.startsWith("LOCAL_")) throw java.io.IOException("$mediaId is a file on this phone, there's nothing to download")
 
+            // downloads unplugged in app manager: nothing is fetched and the progress sheet says why
+            if (!com.mochyy.mochymusic.modules.graph.AppRoutes.isLive(com.mochyy.mochymusic.modules.graph.Slot.Download)) throw java.io.IOException("downloads are unplugged in app manager")
+
             // a tv copying a song its linked phone already has takes the phone's file, the very same song and much quicker
             com.mochyy.mochymusic.link.PhoneFiles.streamUrl(mediaId)?.let { return@Factory dataSpec.withUri(it.toUri()) }
 
@@ -168,7 +171,8 @@ constructor(
             val playbackData = runBlocking(Dispatchers.IO) {
                 CatalogBackend.resolveAudioStream(
                     videoId = mediaId,
-                    quality = downloadQuality.youTubeQuality.name,
+                    // the catalog's download quality node unplugged on a split download: it saves at the default high
+                    quality = (if (com.mochyy.mochymusic.modules.graph.AppRoutes.usesQuality(com.mochyy.mochymusic.modules.graph.Slot.Download, SourceModules.YouTubeId)) downloadQuality else DownloadQuality.HIGH).youTubeQuality.name,
                     networkMetered = connectivityManager.isActiveNetworkMetered,
                 )
             }.getOrThrow()
@@ -391,6 +395,7 @@ constructor(
         val msg = chain.mapNotNull { it.message?.lowercase() }.joinToString(" ")
         return when {
             "enospc" in msg || "no space" in msg -> appContext.getString(R.string.lib_transfer_failed_storage)
+            "unplugged" in msg -> appContext.getString(R.string.lib_transfer_failed_unplugged)
             "no source" in msg || "no provider" in msg || "essentials" in msg -> appContext.getString(R.string.lib_transfer_failed_no_source)
             "403" in msg || "404" in msg || "410" in msg || "unavailable" in msg || "expired" in msg -> appContext.getString(R.string.lib_transfer_failed_unavailable)
             else -> appContext.getString(R.string.lib_transfer_failed)

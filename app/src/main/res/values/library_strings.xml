@@ -80,6 +80,7 @@
     <string name="lib_transfer_failed_no_source">No download source available</string>
     <string name="lib_transfer_failed_unavailable">Stream expired or unavailable</string>
     <string name="lib_transfer_failed_storage">Not enough storage space</string>
+    <string name="lib_transfer_failed_unplugged">Downloads are unplugged in App Manager</string>
     <string name="lib_transfer_cancel_all">Cancel all downloads</string>
     <string name="lib_transfer_create_playlist">Create playlist</string>
 

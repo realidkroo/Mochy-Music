@@ -11,6 +11,8 @@ import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.TrackQuery
 import com.mochyy.mochymusic.module.catalog.AlbumItem
 import com.mochyy.mochymusic.module.catalog.ArtistEditorial
+import com.mochyy.mochymusic.modules.graph.AppRoutes
+import com.mochyy.mochymusic.modules.graph.Slot
 import com.mochyy.mochymusic.module.catalog.ArtistPage
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.module.catalog.filterExplicit
@@ -93,6 +95,10 @@ class ArtistViewModel @Inject constructor(
     private val _bannerLook = MutableStateFlow(ArtistPageCache.bannerLook(artistId))
     val bannerLook: StateFlow<ArtistBannerLook?> = _bannerLook
 
+    /** the bio card, gone when the artist page's bio is unplugged in app manager */
+    val showsBio: StateFlow<Boolean> = AppRoutes.plan.map { it.isLive(Slot.ArtistBio) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppRoutes.isLive(Slot.ArtistBio))
+
     private val _subscribed = MutableStateFlow<Boolean?>(null)
     val subscribed: StateFlow<Boolean?> = _subscribed
 
@@ -167,10 +173,7 @@ class ArtistViewModel @Inject constructor(
             val name = combine(_page, libraryArtist) { page, library -> page?.artist?.title ?: library?.artist?.name }
                 .filterNotNull()
                 .first()
-            val editorial = withContext(Dispatchers.IO) {
-                CanvasBackend.cachedEditorial(name)
-                    ?: CanvasBackend.artistEditorial(name)
-            }
+            val editorial = withContext(Dispatchers.IO) { CanvasBackend.artistEditorial(name) }?.onlyLiveParts()
             _apple.value = editorial
             val appleMotion = editorial?.motionSquareUrl != null || editorial?.motionVideoUrl != null
             if (!appleMotion) findCanvasMotion()
@@ -285,8 +288,26 @@ class ArtistViewModel @Inject constructor(
         }
     }
 
+    // each part the artist node has unplugged is dropped, so the page falls back to youtube's photo and plain name
+    private fun ArtistEditorial.onlyLiveParts(): ArtistEditorial {
+        val banner = AppRoutes.isLive(Slot.ArtistBanner)
+        val motion = AppRoutes.isLive(Slot.ArtistMotion)
+        val badge = AppRoutes.isLive(Slot.ArtistBadge)
+        val bio = AppRoutes.isLive(Slot.ArtistBio)
+        return copy(
+            previewFrameUrl = previewFrameUrl.takeIf { banner },
+            bannerUrl = bannerUrl.takeIf { banner },
+            motionSquareUrl = motionSquareUrl.takeIf { motion },
+            motionVideoUrl = motionVideoUrl.takeIf { motion },
+            logoUrl = logoUrl.takeIf { badge },
+            logoAspect = logoAspect.takeIf { badge },
+            bio = this.bio.takeIf { bio },
+            latestRelease = latestRelease.takeIf { bio },
+        )
+    }
+
     private suspend fun findCanvasMotion() {
-        if (!context.dataStore.get(ShowArtistVideoKey, true)) return
+        if (!context.dataStore.get(ShowArtistVideoKey, true) || !AppRoutes.isLive(Slot.ArtistMotion)) return
         // a page that couldn't load (a local artist, no connection) has no songs to look through, and waiting on it would leave the banner unsettled forever
         val page = combine(_page, _loadFailed, ::Pair).first { (page, failed) -> page != null || failed }.first ?: return
         val songs = page.sections

@@ -444,6 +444,11 @@ class MusicService :
     private val isPlayingFlow = MutableStateFlow(false)
 
     private lateinit var audioQuality: com.mochyy.mochymusic.constants.AudioQuality
+
+    // the catalog's quality node unplugged on a split stream: it streams at its own auto pick
+    private val streamQuality: com.mochyy.mochymusic.constants.AudioQuality
+        get() = if (com.mochyy.mochymusic.modules.graph.AppRoutes.usesQuality(com.mochyy.mochymusic.modules.graph.Slot.Stream, com.mochyy.mochymusic.modules.SourceModules.YouTubeId)) audioQuality
+        else com.mochyy.mochymusic.constants.AudioQuality.AUTO
     private lateinit var ipVersion: IpVersion
 
     private var currentQueue: Queue = EmptyQueue
@@ -2552,8 +2557,9 @@ class MusicService :
         isInfiniteQueueEnabled() || (!com.mochyy.mochymusic.utils.OfflineMode.isOn && (radioByChoice || currentQueue.isSongRadio))
 
     private fun isInfiniteQueueEnabled(): Boolean {
-        // its songs come from YouTube radios
+        // its songs come from the app graph's queue stack, which is empty when it's unplugged
         if (com.mochyy.mochymusic.utils.OfflineMode.isOn) return false
+        if (!com.mochyy.mochymusic.modules.graph.AppRoutes.isLive(com.mochyy.mochymusic.modules.graph.Slot.Queue)) return false
         val stored = dataStore.get(InfiniteQueueKey, true)
         val pending = pendingInfiniteQueue ?: return stored
         if (pending == stored) pendingInfiniteQueue = null
@@ -2771,7 +2777,22 @@ class MusicService :
         return infiniteItems.takeIf { it.isNotEmpty() }?.let { it to true }
     }
 
+    // up next comes from the app graph's queue stack; the catalog's radio below is one of the sources it can ask
     private suspend fun loadInfiniteQueueItems(): List<MediaItem> {
+        val queued = HashSet<String>()
+        for (i in 0 until player.mediaItemCount) queued += player.getMediaItemAt(i).mediaId
+        val hidden = NotRecommended.songs
+        val hideAi = AiMusicFilter.isOn
+        return com.mochyy.mochymusic.playback.queues.QueueRecommendations.next(
+            context = this,
+            database = database,
+            seed = player.currentMetadata,
+            keep = { items -> items.filter { it.mediaId !in queued && it.mediaId !in hidden && !(hideAi && AiMusicFilter.looksAi(it)) } },
+            catalog = ::loadCatalogRadio,
+        )
+    }
+
+    private suspend fun loadCatalogRadio(): List<MediaItem> {
         // only songs not queued yet count, a radio that repeats the queue has to fall through to the next source
         val queued = HashSet<String>()
         for (i in 0 until player.mediaItemCount) queued += player.getMediaItemAt(i).mediaId
@@ -4390,7 +4411,7 @@ class MusicService :
 
             if (com.mochyy.mochymusic.utils.OfflineMode.isOn) throw java.io.IOException("Offline mode is enabled")
 
-            Timber.tag("MusicService").i("FETCHING STREAM: $mediaId | quality=$audioQuality")
+            Timber.tag("MusicService").i("FETCHING STREAM: $mediaId | quality=$streamQuality")
             val playbackData = runBlocking(Dispatchers.IO) {
                 resolveAudioStreamWithStudio(mediaId)
             }.getOrElse { throwable ->
@@ -4504,7 +4525,7 @@ class MusicService :
                 if (studioId != null) {
                     val studio = CatalogBackend.resolveAudioStream(
                         videoId = studioId,
-                        quality = audioQuality.name,
+                        quality = streamQuality.name,
                         networkMetered = metered,
                     ).getOrNull()
                     if (studio != null) {
@@ -4516,7 +4537,7 @@ class MusicService :
         }
         val first = CatalogBackend.resolveAudioStream(
             videoId = mediaId,
-            quality = audioQuality.name,
+            quality = streamQuality.name,
             networkMetered = metered,
             preferStudio = studioForVideos,
         )
@@ -4531,7 +4552,7 @@ class MusicService :
         } ?: return first
         val studio = CatalogBackend.resolveAudioStream(
             videoId = studioId,
-            quality = audioQuality.name,
+            quality = streamQuality.name,
             networkMetered = metered,
         ).getOrNull() ?: return first
         Timber.tag("MusicService").i("$mediaId is a music video, playing studio upload $studioId")
@@ -5240,7 +5261,7 @@ class MusicService :
             try {
                 CatalogBackend.resolveAudioStream(
                     videoId = mediaId,
-                    quality = audioQuality.name,
+                    quality = streamQuality.name,
                     networkMetered = connectivityManager.isActiveNetworkMetered,
                 ).getOrNull()?.streamUrl
             } catch (e: Exception) {
@@ -5262,7 +5283,7 @@ class MusicService :
         try {
             CatalogBackend.resolveAudioStream(
                 videoId = mediaId,
-                quality = audioQuality.name,
+                quality = streamQuality.name,
                 networkMetered = connectivityManager.isActiveNetworkMetered,
                 preferMp4 = preferMp4,
             ).getOrNull()?.let { data ->
@@ -5820,6 +5841,11 @@ class MusicService :
     private suspend fun routeStream(mediaId: String): com.mochyy.mochymusic.playback.custom.CustomStreamResult? {
         // offline no provider is asked, the song plays if cached and is skipped if not
         if (com.mochyy.mochymusic.utils.OfflineMode.isOn) return null
+        // streaming unplugged in app manager: a song kept on the phone still plays from its copy, anything else is skipped with the reason
+        if (!mediaId.startsWith("LOCAL_") && !com.mochyy.mochymusic.modules.graph.AppRoutes.isLive(com.mochyy.mochymusic.modules.graph.Slot.Stream)) {
+            if (isFullyDownloaded(mediaId) || isFullyCached(mediaId)) return null
+            throw com.mochyy.mochymusic.playback.custom.NoProviderException("streaming is unplugged in App Manager")
+        }
         forcedRoutes[mediaId]?.let { forced ->
             if (forced.providerId == com.mochyy.mochymusic.modules.SourceModules.YouTubeId) {
                 return if (forced.forcedVideoId != null) {
@@ -5841,7 +5867,7 @@ class MusicService :
         // a fresh lookup: a notice from one that never got to play no longer holds
         if (skip.isEmpty()) decoderNotices.remove(mediaId)
         // songs that only YouTube has (and the common case of YouTube first) need no lookup
-        val first = sourceModules.order.value.firstOrNull { it !in skip && sourceModules.isUsable(it) }
+        val first = sourceModules.order.value.firstOrNull { it !in skip && sourceModules.isUsableForStream(it) }
         if (first == com.mochyy.mochymusic.modules.SourceModules.YouTubeId) return youTubeRoute(mediaId)
         val track = trackQueryOf(mediaId)
         val route = sourceModules.route(track, skip) { id, passed ->
@@ -5854,7 +5880,7 @@ class MusicService :
                 val youTube = com.mochyy.mochymusic.modules.SourceModules.YouTubeId
                 when {
                     // YouTube is in the order after providers that don't have it: it plays there
-                    youTube !in skip && sourceModules.isUsable(youTube) -> youTubeRoute(mediaId)
+                    youTube !in skip && sourceModules.isUsableForStream(youTube) -> youTubeRoute(mediaId)
                     // the user turned YouTube off to hear only their other providers
                     !sourceModules.isEnabled(youTube) ->
                         throw com.mochyy.mochymusic.playback.custom.NoProviderException("none of your providers have it, and YouTube Music is off")
@@ -5950,7 +5976,7 @@ class MusicService :
         val url = forced.freshYouTubeUrl?.also { forced.freshYouTubeUrl = null }
             ?: CatalogBackend.resolveAudioStream(
                 videoId = targetId,
-                quality = audioQuality.name,
+                quality = streamQuality.name,
                 networkMetered = connectivityManager.isActiveNetworkMetered,
             ).getOrNull()?.also { resolved ->
                 if (qualityLabel == null) qualityLabel = formatYouTubeQuality(resolved)
@@ -5993,7 +6019,7 @@ class MusicService :
                 val ytId = com.mochyy.mochymusic.utils.youtubeIdOrNull(mediaId) ?: return@withContext null
                 CatalogBackend.resolveAudioStream(
                     videoId = ytId,
-                    quality = audioQuality.name,
+                    quality = streamQuality.name,
                     networkMetered = connectivityManager.isActiveNetworkMetered,
                 ).getOrNull() ?: return@withContext null
                 return@withContext ForcedRoute(providerId, null)
@@ -6012,7 +6038,7 @@ class MusicService :
                 val targetId = videoId ?: query.videoId ?: com.mochyy.mochymusic.utils.youtubeIdOrNull(mediaId) ?: return@withContext null
                 val stream = CatalogBackend.resolveAudioStream(
                     videoId = targetId,
-                    quality = audioQuality.name,
+                    quality = streamQuality.name,
                     networkMetered = connectivityManager.isActiveNetworkMetered,
                 ).getOrNull() ?: return@withContext null
                 return@withContext ForcedRoute(

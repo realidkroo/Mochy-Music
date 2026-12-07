@@ -43,9 +43,13 @@ constructor(
 ) {
 
     private suspend fun resolveLyricsProviders(): List<LyricsProvider> {
+        // lyrics unplugged in app manager: nothing is asked, the built-in sources included, and only saved lyrics show
+        if (!com.mochyy.mochymusic.modules.graph.AppRoutes.isLive(com.mochyy.mochymusic.modules.graph.Slot.Lyrics)) return emptyList()
         val preferences = context.dataStore.data.first()
         val preferred = preferences[PreferredLyricsProviderKey].toEnum(PreferredLyricsProvider.YOULYPLUS)
         return LyricsProviderRegistry.effectiveProviderOrder(preferences[LyricsProviderOrderKey].orEmpty(), preferred)
+            // a source paused in the app graph keeps its place in the order but isn't asked
+            .filterNot { com.mochyy.mochymusic.modules.graph.AppRoutes.isPaused(com.mochyy.mochymusic.modules.graph.Slot.Lyrics, it) }
             .mapNotNull { LyricsProviderRegistry.getProviderByName(it) }
     }
 
@@ -189,6 +193,9 @@ constructor(
             reportException(e)
             null
         }
+        val found = !lyrics.isNullOrBlank() && lyrics != LYRICS_NOT_FOUND
+        // what the lyrics slot's smart sort learns from
+        com.mochyy.mochymusic.modules.graph.ProviderStats.record(com.mochyy.mochymusic.modules.graph.Slot.Lyrics, provider.name, found)
         if (lyrics.isNullOrBlank() || lyrics == LYRICS_NOT_FOUND) return null
         return ProviderCandidate(
             providerName = provider.name,

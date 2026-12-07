@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.mochyy.mochymusic.constants.SimulateForkKey
 import com.mochyy.mochymusic.modules.ModuleRegistry
 import com.mochyy.mochymusic.modules.browser.FeedInstall
+import com.mochyy.mochymusic.modules.browser.FeedKind
 import com.mochyy.mochymusic.modules.browser.FeedModule
 import com.mochyy.mochymusic.modules.browser.FeedResult
 import com.mochyy.mochymusic.modules.browser.ModuleFeed
@@ -107,6 +108,25 @@ fun List<FeedModule>.matching(query: String, category: String?): List<FeedModule
 }
 
 private val PaidWords = Regex("paid|premium", RegexOption.IGNORE_CASE)
+
+/** the store's search by tiles */
+enum class StorePreset { MustHave, Popular, HiRes, Minigame }
+
+/** narrows or orders the list for a search by tile, reading the forum's tags, the chart and the maker's words; null leaves it as it is */
+fun List<FeedModule>.preset(preset: StorePreset?, chart: List<FeedModule>): List<FeedModule> {
+    fun FeedModule.says(vararg words: String): Boolean {
+        val text = (tags + blurb).joinToString(" ").lowercase()
+        return words.any { it in text }
+    }
+    val rank = chart.withIndex().associate { (i, m) -> m.id to i }
+    return when (preset) {
+        null -> this
+        StorePreset.MustHave -> filter { it.says("must have", "must-have", "essential") || (rank[it.id] ?: Int.MAX_VALUE) < 5 }
+        StorePreset.Popular -> sortedBy { rank[it.id] ?: Int.MAX_VALUE }
+        StorePreset.HiRes -> filter { it.kind == FeedKind.Source && it.says("hi-res", "hires", "hi res", "lossless", "flac", "24-bit") }
+        StorePreset.Minigame -> filter { it.says("minigame", "game") }
+    }
+}
 
 /** what the spinner on one of a pack's modules goes by */
 fun packKey(module: FeedModule, item: PackItem) = "${module.id}/${item.id}"

@@ -38,7 +38,10 @@ import com.mochyy.mochymusic.utils.get
 import com.mochyy.mochymusic.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import com.mochyy.mochymusic.modules.graph.AppRoutes
+import com.mochyy.mochymusic.modules.graph.SlotItems
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -76,9 +79,36 @@ constructor(
     var serviceBusyTrackKey by mutableStateOf<String?>(null)
         private set
 
+    /** every source search can switch between, from the app graph's search stack, the first one being where it opens */
+    val sources: List<Pair<String, String>> = AppRoutes.searchSources().map { id -> id to sourceName(id) }
+
+    var selectedSource by mutableStateOf(sources.firstOrNull()?.first ?: SlotItems.Catalog)
+        private set
+
+    private var searchJob: Job? = null
+
     init {
-        viewModelScope.launch {
-            val activeMod = ServiceHomeProvider.activeModule(context)
+        start(selectedSource)
+    }
+
+    /** runs the same search on another source from the stack, the chips above the results */
+    fun selectSource(id: String) {
+        if (id == selectedSource) return
+        selectedSource = id
+        serviceResult = null
+        summaryPage = null
+        viewStateMap.clear()
+        start(id)
+    }
+
+    private fun sourceName(id: String): String =
+        if (AppRoutes.isService(id)) ServiceIntegrationBackend.module(id)?.info?.name ?: id
+        else CatalogBackend.activeProviderName.value ?: "YouTube Music"
+
+    private fun start(source: String) {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            val activeMod = if (AppRoutes.isService(source)) ServiceIntegrationBackend.module(source) else null
             if (activeMod != null) {
                 activeServiceId = activeMod.serviceId
                 activeServiceName = activeMod.info.name
@@ -90,6 +120,8 @@ constructor(
                 serviceSearching = false
                 return@launch
             }
+            activeServiceId = null
+            activeServiceName = null
 
             filter.collect { activeFilter ->
                 loadFilter(activeFilter)
