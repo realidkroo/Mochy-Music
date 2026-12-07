@@ -1,4 +1,4 @@
-// the spotify integration module: persistent encrypted sign-in, playlists, saved albums, listening history, link copy and link resolution
+// the spotify import module: persistent encrypted sign-in, playlists, saved albums, link copy and link resolution
 plugins {
     alias(libs.plugins.kotlin.serialization)
     id("kotlin")

@@ -3,16 +3,13 @@ package com.mochyy.mochymusic.module.spotify
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.HttpRequest
 import com.mochyy.mochymusic.module.HttpResponse
-import com.mochyy.mochymusic.module.IntegrationPlaylist
+import com.mochyy.mochymusic.module.IntegrationCapability
+import com.mochyy.mochymusic.module.MochyModule
 import com.mochyy.mochymusic.module.ModuleFeature
 import com.mochyy.mochymusic.module.ModuleHost
 import com.mochyy.mochymusic.module.ModuleStorage
-import com.mochyy.mochymusic.module.ResolveResult
-import com.mochyy.mochymusic.module.StreamDrm
-import com.mochyy.mochymusic.module.StreamFormat
-import com.mochyy.mochymusic.module.TrackQuery
+import com.mochyy.mochymusic.module.SourceModule
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -96,7 +93,7 @@ class SpotifyModuleTest {
     }
 
     @Test
-    fun `lists playlists, liked songs, saved albums, and listening history with fallback`() = runBlocking {
+    fun `lists playlists, liked songs and saved albums for import`() = runBlocking {
         val (module, _) = signedInModule { req ->
             when {
                 req.url.contains("/v1/me/tracks?limit=1") -> HttpResponse(200, """{"total":42}""".toByteArray())
@@ -111,11 +108,6 @@ class SpotifyModuleTest {
                 req.url.contains("/v1/me/albums") -> HttpResponse(
                     200,
                     """{"items":[{"added_at":"2026-01-01T00:00:00Z","album":{"id":"alb1","name":"Random Access Memories","release_date":"2013-05-17","total_tracks":13,"artists":[{"name":"Daft Punk"}],"images":[{"url":"https://i.scdn.co/alb.jpg","width":640}],"external_urls":{"spotify":"https://open.spotify.com/album/alb1"}}}],"next":null}""".toByteArray(),
-                )
-                req.url.contains("/v1/me/player/recently-played") -> HttpResponse(403, ByteArray(0))
-                req.url.contains("/v1/me/top/tracks") -> HttpResponse(
-                    200,
-                    """{"items":[{"id":"tr9","type":"track","name":"Instant Crush","duration_ms":337000,"artists":[{"name":"Daft Punk"}],"album":{"name":"RAM"},"external_urls":{"spotify":"https://open.spotify.com/track/tr9"}}]}""".toByteArray(),
                 )
                 else -> null
             }
@@ -141,11 +133,8 @@ class SpotifyModuleTest {
         assertEquals("Random Access Memories", albums[0].name)
         assertEquals("2013", albums[0].releaseYear)
 
-        // recently-played returned 403 -> gracefully falls back to short-term top tracks
-        val history = module.listeningHistory()
-        assertEquals(1, history.size)
-        assertEquals("Instant Crush", history[0].track.title)
-        assertEquals("Recent rotation", history[0].contextName)
+        // spotify no longer brings its history in
+        assertTrue(module.listeningHistory().isEmpty())
     }
 
     @Test
@@ -196,140 +185,37 @@ class SpotifyModuleTest {
     }
 
     @Test
-    fun `resolves Spotify Widevine AAC 256 stream end-to-end`() = runBlocking {
-        val trackId = "2qSkIjg1o9h3YT9RAgYN75" // base62 -> 32-char hex GID
-        val gidHex = SpotifyModule.base62ToHexGid(trackId)
-        assertNotNull(gidHex)
-        assertEquals(32, gidHex!!.length)
-
-        val psshB64 = Base64.getEncoder().encodeToString(byteArrayOf(1, 2, 3, 4))
-        val (module, host) = signedInModule { req ->
-            when {
-                "/v1/search?" in req.url -> HttpResponse(
-                    200,
-                    """{"tracks":{"items":[{"id":"$trackId","name":"Espresso","duration_ms":175459,"artists":[{"name":"Sabrina Carpenter"}],"album":{"name":"Short n' Sweet"},"external_ids":{"isrc":"USUM72403305"},"external_urls":{"spotify":"https://open.spotify.com/track/$trackId"}}]}}""".toByteArray(),
-                )
-                "metadata/4/track/$gidHex" in req.url -> HttpResponse(
-                    200,
-                    """{"file":[{"file_id":"aabbccdd11223344","format":"MP4_256"},{"file_id":"1122334455667788","format":"MP4_128"}]}""".toByteArray(),
-                )
-                "storage-resolve/v2/files/audio/interactive/11/aabbccdd11223344" in req.url -> HttpResponse(
-                    200,
-                    """{"cdnurl":["https://audio-ak.spotifycdn.com/audio/aabbccdd11223344?token=ok"]}""".toByteArray(),
-                )
-                "seektable/aabbccdd11223344.json" in req.url -> HttpResponse(
-                    200,
-                    """{"pssh":"$psshB64"}""".toByteArray(),
-                )
-                "melody/v1/license_url" in req.url -> HttpResponse(
-                    200,
-                    """{"uri":"https://spclient.wg.spotify.com/widevine-license/v1/audio/license"}""".toByteArray(),
-                )
-                "widevine-license/v1/audio/license" in req.url -> HttpResponse(
-                    200,
-                    byteArrayOf(9, 8, 7, 6),
-                )
-                else -> null
-            }
-        }
-        module.verifyAccount()
-
-        assertTrue(ModuleFeature.AudioSource in module.adds)
-        val result = module.resolve(
-            TrackQuery("Espresso", listOf("Sabrina Carpenter"), durationMs = 175_000, isrc = "USUM72403305"),
-            mapOf(SpotifyModule.ChoiceQuality to SpotifyModule.OptionAac256),
-        )
-        assertTrue(result is ResolveResult.Found)
-        val stream = (result as ResolveResult.Found).stream
-        assertEquals(StreamFormat.Progressive, stream.format)
-        assertEquals("AAC", stream.codec)
-        assertEquals("AAC 256", stream.qualityLabel)
-        assertEquals("https://audio-ak.spotifycdn.com/audio/aabbccdd11223344?token=ok", stream.url)
-        val drm = stream.drm as StreamDrm.Widevine
-        assertArrayEquals(byteArrayOf(1, 2, 3, 4), drm.initData.single())
-        assertArrayEquals(byteArrayOf(9, 8, 7, 6), drm.license.acquire(byteArrayOf(4, 5)))
-        assertTrue(host.requests.any { "widevine-license/v1/audio/license" in it.url && it.method == "POST" })
+    fun `only imports, copies links and lends canvas, nothing streams`() {
+        val module: MochyModule = SpotifyModule()
+        assertEquals(setOf(ModuleFeature.Integration), module.adds)
+        assertFalse(module is SourceModule)
+        val integration = module as SpotifyModule
+        val caps = integration.integrationCapabilities
+        assertTrue(IntegrationCapability.Playlists in caps && IntegrationCapability.LinkCopy in caps && IntegrationCapability.Canvas in caps)
+        assertFalse(IntegrationCapability.Playback in caps || IntegrationCapability.Search in caps || IntegrationCapability.History in caps)
+        assertFalse(IntegrationCapability.WriteLibrary in caps || IntegrationCapability.WritePlaylists in caps)
+        assertEquals("integrations", integration.category)
     }
 
     @Test
-    fun `supports search, personalized shelves, recommendations fallback, top stats, link match and writes`() = runBlocking {
+    fun `matches a song to its spotify link and writes nothing back`() = runBlocking {
         val (module, host) = signedInModule { req ->
             when {
-                req.url.contains("/v1/search?") && "artist" in req.url -> HttpResponse(
-                    200,
-                    """{"tracks":{"items":[{"id":"tr1","name":"Espresso","duration_ms":175000,"artists":[{"id":"ar1","name":"Sabrina Carpenter"}],"album":{"name":"Short n' Sweet"},"external_urls":{"spotify":"https://open.spotify.com/track/tr1"}}]},"artists":{"items":[{"id":"ar1","name":"Sabrina Carpenter","genres":["pop"],"external_urls":{"spotify":"https://open.spotify.com/artist/ar1"}}]},"albums":{"items":[{"id":"al1","name":"Short n' Sweet","release_date":"2024-08-23","total_tracks":12,"artists":[{"name":"Sabrina Carpenter"}]}]},"playlists":{"items":[{"id":"pl1","name":"Pop Mix","owner":{"display_name":"Spotify"},"tracks":{"total":50}}]}}""".toByteArray(),
-                )
                 req.url.contains("/v1/search?") -> HttpResponse(
                     200,
-                    """{"tracks":{"items":[{"id":"tr1","name":"Espresso","duration_ms":175000,"artists":[{"name":"Sabrina Carpenter"}],"album":{"name":"Short n' Sweet"},"external_urls":{"spotify":"https://open.spotify.com/track/tr1"}}]}}""".toByteArray(),
+                    """{"tracks":{"items":[{"id":"tr1","name":"Espresso","duration_ms":175000,"artists":[{"id":"ar1","name":"Sabrina Carpenter"}],"album":{"name":"Short n' Sweet"},"external_urls":{"spotify":"https://open.spotify.com/track/tr1"}}]}}""".toByteArray(),
                 )
-                req.url.contains("/v1/me/playlists") -> HttpResponse(
-                    200,
-                    """{"items":[{"id":"dw1","name":"Discover Weekly","owner":{"id":"spotify","display_name":"Spotify"},"tracks":{"total":30}},{"id":"dm1","name":"Daily Mix 1","owner":{"id":"spotify","display_name":"Spotify"},"tracks":{"total":50}}],"next":null}""".toByteArray(),
-                )
-                req.url.contains("/v1/me/player/recently-played") -> HttpResponse(
-                    200,
-                    """{"items":[{"played_at":"2026-01-01T12:00:00Z","track":{"id":"tr1","type":"track","name":"Espresso","duration_ms":175000,"artists":[{"name":"Sabrina Carpenter"}]}}]}""".toByteArray(),
-                )
-                req.url.contains("/v1/me/top/tracks") -> HttpResponse(
-                    200,
-                    """{"items":[{"id":"tr1","type":"track","name":"Espresso","duration_ms":175000,"artists":[{"name":"Sabrina Carpenter"}]}]}""".toByteArray(),
-                )
-                req.url.contains("/v1/me/top/artists") -> HttpResponse(
-                    200,
-                    """{"items":[{"id":"ar1","name":"Sabrina Carpenter","genres":["pop"]}]}""".toByteArray(),
-                )
-                req.url.contains("/v1/me/following") -> HttpResponse(200, """{"artists":{"items":[]}}""".toByteArray())
-                // recommendations endpoint returns 404 -> falls back to related-artists + top-tracks
-                req.url.contains("/v1/recommendations?") -> HttpResponse(404, ByteArray(0))
-                req.url.contains("/v1/artists/ar1/related-artists") -> HttpResponse(
-                    200,
-                    """{"artists":[{"id":"ar2","name":"Chappell Roan"}]}""".toByteArray(),
-                )
-                req.url.contains("/v1/artists/ar2/top-tracks") -> HttpResponse(
-                    200,
-                    """{"tracks":[{"id":"tr2","type":"track","name":"Good Luck, Babe!","duration_ms":218000,"artists":[{"name":"Chappell Roan"}]}]}""".toByteArray(),
-                )
-                req.url.contains("/v1/me/tracks?ids=tr1") && req.method == "PUT" -> HttpResponse(200, ByteArray(0))
-                req.url.contains("/v1/users/user123/playlists") && req.method == "POST" -> HttpResponse(
-                    201,
-                    """{"id":"newPl","name":"Roadtrip","description":"Vibes","external_urls":{"spotify":"https://open.spotify.com/playlist/newPl"}}""".toByteArray(),
-                )
-                req.url.contains("/v1/playlists/newPl/tracks") && (req.method == "POST" || req.method == "DELETE") ->
-                    HttpResponse(200, """{"snapshot_id":"snap1"}""".toByteArray())
-                req.url.endsWith("/v1/playlists/newPl") && req.method == "PUT" -> HttpResponse(200, ByteArray(0))
                 else -> null
             }
         }
         module.verifyAccount()
-
-        val search = module.search("Espresso", limit = 10)
-        assertEquals("Espresso", search.tracks.single().title)
-        assertEquals("Sabrina Carpenter", search.artists.single().name)
-        assertEquals("Short n' Sweet", search.albums.single().name)
-        assertEquals("Pop Mix", search.playlists.single().name)
-
-        val shelves = module.personalizedShelves()
-        val mfy = shelves.firstOrNull { it.id == "spotify:made_for_you" }
-        assertNotNull(mfy)
-        assertEquals(2, mfy!!.playlists.size)
-
-        val recs = module.recommendations(seedArtists = listOf("ar1"), limit = 10)
-        assertEquals("Good Luck, Babe!", recs.single().title)
-
-        val stats = module.topStats("short_term", 5)
-        assertEquals("Espresso", stats.topTracks.single().title)
-        assertEquals("Sabrina Carpenter", stats.topArtists.single().name)
 
         val link = module.matchTrackLink("Espresso", listOf("Sabrina Carpenter"), durationMs = 175_000)
         assertEquals("https://open.spotify.com/track/tr1", link)
 
-        assertTrue(module.setTrackLiked("tr1", true))
-        val created = module.createServicePlaylist("Roadtrip", "Vibes")
-        assertEquals("newPl", created?.id)
-        assertTrue(module.renameServicePlaylist("newPl", "Night Roadtrip"))
-        assertTrue(module.addTracksToPlaylist("newPl", listOf("tr1")))
-        assertTrue(module.removeTracksFromPlaylist("newPl", listOf("tr1")))
-        assertTrue(host.requests.any { it.method == "PUT" && it.url.endsWith("/v1/playlists/newPl") })
+        // likes and playlists stay on this phone now
+        assertFalse(module.setTrackLiked("tr1", true))
+        assertNull(module.createServicePlaylist("Roadtrip", "Vibes"))
+        assertTrue(host.requests.none { it.method == "PUT" || it.method == "POST" || it.method == "DELETE" })
     }
 }
