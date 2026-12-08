@@ -6,6 +6,9 @@ import com.mochyy.mochymusic.module.CanvasModule
 import com.mochyy.mochymusic.module.CoverModule
 import com.mochyy.mochymusic.module.ExtendedMetadataModule
 import com.mochyy.mochymusic.module.TrackQuery
+import com.mochyy.mochymusic.modules.graph.AppRoutes
+import com.mochyy.mochymusic.modules.graph.ProviderStats
+import com.mochyy.mochymusic.modules.graph.Slot
 import com.mochyy.mochymusic.module.catalog.ArtistEditorial
 import com.mochyy.mochymusic.module.catalog.CanvasArtwork
 import com.mochyy.mochymusic.module.catalog.CoverCandidate
@@ -34,6 +37,14 @@ object CoverBackend {
         _isAvailable.value = list.isNotEmpty()
     }
 
+    // artist photos have their own place under the artist page in the app graph, so covers and photos can be unplugged apart
+    @Volatile
+    private var artistProviders: List<CoverModule> = emptyList()
+
+    fun setArtistProviders(list: List<CoverModule>) {
+        artistProviders = list
+    }
+
     suspend fun searchCovers(track: TrackQuery): List<CoverCandidate> = withContext(Dispatchers.IO) {
         if (OfflineMode.isOn || providers.isEmpty()) return@withContext emptyList()
         providers.flatMap { provider ->
@@ -42,11 +53,12 @@ object CoverBackend {
             }.onFailure {
                 if (it is CancellationException) throw it
                 Timber.tag("CoverBackend").w(it, "Cover provider %s failed", provider.info.id)
-            }.getOrDefault(emptyList())
+            }.getOrDefault(emptyList()).also { ProviderStats.record(Slot.Covers, provider.info.id, it.isNotEmpty()) }
         }.distinctBy { it.url }
     }
 
     suspend fun resolveArtistImage(artistName: String, artistId: String? = null): String? = withContext(Dispatchers.IO) {
+        val providers = artistProviders
         if (OfflineMode.isOn || providers.isEmpty() || artistName.isBlank()) return@withContext null
         for (provider in providers) {
             val found = runCatching {
@@ -55,6 +67,7 @@ object CoverBackend {
                 if (it is CancellationException) throw it
                 Timber.tag("CoverBackend").w(it, "Artist image provider %s failed", provider.info.id)
             }.getOrNull()
+            ProviderStats.record(Slot.ArtistPhoto, provider.info.id, !found.isNullOrBlank())
             if (!found.isNullOrBlank()) return@withContext found
         }
         null
@@ -75,6 +88,14 @@ object CanvasBackend {
     fun setProviders(list: List<CanvasModule>) {
         providers = list
         _isAvailable.value = list.isNotEmpty()
+    }
+
+    // the artist page's banner, motion, logo and bio follow the artist node in the app graph, not the song canvas
+    @Volatile
+    private var artistProviders: List<CanvasModule> = emptyList()
+
+    fun setArtistProviders(list: List<CanvasModule>) {
+        artistProviders = list
     }
 
     suspend fun canvasForTrack(
@@ -102,8 +123,10 @@ object CanvasBackend {
     suspend fun artistEditorial(artistName: String): ArtistEditorial? = withContext(Dispatchers.IO) {
         val key = artistName.trim().lowercase()
         if (key.isEmpty()) return@withContext null
+        val providers = artistProviders
+        if (providers.isEmpty()) return@withContext null
         cachedEditorial(key)?.let { return@withContext it }
-        if (OfflineMode.isOn || providers.isEmpty()) return@withContext null
+        if (OfflineMode.isOn) return@withContext null
         for (provider in providers) {
             val found = runCatching {
                 withTimeoutOrNull(12_000L) { provider.artistEditorial(artistName) }
@@ -123,7 +146,8 @@ object CanvasBackend {
     }
 
     suspend fun artistVideoCanvas(track: TrackQuery): CanvasArtwork? = withContext(Dispatchers.IO) {
-        if (OfflineMode.isOn || providers.isEmpty()) return@withContext null
+        val providers = artistProviders
+        if (OfflineMode.isOn || providers.isEmpty() || !AppRoutes.isLive(Slot.ArtistMotion)) return@withContext null
         for (provider in providers) {
             val found = runCatching {
                 withTimeoutOrNull(10_000L) { provider.artistVideoCanvas(track) }
@@ -147,7 +171,7 @@ object CanvasBackend {
 
     fun trimMemory() {
         synchronized(this) { editorialCache.clear() }
-        providers.forEach { runCatching { it.trimCanvasMemory() } }
+        (providers + artistProviders).distinct().forEach { runCatching { it.trimCanvasMemory() } }
     }
 }
 
@@ -165,6 +189,14 @@ object ExtendedMetadataBackend {
         _isAvailable.value = list.isNotEmpty()
     }
 
+    // album notes sit under the artist page in the app graph, apart from song info
+    @Volatile
+    private var albumProviders: List<ExtendedMetadataModule> = emptyList()
+
+    fun setAlbumProviders(list: List<ExtendedMetadataModule>) {
+        albumProviders = list
+    }
+
     suspend fun songDetailBundle(track: TrackQuery): SongDetailBundle? = withContext(Dispatchers.IO) {
         if (OfflineMode.isOn || providers.isEmpty()) return@withContext null
         for (provider in providers) {
@@ -174,12 +206,15 @@ object ExtendedMetadataBackend {
                 if (it is CancellationException) throw it
                 Timber.tag("ExtendedMetadata").w(it, "Metadata provider %s failed", provider.info.id)
             }.getOrNull()
-            if (found != null && (found.sources.isNotEmpty() || !found.description.isNullOrBlank())) return@withContext found
+            val answered = found != null && (found.sources.isNotEmpty() || !found.description.isNullOrBlank())
+            ProviderStats.record(Slot.Info, provider.info.id, answered)
+            if (answered) return@withContext found
         }
         null
     }
 
     suspend fun albumAbout(albumTitle: String, artistName: String?): String? = withContext(Dispatchers.IO) {
+        val providers = albumProviders
         if (OfflineMode.isOn || providers.isEmpty() || albumTitle.isBlank()) return@withContext null
         for (provider in providers) {
             val found = runCatching {
@@ -187,6 +222,7 @@ object ExtendedMetadataBackend {
             }.onFailure {
                 if (it is CancellationException) throw it
             }.getOrNull()
+            ProviderStats.record(Slot.AlbumInfo, provider.info.id, !found.isNullOrBlank())
             if (!found.isNullOrBlank()) return@withContext found
         }
         null

@@ -11,10 +11,7 @@ import com.mochyy.mochymusic.ui.screens.devices.DeviceIntegrationRoute
 import com.mochyy.mochymusic.ui.screens.gesture.FontHighlightKey
 import com.mochyy.mochymusic.ui.screens.settings.importsync.YouTubeSyncRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.IntegrationsRoute
-import com.mochyy.mochymusic.ui.screens.settings.integrations.apple.AppleMusicIntegrationRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.discord.DiscordRoute
-import com.mochyy.mochymusic.ui.screens.settings.integrations.navidrome.NavidromeIntegrationRoute
-import com.mochyy.mochymusic.ui.screens.settings.integrations.spotify.SpotifyRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.scrobbleServiceRoute
 import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute
 
@@ -173,7 +170,7 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Local song auto metadata", "App behaviour", "general_settings", "match tags id3 covers lyrics"),
     SettingsEntry("Pause search history", "App behaviour", "general_settings", "search history pause private incognito privacy", R.string.pause_search_history),
     SettingsEntry("Count plays on YouTube views", "App behaviour", "general_settings", "youtube history plays views report count privacy", R.string.settings_youtube_plays),
-    SettingsEntry("Override lyrics sorting", "App behaviour", "general_settings", "lyrics provider order sort priority duet word sync apple music source", R.string.settings_lyrics_order_override),
+    SettingsEntry("Override lyrics sorting", "App behaviour", "general_settings", "lyrics sources provider order sort priority duet word sync apple music", R.string.settings_lyrics_sources),
     SettingsEntry("Hide AI music", "App behaviour", "general_settings", "ai artificial intelligence generated cover suno udio slop filter recommendations radio autoplay home", R.string.settings_hide_ai_music),
     SettingsEntry("Artists you marked as AI", "App behaviour", "general_settings", "ai artists hidden blocked marked show again unblock recommendations", R.string.settings_ai_artists),
 
@@ -184,7 +181,8 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Resume on Bluetooth connection", "Playback", PlaybackSettingsRoute, "bluetooth headphones earbuds car connect resume auto play start", R.string.playback_resume_bluetooth),
     SettingsEntry("Pause when muted", "Playback", PlaybackSettingsRoute, "pause mute volume silent zero off automatic", R.string.pause_music_when_media_is_muted),
     SettingsEntry("Save Player's last state", "Playback", PlaybackSettingsRoute, "persistent queue restore track state"),
-    SettingsEntry("Keep shuffle on", "Playback", PlaybackSettingsRoute, "shuffle persistent spotify random keep new playlist"),
+    SettingsEntry("Keep shuffle on", "Playback", PlaybackSettingsRoute, "shuffle persistent random keep new playlist"),
+    SettingsEntry("Up next from", "Playback", PlaybackSettingsRoute, "up next autoplay radio queue recommendations station apple music youtube library", R.string.settings_up_next_from),
     SettingsEntry("Skip Silence", "Playback", PlaybackSettingsRoute, "silence trim gap interval"),
     SettingsEntry("Don't skip on failure", "Playback", PlaybackSettingsRoute, "fail stream error stay skip"),
     SettingsEntry("Skip timeout failure", "Playback", PlaybackSettingsRoute, "skip timeout seconds failed stream"),
@@ -206,7 +204,7 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Disable auto-playing YouTube video", "Now playing", NowPlayingSettingsRoute, "music video live autoplay cover"),
     SettingsEntry("Studio version for music videos", "Now playing", NowPlayingSettingsRoute, "music video mv omv audio studio album version skit sound effects official", R.string.settings_studio_for_videos),
     SettingsEntry("Enable animated canvas", "Now playing", NowPlayingSettingsRoute, "canvas animation spotify looping visual"),
-    SettingsEntry("Canvas order", "Now playing", NowPlayingSettingsRoute, "canvas order apple music tidal spotify source priority", R.string.canvas_order),
+    SettingsEntry("Canvas order", "Now playing", NowPlayingSettingsRoute, "canvas providers order apple music tidal spotify source priority sort", R.string.canvas_providers),
     SettingsEntry("Canvas on Wi-Fi only", "Now playing", NowPlayingSettingsRoute, "canvas wifi mobile data", R.string.appearance_canvas_wifi),
     SettingsEntry("Sharpest animated covers", "Now playing", NowPlayingSettingsRoute, "canvas animated cover motion apple music quality hd 4k sharp resolution", R.string.canvas_best_quality),
     SettingsEntry("Keep animated covers", "Now playing", NowPlayingSettingsRoute, "canvas animated cover keep cache save storage data spotify apple music offline", R.string.canvas_keep),
@@ -231,18 +229,19 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Dolby Atmos", "Audio Lab", "audio_fx", "atmos spatial surround 3d immersive"),
     SettingsEntry("Playback speed", "Audio Lab", "audio_fx", "tempo pitch slowed nightcore preserve pitch"),
     SettingsEntry("Exponential volume", "Audio Lab", "audio_fx", "volume curve logarithmic limit"),
-    SettingsEntry("Modules", "Modules", "modules", "apple music source module plugin extension stream subscription"),
-    SettingsEntry("Apple Music", "Modules", "module/applemusic", "apple music itunes subscription stream aac playlists albums history"),
-    SettingsEntry("Spotify", "Modules", "module/spotify", "spotify module integration playlists albums history canvas"),
-    SettingsEntry("Monochrome", "Modules", "module/monochrome", "monochrome lossless flac hi-res tidal"),
+    SettingsEntry("Modules", "Module Manager", "modules", "module manager modules looks sources packs integrations audio fx minigames plugin extension store", R.string.module_manager_title),
+    SettingsEntry("App Manager", "Module Manager", com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoute, "app manager nodes graph slots search home up next stream download lyrics song info covers canvas sync import share looks template", R.string.app_manager),
+    SettingsEntry("Apple Music", "Module Manager", "module/applemusic", "apple music itunes subscription stream aac playlists albums history"),
+    SettingsEntry("Spotify", "Module Manager", "module/spotify", "spotify module import playlists albums canvas links"),
+    SettingsEntry("Monochrome", "Module Manager", "module/monochrome", "monochrome lossless flac hi-res tidal"),
     SettingsEntry("Provider order", "Audio Lab", "audio_quality", "source order apple music monochrome youtube priority"),
     SettingsEntry("YouTube Music", "Audio Lab", "audio_quality", "youtube turn off disable provider only monochrome apple music"),
 
     // Integrations
     SettingsEntry("YouTube Music", "Integrations", YouTubeSyncRoute, "youtube ytm sync account sign in likes library playlists history"),
-    SettingsEntry("Apple Music", "Integrations", AppleMusicIntegrationRoute, "apple music integration playlists albums library history link copy import"),
-    SettingsEntry("Navidrome", "Integrations", NavidromeIntegrationRoute, "navidrome subsonic opensubsonic self hosted flac lossless server playlists albums genres sync"),
-    SettingsEntry("Spotify", "Integrations", SpotifyRoute, "spotify integration playlists liked songs albums history link copy import canvas"),
+    SettingsEntry("Apple Music", "Module Manager", "integration/applemusic", "apple music integration playlists albums library history sync stations link copy import"),
+    SettingsEntry("Navidrome", "Module Manager", "integration/navidrome", "navidrome subsonic opensubsonic self hosted flac lossless server playlists albums genres sync"),
+    SettingsEntry("Spotify", "Module Manager", "integration/spotify", "spotify import playlists liked songs albums canvas link copy"),
     SettingsEntry("Discord", "Integrations", DiscordRoute, "discord rich presence rpc status activity listening playing profile behaviour pause clear"),
     SettingsEntry("Last.fm", "Integrations", scrobbleServiceRoute(ScrobbleSite.LASTFM), "lastfm scrobble scrobbling history stats account sign in"),
     SettingsEntry("Libre.fm", "Integrations", scrobbleServiceRoute(ScrobbleSite.LIBREFM), "librefm scrobble scrobbling history stats account sign in"),

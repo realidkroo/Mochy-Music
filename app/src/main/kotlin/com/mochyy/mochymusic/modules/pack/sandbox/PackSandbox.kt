@@ -60,6 +60,19 @@ internal object PackSandbox {
         if (activeCalls.decrementAndGet() < 0) activeCalls.set(0)
     }
 
+    // calls still waiting on the sandbox: a dead sandbox never answers them, so its death fails them instead of leaving pages loading forever
+    private val pending = java.util.concurrent.ConcurrentHashMap.newKeySet<(String) -> Unit>()
+
+    fun track(fail: (String) -> Unit) = pending.add(fail)
+
+    fun untrack(fail: (String) -> Unit) = pending.remove(fail)
+
+    private fun failPending() {
+        val waiting = pending.toList()
+        pending.clear()
+        waiting.forEach { runCatching { it("The pack sandbox stopped") } }
+    }
+
     /** unbinds the isolated sandbox process while idle so android can reclaim its ram in background */
     fun unbindIfIdle() {
         if (activeCalls.get() > 0) return
@@ -124,6 +137,7 @@ internal object PackSandbox {
         // while we stay bound android starts it again by itself and onServiceConnected says so
         override fun onServiceDisconnected(name: ComponentName?) {
             lock.withLock { service = null }
+            failPending()
         }
 
         // this binding can't come back, so the next call binds from scratch
@@ -133,6 +147,7 @@ internal object PackSandbox {
                 bound = false
                 runCatching { appContext?.unbindService(this) }
             }
+            failPending()
         }
     }
 }

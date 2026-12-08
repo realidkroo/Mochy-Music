@@ -1582,7 +1582,7 @@ fun HomeScreen(
                                             HomeCategory.Kind.YourGenre -> stringResource(R.string.home_because_you_listen_to)
                                             HomeCategory.Kind.NewGenre -> stringResource(R.string.home_try_something_new)
                                             HomeCategory.Kind.NewFromArtists -> null
-                                            HomeCategory.Kind.SpotifyForYou -> stringResource(R.string.home_spotify_for_you)
+                                            HomeCategory.Kind.ServiceShelf -> stringResource(R.string.home_service_for_you)
                                         },
                                         title = title,
                                         thumbnail = category.thumbnailUrl?.let { thumbnailUrl ->
@@ -1717,13 +1717,18 @@ fun HomeScreen(
                                         },
                                         onClick = sectionData.endpoint?.let { endpoint ->
                                             {
-                                                when {
-                                                    endpoint.browseId == "FEmusic_moods_and_genres" ->
-                                                        navController.navigate("mood_and_genres")
-                                                    endpoint.params != null ->
-                                                        navController.navigate("youtube_browse/${endpoint.browseId}?params=${endpoint.params}")
-                                                    else ->
-                                                        navController.navigate("browse/${endpoint.browseId}")
+                                                val browseId = endpoint.browseId?.takeIf { it.isNotBlank() }
+                                                if (browseId != null) {
+                                                    when {
+                                                        browseId == "FEmusic_moods_and_genres" ->
+                                                            navController.navigate("mood_and_genres")
+                                                        endpoint.params != null ->
+                                                            navController.navigate(
+                                                                "youtube_browse/${android.net.Uri.encode(browseId)}?params=${android.net.Uri.encode(endpoint.params)}"
+                                                            )
+                                                        else ->
+                                                            navController.navigate("browse/${android.net.Uri.encode(browseId)}")
+                                                    }
                                                 }
                                             }
                                         },

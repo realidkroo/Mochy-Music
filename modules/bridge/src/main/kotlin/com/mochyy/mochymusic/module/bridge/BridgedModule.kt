@@ -29,6 +29,7 @@ import com.mochyy.mochymusic.module.ModuleArt
 import com.mochyy.mochymusic.module.ModuleChoice
 import com.mochyy.mochymusic.module.ModuleField
 import com.mochyy.mochymusic.module.ModuleFields
+import com.mochyy.mochymusic.module.ModuleIdentity
 import com.mochyy.mochymusic.module.ModuleHost
 import com.mochyy.mochymusic.module.ModuleItem
 import com.mochyy.mochymusic.module.ModuleServer
@@ -84,6 +85,7 @@ import com.mochyy.mochymusic.module.catalog.StreamTrackingInfo
 import com.mochyy.mochymusic.module.catalog.VideoCaptionsInfo
 import com.mochyy.mochymusic.module.catalog.WatchEndpoint
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -109,13 +111,17 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     CanvasModule,
     ServiceIntegrationModule,
     ModuleArt,
-    ModuleFields {
+    ModuleFields,
+    ModuleIdentity {
 
     override val info = about.info
     override val adds = about.adds
     override val signIn = about.signIn
     override val icon = about.icon
     override val banner = about.banner
+    override val category = about.category
+    override val subcategory = about.subcategory
+    override val flairs = about.flairs
     val itemsLabel: String = about.itemsLabel
     val itemsAbout: String = about.itemsAbout
 
@@ -134,22 +140,25 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
 
     override fun attach(host: ModuleHost) = bridge.attach(HostEnd(host))
 
-    override fun accountState(): AccountState = Wire.accountFrom(ask("accountState"))
+    // a pack whose sandbox died or got muddled can't say, so it reads as wanting a new sign in rather than crashing whoever asked
+    override fun accountState(): AccountState =
+        runCatching { Wire.accountFrom(ask("accountState")) }.getOrElse { AccountState.Expired(StoppedAnswering) }
 
-    override fun onSignInHeader(name: String, value: String, url: String): Boolean =
+    override fun onSignInHeader(name: String, value: String, url: String): Boolean = runCatching {
         (ask("onSignInHeader", buildJsonObject {
             put("name", name)
             put("value", value)
             put("url", url)
         }) as? JsonPrimitive)?.contentOrNull == "true"
+    }.getOrDefault(false)
 
     override suspend fun verifyAccount(): AccountState = Wire.accountFrom(call("verifyAccount"))
 
     override fun signOut() {
-        ask("signOut")
+        runCatching { ask("signOut") }
     }
 
-    override val choices: List<ModuleChoice> get() = Wire.choicesFrom(ask("choices"))
+    override val choices: List<ModuleChoice> get() = runCatching { Wire.choicesFrom(ask("choices")) }.getOrDefault(emptyList())
 
     override suspend fun resolve(track: TrackQuery, picks: Map<String, String>): ResolveResult =
         Wire.resultFrom(call("resolve", songArgs(track, picks)), ::license)
@@ -186,7 +195,7 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     override suspend fun artistGenre(artistName: String): String? =
         if (!supportsExtendedMetadata) null else (call("artistGenre", buildJsonObject { put("artistName", artistName) }) as? JsonPrimitive)?.contentOrNull
 
-    override val look: Map<String, String> get() = Wire.mapFrom(ask("look"))
+    override val look: Map<String, String> get() = runCatching { Wire.mapFrom(ask("look")) }.getOrDefault(emptyMap())
 
     override val fields: List<ModuleField> get() = runCatching { Wire.fieldsFrom(ask("fields")) }.getOrDefault(emptyList())
 
@@ -595,7 +604,7 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
 
     // ---- servers and items ----
 
-    val servers: List<ModuleServer> get() = Wire.serversFrom(ask("servers"))
+    val servers: List<ModuleServer> get() = runCatching { Wire.serversFrom(ask("servers")) }.getOrDefault(emptyList())
 
     suspend fun addServer(link: String): ServerProblem? = Wire.serverProblemFrom(call("addServer", buildJsonObject { put("link", link) }))
 
@@ -603,7 +612,7 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
         ask("removeServer", buildJsonObject { put("url", url) })
     }
 
-    val items: List<ModuleItem> get() = Wire.itemsFrom(ask("items"))
+    val items: List<ModuleItem> get() = runCatching { Wire.itemsFrom(ask("items")) }.getOrDefault(emptyList())
 
     suspend fun addZip(fileName: String, bytes: ByteArray): ItemsAdded =
         Wire.addedFrom(call("addZip", buildJsonObject { put("fileName", fileName) }, data = bytes))
@@ -620,14 +629,16 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
 
     private suspend fun call(method: String, args: JsonObject = Wire.Empty, data: ByteArray? = null, onStep: (String) -> Unit = {}): JsonElement {
         val id = callIds.incrementAndGet()
-        val answer = suspendCancellableCoroutine { continuation ->
+        // a page the pack never answers would load forever; page loads get a limit, slow work like adding a zip doesn't
+        val limit = if (method in PageCalls) PageCallLimitMs else Long.MAX_VALUE
+        val answer = withTimeoutOrNull(limit) { suspendCancellableCoroutine<String> { continuation ->
             continuation.invokeOnCancellation { bridge.cancel(id) }
             bridge.start(id, method, args.toString(), data, object : BridgeReply {
                 override fun step(json: String) = onStep(json)
                 override fun done(json: String) = continuation.resume(json)
                 override fun failed(message: String) = continuation.resumeWithException(IOException(message))
             })
-        }
+        } } ?: throw IOException("The pack didn't answer in time")
         return Wire.parse(answer)
     }
 
@@ -669,6 +680,16 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
 
     companion object {
         const val ModuleSideClass = "com.mochyy.mochymusic.module.bridge.ModuleSide"
+
+        // shown after "Sign in again ·" when a pack can't answer what its account is doing
+        private const val StoppedAnswering = "it stopped answering"
+
+        private const val PageCallLimitMs = 30_000L
+        private val PageCalls = setOf(
+            "artist", "artistItems", "artistItemsContinuation", "album", "albumSongs",
+            "playlist", "playlistContinuation", "browse", "home", "explore", "charts",
+            "moodAndGenres", "newReleaseAlbums", "related",
+        )
 
         /** builds a bridged module for entry on the far side of bridge; accepts api v3 (legacy zips) and v4 (byos packs) */
         fun open(bridge: ModuleBridge, entry: String): BridgedModule {

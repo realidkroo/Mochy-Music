@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import com.mochyy.mochymusic.ui.component.DefaultPlayerSeekBarSlider
 import com.mochyy.mochymusic.ui.component.SettingsItem
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
 import com.mochyy.mochymusic.ui.component.SubSettingsSearchBar
+import com.mochyy.mochymusic.ui.screens.settings.appmanager.showSlotSheet
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.utils.rememberPreference
 
@@ -45,11 +47,36 @@ fun PlaybackSettingsScreen(navController: NavController) {
         onBack = { navController.navigateUp() },
         searchBar = { SubSettingsSearchBar(query = query, onQueryChange = { query = it }) },
     ) {
-        SettingsSection(stringResource(R.string.settings_section_listening), listeningItems().matching(query))
+        SettingsSection(stringResource(R.string.settings_section_listening), (listeningItems() + upNextItems(navController)).matching(query))
         SettingsSection(stringResource(R.string.settings_section_failures), failureItems().matching(query))
         SettingsSection(stringResource(R.string.settings_related), relatedItems(navController).matching(query))
         Spacer(Modifier.height(140.dp))
     }
+}
+
+// where up next comes from once the queue runs out: the app graph's queue slot, in its sheet
+@Composable
+private fun upNextItems(navController: NavController): List<SettingsItem> {
+    val appManager: com.mochyy.mochymusic.viewmodels.AppManagerViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val slots by appManager.slots.collectAsState()
+    val overlay = com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState.current
+    val queue = slots[com.mochyy.mochymusic.modules.graph.Slot.Queue]
+    return listOf(
+        linkItem(
+            key = "Up next from",
+            title = stringResource(R.string.settings_up_next_from),
+            value = if (queue?.live == false) stringResource(R.string.stack_off) else queue?.rows?.firstOrNull { !it.paused && it.usable }?.name.orEmpty(),
+            icon = painterResource(R.drawable.queue_music),
+            onClick = {
+                overlay.showSlotSheet(
+                    com.mochyy.mochymusic.modules.graph.Slot.Queue,
+                    appManager,
+                    onOpenModule = { id -> navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.moduleRoute(id)) },
+                    onOpenGraph = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.appmanager.appManagerRoute(com.mochyy.mochymusic.modules.graph.Slot.Queue)) },
+                )
+            },
+        ),
+    )
 }
 
 @Composable

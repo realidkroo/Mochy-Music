@@ -45,6 +45,7 @@ class YouTubePlayReporter(
         if (!isEnabled || metadata == null || metadata.localUri != null || !CatalogBackend.isAvailable.value || CatalogBackend.cookie.isNullOrBlank()) return
         val lengthMs = if (durationMs > 0) durationMs else metadata.duration * 1000L
         listen = Listen(metadata.id, lengthMs, trackingFor(metadata.id))
+        activeVideoId = metadata.id
         resume()
     }
 
@@ -70,6 +71,7 @@ class YouTubePlayReporter(
     fun onSongStop() {
         val listen = listen ?: return
         this.listen = null
+        activeVideoId = null
         listen.timer?.cancel()
         endStretch(listen, positionMs())
         if (listen.counted) report(listen, final = true) else listen.tracking.cancel()
@@ -84,6 +86,7 @@ class YouTubePlayReporter(
     private fun drop() {
         val listen = listen ?: return
         this.listen = null
+        activeVideoId = null
         listen.timer?.cancel()
         listen.tracking.cancel()
     }
@@ -156,6 +159,11 @@ class YouTubePlayReporter(
         private val sentPlays = ConcurrentHashMap<String, Long>()
         private const val SENT_PLAYS_TTL_MS = 24L * 60 * 60 * 1000
         private const val MAX_SENT_PLAYS = 256
+
+        @Volatile
+        private var activeVideoId: String? = null
+
+        fun isActivelyReporting(videoId: String): Boolean = activeVideoId == videoId
 
         fun sentPlayAt(videoId: String): Long? = sentPlays[videoId]
 

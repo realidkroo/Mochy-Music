@@ -419,11 +419,11 @@ fun BottomSheet(
                             // a tap on the collapsed sheet opens it, when open a touch is left alone so the player's background hold can tell it from a button's
                             awaitEachGesture {
                                 val down = awaitFirstDown()
-                                if (!state.isCollapsed) return@awaitEachGesture
+                                if (state.isExpandedOrExpanding || state.isDismissed || state.progress > 0.35f) return@awaitEachGesture
                                 down.consume()
                                 val up = waitForUpOrCancellation() ?: return@awaitEachGesture
                                 up.consume()
-                                if (state.isCollapsed) coroutineScope.launch { state.expandSoft() }
+                                if (!state.isExpandedOrExpanding && !state.isDismissed) coroutineScope.launch { state.expandSoft() }
                             }
                         }
                         // where the sheet's coordinates are so a drag's start can go to the swipe handler in root coordinates, stored not state since it's only read when a drag starts
@@ -528,7 +528,7 @@ fun BottomSheet(
                                     acted = false
                                     holding = false
                                     // by how open it looks, a sheet showing open whose anchor says otherwise after a cut short animation still swipes closed
-                                    startedOpen = state.isExpanded || state.progress > 0.9f
+                                    startedOpen = state.isExpanded || state.progress > 0.9f || state.isExpandedOrExpanding
                                     val coordinates = sheetCoordinates[0]
                                     swipeStart = if (coordinates != null && coordinates.isAttached) {
                                         coordinates.localToRoot(start)
@@ -572,7 +572,7 @@ fun BottomSheet(
                                         val resistance = 1f - (kotlin.math.abs(state.horizontalOffset) / (size.width / 2f)).coerceIn(0f, 0.8f)
                                         state.horizontalOffset += dragAmount.x * resistance
                                     } else {
-                                        if ((dragAmount.y < -2f || pulledUp) && state.isCollapsed) {
+                                        if ((dragAmount.y < -2f || pulledUp) && !state.isExpandedOrExpanding && !state.isDismissed && state.progress < 0.5f) {
                                             if (currentSwipeUpFollows) {
                                                 // the player rides the finger up out of the mini player, as slow or as fast as it goes
                                                 acted = true

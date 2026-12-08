@@ -1,5 +1,3 @@
-// This fork builds on realidkroo's original Mochy Music project: https://github.com/realidkroo/mochy-music.
-
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import com.android.build.api.dsl.ApplicationExtension
 import java.util.Properties
@@ -36,8 +34,8 @@ extensions.configure<ApplicationExtension> {
         applicationId = "com.mochy.mochymusic"
         minSdk = 24
         targetSdk = 37
-        versionCode = 78
-        versionName = "10.0.0 build#1318"
+        versionCode = 79
+        versionName = "10.1.0 build#1319"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true

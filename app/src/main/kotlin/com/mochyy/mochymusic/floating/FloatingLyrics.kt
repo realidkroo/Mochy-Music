@@ -201,6 +201,11 @@ class FloatingLyrics(
         follow = scope.launch { followSong() }
     }
 
+    fun dismissFromTaskRemoval() {
+        dismissed.value = true
+        close()
+    }
+
     private fun close() {
         isOpen = false
         follow?.cancel()

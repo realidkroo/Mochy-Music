@@ -59,7 +59,7 @@ import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.ui.component.SwipeAction
 import com.mochyy.mochymusic.ui.component.SwipeActionsBox
 import com.mochyy.mochymusic.ui.component.SwipeRemoveColor
-import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
+import com.mochyy.mochymusic.modules.ModuleFlairs
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import kotlin.math.roundToInt
@@ -79,6 +79,8 @@ internal fun ModuleList(
     // the lines only show while sorting; holding a card turns sorting on and picks that card up
     sorting: Boolean = false,
     onStartSorting: () -> Unit = {},
+    // false while the list is sorted by name, date or updates: that order isn't yours to drag, so holding a card does nothing
+    canSort: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -167,7 +169,7 @@ internal fun ModuleList(
                     ) {
                         ModuleCard(
                             entry, lifted = isDragged, updating = updating == id, onUpdate = { onUpdate(entry) }, onClick = { onOpen(entry) },
-                            hold = Modifier.pointerInput(id) {
+                            hold = if (!canSort) Modifier else Modifier.pointerInput(id) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         currentOnStartSorting()
@@ -218,7 +220,7 @@ private fun Modifier.revealWidth(full: Dp, progress: () -> Float) = layout { mea
     layout((fullPx * progress()).roundToInt(), placeable.height) { placeable.place(0, 0) }
 }
 
-/** one module as the mock draws it: its icon, its name, how it's doing, and what it adds with its version in the corner */
+/** one module as the mock draws it: its icon, its name, how it's doing, and its flairs */
 @Composable
 private fun ModuleCard(entry: ModuleEntry, lifted: Boolean, updating: Boolean, onUpdate: () -> Unit, onClick: () -> Unit, hold: Modifier) {
     val info = entry.module.info
@@ -254,17 +256,8 @@ private fun ModuleCard(entry: ModuleEntry, lifted: Boolean, updating: Boolean, o
                 }
                 if (entry.update != null) UpdatePill(updating, onUpdate)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    featureSummary(entry.module.adds), fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp,
-                    color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                )
-                Box(Modifier.padding(horizontal = 6.dp).size(width = 1.dp, height = 7.dp).background(LabColors.Secondary))
-                Text(
-                    stringResource(R.string.module_version, info.version), fontFamily = InterFontFamily, fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp, color = Color.White, maxLines = 1,
-                )
-            }
+            // its flairs say what it is in a word or two, the page has the rest
+            FlairRow(remember(entry) { ModuleFlairs.of(entry) }, small = true)
         }
     }
 }

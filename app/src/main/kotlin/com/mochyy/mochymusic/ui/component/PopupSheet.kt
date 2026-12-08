@@ -120,6 +120,7 @@ class PopupSheetState {
         val surface: Color?,
         // false for a sheet whose art runs up to its top edge on purpose, the fade would only muddy it
         val topFade: Boolean,
+        val tag: Any? = null,
         val content: @Composable ColumnScope.() -> Unit,
     ) {
         /** Shown unlocked = keeps its handle row even while [locked], so locking can't shift the content. */
@@ -157,9 +158,10 @@ class PopupSheetState {
         onClosed: (() -> Unit)? = null,
         surface: Color? = null,
         topFade: Boolean = true,
+        tag: Any? = null,
         content: @Composable ColumnScope.() -> Unit,
     ) {
-        showWithHandle(locked, buttonBar, fullBleed, onClosed, surface, topFade, content)
+        showWithHandle(locked, buttonBar, fullBleed, onClosed, surface, topFade, tag, content)
     }
 
     // show, handing back a handle for this very sheet, for a sheet that closes itself since dismiss closes whichever sheet is in front
@@ -170,13 +172,19 @@ class PopupSheetState {
         onClosed: (() -> Unit)? = null,
         surface: Color? = null,
         topFade: Boolean = true,
+        tag: Any? = null,
         content: @Composable ColumnScope.() -> Unit,
     ): PopupSheetHandle {
+        if (tag != null) {
+            frames.lastOrNull { !it.closing && it.tag == tag }?.let { existing ->
+                return PopupSheetHandle(this, existing)
+            }
+        }
         // a frame already on its way out stays on top until it's gone, so the new one slides in underneath it
         var index = frames.size
         while (index > 0 && frames[index - 1].closing) index--
         val covered = frames.getOrNull(index - 1)
-        val frame = Frame(locked, buttonBar, fullBleed, covered?.heightPx ?: 0f, onClosed, surface, topFade, content)
+        val frame = Frame(locked, buttonBar, fullBleed, covered?.heightPx ?: 0f, onClosed, surface, topFade, tag, content)
         frames.add(index, frame)
         return PopupSheetHandle(this, frame)
     }

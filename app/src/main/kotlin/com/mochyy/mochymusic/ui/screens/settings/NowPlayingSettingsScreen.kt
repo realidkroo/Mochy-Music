@@ -2,11 +2,11 @@ package com.mochyy.mochymusic.ui.screens.settings
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,9 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.CanvasBestQualityKey
-import com.mochyy.mochymusic.constants.CanvasOrder
-import com.mochyy.mochymusic.constants.CanvasOrderKey
-import com.mochyy.mochymusic.constants.CanvasSource
 import com.mochyy.mochymusic.constants.CanvasThumbnailAnimationKey
 import com.mochyy.mochymusic.constants.CanvasWifiOnlyKey
 import com.mochyy.mochymusic.constants.DisableVideoAutoplayKey
@@ -37,7 +34,6 @@ import com.mochyy.mochymusic.constants.LyricsRomanizeAsMainKey
 import com.mochyy.mochymusic.constants.PlayVideoBackgroundKey
 import com.mochyy.mochymusic.constants.ShowFormatBadgeKey
 import com.mochyy.mochymusic.constants.ShowFormatSampleRateKey
-import com.mochyy.mochymusic.constants.SpotifyCanvasKey
 import com.mochyy.mochymusic.constants.StudioForVideosKey
 import com.mochyy.mochymusic.constants.SyncLyricsToVideoKey
 import com.mochyy.mochymusic.constants.VideoQuality
@@ -48,14 +44,13 @@ import com.mochyy.mochymusic.floating.rememberFloatingLyricsSwitch
 import com.mochyy.mochymusic.playback.islandLyricsSupported
 import com.mochyy.mochymusic.playback.rememberIslandLyricsSwitch
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
+import com.mochyy.mochymusic.ui.screens.settings.appmanager.showSlotSheet
 import com.mochyy.mochymusic.ui.component.SettingsHighlight
 import com.mochyy.mochymusic.ui.component.SettingsItem
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
 import com.mochyy.mochymusic.ui.component.SubSettingsSearchBar
 import com.mochyy.mochymusic.ui.player.SoftLightSupported
 import com.mochyy.mochymusic.ui.player.forgetKeptCanvases
-import com.mochyy.mochymusic.ui.screens.audiolab.LabSelect
-import com.mochyy.mochymusic.ui.screens.settings.integrations.spotify.SpotifyRoute
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
@@ -253,13 +248,11 @@ private fun canvasItems(navController: NavController): List<SettingsItem> {
     val (keepCanvases, onKeepCanvasesChange) = rememberPreference(KeepCanvasesKey, defaultValue = true)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val (canvasOrder, onCanvasOrderChange) = rememberEnumPreference(CanvasOrderKey, defaultValue = CanvasOrder.APPLE_TIDAL_SPOTIFY)
-    val (spotifyCanvas) = rememberPreference(SpotifyCanvasKey, defaultValue = false)
-    val canvasSourceNames = mapOf(
-        CanvasSource.APPLE_MUSIC to stringResource(R.string.canvas_source_apple),
-        CanvasSource.TIDAL to stringResource(R.string.canvas_source_tidal),
-        CanvasSource.SPOTIFY to stringResource(R.string.canvas_source_spotify),
-    )
+    // the canvas sources are the app graph's canvas slot, sorted and paused in its sheet
+    val appManager: com.mochyy.mochymusic.viewmodels.AppManagerViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val slots by appManager.slots.collectAsState()
+    val overlay = LocalZoomOutOverlayState.current
+    val canvasRows = slots[com.mochyy.mochymusic.modules.graph.Slot.Canvas]?.rows.orEmpty()
     return listOf(
         switchItem(
             key = "Enable animated canvas",
@@ -268,30 +261,19 @@ private fun canvasItems(navController: NavController): List<SettingsItem> {
             checked = canvasEnabled,
             onCheckedChange = onCanvasEnabledChange,
         ),
-        SettingsItem(
-            title = { Text(stringResource(R.string.canvas_order)) },
-            highlightKey = "Canvas order",
-            searchText = stringResource(R.string.canvas_order),
-            description = {
-                LabSelect(
-                    options = CanvasOrder.entries.map { order -> order.sources.joinToString(" → ") { canvasSourceNames.getValue(it) } },
-                    selectedIndex = canvasOrder.ordinal,
-                    onSelect = { onCanvasOrderChange(CanvasOrder.entries[it]) },
-                    contentDescription = stringResource(R.string.canvas_order),
-                    modifier = Modifier.padding(top = 8.dp),
+        linkItem(
+            key = "Canvas order",
+            title = stringResource(R.string.canvas_providers),
+            value = canvasRows.filterNot { it.paused }.joinToString(" → ") { it.name },
+            icon = painterResource(R.drawable.sparks),
+            onClick = {
+                overlay.showSlotSheet(
+                    com.mochyy.mochymusic.modules.graph.Slot.Canvas,
+                    appManager,
+                    onOpenModule = { id -> navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.moduleRoute(id)) },
+                    onOpenGraph = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.appmanager.appManagerRoute(com.mochyy.mochymusic.modules.graph.Slot.Canvas)) },
                 )
             },
-            icon = painterResource(R.drawable.sparks),
-            iconShape = CircleShape,
-            isVisible = canvasEnabled,
-            isSubOption = true,
-        ),
-        linkItem(
-            key = "Spotify canvas",
-            title = stringResource(R.string.spotify_canvas),
-            value = stringResource(if (spotifyCanvas) R.string.spotify_canvas_row_on else R.string.spotify_canvas_row_off),
-            icon = painterResource(R.drawable.sparks),
-            onClick = { navController.navigate(SpotifyRoute) },
             visible = canvasEnabled,
             isSubOption = true,
         ),

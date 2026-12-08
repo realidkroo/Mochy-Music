@@ -23,11 +23,9 @@ import androidx.media3.transformer.Transformer
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.CanvasBackend
 import com.mochyy.mochymusic.module.TrackQuery
-import com.mochyy.mochymusic.constants.SpotifyCanvasKey
 import com.mochyy.mochymusic.discord.CanvasGifProgress.Stage
 import com.mochyy.mochymusic.ui.player.normalizeCanvasArtistName
 import com.mochyy.mochymusic.ui.player.normalizeCanvasSongTitle
-import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.utils.get
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -499,12 +497,15 @@ internal object CanvasVideo {
         val by = normalizeCanvasArtistName(artist)
         val named = song.length >= 2 && by.length >= 2
 
-        val allowSpotify = source != PresencePicture.CanvasSource.APPLE && context.dataStore.get(SpotifyCanvasKey, false)
+        // only the sources the app graph's canvas stack has, in its order
+        val allowed = com.mochyy.mochymusic.ui.player.canvasSources(context)
+        val allowSpotify = source != PresencePicture.CanvasSource.APPLE && "spotify" in allowed
         val order = when (source) {
             PresencePicture.CanvasSource.SPOTIFY -> listOf("spotify")
             PresencePicture.CanvasSource.APPLE -> listOf("apple_music")
             else -> listOf("spotify", "apple_music")
-        }
+        }.filter { it in allowed }
+        if (order.isEmpty()) return@coroutineScope null
         val query = TrackQuery(
             title = if (named) song else title,
             artists = listOf(if (named) by else artist).filter { it.isNotBlank() },

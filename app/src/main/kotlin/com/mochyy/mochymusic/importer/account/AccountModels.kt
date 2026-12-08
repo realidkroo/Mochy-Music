@@ -56,7 +56,7 @@ enum class AccountService(
         label = "Tidal",
         loginUrl = "https://listen.tidal.com/login",
         webOrigins = listOf("https://listen.tidal.com", "https://login.tidal.com", "https://tidal.com"),
-        playerOrigins = setOf("https://listen.tidal.com"),
+        playerOrigins = setOf("https://listen.tidal.com", "https://tidal.com"),
         apiHosts = setOf("tidal.com"),
         desktopSite = true,
     ),

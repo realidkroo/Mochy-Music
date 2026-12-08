@@ -9,29 +9,15 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.core.content.edit
-import com.mochyy.mochymusic.backend.CanvasBackend
-import com.mochyy.mochymusic.backend.CatalogBackend
-import com.mochyy.mochymusic.backend.CoverBackend
-import com.mochyy.mochymusic.backend.ExtendedMetadataBackend
-import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.constants.EnableMonochromeBackendKey
 import com.mochyy.mochymusic.constants.AllowHttpKey
 import com.mochyy.mochymusic.constants.AllowLocalNetworkKey
 import com.mochyy.mochymusic.eq.mixer.ModuleProcessors
-import com.mochyy.mochymusic.lyrics.LyricsProviderRegistry
-import com.mochyy.mochymusic.lyrics.ModuleLyricsProvider
-import com.mochyy.mochymusic.lyrics.PackLyricsProvider
 import com.mochyy.mochymusic.module.AccountState
-import com.mochyy.mochymusic.module.CanvasModule
-import com.mochyy.mochymusic.module.CatalogModule as ByosCatalogModule
-import com.mochyy.mochymusic.module.CoverModule
-import com.mochyy.mochymusic.module.ExtendedMetadataModule
 import com.mochyy.mochymusic.module.HttpRequest
 import com.mochyy.mochymusic.module.HttpResponse
 import com.mochyy.mochymusic.module.LookModule
-import com.mochyy.mochymusic.module.LyricsModule
 import com.mochyy.mochymusic.module.MODULE_API_VERSION
-import com.mochyy.mochymusic.module.MetadataModule
 import com.mochyy.mochymusic.module.MochyModule
 import com.mochyy.mochymusic.module.ModuleArt
 import com.mochyy.mochymusic.module.ModuleFeature
@@ -39,13 +25,19 @@ import com.mochyy.mochymusic.module.ModuleField
 import com.mochyy.mochymusic.module.ModuleFields
 import com.mochyy.mochymusic.module.ModuleHost
 import com.mochyy.mochymusic.module.ModuleStorage
-import com.mochyy.mochymusic.module.MultiLyricsModule
-import com.mochyy.mochymusic.module.ServiceIntegrationModule
 import com.mochyy.mochymusic.module.bridge.BridgedModule
 import com.mochyy.mochymusic.module.jiosaavn.JioSaavnModule
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
 import com.mochyy.mochymusic.modules.code.CodeModules
 import com.mochyy.mochymusic.modules.code.CodeSkinModule
+import com.mochyy.mochymusic.modules.graph.AppGraphStore
+import com.mochyy.mochymusic.modules.graph.AppRoutes
+import com.mochyy.mochymusic.modules.graph.GraphCompiler
+import com.mochyy.mochymusic.modules.graph.GraphMigration
+import com.mochyy.mochymusic.modules.graph.RoutePlan
+import com.mochyy.mochymusic.modules.graph.RoutePublisher
+import com.mochyy.mochymusic.modules.graph.Slot
+import com.mochyy.mochymusic.modules.graph.SlotCandidates
 import com.mochyy.mochymusic.modules.local.LocalModule
 import com.mochyy.mochymusic.modules.pack.InstalledPackInfo
 import com.mochyy.mochymusic.modules.pack.MochyPackManager
@@ -82,6 +74,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -169,6 +162,8 @@ class ModuleRegistry @Inject constructor(
     @ApplicationContext private val context: Context,
     /** where the mixer finds the effects modules bring */
     private val processors: ModuleProcessors,
+    /** which slot each module serves, from the app manager's graph */
+    private val graphStore: AppGraphStore,
 ) {
     // the same file the switches always lived in, so nobody's choices are lost
     private val prefs = context.getSharedPreferences("source_modules", Context.MODE_PRIVATE)
@@ -249,6 +244,8 @@ class ModuleRegistry @Inject constructor(
     private val startup: Job
 
     init {
+        // the hit rates the graph's smart sort reads, loaded before the first song asks anyone
+        com.mochyy.mochymusic.modules.graph.ProviderStats.load(context)
         // the module player picked last time, kept here beside the switches
         ActiveSkin.restorePick(prefs.getString(PlayerPickKey, null).orEmpty())
         ActiveSkin.onPick = { key -> prefs.edit { putString(PlayerPickKey, key) } }
@@ -261,7 +258,17 @@ class ModuleRegistry @Inject constructor(
             refresh()
             // after the first load, so its tidy-up can't sweep away the folder the install is writing
             preinstall()
+            firstGraph()
         }
+        // a graph edit hands every backend its new providers without loading anything again
+        scope.launch { graphStore.graph.drop(1).collect { refresh() } }
+    }
+
+    // the first app graph comes from the settings people already had, once the modules it talks about are loaded
+    private suspend fun firstGraph() {
+        if (!graphStore.needsFirstGraph()) return
+        runCatching { graphStore.setFirst(GraphMigration.build(context, SlotCandidates.installed(_entries.value))) }
+            .onFailure { Timber.w(it, "Couldn't build the first app graph") }
     }
 
     // mochy essentials comes inside the app, so it goes in on the first start without anyone picking it
@@ -372,8 +379,13 @@ class ModuleRegistry @Inject constructor(
                 ranges = (module as? FieldRanges)?.ranges.orEmpty(),
             )
         }.sortedBy { entry -> order.indexOf(entry.id).let { if (it < 0) Int.MAX_VALUE else it } }
-        // the looks that are on, highest first: where two bring the same setting, player, font or glass, the higher one wins
-        val looks = list.filter { it.active && restyles(it.module) }
+        // new modules take their places in the graph first, so what they add works without opening it
+        val installed = SlotCandidates.installed(list)
+        graphStore.placeNew(installed)
+        val plan = graphStore.graph.value?.let { GraphCompiler.compile(it, installed) } ?: RoutePlan.Unread
+        AppRoutes.publish(plan)
+        // the looks that are on, highest first: where two bring the same setting, player, font or glass, the higher one wins; the graph can pause one or unplug them all
+        val looks = plan.arrange(Slot.Looks, list.filter { it.active && restyles(it.module) }) { it.id }
         _entries.value = list.map { entry -> coveredBy(entry, looks)?.let { entry.copy(coveredBy = it) } ?: entry }
         val glass = looks.firstOrNull { it.glass != null }
         ActiveSkin.publish(
@@ -398,85 +410,22 @@ class ModuleRegistry @Inject constructor(
             scope,
         )
         syncLooks(looks)
-        val activeEntries = list.filter { it.active }
-        val activeCatalog = activeEntries.firstNotNullOfOrNull { entry ->
-            when (val m = entry.module) {
-                is BridgedModule -> m.takeIf { it.supportsCatalog }
-                is ByosCatalogModule -> m
-                else -> null
-            }
-        }
-        CatalogBackend.setActive(activeCatalog)
-        val singleLyrics = activeEntries
-            .filter { it.adds(ModuleFeature.Lyrics) }
-            .mapNotNull { entry ->
-                when (val m = entry.module) {
-                    is BridgedModule -> if (!m.supportsMultiLyrics) ModuleLyricsProvider(m) else null
-                    is MultiLyricsModule -> null
-                    is LyricsModule -> ModuleLyricsProvider(m)
-                    else -> null
-                }
-            }
-        val packLyrics = activeEntries.flatMap { entry ->
-            val multi: MultiLyricsModule = when (val m = entry.module) {
-                is BridgedModule -> m.takeIf { it.supportsMultiLyrics }
-                is MultiLyricsModule -> m
-                else -> null
-            } ?: return@flatMap emptyList()
-            multi.lyricsProviders.map { desc -> PackLyricsProvider(multi, desc) }
-        }
-        LyricsProviderRegistry.setModuleProviders(singleLyrics, packLyrics)
-        CoverBackend.setProviders(
-            activeEntries.mapNotNull { entry ->
-                when (val m = entry.module) {
-                    is BridgedModule -> m.takeIf { it.supportsCover }
-                    is CoverModule -> m
-                    else -> null
-                }
-            },
-        )
-        CanvasBackend.setProviders(
-            activeEntries.mapNotNull { entry ->
-                when (val m = entry.module) {
-                    is BridgedModule -> m.takeIf { it.supportsCanvas }
-                    is CanvasModule -> m
-                    else -> null
-                }
-            },
-        )
-        ExtendedMetadataBackend.setProviders(
-            activeEntries.mapNotNull { entry ->
-                when (val m = entry.module) {
-                    is BridgedModule -> m.takeIf { it.supportsExtendedMetadata }
-                    is ExtendedMetadataModule -> m
-                    else -> null
-                }
-            },
-        )
-        ModuleMetadata.sources = activeEntries.filter { it.adds(ModuleFeature.Metadata) }.mapNotNull { it.module as? MetadataModule }
-        ServiceIntegrationBackend.setModules(
-            list.mapNotNull { entry ->
-                when (val m = entry.module) {
-                    is BridgedModule -> m.takeIf { it.supportsServiceIntegration }
-                    is ServiceIntegrationModule -> m
-                    else -> null
-                }
-            },
-        )
-        ModuleMenu.publish(activeEntries.mapNotNull { (it.module as? SkinSource)?.skin })
-        publishAudio(list)
+        RoutePublisher.publish(list, plan)
+        ModuleMenu.publish(list.filter { it.active }.mapNotNull { (it.module as? SkinSource)?.skin })
+        publishAudio(list, plan)
     }
 
     private var audioJob: Job? = null
 
     // the mixer offers what every module that's on brings; reading scripts and opening libraries stays off the main thread, the latest list wins
-    private fun publishAudio(list: List<ModuleEntry>) {
+    private fun publishAudio(list: List<ModuleEntry>, plan: RoutePlan) {
         audioJob?.cancel()
         audioJob = scope.launch {
             processors.keepOnly(list.map { it.id }.toSet())
             for (entry in list) {
                 val audio = (entry.module as? AudioModule)?.audio
-                processors.publish(entry.id, if (entry.active && audio != null) audio.kinds else emptyList())
+                val offered = entry.active && audio != null && plan.isLive(Slot.Fx) && !plan.isPaused(Slot.Fx, entry.id)
+                processors.publish(entry.id, if (offered && audio != null) audio.kinds else emptyList())
             }
         }
     }
@@ -826,6 +775,7 @@ class ModuleRegistry @Inject constructor(
             val id = m.info.id
             scope.launch { folderFor(id).deleteRecursively() }
             context.getSharedPreferences(storageNameFor(id), Context.MODE_PRIVATE).edit { clear() }
+            graphStore.forget(id)
         }
         synchronized(this) {
             MochyPackManager.removePack(context, prefs, packId)
@@ -876,6 +826,7 @@ class ModuleRegistry @Inject constructor(
             return
         }
         if (origin !is ModuleOrigin.Web && origin !is ModuleOrigin.File && origin !is ModuleOrigin.Code) return
+        graphStore.forget(id)
         val codeFolder = savedCodeModules().firstOrNull { it.optString("id") == id }?.optString("folder")
         scope.launch {
             SkinFiles.delete(context, id)

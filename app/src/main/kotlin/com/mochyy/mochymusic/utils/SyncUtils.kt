@@ -1475,7 +1475,9 @@ class SyncUtils @Inject constructor(
 
                     val sentOn = com.mochyy.mochymusic.playback.YouTubePlayReporter.sentPlayAt(song.id)
                         ?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
-                    if (sentOn != null && occurrence == 1 && !sentOn.isBefore(bucket.from) && !sentOn.isAfter(bucket.to)) {
+                    if (com.mochyy.mochymusic.playback.YouTubePlayReporter.isActivelyReporting(song.id) ||
+                        (sentOn != null && occurrence == 1 && !sentOn.isBefore(bucket.from) && !sentOn.isAfter(bucket.to))
+                    ) {
                         return@forEachIndexed
                     }
 

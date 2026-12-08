@@ -71,6 +71,7 @@ fun PopupSheetState.showDeviceIntegration(link: DevicesLink) {
     var sheet: PopupSheetHandle? = null
     sheet = showWithHandle(
         buttonBar = { SheetButton(stringResource(R.string.tv_done), Modifier.fillMaxWidth()) { sheet?.dismiss() } },
+        tag = DeviceIntegrationRoute,
     ) {
         DeviceIntegrationContent(link)
     }

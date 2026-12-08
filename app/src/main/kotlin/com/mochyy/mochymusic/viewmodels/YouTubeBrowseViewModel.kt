@@ -27,18 +27,23 @@ constructor(
     @ApplicationContext val context: Context,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
-    private val browseId = savedStateHandle.get<String>("browseId")!!
+    private val browseId = savedStateHandle.get<String>("browseId")
     private val params = savedStateHandle.get<String>("params")
 
     val result = MutableStateFlow<BrowseResult?>(null)
 
     init {
         viewModelScope.launch {
+            val id = browseId?.takeIf { it.isNotBlank() }
+            if (id == null) {
+                result.value = BrowseResult(title = null, items = emptyList())
+                return@launch
+            }
             val hideExplicit = context.dataStore.get(HideExplicitKey, false)
             val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
             val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, true)
             CatalogBackend
-                .browse(browseId, params)
+                .browse(id, params)
                 .onSuccess {
                     result.value = it
                         .filterExplicit(hideExplicit)
@@ -46,6 +51,7 @@ constructor(
                         .filterYoutubeShorts(hideYoutubeShorts)
                 }.onFailure {
                     reportException(it)
+                    result.value = BrowseResult(title = null, items = emptyList())
                 }
         }
     }

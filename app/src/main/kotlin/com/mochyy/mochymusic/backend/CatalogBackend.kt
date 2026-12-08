@@ -51,6 +51,9 @@ class NoBackendInstalledException(
     message: String = "No source pack (.mochypck) installed. Mochy is running in local offline mode.",
 ) : IOException(message)
 
+/** thrown when the pack was asked and came back empty handed, so playback can tell that apart from a broken connection */
+class NoPackAnswerException : IOException("No answer from source pack")
+
 /** thrown when a caller asks for network media while offline mode is active */
 class OfflineModeException(
     message: String = "Offline mode is enabled",
@@ -183,7 +186,7 @@ object CatalogBackend {
     }
 
     private inline fun <T> withBackendNonNull(block: (CatalogModule) -> T?): Result<T> =
-        withBackend(block).mapCatching { it ?: throw IOException("No answer from source pack") }
+        withBackend(block).mapCatching { it ?: throw NoPackAnswerException() }
 
     fun clearGuestSession() {
         visitorData = null

@@ -271,6 +271,9 @@
     <string name="error_premium_only_login">YouTube only plays this song for Music Premium members. Log in with a Premium account to play it.</string>
     <string name="error_premium_only">YouTube only plays this song for Music Premium members, and it wouldn\'t play it for your account.</string>
     <string name="error_rate_limited">YouTube is limiting requests from this network. Try again in a few minutes.</string>
+    <string name="error_provider_refused">%1$s turned this song down. If it keeps happening, sign out of %1$s and sign in again.</string>
+    <string name="error_no_stream_signed_in">%1$s didn\'t send this song. If it keeps happening, sign out of your account there and sign in again.</string>
+    <string name="error_no_stream_from">%1$s didn\'t send this song. Try again in a moment.</string>
 
     <!-- Player action -->
     <string name="action_like">Like</string>

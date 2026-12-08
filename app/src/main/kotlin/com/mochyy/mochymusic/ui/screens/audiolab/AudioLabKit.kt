@@ -423,6 +423,7 @@ fun LabSegmented(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     height: Dp = 48.dp,
+    bordered: Boolean = true,
 ) {
     BoxWithConstraints(
         modifier = modifier
@@ -430,7 +431,7 @@ fun LabSegmented(
             .height(height)
             .clip(RoundedCornerShape(height / 2))
             .background(LabColors.Card)
-            .border(1.dp, LabColors.StageLine, RoundedCornerShape(height / 2))
+            .then(if (bordered) Modifier.border(1.dp, LabColors.StageLine, RoundedCornerShape(height / 2)) else Modifier)
             .padding(4.dp),
     ) {
         val segment = maxWidth / options.size

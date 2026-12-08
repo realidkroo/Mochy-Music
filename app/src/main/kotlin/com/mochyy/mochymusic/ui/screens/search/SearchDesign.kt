@@ -460,7 +460,8 @@ fun SearchField(
     // the search page stays composed beneath the player and once the player starts opening a focused field there can leave the text selection handle floating above it, so clear only this field's focus and not focus in the player's own sheets
     LaunchedEffect(playerSheet, focusManager) {
         val sheet = playerSheet ?: return@LaunchedEffect
-        snapshotFlow { sheet.progress > 0.001f }.collect { playerOpening ->
+        // only a real open counts: the keyboard coming up can change the nav bar inset, which rebuilds the sheet and nudges its progress a hair above zero, and that used to close the keyboard it had just opened
+        snapshotFlow { sheet.isExpandedOrExpanding || sheet.progress > 0.2f }.collect { playerOpening ->
             if (playerOpening && fieldHasFocus) focusManager.clearFocus()
         }
     }

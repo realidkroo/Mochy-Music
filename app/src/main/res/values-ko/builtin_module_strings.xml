@@ -13,4 +13,5 @@
     <string name="builtin_module_account_region">계정 지역</string>
     <string name="builtin_module_account_region_description">Apple 계정 국가의 카탈로그를 검색합니다</string>
     <string name="builtin_module_region_description">%1$s 카탈로그를 검색합니다. 계정 국가에서 이용이 허가되지 않은 곡은 재생이 거부될 수 있습니다</string>
+    <string name="builtin_module_spotify_description">Spotify 계정을 연결해 재생목록, 저장한 앨범, 감상 기록, 링크 복사, Canvas를 사용할 수 있어요</string>
 </resources>

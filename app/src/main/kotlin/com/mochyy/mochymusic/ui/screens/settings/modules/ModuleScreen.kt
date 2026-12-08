@@ -2,6 +2,11 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
+import com.mochyy.mochymusic.modules.ModuleFlairs
+import com.mochyy.mochymusic.ui.screens.settings.appmanager.title
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Arrangement
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -60,9 +65,6 @@ import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.coverTintBackground
-import com.mochyy.mochymusic.ui.screens.settings.integrations.apple.AppleMusicIntegrationRoute
-import com.mochyy.mochymusic.ui.screens.settings.integrations.navidrome.NavidromeIntegrationRoute
-import com.mochyy.mochymusic.ui.screens.settings.integrations.spotify.SpotifyRoute
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
@@ -129,6 +131,7 @@ fun ModuleScreen(navController: NavController, id: String, viewModel: ModulesVie
                     }
                 }
                 Spacer(Modifier.height(10.dp))
+                UsedInCard(id) { slot -> navController.navigate(com.mochyy.mochymusic.ui.screens.settings.appmanager.appManagerRoute(slot)) }
                 InfoCard(entry, onRaise = { viewModel.raise(id) })
                 UpdateCard(
                     entry = entry,
@@ -144,14 +147,9 @@ fun ModuleScreen(navController: NavController, id: String, viewModel: ModulesVie
                     onCheck = { viewModel.verify(id) },
                     onSignOut = { viewModel.signOut(id) },
                 )
-                val integrationRoute = when (id) {
-                    ServiceIds.APPLE_MUSIC -> AppleMusicIntegrationRoute
-                    ServiceIds.SPOTIFY -> SpotifyRoute
-                    ServiceIds.NAVIDROME -> NavidromeIntegrationRoute
-                    else -> null
-                }
-                if (integrationRoute != null) {
-                    OpenIntegrationCard(onClick = { navController.navigate(integrationRoute) })
+                // any module that brings an account has a manage page: its library, sync and where the graph uses it
+                if (com.mochyy.mochymusic.modules.graph.SlotCandidates.integration(entry.module) != null) {
+                    OpenIntegrationCard(onClick = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.integrations.integrationManageRoute(id)) })
                 }
                 if (entry.adds(ModuleFeature.AudioSource)) DataSaverCard(entry)
                 ModuleOptions(
@@ -163,6 +161,7 @@ fun ModuleScreen(navController: NavController, id: String, viewModel: ModulesVie
                 (entry.module as? ItemListModule)?.let { ModuleItems(id, it, viewModel) }
                 ModulePages(entry, viewModel) { page -> navController.navigate(modulePageRoute(id, page)) }
                 if (entry.adds(ModuleFeature.AudioSource) || entry.adds(ModuleFeature.Lyrics) || entry.adds(ModuleFeature.Metadata)) {
+                    PageSectionTitle(stringResource(R.string.module_more))
                     ModuleTest(entry, viewModel)
                 }
                 if (entry.removable) {
@@ -236,10 +235,13 @@ private fun ModuleHeader(entry: ModuleEntry) {
             Spacer(Modifier.width(12.dp))
             StatusDot(statusColor(entry), size = 18.dp)
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
+        FlairRow(remember(entry) { ModuleFlairs.of(entry) })
+        Spacer(Modifier.height(8.dp))
+        // one line about it; what it adds says the rest
         Text(
             builtInModuleDescription(entry), fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-            lineHeight = 20.sp, color = Color.White.copy(alpha = 0.92f),
+            lineHeight = 20.sp, color = Color.White.copy(alpha = 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(8.dp))
         FeatureChips(entry.module.adds)
@@ -338,4 +340,30 @@ internal suspend fun android.content.Context.updateModule(viewModel: ModulesView
     val problem = linkProblem(this, result)
     val message = if (problem == null) getString(R.string.module_updated, name) else getString(R.string.module_update_failed, name, problem)
     Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+}
+
+// the slots of the app graph this module sits in, each a chip that opens app manager on that node
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun UsedInCard(id: String, onOpen: (com.mochyy.mochymusic.modules.graph.Slot) -> Unit) {
+    val appManager: com.mochyy.mochymusic.viewmodels.AppManagerViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val slots by appManager.slots.collectAsState()
+    val used = slots.values.filter { view -> view.rows.any { it.id == id || it.moduleId == id } }.map { it.slot }
+    if (used.isEmpty()) return
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(bottom = 10.dp),
+    ) {
+        used.forEach { slot ->
+            Row(
+                Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.1f)).clickable { onOpen(slot) }.padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(com.mochyy.mochymusic.ui.screens.settings.appmanager.GraphColors.of(slot)))
+                Spacer(Modifier.width(7.dp))
+                Text(stringResource(slot.title), fontFamily = InterFontFamily, fontSize = 13.sp, color = Color.White)
+            }
+        }
+    }
 }

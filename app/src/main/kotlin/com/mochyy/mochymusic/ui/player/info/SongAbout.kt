@@ -99,7 +99,8 @@ object SongAboutLoader {
         send(state.value)
 
         val hasExtMeta = ExtendedMetadataBackend.providers.isNotEmpty()
-        val hasCatalog = CatalogBackend.isAvailable.value
+        // song info unplugged in app manager: the catalog's own description isn't asked either, only what the library knows shows
+        val hasCatalog = CatalogBackend.isAvailable.value && com.mochyy.mochymusic.modules.graph.AppRoutes.isLive(com.mochyy.mochymusic.modules.graph.Slot.Info)
         val hasModuleMeta = ModuleMetadata.sources.isNotEmpty()
 
         fun publish(change: (SongAbout) -> SongAbout) {

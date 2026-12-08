@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -391,6 +393,23 @@ private val SpeedPresets = listOf(
 private fun SpeedCard(viewModel: AudioLabViewModel) {
     val playback by viewModel.playback.collectAsState()
     val reverb by viewModel.reverb.collectAsState()
+    // a preset can open or close the reverb card above (slowed + reverb), so for a moment after a tap the page scrolls along to keep this card where it was
+    val settingsScroll = com.mochyy.mochymusic.ui.component.LocalSettingsScroll.current
+    val anchor = remember { SpeedCardAnchor() }
+    Box(
+        Modifier.onGloballyPositioned { coords ->
+            val y = coords.positionInRoot().y
+            val scroll = settingsScroll?.state
+            if (scroll != null && !scroll.isScrollInProgress && android.os.SystemClock.uptimeMillis() < anchor.holdUntil) {
+                val drift = y - anchor.y
+                if (kotlin.math.abs(drift) >= 1f) {
+                    scroll.dispatchRawDelta(drift)
+                    return@onGloballyPositioned
+                }
+            }
+            anchor.y = y
+        },
+    ) {
     EffectCard(
         picture = { SpeedPicture(playback) },
         header = {
@@ -424,6 +443,7 @@ private fun SpeedCard(viewModel: AudioLabViewModel) {
                     }?.key
                 },
                 onSelect = { key ->
+                    anchor.holdUntil = android.os.SystemClock.uptimeMillis() + SpeedAnchorHoldMs
                     val p = SpeedPresets.first { it.key == key }
                     viewModel.updatePlayback { it.copy(speed = p.speed, preservePitch = p.preservePitch, pitchSemitones = 0f) }
                     if (p.withReverb) {
@@ -463,7 +483,17 @@ private fun SpeedCard(viewModel: AudioLabViewModel) {
             }
         },
     )
+    }
 }
+
+// where the speed card sat and until when it's held there, kept off the snapshot so holding it never recomposes
+private class SpeedCardAnchor {
+    var y = 0f
+    var holdUntil = 0L
+}
+
+// a bit longer than the reverb card's open or close spring
+private const val SpeedAnchorHoldMs = 900L
 
 @Composable
 private fun StepButton(label: String, onClick: () -> Unit) {

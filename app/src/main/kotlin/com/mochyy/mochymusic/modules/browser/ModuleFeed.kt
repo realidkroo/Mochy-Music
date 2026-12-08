@@ -60,6 +60,11 @@ data class FeedModule(
     /** where a linked module is added from, or the page a web one opens */
     val link: String?,
     val postUrl: String,
+    /** how many people added it from the store, counted once each */
+    val downloads: Int = 0,
+    /** the hub tile and the row inside it, as the feed read them from the manifest and the post's flairs */
+    val category: String? = null,
+    val subcategory: String? = null,
 )
 
 /** how the store gets a module: its post's zip, a link added like a pasted one, a web page it opens, or a pack of several */
@@ -79,12 +84,33 @@ data class PackItem(
 
 enum class FeedKind { Look, Player, Source, Other }
 
+/** the store's charts, each a page of its own; [wire] is the feed's name for it */
+enum class StoreChart(val wire: String) {
+    TopPicks("top_picks"),
+    Popular("popular"),
+    MustHave("must_have"),
+    HiRes("hi_res"),
+    Minigames("minigame"),
+    ;
+
+    companion object {
+        fun fromWire(wire: String?): StoreChart? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
 /** who's signed in, for the chip at the top; [member] is whether they're in mochy's bar */
 data class FeedPerson(val name: String, val avatar: String?, val member: Boolean, val invite: String?)
 
 sealed interface FeedResult {
-    /** [chart] is best from community in order, [categories] the forum's tags the chips offer */
-    data class Modules(val person: FeedPerson, val modules: List<FeedModule>, val chart: List<FeedModule>, val categories: List<String>) : FeedResult
+    /** [chart] is best from community in order, [categories] the forum's tags the chips offer, [popular] the most added first, [collections] the mods' charts */
+    data class Modules(
+        val person: FeedPerson,
+        val modules: List<FeedModule>,
+        val chart: List<FeedModule>,
+        val categories: List<String>,
+        val popular: List<FeedModule> = emptyList(),
+        val collections: Map<StoreChart, List<FeedModule>> = emptyMap(),
+    ) : FeedResult
     data class NotMember(val person: FeedPerson?, val invite: String?) : FeedResult
     data object SignedOut : FeedResult
     /** the feed hasn't read the forums yet, a minute or so after it's first set up */
@@ -181,7 +207,35 @@ class ModuleFeed @Inject constructor(
         if (session != null) runCatching { call(Request.Builder().url("$FeedUrl/signout").post(ByteArray(0).toRequestBody()), session)?.close() }
     }
 
-    suspend fun load(): FeedResult = withContext(Dispatchers.IO) {
+    // the last list the feed gave and when, so opening the store again or one of its charts doesn't ask the worker again straight away
+    private class Cached(val at: Long, val session: String, val page: FeedResult.Modules)
+
+    @Volatile private var lastModules: Cached? = null
+
+    /** the feed's list; one from the last minute for the same sign-in is handed back as it is unless [fresh] */
+    suspend fun load(fresh: Boolean = false): FeedResult {
+        val session = _session.value
+        val last = lastModules
+        if (!fresh && last != null && last.session == session && android.os.SystemClock.elapsedRealtime() - last.at < CacheMs) return last.page
+        return fetch().also { result ->
+            lastModules = if (result is FeedResult.Modules && session != null) Cached(android.os.SystemClock.elapsedRealtime(), session, result) else null
+        }
+    }
+
+    /** tells the feed a linked or web module was added from the store, once per module on this phone, since those never download a zip it could count */
+    suspend fun reportAdded(postId: String) = withContext(Dispatchers.IO) {
+        if (!isSetUp || !isAllowed() || !PostIdPattern.matches(postId)) return@withContext
+        val reported = prefs.getStringSet(ReportedKey, emptySet()).orEmpty()
+        if (postId in reported) return@withContext
+        val session = _session.value ?: return@withContext
+        val ok = runCatching {
+            call(Request.Builder().url("$FeedUrl/modules/$postId/download").post(ByteArray(0).toRequestBody()), session)?.use { it.isSuccessful || it.code == 204 }
+        }.getOrNull() == true
+        // only remembered once it landed, and kept short so the set can't grow without end
+        if (ok) prefs.edit { putStringSet(ReportedKey, (reported + postId).toList().takeLast(500).toSet()) }
+    }
+
+    private suspend fun fetch(): FeedResult = withContext(Dispatchers.IO) {
         if (!isSetUp) return@withContext FeedResult.NotSetUp
         // a build without the official key and signature would only be turned away, so it doesn't ask; experimental can pretend to be one, to see what a fork gets
         if (!isAllowed()) return@withContext FeedResult.Unofficial
@@ -259,6 +313,7 @@ class ModuleFeed @Inject constructor(
     }
 
     private fun forgetSession() {
+        lastModules = null
         prefs.edit { remove(SessionKey) }
         com.mochyy.mochymusic.modules.security.SecretGuard.clear("module_feed")
         _session.value = null
@@ -271,12 +326,19 @@ class ModuleFeed @Inject constructor(
     private fun modulesPage(body: JSONObject): FeedResult.Modules {
         val modules = modulesOf(body)
         val byId = modules.associateBy { it.id }
-        val chart = body.optJSONArray("chart")?.let { ids -> (0 until ids.length()).mapNotNull { byId[ids.optString(it)] } }.orEmpty()
+        fun idsOf(array: org.json.JSONArray?) = array?.let { ids -> (0 until ids.length()).mapNotNull { byId[ids.optString(it)] } }.orEmpty()
+        val chart = idsOf(body.optJSONArray("chart"))
+        val lists = body.optJSONObject("collections")
+        val collections = StoreChart.entries
+            .filter { it != StoreChart.TopPicks && it != StoreChart.Popular }
+            .associateWith { idsOf(lists?.optJSONArray(it.wire)) }
         return FeedResult.Modules(
             person = personOf(body.optJSONObject("me")) ?: FeedPerson("", null, member = true, invite = null),
             modules = modules,
             chart = chart,
             categories = body.optJSONArray("categories")?.let { names -> (0 until names.length()).map { names.optString(it) } }.orEmpty().filter { it.isNotBlank() },
+            popular = idsOf(body.optJSONArray("popular")),
+            collections = collections,
         )
     }
 
@@ -333,6 +395,9 @@ class ModuleFeed @Inject constructor(
                 size = item.optLong("size", -1).takeIf { it >= 0 && !item.isNull("size") },
                 updated = item.optLong("updated", -1).takeIf { it > 0 },
                 postUrl = item.optString("postUrl").takeIf { it.startsWith("https://") }.orEmpty(),
+                downloads = item.optInt("downloads", 0).coerceAtLeast(0),
+                category = item.optString("category").takeIf { it.isNotBlank() && !item.isNull("category") },
+                subcategory = item.optString("subcategory").takeIf { it.isNotBlank() && !item.isNull("subcategory") },
             )
         }
     }
@@ -346,6 +411,10 @@ class ModuleFeed @Inject constructor(
         const val AssetsUrl = "https://cdn.mochy.fun"
 
         private const val SessionKey = "session"
+        // the store's list is kept this long before it's asked for again
+        private const val CacheMs = 60_000L
+        // posts whose linked or web module this phone already said it added
+        private const val ReportedKey = "reported_adds"
         private const val PrefsName = "module_browser"
         private const val StateKey = "state"
         private const val StateTtlMs = 15 * 60_000L

@@ -75,6 +75,7 @@ import com.mochyy.mochymusic.modules.ModuleRegistry.LinkCheck
 import com.mochyy.mochymusic.modules.browser.FeedInstall
 import com.mochyy.mochymusic.modules.browser.FeedModule
 import com.mochyy.mochymusic.modules.browser.FeedResult
+import com.mochyy.mochymusic.modules.browser.StoreChart
 import com.mochyy.mochymusic.modules.browser.PackItem
 import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
@@ -131,7 +132,9 @@ fun ModuleBrowserScreen(
         else -> 1
     }
     val store = page as? FeedResult.Modules
-    val rows = remember(store, query, category, columns) { store?.modules?.matching(query, category).orEmpty().chunked(columns) }
+    val rows = remember(store, query, category, columns) {
+        store?.modules?.matching(query, category).orEmpty().chunked(columns)
+    }
     val pending = remember(store, entries, added) { pendingUpdates(store?.modules.orEmpty(), entries, added) }
     val featuredWidth = min(pageWidth - StorePadding - FeaturedPeek, FeaturedMaxWidth)
     val halfPick = with(LocalDensity.current) { ((featuredWidth + FeaturedGap) / 2).toPx() }
@@ -139,8 +142,8 @@ fun ModuleBrowserScreen(
         derivedStateOf { picks.firstVisibleItemIndex + if (picks.firstVisibleItemScrollOffset > halfPick) 1 else 0 }
     }
     val glow = store?.chart?.getOrNull(focused)?.let { it.banner ?: it.icon }
-    // the chips' slot follows the top picks' title and row, the updates row, and the categories title
-    val chipsIndex = (if (store?.chart.isNullOrEmpty()) 0 else 2) + (if (pending.isEmpty()) 0 else 1) + 1
+    // the chips' slot follows the top picks' title and row, the updates row, the search by title and tiles, and the categories title
+    val chipsIndex = (if (store?.chart.isNullOrEmpty()) 0 else 2) + (if (pending.isEmpty()) 0 else 1) + 2 + 1
     val stick = rememberStick(list, chipsIndex, statusTop)
     val veil = rememberVeil(list)
     val searchShown = animateFloatAsState(if (searching) 1f else 0f, tween(300, easing = FastOutSlowInEasing), label = "search")
@@ -200,6 +203,7 @@ fun ModuleBrowserScreen(
                         featuredWidth = featuredWidth,
                         pending = pending,
                         onUpdates = { overlay.showModuleUpdates(viewModel, modules) },
+                        onChart = { chart -> navController.navigate(moduleChartRoute(chart)) },
                         added = added,
                         fetching = fetching,
                         onOpen = open,
@@ -260,6 +264,7 @@ private fun LazyListScope.storeItems(
     featuredWidth: Dp,
     pending: List<PendingUpdate>,
     onUpdates: () -> Unit,
+    onChart: (StoreChart) -> Unit,
     added: AddedModules,
     fetching: String?,
     onOpen: (FeedModule) -> Unit,
@@ -278,6 +283,12 @@ private fun LazyListScope.storeItems(
         item(key = "updates", contentType = "updates") {
             UpdatesRow(pending, onClick = onUpdates, modifier = Modifier.padding(start = StorePadding, end = StorePadding, bottom = 26.dp))
         }
+    }
+    item(key = "search-by-title", contentType = "title") {
+        BrowserSectionTitle(stringResource(R.string.module_store_search_by), Modifier.padding(start = StorePadding, end = StorePadding, bottom = 14.dp))
+    }
+    item(key = "search-by", contentType = "search-by") {
+        SearchByTiles(store, onChart, Modifier.padding(start = StorePadding, end = StorePadding, bottom = 26.dp))
     }
     item(key = CategoriesKey, contentType = "title") {
         Box(
@@ -404,12 +415,19 @@ internal fun rememberStoreAdd(viewModel: ModuleBrowserViewModel, modules: Module
                 context.openDevUrl(module.postUrl)
             } else if (module.install == FeedInstall.Web) {
                 context.openDevUrl(module.link ?: module.postUrl)
+                viewModel.reportAdded(module)
             } else if (module.install == FeedInstall.Pack) {
                 navController.navigate(moduleStoreRoute(module.id))
             } else {
                 scope.launch {
+                    // a linked module never comes through the feed's zip, so the store is told once it's in
+                    val added = { id: String ->
+                        if (module.install == FeedInstall.Link) viewModel.reportAdded(module)
+                        navController.navigate(moduleRoute(id))
+                    }
                     when (val result = viewModel.fetch(module)) {
-                        is LinkCheck.Ready -> overlay.showAddCheckedSheet(result, modules) { id -> navController.navigate(moduleRoute(id)) }
+                        is LinkCheck.Ready -> overlay.showAddCheckedSheet(result, modules, added)
+                        is LinkCheck.ReadyPack -> overlay.showAddCheckedPackSheet(result.prepared, modules, added)
                         LinkCheck.Unreachable -> Toast.makeText(context, context.getString(R.string.module_browser_fetch_failed, module.name), Toast.LENGTH_LONG).show()
                         else -> linkProblem(context, result)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
                     }
@@ -432,8 +450,13 @@ internal fun rememberPackAdd(viewModel: ModuleBrowserViewModel, modules: Modules
                 context.openDevUrl(module.postUrl)
             } else {
                 scope.launch {
+                    val added = { id: String ->
+                        if (item.isLink) viewModel.reportAdded(module)
+                        navController.navigate(moduleRoute(id))
+                    }
                     when (val result = viewModel.fetchItem(module, item)) {
-                        is LinkCheck.Ready -> overlay.showAddCheckedSheet(result, modules) { id -> navController.navigate(moduleRoute(id)) }
+                        is LinkCheck.Ready -> overlay.showAddCheckedSheet(result, modules, added)
+                        is LinkCheck.ReadyPack -> overlay.showAddCheckedPackSheet(result.prepared, modules, added)
                         LinkCheck.Unreachable -> Toast.makeText(context, context.getString(R.string.module_browser_fetch_failed, item.name), Toast.LENGTH_LONG).show()
                         else -> linkProblem(context, result)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
                     }

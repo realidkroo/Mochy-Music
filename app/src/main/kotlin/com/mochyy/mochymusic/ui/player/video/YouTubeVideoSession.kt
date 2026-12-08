@@ -22,7 +22,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.dash.manifest.DashManifestParser
 import androidx.media3.exoplayer.source.MediaSource
@@ -59,6 +61,13 @@ private const val MinBufferMs = 12_000
 private const val MaxBufferMs = 40_000
 private const val BufferToStartMs = 800
 private const val BufferToResumeMs = 1_600
+
+// auto drops a size when the decoder throws away this many frames within the window, the way a weak tv box falls behind on 1080p
+private const val DroppedFramesToStepDown = 45
+private const val DroppedWindowMs = 10_000L
+
+// auto never steps below this, a smaller picture than that isn't worth showing
+private const val SmallestStepDown = 360
 
 private val ManifestUri: Uri = Uri.parse("https://www.youtube.com/mochy-video.mpd")
 
@@ -119,6 +128,8 @@ class YouTubeVideoSession internal constructor(context: Context, val videoId: St
     private var streams: VideoStreams? = null
     private var quality = VideoQuality.AUTO
     private var autoCap = 1080
+    // the biggest size this device's decoder kept up with, lowered when it fails or drops frames on auto
+    private var decoderCap = Int.MAX_VALUE
     // the size a whole-file video was loaded at; 0 when the player picks sizes itself
     private var wholeFileLines = 0
     // h264 or the vp9/av1 family past 1080p, whichever the loaded source was built from
@@ -157,7 +168,16 @@ class YouTubeVideoSession internal constructor(context: Context, val videoId: St
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            // fresh links won't help a decoder that can't take this size, a smaller one usually plays
+            if (isDecoderError(error) && stepDown()) return
             main.post { failures += 1 }
+        }
+    }
+
+    private val frameWatch = object : AnalyticsListener {
+        // media3 reports drops in batches with the time they piled up over, so a batch this big this fast is a decoder falling behind, not a hiccup
+        override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+            if (droppedFrames >= DroppedFramesToStepDown && elapsedMs in 1..DroppedWindowMs) stepDown()
         }
     }
 
@@ -232,6 +252,7 @@ class YouTubeVideoSession internal constructor(context: Context, val videoId: St
     internal fun release() = handler.post {
         released = true
         frameSurface = null
+        player?.removeAnalyticsListener(frameWatch)
         player?.removeListener(listener)
         player?.release()
         player = null
@@ -242,7 +263,8 @@ class YouTubeVideoSession internal constructor(context: Context, val videoId: St
     }
 
     private fun buildPlayer(): ExoPlayer =
-        ExoPlayer.Builder(appContext)
+        // a hardware decoder that won't start (busy, or this tv's can't take the stream) hands over to the next one, it used to leave the ring spinning for good
+        ExoPlayer.Builder(appContext, DefaultRenderersFactory(appContext).setEnableDecoderFallback(true))
             .setLooper(handler.looper)
             .setLoadControl(
                 DefaultLoadControl.Builder()
@@ -257,9 +279,35 @@ class YouTubeVideoSession internal constructor(context: Context, val videoId: St
                 videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
                 owner?.let { surfaces[it] }?.let(::setVideoSurface)
                 addListener(listener)
+                addAnalyticsListener(frameWatch)
             }
 
-    private fun capLines() = if (quality == VideoQuality.AUTO) autoCap else quality.shortSide
+    private fun capLines() = minOf(decoderCap, if (quality == VideoQuality.AUTO) autoCap else quality.shortSide)
+
+    private fun isDecoderError(error: PlaybackException) = error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+        error.errorCode == PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED ||
+        error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+        error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ||
+        error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
+
+    // one size down from what's playing, picked up where the picture was; false with nothing smaller to go to
+    private fun stepDown(): Boolean {
+        val p = player ?: return false
+        val s = streams ?: return false
+        val playing = s.trackFor(capLines())?.lines ?: return false
+        val smaller = s.sizes.filter { it in SmallestStepDown until playing }.maxOrNull() ?: return false
+        // a size the user picked stays theirs unless the decoder can't play it at all
+        if (quality != VideoQuality.AUTO && p.playerError == null) return false
+        decoderCap = smaller
+        applyQuality(p)
+        // a manifest drops the size by itself on the new cap; a failed player, a whole file or another codec has to load again
+        if (p.playerError != null || wholeFileLines != 0 || s.tracksFor(capLines()) !== loadedFamily) {
+            seekStartedAt = SystemClock.elapsedRealtime()
+            p.setMediaSource(mediaSourceFor(s), p.currentPosition.coerceAtLeast(0L))
+            p.prepare()
+        }
+        return true
+    }
 
     private fun applyQuality(p: ExoPlayer) {
         val s = streams ?: return

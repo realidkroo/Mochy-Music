@@ -10,8 +10,6 @@
     <string name="byos_import_pack">Import .mochypck</string>
     <string name="byos_open_modules">Manage modules &amp; packs</string>
 
-    <string name="modules_packs_section">Module packs (.mochypck)</string>
-    <string name="modules_packs_empty">Tap to import a .mochypck source pack from your device</string>
     <string name="modules_pack_verified">Verified official pack</string>
     <string name="modules_pack_community">Community pack</string>
     <string name="modules_pack_preinstalled">Preinstalled</string>
@@ -20,7 +18,7 @@
     <string name="modules_pack_fingerprint">SHA-256: %1$s</string>
     <string name="modules_pack_providers_count">%1$d providers bundled</string>
     <string name="modules_pack_invalid">That .mochypck file could not be verified: %1$s</string>
-    <string name="modules_choose_pack_or_zip">Choose .mochypck or .zip</string>
+    <string name="modules_choose_pack_or_zip">Choose .mochypck or .zip files</string>
 
     <plurals name="modules_pack_brings">
         <item quantity="one">Also adds %d module</item>

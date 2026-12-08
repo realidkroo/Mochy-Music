@@ -1,8 +1,8 @@
 {
   "packId": "com.mochyy.pack.applemusic",
   "name": "Apple Music",
-  "version": "2.0.0",
-  "versionCode": 2,
+  "version": "2.1.0",
+  "versionCode": 3,
   "description": "Standalone Apple Music module: Widevine AAC 256 / HE-AAC 64 streaming, catalog search, Listen Now recommendations, playlists, Favorite Songs, Library Songs, saved albums, all-time history sync, and Apple Music links.",
   "author": "Mochy",
   "moduleApiVersion": 4,

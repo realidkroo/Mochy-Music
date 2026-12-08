@@ -1123,7 +1123,11 @@ class MainActivity : ComponentActivity() {
 
                                 val navBarTotalHeight = bottomInset + navRowHeight
 
-                                if (currentRoute != "wrapped" && currentRoute != "update") {
+                                // full-screen canvas and standalone flows hide the bottom nav bar and miniplayer
+                                val hideBottomChrome = currentRoute == "wrapped" ||
+                                    currentRoute == "update" ||
+                                    currentRoute?.startsWith(com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoute) == true
+                                if (!hideBottomChrome) {
 
                                     Box {
 
