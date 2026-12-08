@@ -5475,7 +5475,7 @@ class MusicService :
     // the next song always gets its first seconds fetched ahead so a skip starts at once, and "blend skips" adds the one before and more coming up
     private fun prefetchNeighbours() {
         prefetchJob?.cancel()
-        if (player.mediaItemCount == 0 || !canFetchAhead()) return
+        if (player.mediaItemCount == 0) return
         // data saver keeps it to the next one, the extra songs are only worth it on a connection that doesn't count
         val ahead = if (!skipBlend || com.mochyy.mochymusic.utils.DataSaver.isActive(this)) 1 else blendAhead
         val upcoming = upcomingIndices(ahead)
@@ -5488,6 +5488,8 @@ class MusicService :
             .distinct()
         if (ids.isEmpty()) return
         prefetchJob = scope.launch(Dispatchers.IO) {
+            // asking a pack whether it's signed in is a call into its sandbox, so it's asked here and not on the main thread at every song change
+            if (!canFetchAhead()) return@launch
             // the playing song's own start gets the network first
             delay(PrefetchDelayMs)
             for (id in ids) {

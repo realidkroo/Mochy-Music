@@ -184,8 +184,9 @@ class ServiceSyncEngine @Inject constructor(
         val now = System.currentTimeMillis()
         val artistStr = song.artists.joinToString(", ") { it.name }
         SupportedServices.forEach { serviceId ->
-            if (!ServiceIntegrationBackend.isSignedIn(serviceId) || !AppRoutes.syncsTo(serviceId)) return@forEach
             scope.launch {
+                // a pack's sign in is asked across its sandbox, so not on the main thread every song that ends
+                if (!ServiceIntegrationBackend.isSignedIn(serviceId) || !AppRoutes.syncsTo(serviceId)) return@launch
                 val track = IntegrationTrack(
                     id = null,
                     title = song.title,
