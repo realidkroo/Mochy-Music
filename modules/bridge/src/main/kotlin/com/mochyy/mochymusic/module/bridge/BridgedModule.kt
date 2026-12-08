@@ -120,6 +120,7 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     override val icon = about.icon
     override val banner = about.banner
     override val category = about.category
+    override val subcategory = about.subcategory
     override val flairs = about.flairs
     val itemsLabel: String = about.itemsLabel
     val itemsAbout: String = about.itemsAbout

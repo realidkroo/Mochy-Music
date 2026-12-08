@@ -80,6 +80,8 @@ internal class WebModule(
 
     override val category: String? = manifest.categoryName
 
+    override val subcategory: String? = manifest.subcategoryName
+
     override val flairs: List<String> = manifest.flairNames
 
     override val adds: Set<ModuleFeature> = buildSet {

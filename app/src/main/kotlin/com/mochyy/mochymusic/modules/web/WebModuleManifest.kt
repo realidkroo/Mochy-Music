@@ -60,10 +60,14 @@ internal data class WebModuleManifest(
     val audio: JsonElement? = null,
     // which shelf it sits on and a few short tags, raw json so a list where a word was expected can't sink the manifest
     val category: JsonElement? = null,
+    val subcategory: JsonElement? = null,
     val flairs: JsonElement? = null,
 ) {
     /** the category as written, checked against mochy's own list later */
     val categoryName: String? get() = (category as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** the row inside its category as written (player, theme, stream, eq…), checked against mochy's own list later */
+    val subcategoryName: String? get() = (subcategory as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
 
     /** its flairs as a list or one comma line, three at most */
     val flairNames: List<String>

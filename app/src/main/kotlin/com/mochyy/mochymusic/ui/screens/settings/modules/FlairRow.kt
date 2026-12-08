@@ -22,6 +22,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.modules.FlairKind
 import com.mochyy.mochymusic.modules.FlairTone
 import com.mochyy.mochymusic.modules.ModuleCategory
+import com.mochyy.mochymusic.modules.ModuleSubcategory
 import com.mochyy.mochymusic.modules.ModuleFlair
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
@@ -95,3 +96,19 @@ val ModuleCategory.label: Int
         ModuleCategory.Tools -> R.string.module_category_tools
     }
 
+@get:StringRes
+val ModuleSubcategory.label: Int
+    get() = when (this) {
+        ModuleSubcategory.Player -> R.string.module_sub_player
+        ModuleSubcategory.Theme -> R.string.module_sub_theme
+        ModuleSubcategory.Bar -> R.string.module_sub_bar
+        ModuleSubcategory.Font -> R.string.module_sub_font
+        ModuleSubcategory.Stream -> R.string.module_sub_stream
+        ModuleSubcategory.Catalog -> R.string.module_sub_catalog
+        ModuleSubcategory.Lyrics -> R.string.module_sub_lyrics
+        ModuleSubcategory.Info -> R.string.module_sub_info
+        ModuleSubcategory.Eq -> R.string.module_sub_eq
+        ModuleSubcategory.Effects -> R.string.module_sub_effects
+        ModuleSubcategory.Spatial -> R.string.module_sub_spatial
+        ModuleSubcategory.Dsp -> R.string.module_sub_dsp
+    }

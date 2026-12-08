@@ -591,6 +591,7 @@ echo "built build/neon-night.mochyymodule.zip"</code></pre>
 <tr><td><code>version</code></td><td>no</td><td>shown on its row and page, and on the update button. bump it every time</td></tr>
 <tr><td><code>description</code></td><td>no</td><td>one line under its name</td></tr>
 <tr><td><code>category</code></td><td>no</td><td>which shelf it sits on in Module Manager and the store: <code>looks</code>, <code>sources</code>, <code>integrations</code>, <code>audio_fx</code>, <code>minigames</code>, <code>lyrics</code>, <code>info</code> or <code>tools</code>. leave it out and mochy works it out from what your module adds</td></tr>
+<tr><td><code>subcategory</code></td><td>no</td><td>the row inside its shelf, so people can narrow a shelf down: see <a href="#modules-shelves">shelves &amp; rows</a></td></tr>
 <tr><td><code>flairs</code></td><td>no</td><td>up to three short tags under its name, like <code>["hi-res", "must have"]</code> or one line <code>"hi-res, must have"</code>. hi-res, lossless, must have, paid, beta and minigame get their own colour</td></tr>
 <tr><td><code>author</code></td><td>no</td><td>you! shown under module info</td></tr>
 <tr><td><code>icon</code>, <code>banner</code></td><td>no</td><td><a href="#modules-art">pictures</a> for its row and page</td></tr>
@@ -623,6 +624,48 @@ echo "built build/neon-night.mochyymodule.zip"</code></pre>
 </ul>
 <h2>Numbers and text</h2>
 <p>mochy is forgiving: <code>"12"</code> and <code>12</code> both work, so do <code>"true"</code> and <code>true</code>. every number is kept in range, so a typo can never break anything: a size of 500 just becomes the biggest one allowed. colours are <code>"#RRGGBB"</code> or <code>"#AARRGGBB"</code> (the first two digits are how see-through it is).</p>
+</article>
+
+<article class="page" id="modules-shelves" data-group="Modules" data-title="Shelves &amp; rows">
+<h1>Shelves &amp; rows</h1>
+<p class="sub">where your module sits in Module Manager and the store</p>
+<p>Module Manager has a tile for each shelf (looks, sources, module packs, integrations, audio fx, minigames). some shelves split into rows, and people tap a row's chip at the top of the shelf to see only those. your module says its shelf with <code>category</code> and its row with <code>subcategory</code>:</p>
+<pre><code>{
+  "id": "neon-night",
+  "name": "Neon Night",
+  "category": "looks",
+  "subcategory": "player",
+  "flairs": ["glow", "dark"]
+}</code></pre>
+<h2>The rows</h2>
+<div class="tbl"><table>
+<tr><th>shelf</th><th><code>subcategory</code></th><th>for</th></tr>
+<tr><td rowspan="4"><code>looks</code></td><td><code>player</code></td><td>a now playing screen of your own</td></tr>
+<tr><td><code>theme</code></td><td>the whole app: colours, corners, backgrounds, a <code>theme</code> block</td></tr>
+<tr><td><code>bar</code></td><td>a nav bar or its glass</td></tr>
+<tr><td><code>font</code></td><td>a font and nothing else</td></tr>
+<tr><td rowspan="4"><code>sources</code></td><td><code>stream</code></td><td>plays songs</td></tr>
+<tr><td><code>catalog</code></td><td>search and home, the songs come from elsewhere</td></tr>
+<tr><td><code>lyrics</code></td><td>lyrics</td></tr>
+<tr><td><code>info</code></td><td>song info, covers or canvas</td></tr>
+<tr><td rowspan="4"><code>audio_fx</code></td><td><code>eq</code></td><td>an equalizer</td></tr>
+<tr><td><code>effects</code></td><td>reverb, saturation and the like</td></tr>
+<tr><td><code>spatial</code></td><td>surround, atmos and 3d</td></tr>
+<tr><td><code>dsp</code></td><td>liveprog scripts</td></tr>
+</table></div>
+<p>mochy also understands the words people usually write, so <code>"whole app"</code> means <code>theme</code>, <code>"navbar"</code> means <code>bar</code> and <code>"equalizer"</code> means <code>eq</code>. a row that doesn't belong to your shelf is ignored.</p>
+<h2>Leaving it out</h2>
+<p>you don't have to write either. mochy works out the shelf from what your module adds, and the row from its parts: a <code>player</code> makes it a player, a <code>theme</code> or app background a theme, a <code>bar</code> or <code>glass</code> a nav bar, a module that plays songs a stream. writing them yourself is only needed when that guess is wrong.</p>
+<h2>Modules with their own code and packs</h2>
+<p>a module with its own code (or a provider in a <code>.mochypck</code>) says the same things through <code>ModuleIdentity</code>:</p>
+<pre><code>class NeonNight : LookModule, ModuleIdentity {
+    override val category = "looks"
+    override val subcategory = "player"
+    override val flairs = listOf("glow", "dark")
+}</code></pre>
+<p>a zip's <code>manifest.json</code> wins over its code, so you can move a module to another row without building it again.</p>
+<h2>In the store</h2>
+<p>the store reads the same fields from the zip you post in Discord. the post's forum flairs count too: a <code>Player</code> or <code>Nav bar</code> flair puts it in that row, and <code>Hi-Res</code>, <code>Must have</code> or <code>Minigame</code> flairs put it on those charts. the mods can add or take any module off a chart with <code>/chart add</code> and <code>/chart remove</code>, and a module they took off stays off even if its flair matches.</p>
 </article>
 
 <article class="page" id="modules-art" data-group="Modules" data-title="Icon &amp; banner">

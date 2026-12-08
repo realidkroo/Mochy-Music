@@ -77,6 +77,8 @@ internal class CodeSkinModule private constructor(
     // the zip's manifest speaks first, then whatever its own code says about itself
     override val category: String? = manifest.categoryName ?: inner.category
 
+    override val subcategory: String? = manifest.subcategoryName ?: inner.subcategory
+
     override val flairs: List<String> = manifest.flairNames.ifEmpty { inner.flairs }
 
     private val settings = ManifestSettings(manifest)

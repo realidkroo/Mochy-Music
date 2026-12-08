@@ -72,6 +72,7 @@ internal object Wire {
         val isServiceIntegration: Boolean = false,
         val integrationCapabilities: Set<IntegrationCapability> = emptySet(),
         val category: String? = null,
+        val subcategory: String? = null,
         val flairs: List<String> = emptyList(),
     )
 
@@ -130,6 +131,7 @@ internal object Wire {
         }
         if (module is ModuleIdentity) {
             put("category", module.category)
+            put("subcategory", module.subcategory)
             put("flairs", strings(module.flairs))
         }
     }
@@ -153,6 +155,7 @@ internal object Wire {
         integrationCapabilities = o.strings("integrationCapabilities").mapNotNull { enumOrNull<IntegrationCapability>(it) }.toSet(),
         // an older zip never sends these, so they read as missing and mochy works them out itself
         category = o.text("category"),
+        subcategory = o.text("subcategory"),
         flairs = o.strings("flairs"),
     )
 

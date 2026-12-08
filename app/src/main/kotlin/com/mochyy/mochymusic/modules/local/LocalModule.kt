@@ -57,6 +57,8 @@ internal class LocalModule(private val manifest: WebModuleManifest, files: File?
 
     override val category: String? = manifest.categoryName
 
+    override val subcategory: String? = manifest.subcategoryName
+
     override val flairs: List<String> = manifest.flairNames
 
     private val settings = ManifestSettings(manifest)

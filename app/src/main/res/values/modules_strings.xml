@@ -352,6 +352,19 @@
     <string name="module_category_lyrics">Lyrics</string>
     <string name="module_category_info">Song info</string>
     <string name="module_category_tools">Tools</string>
+    <string name="module_sub_all">All</string>
+    <string name="module_sub_player">Player</string>
+    <string name="module_sub_theme">Whole-app theme</string>
+    <string name="module_sub_bar">Nav bar</string>
+    <string name="module_sub_font">Font</string>
+    <string name="module_sub_stream">Streaming</string>
+    <string name="module_sub_catalog">Search &amp; home</string>
+    <string name="module_sub_lyrics">Lyrics</string>
+    <string name="module_sub_info">Song info</string>
+    <string name="module_sub_eq">Equalizer</string>
+    <string name="module_sub_effects">Effects</string>
+    <string name="module_sub_spatial">Spatial</string>
+    <string name="module_sub_dsp">DSP scripts</string>
 
     <!-- app manager: the slots, their sheets and the node editor -->
     <string name="slot_item_local">Your library</string>

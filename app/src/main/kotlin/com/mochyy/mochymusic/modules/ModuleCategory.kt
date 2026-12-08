@@ -50,6 +50,48 @@ enum class ModuleCategory(val wire: String) {
     }
 }
 
+/** the row inside a category: what kind of look, source or effect it is; [category] is the hub tile it sits under */
+enum class ModuleSubcategory(val wire: String, val category: ModuleCategory) {
+    Player("player", ModuleCategory.Looks),
+    Theme("theme", ModuleCategory.Looks),
+    Bar("bar", ModuleCategory.Looks),
+    Font("font", ModuleCategory.Looks),
+    Stream("stream", ModuleCategory.Sources),
+    Catalog("catalog", ModuleCategory.Sources),
+    Lyrics("lyrics", ModuleCategory.Sources),
+    Info("info", ModuleCategory.Sources),
+    Eq("eq", ModuleCategory.AudioFx),
+    Effects("effects", ModuleCategory.AudioFx),
+    Spatial("spatial", ModuleCategory.AudioFx),
+    Dsp("dsp", ModuleCategory.AudioFx),
+    ;
+
+    companion object {
+        // the words makers write, so "whole app", "navbar" or "equalizer" land on the right row
+        private val Aliases = mapOf(
+            "player" to Player, "players" to Player, "now_playing" to Player,
+            "theme" to Theme, "themes" to Theme, "whole_app" to Theme, "app" to Theme, "app_theme" to Theme,
+            "bar" to Bar, "nav_bar" to Bar, "navbar" to Bar, "navigation" to Bar, "glass" to Bar,
+            "font" to Font, "fonts" to Font, "type" to Font,
+            "stream" to Stream, "streaming" to Stream, "audio" to Stream, "songs" to Stream,
+            "catalog" to Catalog, "search" to Catalog, "home" to Catalog,
+            "lyrics" to Lyrics, "lyric" to Lyrics,
+            "info" to Info, "song_info" to Info, "metadata" to Info, "covers" to Info, "canvas" to Info,
+            "eq" to Eq, "equalizer" to Eq, "equaliser" to Eq,
+            "effects" to Effects, "effect" to Effects, "fx" to Effects,
+            "spatial" to Spatial, "surround" to Spatial, "atmos" to Spatial, "3d" to Spatial,
+            "dsp" to Dsp, "script" to Dsp, "scripts" to Dsp, "liveprog" to Dsp,
+        )
+
+        fun parse(raw: String?): ModuleSubcategory? {
+            val key = raw?.trim()?.lowercase()?.replace(' ', '_')?.replace('-', '_') ?: return null
+            return Aliases[key] ?: Aliases[key.replace("_", "")]
+        }
+
+        fun of(category: ModuleCategory): List<ModuleSubcategory> = entries.filter { it.category == category }
+    }
+}
+
 object ModuleCategories {
 
     fun of(entry: ModuleEntry): ModuleCategory = of(entry.module)
@@ -66,6 +108,43 @@ object ModuleCategories {
             ModuleFeature.Lyrics in adds -> ModuleCategory.Lyrics
             ModuleFeature.Metadata in adds || ModuleFeature.Cover in adds || ModuleFeature.Canvas in adds -> ModuleCategory.Info
             else -> ModuleCategory.Tools
+        }
+    }
+
+    /** which row of its hub tile a module sits in: what it says, as long as that row belongs to its tile, else what it adds; null when its tile has no rows */
+    fun subOf(module: MochyModule): ModuleSubcategory? {
+        val tile = of(module).onHub()
+        ModuleSubcategory.parse((module as? ModuleIdentity)?.subcategory)?.takeIf { it.category == tile }?.let { return it }
+        val adds = module.adds
+        return when (tile) {
+            ModuleCategory.Looks -> lookRow(module)
+            ModuleCategory.Sources -> when {
+                ModuleFeature.AudioSource in adds -> ModuleSubcategory.Stream
+                ModuleFeature.Catalog in adds -> ModuleSubcategory.Catalog
+                ModuleFeature.Lyrics in adds -> ModuleSubcategory.Lyrics
+                ModuleFeature.Metadata in adds || ModuleFeature.Cover in adds || ModuleFeature.Canvas in adds -> ModuleSubcategory.Info
+                else -> null
+            }
+            ModuleCategory.AudioFx -> ModuleSubcategory.Effects
+            else -> null
+        }
+    }
+
+    // reads the look's own parts, which parses it, so callers do this off the main thread
+    private fun lookRow(module: MochyModule): ModuleSubcategory? {
+        val skin = (module as? com.mochyy.mochymusic.modules.skin.SkinSource)?.skin
+            // a look with no parts of its own only sets mochy's own options, a player style among them
+            ?: return if (runCatching { (module as? com.mochyy.mochymusic.module.LookModule)?.look?.containsKey(com.mochyy.mochymusic.module.LookSetting.PLAYER_STYLE) }.getOrNull() == true) {
+                ModuleSubcategory.Player
+            } else {
+                ModuleSubcategory.Theme
+            }
+        return when {
+            skin.theme != null || skin.appBackground != null -> ModuleSubcategory.Theme
+            skin.players.isNotEmpty() || skin.mini != null -> ModuleSubcategory.Player
+            skin.bar != null || skin.glass != null -> ModuleSubcategory.Bar
+            skin.font != null -> ModuleSubcategory.Font
+            else -> ModuleSubcategory.Theme
         }
     }
 

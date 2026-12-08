@@ -38,9 +38,10 @@ interface ModuleArt : MochyModule {
     val banner: String? get() = null
 }
 
-/** what shelf a module sits on (looks, sources, integrations, audio_fx, minigames, lyrics, info, tools) and up to three short flairs; mochy works both out from adds when they're missing */
+/** what shelf a module sits on (looks, sources, integrations, audio_fx, minigames, lyrics, info, tools), the row inside it (subcategory, like player or theme under looks) and up to three short flairs; mochy works them out from adds when they're missing */
 interface ModuleIdentity : MochyModule {
     val category: String? get() = null
+    val subcategory: String? get() = null
     val flairs: List<String> get() = emptyList()
 }
 
