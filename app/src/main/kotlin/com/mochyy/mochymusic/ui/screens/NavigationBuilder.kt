@@ -431,16 +431,17 @@ fun NavGraphBuilder.navigationBuilder(
         com.mochyy.mochymusic.ui.screens.settings.integrations.IntegrationsScreen(navController = navController)
     }
 
-    composable(com.mochyy.mochymusic.ui.screens.settings.integrations.spotify.SpotifyRoute) {
-        com.mochyy.mochymusic.ui.screens.settings.integrations.spotify.SpotifyScreen(navController = navController)
-    }
 
-    composable(com.mochyy.mochymusic.ui.screens.settings.integrations.apple.AppleMusicIntegrationRoute) {
-        com.mochyy.mochymusic.ui.screens.settings.integrations.apple.AppleMusicIntegrationScreen(navController = navController)
-    }
 
-    composable(com.mochyy.mochymusic.ui.screens.settings.integrations.navidrome.NavidromeIntegrationRoute) {
-        com.mochyy.mochymusic.ui.screens.settings.integrations.navidrome.NavidromeScreen(navController = navController)
+    // one service's manage page, for every integration module
+    composable(
+        route = com.mochyy.mochymusic.ui.screens.settings.integrations.IntegrationManageRoutePattern,
+        arguments = listOf(navArgument("id") { type = NavType.StringType }),
+    ) { entry ->
+        com.mochyy.mochymusic.ui.screens.settings.integrations.IntegrationManageScreen(
+            navController = navController,
+            serviceId = entry.arguments?.getString("id").orEmpty(),
+        )
     }
 
     composable(com.mochyy.mochymusic.ui.screens.settings.integrations.discord.DiscordRoute) {
@@ -579,6 +580,26 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable(com.mochyy.mochymusic.ui.screens.settings.modules.ModulesRoute) {
         com.mochyy.mochymusic.ui.screens.settings.modules.ModulesScreen(navController = navController)
+    }
+    // one shelf of the module manager
+    composable(
+        route = com.mochyy.mochymusic.ui.screens.settings.modules.ModuleCategoryRoutePattern,
+        arguments = listOf(navArgument("id") { type = NavType.StringType }),
+    ) { entry ->
+        com.mochyy.mochymusic.ui.screens.settings.modules.ModuleCategoryScreen(
+            navController = navController,
+            category = com.mochyy.mochymusic.modules.ModuleCategory.fromWire(entry.arguments?.getString("id")) ?: com.mochyy.mochymusic.modules.ModuleCategory.Sources,
+        )
+    }
+    // the node editor, opened on one slot's node when a setting sent us here
+    composable(
+        route = com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoutePattern,
+        arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null }),
+    ) { entry ->
+        com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerScreen(
+            navController = navController,
+            focus = com.mochyy.mochymusic.modules.graph.Slot.fromWire(entry.arguments?.getString("focus")),
+        )
     }
     // a module's card grows into its store page like a playlist's cover, and the store recedes behind it
     coverSourceComposable(com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute) {

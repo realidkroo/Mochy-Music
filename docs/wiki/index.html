@@ -590,6 +590,8 @@ echo "built build/neon-night.mochyymodule.zip"</code></pre>
 <tr><td><code>name</code></td><td>id or name</td><td>what people see</td></tr>
 <tr><td><code>version</code></td><td>no</td><td>shown on its row and page, and on the update button. bump it every time</td></tr>
 <tr><td><code>description</code></td><td>no</td><td>one line under its name</td></tr>
+<tr><td><code>category</code></td><td>no</td><td>which shelf it sits on in Module Manager and the store: <code>looks</code>, <code>sources</code>, <code>integrations</code>, <code>audio_fx</code>, <code>minigames</code>, <code>lyrics</code>, <code>info</code> or <code>tools</code>. leave it out and mochy works it out from what your module adds</td></tr>
+<tr><td><code>flairs</code></td><td>no</td><td>up to three short tags under its name, like <code>["hi-res", "must have"]</code> or one line <code>"hi-res, must have"</code>. hi-res, lossless, must have, paid, beta and minigame get their own colour</td></tr>
 <tr><td><code>author</code></td><td>no</td><td>you! shown under module info</td></tr>
 <tr><td><code>icon</code>, <code>banner</code></td><td>no</td><td><a href="#modules-art">pictures</a> for its row and page</td></tr>
 <tr><td><code>resources</code></td><td>no</td><td>what a server answers: <code>search</code> + <code>stream</code> plays songs, <code>lyrics</code> makes it a lyrics provider, <code>metadata</code> a song info provider. plain names or <code>{ "name": "search" }</code></td></tr>

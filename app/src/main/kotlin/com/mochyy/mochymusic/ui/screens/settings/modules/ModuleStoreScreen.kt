@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
+import com.mochyy.mochymusic.modules.ModuleFlairs
 import android.graphics.Shader
 import android.os.Build
 import androidx.compose.ui.draw.drawWithCache
@@ -372,16 +373,11 @@ private fun FactLine() {
     Box(Modifier.padding(horizontal = 14.dp).width(1.5.dp).fillMaxHeight().background(PageSoft))
 }
 
-// the first two flairs stacked in small pills, as the forum names them
+// the first two flairs stacked in small pills, as the forum names them, in the colours the hub gives them
 @Composable
 private fun Flairs(tags: List<String>) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        tags.take(2).forEach { tag ->
-            Text(
-                tag, color = PageInk, fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 9.sp, lineHeight = 11.sp, maxLines = 1,
-                modifier = Modifier.clip(CircleShape).background(PageCard).padding(horizontal = 8.dp, vertical = 2.dp),
-            )
-        }
+        ModuleFlairs.ofTags(tags.take(2)).forEach { flair -> FlairPill(flair, small = true) }
     }
 }
 

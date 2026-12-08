@@ -26,11 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -105,7 +101,7 @@ internal fun ModuleLogo(id: String, name: String, size: Int = 46, art: String? =
                 // a picture that won't load still leaves the module recognisable
                 error = { LetterMark(name, size) },
             )
-            logo != null -> Image(painterResource(logo), null, contentScale = ContentScale.Crop, modifier = Modifier.size(size.dp))
+            logo != null -> Image(com.mochyy.mochymusic.ui.component.rememberLogoPainter(logo), null, contentScale = ContentScale.Crop, modifier = Modifier.size(size.dp))
             else -> LetterMark(name, size)
         }
     }
@@ -167,11 +163,6 @@ internal fun featureLabel(feature: ModuleFeature): Int = when (feature) {
     ModuleFeature.Canvas -> R.string.module_adds_canvas
     ModuleFeature.Integration -> R.string.module_adds_integration
 }
-
-/** "Songs · Lyrics", what a module adds in a few words */
-@Composable
-internal fun featureSummary(adds: Set<ModuleFeature>): String =
-    ModuleFeature.entries.filter { it in adds }.map { stringResource(featureLabel(it)) }.joinToString(" · ")
 
 /** on or off, and the account it's on, in one short line */
 @Composable
@@ -267,61 +258,41 @@ private fun DonePill(onClick: () -> Unit) {
     )
 }
 
-/** an empty slot drawn in dashes with a square plus in it: there's room for a module here */
+/** a clean matte add card with a plus tile and no outline: there's room for a module here */
 @Composable
 internal fun DashedSlot(text: String, onClick: () -> Unit, compact: Boolean = false) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(ModuleRowColor)
-            .drawBehind {
-                val inset = 1.dp.toPx()
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.32f),
-                    topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
-                    size = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2),
-                    cornerRadius = CornerRadius(23.dp.toPx()),
-                    style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14.dp.toPx(), 10.dp.toPx()))),
-                )
-            }
+            .background(Color(0xFF1A1A1D))
             .clickable(onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = if (compact) 16.dp else 22.dp),
+            .padding(horizontal = 20.dp, vertical = if (compact) 14.dp else 22.dp),
     ) {
         if (compact) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PlusSquare(size = 40.dp)
+                PlusSquare(size = 38.dp)
                 Spacer(Modifier.width(14.dp))
-                Text(text, fontFamily = InterFontFamily, fontSize = 16.sp, color = Color.White.copy(alpha = 0.85f))
+                Text(text, fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Color.White.copy(alpha = 0.88f))
             }
         } else {
-            Text(text, fontFamily = InterFontFamily, fontSize = 19.sp, letterSpacing = (-0.3).sp, color = Color.White.copy(alpha = 0.88f))
+            Text(text, fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 18.sp, letterSpacing = (-0.3).sp, color = Color.White.copy(alpha = 0.88f))
             Spacer(Modifier.height(14.dp))
-            PlusSquare(size = 52.dp)
+            PlusSquare(size = 48.dp)
         }
     }
 }
 
-// the mock's outlined square with a thin plus
+// a soft filled rounded tile with a clean plus, no border
 @Composable
 private fun PlusSquare(size: Dp) {
     Box(
         modifier = Modifier
             .size(size)
-            .clip(RoundedCornerShape(size * 0.2f))
-            .drawBehind {
-                val stroke = 1.2.dp.toPx()
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.75f),
-                    topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
-                    size = androidx.compose.ui.geometry.Size(this.size.width - stroke, this.size.height - stroke),
-                    cornerRadius = CornerRadius(this.size.minDimension * 0.2f),
-                    style = Stroke(stroke),
-                )
-                val arm = this.size.minDimension * 0.32f
-                val c = center
-                drawLine(Color.White, c.copy(x = c.x - arm), c.copy(x = c.x + arm), stroke)
-                drawLine(Color.White, c.copy(y = c.y - arm), c.copy(y = c.y + arm), stroke)
-            },
-    )
+            .clip(RoundedCornerShape(size * 0.28f))
+            .background(Color(0xFF28282D)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.add), null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(size * 0.46f))
+    }
 }

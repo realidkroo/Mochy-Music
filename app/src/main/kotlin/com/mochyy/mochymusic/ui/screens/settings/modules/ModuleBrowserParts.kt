@@ -2,7 +2,6 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
-import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,19 +26,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.modules.ModuleFlairs
 import com.mochyy.mochymusic.modules.browser.FeedModule
 import com.mochyy.mochymusic.modules.browser.FeedPerson
 import com.mochyy.mochymusic.ui.component.containerTransformSource
@@ -47,6 +49,7 @@ import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
+import com.mochyy.mochymusic.viewmodels.StorePreset
 
 internal val BrowserCard = Color(0xFF292929)
 internal val BrowserChipOn = Color(0xFF525252)
@@ -171,10 +174,9 @@ private fun BannerArt(picture: String?, ratio: Float) {
     }
 }
 
-// icon, name and who made it, with the version and size under it in the list, and the pill at the end
+// icon, name and who made it, with its flairs under it in the list, and the pill at the end
 @Composable
 private fun ModuleRow(module: FeedModule, action: BrowserAction, fetching: Boolean, onAction: (FeedModule) -> Unit, getLabel: Boolean, detail: Boolean, modifier: Modifier) {
-    val context = LocalContext.current
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         ModuleLogo(module.moduleId ?: module.id, module.name, size = 49, art = module.icon, corner = 0.23f, fromStore = true)
         Spacer(Modifier.width(12.dp))
@@ -183,13 +185,9 @@ private fun ModuleRow(module: FeedModule, action: BrowserAction, fetching: Boole
             module.author?.let {
                 Text(stringResource(R.string.module_browser_by, it), color = BrowserSoft, fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (detail) {
-                val facts = remember(module.version, module.size) {
-                    listOfNotNull(module.version, module.size?.let { Formatter.formatShortFileSize(context, it) }).joinToString(" · ")
-                }
-                if (facts.isNotEmpty()) {
-                    Text(facts, color = BrowserSoft, fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+            // the list shows its flairs in the same colours as the hub; version and size wait on its page
+            if (detail && module.tags.isNotEmpty()) {
+                FlairRow(remember(module.tags) { ModuleFlairs.ofTags(module.tags.take(2)) }, Modifier.padding(top = 4.dp), small = true)
             }
         }
         Spacer(Modifier.width(6.dp))
@@ -345,3 +343,53 @@ internal fun ActionPill(action: BrowserAction, fetching: Boolean, getLabel: Bool
 
 // the pills that do something stand out in white; added and locked stay grey
 private val BrowserAction.isBright get() = this == BrowserAction.Add || this == BrowserAction.Update || this == BrowserAction.Open || this == BrowserAction.View
+
+/** the store's search by tiles in a 2 by 2 grid; a tap narrows the list below, a second tap lets it go */
+@Composable
+internal fun SearchByTiles(selected: StorePreset?, onSelect: (StorePreset) -> Unit, modifier: Modifier = Modifier) {
+    val tiles = listOf(
+        Triple(StorePreset.MustHave, R.string.module_store_must_have, Color(0xFF69F0AE)),
+        Triple(StorePreset.Popular, R.string.module_store_popular, Color(0xFFFF8AD8)),
+        Triple(StorePreset.HiRes, R.string.module_store_hi_res, Color(0xFF7CB8FF)),
+        Triple(StorePreset.Minigame, R.string.module_store_minigame, Color(0xFFF2D14B)),
+    )
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        tiles.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { (preset, label, tint) ->
+                    SearchByTile(stringResource(label), tint, picked = selected == preset, onClick = { onSelect(preset) }, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+// a borderless matte card with a big soft circle cut off at its left edge and the label bottom-right like the mockup
+@Composable
+private fun SearchByTile(label: String, tint: Color, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .height(82.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(if (picked) Color.White else BrowserCard)
+            .clickable(onClick = onClick)
+            .drawBehind {
+                drawCircle(tint.copy(alpha = if (picked) 0.9f else 0.72f), radius = size.height * 0.48f, center = Offset(size.height * 0.14f, size.height * 0.64f))
+            }
+            .padding(start = 52.dp, end = 14.dp, top = 10.dp, bottom = 12.dp),
+        contentAlignment = Alignment.BottomEnd,
+    ) {
+        Text(
+            label,
+            color = if (picked) Color.Black else Color.White,
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp,
+            lineHeight = 18.sp,
+            letterSpacing = (-0.3).sp,
+            textAlign = TextAlign.End,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}

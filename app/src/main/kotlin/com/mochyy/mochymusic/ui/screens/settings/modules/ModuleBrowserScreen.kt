@@ -86,7 +86,9 @@ import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.ModuleBrowserViewModel
 import com.mochyy.mochymusic.viewmodels.ModulesViewModel
+import com.mochyy.mochymusic.viewmodels.StorePreset
 import com.mochyy.mochymusic.viewmodels.matching
+import com.mochyy.mochymusic.viewmodels.preset
 import kotlinx.coroutines.launch
 
 const val ModuleBrowserRoute = "module_browser"
@@ -113,6 +115,7 @@ fun ModuleBrowserScreen(
     val entries by modules.entries.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
+    var preset by rememberSaveable { mutableStateOf<StorePreset?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var termsAccepted by rememberPreference(ModuleStoreTermsKey, 0)
     val (username) = rememberPreference(UsernameKey, "")
@@ -131,7 +134,9 @@ fun ModuleBrowserScreen(
         else -> 1
     }
     val store = page as? FeedResult.Modules
-    val rows = remember(store, query, category, columns) { store?.modules?.matching(query, category).orEmpty().chunked(columns) }
+    val rows = remember(store, query, category, preset, columns) {
+        store?.modules?.matching(query, category)?.preset(preset, store.chart).orEmpty().chunked(columns)
+    }
     val pending = remember(store, entries, added) { pendingUpdates(store?.modules.orEmpty(), entries, added) }
     val featuredWidth = min(pageWidth - StorePadding - FeaturedPeek, FeaturedMaxWidth)
     val halfPick = with(LocalDensity.current) { ((featuredWidth + FeaturedGap) / 2).toPx() }
@@ -139,8 +144,8 @@ fun ModuleBrowserScreen(
         derivedStateOf { picks.firstVisibleItemIndex + if (picks.firstVisibleItemScrollOffset > halfPick) 1 else 0 }
     }
     val glow = store?.chart?.getOrNull(focused)?.let { it.banner ?: it.icon }
-    // the chips' slot follows the top picks' title and row, the updates row, and the categories title
-    val chipsIndex = (if (store?.chart.isNullOrEmpty()) 0 else 2) + (if (pending.isEmpty()) 0 else 1) + 1
+    // the chips' slot follows the top picks' title and row, the updates row, the search by title and tiles, and the categories title
+    val chipsIndex = (if (store?.chart.isNullOrEmpty()) 0 else 2) + (if (pending.isEmpty()) 0 else 1) + 2 + 1
     val stick = rememberStick(list, chipsIndex, statusTop)
     val veil = rememberVeil(list)
     val searchShown = animateFloatAsState(if (searching) 1f else 0f, tween(300, easing = FastOutSlowInEasing), label = "search")
@@ -200,6 +205,8 @@ fun ModuleBrowserScreen(
                         featuredWidth = featuredWidth,
                         pending = pending,
                         onUpdates = { overlay.showModuleUpdates(viewModel, modules) },
+                        preset = preset,
+                        onPreset = { picked -> preset = if (preset == picked) null else picked },
                         added = added,
                         fetching = fetching,
                         onOpen = open,
@@ -260,6 +267,8 @@ private fun LazyListScope.storeItems(
     featuredWidth: Dp,
     pending: List<PendingUpdate>,
     onUpdates: () -> Unit,
+    preset: StorePreset?,
+    onPreset: (StorePreset) -> Unit,
     added: AddedModules,
     fetching: String?,
     onOpen: (FeedModule) -> Unit,
@@ -278,6 +287,12 @@ private fun LazyListScope.storeItems(
         item(key = "updates", contentType = "updates") {
             UpdatesRow(pending, onClick = onUpdates, modifier = Modifier.padding(start = StorePadding, end = StorePadding, bottom = 26.dp))
         }
+    }
+    item(key = "search-by-title", contentType = "title") {
+        BrowserSectionTitle(stringResource(R.string.module_store_search_by), Modifier.padding(start = StorePadding, end = StorePadding, bottom = 14.dp))
+    }
+    item(key = "search-by", contentType = "search-by") {
+        SearchByTiles(preset, onPreset, Modifier.padding(start = StorePadding, end = StorePadding, bottom = 26.dp))
     }
     item(key = CategoriesKey, contentType = "title") {
         Box(
