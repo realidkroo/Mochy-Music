@@ -23,7 +23,7 @@
     <string name="module_remove_body">Its settings and anything you added to it go with it. You can add it again any time.</string>
     <string name="modules_find_more_body">A module is a service someone else runs. Mochy only asks it for songs, lyrics or a look, and it can\'t touch anything else in the app.</string>
     <string name="modules_add_from_link">Add from a link</string>
-    <string name="modules_link_hint">https://… or a GitHub project</string>
+    <string name="modules_link_hint">https://… or a GitHub project. Paste a few, one per line</string>
     <string name="modules_link_check">Check the link</string>
     <string name="modules_link_checking">Checking…</string>
     <string name="modules_link_not_a_link">That doesn\'t look like a link. It should start with https://</string>
@@ -31,7 +31,7 @@
     <string name="modules_link_not_a_module">That link answered, but it isn\'t a module Mochy can use.</string>
     <string name="modules_link_website">That\'s a website, not a module. If it\'s a Monochrome site, add it on Monochrome\'s page under Servers instead.</string>
     <string name="modules_add_from_file">Add from a file</string>
-    <string name="modules_add_from_file_body">A module someone sent you as a .zip. A look works straight from the file, and so does one that brings its own code. Others that play songs or lyrics need their service online.</string>
+    <string name="modules_add_from_file_body">A module someone sent you as a .zip or .mochypck. You can pick several at once. A look works straight from the file, and so does one that brings its own code. Others that play songs or lyrics need their service online.</string>
     <string name="modules_choose_zip">Choose a .zip</string>
     <string name="modules_file_not_a_zip">That file isn\'t a module. A module\'s .zip has a manifest.json inside it.</string>
     <string name="modules_file_needs_url">This module plays songs or lyrics, but its .zip doesn\'t say where from. Its manifest.json needs a \"url\" pointing at its service.</string>
@@ -523,5 +523,41 @@
     <string name="template_save_title">Save this setup</string>
     <string name="template_name_hint">Name it</string>
     <string name="template_save">Save</string>
+
+    <!-- adding several modules at once -->
+    <plurals name="modules_links_check">
+        <item quantity="one">Check %d link</item>
+        <item quantity="other">Check %d links</item>
+    </plurals>
+    <plurals name="modules_batch_all_ready">
+        <item quantity="one">This one is ready to add.</item>
+        <item quantity="other">All %d are ready to add.</item>
+    </plurals>
+    <string name="modules_batch_some_ready">%1$d of %2$d can be added. The others say why below.</string>
+    <plurals name="modules_batch_add">
+        <item quantity="one">Add %d module</item>
+        <item quantity="other">Add %d modules</item>
+    </plurals>
+    <string name="modules_batch_adding">Adding…</string>
+    <plurals name="modules_batch_added">
+        <item quantity="one">Added %d module</item>
+        <item quantity="other">Added %d modules</item>
+    </plurals>
+    <string name="modules_batch_some_failed">Added %1$d. These didn\'t go in: %2$s</string>
+    <string name="modules_batch_update">You have this one already, adding it updates it</string>
+    <string name="modules_batch_pack_verified">Official pack · %1$d inside</string>
+    <string name="modules_batch_pack_community">Community pack · %1$d inside</string>
+    <string name="modules_pack_unreadable">Mochy couldn\'t open that file. Try picking it again.</string>
+    <string name="modules_pack_too_big">That pack is too big for Mochy to take.</string>
+    <string name="modules_pack_too_new">That pack was made for a newer Mochy. Update Mochy, then try again.</string>
+    <string name="modules_pack_too_old">That pack was made for an older Mochy. Ask whoever made it for an updated copy.</string>
+    <string name="modules_pack_damaged">That pack is damaged or didn\'t finish downloading. Download it again and try once more.</string>
+    <string name="modules_pack_unsafe">That pack has files in it Mochy won\'t open, so it wasn\'t added.</string>
+    <string name="modules_pack_empty">That pack has nothing in it Mochy can run.</string>
+    <string name="modules_pack_native">This pack brings its own native code, and only packs signed by Mochy can do that.</string>
+    <string name="modules_pack_needs_81">This pack needs Android 8.1 or newer.</string>
+    <string name="modules_pack_needs_8">Community packs need Android 8 or newer.</string>
+    <string name="modules_pack_id_taken">It goes by the same inside name as a module you already have (%1$s). Remove that one first, or ask its maker to rename theirs.</string>
+    <string name="modules_pack_unknown_problem">Mochy couldn\'t check that pack, so it wasn\'t added. Try downloading it again.</string>
 
 </resources>

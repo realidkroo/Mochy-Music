@@ -124,10 +124,18 @@ internal object MochyPackManager {
         preinstalled: Boolean,
         open: () -> InputStream?,
     ): PackCheckOutcome {
-        // a folder of its own for the preinstalled one, so a pack being added by hand at the same moment isn't wiped
-        val stageDir = File(context.cacheDir, if (preinstalled) "pack_preinstall" else "pack_check").apply {
-            deleteRecursively()
-            mkdirs()
+        // a folder of its own for the preinstalled one, and one per check by hand, so several packs picked at once each keep their file until added
+        val stageDir = if (preinstalled) {
+            File(context.cacheDir, "pack_preinstall").apply {
+                deleteRecursively()
+                mkdirs()
+            }
+        } else {
+            val root = File(context.cacheDir, "pack_check").apply { mkdirs() }
+            // checks nobody added or cancelled are cleared once they're an hour old
+            val stale = System.currentTimeMillis() - 60 * 60 * 1000L
+            root.listFiles()?.filter { it.lastModified() < stale }?.forEach { it.deleteRecursively() }
+            File(root, java.util.UUID.randomUUID().toString()).apply { mkdirs() }
         }
         val stagedFile = File(stageDir, "candidate.mochypck")
         val copied = runCatching {

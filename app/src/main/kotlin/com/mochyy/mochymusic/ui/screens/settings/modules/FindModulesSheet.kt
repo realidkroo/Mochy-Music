@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -56,6 +57,7 @@ import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.SheetLabel
 import com.mochyy.mochymusic.ui.component.SheetPillButton
+import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.component.SheetTextField
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
@@ -73,10 +75,14 @@ internal val ZipTypes = arrayOf("*/*")
 fun PopupSheetState.showFindModulesSheet(viewModel: ModulesViewModel, onAdded: (String) -> Unit) {
     var sheet: PopupSheetHandle? = null
     sheet = showWithHandle {
-        FindModulesContent(viewModel, onAdded = { id ->
-            sheet?.dismiss()
-            onAdded(id)
-        })
+        FindModulesContent(
+            viewModel,
+            onAdded = { id ->
+                sheet?.dismiss()
+                onAdded(id)
+            },
+            onDismiss = { sheet?.dismiss() },
+        )
     }
 }
 
@@ -144,7 +150,7 @@ private fun AddCheckedContent(ready: LinkCheck.Ready, viewModel: ModulesViewMode
 }
 
 @Composable
-private fun FindModulesContent(viewModel: ModulesViewModel, onAdded: (String) -> Unit) {
+private fun FindModulesContent(viewModel: ModulesViewModel, onAdded: (String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val overlay = LocalZoomOutOverlayState.current
     val scope = rememberCoroutineScope()
@@ -156,6 +162,8 @@ private fun FindModulesContent(viewModel: ModulesViewModel, onAdded: (String) ->
     var problemFromFile by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf<LinkCheck.Ready?>(null) }
     var readyPack by remember { mutableStateOf<PreparedPack?>(null) }
+    // several links or files at once, checked and waiting for one yes
+    var batch by remember { mutableStateOf<List<BatchItem>?>(null) }
     var catalog by remember { mutableStateOf<Result<List<CatalogModule>>?>(null) }
 
     LaunchedEffect(Unit) { catalog = viewModel.catalog() }
@@ -168,31 +176,27 @@ private fun FindModulesContent(viewModel: ModulesViewModel, onAdded: (String) ->
         }
     }
 
-    fun check(target: String) {
-        if (checking || target.isBlank()) return
+    // one thing gets the usual sheet for it, several get one list with a single yes for all of them
+    fun checkAll(links: List<String>, files: List<Uri>, fromFile: Boolean) {
+        if (checking || (links.isEmpty() && files.isEmpty())) return
         keyboard?.hide()
         checking = true
         problem = null
-        problemFromFile = false
+        problemFromFile = fromFile
         scope.launch {
-            show(viewModel.check(target))
+            if (links.size + files.size == 1) {
+                show(links.firstOrNull()?.let { viewModel.check(it) } ?: viewModel.checkZip(files.first()))
+            } else {
+                batch = checkBatch(viewModel, links, files.map { it to fileLabel(context, it) })
+            }
             checking = false
         }
     }
 
-    fun checkFile(uri: Uri) {
-        if (checking) return
-        checking = true
-        problem = null
-        problemFromFile = true
-        scope.launch {
-            show(viewModel.checkZip(uri))
-            checking = false
-        }
-    }
+    fun check(text: String) = checkAll(linksIn(text), emptyList(), fromFile = false)
 
-    val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) checkFile(uri)
+    val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        checkAll(emptyList(), uris, fromFile = true)
     }
 
     Column(
@@ -205,6 +209,45 @@ private fun FindModulesContent(viewModel: ModulesViewModel, onAdded: (String) ->
         Spacer(Modifier.height(6.dp))
         Text(stringResource(R.string.modules_find_more_body), color = SearchColors.Secondary, fontSize = 14.sp, lineHeight = 20.sp)
         Spacer(Modifier.height(22.dp))
+
+        val checkedBatch = batch
+        if (checkedBatch != null) {
+            ConfirmBatch(
+                items = checkedBatch,
+                adding = checking,
+                onAdd = {
+                    fun addAll() {
+                        checking = true
+                        scope.launch {
+                            val added = installBatch(context, viewModel, checkedBatch)
+                            checking = false
+                            when {
+                                added.ids.size == 1 && added.failed.isEmpty() -> onAdded(added.ids.first())
+                                added.failed.isEmpty() -> {
+                                    TopToaster.show(context.resources.getQuantityString(R.plurals.modules_batch_added, added.ids.size, added.ids.size))
+                                    onDismiss()
+                                }
+                                else -> {
+                                    TopToaster.error(context.getString(R.string.modules_batch_some_failed, added.ids.size, added.failed.joinToString(", ")))
+                                    onDismiss()
+                                }
+                            }
+                        }
+                    }
+                    val code = checkedBatch.mapNotNull { (it.result as? LinkCheck.Ready)?.takeIf { r -> r.code != null }?.name }
+                    if (code.isNotEmpty()) {
+                        overlay.showScriptWarningSheet(targetName = code.joinToString(", "), isCodeModule = true, onContinue = ::addAll)
+                    } else {
+                        addAll()
+                    }
+                },
+                onCancel = {
+                    checkedBatch.dropStaged()
+                    batch = null
+                },
+            )
+            return@Column
+        }
 
         val confirmingPack = readyPack
         if (confirmingPack != null) {
@@ -282,15 +325,21 @@ private fun FindModulesContent(viewModel: ModulesViewModel, onAdded: (String) ->
                 problem = null
             },
             placeholder = stringResource(R.string.modules_link_hint),
-            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { check(link) }),
+            // several links can go in at once, one per line
+            singleLine = false,
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Default),
         )
         problem?.takeIf { !problemFromFile }?.let { ProblemText(it) }
         Spacer(Modifier.height(14.dp))
+        val linkCount = linksIn(link).size
         SheetPillButton(
-            text = stringResource(if (checking) R.string.modules_link_checking else R.string.modules_link_check),
+            text = when {
+                checking -> stringResource(R.string.modules_link_checking)
+                linkCount > 1 -> pluralStringResource(R.plurals.modules_links_check, linkCount, linkCount)
+                else -> stringResource(R.string.modules_link_check)
+            },
             onClick = { check(link) },
-            enabled = link.isNotBlank() && !checking,
+            enabled = linkCount > 0 && !checking,
         )
 
         Spacer(Modifier.height(26.dp))
@@ -316,7 +365,7 @@ private fun FindModulesContent(viewModel: ModulesViewModel, onAdded: (String) ->
 internal fun linkProblem(context: android.content.Context, result: LinkCheck): String? = when (result) {
     is LinkCheck.Ready -> null
     is LinkCheck.ReadyPack -> null
-    is LinkCheck.InvalidPack -> context.getString(R.string.modules_pack_invalid, result.reason)
+    is LinkCheck.InvalidPack -> plainPackProblem(context, result.reason)
     LinkCheck.NotALink -> context.getString(R.string.modules_link_not_a_link)
     LinkCheck.NeedsHttp -> context.getString(R.string.modules_link_needs_http)
     LinkCheck.Unreachable -> context.getString(R.string.modules_link_unreachable)

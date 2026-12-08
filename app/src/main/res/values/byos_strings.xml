@@ -18,7 +18,7 @@
     <string name="modules_pack_fingerprint">SHA-256: %1$s</string>
     <string name="modules_pack_providers_count">%1$d providers bundled</string>
     <string name="modules_pack_invalid">That .mochypck file could not be verified: %1$s</string>
-    <string name="modules_choose_pack_or_zip">Choose .mochypck or .zip</string>
+    <string name="modules_choose_pack_or_zip">Choose .mochypck or .zip files</string>
 
     <plurals name="modules_pack_brings">
         <item quantity="one">Also adds %d module</item>
