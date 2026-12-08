@@ -12,4 +12,3 @@
     <string name="security_allow_http">Permitir HTTP</string>
     <string name="security_allow_http_desc">Permite que módulos usem HTTP sem criptografia para acessar um servidor neste celular, como um servidor no Termux, ou na sua rede doméstica e no Tailscale. O acesso à internet continua usando HTTPS, e um módulo neste celular só alcança a porta configurada para ele.</string>
 </resources>
-
