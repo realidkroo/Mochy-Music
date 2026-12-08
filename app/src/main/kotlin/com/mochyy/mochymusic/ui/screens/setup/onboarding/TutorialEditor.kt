@@ -198,7 +198,7 @@ private fun EditorHeader(statusTop: Dp, progress: () -> Float) {
                 painter = painterResource(R.drawable.arrow_back_ios),
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(15.dp).offset(x = 2.dp),
+                modifier = Modifier.size(15.dp).offset(x = (-0.5).dp),
             )
         }
         Column(modifier = Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
