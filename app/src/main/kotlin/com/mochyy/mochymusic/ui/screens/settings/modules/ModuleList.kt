@@ -79,6 +79,8 @@ internal fun ModuleList(
     // the lines only show while sorting; holding a card turns sorting on and picks that card up
     sorting: Boolean = false,
     onStartSorting: () -> Unit = {},
+    // false while the list is sorted by name, date or updates: that order isn't yours to drag, so holding a card does nothing
+    canSort: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -167,7 +169,7 @@ internal fun ModuleList(
                     ) {
                         ModuleCard(
                             entry, lifted = isDragged, updating = updating == id, onUpdate = { onUpdate(entry) }, onClick = { onOpen(entry) },
-                            hold = Modifier.pointerInput(id) {
+                            hold = if (!canSort) Modifier else Modifier.pointerInput(id) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         currentOnStartSorting()

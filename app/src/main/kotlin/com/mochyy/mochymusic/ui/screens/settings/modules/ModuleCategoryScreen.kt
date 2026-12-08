@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,19 +43,23 @@ import com.mochyy.mochymusic.modules.ModuleCategories
 import com.mochyy.mochymusic.modules.ModuleCategory
 import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.modules.ModuleOrigin
+import com.mochyy.mochymusic.modules.ModuleSubcategory
 import com.mochyy.mochymusic.modules.graph.SlotCandidates
 import com.mochyy.mochymusic.modules.pack.InstalledPackInfo
 import com.mochyy.mochymusic.ui.component.ActionPromptDialog
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
+import com.mochyy.mochymusic.ui.component.bleedHorizontally
 import com.mochyy.mochymusic.ui.screens.audiolab.LabChip
 import com.mochyy.mochymusic.ui.screens.audiolab.LabChips
 import com.mochyy.mochymusic.ui.screens.settings.integrations.integrationManageRoute
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.viewmodels.ModulesViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 const val ModuleCategoryRoutePattern = "modules/category/{id}"
 
@@ -62,6 +67,12 @@ fun moduleCategoryRoute(category: ModuleCategory) = "modules/category/${category
 
 /** how a shelf is sorted; your order is the one the app graph uses, so only it can be dragged */
 private enum class ShelfSort { Yours, Name, Recent, Updates }
+
+// the sub-category chip that shows every row
+private const val AllRows = "all"
+
+// the settings page's own side margin, which the chip rows reach past to the screen's edge
+private val ShelfPadding = 20.dp
 
 @Composable
 fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory, viewModel: ModulesViewModel = hiltViewModel()) {
@@ -82,12 +93,23 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
     }
     // match the hub's grouping so lyrics, song info and tools all show up inside sources
     val shelf = remember(entries, category) { entries.filter { ModuleCategories.of(it).onHub() == category } }
-    val sorted = remember(shelf, sort) {
+    // working out a look's row reads its parts, so it's done off the main thread and the chips show once it's known
+    val rows by produceState(emptyMap<String, ModuleSubcategory>(), shelf) {
+        value = withContext(Dispatchers.Default) {
+            shelf.mapNotNull { entry -> ModuleCategories.subOf(entry.module)?.let { entry.id to it } }.toMap()
+        }
+    }
+    var row by rememberSaveable(category) { mutableStateOf<String?>(null) }
+    // only the rows something sits in, and only once there's more than one to tell apart
+    val rowChoices = remember(rows) { ModuleSubcategory.of(category).filter { it in rows.values } }
+    val picked = rowChoices.firstOrNull { it.wire == row }
+    val sorted = remember(shelf, sort, rows, picked) {
+        val inRow = if (picked == null) shelf else shelf.filter { rows[it.id] == picked }
         when (sort) {
-            ShelfSort.Yours -> shelf
-            ShelfSort.Name -> shelf.sortedBy { it.module.info.name.lowercase() }
-            ShelfSort.Recent -> shelf.sortedByDescending { it.installedAt ?: it.addedAt ?: 0L }
-            ShelfSort.Updates -> shelf.sortedByDescending { it.update != null }
+            ShelfSort.Yours -> inRow
+            ShelfSort.Name -> inRow.sortedBy { it.module.info.name.lowercase() }
+            ShelfSort.Recent -> inRow.sortedByDescending { it.installedAt ?: it.addedAt ?: 0L }
+            ShelfSort.Updates -> inRow.sortedByDescending { it.update != null }
         }
     }
 
@@ -101,8 +123,21 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
             Spacer(Modifier.height(12.dp))
             DashedSlot(stringResource(R.string.byos_import_pack), onClick = findMore, compact = packs.isNotEmpty())
         } else {
+            if (rowChoices.size > 1) {
+                // runs out to the screen's edges, so a swipe never cuts a capsule off at the page's margin
+                LabChips(
+                    chips = listOf(LabChip(AllRows, stringResource(R.string.module_sub_all))) +
+                        rowChoices.map { LabChip(it.wire, stringResource(it.label)) },
+                    selectedKey = picked?.wire ?: AllRows,
+                    onSelect = { key -> row = key.takeIf { it != AllRows }; sorting = false },
+                    modifier = Modifier.bleedHorizontally(ShelfPadding),
+                    leading = { Spacer(Modifier.width(ShelfPadding - 8.dp)) },
+                    trailing = { Spacer(Modifier.width(ShelfPadding - 8.dp)) },
+                )
+                Spacer(Modifier.height(10.dp))
+            }
             if (shelf.size > 1) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().bleedHorizontally(ShelfPadding), verticalAlignment = Alignment.CenterVertically) {
                     LabChips(
                         chips = listOf(
                             LabChip(ShelfSort.Yours.name, stringResource(R.string.shelf_sort_yours)),
@@ -113,13 +148,15 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
                         selectedKey = sort.name,
                         onSelect = { key -> sort = ShelfSort.valueOf(key); sorting = false },
                         modifier = Modifier.weight(1f),
+                        leading = { Spacer(Modifier.width(ShelfPadding - 8.dp)) },
+                        trailing = { Spacer(Modifier.width(ShelfPadding - 8.dp)) },
                     )
                     AnimatedVisibility(sorting && sort == ShelfSort.Yours, enter = fadeIn(), exit = fadeOut()) {
                         Text(
                             stringResource(R.string.done),
                             fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.Black, maxLines = 1,
                             modifier = Modifier
-                                .padding(start = 10.dp)
+                                .padding(start = 10.dp, end = ShelfPadding)
                                 .clip(RoundedCornerShape(50))
                                 .background(Color.White)
                                 .clickable { sorting = false }
@@ -141,6 +178,7 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
                     onUpdate = { entry -> scope.launch { context.updateModule(viewModel, entry) } },
                     sorting = sorting && sort == ShelfSort.Yours,
                     onStartSorting = { if (sort == ShelfSort.Yours) sorting = true },
+                    canSort = sort == ShelfSort.Yours,
                 )
                 Spacer(Modifier.height(12.dp))
                 DashedSlot(stringResource(R.string.modules_add_more), onClick = findMore, compact = true)
