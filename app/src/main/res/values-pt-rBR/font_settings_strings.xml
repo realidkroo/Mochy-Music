@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="customise_font">Fonte</string>
+    <string name="customise_font_open_customizer">Abrir personalização de fontes</string>
+    <string name="customise_font_default">Padrão</string>
+    <string name="customise_font_system">Do sistema</string>
+    <string name="customise_font_custom">Personalizada</string>
+    <string name="customise_font_sample">Tocando agora · ABC 123</string>
+    <string name="customise_font_import">Importar fonte</string>
+    <string name="customise_font_replace">Alterar</string>
+    <string name="customise_font_remove">Excluir</string>
+    <string name="customise_font_file_help">Escolha um arquivo .ttf ou .otf de até 32 MB.</string>
+    <string name="customise_font_missing">A fonte importada não está disponível neste dispositivo. Importe uma fonte para usá-la novamente.</string>
+    <string name="customise_font_invalid">Este arquivo não é um formato de fonte compatível. Escolha um arquivo .ttf ou .otf.</string>
+    <string name="customise_font_too_large">A fonte excede o limite de 32 MB.</string>
+    <string name="customise_font_storage_error">Não foi possível abrir o seletor de arquivos nem salvar a configuração de fonte.</string>
+
+    <string name="customise_font_role_heading">Título</string>
+    <string name="customise_font_role_subheading">Subtítulo</string>
+    <string name="customise_font_role_global">Global</string>
+    <string name="customise_font_follow_global">Igual à fonte global</string>
+    <string name="customise_font_following_value">%1$s · Global</string>
+    <string name="customise_font_picker_title">Fonte de %1$s</string>
+    <string name="customise_font_reset_role">Redefinir fonte de %1$s</string>
+    <string name="customise_font_style_bold">Negrito</string>
+    <string name="customise_font_style_italic">Itálico</string>
+    <string name="customise_font_style_light">Leve</string>
+    <string name="customise_font_kind_builtin">Integrada</string>
+    <string name="customise_font_kind_variable">Variável</string>
+    <string name="customise_font_kind_custom">Personalizada</string>
+    <string name="customise_font_single_style">Somente regular</string>
+    <string name="customise_font_meta_pair">%1$s · %2$s</string>
+    <string name="customise_font_summary_custom">%1$s · estilos personalizados</string>
+    <string name="customise_font_preview_heading">Olá</string>
+    <string name="customise_font_preview_subheading">Tocadas recentemente</string>
+    <string name="customise_font_preview_track_1">Midnight Echoes</string>
+    <string name="customise_font_preview_artist_1">Mochy Mix</string>
+    <string name="customise_font_preview_track_2">Velvet Horizon</string>
+    <string name="customise_font_preview_artist_2">Night Drive</string>
+    <string name="customise_font_preview_track_3">Soft Static</string>
+    <string name="customise_font_preview_artist_3">Lo-Fi Sessions</string>
+</resources>

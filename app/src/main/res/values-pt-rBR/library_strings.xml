@@ -142,4 +142,9 @@
     <string name="lib_added_when">Adicionada %1$s</string>
     <string name="lib_added_earlier">Anteriormente</string>
     <string name="lib_nothing_matches">Nada aqui corresponde a \"%1$s\"</string>
+    <string name="lib_transfer_failed_offline">Sem conexão com a internet</string>
+    <string name="lib_transfer_failed_no_source">Nenhuma fonte de download disponível</string>
+    <string name="lib_transfer_failed_unavailable">O streaming expirou ou está indisponível</string>
+    <string name="lib_transfer_failed_storage">Espaço de armazenamento insuficiente</string>
+    <string name="lib_transfer_failed_unplugged">Os downloads estão desconectados no Gerenciador de apps</string>
 </resources>
