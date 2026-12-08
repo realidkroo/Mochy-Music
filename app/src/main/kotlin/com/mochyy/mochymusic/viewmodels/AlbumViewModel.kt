@@ -5,8 +5,10 @@ package com.mochyy.mochymusic.viewmodels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.music.innertube.YouTube
-import com.music.innertube.models.AlbumItem
+import com.mochyy.mochymusic.backend.CatalogBackend
+import com.mochyy.mochymusic.backend.ExtendedMetadataBackend
+import com.mochyy.mochymusic.module.catalog.AlbumItem
+import com.mochyy.mochymusic.module.catalog.TextRun
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.utils.reportException
 import com.mochyy.mochymusic.utils.ArtistImageResolver
@@ -17,9 +19,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
-import com.mochyy.mochymusic.utils.Wikipedia
-import com.mochyy.mochymusic.utils.AppleMusicAboutAlbum
 import javax.inject.Inject
 
 @HiltViewModel
@@ -38,7 +39,7 @@ constructor(
     var otherVersions = MutableStateFlow<List<AlbumItem>>(emptyList())
     var releasesForYou = MutableStateFlow<List<AlbumItem>>(emptyList())
     var description = MutableStateFlow<String?>(null)
-    var descriptionRuns = MutableStateFlow<List<com.music.innertube.models.Run>?>(null)
+    var descriptionRuns = MutableStateFlow<List<TextRun>?>(null)
 
     /** the main artist's other albums and singles, newest first, without this one */
     val moreByArtist = MutableStateFlow<List<AlbumItem>>(emptyList())
@@ -66,7 +67,9 @@ constructor(
             // a saved album can start its automix before YouTube has answered
             album?.album?.playlistId?.let { if (playlistId.value.isEmpty()) playlistId.value = it }
             album?.artists?.firstOrNull()?.id?.let(::loadMoreByArtist)
-            YouTube
+            // the pack can still be starting when the page opens; giving up at once left the page loading for good
+            if (withTimeoutOrNull(10_000) { CatalogBackend.isAvailable.first { it } } == null) return@launch
+            CatalogBackend
                 .album(albumId)
                 .onSuccess {
                     loadFailed.value = false
@@ -95,7 +98,7 @@ constructor(
                                 val artistEntity = database.getArtistById(artistId)
                                 if (artistEntity != null && artistEntity.thumbnailUrl == null) {
                                     val preferredThumbnailUrl = ArtistImageResolver.resolveThumbnail(artistEntity)
-                                    YouTube.artist(artistId).onSuccess { artistPage ->
+                                    CatalogBackend.artist(artistId).onSuccess { artistPage ->
                                         database.query {
                                             getArtistById(artistId)?.let { currentArtist ->
                                                 update(currentArtist, artistPage, preferredThumbnailUrl)
@@ -119,25 +122,12 @@ constructor(
                         viewModelScope.launch(Dispatchers.IO) {
                             val artistName = album?.artists?.firstOrNull()?.name
                                 ?: database.albumWithSongs(albumId).first()?.artists?.firstOrNull()?.name
-                            val wikiDescription = Wikipedia.fetchAlbumInfo(it.album.title, artistName)
-                            if (wikiDescription != null) {
-                                description.value = wikiDescription
+                            val fetched = ExtendedMetadataBackend.albumAbout(it.album.title, artistName)
+                            if (fetched != null) {
+                                description.value = fetched
                                 val currentAlbum = database.album(albumId).first()
                                 if (currentAlbum != null) {
-                                    database.query {
-                                        update(currentAlbum.album.copy(description = wikiDescription))
-                                    }
-                                }
-                            } else {
-                                val appleDescription = AppleMusicAboutAlbum.fetchAlbumDescription(it.album.title, artistName)
-                                if (appleDescription != null) {
-                                    description.value = appleDescription
-                                    val currentAlbum = database.album(albumId).first()
-                                    if (currentAlbum != null) {
-                                        database.query {
-                                            update(currentAlbum.album.copy(description = appleDescription))
-                                        }
-                                    }
+                                    database.query { update(currentAlbum.album.copy(description = fetched)) }
                                 }
                             }
                         }
@@ -166,7 +156,7 @@ constructor(
         moreByArtistFor = artistId
         viewModelScope.launch(Dispatchers.IO) {
             val page = ArtistPageCache.page(artistId)
-                ?: YouTube.artist(artistId).getOrNull()?.also { ArtistPageCache.putPage(artistId, it) }
+                ?: CatalogBackend.artist(artistId).getOrNull()?.also { ArtistPageCache.putPage(artistId, it) }
                 ?: return@launch
             moreByArtist.value = page.sections
                 .filter { it.items.firstOrNull() is AlbumItem }

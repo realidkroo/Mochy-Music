@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -48,31 +49,40 @@ import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.modules.CatalogModule
 import com.mochyy.mochymusic.modules.ModuleRegistry.LinkCheck
+import com.mochyy.mochymusic.modules.pack.PreparedPack
+import com.mochyy.mochymusic.pack.PackCapability
+import com.mochyy.mochymusic.pack.PackModuleEntry
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.SheetLabel
 import com.mochyy.mochymusic.ui.component.SheetPillButton
+import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.component.SheetTextField
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.viewmodels.ModulesViewModel
 import kotlinx.coroutines.launch
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
 
 internal val ProblemColor = Color(0xFFFF8A80)
 
-// file managers name a zip in a few ways, and some only know it as bytes
-internal val ZipTypes = arrayOf("application/zip", "application/x-zip-compressed", "application/x-zip", "application/octet-stream")
+// android file pickers have no mime type for custom .mochypck files, so accept all files and check magic bytes on open
+internal val ZipTypes = arrayOf("*/*")
 
 /** opens the sheet; [onAdded] gets the new module's id once it's in, to open its page */
 fun PopupSheetState.showFindModulesSheet(viewModel: ModulesViewModel, onAdded: (String) -> Unit) {
     var sheet: PopupSheetHandle? = null
     sheet = showWithHandle {
-        FindModulesContent(viewModel, onAdded = { id ->
-            sheet?.dismiss()
-            onAdded(id)
-        })
+        FindModulesContent(
+            viewModel,
+            onAdded = { id ->
+                sheet?.dismiss()
+                onAdded(id)
+            },
+            onDismiss = { sheet?.dismiss() },
+        )
     }
 }
 
@@ -89,6 +99,53 @@ fun PopupSheetState.showAddCheckedSheet(ready: LinkCheck.Ready, viewModel: Modul
             },
             onCancel = { sheet?.dismiss() },
         )
+    }
+}
+
+/** a .mochypck from the store, already fetched and checked: the same pack sheet one picked from the phone gets */
+fun PopupSheetState.showAddCheckedPackSheet(prepared: PreparedPack, viewModel: ModulesViewModel, onAdded: (String) -> Unit) {
+    var sheet: PopupSheetHandle? = null
+    sheet = showWithHandle {
+        AddCheckedPackContent(
+            prepared = prepared,
+            viewModel = viewModel,
+            onAdded = { id ->
+                sheet?.dismiss()
+                onAdded(id)
+            },
+            onCancel = {
+                prepared.stagedFile.delete()
+                sheet?.dismiss()
+            },
+        )
+    }
+}
+
+@Composable
+private fun AddCheckedPackContent(prepared: PreparedPack, viewModel: ModulesViewModel, onAdded: (String) -> Unit, onCancel: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var adding by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        ConfirmAddPack(
+            prepared = prepared,
+            adding = adding,
+            storeReady = viewModel.storeReady,
+            isTaken = { viewModel.isTaken(prepared.index.packId, it) },
+            onInstall = { chosen ->
+                adding = true
+                scope.launch {
+                    val added = viewModel.installPack(prepared, chosen)
+                    val first = added?.providerIds?.firstOrNull()
+                    if (first != null) return@launch onAdded(first)
+                    adding = false
+                    problem = context.getString(R.string.modules_code_broken)
+                }
+            },
+            onCancel = onCancel,
+        )
+        problem?.let { ProblemText(it) }
     }
 }
 
@@ -126,12 +183,21 @@ private fun AddCheckedContent(ready: LinkCheck.Ready, viewModel: ModulesViewMode
             },
             onCancel = onCancel,
         )
+        if (ready.localNetwork || ready.phonePort != null) {
+            Text(
+                stringResource(if (ready.phonePort != null) R.string.module_this_phone_added else R.string.module_local_network_added),
+                color = Color.White.copy(alpha = 0.55f),
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                modifier = Modifier.padding(top = 10.dp, start = 4.dp),
+            )
+        }
         problem?.let { ProblemText(it) }
     }
 }
 
 @Composable
-private fun FindModulesContent(viewModel: ModulesViewModel, onAdded: (String) -> Unit) {
+private fun FindModulesContent(viewModel: ModulesViewModel, onAdded: (String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val overlay = LocalZoomOutOverlayState.current
     val scope = rememberCoroutineScope()
@@ -142,39 +208,42 @@ private fun FindModulesContent(viewModel: ModulesViewModel, onAdded: (String) ->
     // a problem shows under whichever of the two, the link or the file, it came from
     var problemFromFile by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf<LinkCheck.Ready?>(null) }
+    var readyPack by remember { mutableStateOf<PreparedPack?>(null) }
+    // several links or files at once, checked and waiting for one yes
+    var batch by remember { mutableStateOf<List<BatchItem>?>(null) }
     var catalog by remember { mutableStateOf<Result<List<CatalogModule>>?>(null) }
 
     LaunchedEffect(Unit) { catalog = viewModel.catalog() }
 
     fun show(result: LinkCheck) {
-        if (result is LinkCheck.Ready) ready = result else problem = linkProblem(context, result)
+        when (result) {
+            is LinkCheck.Ready -> ready = result
+            is LinkCheck.ReadyPack -> readyPack = result.prepared
+            else -> problem = linkProblem(context, result)
+        }
     }
 
-    fun check(target: String) {
-        if (checking || target.isBlank()) return
+    // one thing gets the usual sheet for it, several get one list with a single yes for all of them
+    fun checkAll(links: List<String>, files: List<Uri>, fromFile: Boolean) {
+        if (checking || (links.isEmpty() && files.isEmpty())) return
         keyboard?.hide()
         checking = true
         problem = null
-        problemFromFile = false
+        problemFromFile = fromFile
         scope.launch {
-            show(viewModel.check(target))
+            if (links.size + files.size == 1) {
+                show(links.firstOrNull()?.let { viewModel.check(it) } ?: viewModel.checkZip(files.first()))
+            } else {
+                batch = checkBatch(viewModel, links, files.map { it to fileLabel(context, it) })
+            }
             checking = false
         }
     }
 
-    fun checkFile(uri: Uri) {
-        if (checking) return
-        checking = true
-        problem = null
-        problemFromFile = true
-        scope.launch {
-            show(viewModel.checkZip(uri))
-            checking = false
-        }
-    }
+    fun check(text: String) = checkAll(linksIn(text), emptyList(), fromFile = false)
 
-    val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) checkFile(uri)
+    val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        checkAll(emptyList(), uris, fromFile = true)
     }
 
     Column(
@@ -187,6 +256,81 @@ private fun FindModulesContent(viewModel: ModulesViewModel, onAdded: (String) ->
         Spacer(Modifier.height(6.dp))
         Text(stringResource(R.string.modules_find_more_body), color = SearchColors.Secondary, fontSize = 14.sp, lineHeight = 20.sp)
         Spacer(Modifier.height(22.dp))
+
+        val checkedBatch = batch
+        if (checkedBatch != null) {
+            ConfirmBatch(
+                items = checkedBatch,
+                adding = checking,
+                onAdd = {
+                    fun addAll() {
+                        checking = true
+                        scope.launch {
+                            val added = installBatch(context, viewModel, checkedBatch)
+                            checking = false
+                            when {
+                                added.ids.size == 1 && added.failed.isEmpty() -> onAdded(added.ids.first())
+                                added.failed.isEmpty() -> {
+                                    TopToaster.show(context.resources.getQuantityString(R.plurals.modules_batch_added, added.ids.size, added.ids.size))
+                                    onDismiss()
+                                }
+                                else -> {
+                                    TopToaster.error(context.getString(R.string.modules_batch_some_failed, added.ids.size, added.failed.joinToString(", ")))
+                                    onDismiss()
+                                }
+                            }
+                        }
+                    }
+                    val code = checkedBatch.mapNotNull { (it.result as? LinkCheck.Ready)?.takeIf { r -> r.code != null }?.name }
+                    if (code.isNotEmpty()) {
+                        overlay.showScriptWarningSheet(targetName = code.joinToString(", "), isCodeModule = true, onContinue = ::addAll)
+                    } else {
+                        addAll()
+                    }
+                },
+                onCancel = {
+                    checkedBatch.dropStaged()
+                    batch = null
+                },
+            )
+            return@Column
+        }
+
+        val confirmingPack = readyPack
+        if (confirmingPack != null) {
+            ConfirmAddPack(
+                prepared = confirmingPack,
+                adding = checking,
+                storeReady = viewModel.storeReady,
+                isTaken = { viewModel.isTaken(confirmingPack.index.packId, it) },
+                onInstall = { chosen ->
+                    checking = true
+                    scope.launch {
+                        val added = viewModel.installPack(confirmingPack, chosen)
+                        val firstId = added?.providerIds?.firstOrNull()
+                        if (firstId != null) {
+                            // the pack is in either way, so modules that didn't make it are only a note, not a failure
+                            if (added.skipped.isNotEmpty()) {
+                                val lines = added.skipped.joinToString("\n") {
+                                    context.getString(R.string.modules_pack_skipped, it.name, it.reason.replaceFirstChar(Char::lowercase))
+                                }
+                                Toast.makeText(context, lines, Toast.LENGTH_LONG).show()
+                            }
+                            return@launch onAdded(firstId)
+                        }
+                        checking = false
+                        readyPack = null
+                        problemFromFile = true
+                        problem = context.getString(R.string.modules_code_broken)
+                    }
+                },
+                onCancel = {
+                    confirmingPack.stagedFile.delete()
+                    readyPack = null
+                },
+            )
+            return@Column
+        }
 
         val confirming = ready
         if (confirming != null) {
@@ -228,15 +372,21 @@ private fun FindModulesContent(viewModel: ModulesViewModel, onAdded: (String) ->
                 problem = null
             },
             placeholder = stringResource(R.string.modules_link_hint),
-            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { check(link) }),
+            // several links can go in at once, one per line
+            singleLine = false,
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Default),
         )
         problem?.takeIf { !problemFromFile }?.let { ProblemText(it) }
         Spacer(Modifier.height(14.dp))
+        val linkCount = linksIn(link).size
         SheetPillButton(
-            text = stringResource(if (checking) R.string.modules_link_checking else R.string.modules_link_check),
+            text = when {
+                checking -> stringResource(R.string.modules_link_checking)
+                linkCount > 1 -> pluralStringResource(R.plurals.modules_links_check, linkCount, linkCount)
+                else -> stringResource(R.string.modules_link_check)
+            },
             onClick = { check(link) },
-            enabled = link.isNotBlank() && !checking,
+            enabled = linkCount > 0 && !checking,
         )
 
         Spacer(Modifier.height(26.dp))
@@ -245,7 +395,7 @@ private fun FindModulesContent(viewModel: ModulesViewModel, onAdded: (String) ->
         Text(stringResource(R.string.modules_add_from_file_body), color = SearchColors.Secondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(12.dp))
         SheetPillButton(
-            text = stringResource(R.string.modules_choose_zip),
+            text = stringResource(R.string.modules_choose_pack_or_zip),
             onClick = { zipPicker.launch(ZipTypes) },
             enabled = !checking,
         )
@@ -261,7 +411,10 @@ private fun FindModulesContent(viewModel: ModulesViewModel, onAdded: (String) ->
 /** why a link or a zip didn't turn into a module, in words people can act on; null when it did */
 internal fun linkProblem(context: android.content.Context, result: LinkCheck): String? = when (result) {
     is LinkCheck.Ready -> null
+    is LinkCheck.ReadyPack -> null
+    is LinkCheck.InvalidPack -> plainPackProblem(context, result.reason)
     LinkCheck.NotALink -> context.getString(R.string.modules_link_not_a_link)
+    LinkCheck.NeedsHttp -> context.getString(R.string.modules_link_needs_http)
     LinkCheck.Unreachable -> context.getString(R.string.modules_link_unreachable)
     LinkCheck.NotAModule -> context.getString(R.string.modules_link_not_a_module)
     LinkCheck.Website -> context.getString(R.string.modules_link_website)
@@ -362,6 +515,132 @@ private fun ConfirmAdd(ready: LinkCheck.Ready, adding: Boolean, onAdd: () -> Uni
     }
     Spacer(Modifier.height(16.dp))
     SheetPillButton(text = stringResource(if (adding) R.string.modules_adding else R.string.modules_add, ready.name), onClick = onAdd, enabled = !adding)
+    Text(
+        stringResource(R.string.modules_cancel),
+        color = SearchColors.Secondary,
+        fontSize = 14.sp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onCancel)
+            .padding(vertical = 10.dp),
+        textAlign = TextAlign.Center,
+    )
+}
+
+/** confirmation and trust consent card shown before installing any verified .mochypck pack */
+@Composable
+private fun ConfirmAddPack(
+    prepared: PreparedPack,
+    adding: Boolean,
+    storeReady: Boolean,
+    isTaken: (String?) -> Boolean,
+    onInstall: (List<PackModuleEntry>) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val index = prepared.index
+    val context = LocalContext.current
+    val problems = remember(prepared) { prepared.bundled.associate { it.entry to bundledProblem(context, it, storeReady, isTaken) } }
+    // the pack's author picks which start on; the person can switch any of them off before adding
+    var chosen by remember(prepared) {
+        mutableStateOf(prepared.bundled.map { it.entry }.filter { it.selectedByDefault && problems[it] == null }.toSet())
+    }
+    val caps = index.capabilitySet.map { it.label }.sorted()
+    val badgeBg = if (prepared.official) Color(0xFF1F3B2C) else Color(0xFF3E2D15)
+    val badgeFg = if (prepared.official) Color(0xFF69F0AE) else Color(0xFFFFB340)
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(LabColors.Card)
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ModuleLogo(index.packId, index.name, size = 46)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(index.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "${prepared.fileName} · v${index.version}" + index.author.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
+                    color = SearchColors.Secondary,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(badgeBg)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(if (prepared.official) R.string.modules_pack_verified else R.string.modules_pack_community),
+                color = badgeFg,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        if (index.description.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text(index.description, color = SearchColors.Secondary, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+        if (caps.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                caps.joinToString(" · "),
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            stringResource(R.string.modules_pack_providers_count, index.providers.size),
+            color = Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(4.dp))
+        index.providers.forEach { provider ->
+            Text(
+                "• ${provider.name}",
+                color = SearchColors.Secondary,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+            )
+        }
+        PackBundledList(
+            bundled = prepared.bundled,
+            problems = problems,
+            chosen = chosen,
+            onToggle = { entry, on -> chosen = if (on) chosen + entry else chosen - entry },
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            stringResource(R.string.modules_pack_fingerprint, prepared.packSha256.take(32) + "…"),
+            color = SearchColors.Secondary,
+            fontSize = 11.sp,
+        )
+        if (!prepared.official) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                stringResource(R.string.modules_pack_trust_body),
+                color = Color(0xFFFFB340),
+                fontSize = 12.5.sp,
+                lineHeight = 17.sp,
+            )
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    SheetPillButton(
+        text = stringResource(if (adding) R.string.modules_adding else R.string.modules_add, index.name),
+        onClick = { onInstall(prepared.bundled.map { it.entry }.filter { it in chosen && problems[it] == null }) },
+        enabled = !adding,
+    )
     Text(
         stringResource(R.string.modules_cancel),
         color = SearchColors.Secondary,

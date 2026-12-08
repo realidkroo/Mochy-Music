@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,10 +42,11 @@ import com.mochyy.mochymusic.songedit.PickedLyrics
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.SheetIcon
 import com.mochyy.mochymusic.ui.component.TopToaster
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import kotlinx.coroutines.launch
 
-// .lrc and .ttml files often come without a proper type, so the picker also lets plain binary files through
-private val LyricsFileTypes = arrayOf("text/*", "application/octet-stream", "application/xml", "application/ttml+xml", "application/x-subrip")
+// .lrc and .ttml files often come without a proper type, so allow any file and let LyricsFileReader validate
+private val LyricsFileTypes = arrayOf("*/*")
 
 // the dashed "add lyrics" box from the song edit sheet and the lyrics provider sheet; once a file is picked it shows it with a cross to drop it
 @Composable

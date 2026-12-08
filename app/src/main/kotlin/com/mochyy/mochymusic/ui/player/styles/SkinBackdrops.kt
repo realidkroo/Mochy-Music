@@ -24,6 +24,7 @@ import com.mochyy.mochymusic.constants.DisableBlurKey
 import com.mochyy.mochymusic.constants.PlayerBackgroundStyle
 import com.mochyy.mochymusic.modules.skin.SkinBackground
 import com.mochyy.mochymusic.ui.component.glassRoot
+import com.mochyy.mochymusic.ui.player.rememberFallbackBlurredImage
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.ui.player.customize.PlayerBackgroundContent
@@ -35,8 +36,10 @@ import com.mochyy.mochymusic.ui.player.flagship.rememberAmbientColors
 @Composable
 internal fun BoxScope.SkinBackdrop(context: SkinContext) {
     val layout = context.layout
-    // captured for the frosted boxes when one asks; the boxes sit in the blocks above, never inside what they read
-    val capture = context.glass?.let { Modifier.glassRoot(it) } ?: Modifier
+    val showing = rememberStyleShowing()
+    val obscured = LocalAppContentObscured.current
+    // captured for the frosted boxes only while the style is actually visible, never while collapsed or hidden
+    val capture = context.glass?.let { Modifier.glassRoot(it, isActive = { showing() && !obscured.value }) } ?: Modifier
     Box(Modifier.fillMaxSize().then(capture)) {
         SkinBackgroundFill(layout.background, context, Modifier.fillMaxSize())
         SkinLayers(context)
@@ -89,28 +92,23 @@ private fun SkinBackgroundFill(background: SkinBackground, context: SkinContext,
     }
 }
 
-// a picture, blurred once when it asks; a little bigger than the screen so the blur's clamped edges never show as a glow
+// a picture, blurred once off the main thread into coil's cache so it never keeps a full-screen gpu blur target alive
 @Composable
 private fun SkinPictureBackdrop(background: SkinBackground.Picture, context: SkinContext, modifier: Modifier) {
     val disableBlur by rememberPreference(DisableBlurKey, defaultValue = false)
-    val blurred = !disableBlur && background.blur > 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val model = context.skin.resolve(background.image)
+    val wantBlur = !disableBlur && background.blur > 0.5f
+    val rawModel = context.skin.resolve(background.image)
+    val targetPx = if (background.blur < 10f) 384 else 192
+    val model = if (wantBlur) rememberFallbackBlurredImage(rawModel, background.blur, targetPx) else rawModel
     Box(modifier) {
         AsyncImage(
             model = model,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().then(
-                if (!blurred) Modifier else Modifier
-                    .graphicsLayer {
-                        scaleX = 1.1f
-                        scaleY = 1.1f
-                    }
-                    .blur(background.blur.dp),
-            ),
+            modifier = Modifier.fillMaxSize(),
         )
         // a gif or webp moves unless it's blurred, since a blur over a moving picture is worked out again on every frame
-        if (!blurred && model != null && isMovingPicture(model)) MovingPictureOverlay(model, context, ContentScale.Crop, null, Modifier.fillMaxSize())
+        if (!wantBlur && rawModel != null && isMovingPicture(rawModel)) MovingPictureOverlay(rawModel, context, ContentScale.Crop, null, Modifier.fillMaxSize())
         if (background.edgeBlur) {
             Box(Modifier.fillMaxSize().background(SkinPictureEdgeVignette))
         }
@@ -124,24 +122,20 @@ private val SkinPictureEdgeVignette = Brush.verticalGradient(
     1f to Color.Black.copy(alpha = 0.65f),
 )
 
-// the song's cover art blurred at a custom radius with a dim veil
+// the song's cover art blurred once off the main thread with a dim veil
 @Composable
 private fun SkinCoverBlurBackdrop(background: SkinBackground.CoverBlur, context: SkinContext, modifier: Modifier) {
     val disableBlur by rememberPreference(DisableBlurKey, defaultValue = false)
-    val blurred = !disableBlur && background.blur > 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val wantBlur = !disableBlur && background.blur > 0.5f
+    val rawModel = if (wantBlur) context.track.artwork?.resize(256, 256) else context.track.artwork
+    val targetPx = if (background.blur < 10f) 384 else 192
+    val model = if (wantBlur) rememberFallbackBlurredImage(rawModel, background.blur, targetPx) else rawModel
     Box(modifier.background(Color.Black)) {
         AsyncImage(
-            model = if (blurred) context.track.artwork?.resize(256, 256) else context.track.artwork,
+            model = model,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().then(
-                if (!blurred) Modifier else Modifier
-                    .graphicsLayer {
-                        scaleX = 1.15f
-                        scaleY = 1.15f
-                    }
-                    .blur(background.blur.dp),
-            ),
+            modifier = Modifier.fillMaxSize(),
         )
         if (background.dim > 0f) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = background.dim)))

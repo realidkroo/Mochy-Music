@@ -1,10 +1,4 @@
-// GeneratedPlaylistKit.kt
-//
-// The pages the app puts together itself (Recently played, Most played, History, My Top, the
-// cache, Home's section pages). They have no cover of their own, so they're the playlist page with
-// the cover taken out: the title block sits at the top, the theme colour from the first song sinks
-// into black down the screen, the collapsed pill is a full capsule with a round cover, and search
-// is the Library's capsule under the buttons instead of a toolbar.
+// the pages the app puts together itself like recently played, most played, history, my top, the cache and home's section pages, they have no cover of their own so they're the playlist page with the cover taken out, the theme colour from the first song sinks into black down the screen, the collapsed pill is a full capsule with a round cover, and search is the library's capsule under the buttons
 
 package com.mochyy.mochymusic.ui.screens.playlist
 
@@ -23,8 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -65,12 +57,11 @@ import com.mochyy.mochymusic.ui.component.detail.SectionTitleStyle
 import com.mochyy.mochymusic.ui.component.detail.playlistCompactHeaderHeight
 import com.mochyy.mochymusic.ui.screens.search.SearchFieldHeight
 import com.mochyy.mochymusic.ui.component.RemoteFocus
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import kotlinx.coroutines.launch
 
-/**
- * the frame every generated page sits in. [rows] fills the list under the header; the header,
- * with its search capsule, stays put while you type so the field never loses focus.
- */
+// the frame every generated page sits in, rows fills the list under the header and the header with its search capsule stays put while you type so the field never loses focus
 @Composable
 fun GeneratedPlaylistPage(
     title: String,
@@ -142,10 +133,7 @@ fun GeneratedPlaylistPage(
     }
 }
 
-/**
- * the Library's search capsule: 48dp, ends fully round. it's frosted white instead of the
- * Library's near-black, because these pages sit on a colour rather than on black.
- */
+// the library's search capsule, 48dp with fully round ends, frosted white instead of the library's near black since these pages sit on a colour rather than on black
 @Composable
 fun GeneratedSearchCapsule(
     query: TextFieldValue,

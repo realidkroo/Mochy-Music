@@ -346,8 +346,7 @@ class CrossmixTest {
 
     @Test
     fun `two songs that sing all the way through never have both voices out in front`() {
-        // the outgoing song sings to its last second, the next one from its first
-        // always mix rules out the drops and fades, so this checks the planner left to itself
+        // the outgoing song sings to its last second and the next one from its first, always mix rules out the drops and fades so this checks the planner left to itself
         val plan = CrossmixPlanner.plan(
             CrossmixTrackInput("sing-out", 200_000L, outgoingTrack, lrc(0L, 200_000L)),
             CrossmixTrackInput("sing-in", 0L, nearTempoTrack, lrc(0L, 150_000L)),
@@ -585,8 +584,7 @@ class CrossmixTest {
                     assertTrue("$name clipped at $i", abs(v) <= 1f)
                     maxJump = maxOf(maxJump, abs(v - r.output[i - 1]))
                 }
-                // a 440 Hz sine at half scale moves at most ~0.03 per sample; pitch moves and noise
-                // add some, but anything near the full swing is a click
+                // a 440 hz sine at half scale moves at most about 0.03 per sample, pitch moves and noise add some but anything near the full swing is a click
                 assertTrue("$name jump $maxJump", maxJump < 0.6f)
 
                 val beforeEnd = (1.5 * 44_100).toInt()
@@ -665,6 +663,39 @@ class CrossmixTest {
             )
             if (!short.style.entersAtEnd) assertTrue("${short.lengthBeats} beats", short.lengthBeats * short.outBeatMs <= 16_000.0 * 0.6 + 1.0)
         }
+    }
+
+    @Test
+    fun `a phone that can't stretch is never asked to, and songs already at one tempo still lock`() {
+        val slow = analyze(synthTrack(120.0, 200))
+        val fast = analyze(synthTrack(128.0, 200))
+        val hair = analyze(synthTrack(128.5, 200))
+        val same = analyze(synthTrack(128.0, 200, kickOffsetMs = 400.0))
+        val noStretch = CrossmixSettings(stretches = false)
+        for ((from, to) in listOf(slow to fast, fast to slow, fast to hair, hair to fast, fast to same)) {
+            val plan = CrossmixPlanner.plan(
+                CrossmixTrackInput("a", 200_000L, from, null),
+                CrossmixTrackInput("b", 0L, to, null),
+                noStretch,
+            )
+            assertEquals(1f, plan.inSpeed)
+            assertEquals(1f, plan.outSpeed)
+        }
+        // a beat-matched style still plays for two songs at one tempo, the delay line keeps them locked
+        val locked = CrossmixPlanner.plan(
+            CrossmixTrackInput("a", 200_000L, fast, null),
+            CrossmixTrackInput("b", 0L, same, null),
+            noStretch.copy(style = CrossmixStyle.BassSwap),
+        )
+        assertEquals(CrossmixStyle.BassSwap, locked.style)
+        assertTrue(locked.beatMatched)
+        // and one that needs a stretch falls back to a move that doesn't
+        val apart = CrossmixPlanner.plan(
+            CrossmixTrackInput("a", 200_000L, slow, null),
+            CrossmixTrackInput("b", 0L, fast, null),
+            noStretch.copy(style = CrossmixStyle.BassSwap),
+        )
+        assertFalse(apart.style.needsBeatMatch)
     }
 
     @Test

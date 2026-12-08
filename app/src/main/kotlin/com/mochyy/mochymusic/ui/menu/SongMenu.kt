@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -55,7 +54,7 @@ import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
-import com.music.innertube.YouTube
+import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.importer.ImportedVersions
 import com.mochyy.mochymusic.importer.TrackMatch
@@ -91,6 +90,7 @@ import com.mochyy.mochymusic.ui.component.SheetHeader
 import com.mochyy.mochymusic.ui.component.SheetHeaderButton
 import com.mochyy.mochymusic.ui.component.SongListItem
 import com.mochyy.mochymusic.ui.menu.songedit.SongEditSheet
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.utils.listItemShape
 import com.mochyy.mochymusic.ui.utils.ShowMediaInfo
 import com.mochyy.mochymusic.viewmodels.CachePlaylistViewModel
@@ -134,8 +134,7 @@ fun SongMenu(
 
     val isPinned by remember(database, song.id) { database.speedDialDao.isPinned(song.id) }.collectAsState(initial = false)
 
-    // the track an import brought this song in as: offers "Choose different version", and makes
-    // Refetch search for that track again rather than only refresh this song's details
+    // the track an import brought this song in as, offers choose different version and makes refetch search for that track agian rather than only refresh this song's details
     val importMatch by produceState<TrackMatch?>(initialValue = null, song.id) {
         value = ImportedVersions.trackFor(context, database, song.id)
     }
@@ -290,9 +289,7 @@ fun SongMenu(
         ),
     ) {
         item {
-            // Download and Play next are what people open a song's menu for, so they get the two
-            // big cards. Then the song-menu mock's four rows - add to playlist, share, album,
-            // artist - and the rest.
+            // download and play next are what people open a song's menu for so they get the two big cards, then the song menu mock's four rows, add to playlist, share, album and artist, and the rest
             SheetActionCardRow {
                 // a song imported from the phone is already a file here; downloading it only looked it up online by name
                 if (!song.song.isLocal) SheetDownloadCard(
@@ -550,7 +547,7 @@ fun SongMenu(
 
                                 token?.let {
                                     coroutineScope.launch {
-                                        YouTube.feedback(listOf(it))
+                                        CatalogBackend.feedback(listOf(it))
                                     }
                                 }
 
@@ -680,7 +677,7 @@ fun SongMenu(
                                     refetchImported(context, database, match)
                                 } else {
                                     scope.launch(Dispatchers.IO) {
-                                        YouTube.queue(listOf(song.id)).onSuccess {
+                                        CatalogBackend.queue(listOf(song.id)).onSuccess {
                                             val newSong = it.firstOrNull()
                                             if (newSong != null) {
                                                 database.transaction {
@@ -717,11 +714,7 @@ fun SongMenu(
     }
 }
 
-/**
- * Refetch on an imported song: searches for the track it was imported as again, and says what came
- * of it. It used to only refresh this song's own details, so a wrong version stayed wrong and the
- * button looked like it did nothing.
- */
+// refetch on an imported song searches for the track it was imported as again and says what came of it, it used to only refresh the song's own details so a wrong version stayed wrong and the button looked like it did nothing
 private fun refetchImported(context: android.content.Context, database: com.mochyy.mochymusic.db.MusicDatabase, match: TrackMatch) {
     ImportedVersions.scope.launch {
         val switched = ImportedVersions.refetch(context.applicationContext, database, match)

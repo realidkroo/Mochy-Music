@@ -1,8 +1,4 @@
-// LibraryImport.kt
-//
-// What the Library shows about importing: the banner at the top that opens the import sheet (see
-// LibraryImportFlow.kt) - and turns into a progress bar while an import runs - and the import
-// sources' icons, for their category cards.
+// what the library shows about importing, the banner at the top that opens the import sheet and turns into a progress bar whlie an import runs, and the import sources' icons for their category cards
 
 package com.mochyy.mochymusic.ui.screens.library
 
@@ -54,12 +50,13 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.importer.ImportProgress
 import com.mochyy.mochymusic.importer.ImportSource
 import com.mochyy.mochymusic.importer.account.AccountService
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderSquircle
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.SquircleShape
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import kotlin.math.ceil
 
 /** The services the banner flows past - the ones an account can be imported from. */
@@ -70,7 +67,7 @@ private val BannerServices = listOf(
     AccountService.YOUTUBE_MUSIC,
 )
 
-private val BannerShape = RoundedCornerShape(24.dp)
+private val BannerShape by squarable { RoundedCornerShape(24.dp) }
 
 /** How long the marquee takes to carry one service's icon past - the whole set is four of these. */
 private const val MarqueeMsPerIcon = 2600
@@ -81,7 +78,7 @@ internal fun ImportSource.service(): AccountService? = when (this) {
     ImportSource.APPLE_MUSIC -> AccountService.APPLE_MUSIC
     ImportSource.TIDAL -> AccountService.TIDAL
     ImportSource.YOUTUBE_MUSIC -> AccountService.YOUTUBE_MUSIC
-    ImportSource.DEEZER, ImportSource.SOUNDCLOUD, ImportSource.OTHER -> null
+    ImportSource.DEEZER, ImportSource.SOUNDCLOUD, ImportSource.NAVIDROME, ImportSource.OTHER -> null
 }
 
 /** The services the Imported tab always lists, in the mock's order, even before anything came from them. */
@@ -120,11 +117,7 @@ internal fun ImportSourceIcon(source: ImportSource, size: Dp, modifier: Modifier
     }
 }
 
-/**
- * The banner at the top of the All and Imported tabs. Idle, it invites an import - the services'
- * icons flowing past, "Import your music here!" - and opens the import sheet. While an import runs
- * it is replaced by its progress.
- */
+// the banner at the top of the all and imported tabs, idle it invites an import with the services' icons flowing past and opens the import sheet, and while an import runs it's replaced by its progress
 @Composable
 fun LibraryImportBanner(
     progress: ImportProgress,
@@ -196,14 +189,7 @@ private fun ImportPromoBanner(onClick: () -> Unit, onDismiss: (() -> Unit)? = nu
     }
 }
 
-/**
- * The services' icons in a row that carries on past both edges of the card, moving left for ever.
- * One set of icons is its own period, so the row is several sets wide and slides one set's width
- * before starting over - with no way to see where it did.
- *
- * Moved in a graphics layer from an infinite transition read there, so it costs a redraw a frame
- * and no recomposition; it stops with the banner, which leaves composition as it scrolls away.
- */
+// the services' icons in a row that carries on past both edges of the card moving left forever, one set of icons is its own period so the row slides one set's width before starting over, moved in a graphics layer so it costs a redraw a frame and no recomposition
 @Composable
 private fun ProviderMarquee(modifier: Modifier = Modifier) {
     val tile = 56.dp
@@ -218,8 +204,7 @@ private fun ProviderMarquee(modifier: Modifier = Modifier) {
         label = "providerMarqueeTravel",
     )
 
-    // moves for as long as the Library is open: bounded, that repaints the strip and not the whole
-    // screen and both glass bars on every frame
+    // moves for as long as the library is open, bounded so it repaints the strip and not the whole screen and both glass bars on every frame
     BoxWithConstraints(modifier = modifier.fillMaxWidth().height(tile).clipToBounds().damageBoundary()) {
         // Enough sets to cover the card plus the one that slides out of view.
         val sets = ceil(maxWidth / setWidth).toInt() + 1

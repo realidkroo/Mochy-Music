@@ -27,8 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SwapVert
@@ -63,6 +61,8 @@ import com.mochyy.mochymusic.ui.player.menu.MenuSheetSurface
 import com.mochyy.mochymusic.ui.player.menu.SongHeader
 import com.mochyy.mochymusic.ui.player.menu.rememberMenuSheetStack
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderSquircle
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.makeTimeString
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.ui.component.RemoteFocus
@@ -264,7 +264,7 @@ private fun AboutCard(about: SongAbout, source: AboutSource, onSwitch: (AboutSou
 }
 
 internal fun textFor(about: SongAbout, source: AboutSource): String? = when (source) {
-    AboutSource.Musixmatch -> about.musixmatch?.meaning
+    AboutSource.Musixmatch -> about.musixmatch?.about
     AboutSource.Genius -> about.genius?.about
     AboutSource.Wikipedia -> about.wiki?.about
     AboutSource.YouTube -> about.youtubeDescription
@@ -281,9 +281,9 @@ internal fun doneFor(about: SongAbout, source: AboutSource): Boolean = when (sou
 
 // where "provided by" leads: the page the text came from (wikipedia's text is shared on the condition it's credited this way)
 private fun pageFor(about: SongAbout, source: AboutSource): String? = when (source) {
-    AboutSource.Musixmatch -> about.musixmatch?.pageUrl
-    AboutSource.Genius -> about.genius?.pageUrl?.takeIf { it.isNotEmpty() }
-    AboutSource.Wikipedia -> about.wiki?.articleUrl
+    AboutSource.Musixmatch -> about.musixmatch?.sourceUrl
+    AboutSource.Genius -> about.genius?.sourceUrl?.takeIf { it.isNotEmpty() }
+    AboutSource.Wikipedia -> about.wiki?.sourceUrl
     AboutSource.YouTube -> null
     AboutSource.Modules -> null
 }

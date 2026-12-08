@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -69,15 +67,14 @@ import com.mochyy.mochymusic.mixit.TempoSyncDirection
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.SheetPillButton
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.resize
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * Stacked Effects Picker Sheet (matching Screen 1 of the Mix It concept).
- * Pushes cleanly over the Transition Editor via Mochy's [PopupSheetState].
- */
+// the stacked effects picker sheet from the mix it concept, pushed cleanly over the transition editor through the popup sheet state
 internal fun PopupSheetState.showMixItEffectsPicker(
     isOutgoing: Boolean,
     songTitle: String,
@@ -171,10 +168,7 @@ internal fun PopupSheetState.showMixItEffectsPicker(
     }
 }
 
-/**
- * Yellow "Mix" Sound Stems Sheet — tactile sliders for reducing/shaping Voice, Bass & Drums, and
- * Instruments independently on Song 1 and Song 2 during the transition.
- */
+// the yellow mix sound stems sheet, tactile sliders for reducing and shaping voice, bass and drums, and instruments independently on song 1 and song 2 during the transition
 internal fun PopupSheetState.showMixItStemMixer(
     initialDraft: PlaylistTransition,
     outSong: Song,
@@ -438,7 +432,7 @@ private fun StemSliderRow(
             )
         }
         Slider(
-            value = value.coerceIn(0f, 1f),
+            value = value.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f,
             onValueChange = { onValueChange((it * 20f).roundToInt() / 20f) },
             valueRange = 0f..1f,
             colors = SliderDefaults.colors(
@@ -559,10 +553,7 @@ internal fun PopupSheetState.showMixItPresetsPicker(
     }
 }
 
-/**
- * Visual Beat-Matching Customizer — shows a live visual BPM sync diagram between Song 1 and Song 2
- * (direction arrow + animated dual beat-grid lock) with zero nasty verbose descriptions.
- */
+// the visual beat matching customizer, a live bpm sync diagram between song 1 and song 2 with a direction arrow and an animated dual beat grid lock
 internal fun PopupSheetState.showMixItBeatMatchCustomizer(
     initialDraft: PlaylistTransition,
     outSong: Song,
@@ -854,7 +845,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
                     )
                 }
                 Slider(
-                    value = activeRatio.coerceIn(0.80f, 1.20f),
+                    value = activeRatio.takeIf { it.isFinite() }?.coerceIn(0.80f, 1.20f) ?: 1f,
                     onValueChange = { v ->
                         val rounded = (v * 100f).roundToInt() / 100f
                         working = working.copy(customSpeedRatio = rounded)
@@ -872,10 +863,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
     }
 }
 
-/**
- * Visual Song 1 ⇄ Song 2 Beat-Match Stage showing artwork, BPM, directional sync arrow, and
- * animated dual-track beat grid pulses that visually lock together when beat-matching is active.
- */
+// the visual song 1 to song 2 beat match stage, artwork, bpm, a directional sync arrow and animated dual track beat grid pulses that lock together when beat matching is on
 @Composable
 private fun VisualBeatMatchStage(
     outSong: Song,
@@ -999,8 +987,19 @@ private fun VisualBeatMatchStage(
             val beats = 8
             val spacing = size.width / beats
             val nudgeOffsetPx = (beatNudgeMs / 500f) * spacing
-            val driftRatio = if (summary.isLocked || summary.outBpm == null || summary.inBpm == null) 1f
-            else (summary.inBpm / summary.outBpm).coerceIn(0.65f, 1.45f)
+            val driftRatio = if (
+                summary.isLocked ||
+                summary.outBpm == null ||
+                summary.inBpm == null ||
+                !summary.outBpm.isFinite() ||
+                !summary.inBpm.isFinite() ||
+                summary.outBpm <= 1f ||
+                summary.inBpm <= 1f
+            ) {
+                1f
+            } else {
+                (summary.inBpm / summary.outBpm).takeIf { it.isFinite() }?.coerceIn(0.65f, 1.45f) ?: 1f
+            }
 
             val topY1 = 4.dp.toPx()
             val topY2 = size.height / 2f - 2.dp.toPx()
@@ -1098,9 +1097,7 @@ private fun VisualTrackSyncTile(
     }
 }
 
-/**
- * Playlist-level Mix It Settings Sheet: toggle Mix It on/off, pick unconfigured fallback, or reset all.
- */
+// playlist level mix it settings sheet, toggle mix it on or off, pick the unconfigured fallback or reset all
 internal fun PopupSheetState.showMixItPlaylistOptions(
     mixItEnabled: Boolean,
     currentFallback: MixItFallbackMode,

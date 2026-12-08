@@ -11,7 +11,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,9 +47,10 @@ import androidx.compose.runtime.collectAsState
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.ModuleFeature
 import com.mochyy.mochymusic.module.jiosaavn.JioSaavnModule
-import com.mochyy.mochymusic.module.applemusic.AppleMusicModule
+import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
 import com.mochyy.mochymusic.modules.SourceModules
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.viewmodels.ModulesViewModel
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.AudioQuality
@@ -81,7 +80,11 @@ private val YouTubeOptions = listOf(
 private class Effective(val quality: AudioQuality, val title: String, val format: String)
 
 @Composable
-fun AudioQualityScreen(navController: NavController, modules: ModulesViewModel = hiltViewModel()) {
+fun AudioQualityScreen(
+    navController: NavController,
+    modules: ModulesViewModel = hiltViewModel(),
+    appManager: com.mochyy.mochymusic.viewmodels.AppManagerViewModel = hiltViewModel(),
+) {
     val (stored, onQuality) = rememberEnumPreference(AudioQualityKey, defaultValue = AudioQuality.AUTO)
     val (downloadQuality, onDownloadQuality) = rememberEnumPreference(
         com.mochyy.mochymusic.constants.DownloadQualityKey,
@@ -91,14 +94,12 @@ fun AudioQualityScreen(navController: NavController, modules: ModulesViewModel =
     val quality = if (stored.usesMonochrome) AudioQuality.HIGH else stored
     val entries by modules.entries.collectAsState()
     val order by modules.order.collectAsState()
-    val downloadOrder by modules.downloadOrder.collectAsState()
     val youTubeOn by modules.youTubeEnabled.collectAsState()
     val context = LocalContext.current
     val statusSignIn = stringResource(R.string.aq_status_sign_in)
     val statusSignInAgain = stringResource(R.string.aq_status_sign_in_again)
     val statusOn = stringResource(R.string.aq_status_on)
     val statusOffTap = stringResource(R.string.aq_status_off_tap)
-    val statusNotInstalled = stringResource(R.string.aq_status_not_installed)
     val moduleStatus = { entry: com.mochyy.mochymusic.modules.ModuleEntry ->
         when {
             entry.account is AccountState.SignedOut -> statusSignIn
@@ -115,17 +116,25 @@ fun AudioQualityScreen(navController: NavController, modules: ModulesViewModel =
     }
     // a module that's switched off isn't part of this page at all, only youtube and the modules that are on show up
     val shownModules = entries.filter { it.enabled && it.adds(ModuleFeature.AudioSource) }
-    val shownOrder = order.filter { id -> id == SourceModules.YouTubeId || shownModules.any { it.id == id } }
-    val shownDownloadOrder = downloadOrder.filter { id -> id == SourceModules.YouTubeId || shownModules.any { it.id == id } }
     // the first provider in the order that's on plays everything it has
     val first = order.firstOrNull(usable)
     val effective = when (first) {
         null -> Effective(AudioQuality.LOW, stringResource(R.string.aq_nothing_on), stringResource(R.string.aq_turn_provider_on))
         MonochromeModule.Id -> Effective(AudioQuality.LOSSLESS, "Monochrome", "FLAC · lossless")
-        AppleMusicModule.Id -> {
-            val pick = entries.firstOrNull { it.module.info.id == first }?.picks?.get(AppleMusicModule.ChoiceQuality)
-            if (pick == AppleMusicModule.OptionHe64) Effective(AudioQuality.MEDIUM, "Apple Music", "HE-AAC 64")
+        ServiceIds.APPLE_MUSIC -> {
+            val pick = entries.firstOrNull { it.module.info.id == first }?.picks?.get("quality")
+            if (pick == "he64") Effective(AudioQuality.MEDIUM, "Apple Music", "HE-AAC 64")
             else Effective(AudioQuality.HIGH, "Apple Music", "AAC 256")
+        }
+        ServiceIds.NAVIDROME -> {
+            val pick = entries.firstOrNull { it.module.info.id == first }?.picks?.get("quality")
+            when (pick) {
+                "opus192" -> Effective(AudioQuality.HIGH, "Navidrome", "Opus 192")
+                "mp3_320" -> Effective(AudioQuality.HIGH, "Navidrome", "MP3 320")
+                "mp3_192" -> Effective(AudioQuality.MEDIUM, "Navidrome", "MP3 192")
+                "flac" -> Effective(AudioQuality.LOSSLESS, "Navidrome", "FLAC · lossless")
+                else -> Effective(AudioQuality.LOSSLESS, "Navidrome", "Original · lossless")
+            }
         }
         JioSaavnModule.Id -> {
             val pick = entries.firstOrNull { it.id == first }?.picks?.get(JioSaavnModule.ChoiceQuality) ?: JioSaavnModule.Option320
@@ -207,54 +216,35 @@ fun AudioQualityScreen(navController: NavController, modules: ModulesViewModel =
         }
         Footnote(stringResource(R.string.quality_download_footnote))
 
+        // the stream and download stacks are the app graph's, the same rows its nodes show
+        val slots by appManager.slots.collectAsState()
+        val openModule = { id: String -> navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.moduleRoute(id)) }
         Spacer(Modifier.height(24.dp))
         LabSheetTitle(stringResource(R.string.aq_section_provider))
-        ProviderOrder(
-            order = shownOrder,
-            name = modules::nameOf,
-            logo = ::providerLogo,
-            usable = usable,
-            status = { id ->
-                if (id == SourceModules.YouTubeId) {
-                    if (youTubeOn) statusOn else statusOffTap
-                } else {
-                    entries.firstOrNull { it.module.info.id == id }?.let(moduleStatus) ?: statusNotInstalled
-                }
-            },
-            onTap = { id ->
-                // youtube switches right here; a module's switch is on its own page, switching it off here would make it vanish under the finger
-                if (id == SourceModules.YouTubeId) {
-                    modules.setEnabled(id, !youTubeOn)
-                } else {
-                    navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.moduleRoute(id))
-                }
-            },
+        com.mochyy.mochymusic.ui.screens.settings.appmanager.StackList(
+            rows = slots[com.mochyy.mochymusic.modules.graph.Slot.Stream]?.rows.orEmpty(),
+            ordered = true,
             onReorder = modules::setVisibleOrder,
+            onPause = { row, paused -> appManager.setPaused(com.mochyy.mochymusic.modules.graph.Slot.Stream, row.id, paused) },
+            // youtube switches right here; a module's switch is on its own page, switching it off here would make it vanish under the finger
+            onTap = { row -> if (row.id == SourceModules.YouTubeId) modules.setEnabled(row.id, !youTubeOn) else openModule(row.id) },
         )
         Footnote(stringResource(R.string.quality_provider_footnote))
 
         Spacer(Modifier.height(24.dp))
         LabSheetTitle(stringResource(R.string.quality_download_order))
-        val youTubeForDownloads = stringResource(R.string.quality_download_order_youtube)
-        ProviderOrder(
-            order = shownDownloadOrder,
-            name = modules::nameOf,
-            logo = ::providerLogo,
-            usable = { id -> id == SourceModules.YouTubeId || usable(id) },
-            status = { id ->
-                if (id == SourceModules.YouTubeId) {
-                    youTubeForDownloads
-                } else {
-                    entries.firstOrNull { it.module.info.id == id }?.let(moduleStatus) ?: statusNotInstalled
-                }
-            },
-            // youtube is always there for downloads, so only a module's row has somewhere to go
-            onTap = { id ->
-                if (id != SourceModules.YouTubeId) navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.moduleRoute(id))
-            },
+        com.mochyy.mochymusic.ui.screens.settings.appmanager.StackList(
+            rows = slots[com.mochyy.mochymusic.modules.graph.Slot.Download]?.rows.orEmpty(),
+            ordered = true,
             onReorder = modules::setVisibleDownloadOrder,
+            onPause = { row, paused -> appManager.setPaused(com.mochyy.mochymusic.modules.graph.Slot.Download, row.id, paused) },
+            // youtube is always there for downloads, so only a module's row has somewhere to go
+            onTap = { row -> if (row.id != SourceModules.YouTubeId) openModule(row.id) },
         )
         Footnote(stringResource(R.string.quality_download_order_footnote))
+        LabTextAction(stringResource(R.string.slot_open_graph), R.drawable.navigate_next) {
+            navController.navigate(com.mochyy.mochymusic.ui.screens.settings.appmanager.appManagerRoute(com.mochyy.mochymusic.modules.graph.Slot.Stream))
+        }
     }
 }
 
@@ -268,7 +258,8 @@ private fun Footnote(text: String) {
 }
 
 internal fun providerLogo(id: String): Int? = when (id) {
-    AppleMusicModule.Id -> R.drawable.provider_apple_music
+    ServiceIds.APPLE_MUSIC -> R.drawable.provider_apple_music
+    ServiceIds.NAVIDROME -> R.drawable.provider_navidrome
     MonochromeModule.Id -> R.drawable.provider_monochrome
     SourceModules.YouTubeId -> R.drawable.provider_youtube_music
     else -> null
@@ -299,7 +290,7 @@ internal fun ProviderLogo(logo: Int?, size: Int, name: String? = null) {
     ) {
         if (logo != null) {
             androidx.compose.foundation.Image(
-                painterResource(logo), null,
+                com.mochyy.mochymusic.ui.component.rememberLogoPainter(logo), null,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.size(size.dp),
             )
@@ -320,7 +311,6 @@ internal fun QualityRow(title: String, description: String, selected: Boolean, e
             .graphicsLayer { this.alpha = alpha }
             .clip(RoundedCornerShape(18.dp))
             .background(bg)
-            .border(1.dp, if (selected) Color.White.copy(alpha = 0.22f) else Color.Transparent, RoundedCornerShape(18.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

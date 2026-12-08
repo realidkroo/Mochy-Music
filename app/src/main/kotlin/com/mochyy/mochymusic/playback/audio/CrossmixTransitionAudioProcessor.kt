@@ -26,20 +26,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
 
-/**
- * The Crossmix renderer: one per player, idle (a straight copy) except while a transition runs.
- *
- * Every effect is placed by the track's own clock. The sink in front of the processing chain hands
- * over each buffer's timestamp ([onInputTimestamp]), so every sample knows exactly where it sits in
- * its song, and the style is evaluated from the beat position alone. That keeps an echo throw,
- * a spin-back or a cut on the beat no matter how late the main thread runs, and keeps both sides of
- * a transition on one timeline. Parameters move once per 32-sample block and glide sample by sample
- * between blocks, so nothing ever steps or clicks.
- *
- * The output is always exactly as many frames as went in: spin-backs, tape stops and loop rolls
- * read from a recording of what just played instead of changing the length, and the beat-lock
- * delay only shifts content in time. The player's sense of position stays true.
- */
+// the crossmix renderer, one per player and idle as a straight copy except while a transition runs, every effect is placed by the track's own clock so it stays on the beat however late the main thread runs, parameters glide between 32 sample blocks so nothing clicks, and output is always exactly as many frames as went in so the player's position stays true
 @UnstableApi
 @Suppress("DEPRECATION")
 class CrossmixTransitionAudioProcessor : AudioProcessor {
@@ -56,11 +43,7 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
         val musicalBeatMs: Double,
         /** beat after which this side is done: the outgoing side silent, the incoming dry */
         val endBeat: Float,
-        /**
-         * where the track should be when its first buffer arrives, and when that was known
-         * ([calibrationNanos] 0: a paused player, which hasn't moved since). checked once against
-         * the sink's clock, so a stream offset that never arrived can't put the effects minutes out
-         */
+        // where the track should be when its first buffer arrives and when that was known, checked once against the sink's clock so a stream offset that never arrived can't put the effects minutes out
         val calibrationMs: Double,
         val calibrationNanos: Long,
         /** 0..1 how much the two songs would sing over each other, and so how far their voices get bands of their own */
@@ -74,7 +57,16 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
         val mixIt: MixItSpec? = null,
     )
 
-    @Volatile private var script: Script? = null
+    private class ArmedScript(
+        val script: Script,
+        val generation: Int,
+        val preserveDelayAndHistory: Boolean,
+    )
+
+    @Volatile private var armedScript: ArmedScript? = null
+    private var nextArmGeneration = 0
+    private var renderedGeneration = 0
+    private val script: Script? get() = armedScript?.script
     @Volatile private var pendingTimestampUs = Long.MIN_VALUE
     @Volatile private var streamOffsetUs = 0L
     @Volatile private var targetDelayMs = 0.0
@@ -107,22 +99,25 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
     private val params = FxParams()
     // the other side of the same transition, worked out from the same beat, so both can share the headroom without talking
     private val otherParams = FxParams()
+    private val dspLock = Any()
     private val dsp = Dsp()
 
-    /** start a transition on this side. allocation happens here, off the audio thread */
-    fun arm(script: Script) {
-        if (sampleRate > 0) dsp.ensure(sampleRate)
+    // start a transition on this side, allocation happens here off the audio thread, preserve keeps the delay line, history and smoothed gain across a live chained hand off so the switch is click free
+    fun arm(script: Script, preserveDelayAndHistory: Boolean = false) {
+        synchronized(dspLock) {
+            if (sampleRate > 0) dsp.ensure(sampleRate)
+        }
         finishing = false
         fadingOut = false
         silenced = false
-        // this side's beat from its last transition (as the incoming side, it ended well past the
-        // end): read before the new clock has run once, it marked the song "done" and silenced it
+        // this side's beat from its last transition ended well past the end, read before the new clock has run once it marked the song done and silenced it
         currentBeat = Float.NaN
         scriptHeard = false
         calibrated = false
         clockCorrectionMs = 0.0
         targetDelayMs = 0.0
-        this.script = script
+        val gen = ++nextArmGeneration
+        armedScript = ArmedScript(script, gen, preserveDelayAndHistory)
         idle = false
     }
 
@@ -131,11 +126,7 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
         targetDelayMs = delayMs.coerceIn(0.0, MaxDelayMs - 10.0)
     }
 
-    /**
-     * the incoming side stepping out of the transition now: its effects glide away over ~50 ms,
-     * then its beat-lock delay eases back to nothing before the renderer goes idle, so the track
-     * never jumps in time
-     */
+    // the incoming side stepping out of the transition, its effects glide away over about 50 ms then its beat lock delay eases back to nothing before the renderer goes idle so the track never jumps in time
     fun finish() {
         finishing = true
         targetDelayMs = 0.0
@@ -145,13 +136,22 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
     fun fadeOutNow() { fadingOut = true }
 
     fun clear() {
-        script?.let { JointLevel.release(it.role) }
-        script = null
+        armedScript?.script?.let { JointLevel.release(it.role) }
+        armedScript = null
         finishing = false
         fadingOut = false
         silenced = false
         targetDelayMs = 0.0
         currentBeat = Float.NaN
+        releaseIdleBuffers()
+    }
+
+    // drops multi-megabyte ring and echo buffers once no transition is armed
+    fun releaseIdleBuffers() {
+        if (armedScript != null) return
+        synchronized(dspLock) {
+            if (armedScript == null) dsp.release()
+        }
     }
 
     /** from the sink: the timestamp of the buffer about to be processed */
@@ -164,8 +164,7 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
     }
 
     override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        // anything but 16-bit mono or stereo (a 5.1 file, say) passes straight by: the processor
-        // steps out of the chain, and Crossmix sees it can't render this track and doesn't try
+        // anything but 16 bit mono or stereo passes straight by, the processor steps out of the chain and crossmix sees it can't render this track and doesn't try
         val takes = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT && inputAudioFormat.channelCount in 1..2
         format = "${inputAudioFormat.sampleRate} Hz, ${inputAudioFormat.channelCount} ch, encoding ${inputAudioFormat.encoding}"
         // taken up at the next flush: the last song's audio still coming through keeps its own rate and channels until then
@@ -195,6 +194,21 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
 
     override fun isActive(): Boolean = pendingSupported
 
+    fun canBypass(): Boolean = armedScript == null || sampleRate <= 0
+
+    // keeps the track clock in step without copying audio buffers while no transition is armed
+    fun advanceIdleClock(bytes: Int) {
+        if (bytes <= 0 || channels <= 0) return
+        val timestamp = pendingTimestampUs
+        if (timestamp != Long.MIN_VALUE) {
+            pendingTimestampUs = Long.MIN_VALUE
+            mediaFrame = (timestamp - streamOffsetUs) * sampleRate / 1_000_000.0
+            clockValid = mediaFrame > -sampleRate
+        }
+        mediaFrame += bytes / (channels * 2)
+        if (armedScript == null) idle = true
+    }
+
     override fun queueInput(inputBuffer: ByteBuffer) {
         val size = inputBuffer.remaining()
         if (size == 0) return
@@ -208,27 +222,46 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
             clockValid = mediaFrame > -sampleRate
         }
 
-        val active = script
-        if (active == null || sampleRate <= 0 || !dsp.ready(sampleRate)) {
+        val armed = armedScript
+        if (armed == null || sampleRate <= 0) {
             output.put(inputBuffer)
             output.flip()
             mediaFrame += frames
-            if (active == null) idle = true
+            if (armed == null) idle = true
             return
         }
 
-        if (silenced) {
-            JointLevel.release(active.role)
-            for (i in 0 until frames * channels) output.putShort(0)
-            inputBuffer.position(inputBuffer.limit())
+        synchronized(dspLock) {
+            if (!dsp.ready(sampleRate)) {
+                output.put(inputBuffer)
+                output.flip()
+                mediaFrame += frames
+                return
+            }
+
+            if (armed.generation != renderedGeneration) {
+                renderedGeneration = armed.generation
+                dsp.resetForNewScript(keepDelayAndHistory = armed.preserveDelayAndHistory)
+            }
+            val active = armed.script
+
+            if (silenced) {
+                JointLevel.release(active.role)
+                for (i in 0 until frames * channels) output.putShort(0)
+                inputBuffer.position(inputBuffer.limit())
+                output.flip()
+                mediaFrame += frames
+                return
+            }
+            inputBuffer.order(ByteOrder.nativeOrder())
+            dsp.render(inputBuffer, output, frames, channels, active, armed.generation)
             output.flip()
-            mediaFrame += frames
-            return
+            if (active.role == CrossmixRole.Outgoing && !currentBeat.isNaN() && currentBeat > active.endBeat &&
+                armedScript?.generation == armed.generation
+            ) {
+                silenced = true
+            }
         }
-        inputBuffer.order(ByteOrder.nativeOrder())
-        dsp.render(inputBuffer, output, frames, channels, active)
-        output.flip()
-        if (active.role == CrossmixRole.Outgoing && !currentBeat.isNaN() && currentBeat > active.endBeat) silenced = true
     }
 
     override fun queueEndOfStream() { inputEnded = true }
@@ -240,13 +273,14 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
         supported = pendingSupported
         sampleRate = pendingRate
         channels = pendingChannels
-        if (script != null && sampleRate > 0) dsp.ensure(sampleRate)
+        synchronized(dspLock) {
+            if (script != null && sampleRate > 0) dsp.ensure(sampleRate)
+            dsp.clearState()
+        }
         outputBuffer = EmptyBuffer
         inputEnded = false
         clockValid = false
-        dsp.clearState()
-        // a discontinuity (a seek) after the transition has been heard ends it for this side: the
-        // track carries on untouched rather than replaying the transition from wherever it landed
+        // a discontinuity after the transition has been heard ends it for this side, so the track carries on untouched rather than replaying the transition from wherever it landed
         if (scriptHeard) {
             if (script?.role == CrossmixRole.Incoming) clear() else fadingOut = true
         }
@@ -261,7 +295,7 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
         clear()
         sampleRate = 0
         channels = 0
-        dsp.release()
+        synchronized(dspLock) { dsp.release() }
         idle = true
     }
 
@@ -390,14 +424,49 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
             gateLevel = 1f
         }
 
-        fun render(input: ByteBuffer, output: ByteBuffer, frames: Int, channelCount: Int, s: Script) {
+        fun resetForNewScript(keepDelayAndHistory: Boolean) {
+            echoL.fill(0f); echoR.fill(0f)
+            echoCursor = 0
+            echoToneL = 0f; echoToneR = 0f; echoLowL = 0f; echoLowR = 0f
+            reverb.clear()
+            for (f in arrayOf(highPassL, highPassR, lowPassL, lowPassR, bandLowL, bandLowR, bandHighL, bandHighR, noiseFilter)) f.clear()
+            for (f in arrayOf(bassCutL1, bassCutL2, bassCutR1, bassCutR2)) f.clear()
+            bassCutOn = false
+            bassCutMix = 0f
+            flangerL.fill(0f); flangerR.fill(0f)
+            flangerCursor = 0
+            deckMode = FxParams.Deck.Live
+            loopMarkBeat = Float.NaN
+            deckFade = 1f
+            finishMix = 0f
+            outFade = 1f
+            gateLevel = 1f
+            crushCounter = 0f
+            if (!keepDelayAndHistory) {
+                historyL.fill(0f); historyR.fill(0f)
+                writeHead = 0L
+                delayFrames = 0.0
+                peak = 0f
+                duck = 1f
+                started = false
+            } else if (started) {
+                // Keep gain/delay/history intact for a click-free live hand-off; clear effect sends back to dry.
+                lowBand = 1f; midBand = 1f; highBand = 1f
+                vocalCenterCut = 0f; sideCut = 0f
+                echoSend = 0f; reverbSend = 0f
+                flangerMix = 0f; crush = 0f; panAngle = 0f; width = 1f; noiseLevel = 0f
+            }
+        }
+
+        fun render(input: ByteBuffer, output: ByteBuffer, frames: Int, channelCount: Int, s: Script, generation: Int) {
             val sr = rate.toDouble()
             var processed = 0
             while (processed < frames) {
                 val block = min(BlockFrames, frames - processed)
                 if (clockValid && !calibrated) calibrate(s, sr)
                 val beat = if (clockValid) {
-                    ((mediaFrame * 1_000.0 / sr + clockCorrectionMs - s.anchorMs) / s.mediaPerBeatMs).toFloat()
+                    val heardFrame = if (s.role == CrossmixRole.Outgoing && delayFrames > 0.0) mediaFrame - delayFrames else mediaFrame
+                    ((heardFrame * 1_000.0 / sr + clockCorrectionMs - s.anchorMs) / s.mediaPerBeatMs).toFloat()
                 } else {
                     Float.NaN
                 }
@@ -447,8 +516,11 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
             val done = !currentBeat.isNaN() && currentBeat > s.endBeat && abs(delayMs) < 0.05 && delayTargetIsZero() && tailsQuiet()
             val settledDelay = abs(delayMs) < 0.05
             if (s.role == CrossmixRole.Incoming && ((finishing && finishMix >= 1f && settledDelay) || done)) {
-                this@CrossmixTransitionAudioProcessor.script = null
-                idle = true
+                if (this@CrossmixTransitionAudioProcessor.armedScript?.generation == generation) {
+                    this@CrossmixTransitionAudioProcessor.armedScript = null
+                    idle = true
+                    release()
+                }
             }
         }
 
@@ -456,11 +528,7 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
 
         private fun tailsQuiet() = !reverb.ringing && abs(echoToneL) < 1e-6f && abs(echoToneR) < 1e-6f
 
-        /**
-         * once per transition: the sink's clock should put this buffer within a few seconds of
-         * where the player is. if it doesn't (a stream offset that never arrived), trust the player
-         * instead, plus the usual few hundred ms the renderer runs ahead of what's heard.
-         */
+        // once per transition the sink's clock should put this buffer within a few seconds of the player, if it doesn't trust the player instead plus the few hundred ms the renderer runs ahead of what's heard
         private fun calibrate(s: Script, sr: Double) {
             calibrated = true
             val elapsed = if (s.calibrationNanos > 0L) (System.nanoTime() - s.calibrationNanos) / 1_000_000.0 else 0.0

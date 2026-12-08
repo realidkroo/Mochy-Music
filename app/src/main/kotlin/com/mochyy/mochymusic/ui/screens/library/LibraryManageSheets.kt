@@ -1,8 +1,4 @@
-// LibraryManageSheets.kt
-//
-// "Manage imports", "Manage local" and "Manage cache": big tiles for the main actions and a row per
-// other action, as in the mocks. Anything that takes music out of the library asks once more on a
-// sheet pushed over this one.
+// manage imports, manage local and manage cache, big tiles for the main actions and a row per other action as in the mocks, and anything that takes music out of the library asks once more on a sheet pushed over this one
 
 package com.mochyy.mochymusic.ui.screens.library
 
@@ -18,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,12 +36,10 @@ import com.mochyy.mochymusic.ui.component.SheetIcon
 import com.mochyy.mochymusic.ui.component.SheetPillButton
 import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.viewmodels.LibraryImportViewModel
 
-/**
- * [sources] are the services that have brought music in, one "Delete ... imports" row each.
- * [onResyncAll] checks every imported playlist for new songs: a long tile under the two others.
- */
+// the sources are the services that have brought music in with one delete imports row each, and resync all checks every imported playlist for new songs as a long tile under the two others
 fun PopupSheetState.showManageImportsSheet(
     sources: List<ImportSource>,
     viewModel: LibraryImportViewModel,
@@ -99,10 +92,7 @@ fun PopupSheetState.showManageImportsSheet(
     }
 }
 
-/**
- * [onRescan], [onAddFolder] and [onRemoveFromList] open their own sheets or pickers, so this one
- * closes first. Re-scan also brings back missing covers and reads the picked folders again.
- */
+// rescan, add folder and remove from list open their own sheets or pickers so this one closes first, and re-scan also brings back missing covers and reads the picked folders again
 fun PopupSheetState.showManageLocalSheet(
     viewModel: LibraryImportViewModel,
     onRescan: () -> Unit,
@@ -141,10 +131,7 @@ fun PopupSheetState.showManageLocalSheet(
     }
 }
 
-/**
- * [cachedSongs] are the songs "Remove songs" lists. Clearing goes further and also drops songs that
- * only got partly cached; downloads are kept apart and never touched.
- */
+// the cached songs are the ones remove songs lists, clearing goes further and also drops songs that only got partly cached, downloads are kept apart and never touched
 fun PopupSheetState.showManageCachedSheet(
     cachedSongs: List<Song>,
     onClearCache: () -> Unit,

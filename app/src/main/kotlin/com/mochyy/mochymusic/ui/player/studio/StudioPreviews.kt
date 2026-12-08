@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,6 +56,7 @@ import com.mochyy.mochymusic.ui.player.customize.PlayerBackgroundPreview
 import com.mochyy.mochymusic.ui.player.customize.coverArtBox
 import com.mochyy.mochymusic.ui.player.customize.isDisc
 import com.mochyy.mochymusic.ui.player.models.TrackInfo
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
@@ -138,12 +138,7 @@ private fun Modifier.bottomEdgeFade(): Modifier = this
         }
     }
 
-/**
- * The flagship player put together from its real parts - its background, the cover in the cover
- * style it's set to, the title row, the seek bar, the transport and the card - for its selector
- * card when another style is the live one. Laid out with the live player's own sums, in its
- * no-blur look, since a card can't blur the live player under it.
- */
+// the flagship player put together from its real parts, its background, the cover in the cover style it's set to, the title row, the seek bar, the transport and the card, for its selector card when another style is the live one, laid out with the live player's own sums in its no blur look since a card can't blur the live player under it
 @Composable
 internal fun FlagshipPreview(
     modifier: Modifier = Modifier,

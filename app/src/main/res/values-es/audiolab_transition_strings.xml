@@ -13,7 +13,6 @@
     <string name="xmix_crossmix_desc">Estilo DJ: analiza tempo, ritmos, tono y energía de cada canción para aplicar la transición óptima</string>
     <string name="xmix_crossmix_desc_unavailable">Aún en optimización. Mezclas estilo DJ que analizan tempo, ritmo y voces de las canciones</string>
     <string name="xmix_gapless">Mantener álbumes sin pausas intactos</string>
-    <string name="xmix_gapless_desc">Pistas continuas de álbumes se reproducirán sin mezcla intercalada</string>
     <string name="xmix_in_progress">En curso</string>
     <string name="xmix_transport_title">Transición en pausa, reproducción y saltos</string>
     <string name="xmix_fade_enable">Habilitar desvanecimiento</string>
@@ -28,9 +27,5 @@
     <string name="xmix_effect_far_away">Desvanecer al fondo</string>
     <string name="xmix_effect_reverb">Bañado en reverberación</string>
     <string name="xmix_effect_filter">Barrido de filtro</string>
-    <string name="xmix_status_title">Estado de Crossmix</string>
-    <string name="xmix_status_empty">Nada por ahora. Reproduce una canción con otra en cola</string>
     <string name="xmix_test_title">Probar en esta canción</string>
-    <string name="xmix_test_desc">Mezcla hacia la siguiente canción</string>
-    <string name="xmix_test_detail">Planifica la mezcla y salta unos segundos antes de que comience</string>
 </resources>

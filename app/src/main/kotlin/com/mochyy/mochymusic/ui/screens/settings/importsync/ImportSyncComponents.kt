@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
@@ -47,22 +46,27 @@ import com.mochyy.mochymusic.importer.LinkSource
 import com.mochyy.mochymusic.importer.ParsedImport
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.DefaultDialog
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.ImportSyncViewModel
 import com.mochyy.mochymusic.viewmodels.PendingImport
-import com.music.innertube.utils.parseCookieString
+import com.mochyy.mochymusic.module.catalog.parseCookieString
 
 const val ImportSyncRoute = "import_sync"
 const val ImportProvidersRoute = "import_providers"
 const val ImportTuneMyMusicRoute = "import_tunemymusic"
 const val ImportProgressRoute = "import_progress"
 const val YouTubeSyncRoute = "youtube_sync"
-const val YouTubeLoginRoute = "youtube_login"
 
 @Composable
 fun rememberYouTubeSignedIn(): Boolean {
     val cookie by rememberPreference(InnerTubeCookieKey, "")
-    return remember(cookie) { runCatching { "SAPISID" in parseCookieString(cookie) }.getOrDefault(false) }
+    return remember(cookie) {
+        runCatching {
+            val map = parseCookieString(cookie)
+            "SAPISID" in map || "__Secure-3PAPISID" in map
+        }.getOrDefault(false)
+    }
 }
 
 /** same surface as a grouped settings card, for content that isn't a list of rows */

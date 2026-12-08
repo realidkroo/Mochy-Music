@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="xmix_title">Transição cruzada</string>
     <string name="xmix_back">Laboratório de áudio</string>
@@ -13,7 +13,6 @@
     <string name="xmix_crossmix_desc">Estilo DJ: analisa o ritmo, as batidas, o tom, a energia e a posição dos vocais de cada música. Depois escolhe uma das 27 transições que melhor se encaixa, evitando que duas vozes cantem ao mesmo tempo</string>
     <string name="xmix_crossmix_desc_unavailable">Ainda está sendo ajustado e não pode ser ativado. Mixagens no estilo DJ que analisam o ritmo, as batidas, o tom e os vocais de cada música</string>
     <string name="xmix_gapless">Manter álbuns sem pausas intactos</string>
-    <string name="xmix_gapless_desc">Faixas de álbuns que seguem diretamente umas às outras são reproduzidas sem transição</string>
     <string name="xmix_in_progress">Em andamento</string>
     <string name="xmix_transport_title">Transição ao pausar, reproduzir, avançar e voltar</string>
     <string name="xmix_fade_enable">Ativar fade</string>
@@ -28,9 +27,5 @@
     <string name="xmix_effect_far_away">Desaparecer ao longe</string>
     <string name="xmix_effect_reverb">Reverberação intensa</string>
     <string name="xmix_effect_filter">Variação de filtro</string>
-    <string name="xmix_status_title">Status do CrossMix</string>
-    <string name="xmix_status_empty">Nada por enquanto. Reproduza uma música com outra na fila depois dela</string>
     <string name="xmix_test_title">Testar nesta música</string>
-    <string name="xmix_test_desc">Faz a transição para a próxima música</string>
-    <string name="xmix_test_detail">Planeja a transição para a próxima música e então avança para alguns segundos antes dela</string>
 </resources>

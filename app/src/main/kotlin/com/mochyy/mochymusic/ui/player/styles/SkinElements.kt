@@ -52,7 +52,6 @@ import com.mochyy.mochymusic.constants.FloatingLyricsKey
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.entities.SpeedDialItem
 import com.mochyy.mochymusic.di.ModulesEntryPoint
-import com.mochyy.mochymusic.extensions.toggleRepeatMode
 import com.mochyy.mochymusic.modules.security.ModuleActionGuard
 import com.mochyy.mochymusic.modules.security.SafeAppSettings
 import com.mochyy.mochymusic.modules.skin.ActionTarget
@@ -110,7 +109,7 @@ internal fun SkinShape(block: SkinBlock.Shape, context: SkinContext, modifier: M
         ShapeKind.Pill, ShapeKind.Line -> RoundedCornerShape(percent = 50)
     }
     val colors = block.colors.map(context::color)
-    val brush = if (colors.size == 1) Brush.linearGradient(listOf(colors[0], colors[0])) else Brush.horizontalGradient(colors)
+    val brush = if (colors.size == 1) androidx.compose.ui.graphics.SolidColor(colors[0]) else Brush.horizontalGradient(colors)
     val sized = modifier
         .then(
             when {
@@ -399,8 +398,8 @@ private fun runControl(
         ButtonKind.Previous -> connection?.seekToPrevious()
         ButtonKind.Next -> connection?.seekToNext()
         ButtonKind.Like -> connection?.toggleLike()
-        ButtonKind.Shuffle -> connection?.let { it.player.shuffleModeEnabled = !it.player.shuffleModeEnabled }
-        ButtonKind.Repeat -> connection?.player?.toggleRepeatMode()
+        ButtonKind.Shuffle -> connection?.toggleShuffle()
+        ButtonKind.Repeat -> connection?.toggleRepeat()
         ButtonKind.Lyrics -> context.actions.onLyrics?.invoke()
         ButtonKind.Queue -> context.actions.onQueue?.invoke()
         ButtonKind.Forward -> {
@@ -552,7 +551,7 @@ private fun iconFor(target: SkinTarget, on: Boolean): Int = when (target) {
         is ActionTarget.Search -> R.drawable.search_filled
         is ActionTarget.Route -> R.drawable.navigate_next
         is ActionTarget.SetField, is ActionTarget.SetAppSetting -> R.drawable.tune
-        is ActionTarget.Link, is ActionTarget.Page -> R.drawable.puzzle
+        is ActionTarget.Link, is ActionTarget.Page, is ActionTarget.ModuleSheet -> R.drawable.puzzle
     }
 }
 

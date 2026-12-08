@@ -24,9 +24,10 @@ internal object AccountHttp {
     private val client by lazy {
         HttpClient(OkHttp) {
             engine {
-                config {
-                    followSslRedirects(false)
-                }
+                // derived from the shared client so account imports share dispatcher and connection pools
+                preconfigured = com.mochyy.mochymusic.utils.AppProxy.sharedClient.newBuilder()
+                    .followSslRedirects(false)
+                    .build()
             }
             install(HttpTimeout) {
                 connectTimeoutMillis = 15_000
@@ -62,10 +63,7 @@ internal object AccountHttp {
 
     fun parse(body: String): JsonObject? = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
 
-    /**
-     * A library read: waits out rate limits, and turns failures into messages a user can act on.
-     * Returns null for a 404 when [notFoundAsNull], which some services use for an empty list.
-     */
+    // a library read that waits out rate limits and turns failures into messages a user can act on, returns null for a 404 when not found as null is set wich some services use for an empty list
     suspend fun getJson(
         url: String,
         headers: Map<String, String>,

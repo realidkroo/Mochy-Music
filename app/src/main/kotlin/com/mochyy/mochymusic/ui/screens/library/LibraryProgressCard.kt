@@ -1,7 +1,4 @@
-// LibraryProgressCard.kt
-//
-// The small "Download progress  87%" card the Library shows while songs download or files come in
-// from the phone, and the ring each song gets on the progress sheet.
+// the small download progress card the library shows while songs download or files come in from the phone, and the ring each song gets on the progress sheet
 
 package com.mochyy.mochymusic.ui.screens.library
 
@@ -27,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.models.TransferBatch
 import com.mochyy.mochymusic.models.TransferState
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import kotlinx.coroutines.delay
 
 /** The green of a song that is coming in or is done, from the mock. */
@@ -64,11 +61,7 @@ internal val TransferGreen = Color(0xFF79E57A)
 /** How long a finished batch's card stays up at 100% before it goes. */
 private const val FinishedLingerMs = 2_500L
 
-/**
- * Whether a batch's card should be on screen: while it runs, and for a moment after, so the bar
- * visibly reaches the end instead of vanishing at 96%. A batch that was already finished when the
- * Library opened never shows.
- */
+// whether a batch's card should be on screen, while it runs and for a moment after so the bar visibly reaches the end instead of vanishing at 96%, a batch already finished when the library opened never shows
 @Composable
 private fun rememberCardVisible(batch: TransferBatch): Boolean {
     var lingering by remember { mutableStateOf(false) }
@@ -151,11 +144,7 @@ internal fun ProgressBar(fraction: State<Float>, modifier: Modifier = Modifier, 
     )
 }
 
-/**
- * A song's state as a small ring: grey while it waits, a green arc while it comes in (spinning
- * when the job can't say how far along it is), a full green ring with a tick once it's done, and
- * a dim ring with a cross if it failed.
- */
+// a song's state as a small ring, grey while it waits, a green arc while it comes in that spins when the job can't say how far along it is, a full green ring with a tick once done and a dim ring with a cross if it failed
 @Composable
 internal fun TransferRing(state: TransferState, progress: Float, modifier: Modifier = Modifier) {
     val spinning = state == TransferState.Running && progress <= 0f

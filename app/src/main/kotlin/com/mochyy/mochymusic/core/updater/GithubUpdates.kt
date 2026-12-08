@@ -84,8 +84,8 @@ fun parseFullVersion(text: String): FullVersion {
 
 private const val CacheTtlMillis = 15L * 60L * 1000L
 
-// older releases in this repo are the app under its old id, so "downgrade" to one would add a second app instead
-private val FirstReleaseWithThisId = FullVersion(major = 8, minor = 2, patch = 3)
+// older releases in this repo are the app under its old ids (musicfy, then com.mochyy.mochymusic), so updating or "downgrading" to one would add a second app instead
+private val FirstReleaseWithThisId = FullVersion(major = 10, minor = 0, patch = 0)
 
 /** A release with the version it was parsed to, so it can be compared without parsing again. */
 private class ParsedRelease(val version: FullVersion, val release: GithubRelease)
@@ -127,13 +127,11 @@ private fun ParsedRelease.inChannel(channel: UpdateChannel) = channel == UpdateC
 
 /** The newest release on [channel], whatever is installed. */
 suspend fun getLatestRelease(channel: UpdateChannel, force: Boolean = false): Result<GithubRelease?> =
-    getReleases(force).map { list -> list.filter { it.inChannel(channel) }.maxByOrNull { it.version }?.release }
+    getReleases(force).map { list ->
+        list.filter { it.inChannel(channel) && it.version.copy(buildNumber = 0) >= FirstReleaseWithThisId }.maxByOrNull { it.version }?.release
+    }
 
-/**
- * What "Downgrade to" offers, null when there's none: on release, the newest release before the
- * installed x.y.z (an older build of the same version doesn't count); on nightly, the nightly before
- * this one. A nightly never steps down to a release, that can break the library.
- */
+// what downgrade to offers or null when there's none, on release the newest release before the installed version where an older build of the same version doesn't count, on nightly the nightly before this one, and a nightly never steps down to a release since that can break the library
 suspend fun getPreviousRelease(channel: UpdateChannel, force: Boolean = false): Result<GithubRelease?> {
     val installed = parseFullVersion(BuildConfig.VERSION_NAME).copy(buildNumber = 0)
     return getReleases(force).map { list ->

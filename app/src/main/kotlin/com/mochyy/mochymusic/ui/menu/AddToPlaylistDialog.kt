@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,9 +54,12 @@ import com.mochyy.mochymusic.ui.component.SheetPillButton
 import com.mochyy.mochymusic.ui.component.SheetSearchField
 import com.mochyy.mochymusic.extensions.isUserLoggedIn
 import com.mochyy.mochymusic.importer.PlaylistAddedHere
+import com.mochyy.mochymusic.importer.ServiceSyncEngine
+import com.mochyy.mochymusic.models.toMediaMetadata
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.viewmodels.PlaylistsViewModel
-import com.music.innertube.YouTube
-import com.music.innertube.utils.completed
+import com.mochyy.mochymusic.backend.CatalogBackend
+import com.mochyy.mochymusic.backend.completed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -70,15 +72,7 @@ import java.util.Locale
 /** How many playlists the "recents" section shows. */
 private const val RecentCount = 4
 
-/**
- * "Add to playlist", as a sheet (the first mock): a search field, the playlists used most
- * recently, all the others, and Create playlist pinned below. Shown through the app's popup
- * system while [isVisible] - over whatever menu opened it, which comes back forward behind it.
- *
- * @param onGetSong the songs to add, given the playlist they are going into.
- * @param topSongId when the songs are being added to a playlist made right here, the first of
- *   them with its [topSongArtworkUrl]: the new playlist's cover takes its colours from it.
- */
+// add to playlist as a sheet, a search field, the playlists used most recently, all the others and create playlist pinned below, shown through the popup system over whatever menu opened it, and the top song gives a playlist made right here its cover colours
 /** The top toast for songs just added to [playlist]: what went in, and Undo (not for a synced playlist, which YouTube has already been told about). */
 
 /** [context] words the toast in the app language; callers that cannot give one get the English wording. */
@@ -113,8 +107,7 @@ internal fun announceAddedToPlaylist(
     }
 }
 
-// a playlist that mirrors youtube keeps unconfirmed local additions pending until youtube confirms them,
-// saves the returned setVideoId so subsequent removes/moves reach youtube immediately, and cleans up pending state on success
+// a playlist that mirrors youtube keeps unconfirmed local additions pending until youtube confirms them, saves the returned set video id so later removes and moves reach youtube right away, and cleans up the pending state on success
 internal suspend fun addToPlaylistKeepingSync(
     context: android.content.Context,
     database: com.mochyy.mochymusic.db.MusicDatabase,
@@ -131,14 +124,24 @@ internal suspend fun addToPlaylistKeepingSync(
     }
     announceAddedToPlaylist(database, playlist, ids, context)
 
-    if (browseId == null || !playlist.playlist.isEditable || !context.isUserLoggedIn()) return
+    // a playlist you collaborate on reads as not editable (only its owner gets youtube's edit header) but takes your songs, and one that refuses them keeps them pending
+    if (browseId == null) {
+        val nonLocal = database.getSongsByIds(ids).filterNot { it.song.isLocal }.map { it.toMediaMetadata() }
+        if (nonLocal.isNotEmpty()) {
+            ServiceSyncEngine.from(context)?.pushPlaylistTracksAddedIfLinked(playlist.id, nonLocal)
+        }
+        return
+    }
+    if (!context.isUserLoggedIn()) return
 
-    val nonLocalIds = database.getSongsByIds(ids).filterNot { it.song.isLocal }.map { it.id }.ifEmpty { ids }
+    // skip device-local files — never send local audio file IDs to YouTube
+    val nonLocalIds = database.getSongsByIds(ids).filterNot { it.song.isLocal }.map { it.id }
     if (nonLocalIds.isEmpty()) return
 
-    YouTube.addVideosToPlaylistWithSetVideoIds(browseId, nonLocalIds)
+    CatalogBackend.addVideosToPlaylistWithSetVideoIds(browseId, nonLocalIds)
         .onSuccess { addedPairs ->
-            PlaylistAddedHere.confirmAdded(context, playlist.id, nonLocalIds)
+            // a refused add comes back as an empty success, so only what youtube handed an entry for counts as there; the rest waits for the next sync
+            PlaylistAddedHere.confirmAdded(context, playlist.id, addedPairs.map { it.first })
             if (addedPairs.isNotEmpty()) {
                 val queues = addedPairs.groupBy({ it.first }, { it.second }).mapValues { ArrayDeque(it.value) }
                 val maps = database.playlistSongs(playlist.id).first().map { it.map }.sortedBy { it.position }
@@ -158,8 +161,7 @@ internal suspend fun addToPlaylistKeepingSync(
         }
 }
 
-// removes a song from a synced playlist locally and on youtube; if setVideoId wasn't stored locally yet,
-// fetches it from youtube first, and if offline/failed keeps the removal pending for the next sync
+// removes a song from a synced playlist locally and on youtube, if the set video id wasn't stored locally yet its fetched from youtube first, and if offline or failed the removal stays pending for the next sync
 internal suspend fun removeFromPlaylistKeepingSync(
     context: android.content.Context,
     database: com.mochyy.mochymusic.db.MusicDatabase,
@@ -174,7 +176,7 @@ internal suspend fun removeFromPlaylistKeepingSync(
 
     val resolvedSetVideoId = setVideoId
         ?: database.getSetVideoId(songId)?.setVideoId
-        ?: YouTube.playlist(browseId).completed().getOrNull()
+        ?: CatalogBackend.playlist(browseId).completed().getOrNull()
             ?.songs?.firstOrNull { it.id == songId && it.setVideoId != null }?.setVideoId
 
     if (resolvedSetVideoId == null) {
@@ -182,7 +184,7 @@ internal suspend fun removeFromPlaylistKeepingSync(
         return
     }
 
-    YouTube.removeFromPlaylist(browseId, songId, resolvedSetVideoId)
+    CatalogBackend.removeFromPlaylist(browseId, songId, resolvedSetVideoId)
         .onSuccess {
             PlaylistAddedHere.confirmRemoved(context, playlistId, listOf(songId))
         }
@@ -339,8 +341,7 @@ private fun AddToPlaylistContent(
     var query by remember { mutableStateOf("") }
     val all = playlists.value
 
-    // Recents: the playlists touched last. Only worth a section of their own once there are more
-    // playlists than it would show; with few, one list is simpler.
+    // recents are the playlists touched last, only worth a section of their own once there are more playlists than it would show, with few one list is simpler
     val sections =
         remember(all, query) {
             val needle = query.trim()

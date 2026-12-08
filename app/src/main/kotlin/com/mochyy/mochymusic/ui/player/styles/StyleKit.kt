@@ -8,6 +8,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import com.mochyy.mochymusic.ui.theme.applyLookTransition
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +65,6 @@ import androidx.core.graphics.ColorUtils
 import androidx.media3.common.Player
 import com.mochyy.mochymusic.LocalArtworkColor
 import com.mochyy.mochymusic.LocalPlayerConnection
-import com.mochyy.mochymusic.extensions.toggleRepeatMode
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.LocalPlayerBottomSheetState
 import kotlinx.coroutines.flow.collectLatest
@@ -76,20 +78,10 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/**
- * Whether a style takes touches: only on the open player. Collapsed into the mini pill the style
- * is still composed under it, and its gestures would swallow the swipe and tap that open the player.
- *
- * Asked when a touch lands ([whileStyleInteractive]), never in composition. As a plain value it
- * changed on the first frame of every close and rebuilt the whole style just as the sheet began to move.
- */
+// whether a style takes touches, only on the open player since collapsed into the mini pill its gestures would swallow the swipe and tap that open it, asked when a touch lands and never in composition or it rebuilt the style as a close began
 val LocalStyleInteractive = androidx.compose.runtime.compositionLocalOf<() -> Boolean> { { true } }
 
-/**
- * Runs [detect] only while the style takes touches ([interactive]). The rest of the time nothing
- * here listens, so a touch goes on to the player. A flow starts and stops it, so the player opening
- * or closing recomposes nothing.
- */
+// runs detect only while the style takes touches and nothing listens the rest of the time so a touch goes on to the player, a flow starts and stops it so opening or closing recomposes nothing
 internal suspend fun PointerInputScope.whileStyleInteractive(
     interactive: () -> Boolean,
     detect: suspend PointerInputScope.() -> Unit,
@@ -102,12 +94,7 @@ internal suspend fun PointerInputScope.whileStyleInteractive(
     }
 }
 
-/**
- * The two tones every alternate style is built from, taken from the cover: [played] is the part of
- * the song that has played, [remaining] the darker part still to come, and the line between them
- * is the playhead. Both are the cover's hue held quiet (low saturation), so big flat areas of it
- * stay easy on the eye while still belonging to the song.
- */
+// the two tones every alternate style is built from, the played part and the darker remaining part with the playhead between them, both the cover's hue held quiet so big flat areas stay easy on the eye
 @Immutable
 data class StyleTones(
     val played: Color,
@@ -135,10 +122,7 @@ fun rememberStyleTones(): StyleTones {
     }
 }
 
-/**
- * Soft light over a flat tone: brighter toward [light], a little darker at the far edge. Drawn
- * behind content in one pass, so the large colour fields read as lit surfaces rather than paint.
- */
+// soft light over a flat tone, brighter toward the light and a little darker at the far edge, darwn behind content in one pass so big colour fields read as lit surfaces
 fun Modifier.shadedTone(color: Color, light: Offset = Offset(0.15f, 0.05f)): Modifier = drawBehind {
     drawRect(color)
     drawRect(
@@ -156,20 +140,13 @@ fun Modifier.shadedTone(color: Color, light: Offset = Offset(0.15f, 0.05f)): Mod
     )
 }
 
-/**
- * The playback position on every frame, for the parts of a style that move with it (the playhead
- * boundary and the timestamps riding on it). Read it inside draw, layout or graphicsLayer blocks
- * only: those re-run each frame without recomposing anything.
- */
+// the playback position on every frame for the parts of a style that move with it, read it only inside draw, layout or graphics layer blocks which re-run each frame without recomposing
 @Stable
 class LivePosition internal constructor(private val read: () -> Long, private val tick: () -> Long) {
     private var readAt = Long.MIN_VALUE
     private var value = 0L
 
-    /**
-     * ms into the song. reading it subscribes the caller's phase to the frame tick. it's read from
-     * the player once per tick, so every part drawn in one frame moves from the same moment
-     */
+    // ms into the song, reading it subscribes the caller's phase to the frame tick, read from the player once per tick so every part drawn in one frame moves from the same moment
     fun positionMs(): Long {
         val now = tick()
         if (now != readAt) {
@@ -190,13 +167,7 @@ fun LivePosition.withLyricsOffset(): LivePosition {
     return remember(this, connection) { shifted { connection.lyricsOffsetMs.value.toLong() } }
 }
 
-/**
- * [animated] false (a selector card's preview): it follows the player's own updates, not every frame.
- *
- * The player's updates are followed in an effect, not in composition: they come 15 times a second,
- * and reading them here rebuilt the whole style that often, through every open and close too.
- * Collapsed into the mini player the style can't be seen, so the clock waits for it to open again.
- */
+// when not animated like a selector card's preview it follows the player's own updates and not every frame, followed in an effect since reading them in composition rebuilt the style 15 times a second, and a collapsed style's clock waits for it to open again
 @Composable
 fun rememberLivePosition(animated: Boolean = true): LivePosition {
     val connection = LocalPlayerConnection.current
@@ -256,11 +227,7 @@ fun rememberPlayedSeconds(position: LivePosition): Long {
     return seconds
 }
 
-/**
- * The played and remaining tones, split at the playhead: across the screen top to bottom when
- * [vertical] (played on top), left to right otherwise. [boundary] maps the playhead fraction to
- * where the line is drawn, so a style can keep it clear of its header and its controls.
- */
+// the played and remaining tones split at the playhead, top to bottom when vertical with played on top and left to right otherwise, boundary maps the playhead fraction to where the line is drawn so a style can keep it clear of its header and controls
 fun Modifier.progressSplit(
     tones: StyleTones,
     vertical: Boolean,
@@ -284,6 +251,11 @@ fun StyleCircle(
     glyph: (@Composable (Color) -> Unit)? = null,
     // a module's own picture in place of the icon, in its own colours
     picture: Any? = null,
+    // a module's chevron dressed its own way: its corner instead of a circle, its picture recoloured, how much of the button it fills, a ring round it
+    shape: androidx.compose.ui.graphics.Shape = CircleShape,
+    pictureTint: Color? = null,
+    pictureScale: Float = 0.5f,
+    ring: androidx.compose.foundation.BorderStroke? = null,
 ) {
     val press = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
@@ -298,7 +270,7 @@ fun StyleCircle(
                 alpha = if (enabled) 1f else 0.4f
             }
             .size(size)
-            .clip(CircleShape)
+            .clip(shape)
             .background(
                 when {
                     active -> ActiveFill
@@ -306,6 +278,7 @@ fun StyleCircle(
                     else -> tones.chip
                 }
             )
+            .then(if (ring != null) Modifier.border(ring, shape) else Modifier)
             .pointerInput(enabled, interactive) {
                 if (!enabled) return@pointerInput
                 whileStyleInteractive(interactive) {
@@ -333,7 +306,8 @@ fun StyleCircle(
                 model = picture,
                 contentDescription = null,
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                modifier = Modifier.size(if (pill) 20.dp else size * 0.5f),
+                colorFilter = pictureTint?.let { androidx.compose.ui.graphics.ColorFilter.tint(it) },
+                modifier = Modifier.size(if (pill) 20.dp else size * pictureScale),
             )
         } else {
             Icon(
@@ -465,12 +439,20 @@ class StyleActions(
 @Stable
 class StyleTurn(val isTurned: () -> Boolean, val toggle: () -> Unit)
 
-/**
- * Double tap plays or pauses; a sideways swipe slides the player's row of songs under the finger
- * (see SongCarousel), on to the next song or back to the last when it's let go. The alternate
- * styles have no big transport buttons, so the whole screen is the transport. Only while
- * [interactive] says the player is open.
- */
+/** a module's own chevron: its picture (another while the menu is open), size, shape, ring, and whether it flips round as the menu opens */
+@Immutable
+class ChevronArt(
+    val picture: Any?,
+    val pictureOpen: Any?,
+    val size: Dp?,
+    val shape: androidx.compose.ui.graphics.Shape,
+    val tint: Color?,
+    val scale: Float,
+    val turns: Boolean,
+    val ring: androidx.compose.foundation.BorderStroke?,
+)
+
+// double tap plays or pauses and a sideways swipe slides the row of sogns under the finger, the alternate styles have no big transport buttons so the whole screen is the transport, only while the player is open
 fun Modifier.styleGestures(
     enabled: Boolean,
     interactive: () -> Boolean,
@@ -559,7 +541,11 @@ fun BoxScope.StyleMenu(
     atStart: Boolean = false,
     /** the chevron's own fill and ink, when a module dresses it apart from the menu's circles */
     buttonTones: StyleTones = tones,
+    /** a module's own chevron art, size and shape */
+    chevron: ChevronArt? = null,
 ) {
+    // the rows open past the chevron, however big a module draws it
+    val chevronSize = chevron?.size ?: buttonSize
     val corner = when {
         atStart && atBottom -> Alignment.BottomStart
         atStart -> Alignment.TopStart
@@ -582,14 +568,12 @@ fun BoxScope.StyleMenu(
         val transport = connection?.uiState?.transportState?.collectAsState()?.value
         // the styles have no shuffle or repeat buttons of their own, so each is a row of the list here, staying open when tapped so the change shows
         val shuffleAndRepeat = if (connection != null && transport != null) listOf(
-            MenuItem(androidx.compose.ui.res.stringResource(R.string.shuffle), R.drawable.shuffle, active = transport.shuffleModeEnabled) {
-                connection.player.shuffleModeEnabled = !connection.player.shuffleModeEnabled
-            },
+            MenuItem(androidx.compose.ui.res.stringResource(R.string.shuffle), R.drawable.shuffle, active = transport.shuffleModeEnabled) { connection.toggleShuffle() },
             MenuItem(
                 label = androidx.compose.ui.res.stringResource(if (transport.repeatMode == Player.REPEAT_MODE_ONE) R.string.ps_style_repeat_one else R.string.repeat),
                 icon = if (transport.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.repeat_one else R.drawable.repeat,
                 active = transport.repeatMode != Player.REPEAT_MODE_OFF,
-            ) { connection.player.toggleRepeatMode() },
+            ) { connection.toggleRepeat() },
         ) else emptyList()
         val queueLabel = androidx.compose.ui.res.stringResource(R.string.queue)
         val turnLabel = androidx.compose.ui.res.stringResource(
@@ -618,15 +602,15 @@ fun BoxScope.StyleMenu(
             else -> menu + turnItem + editItem
         }
         val itemGap = 10.dp
-        val roomForRows = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp - edge - buttonSize - itemGap
+        val roomForRows = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp - edge - chevronSize - itemGap
         Column(
             modifier = Modifier
                 .align(corner)
                 .padding(
                     start = if (atStart) end - 3.dp else 0.dp,
                     end = if (atStart) 0.dp else end - 3.dp,
-                    top = if (atBottom) 0.dp else edge + buttonSize + itemGap,
-                    bottom = if (atBottom) edge + buttonSize + itemGap else 0.dp,
+                    top = if (atBottom) 0.dp else edge + chevronSize + itemGap,
+                    bottom = if (atBottom) edge + chevronSize + itemGap else 0.dp,
                 )
                 // only a list too tall for the screen scrolls, from the button's end; a scroll would clip the rows sliding in
                 .then(if ((buttonSize + 6.dp + itemGap) * rows.size > roomForRows) Modifier.verticalScroll(rememberScrollState(), reverseScrolling = atBottom) else Modifier),
@@ -640,23 +624,41 @@ fun BoxScope.StyleMenu(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.graphicsLayer {
-                        val delay = order * 0.12f
-                        val p = ((reveal.value - delay) / (1f - delay)).coerceIn(0f, 1.2f)
-                        alpha = p.coerceIn(0f, 1f)
-                        val away = if (atBottom) 1f else -1f
-                        translationY = (1f - p) * 28.dp.toPx() * away
-                        val s = 0.7f + 0.3f * p
-                        scaleX = s
-                        scaleY = s
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (atStart) 0f else 1f, 0.5f)
+                        if (com.mochyy.mochymusic.ui.theme.LookTheme.flickerMotion) {
+                            applyLookTransition(reveal.value)
+                        } else {
+                            val delay = order * 0.12f
+                            val p = ((reveal.value - delay) / (1f - delay)).coerceIn(0f, 1.2f)
+                            alpha = p.coerceIn(0f, 1f)
+                            val away = if (atBottom) 1f else -1f
+                            translationY = (1f - p) * 28.dp.toPx() * away
+                            val s = 0.7f + 0.3f * p
+                            scaleX = s
+                            scaleY = s
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (atStart) 0f else 1f, 0.5f)
+                        }
                     },
                 ) {
                     // the circle stays nearest the edge the button sits on, the words face into the screen
+                    val labelInk = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: if (pill) Color.White else tones.ink
                     val label = @Composable {
-                        Text(text = item.label, style = com.mochyy.mochymusic.ui.player.chevronMenuLabelStyle(if (pill) Color.White else tones.ink, 13.sp))
+                        Text(text = item.label, style = com.mochyy.mochymusic.ui.player.chevronMenuLabelStyle(labelInk, 13.sp))
                     }
                     if (!atStart) label()
-                    StyleCircle(icon = item.icon, tones = tones, size = buttonSize + 6.dp, onClick = item.onClick, pill = pill, active = item.active, picture = item.picture)
+                    val itemShape = if (com.mochyy.mochymusic.ui.theme.LookShapes.square) androidx.compose.foundation.shape.RoundedCornerShape(0.dp) else CircleShape
+                    val itemRing = if (com.mochyy.mochymusic.ui.theme.LookTheme.outlinedDropdown) {
+                        androidx.compose.foundation.BorderStroke(
+                            com.mochyy.mochymusic.ui.theme.LookTheme.outline.coerceAtLeast(1.dp),
+                            com.mochyy.mochymusic.ui.theme.LookTheme.line ?: tones.ink,
+                        )
+                    } else null
+                    val itemTones = if (com.mochyy.mochymusic.ui.theme.LookTheme.noGrey) {
+                        tones.copy(
+                            chip = com.mochyy.mochymusic.ui.theme.LookTheme.surface ?: com.mochyy.mochymusic.ui.theme.LookTheme.background ?: tones.chip,
+                            ink = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: tones.ink,
+                        )
+                    } else tones
+                    StyleCircle(icon = item.icon, tones = itemTones, size = buttonSize + 6.dp, onClick = item.onClick, pill = pill, active = item.active, picture = item.picture, shape = itemShape, ring = itemRing)
                     if (atStart) label()
                 }
             }
@@ -673,27 +675,69 @@ fun BoxScope.StyleMenu(
                     bottom = if (atBottom) edge else 0.dp,
                 ),
         ) {
-            MenuChevron(open, buttonTones, buttonSize, pill, opensDown = !atBottom, onOpenChange)
+            MenuChevron(open, buttonTones, chevronSize, pill, opensDown = !atBottom, onOpenChange, chevron)
         }
     }
 }
 
-/**
- * The menu's button: a chevron, as on the Turntable, pointing the way the menu opens and flipping
- * round once it's open.
- */
+// the menu's button, a chevron like the turntable's pointing the way the menu opens and flipping round once it's open
 @Composable
-private fun MenuChevron(open: Boolean, tones: StyleTones, size: Dp, pill: Boolean, opensDown: Boolean, onOpenChange: (Boolean) -> Unit) {
+internal fun MenuChevron(open: Boolean, tones: StyleTones, size: Dp, pill: Boolean, opensDown: Boolean, onOpenChange: (Boolean) -> Unit, art: ChevronArt? = null) {
     val turn = remember { Animatable(if (open) 1f else 0f) }
     LaunchedEffect(open) { turn.animateTo(if (open) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 380f)) }
+    val picture = if (open) art?.pictureOpen ?: art?.picture else art?.picture
+    val turns = art?.turns ?: true
+    val effectiveShape = art?.shape ?: if (com.mochyy.mochymusic.ui.theme.LookShapes.square) androidx.compose.foundation.shape.RoundedCornerShape(0.dp) else CircleShape
+    val effectiveRing = art?.ring ?: if (com.mochyy.mochymusic.ui.theme.LookTheme.outlinedDropdown) {
+        androidx.compose.foundation.BorderStroke(
+            com.mochyy.mochymusic.ui.theme.LookTheme.outline.coerceAtLeast(1.dp),
+            com.mochyy.mochymusic.ui.theme.LookTheme.line ?: tones.ink,
+        )
+    } else null
+    val effectiveTones = if (com.mochyy.mochymusic.ui.theme.LookTheme.noGrey) {
+        tones.copy(
+            chip = com.mochyy.mochymusic.ui.theme.LookTheme.surface ?: com.mochyy.mochymusic.ui.theme.LookTheme.background ?: tones.chip,
+            ink = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: tones.ink,
+        )
+    } else tones
+    val customGlyph = com.mochyy.mochymusic.ui.theme.LookTheme.dropdownConfig.let { cfg ->
+        if (open) (cfg.chevronOpen ?: cfg.chevron) else cfg.chevron
+    }
+    if (picture == null && customGlyph != null) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(size)
+                .clip(effectiveShape)
+                .background(effectiveTones.chip)
+                .then(if (effectiveRing != null) Modifier.border(effectiveRing, effectiveShape) else Modifier)
+                .clickable { onOpenChange(!open) },
+        ) {
+            Text(
+                text = customGlyph,
+                color = effectiveTones.ink,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                fontSize = 14.sp,
+                maxLines = 1,
+            )
+        }
+        return
+    }
     StyleCircle(
         icon = R.drawable.expand_less,
-        tones = tones,
+        tones = effectiveTones,
         size = size,
         pill = pill,
         onClick = { onOpenChange(!open) },
-        // up-pointing art: turned to point down at rest when the menu drops below it
-        modifier = Modifier.graphicsLayer { rotationZ = (if (opensDown) 180f else 0f) + turn.value * 180f },
+        picture = picture,
+        shape = effectiveShape,
+        pictureTint = art?.tint,
+        pictureScale = art?.scale ?: 0.5f,
+        ring = effectiveRing,
+        // up-pointing art: turned to point down at rest when the menu drops below it; a module's own picture only when it asks
+        modifier = Modifier.graphicsLayer {
+            if (turns) rotationZ = (if (opensDown && picture == null) 180f else 0f) + turn.value * 180f
+        },
     )
 }
 
@@ -848,10 +892,7 @@ fun Modifier.quarterTurn(enabled: Boolean): Modifier = layout { measurable, cons
     }
 }
 
-/**
- * Sizes that follow the screen: a share of its short side, held between sensible bounds, so the
- * styles and the editor look the same on a small phone and a big one.
- */
+// sizes that follow the screen, a share of its short side held between sensible bounds so the styles and the editor look the same on a small phone and a big one
 @Immutable
 class Responsive(val shortSideDp: Float) {
     fun dp(fraction: Float, min: Dp, max: Dp): Dp = (shortSideDp * fraction).dp.coerceIn(min, max)

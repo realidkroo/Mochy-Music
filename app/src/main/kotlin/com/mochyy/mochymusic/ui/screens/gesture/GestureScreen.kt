@@ -30,8 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -81,10 +79,12 @@ import com.mochyy.mochymusic.ui.component.bleedHorizontally
 import com.mochyy.mochymusic.ui.screens.audiolab.LabBackButton
 import com.mochyy.mochymusic.ui.screens.audiolab.LabCard
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.constants.PlayerSwipeDownAnywhereKey
 import com.mochyy.mochymusic.constants.PlayerSwipeUpFollowsKey
 import com.mochyy.mochymusic.ui.screens.audiolab.LabToggleRow
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
@@ -533,11 +533,7 @@ private fun ActionOptionBadge(action: SongSwipeAction) {
     }
 }
 
-/**
- * The open player's own gestures. Out of the box only its top strip and its cover close it with a
- * swipe down, so a crooked swipe over the controls can't throw it away; this brings back closing
- * it from anywhere for those who'd rather not reach for the top of a tall phone (#121).
- */
+// the open player's own gestures, out of the box only its top strip and its cover close it with a swipe down so a crooked swipe over the controls cant throw it away, and this brings back closing it from anywhere for those who'd rather not reach for the top of a tall phone
 @Composable
 private fun PlayerGestureCard() {
     val (anywhere, setAnywhere) = rememberPreference(PlayerSwipeDownAnywhereKey, defaultValue = false)
@@ -562,13 +558,11 @@ private fun PlayerGestureCard() {
         Spacer(Modifier.height(14.dp))
         LabToggleRow(
             title = stringResource(R.string.customise_swipe_down_anywhere),
-            subtitle = stringResource(R.string.customise_swipe_down_anywhere_desc),
             checked = anywhere,
             onCheckedChange = setAnywhere,
         )
         LabToggleRow(
             title = stringResource(R.string.customise_swipe_up_follows),
-            subtitle = stringResource(R.string.customise_swipe_up_follows_desc),
             checked = follows,
             onCheckedChange = setFollows,
         )

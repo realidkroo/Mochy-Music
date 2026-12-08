@@ -226,6 +226,7 @@
     <string name="playlist_imported">Playlist imported</string>
     <string name="removed_song_from_playlist">Removed \"%s\" from playlist</string>
     <string name="playlist_synced">Playlist synced</string>
+    <string name="playlist_sync_failed">Couldn\'t reach YouTube to sync this playlist. Your songs are still here, try again in a bit.</string>
     <string name="undo">Undo</string>
 
     <!-- Player -->
@@ -270,6 +271,9 @@
     <string name="error_premium_only_login">YouTube only plays this song for Music Premium members. Log in with a Premium account to play it.</string>
     <string name="error_premium_only">YouTube only plays this song for Music Premium members, and it wouldn\'t play it for your account.</string>
     <string name="error_rate_limited">YouTube is limiting requests from this network. Try again in a few minutes.</string>
+    <string name="error_provider_refused">%1$s turned this song down. If it keeps happening, sign out of %1$s and sign in again.</string>
+    <string name="error_no_stream_signed_in">%1$s didn\'t send this song. If it keeps happening, sign out of your account there and sign in again.</string>
+    <string name="error_no_stream_from">%1$s didn\'t send this song. Try again in a moment.</string>
 
     <!-- Player action -->
     <string name="action_like">Like</string>
@@ -387,8 +391,8 @@
     <string name="clear_search_history_confirm">Are you sure you want to clear all search history?</string>
     <string name="use_login_for_browse">Use login for browsing content</string>
     <string name="use_login_for_browse_desc">This can influence what content you see and for example shows premium-only albums if you are logged in with a Premium account</string>
-    <string name="disable_screenshot">Disable screenshot</string>
-    <string name="disable_screenshot_desc">When this option is on, screenshots and the app\'s view in Recents are disabled.</string>
+    <string name="disable_screenshot">Hide from screenshots</string>
+    <string name="disable_screenshot_desc">Screenshots and screen recordings of Mochy come out black, and its preview in recent apps is hidden.</string>
     <string name="enable_lrclib">Enable LrcLib lyrics provider</string>
     <string name="enable_kugou">Enable KuGou lyrics provider</string>
     <string name="hide_explicit">Hide explicit content</string>
@@ -438,6 +442,12 @@
     <string name="storage_clear_canvas_gifs_action">Clear</string>
     <string name="storage_canvas_gifs_none">No GIFs saved</string>
     <string name="storage_canvas_gifs_detail">%1$s · %2$d GIFs</string>
+    <string name="storage_clear_animated_covers">Clear animated covers</string>
+    <string name="storage_clear_animated_covers_title">Clear animated covers?</string>
+    <string name="storage_clear_animated_covers_message">The animated covers kept on this phone are deleted. They load again the next time their songs play.</string>
+    <string name="storage_clear_animated_covers_action">Clear</string>
+    <string name="storage_animated_covers_none">Nothing kept</string>
+    <string name="storage_animated_covers_detail">%1$s kept</string>
     <string name="eight_d_title">8D Audio</string>
     <string name="eight_d_description">Rotating spatial sound that moves around you</string>
     <string name="eight_d_reset">Reset 8D Audio settings</string>

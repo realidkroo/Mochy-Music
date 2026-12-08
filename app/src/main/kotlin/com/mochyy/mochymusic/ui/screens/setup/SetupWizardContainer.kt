@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,6 +27,7 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.constants.SetupCompletedKey
 import com.mochyy.mochymusic.ui.launch.LaunchGate
@@ -43,6 +43,8 @@ private const val SheetAfterIntroMillis = 120L
 fun SetupWizardContainer(
     isVisible: Boolean,
     isStacked: Boolean = false,
+    modulePackOnly: Boolean = false,
+    onModulePackDone: () -> Unit = {},
     onSetupCompleted: (String, Uri?) -> Unit,
     content: @Composable () -> Unit
 ) {
@@ -118,6 +120,8 @@ fun SetupWizardContainer(
                     }
             ) {
                 SetupWizardScreen(
+                    modulePackOnly = modulePackOnly,
+                    onModulePackDone = onModulePackDone,
                     onComplete = onSetupCompleted,
                     onDrag = { delta ->
                         val resistance = 1f - (dragOffsetY / 2000f).coerceIn(0f, 0.8f)

@@ -20,6 +20,8 @@
     <string name="ps_device_up_to_khz">up to %1$d kHz</string>
     <string name="ps_device_passthrough_on">passthrough on</string>
     <string name="ps_device_playing">playing</string>
+    <string name="ps_device_link_play_there">Mochy · tap to play there</string>
+    <string name="ps_device_link_playing_there">Mochy · playing there now</string>
     <string name="ps_offset_title">Lyrics offset</string>
     <string name="ps_offset_listening">listening… %1$d%%</string>
     <string name="ps_offset_matching">matching…</string>
@@ -177,6 +179,7 @@
     <string name="ps_details_view">View %1$s</string>
     <string name="ps_details_about_song">About song</string>
     <string name="ps_details_stream_info">Stream info</string>
+    <string name="ps_remote_stream_from">Playing on %1$s from %2$s</string>
     <string name="ps_menu_unknown">unknown</string>
     <string name="ps_menu_by_artist">by %1$s</string>
     <string name="ps_menu_by_artist_on_album">by %1$s on %2$s</string>
@@ -340,4 +343,25 @@
         <item quantity="one">%1$d line selected</item>
         <item quantity="other">%1$d lines selected</item>
     </plurals>
+    <!-- pronunciation in hangul -->
+    <string name="settings_reading_in_hangul">Readings in Hangul (Japanese, Chinese)</string>
+    <!-- translation engine -->
+    <string name="ps_translate_engine">Translation engine</string>
+    <string name="ps_translate_engine_google">Google Translate (free, no key)</string>
+    <string name="ps_translate_engine_ollama">Ollama (your own computer)</string>
+    <string name="ps_translate_engine_custom">Custom (OpenAI compatible)</string>
+    <string name="ps_translate_engine_google_hint">Works without an account. Pick an AI engine for more natural lyrics, pronunciation in your own letters and your own wishes.</string>
+    <string name="ps_translate_key_missing_hint">No key yet, so Google Translate is used until you add one.</string>
+    <string name="ps_translate_api_key">API key</string>
+    <string name="ps_translate_api_key_optional">API key (if your server needs one)</string>
+    <string name="ps_translate_key_where">Get a key at %1$s</string>
+    <string name="ps_translate_api_url">Server address</string>
+    <string name="ps_translate_model">Model</string>
+    <string name="ps_translate_model_hint">The model name your server uses</string>
+    <string name="ps_translate_mode">How to translate</string>
+    <string name="ps_translate_mode_meaning">Meaning (translation)</string>
+    <string name="ps_translate_mode_sound">Pronunciation in the target language\'s letters</string>
+    <string name="ps_translate_mode_romanized">Romanisation (Latin letters)</string>
+    <string name="ps_translate_wishes">Your wishes for the AI</string>
+    <string name="ps_translate_wishes_hint">e.g. casual tone, keep it singable, leave names untranslated</string>
 </resources>

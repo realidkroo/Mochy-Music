@@ -14,15 +14,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-/**
- * Security checks for Mochy's self-updater:
- *  - Restricts APK downloads and every HTTP redirect hop to HTTPS on official GitHub release hosts.
- *  - Stores downloaded APKs strictly inside private app cache (`cacheDir/updates`), preventing
- *    world-writable external-storage TOCTOU APK swaps.
- *  - Sanitizes release asset names to prevent path traversal.
- *  - Verifies package name AND signing certificate SHA-256 digest against the installed Mochy APK
- *    before prompting Android's package installer.
- */
+// security checks for mochy's self updater, it restricts apk downloads and every http redirect hop to https on official github release hosts, stores downloaded apks strictly inside private app cache to prevent world writable external storage swaps, sanitizes release asset names to prevent path traversal, and verifies the package name and signing certificate digest against the installed mochy apk before prompting android's package installer
 object ApkVerifier {
     const val MaxApkBytes = 250L * 1024 * 1024
     private const val MaxRedirects = 5
@@ -126,10 +118,7 @@ object ApkVerifier {
         throw IOException("Too many redirects while downloading update")
     }
 
-    /**
-     * Verifies [apk] lives inside private [updatesDir], matches this app's packageName, and is
-     * signed by the exact same signing certificate(s) as the currently installed app.
-     */
+    /** true when [apk] sits in the private updates folder and is this app signed with its own keys */
     fun verifyUpdateApk(context: Context, apk: File): Boolean {
         if (!apk.isFile || apk.length() <= 0L || apk.length() > MaxApkBytes) {
             Timber.w("Update APK missing or invalid size")
@@ -143,8 +132,9 @@ object ApkVerifier {
         }
 
         val pm = context.packageManager
-        val installedDigests = installedSigningDigests(pm, context.packageName)
-        if (installedDigests.isEmpty()) {
+        val expectedPackage = context.packageName
+        val expectedDigests = installedSigningDigests(pm, context.packageName)
+        if (expectedDigests.isEmpty()) {
             Timber.w("Could not read installed app signing certificate")
             return false
         }
@@ -153,12 +143,12 @@ object ApkVerifier {
             Timber.w("Failed to parse downloaded update APK")
             return false
         }
-        if (archiveInfo.packageName != context.packageName) {
+        if (archiveInfo.packageName != expectedPackage) {
             Timber.w("Update APK packageName mismatch: ${archiveInfo.packageName}")
             return false
         }
         val archiveDigests = signingDigestsOf(archiveInfo)
-        if (archiveDigests.isEmpty() || archiveDigests != installedDigests) {
+        if (archiveDigests.isEmpty() || archiveDigests != expectedDigests) {
             Timber.w("Update APK signing certificate does not match installed app")
             return false
         }

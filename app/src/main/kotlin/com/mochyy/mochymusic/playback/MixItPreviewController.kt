@@ -33,21 +33,14 @@ import kotlin.math.min
 data class MixItPreviewState(
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
-    /**
-     * Playhead position relative to the transition window:
-     * `< 0` = lead-in before window, `0..1` = inside the yellow transition window, `> 1` = lead-out after window.
-     */
+    // playhead position relative to the transition window, below 0 is the lead in before the window, 0 to 1 is inside the yellow transition window and above 1 is the lead out after it
     val windowProgress: Float? = null,
     val outPositionMs: Long = 0L,
     val inPositionMs: Long = 0L,
     val error: String? = null,
 )
 
-/**
- * Plays a real-time, dual-player audio preview of a draft Mix It transition right inside the
- * Transition Editor — using the exact same [CrossmixTransitionAudioProcessor] DSP chain and
- * beat-lock engine that runs during real playlist playback.
- */
+// plays a real time dual player audio preview of a draft mix it transition right inside the transition editor, using the exact same crossmix dsp chain and beat lock engine that runs during real playlist playback
 @UnstableApi
 class MixItPreviewController(
     private val scope: CoroutineScope,
@@ -60,6 +53,7 @@ class MixItPreviewController(
         fun pauseMainPlayback()
         fun targetVolume(): Float
         fun learnedStartLatencyMs(): Double
+        fun onPreviewActiveChanged(active: Boolean) {}
     }
 
     private val _state = MutableStateFlow(MixItPreviewState())
@@ -88,6 +82,7 @@ class MixItPreviewController(
             inAnalysis = inAnalysis,
         )
         _state.value = MixItPreviewState(isPlaying = false, isBuffering = true)
+        host.onPreviewActiveChanged(true)
         job = scope.launch { runPreview(outItem, inItem, plan) }
     }
 
@@ -95,6 +90,7 @@ class MixItPreviewController(
         job?.cancel()
         job = null
         releasePlayers()
+        host.onPreviewActiveChanged(false)
         _state.value = MixItPreviewState()
     }
 
@@ -288,6 +284,7 @@ class MixItPreviewController(
             _state.value = MixItPreviewState(error = t.message ?: "Preview stopped")
         } finally {
             releasePlayers()
+            host.onPreviewActiveChanged(false)
             if (_state.value.error == null) {
                 _state.value = MixItPreviewState()
             }

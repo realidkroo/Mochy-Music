@@ -2,8 +2,10 @@ package com.mochyy.mochymusic.utils
 
 import coil3.intercept.Interceptor
 import coil3.network.HttpException
+import coil3.request.CachePolicy
 import coil3.request.ErrorResult
 import coil3.request.ImageResult
+import coil3.request.SuccessResult
 import kotlinx.coroutines.delay
 import timber.log.Timber
 import java.io.IOException
@@ -16,6 +18,9 @@ object ImageRetry : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         var result = chain.proceed()
         if (!isFromWeb(chain.request.data)) return result
+        if (result is ErrorResult && worthAnotherTry(result.throwable)) {
+            tryDiskCacheFallback(chain)?.let { return it }
+        }
         var tries = 0
         for (wait in RetryWaitsMs) {
             val error = result as? ErrorResult ?: return result
@@ -27,6 +32,17 @@ object ImageRetry : Interceptor {
         // still failing after every try: says why in logcat (tag Covers), so a blank tile can be traced
         (result as? ErrorResult)?.let { Timber.tag("Covers").w(it.throwable, "Cover still failing after $tries tries") }
         return result
+    }
+
+    // offline or expired cache entries still sit on disk, read them straight without hitting the network
+    private suspend fun tryDiskCacheFallback(chain: Interceptor.Chain): SuccessResult? {
+        val req = chain.request
+        if (!req.diskCachePolicy.readEnabled || !req.networkCachePolicy.readEnabled) return null
+        val offlineReq = req.newBuilder()
+            .networkCachePolicy(CachePolicy.DISABLED)
+            .diskCachePolicy(CachePolicy.READ_ONLY)
+            .build()
+        return chain.withRequest(offlineReq).proceed() as? SuccessResult
     }
 
     private fun isFromWeb(data: Any): Boolean {

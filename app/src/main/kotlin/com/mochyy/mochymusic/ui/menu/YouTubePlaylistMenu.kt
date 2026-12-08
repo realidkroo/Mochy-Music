@@ -6,6 +6,9 @@ import com.mochyy.mochymusic.ui.component.SheetHeaderGap
 import com.mochyy.mochymusic.ui.component.SheetHeaderButton
 import com.mochyy.mochymusic.ui.component.SheetHeader
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.foundation.Image
@@ -22,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -55,10 +57,10 @@ import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import coil3.compose.AsyncImage
-import com.music.innertube.YouTube
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.SongItem
-import com.music.innertube.utils.completed
+import com.mochyy.mochymusic.backend.CatalogBackend
+import com.mochyy.mochymusic.module.catalog.PlaylistItem
+import com.mochyy.mochymusic.module.catalog.SongItem
+import com.mochyy.mochymusic.backend.completed
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.LocalDownloadUtil
 import com.mochyy.mochymusic.LocalPlayerConnection
@@ -81,7 +83,9 @@ import com.mochyy.mochymusic.ui.component.Material3MenuGroup
 import com.mochyy.mochymusic.ui.component.Material3MenuItemData
 import com.mochyy.mochymusic.ui.component.NewAction
 import com.mochyy.mochymusic.ui.component.NewActionGrid
+import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.component.YouTubeListItem
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.joinByBullet
 import com.mochyy.mochymusic.utils.makeTimeString
@@ -91,10 +95,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.Color
 
-/**
- * add a YouTube playlist to the library, or take it out again. the first save imports it, songs
- * included; after that it only flips the saved flag (and keeps the stored copy in sync).
- */
+// add a youtube playlist to the library or take it out again, the first save imports it songs included and after that it only flips the saved flag and keeps the stored copy in sync
 fun MusicDatabase.toggleSavedPlaylist(
     playlist: PlaylistItem,
     dbPlaylist: Playlist?,
@@ -118,7 +119,7 @@ fun MusicDatabase.toggleSavedPlaylist(
             insert(playlistEntity)
             coroutineScope.launch(Dispatchers.IO) {
                 songs.ifEmpty {
-                    YouTube.playlist(playlist.id).completed()
+                    CatalogBackend.playlist(playlist.id).completed()
                         .getOrNull()?.songs.orEmpty()
                 }.map { it.toMediaMetadata() }
                     .onEach(::insert)
@@ -171,20 +172,15 @@ fun YouTubePlaylistMenu(
 
     AddToPlaylistDialog(
         isVisible = showChoosePlaylistDialog,
-        onGetSong = { targetPlaylist ->
+        onGetSong = { _ ->
             val allSongs = songs
                 .ifEmpty {
-                    YouTube.playlist(targetPlaylist.id).completed().getOrNull()?.songs.orEmpty()
+                    CatalogBackend.playlist(playlist.id).completed().getOrNull()?.songs.orEmpty()
                 }.map {
                     it.toMediaMetadata()
                 }
-            database.transaction {
+            database.withTransaction {
                 allSongs.forEach(::insert)
-            }
-            coroutineScope.launch(Dispatchers.IO) {
-                targetPlaylist.playlist.browseId?.let { playlistId ->
-                    YouTube.addPlaylistToPlaylist(playlistId, targetPlaylist.id)
-                }
             }
             allSongs.map { it.id }
         },
@@ -275,11 +271,11 @@ fun YouTubePlaylistMenu(
         onGetSong = {
             val allSongs = songs
                 .ifEmpty {
-                    YouTube.playlist(playlist.id).completed().getOrNull()?.songs.orEmpty()
+                    CatalogBackend.playlist(playlist.id).completed().getOrNull()?.songs.orEmpty()
                 }.map {
                     it.toMediaMetadata()
                 }
-            database.transaction {
+            database.withTransaction {
                 allSongs.forEach(::insert)
             }
             allSongs.map { it.id }
@@ -438,7 +434,7 @@ fun YouTubePlaylistMenu(
                                     songs
                                         .ifEmpty {
                                             withContext(Dispatchers.IO) {
-                                                YouTube
+                                                CatalogBackend
                                                     .playlist(playlist.id)
                                                     .completed()
                                                     .getOrNull()
@@ -471,7 +467,7 @@ fun YouTubePlaylistMenu(
                                     songs
                                         .ifEmpty {
                                             withContext(Dispatchers.IO) {
-                                                YouTube
+                                                CatalogBackend
                                                     .playlist(playlist.id)
                                                     .completed()
                                                     .getOrNull()
@@ -497,6 +493,18 @@ fun YouTubePlaylistMenu(
                         },
                         onClick = {
                             showChoosePlaylistDialog = true
+                        }
+                    ),
+                    Material3MenuItemData(
+                        title = { Text(text = stringResource(R.string.import_playlist)) },
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.content_copy),
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            showImportPlaylistDialog = true
                         }
                     ),
                     Material3MenuItemData(
@@ -596,6 +604,23 @@ fun YouTubePlaylistMenu(
                             }
                         )
                     }
+                    add(
+                        Material3MenuItemData(
+                            title = { Text(text = stringResource(R.string.copy_link)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.link),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                cm?.setPrimaryClip(ClipData.newPlainText(playlist.title, playlist.shareLink))
+                                TopToaster.show(text = context.getString(R.string.link_copied), iconRes = R.drawable.link)
+                                onDismiss()
+                            }
+                        )
+                    )
                     add(
                         Material3MenuItemData(
                             title = { Text(text = stringResource(R.string.share)) },

@@ -1,8 +1,4 @@
-// OnDeviceMarks.kt
-//
-// What a song row shows when the song plays from this device: a grey disc with a down arrow, as
-// Apple Music marks its downloads, and for a file imported from the device its format ("FLAC",
-// "MP3") in the player's badge.
+// what a song row shows when the song plays from this device, a grey disc with a down arrow like apple music marks its downloads, and for a file imported from the device its format like flac or mp3 in the player's badge
 
 package com.mochyy.mochymusic.ui.component
 
@@ -12,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,15 +29,13 @@ import com.mochyy.mochymusic.LocalDownloadUtil
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.playback.StreamFacts
 import com.mochyy.mochymusic.ui.player.StreamFormatBadge
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import kotlinx.coroutines.flow.map
 
 /** Imported files have ids of their own; everything else is a YouTube video id. */
 fun isImportedFile(songId: String): Boolean = songId.startsWith("LOCAL_")
 
-/**
- * Whether the song with [songId] plays from this device: a file imported from it, or a finished
- * download. Follows the download, so the mark comes and goes as it finishes or is removed.
- */
+// whether the song plays from this device, a file imported from it or a finished download, it follows the download so the mark comes and goes as it finishes or is removed
 @Composable
 fun rememberOnDevice(songId: String?): Boolean {
     if (songId == null) return false

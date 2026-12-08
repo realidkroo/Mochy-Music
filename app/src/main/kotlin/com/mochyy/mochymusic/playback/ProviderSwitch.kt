@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.playback
 
 import com.mochyy.mochymusic.module.SourceStream
+import com.mochyy.mochymusic.module.TrackQuery
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -30,7 +31,16 @@ data class PlayingFrom(
 }
 
 /** a provider picked by hand for one song, and (once) the stream it already found */
-class ForcedRoute(val providerId: String, @Volatile var freshStream: SourceStream?)
+class ForcedRoute(
+    val providerId: String,
+    @Volatile var freshStream: SourceStream?,
+    /** explicit query when the user manually searched & picked a track on a provider */
+    val overrideQuery: TrackQuery? = null,
+    /** explicit YouTube videoId when the user manually picked a YouTube search match */
+    val forcedVideoId: String? = null,
+    @Volatile var freshYouTubeUrl: String? = null,
+    val freshYouTubeQuality: String? = null,
+)
 
 /** what "force change" in stream info is doing */
 sealed interface ProviderSwitchState {
@@ -40,7 +50,7 @@ sealed interface ProviderSwitchState {
     data class Done(val providerId: String) : ProviderSwitchState
 }
 
-/** moves the playing song to a picked provider: stop, ask up to 20 times in a minute, reload at the same spot or carry on */
+/** moves the playing song to a picked provider: stop, ask up to 20 times in a minute, reload at the same spot or from the start */
 // the service's scope is read on every switch: it's replaced when the service comes back after being stopped
 class ProviderSwitch(private val scope: () -> CoroutineScope, private val host: Host) {
 
@@ -56,8 +66,16 @@ class ProviderSwitch(private val scope: () -> CoroutineScope, private val host: 
         /** one try at the provider; null when it didn't have the song or didn't answer */
         suspend fun resolve(providerId: String, mediaId: String): ForcedRoute?
 
+        /** one try at the provider using an explicit user-selected track query (works for local files too) */
+        suspend fun resolveWithQuery(
+            providerId: String,
+            mediaId: String,
+            query: TrackQuery,
+            videoId: String? = null,
+        ): ForcedRoute? = resolve(providerId, mediaId)
+
         /** the provider answered: remember it for the song and reload it from there */
-        fun switchTo(mediaId: String, route: ForcedRoute, play: Boolean)
+        fun switchTo(mediaId: String, route: ForcedRoute, play: Boolean, fromStart: Boolean = false)
     }
 
     private val _state = MutableStateFlow<ProviderSwitchState>(ProviderSwitchState.Idle)
@@ -94,7 +112,45 @@ class ProviderSwitch(private val scope: () -> CoroutineScope, private val host: 
                 if (wasPlaying) host.resumePlayback()
                 return@launch
             }
-            host.switchTo(mediaId, route, wasPlaying)
+            host.switchTo(mediaId, route, wasPlaying, fromStart = false)
+            _state.value = ProviderSwitchState.Done(providerId)
+        }
+    }
+
+    /** force-switches the playing song (including local files) to a specific manually-searched match and plays from the start */
+    fun forceWithQuery(
+        providerId: String,
+        query: TrackQuery,
+        videoId: String? = null,
+        fromStart: Boolean = true,
+    ) {
+        val mediaId = host.currentMediaId() ?: return
+        job?.cancel()
+        job = scope().launch {
+            val wasPlaying = host.holdPlayback()
+            _state.value = ProviderSwitchState.Working(providerId, 1, SearchMaxTries)
+            val route = withTimeoutOrNull(SearchDeadlineMs) {
+                var found: ForcedRoute? = null
+                for (attempt in 1..SearchMaxTries) {
+                    _state.value = ProviderSwitchState.Working(providerId, attempt, SearchMaxTries)
+                    found = runCatching { host.resolveWithQuery(providerId, mediaId, query, videoId) }
+                        .onFailure { Timber.tag(Tag).w(it, "$providerId search pick try $attempt failed for $mediaId") }
+                        .getOrNull()
+                    if (found != null) break
+                    delay((attempt * 350L).coerceAtMost(1_500L))
+                }
+                found
+            }
+            if (host.currentMediaId() != mediaId) {
+                _state.value = ProviderSwitchState.Idle
+                return@launch
+            }
+            if (route == null) {
+                _state.value = ProviderSwitchState.Failed(providerId)
+                if (wasPlaying) host.resumePlayback()
+                return@launch
+            }
+            host.switchTo(mediaId, route, play = true, fromStart = fromStart)
             _state.value = ProviderSwitchState.Done(providerId)
         }
     }
@@ -108,5 +164,7 @@ class ProviderSwitch(private val scope: () -> CoroutineScope, private val host: 
         private const val Tag = "ProviderSwitch"
         const val MaxTries = 20
         const val DeadlineMs = 60_000L
+        const val SearchMaxTries = 5
+        const val SearchDeadlineMs = 20_000L
     }
 }

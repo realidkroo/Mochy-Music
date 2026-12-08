@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.lerp
 import com.mochyy.mochymusic.LocalGlassState
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.extensions.toggleRepeatMode
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -40,7 +39,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,6 +48,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.media3.common.Player
 import com.mochyy.mochymusic.ui.screens.Screens
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.utils.stableSystemBars
 
 // where the mini player's pill sits across the screen, and whether the wide bar's one glass already lies under it
@@ -158,6 +157,7 @@ fun WideBarBackground(
     withPlayer: () -> Float,
     pureBlack: Boolean,
     modifier: Modifier = Modifier,
+    obscured: () -> Boolean = { false },
 ) {
     val glassState = LocalGlassState.current ?: remember { GlassState() }
     val accentWash = rememberChromeAccentWash()
@@ -187,6 +187,7 @@ fun WideBarBackground(
                 accentWash = accentWash,
                 modifier = Modifier.fillMaxSize(),
                 surface = ChromeSurface.WideBar,
+                obscured = obscured,
             )
         }
     }
@@ -261,13 +262,13 @@ fun WideBarExtras(
                 icon = R.drawable.shuffle,
                 on = shuffle,
                 label = stringResource(R.string.shuffle),
-                onClick = { connection.player.shuffleModeEnabled = !connection.player.shuffleModeEnabled },
+                onClick = connection::toggleShuffle,
             )
             WideBarToggle(
                 icon = if (repeatMode == Player.REPEAT_MODE_ONE) R.drawable.repeat_one else R.drawable.repeat,
                 on = repeatMode != Player.REPEAT_MODE_OFF,
                 label = stringResource(R.string.repeat),
-                onClick = { connection.player.toggleRepeatMode() },
+                onClick = connection::toggleRepeat,
             )
         }
     }

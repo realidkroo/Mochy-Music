@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -109,13 +108,12 @@ import com.mochyy.mochymusic.ui.mixit.MixItTransitionConnectorRow
 import com.mochyy.mochymusic.ui.mixit.fallbackDisplayLabel
 import com.mochyy.mochymusic.ui.mixit.showMixItPlaylistOptions
 import com.mochyy.mochymusic.ui.mixit.showMixItTransitionEditor
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import com.mochyy.mochymusic.db.entities.PlaylistEvent
-import com.mochyy.mochymusic.db.entities.PlaylistSongMap
 import com.mochyy.mochymusic.extensions.move
 import com.mochyy.mochymusic.extensions.toMediaItem
-import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.playback.ExoDownloadService
 import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.ui.component.HomeCardHighlight
@@ -130,8 +128,10 @@ import com.mochyy.mochymusic.ui.component.SongSwipeBox
 import com.mochyy.mochymusic.ui.component.TextFieldDialog
 import com.mochyy.mochymusic.ui.component.librarySwipeAction
 import com.mochyy.mochymusic.ui.component.queueSwipeAction
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.ui.component.removeFromPlaylistSwipeAction
+import com.mochyy.mochymusic.ui.menu.showDuplicateSongsSheet
 import com.mochyy.mochymusic.ui.component.detail.CreatorUi
 import com.mochyy.mochymusic.ui.component.detail.rememberFeaturedArtists
 import com.mochyy.mochymusic.ui.component.detail.FeaturedArtistsRow
@@ -156,9 +156,7 @@ import com.mochyy.mochymusic.utils.makeTimeString
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.LocalPlaylistViewModel
-import com.music.innertube.YouTube
-import com.music.innertube.models.SongItem
-import com.music.innertube.utils.completed
+import com.mochyy.mochymusic.backend.CatalogBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
@@ -177,12 +175,15 @@ fun LocalPlaylistScreen(
 ) {
     val context = LocalContext.current
     val menuState = LocalMenuState.current
+    val downloadUtil = com.mochyy.mochymusic.LocalDownloadUtil.current
     val database = LocalDatabase.current
     val haptic = LocalHapticFeedback.current
     val playerConnection = LocalPlayerConnection.current ?: return
+    val syncUtils = com.mochyy.mochymusic.LocalSyncUtils.current
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val queueTitle by playerConnection.queueTitle.collectAsState()
+    val activePlaylistId by playerConnection.activePlaylistId.collectAsState()
 
     val playlist by viewModel.playlist.collectAsState()
     val imported by viewModel.imported.collectAsState()
@@ -223,6 +224,7 @@ fun LocalPlaylistScreen(
         if (viewModel.startInMixIt) {
             onSortTypeChange(PlaylistSongSortType.CUSTOM)
             viewModel.setMixItEnabled(true)
+            playerConnection.notifyMixItChanged(viewModel.playlistId)
         }
     }
 
@@ -295,8 +297,11 @@ fun LocalPlaylistScreen(
     }
 
     LaunchedEffect(songs) {
+        if (selection.isEmpty()) return@LaunchedEffect
+        val validIds = HashSet<Int>(songs.size)
+        songs.forEach { validIds.add(it.map.id) }
         selection.fastForEachReversed { mapId ->
-            if (songs.find { it.map.id == mapId } == null) {
+            if (mapId !in validIds) {
                 selection.remove(Integer.valueOf(mapId))
             }
         }
@@ -361,13 +366,8 @@ fun LocalPlaylistScreen(
                 TextButton(
                     onClick = {
                         showDeletePlaylistDialog = false
-                        database.query {
-                            playlist?.let { delete(it.playlist) }
-                        }
-                        viewModel.viewModelScope.launch(Dispatchers.IO) {
-                            playlist?.playlist?.browseId?.let { YouTube.deletePlaylist(it) }
-                            // Its generated or picked cover is no use to anyone now.
-                            PlaylistCoverStore.deleteStale(context.applicationContext, viewModel.playlistId, null)
+                        playlist?.playlist?.let { entity ->
+                            syncUtils.deleteSyncedPlaylist(entity, deleteLocally = true)
                         }
                         navController.popBackStack()
                     }
@@ -404,26 +404,21 @@ fun LocalPlaylistScreen(
     LaunchedEffect(reorderableState.isAnyItemDragging) {
         if (!reorderableState.isAnyItemDragging) {
             dragInfo?.let { (from, to) ->
+                val browseId = viewModel.playlist.value?.playlist?.browseId
+                // capture moved song and its new successor from the already-reordered UI list before mutating DB
+                val movedSetVideoId = mutableSongs.getOrNull(to)?.map?.setVideoId
+                val successorSetVideoId = mutableSongs.getOrNull(to + 1)?.map?.setVideoId
                 database.transaction {
                     move(viewModel.playlistId, from, to)
                 }
-
-                if (viewModel.playlist.value?.playlist?.browseId != null) {
-                    viewModel.viewModelScope.launch(Dispatchers.IO) {
-                        val playlistSongMap = database.playlistSongMaps(viewModel.playlistId, 0)
-                        val successorIndex = if (from > to) to else to + 1
-                        val successorSetVideoId = playlistSongMap.getOrNull(successorIndex)?.setVideoId
-
-                        playlistSongMap.getOrNull(from)?.setVideoId?.let { setVideoId ->
-                            YouTube.moveSongPlaylist(
-                                viewModel.playlist.value?.playlist?.browseId!!,
-                                setVideoId,
-                                successorSetVideoId
-                            )
-                        }
-                    }
+                if (browseId != null && movedSetVideoId != null) {
+                    syncUtils.reorderSyncedPlaylist(
+                        playlistId = viewModel.playlistId,
+                        browseId = browseId,
+                        setVideoId = movedSetVideoId,
+                        successorSetVideoId = successorSetVideoId,
+                    )
                 }
-
                 dragInfo = null
             }
         }
@@ -465,6 +460,7 @@ fun LocalPlaylistScreen(
                 items = items.map { it.song.toMediaItem() },
                 startIndex = startIndex,
                 playlistId = if (shuffled) null else current.id,
+                disableShuffle = !shuffled && current.playlist.mixItEnabled,
             )
         )
         database.query { insert(PlaylistEvent(playlistId = current.id, timestamp = LocalDateTime.now())) }
@@ -487,31 +483,13 @@ fun LocalPlaylistScreen(
                             context = context,
                             topSongId = top?.id,
                             topSongArtworkUrl = top?.song?.thumbnailUrl,
+                            syncUtils = syncUtils,
                         )
                     },
                     onSync = {
-                        coroutineScope.launch(Dispatchers.IO) {
-                            val playlistPage = YouTube.playlist(currentPlaylist.playlist.browseId!!)
-                                .completed()
-                                .getOrNull() ?: return@launch
-                            database.transaction {
-                                clearPlaylist(currentPlaylist.id)
-                                playlistPage.songs
-                                    .map(SongItem::toMediaMetadata)
-                                    .onEach(::insert)
-                                    .mapIndexed { position, song ->
-                                        PlaylistSongMap(
-                                            songId = song.id,
-                                            playlistId = currentPlaylist.id,
-                                            position = position,
-                                            setVideoId = song.setVideoId
-                                        )
-                                    }
-                                    .forEach(::insert)
-                            }
-                        }
-                        coroutineScope.launch(Dispatchers.Main) {
-                            snackbarHostState.showSnackbar(context.getString(R.string.playlist_synced))
+                        coroutineScope.launch {
+                            val synced = viewModel.syncNow()
+                            snackbarHostState.showSnackbar(context.getString(if (synced) R.string.playlist_synced else R.string.playlist_sync_failed))
                         }
                     },
                     onDelete = { showDeletePlaylistDialog = true },
@@ -519,7 +497,9 @@ fun LocalPlaylistScreen(
                         when (downloadState) {
                             Download.STATE_COMPLETED -> showRemoveDownloadDialog = true
                             Download.STATE_DOWNLOADING -> {
-                                songs.forEach { song ->
+                                // cancel stops what's still on its way, songs that already finished (here or from another playlist) stay downloaded
+                                val finished = downloadUtil.downloads.value
+                                songs.filterNot { finished[it.song.id]?.state == Download.STATE_COMPLETED }.forEach { song ->
                                     DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, song.song.id, false)
                                 }
                             }
@@ -550,6 +530,11 @@ fun LocalPlaylistScreen(
                     onSearch = { isSearching = true },
                     onPlayNext = {
                         playerConnection.playNext(songs.map { it.song.toMediaItem() })
+                    },
+                    // instead of the menu, so nothing behind the review still holds the songs from before
+                    onRemoveDuplicates = {
+                        menuState.dismiss()
+                        menuState.showDuplicateSongsSheet(currentPlaylist, songs, database, context)
                     },
                     mixItEnabled = mixItEnabled,
                     mixItCustomCount = activeCustomCount,
@@ -594,10 +579,13 @@ fun LocalPlaylistScreen(
                     if (selectAll) selection.addAll(songs.map { it.map.id })
                 },
                 onMore = {
+                    val byMapId = songs.associateBy { it.map.id }
+                    val selectedSongs = selection.mapNotNull { byMapId[it]?.song }
+                    val selectedMaps = selection.mapNotNull { byMapId[it]?.map }
                     menuState.show {
                         SelectionSongMenu(
-                            songSelection = selection.mapNotNull { mapId -> songs.find { it.map.id == mapId }?.song },
-                            songPosition = selection.mapNotNull { mapId -> songs.find { it.map.id == mapId }?.map },
+                            songSelection = selectedSongs,
+                            songPosition = selectedMaps,
                             onDismiss = menuState::dismiss,
                             clearAction = onExitSelectionMode
                         )
@@ -671,7 +659,8 @@ fun LocalPlaylistScreen(
             }
         } else if (!isSearching) {
             item(key = "playlist_header") {
-                val isThisQueue = queueTitle == currentPlaylist.playlist.name
+                val isThisQueue = queueTitle == currentPlaylist.playlist.name &&
+                    (!mixItEnabled || activePlaylistId == currentPlaylist.id)
                 val savedRemote = currentPlaylist.playlist.browseId != null && !currentPlaylist.playlist.isEditable
                 Column(modifier = Modifier.fillMaxWidth()) {
                     PlaylistHeader(
@@ -685,7 +674,11 @@ fun LocalPlaylistScreen(
                         ),
                         isPlaying = isThisQueue && isPlaying,
                         onPlayClick = {
-                            if (isThisQueue) playerConnection.togglePlayPause() else play(songs)
+                            if (isThisQueue && (!mixItEnabled || queueMatchesPlaylistOrder(playerConnection, songs))) {
+                                playerConnection.togglePlayPause()
+                            } else {
+                                play(songs)
+                            }
                         },
                         onShuffleClick = { play(songs.shuffled(), shuffled = true) },
                         isSaved = if (savedRemote) currentPlaylist.playlist.bookmarkedAt != null else null,
@@ -730,26 +723,23 @@ fun LocalPlaylistScreen(
                 val cachedBpm by produceState<Int?>(initialValue = null, key1 = song.song.id, key2 = isMixItMode) {
                     value = if (isMixItMode) {
                         withContext(Dispatchers.IO) {
-                            playerConnection.cachedTrackAnalysis(song.song.id)
-                                ?.takeIf { it.isBeatReliable }
-                                ?.bpm
-                                ?.roundToInt()
+                            playerConnection.cachedTrackBpm(song.song.id)
                         }
                     } else null
                 }
 
                 fun deleteFromPlaylist() {
+                    val browseId = playlist?.playlist?.browseId
                     database.transaction {
-                        coroutineScope.launch {
-                            playlist?.playlist?.browseId?.let { browseId ->
-                                val setVideoId = getSetVideoId(currentItem.map.songId)
-                                setVideoId?.setVideoId?.let { setVideoIdValue ->
-                                    YouTube.removeFromPlaylist(browseId, currentItem.map.songId, setVideoIdValue)
-                                }
-                            }
-                        }
                         move(currentItem.map.playlistId, currentItem.map.position, Int.MAX_VALUE)
                         delete(currentItem.map.copy(position = Int.MAX_VALUE))
+                    }
+                    if (browseId != null) {
+                        syncUtils.removeSongsFromSyncedPlaylist(
+                            playlistId = currentItem.map.playlistId,
+                            browseId = browseId,
+                            songs = listOf(currentItem.map.songId to currentItem.map.setVideoId),
+                        )
                     }
                 }
 
@@ -757,24 +747,46 @@ fun LocalPlaylistScreen(
                 fun removeWithUndo() {
                     val removed = currentItem
                     deleteFromPlaylist()
-                    val browseId = playlist?.playlist?.browseId
+                    val targetPlaylist = playlist
                     com.mochyy.mochymusic.ui.component.TopToaster.show(
                         text = context.getString(
                             R.string.playlist_removed_song_from,
                             removed.song.song.title,
-                            playlist?.playlist?.name ?: context.getString(R.string.playlist_fallback_name),
+                            targetPlaylist?.playlist?.name ?: context.getString(R.string.playlist_fallback_name),
                         ),
                         thumbnail = removed.song.song.thumbnailUrl,
                         iconRes = R.drawable.playlist_add,
                         actionLabel = context.getString(R.string.undo),
                         onAction = {
-                            coroutineScope.launch {
-                                database.transaction {
-                                    insert(removed.map.copy(position = Int.MAX_VALUE))
+                            coroutineScope.launch(Dispatchers.IO) {
+                                // clear invalidated setVideoId so sync fills the fresh one from YouTube
+                                database.withTransaction {
+                                    insert(removed.map.copy(position = Int.MAX_VALUE, setVideoId = null))
                                     move(removed.map.playlistId, Int.MAX_VALUE, removed.map.position)
                                 }
-                                // a synced playlist gets it back on YouTube too (at the end there)
-                                browseId?.let { launch(Dispatchers.IO) { YouTube.addToPlaylist(it, removed.map.songId) } }
+                                val browseId = targetPlaylist?.playlist?.browseId
+                                if (browseId != null) {
+                                    com.mochyy.mochymusic.importer.PlaylistAddedHere.add(
+                                        context.applicationContext,
+                                        removed.map.playlistId,
+                                        listOf(removed.map.songId),
+                                    )
+                                    CatalogBackend.addVideosToPlaylistWithSetVideoIds(browseId, listOf(removed.map.songId))
+                                        .onSuccess { pairs ->
+                                            com.mochyy.mochymusic.importer.PlaylistAddedHere.confirmAdded(
+                                                context.applicationContext,
+                                                removed.map.playlistId,
+                                                pairs.map { it.first },
+                                            )
+                                            pairs.firstOrNull { it.first == removed.map.songId }?.second?.let { freshSvid ->
+                                                val maps = database.playlistSongs(removed.map.playlistId).first()
+                                                    .map { it.map }
+                                                maps.firstOrNull { it.songId == removed.map.songId && it.setVideoId == null }?.let { m ->
+                                                    database.update(m.copy(setVideoId = freshSvid))
+                                                }
+                                            }
+                                        }
+                                }
                             }
                         },
                     )
@@ -786,12 +798,15 @@ fun LocalPlaylistScreen(
 
                 val content: @Composable () -> Unit = {
                     val active = song.song.id == mediaMetadata?.id
+                    val baseSubtitle = remember(song.song.artists, song.song.song.duration) {
+                        "${song.song.artists.joinToString { it.name }} • ${makeTimeString(song.song.song.duration * 1000L)}"
+                    }
                     val bpmSuffix = if (isMixItMode && cachedBpm != null) " • $cachedBpm BPM" else ""
                     PlaylistTrackRow(
                         thumbnailUrl = song.song.song.thumbnailUrl,
                         songId = song.song.id,
                         title = song.song.song.title,
-                        subtitle = "${song.song.artists.joinToString { it.name }} • ${makeTimeString(song.song.song.duration * 1000L)}$bpmSuffix",
+                        subtitle = "$baseSubtitle$bpmSuffix",
                         isActive = active,
                         isPlaying = active && isPlaying,
                         modifier = Modifier.revealOnAppear(
@@ -811,7 +826,10 @@ fun LocalPlaylistScreen(
                                     inSong = nextSong.song,
                                     existing = existing,
                                 )
-                            } else if (song.song.id == mediaMetadata?.id) {
+                            } else if (
+                                song.song.id == mediaMetadata?.id &&
+                                (!mixItEnabled || (activePlaylistId == currentPlaylist.id && queueMatchesPlaylistOrder(playerConnection, songs)))
+                            ) {
                                 playerConnection.togglePlayPause()
                             } else {
                                 play(songs, startIndex = songs.indexOfFirst { it.map.id == song.map.id })
@@ -863,8 +881,7 @@ fun LocalPlaylistScreen(
                 Column(modifier = Modifier.animateItem()) {
                     SongSwipeBox(
                         enabled = !inSelectMode && !isMixItMode,
-                        // in your own playlist the library action takes the song out; a saved one you
-                        // can't edit adds it to your library instead. Settings > Gesture sets the side.
+                        // in your own playlist the library action takes the song out, a saved one you can't edit adds it to your library instead, and settings gesture sets the side
                         library = {
                             if (editable) {
                                 removeFromPlaylistSwipeAction { removeWithUndo() }
@@ -971,8 +988,7 @@ fun LocalPlaylistScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             items(relatedPlaylists, key = { it.id }) { related ->
-                                // no clip on the whole card: its rounded corner cut into the song count
-                                // under the cover. The press shows Home's highlight around it instead.
+                                // no clip on the whole card since its rounded corner cut into the song count under the cover, the press shows home's highlight around it instead
                                 Column(
                                     modifier = Modifier
                                         .width(137.dp)
@@ -1078,6 +1094,18 @@ fun LocalPlaylistScreen(
             }
         )
     }
+}
+
+private fun queueMatchesPlaylistOrder(
+    playerConnection: com.mochyy.mochymusic.playback.PlayerConnection,
+    songs: List<com.mochyy.mochymusic.db.entities.PlaylistSong>,
+): Boolean {
+    val p = playerConnection.player
+    if (p.shuffleModeEnabled || p.mediaItemCount < songs.size) return false
+    for (i in songs.indices) {
+        if (p.getMediaItemAt(i).mediaId != songs[i].song.id) return false
+    }
+    return true
 }
 
 private fun playlistSortLabel(type: PlaylistSongSortType): Int = when (type) {

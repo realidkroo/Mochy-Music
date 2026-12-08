@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -49,6 +48,7 @@ import com.mochyy.mochymusic.ui.component.SettingsGroupStyle
 import com.mochyy.mochymusic.ui.component.SettingsItem
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
 import com.mochyy.mochymusic.ui.component.TextFieldDialog
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.utils.AppProxy
 import com.mochyy.mochymusic.utils.ProxyConfig
 import com.mochyy.mochymusic.utils.ProxyRefusedException
@@ -108,7 +108,7 @@ fun ProxySettingsScreen(navController: NavController) {
             items = listOf(
                 SettingsItem(
                     title = { Text(stringResource(R.string.proxy_use)) },
-                    descriptionText = stringResource(if (config == null) R.string.proxy_use_needs_address else R.string.proxy_use_desc),
+                    descriptionText = if (config == null) stringResource(R.string.proxy_use_needs_address) else null,
                     icon = painterResource(R.drawable.wifi_proxy),
                     iconShape = CircleShape,
                     enabled = config != null,
@@ -151,7 +151,7 @@ fun ProxySettingsScreen(navController: NavController) {
                     descriptionText = when (val result = check) {
                         is ProxyCheck.Passed -> stringResource(R.string.proxy_check_ok, result.millis.toInt())
                         is ProxyCheck.Failed -> stringResource(result.reason)
-                        else -> stringResource(R.string.proxy_check_desc)
+                        else -> null
                     },
                     icon = painterResource(R.drawable.network_update),
                     iconShape = CircleShape,

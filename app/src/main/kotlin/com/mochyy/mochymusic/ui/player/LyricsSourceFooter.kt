@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.lyrics.EmbeddedLyrics
 import com.mochyy.mochymusic.lyrics.LyricsProviderRegistry
-import com.mochyy.mochymusic.lyrics.UnisonLyricsProvider
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.utils.safeOpenUri
 import com.mochyy.mochymusic.viewmodels.LyricsMenuViewModel
@@ -68,10 +67,7 @@ private val ButtonTextStyleCache = com.mochyy.mochymusic.ui.theme.globalTextStyl
 )
 private val ButtonTextStyle: TextStyle get() = ButtonTextStyleCache.current()
 
-/**
- * The end of the lyrics page: where these lyrics came from, a button to pick another source and,
- * when the source is open source, a button that opens its project on GitHub to star it.
- */
+// the end of the lyrics page, where these lyrics came from, a button to pick another source and wehn the source is open source a button that opens its project on github to star it
 @Composable
 internal fun LyricsSourceFooter(
     provider: String,
@@ -83,9 +79,9 @@ internal fun LyricsSourceFooter(
     val uriHandler = LocalUriHandler.current
     val project = remember(provider) { LyricsProviderRegistry.getProject(provider) }
     val website = remember(provider) { LyricsProviderRegistry.getWebsite(provider) }
-    // unison's license asks for both the song page and the submitter's profile to be linked here
+    // some community lyrics providers include a header credit line for song and submitter links
     val unisonCredit = remember(provider, rawLyrics) {
-        if (provider == UnisonLyricsProvider.name) UnisonLyricsProvider.parseCredit(rawLyrics) else null
+        if (provider == "Unison") parseLyricsCredit(rawLyrics) else null
     }
     val sourceUrl = unisonCredit?.songUrl ?: website
 
@@ -116,6 +112,38 @@ internal fun LyricsSourceFooter(
                 StarOnGitHubButton(onClick = { uriHandler.safeOpenUri(context, project.repoUrl) })
             }
         }
+        ReadingCredit(rawLyrics)
+    }
+}
+
+// which library the readings over the lines came from, and that they're machine made, only while readings are showing
+@Composable
+private fun ReadingCredit(rawLyrics: String?) {
+    val switch = remember(rawLyrics) {
+        rawLyrics?.let { romanizeSwitchFor(com.mochyy.mochymusic.lyrics.LyricsUtils.parseLyricsCached(it)) }
+    }
+    val (on) = com.mochyy.mochymusic.utils.rememberPreference(switch ?: com.mochyy.mochymusic.constants.LyricsRomanizeJapaneseKey, defaultValue = true)
+    val (script) = com.mochyy.mochymusic.utils.rememberPreference(
+        com.mochyy.mochymusic.constants.LyricsReadingScriptKey,
+        defaultValue = com.mochyy.mochymusic.constants.defaultReadingScript(),
+    )
+    if (switch == null || !on) return
+    val library = when (switch) {
+        com.mochyy.mochymusic.constants.LyricsRomanizeJapaneseKey -> "Kuromoji"
+        com.mochyy.mochymusic.constants.LyricsRomanizeChineseKey -> "TinyPinyin"
+        else -> "Mochy"
+    }
+    // only japanese and chinese turn into hangul, the rest stay in latin letters
+    val inHangul = script == "hangul" && library != "Mochy"
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LabeledText(
+            label = stringResource(R.string.pc_lyrics_reading_source),
+            value = if (inHangul) stringResource(R.string.pc_lyrics_reading_in_hangul, library) else library,
+        )
+        Text(
+            text = stringResource(R.string.pc_lyrics_reading_note),
+            style = FooterTextStyle.copy(fontSize = 13.sp, lineHeight = 18.sp),
+        )
     }
 }
 
@@ -213,4 +241,23 @@ private fun FooterButton(
 @Composable
 private fun FooterIcon(icon: ImageVector, tint: Color) {
     Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+}
+
+internal data class LyricsCredit(val songUrl: String?, val submitterName: String?, val submitterUrl: String?)
+
+internal fun parseLyricsCredit(raw: String?): LyricsCredit? {
+    if (raw.isNullOrBlank()) return null
+    val line = raw.lineSequence().firstOrNull { it.trim().startsWith("[unison:") }?.trim() ?: return null
+    val inner = line.removePrefix("[unison:").removeSuffix("]")
+    val parts = inner.split("|", limit = 3)
+    if (parts.size != 3) return null
+    val videoId = parts[0].trim().takeIf { it.isNotEmpty() }
+    val keyId = parts[1].trim().takeIf { it.isNotEmpty() }
+    val displayName = parts[2].trim().takeIf { it.isNotEmpty() }
+    if (videoId == null && displayName == null) return null
+    return LyricsCredit(
+        songUrl = videoId?.let { "https://unison.betterlyrics.org/song/$it" } ?: "https://unison.betterlyrics.org",
+        submitterName = displayName,
+        submitterUrl = keyId?.let { "https://unison.betterlyrics.org/curator/$it" },
+    )
 }

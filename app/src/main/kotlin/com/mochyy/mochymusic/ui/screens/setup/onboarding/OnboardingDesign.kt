@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.setup.onboarding
 
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.unit.em
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,8 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -52,8 +51,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.ui.component.AppSwitch
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.component.RemoteFocus
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 
 internal object Onb {
     val Page = Color(0xFF1C1C1C)
@@ -74,6 +75,9 @@ internal object Onb {
     /** room the sheet's handle needs above the page */
     val TopClearance = 52.dp
 }
+
+/** what went wrong, soft enough to sit on the dark pages */
+internal val OnbError = Color(0xFFFF8A80)
 
 /** title tracking as tight as home's headings, the old looser values made them read wider than the text around them */
 internal val OnbTitleTracking = (-0.04).em
@@ -184,7 +188,8 @@ internal fun OnbButton(
                 val s = if (pressed && enabled) 0.97f else 1f
                 scaleX = s
                 scaleY = s
-                alpha = if (enabled) 1f else 0.45f
+                // a button that can't be pressed yet sinks well back into the page, so it never reads as ready
+                alpha = if (enabled) 1f else 0.25f
             }
             .clip(CircleShape)
             .background(if (style == OnbButtonStyle.Primary) Onb.ButtonPrimary else Onb.ButtonSecondary)
@@ -248,7 +253,7 @@ internal fun OnbTextField(
 internal fun OnbCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    shape: RoundedCornerShape = RoundedCornerShape(24.dp),
+    shape: CornerBasedShape = RoundedCornerShape(24.dp),
     content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -268,30 +273,6 @@ internal fun OnbCard(
             ),
     ) {
         content()
-    }
-}
-
-/** big circle glyph, a title and a line of detail, used for import, import and sync, import from backup */
-@Composable
-internal fun OnbChoiceCard(
-    icon: Painter,
-    title: String,
-    description: String,
-    onClick: () -> Unit,
-) {
-    OnbCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PageBadge(icon = icon, size = 56.dp)
-            Spacer(Modifier.width(18.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-                Text(description, color = Onb.Subtitle, fontSize = 12.sp, lineHeight = 15.sp)
-            }
-        }
     }
 }
 

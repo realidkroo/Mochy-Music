@@ -4,15 +4,19 @@ package com.mochyy.mochymusic.modules
 
 import android.content.Context
 import androidx.core.content.edit
+import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.ModuleFeature
 import com.mochyy.mochymusic.module.ResolveResult
+import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.module.SourceStream
 import com.mochyy.mochymusic.module.StreamFormat
 import com.mochyy.mochymusic.module.TrackQuery
-import com.mochyy.mochymusic.module.applemusic.AppleMusicModule
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
+import com.mochyy.mochymusic.modules.graph.AppRoutes
+import com.mochyy.mochymusic.modules.graph.ProviderStats
+import com.mochyy.mochymusic.modules.graph.Slot
 import com.mochyy.mochymusic.modules.security.ModuleUrlGuard
 import com.mochyy.mochymusic.utils.DataSaver
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -39,11 +43,7 @@ class SourceModules @Inject constructor(
     // where modules look songs up, apart from whoever asked, so a call that won't stop never keeps a song waiting
     private val resolveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // ---- provider order -----------------------------------------------------------------------
-    //
-    // The order songs are looked for in: the modules and YouTube Music. Each song plays from the
-    // first switched-on provider that has it. YouTube is on unless the user turns it off, and then
-    // a song none of the modules have is skipped rather than quietly played from YouTube.
+    // provider order, the order songs are looked for in across the modules and youtube music, each song plays from the first switched on provider that has it, youtube is on unless the user turns it off and then a song none of the modules have is skipped rather than quietly played from youtube
 
     private val _order = MutableStateFlow(readOrder())
 
@@ -51,8 +51,7 @@ class SourceModules @Inject constructor(
 
     private fun readOrder(): List<String> {
         var saved = prefs.getString("provider_order", null)?.split(',')?.filter { it.isNotBlank() }.orEmpty()
-        // Monochrome is preferred when it has the song (lossless): first by default, and moved to
-        // the top once for orders saved before it was
+        // monochrome is preferred when it has the song since its lossless, first by default and moved to the top once for orders saved before it was
         if (!prefs.getBoolean("order_monochrome_first", false)) {
             saved = listOf(MonochromeModule.Id) + saved.filter { it != MonochromeModule.Id }
             prefs.edit {
@@ -67,6 +66,9 @@ class SourceModules @Inject constructor(
         val full = (ids + _order.value).distinct()
         prefs.edit { putString("provider_order", full.joinToString(",")) }
         _order.value = full
+        // keep the modules screen in step so opening or sorting there never snaps the streaming order back
+        val moduleIds = full.filter { it != YouTubeId }
+        if (moduleIds.isNotEmpty()) registry.setOrder(moduleIds)
     }
 
     /** a new order for the providers a page shows; the ones it hides (modules switched off) keep their places */
@@ -99,14 +101,21 @@ class SourceModules @Inject constructor(
         return current.map { if (it in shown && reordered.isNotEmpty()) reordered.removeFirst() else it } + reordered
     }
 
-    /** whether [id] can play anything now: YouTube while it's on, a module when on and signed in */
+    /** whether [id] can play anything now: catalog backend when a pack is active, a module when on and signed in, and a module that can't even answer is passed over */
     fun isUsable(id: String): Boolean = isEnabled(id) &&
-        (id == YouTubeId || module(id)?.accountState() is AccountState.SignedIn)
+        ((id == YouTubeId && CatalogBackend.isAvailable.value) || runCatching { module(id)?.accountState() }.getOrNull() is AccountState.SignedIn)
 
-    /** whether [id] can give a download: youtube always, since downloads have always fallen back to it, a module when on and signed in */
-    fun isUsableForDownload(id: String): Boolean = id == YouTubeId || isUsable(id)
+    /** whether [id] can play now and isn't paused in the app graph's stream stack */
+    fun isUsableForStream(id: String): Boolean = isUsable(id) && !AppRoutes.isPaused(Slot.Stream, id)
 
-    fun nameOf(id: String): String = if (id == YouTubeId) "YouTube Music" else module(id)?.info?.name ?: id
+    /** whether [id] can give a download: active catalog pack when available, or a module when on and signed in */
+    fun isUsableForDownload(id: String): Boolean = (id == YouTubeId && CatalogBackend.isAvailable.value) || isUsable(id)
+
+    fun nameOf(id: String): String = if (id == YouTubeId) {
+        CatalogBackend.activeProviderName.value ?: "Catalog source"
+    } else {
+        module(id)?.info?.name ?: id
+    }
 
     /** where a song plays from */
     sealed interface Route {
@@ -117,16 +126,12 @@ class SourceModules @Inject constructor(
         data object Exhausted : Route
     }
 
-    /**
-     * Walks the provider order for [track], passing over the providers in [skip] (the ones that
-     * already failed on this song). YouTube in the order means "play it from YouTube now".
-     * [onUndecodable] hears of each stream passed over because this phone has no decoder for it.
-     */
+    // walks the provider order for a track passing over the providers that already failed on this song, youtube in the order means play it from youtube now, and on undecodable hears of each stream passed over because this phone has no decoder for it
     suspend fun route(
         track: TrackQuery?,
         skip: Set<String>,
         onUndecodable: (id: String, stream: SourceStream) -> Unit = { _, _ -> },
-    ): Route = walk(_order.value, track, skip, ::isUsable, ::playbackPicks) { id, stream ->
+    ): Route = if (!AppRoutes.isLive(Slot.Stream)) Route.Exhausted else walk(Slot.Stream, _order.value, track, skip, ::isUsableForStream, ::playbackPicks) { id, stream ->
         // a stream this phone has no decoder for would play in silence: the next provider has it
         DeviceDecoders.canPlay(stream).also { playable ->
             if (!playable) {
@@ -138,7 +143,8 @@ class SourceModules @Inject constructor(
 
     /** the download order's walk: the first provider that gives one whole file this phone can play, else youtube */
     suspend fun downloadRoute(track: TrackQuery?, skip: Set<String>): Route =
-        walk(_downloadOrder.value, track, skip, ::isUsableForDownload, { id, _ -> picks(id) }) { id, stream ->
+        if (!AppRoutes.isLive(Slot.Download)) Route.Exhausted
+        else walk(Slot.Download, _downloadOrder.value, track, skip, { isUsableForDownload(it) && !AppRoutes.isPaused(Slot.Download, it) }, { id, _ -> downloadPicks(id) }) { id, stream ->
             // a download is saved as one file, so a stream in pieces or one only a cdm can open can't be kept
             (stream.format == StreamFormat.Progressive && stream.drm == null && DeviceDecoders.canPlay(stream)).also { savable ->
                 if (!savable) android.util.Log.i(Tag, "$id: ${track?.title}: can't download a ${stream.format} ${stream.codec} stream, passing over")
@@ -146,6 +152,7 @@ class SourceModules @Inject constructor(
         }
 
     private suspend fun walk(
+        slot: Slot,
         order: List<String>,
         track: TrackQuery?,
         skip: Set<String>,
@@ -153,10 +160,16 @@ class SourceModules @Inject constructor(
         picksFor: (id: String, module: SourceModule) -> Map<String, String>,
         accept: (id: String, stream: SourceStream) -> Boolean,
     ): Route = withContext(Dispatchers.IO) {
-        // the providers worth asking, in order, up to youtube, which needs no asking
+        // the providers worth asking, in order, up to the catalog slot which routes through CatalogBackend
+        val activeCatalogId = CatalogBackend.activeModuleId
         val asked = mutableListOf<String>()
         for (id in order) {
             if (id in skip || !usable(id)) continue
+            // the active catalog pack plays through the catalog slot, so it's tried where it sits in the list rather than being passed over until that slot
+            if (id == activeCatalogId && YouTubeId in order && YouTubeId !in skip && usable(YouTubeId)) {
+                asked += YouTubeId
+                break
+            }
             asked += id
             if (id == YouTubeId) break
         }
@@ -179,9 +192,11 @@ class SourceModules @Inject constructor(
                 val left = ModuleTimeoutMs - (System.currentTimeMillis() - startedAt)
                 val result = withTimeoutOrNull(left.coerceAtLeast(1L)) { answer.await() }
                 if (result == null && answer.isActive) android.util.Log.i(Tag, "$id took longer than ${ModuleTimeoutMs / 1000} s for ${track?.title}, moving on")
+                // what the slot's smart sort learns from: who had the song and who didn't
+                ProviderStats.record(slot, id, result is ResolveResult.Found)
                 when (result) {
                     is ResolveResult.Found -> {
-                        val safe = ModuleUrlGuard.sanitizeStream(result.stream) ?: continue
+                        val safe = ModuleUrlGuard.sanitizeStream(result.stream, registry.reachOf(id)) ?: continue
                         if (!accept(id, safe)) continue
                         android.util.Log.i(Tag, "$id: ${track?.title} -> ${safe.matched.title} (${safe.qualityLabel})")
                         return@withContext Route.Module(module, safe)
@@ -200,6 +215,8 @@ class SourceModules @Inject constructor(
 
     /** every module, whatever it adds; playback only looks at the ones that add audio */
     val entries: StateFlow<List<ModuleEntry>> = registry.entries
+
+    internal fun reachOf(id: String): com.mochyy.mochymusic.modules.security.ModuleUrlGuard.Reach = registry.reachOf(id)
 
     /** a module songs can play from; null for youtube and for modules that only add lyrics or a look */
     fun module(id: String): SourceModule? =
@@ -220,18 +237,25 @@ class SourceModules @Inject constructor(
 
     fun picks(id: String): Map<String, String> = registry.picks(id)
 
-    /**
-     * the picks a song plays with: with data saver on, a module's stream quality steps down to its
-     * "high" option (or one below its best when it has none), and a lighter pick stays as it is
-     */
+    // the picks a song plays with, with data saver on a module's stream quality steps down to its high option or one below its best when it has none, and a lighter pick stays as it is
     fun playbackPicks(id: String, module: SourceModule): Map<String, String> {
-        val picks = picks(id)
+        // its quality node unplugged on a split stream: the module plays at its own default
+        val picks = picks(id).let { if (AppRoutes.usesQuality(Slot.Stream, id)) it else it - QualityChoice }
         if (!DataSaver.isActive(context)) return picks
         val quality = module.choices.firstOrNull { it.id == QualityChoice }?.options ?: return picks
         val cap = quality.indexOfFirst { it.id == SaverOption }.takeIf { it >= 0 } ?: 1
         val picked = quality.indexOfFirst { it.id == picks[QualityChoice] }.takeIf { it >= 0 } ?: 0
         if (picked >= cap || cap >= quality.size) return picks
         return picks + (QualityChoice to quality[cap].id)
+    }
+
+    // a download saves at the quality picked on its download node, else at what the module streams, else at its own default when that node is unplugged
+    fun downloadPicks(id: String): Map<String, String> {
+        val picks = picks(id)
+        if (!AppRoutes.usesQuality(Slot.Download, id)) return picks - QualityChoice
+        val picked = AppRoutes.downloadPick(id) ?: return picks
+        val offered = module(id)?.choices?.firstOrNull { it.id == QualityChoice }?.options.orEmpty()
+        return if (offered.any { it.id == picked }) picks + (QualityChoice to picked) else picks
     }
 
     fun setPick(id: String, choiceId: String, optionId: String) = registry.setPick(id, choiceId, optionId)
@@ -261,6 +285,6 @@ class SourceModules @Inject constructor(
         /** youtube music in the provider order: not a module, and needs no account */
         const val YouTubeId = "youtube"
         // modules added later (jiosaavn, link modules) aren't listed: refresh slots them in just ahead of youtube, where they get asked
-        private val KnownOrder = listOf(MonochromeModule.Id, AppleMusicModule.Id, YouTubeId)
+        private val KnownOrder = listOf(MonochromeModule.Id, ServiceIds.NAVIDROME, ServiceIds.APPLE_MUSIC, YouTubeId)
     }
 }

@@ -109,4 +109,24 @@
     <string name="lib_manage_clear_cache_title">캐시를 비울까요?</string>
     <string name="lib_manage_clear_cache_msg">캐시된 모든 곡을 휴대전화에서 삭제합니다. 다음에 재생하면 다시 스트리밍합니다. 보관함과 다운로드한 파일은 유지됩니다.</string>
     <string name="lib_manage_remove_songs">곡 삭제</string>
+    <string name="library_tab_genres">장르</string>
+    <string name="lib_all_songs_title">모든 곡</string>
+    <string name="lib_stats_in_library">보관함 · %1$s</string>
+    <string name="lib_stats_in_library_time">보관함 · %1$s · 들으려면 %2$s</string>
+    <string name="lib_time_hours_minutes">%1$d시간 %2$d분</string>
+    <string name="lib_time_minutes">%1$d분</string>
+    <string name="lib_view_grid">격자로 보기</string>
+    <string name="lib_view_list">목록으로 보기</string>
+    <string name="lib_see_all">모두 보기</string>
+    <string name="lib_history_empty">아직 들은 곡이 없어요. 듣다 보면 여기에 쌓여요.</string>
+    <string name="lib_history_all">전체 기록</string>
+    <string name="lib_genres_local_empty">아직 장르가 없어요. 곡을 몇 개 저장하거나, 좋아요 하거나, 들으면 알아서 정리돼요.</string>
+    <string name="lib_genre_search">이 장르에서 곡 찾기</string>
+    <string name="lib_added_when">%1$s 추가</string>
+    <string name="lib_added_earlier">이전</string>
+    <string name="lib_nothing_matches">\"%1$s\"에 맞는 항목이 없어요</string>
+    <string name="lib_transfer_failed_offline">인터넷에 연결되어 있지 않음</string>
+    <string name="lib_transfer_failed_no_source">다운로드할 수 있는 소스가 없음</string>
+    <string name="lib_transfer_failed_unavailable">스트림이 만료되었거나 사용할 수 없음</string>
+    <string name="lib_transfer_failed_storage">저장 공간이 부족함</string>
 </resources>

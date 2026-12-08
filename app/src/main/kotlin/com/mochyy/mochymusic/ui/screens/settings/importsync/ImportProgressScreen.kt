@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,6 +27,7 @@ import com.mochyy.mochymusic.ui.component.SettingsGroup
 import com.mochyy.mochymusic.ui.component.SettingsGroupStyle
 import com.mochyy.mochymusic.ui.component.SettingsItem
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.viewmodels.ImportSyncViewModel
 
 private const val UNMATCHED_SHOWN = 200
@@ -160,7 +160,6 @@ fun ImportProgressScreen(
                         add(
                             SettingsItem(
                                 title = { Text(stringResource(R.string.import_progress_stop_import)) },
-                                descriptionText = stringResource(R.string.import_progress_stop_import_desc),
                                 icon = painterResource(R.drawable.close),
                                 iconShape = CircleShape,
                                 onClick = viewModel::cancelImport,
@@ -183,7 +182,6 @@ fun ImportProgressScreen(
                         add(
                             SettingsItem(
                                 title = { Text(stringResource(R.string.import_progress_copy_not_found)) },
-                                descriptionText = stringResource(R.string.import_progress_copy_not_found_desc),
                                 icon = painterResource(R.drawable.share),
                                 iconShape = CircleShape,
                                 onClick = {

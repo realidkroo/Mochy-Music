@@ -2,7 +2,7 @@
 
 package com.mochyy.mochymusic.importer
 
-import com.music.innertube.models.SongItem
+import com.mochyy.mochymusic.module.catalog.SongItem
 
 data class ImportedTrack(
     val title: String,
@@ -18,6 +18,8 @@ data class ImportedTrack(
     val addedAtMs: Long? = null,
     /** the track's own id on its service ("spotify:track:..."), which a hand-picked version is saved under */
     val sourceId: String? = null,
+    /** international standard recording code when provided by Spotify, Apple Music, Tidal, or Deezer — improves cross-country matching */
+    val isrc: String? = null,
 )
 
 /** where imported music came from, kept on every imported song so the library can list imported from spotify and the youtube sync leaves these songs alone */
@@ -28,6 +30,7 @@ enum class ImportSource(val key: String, val label: String) {
     YOUTUBE_MUSIC("youtube_music", "YouTube Music"),
     DEEZER("deezer", "Deezer"),
     SOUNDCLOUD("soundcloud", "SoundCloud"),
+    NAVIDROME("navidrome", "Navidrome"),
 
     /** a file or a service with no name of its own (a tunemymusic csv, a mochy backup) */
     OTHER("other", "other sources");
@@ -147,3 +150,30 @@ internal fun SongItem.toImportedTrack() = ImportedTrack(
     thumbnailUrl = thumbnail,
     ytItem = this,
 )
+
+/** converts a track from a built-in ServiceIntegrationModule into an importer track */
+fun com.mochyy.mochymusic.module.IntegrationTrack.toImportedTrack() = ImportedTrack(
+    title = title,
+    artist = artist,
+    album = album,
+    durationMs = durationMs,
+    thumbnailUrl = artworkUrl,
+    addedAtMs = addedAtMs ?: playedAtMs,
+    sourceId = sourceId,
+    isrc = isrc,
+)
+
+/** converts a resolved link result from a ServiceIntegrationModule into a ParsedImport */
+fun com.mochyy.mochymusic.module.ResolvedLinkResult.toParsedImport(provider: ImportSource): ParsedImport {
+    val importedTracks = tracks.map { it.toImportedTrack() }
+    val author = ownerName?.let { PlaylistAuthor(name = it, avatarUrl = ownerAvatarUrl, profileUrl = ownerUrl) }
+    val origin = PlaylistOrigin(remoteId = id, remoteUrl = shareUrl, author = author)
+    return ParsedImport(
+        likedSongs = emptyList(),
+        playlists = mapOf(name to importedTracks),
+        warnings = warnings,
+        provider = provider,
+        playlistCovers = artworkUrl?.let { mapOf(name to it) }.orEmpty(),
+        playlistOrigins = mapOf(name to origin),
+    )
+}

@@ -1,10 +1,4 @@
-// LibraryGridScreen.kt
-//
-// The two-column cover grid behind "Albums" and "Recently added". Both mockups are the same page —
-// title, subtitle, search, Play bar, 2-up grid — so they share one implementation.
-//
-// A grid rather than the A-Z pill list because these are browsed by cover, not scanned by name;
-// that's also why neither has an alphabet rail.
+// the two column cover grid behind albums and recently added, both mockups are the same page so they share one implementation, a grid rather than the a to z pill list because these are browsed by cover not scanned by name and that's why neither has an alphabet rail
 
 package com.mochyy.mochymusic.ui.screens.library
 
@@ -36,7 +30,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.LocalPlayerAwareWindowInsets
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
@@ -52,6 +45,7 @@ import com.mochyy.mochymusic.ui.component.HomeCardSpacing
 import com.mochyy.mochymusic.ui.component.containerTransformSource
 import com.mochyy.mochymusic.ui.component.detail.TrackSubtitleStyle
 import com.mochyy.mochymusic.ui.component.detail.TrackTitleStyle
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
@@ -90,9 +84,7 @@ fun LibraryGridScreen(
         val q = query.text.trim()
         if (q.isBlank()) entries else entries.filter { it.title.contains(q, ignoreCase = true) }
     }
-    // Chunked into pairs and laid out as a LazyColumn of rows rather than a LazyVerticalGrid:
-    // the collapsing header needs a LazyListState to read scroll from, and a grid state is a
-    // different type that rememberCollapseProgress can't consume.
+    // chunked into pairs and laid out as a lazy column of rows instead of a lazy grid because the collapsing header needs a lazy list state to read scroll from and a grid state is a different type it can't consume
     val rows = remember(visible) { visible.chunked(2) }
 
     LibraryScaffold(
@@ -142,10 +134,7 @@ fun LibraryGridScreen(
     }
 }
 
-/**
- * a tile in Home's card language: the same 20dp corner as every cover card, the soft press
- * highlight instead of a square ripple, and the cards' type
- */
+// a tile in home's card language, the same 20dp corner as every cover card, the soft press highlight instead of a square ripple and the cards' type
 @Composable
 private fun LibraryGridTile(entry: LibraryGridEntry, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(HomeCardCornerRadius)

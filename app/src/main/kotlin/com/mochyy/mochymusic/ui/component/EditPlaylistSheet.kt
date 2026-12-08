@@ -6,13 +6,16 @@ import android.content.Context
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
 import com.mochyy.mochymusic.R
-import com.music.innertube.YouTube
+import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.entities.PlaylistEntity
+import com.mochyy.mochymusic.importer.PendingYouTubePlaylists
+import com.mochyy.mochymusic.importer.ServiceSyncEngine
 import com.mochyy.mochymusic.playlistcover.CoverChoice
 import com.mochyy.mochymusic.playlistcover.PlaylistCoverStore
 import com.mochyy.mochymusic.playlistcover.PlaylistCoverStyle
 import com.mochyy.mochymusic.playlistcover.PlaylistCovers
+import com.mochyy.mochymusic.utils.SyncUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -20,29 +23,20 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.time.LocalDateTime
 
-/**
- * Pushes the "Edit playlist" sheet (the mock under "Edit playlist"): the same carousel, title and
- * description as creating one, filled in from [playlist], with Done to save. Called from inside
- * the playlist menu, so it opens over it and the menu comes back forward behind it.
- *
- * The cover is only touched if the user touched the carousel - except that a generated one is
- * redrawn when the title changed, because the title is part of the picture.
- *
- * @param topSongId the playlist's top song, which a newly generated cover takes its colours from.
- */
+// pushes the edit playlist sheet with the same carousel, title and description as creating one filled in from the playlist and done to save, called from inside the playlist menu so it opens over it and the menu comes back forward behind it, the cover is only touched if the user touched the carousel except that a generated one is redrawn when the title changed since the title is part of the picture
 fun PopupSheetState.showEditPlaylistSheet(
     playlist: PlaylistEntity,
     database: MusicDatabase,
     context: Context,
     topSongId: String?,
     topSongArtworkUrl: String?,
+    syncUtils: SyncUtils? = null,
 ) {
     val appContext = context.applicationContext
     var sheet: PopupSheetHandle? = null
     val form = PlaylistFormState(playlist.name, playlist.description.orEmpty())
 
-    // Which card the carousel opens on: the style this cover was drawn in, or the picture card for
-    // one of the user's own pictures; anything else (song collage, YouTube's image) has no card.
+    // which card the carousel opens on, the style this cover was drawn in or the picture card for one of the user's own pictures, and anything else like a song collage or youtube's image has no card
     val styles = PlaylistCoverStyle.entries
     val generated = PlaylistCoverStore.parse(playlist.thumbnailUrl)
     val ownImage = playlist.thumbnailUrl.takeIf { generated == null && PlaylistCoverStore.isManaged(it) }
@@ -99,7 +93,20 @@ fun PopupSheetState.showEditPlaylistSheet(
                                 PlaylistCoverStore.deleteStale(appContext, playlist.id, thumbnail)
                             }
                             if (titleChanged) {
-                                current.browseId?.let { runCatching { YouTube.renamePlaylist(it, name) } }
+                                val bid = current.browseId
+                                if (bid != null && current.isEditable) {
+                                    if (syncUtils != null) {
+                                        syncUtils.renameSyncedPlaylist(current.id, bid, current.isEditable, name)
+                                    } else {
+                                        PendingYouTubePlaylists.addRename(appContext, current.id, bid, name)
+                                        if (CatalogBackend.renamePlaylist(bid, name).isSuccess) {
+                                            PendingYouTubePlaylists.confirmRename(appContext, bid)
+                                            PendingYouTubePlaylists.invalidateFingerprint(appContext, bid)
+                                        }
+                                    }
+                                } else {
+                                    ServiceSyncEngine.from(appContext)?.pushPlaylistRenameIfLinked(current.id, name)
+                                }
                             }
 
                             withContext(Dispatchers.Main) { sheet?.dismiss() }

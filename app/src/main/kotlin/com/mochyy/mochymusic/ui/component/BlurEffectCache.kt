@@ -7,36 +7,18 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
-/**
- * High-performance RenderEffect cache for Compose.
- *
- * On Android 12-14 (API 31-34), HWUI applies Gaussian blurs at full layer resolution.
- * If radius is large (>54f), Skia cannot compute the convolution in a single pass,
- * causing multi-pass FBO buffer allocations and GPU fill-rate pipeline stalls.
- * On Android 15-16 (API 35+), HWUI has hardware pyramid downsampling and handles
- * arbitrary radii smoothly.
- *
- * This cache:
- * 1. Clamps extreme radii on API <= 34 to 54f by default to avoid multi-pass GPU stalls.
- * 2. Quantizes radii to prevent thousands of native SkImageFilter allocations.
- * 3. Returns null for radius <= 0.5f to immediately free offscreen layer overhead.
- */
+// high performance render effect cache, on android 12 to 14 blurs above 54 force multi pass buffer allocations and gpu stalls while android 15 and up handles any radius smoothly, so this clamps extreme radii on older versions, quantizes radii to avoid thousands of native filter allocations and returns null for radius 0.5 or less to free the offscreen layer
 object BlurEffectCache {
     private val composeCache = ConcurrentHashMap<Int, RenderEffect>()
     private val nativeCache = ConcurrentHashMap<Int, android.graphics.RenderEffect>()
 
-    /**
-     * Retrieves or creates a cached Compose RenderEffect.
-     * On Android 12-14 (API <= 34), blurs > 54f can cause multi-pass GPU FBO stalls,
-     * so they are clamped unless [allowLargeRadius] is explicitly enabled.
-     * On Android 15/16 (API 35+), full radius is preserved with HW pyramid downsampling.
-     */
+    // retrieves or creates a cached render effect, on android 12 to 14 blurs above 54 are clamped unless large radius is explicitly allowed and on android 15 and up the full radius is kept
     fun get(
         radius: Float,
         tileMode: Shader.TileMode = Shader.TileMode.CLAMP,
         allowLargeRadius: Boolean = false,
     ): RenderEffect? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || radius <= 0.5f) {
+        if (com.mochyy.mochymusic.ui.theme.LookTheme.noBlur || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || radius <= 0.5f) {
             return null
         }
 
@@ -63,15 +45,26 @@ object BlurEffectCache {
         }
     }
 
-    /** a blur on a thing itself (a lyric line, a morphing title, a menu row), gone while element blur is off */
+    /** a blur on a thing itself (a lyric line, a morphing title, a menu row), snapped coarser so animations don't churn dozens of skia targets */
     fun element(
         radius: Float,
         tileMode: Shader.TileMode = Shader.TileMode.CLAMP,
-    ): RenderEffect? = if (com.mochyy.mochymusic.ui.utils.AppMotion.elementBlur) get(radius, tileMode) else null
+    ): RenderEffect? {
+        if (!com.mochyy.mochymusic.ui.utils.AppMotion.elementBlur || radius <= 0.5f) return null
+        val snapped = when {
+            radius <= 16f -> (radius / 2f).roundToInt().coerceAtLeast(1) * 2f
+            radius <= 32f -> (radius / 4f).roundToInt().coerceAtLeast(4) * 4f
+            else -> (radius / 6f).roundToInt().coerceAtLeast(6) * 6f
+        }
+        return get(snapped, tileMode)
+    }
 
     /** The radius [get] actually blurs by: clamped on API <= 34 unless [allowLargeRadius]. */
-    fun effectiveRadius(radius: Float, allowLargeRadius: Boolean = false): Float =
-        if (Build.VERSION.SDK_INT <= 34 && !allowLargeRadius) radius.coerceAtMost(54f) else radius
+    fun effectiveRadius(radius: Float, allowLargeRadius: Boolean = false): Float = when {
+        com.mochyy.mochymusic.ui.theme.LookTheme.noBlur -> 0f
+        Build.VERSION.SDK_INT <= 34 && !allowLargeRadius -> radius.coerceAtMost(54f)
+        else -> radius
+    }
 
     /** [radius] rounded to the step [get] caches by, so a cache keyed on it matches [get]'s. */
     fun quantize(radius: Float): Float {
@@ -84,14 +77,12 @@ object BlurEffectCache {
         return (radius / quant).roundToInt().coerceAtLeast(1) * quant
     }
 
-    /**
-     * Retrieves or creates a cached android.graphics.RenderEffect for View/TextureView.
-     */
+    // retrieves or creates a cached platform render effect for views and texture views
     fun getNative(
         radius: Float,
         tileMode: Shader.TileMode = Shader.TileMode.CLAMP
     ): android.graphics.RenderEffect? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || radius <= 0.5f) {
+        if (com.mochyy.mochymusic.ui.theme.LookTheme.noBlur || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || radius <= 0.5f) {
             return null
         }
 

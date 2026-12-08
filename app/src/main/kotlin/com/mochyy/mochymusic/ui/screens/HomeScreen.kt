@@ -2,6 +2,10 @@
 
 package com.mochyy.mochymusic.ui.screens
 
+import com.mochyy.mochymusic.ui.component.lookCover
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.stableSystemBars
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -62,8 +66,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
 import com.mochyy.mochymusic.ui.component.BlurEffectCache
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -74,6 +76,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -107,12 +111,12 @@ import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import androidx.compose.animation.core.tween
-import com.music.innertube.models.AlbumItem
-import com.music.innertube.models.ArtistItem
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.SongItem
-import com.music.innertube.models.WatchEndpoint
-import com.music.innertube.models.YTItem
+import com.mochyy.mochymusic.module.catalog.AlbumItem
+import com.mochyy.mochymusic.module.catalog.ArtistItem
+import com.mochyy.mochymusic.module.catalog.PlaylistItem
+import com.mochyy.mochymusic.module.catalog.SongItem
+import com.mochyy.mochymusic.module.catalog.WatchEndpoint
+import com.mochyy.mochymusic.module.catalog.CatalogItem
 import com.mochyy.mochymusic.constants.HomeStyle
 import com.mochyy.mochymusic.constants.HomeStyleKey
 import com.mochyy.mochymusic.constants.ProfilePicUriKey
@@ -134,6 +138,7 @@ import com.mochyy.mochymusic.ui.component.ArtistListCard
 import com.mochyy.mochymusic.ui.component.BonesHost
 import com.mochyy.mochymusic.ui.component.coverTintBackground
 import com.mochyy.mochymusic.ui.component.HeroCarousel
+import com.mochyy.mochymusic.ui.screens.recap.showRewrapCard
 import com.mochyy.mochymusic.ui.component.SpeedDialSheet
 import com.mochyy.mochymusic.ui.screens.library.openLibraryItem
 import com.mochyy.mochymusic.ui.component.HomeCardCornerRadius
@@ -328,8 +333,8 @@ private fun HomeCompactTop(
     }
 }
 
-private val HomeCardShape = RoundedCornerShape(HomeCardCornerRadius)
-private val CommunityThumbShape = RoundedCornerShape(12.dp)
+private val HomeCardShape by squarable { RoundedCornerShape(HomeCardCornerRadius) }
+private val CommunityThumbShape by squarable { RoundedCornerShape(12.dp) }
 private val CommunityCardScrim = Brush.verticalGradient(
     colors = listOf(
         Color.Transparent,
@@ -392,7 +397,7 @@ fun CommunityPlaylistCard(
                                     model = song.thumbnail.resize(256, 256),
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier
+                                    modifier = Modifier.lookCover()
                                         .size(84.dp)
                                         .clip(CommunityThumbShape)
                                 )
@@ -404,7 +409,7 @@ fun CommunityPlaylistCard(
                                     model = song.thumbnail.resize(256, 256),
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier
+                                    modifier = Modifier.lookCover()
                                         .size(84.dp)
                                         .clip(CommunityThumbShape)
                                 )
@@ -448,7 +453,7 @@ fun CommunityPlaylistCard(
 
 @Composable
 fun AllTimeHitsCard(
-    item: YTItem,
+    item: CatalogItem,
     modifier: Modifier = Modifier,
 ) {
     val artistName = when (item) {
@@ -467,7 +472,7 @@ fun AllTimeHitsCard(
             model = item.thumbnail?.resize(320, 320),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.lookCover().fillMaxSize()
         )
         Box(
             modifier = Modifier
@@ -496,11 +501,7 @@ private val HomeMarkWidth = 31.dp
 private val HomeMarkHeight = 34.dp
 private val HomeTopBarRise = 16.dp
 
-/**
- * Home before the player service is up: the top bar, hero and bones the real Home shows while it
- * loads, in exactly the same places, so the swap to the real thing can't be seen. On a launch the
- * intro lands on this logo when it's the first one laid out.
- */
+// home before the player service is up, the top bar, hero and bones in exactly the same places so the swap to the real thing can't be seen
 @Composable
 private fun HomeShell() {
     val homeStyle by rememberEnumPreference(HomeStyleKey, defaultValue = HomeStyle.MOCHYY)
@@ -560,7 +561,7 @@ private fun HomeShell() {
                         placeholder = painterResource(R.drawable.person),
                         error = painterResource(R.drawable.person),
                         contentDescription = stringResource(R.string.profile_label),
-                        modifier = Modifier
+                        modifier = Modifier.lookCover()
                             .size(36.dp)
                             .clip(CircleShape),
                         contentScale = ContentScale.Crop
@@ -602,9 +603,7 @@ fun HomeScreen(
     }
     val haptic = LocalHapticFeedback.current
 
-    // read only where they're used - inside each card, track row and the hero - never out here: a
-    // play/pause or a new song used to recompose the whole of Home, every row and card on screen,
-    // which landed as a hitch whenever the track changed mid-scroll
+    // read only where they're used inside each card, track row and the hero, never out here, a play or pause used to recompose the whole of home and hitched mid scroll
     val isPlayingState = playerConnection.isEffectivelyPlaying.collectAsState()
     val mediaMetadataState = playerConnection.mediaMetadata.collectAsState()
     // handed to the cards as a lambda so only the active cover's indicator reads it
@@ -634,14 +633,20 @@ fun HomeScreen(
                             .map { it.song.toMediaItem() }
                         if (songs.isEmpty()) return@launch
                         withContext(Dispatchers.Main) {
-                            playerConnection.playQueue(ListQueue(title = playlist.playlist.name, items = songs))
+                            playerConnection.playQueue(
+                                ListQueue(
+                                    title = playlist.playlist.name,
+                                    items = songs,
+                                    playlistId = playlist.id,
+                                    disableShuffle = playlist.playlist.mixItEnabled,
+                                )
+                            )
                         }
                     }
                 }
             }
     }
-    // a new install's hero: what was just imported, or else a song from each artist picked in
-    // onboarding (the artists themselves if their songs couldn't be fetched)
+    // a new install's hero, what was just imported or else a song from each artist picked in onboarding, or the artists themselves if their songs couldn't be fetched
     val starterSongs by viewModel.starterSongs.collectAsState()
     val starterItems = remember(localPlaylists, libraryArtists, starterSongs) {
         val imported = localPlaylists.orEmpty()
@@ -690,6 +695,7 @@ fun HomeScreen(
     val feedVideoKinds by viewModel.feedVideoKinds.collectAsState()
     val feedVideoRows by viewModel.feedVideoRows.collectAsState()
     val homeCategories by viewModel.homeCategories.collectAsState()
+    val activeHomeServiceName by viewModel.activeHomeServiceName.collectAsState()
 
     val speedDialItems by viewModel.speedDialItems.collectAsState()
     val pinnedItems by viewModel.pinnedItems.collectAsState()
@@ -697,16 +703,14 @@ fun HomeScreen(
 
     val isLoading: Boolean by viewModel.isLoading.collectAsState()
     val isLoadingMore by viewModel.isLoadingMore.collectAsState()
-    // keepListening stays null until the first local load lands, which also covers the moment
-    // before load() has flipped isLoading on
-    // right after a launch Home shows its bones through the intro and reveals its content after
+    val catalogAvailable by com.mochyy.mochymusic.backend.CatalogBackend.isAvailable.collectAsState()
+    // keeplistening stays null until the first local load lands, and right after a launch home shows its bones through the intro and reveals its content after
     val launchHold = rememberLaunchHold()
     ReportLaunchHomeComposed()
     val isFirstLoad = isLoading || keepListening == null || launchHold
     val revealSeen = rememberRevealSeenState()
 
-    // the gacha's reel: songs you play most, favourites you've drifted from, recommendations and
-    // recent plays, all mixed together (only ones with a cover, so the reel never shows a blank)
+    // the gacha's reel, songs you play most, favourites you've drifted from, recommendations and recent plays mixed together, only ones with a cover so the reel nevr shows a blank
     val gachaPool = remember(mostPlayedSongsForHome, forgottenFavorites, dailyDiscover, recentHistorySongs, keepListening) {
         buildList {
             mostPlayedSongsForHome?.forEach { add(it.toMediaMetadata()) }
@@ -796,9 +800,7 @@ fun HomeScreen(
     // the glass layer only switches on or off once, so reading the raw progress would redraw the list on every scroll frame
     val heroGlassActive = remember { derivedStateOf { heroScrollProgress > 0f } }
 
-    // Home's own entry, the one a tap on its tab flags (onTabTapped only does that while Home is the
-    // current page). Following the current entry instead recomposed all of Home on every navigation,
-    // right in the heavy first frame of each page opening over it
+    // home's own entry, the one a tap on its tab flags, following the current entry recomposed all of home on every navigation in the heavy first frame of a page opening
     val backStackEntry = androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current
         as? androidx.navigation.NavBackStackEntry
     val scrollToTop = remember(backStackEntry) {
@@ -813,9 +815,7 @@ fun HomeScreen(
     }
 
     LaunchedEffect(Unit) {
-        // keyed on the page token as well as the scroll position: a short feed never scrolls, so
-        // when the fresh token replaced the stale cached one nothing asked for the next page and
-        // Home stopped after a section or two
+        // keyed on the page token as well as the scroll position, a short feed never scrolls so when a fresh token replaced the stale one nothing asked for the next page and home stopped affter a section or two
         snapshotFlow {
             val layoutInfo = lazylistState.layoutInfo
             val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
@@ -831,9 +831,7 @@ fun HomeScreen(
         onReload = viewModel::refresh
     )
 
-    // no pull to refresh: Home refreshes itself from what you play. the view model follows the
-    // player for skips, and decides whether a refresh is due when the player is closed or Home
-    // comes back into view
+    // no pull to refresh, home refreshes itself from what you play, the view model follows the player for skips and decides whether a refresh is due when the player is closed or home comes back
     LaunchedEffect(playerConnection) { viewModel.attachPlayer(playerConnection) }
     LaunchedEffect(playerBottomSheetState) {
         val sheet = playerBottomSheetState ?: return@LaunchedEffect
@@ -941,9 +939,8 @@ fun HomeScreen(
         )
     }
 
-    // the same card for anything that came from YouTube
-    // shown over whatever sheet is up, so a speed dial tile's menu goes back to the speed dial
-    val showYtItemMenu: (YTItem) -> Unit = { item ->
+    // the same card for anything that came from youtube, shown over whatever sheet is up so a speed dial tile's menu goes back to the speed dial
+    val showYtItemMenu: (CatalogItem) -> Unit = { item ->
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         menuState.show {
             when (item) {
@@ -973,6 +970,13 @@ fun HomeScreen(
         }
     }
 
+    // the year's story leads the hero from the 1st of december to the 6th of january, and opens from it
+    val rewrapCard = com.mochyy.mochymusic.ui.component.rememberRewrapHero()
+    var showRewrap by remember { mutableStateOf(false) }
+    if (showRewrap) {
+        com.mochyy.mochymusic.ui.screens.recap.RewarpStoryHost(onClosed = { showRewrap = false })
+    }
+
     // the speed dial's covers for the hero card, and the sheet it summons
     val speedDialCovers = remember(speedDialItems) {
         speedDialItems.mapNotNull { it.thumbnail?.takeIf(String::isNotEmpty) }.distinct().take(16)
@@ -995,7 +999,7 @@ fun HomeScreen(
         }
     }
 
-    val ytItemCard: @Composable (YTItem) -> Unit = { item ->
+    val ytItemCard: @Composable (CatalogItem) -> Unit = { item ->
         HomeCoverCard(
             title = item.title,
             subtitle = when (item) {
@@ -1036,8 +1040,7 @@ fun HomeScreen(
         )
     }
 
-    // the wide banner for every video row: Live Shows, Music Videos and YouTube's other video shelves.
-    // a video plays as a video; the player shows it unless that's switched off in General settings
+    // the wide banner for every video row, a video plays as a video and the player shows it unless that's switched off in general settings
     val videoCard: @Composable (HomeVideo, Dp) -> Unit = { video, width ->
         HomeVideoCard(
             title = video.title,
@@ -1073,8 +1076,7 @@ fun HomeScreen(
         )
     }
 
-    // each row's card is written once up here and passed straight in: a fresh lambda at the call site
-    // makes every composed card recompose whenever the feed list updates, e.g. while loading more
+    // each row's card is written once up here and passed straight in, a fresh lambda at the call site makes evry composed card recompose whenever the feed list updates
     val communityCard: @Composable (CommunityPlaylistItem) -> Unit = { item ->
         CommunityPlaylistCard(
             item = item,
@@ -1104,7 +1106,7 @@ fun HomeScreen(
         )
     }
 
-    val hitsCard: @Composable (YTItem) -> Unit = { item ->
+    val hitsCard: @Composable (CatalogItem) -> Unit = { item ->
         AllTimeHitsCard(
             item = item,
             modifier = Modifier
@@ -1161,8 +1163,7 @@ fun HomeScreen(
         derivedStateOf {
             val list = mutableListOf<HomeSection>()
 
-            // the recommendation rows are dealt out between Home's own rows, the way Apple Music
-            // and Spotify mix "because you like" shelves in with your history
+            // the recommendation rows are dealt out between home's own rows the way apple music and spotify mix because you like shelves in with your history
             val categories = homeCategories.orEmpty()
             var nextCategory = 0
             fun addCategories(count: Int = 1) = repeat(count) {
@@ -1365,6 +1366,9 @@ fun HomeScreen(
                                 forgottenFavorites = forgottenFavorites,
                                 speedDialCovers = speedDialCovers,
                                 onSummonSpeedDial = openSpeedDial,
+                                rewrap = rewrapCard,
+                                onOpenRewrap = { showRewrap = true },
+                                onShareRewrap = { card -> menuState.showRewrapCard(card.bundle) },
                                 modifier = Modifier.launchRise(order = 1),
                             )
                         }
@@ -1433,6 +1437,17 @@ fun HomeScreen(
                                 Spacer(Modifier.height(34.dp))
                             }
                         }
+                    }
+                }
+
+                if (!launchHold && !catalogAvailable && activeHomeServiceName == null) {
+                    item(key = "byos_offline_banner", contentType = "byos_banner") {
+                        ByosOfflineBanner(
+                            onOpenModules = {
+                                navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.ModulesRoute)
+                            },
+                            modifier = Modifier.padding(horizontal = HomeContentInset, vertical = 14.dp),
+                        )
                     }
                 }
 
@@ -1561,12 +1576,13 @@ fun HomeScreen(
                                         else -> category.title
                                     }
                                     HomeSectionTitle(
-                                        label = when (category.kind) {
+                                        label = category.label ?: when (category.kind) {
                                             HomeCategory.Kind.BecauseYouLike -> stringResource(R.string.home_because_you_like)
                                             HomeCategory.Kind.MoreLikeArtist -> stringResource(R.string.home_more_like)
                                             HomeCategory.Kind.YourGenre -> stringResource(R.string.home_because_you_listen_to)
                                             HomeCategory.Kind.NewGenre -> stringResource(R.string.home_try_something_new)
                                             HomeCategory.Kind.NewFromArtists -> null
+                                            HomeCategory.Kind.ServiceShelf -> stringResource(R.string.home_service_for_you)
                                         },
                                         title = title,
                                         thumbnail = category.thumbnailUrl?.let { thumbnailUrl ->
@@ -1575,7 +1591,7 @@ fun HomeScreen(
                                                     model = thumbnailUrl.resize(90, 90),
                                                     contentDescription = null,
                                                     contentScale = ContentScale.Crop,
-                                                    modifier = Modifier
+                                                    modifier = Modifier.lookCover()
                                                         .size(30.dp)
                                                         .clip(
                                                             if (category.kind == HomeCategory.Kind.MoreLikeArtist) {
@@ -1618,7 +1634,7 @@ fun HomeScreen(
                                                         error = painterResource(id = R.drawable.person),
                                                         contentDescription = null,
                                                         contentScale = ContentScale.Crop,
-                                                        modifier = Modifier
+                                                        modifier = Modifier.lookCover()
                                                             .size(30.dp)
                                                             .clip(CircleShape)
                                                     )
@@ -1693,7 +1709,7 @@ fun HomeScreen(
                                                 AsyncImage(
                                                     model = thumbnailUrl,
                                                     contentDescription = null,
-                                                    modifier = Modifier
+                                                    modifier = Modifier.lookCover()
                                                         .size(30.dp)
                                                         .clip(shape)
                                                 )
@@ -1701,13 +1717,18 @@ fun HomeScreen(
                                         },
                                         onClick = sectionData.endpoint?.let { endpoint ->
                                             {
-                                                when {
-                                                    endpoint.browseId == "FEmusic_moods_and_genres" ->
-                                                        navController.navigate("mood_and_genres")
-                                                    endpoint.params != null ->
-                                                        navController.navigate("youtube_browse/${endpoint.browseId}?params=${endpoint.params}")
-                                                    else ->
-                                                        navController.navigate("browse/${endpoint.browseId}")
+                                                val browseId = endpoint.browseId?.takeIf { it.isNotBlank() }
+                                                if (browseId != null) {
+                                                    when {
+                                                        browseId == "FEmusic_moods_and_genres" ->
+                                                            navController.navigate("mood_and_genres")
+                                                        endpoint.params != null ->
+                                                            navController.navigate(
+                                                                "youtube_browse/${android.net.Uri.encode(browseId)}?params=${android.net.Uri.encode(endpoint.params)}"
+                                                            )
+                                                        else ->
+                                                            navController.navigate("browse/${android.net.Uri.encode(browseId)}")
+                                                    }
                                                 }
                                             }
                                         },
@@ -1737,8 +1758,7 @@ fun HomeScreen(
                     }
                 }
 
-                // only while something is really on its way; a page token alone used to leave
-                // these bones up forever when the next page couldn't load
+                // only while something is really on its way, a page token alone used to leave these bones up forever when the next page couldn't load
                 if (launchHold || (isFirstLoad && speedDialItems.isEmpty() && keepListening.isNullOrEmpty()) || isLoadingMore) {
                     item(key = "loading_bones", contentType = "bones") {
                         BonesHost(
@@ -1764,23 +1784,27 @@ fun HomeScreen(
             }
             }
 
+            if (!com.mochyy.mochymusic.ui.theme.LookTheme.hideTopBar) {
             Box(
                 modifier = Modifier.fillMaxWidth()
             ) {
 
+                com.mochyy.mochymusic.ui.utils.OwnScope {
                 val showHeroOverlay by remember { derivedStateOf { heroScrollProgressProvider() > 0.01f } }
                 if (showHeroOverlay) {
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .graphicsLayer { alpha = heroScrollProgressProvider().coerceIn(0f, 1f) }
+                            .graphicsLayer {
+                                val p = heroScrollProgressProvider().coerceIn(0f, 1f)
+                                val sp = (playerBottomSheetState?.progress ?: 0f).coerceIn(0f, 1f)
+                                // fade by alpha as the player rises instead of mutating maxBlurRadius and rebuilding the blur shader every frame
+                                alpha = p * (1f - sp * 1.5f).coerceIn(0f, 1f)
+                            }
                     ) {
                         ProgressiveGlassBackground(
                             state = homeGlassState,
-                            maxBlurRadius = {
-                                val sheetProgress = playerBottomSheetState?.progress ?: 0f
-                                50f * heroScrollProgressProvider().coerceIn(0f, 1f) * (1f - sheetProgress.coerceIn(0f, 1f))
-                            },
+                            maxBlurRadius = { 50f * heroScrollProgressProvider().coerceIn(0f, 1f) },
                             foundationColor = backgroundColor,
                             direction = BlurDirection.BottomToTop,
 
@@ -1811,7 +1835,9 @@ fun HomeScreen(
                             }
                     )
                 }
+                }
 
+                com.mochyy.mochymusic.ui.utils.OwnScope {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1831,23 +1857,25 @@ fun HomeScreen(
                         label = "topBarProgress"
                     )
 
-                    // the brand mark over the hero, swapped for a bold "Home" once the hero scrolls away.
-                    // it's also where the launch intro lands the splash mark
+                    // the brand mark over the hero, swapped for a bold home once the hero scrolls away, and it's where the launch intro lands the splash mark
                     Box(contentAlignment = Alignment.CenterStart) {
                         Icon(
                             painter = painterResource(R.drawable.ic_mochy_mark),
                             contentDescription = "Mochy",
-                            tint = Color.White,
+                            tint = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White,
                             modifier = Modifier
                                 .launchMarkTarget()
                                 .size(HomeMarkWidth, HomeMarkHeight)
                                 .graphicsLayer {
-                                    alpha = 1f - topBarProgress
+                                    val a = 1f - topBarProgress
+                                    alpha = a
                                     val scale = 1f - topBarProgress * 0.25f
                                     scaleX = scale
                                     scaleY = scale
                                     transformOrigin = TransformOrigin(0f, 0.5f)
-                                    renderEffect = BlurEffectCache.element(topBarProgress * 15f)
+                                    // drop the blur once hidden and step by 3 px so the 600 ms fade reuses ~5 tiny targets instead of 30
+                                    val blurPx = ((topBarProgress * 15f) / 3f).toInt() * 3f
+                                    renderEffect = if (a > 0.001f && blurPx > 0.5f) BlurEffectCache.element(blurPx) else null
                                 }
                         )
 
@@ -1859,11 +1887,13 @@ fun HomeScreen(
                                 fontSize = 32.sp,
                                 letterSpacing = (-0.06).em,
                             ),
-                            color = Color.White,
+                            color = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White,
                             maxLines = 1,
                             modifier = Modifier.graphicsLayer {
                                 alpha = topBarProgress
-                                renderEffect = BlurEffectCache.element((1f - topBarProgress) * 15f)
+                                // drop the blur while at alpha 0 and step by 3 px so the title fade reuses ~5 tiny targets
+                                val blurPx = (((1f - topBarProgress) * 15f) / 3f).toInt() * 3f
+                                renderEffect = if (topBarProgress > 0.001f && blurPx > 0.5f) BlurEffectCache.element(blurPx) else null
                             }
                         )
                     }
@@ -1917,6 +1947,8 @@ fun HomeScreen(
                         }
                     }
                 }
+                }
+            }
             }
         }
 

@@ -13,7 +13,6 @@
     <string name="xmix_crossmix_desc">DJ tarzı: her şarkının temposunu, vuruşlarını, tonunu, enerjisini ve vokalinin nerede olduğunu okur, sonra 27 geçişten uygun olanı seçer, böylece iki vokal asla üst üste söylemez</string>
     <string name="xmix_crossmix_desc_unavailable">Hâlâ ayarlanıyor, bu yüzden henüz açılamıyor. Her şarkının temposunu, vuruşlarını, tonunu ve vokalini okuyan DJ tarzı miksler</string>
     <string name="xmix_gapless">Gapless albümleri bozmadan koru</string>
-    <string name="xmix_gapless_desc">Birbirine doğrudan bağlanan albüm parçaları mikssiz çalar</string>
     <string name="xmix_in_progress">Devam ediyor</string>
     <string name="xmix_transport_title">Duraklatma, çalma, ileri ve geri geçiş</string>
     <string name="xmix_fade_enable">Soldurmayı etkinleştir</string>
@@ -28,9 +27,5 @@
     <string name="xmix_effect_far_away">Uzağa solma</string>
     <string name="xmix_effect_reverb">Yankı dalgası</string>
     <string name="xmix_effect_filter">Filtre süpürmesi</string>
-    <string name="xmix_status_title">Crossmix durumu</string>
-    <string name="xmix_status_empty">Henüz bir şey yok. Ardına başka bir şarkı sıralanmışken bir şarkı çal</string>
     <string name="xmix_test_title">Bu şarkıda test et</string>
-    <string name="xmix_test_desc">Sonraki şarkıya karışır</string>
-    <string name="xmix_test_detail">Sonraki şarkıya karışımı planlar, sonra ondan birkaç saniye öncesine atlar</string>
 </resources>

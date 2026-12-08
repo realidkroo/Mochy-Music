@@ -1,27 +1,10 @@
-// Menu.kt
-//
-// The row style shared by every item menu — song, album, artist, playlist, and their YouTube
-// variants.
-//
-// Despite the `Material3` names (kept so the ~10 menus that call this don't all need editing),
-// nothing here is Material 3 any more: these rows now render in the same language as the player's
-// own action sheet — flat dark pills, a plain white icon, one line of text. The player sheet
-// and the item menus used to be two visibly different designs reachable from the same screen, and
-// the fastest way to make every menu match is to change the one component they all go through
-// rather than to restyle each menu by hand.
-//
-// Two deliberate omissions relative to the old M3 version:
-//
-//   * `description` is accepted but never rendered. Menus are a list of verbs; a second
-//     explanatory line under each one doubles the height of the sheet and slows down the scan.
-//   * `cardColors` is accepted but ignored, so one menu can't quietly diverge from the rest.
-//
-// Both fields stay on the data class purely so existing call sites keep compiling; they are inert.
+// the row style shared by every item menu, song, album, artist, playlist and their youtube variants, the material 3 names stay so the menus that call this don't all need editing but nothing here is material 3 any more, rows render like the player's own action sheet, and description and card colors are accepted but inert so existing call sites keep compiling
 
 package com.mochyy.mochymusic.ui.component
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardColors
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 
 @Composable
 fun Material3MenuGroup(
@@ -70,10 +53,7 @@ fun Material3MenuGroup(
     }
 }
 
-/**
- * One row of a menu: a flat dark pill with the icon, the title, and anything [trailing]. Also used
- * by NewActionGrid for the actions that don't make it onto its two cards.
- */
+// one row of a menu, a flat dark pill with the icon, the title and anything trailing, also used by the action grid for the actions that don't make it onto its two cards
 @Composable
 internal fun MenuItemRow(
     icon: (@Composable () -> Unit)?,
@@ -83,14 +63,18 @@ internal fun MenuItemRow(
     title: @Composable () -> Unit,
 ) {
     val contentAlpha = if (enabled) 1f else 0.35f
+    val rowShape = RoundedCornerShape(16.dp)
+    val ink = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White
+    val rowBorder = com.mochyy.mochymusic.ui.theme.LookTheme.border
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(rowShape)
             .background(MenuRowSurface)
+            .then(if (rowBorder != null) Modifier.border(rowBorder, rowShape) else Modifier)
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
@@ -100,15 +84,13 @@ internal fun MenuItemRow(
             .padding(horizontal = 14.dp, vertical = 14.dp),
     ) {
         if (icon != null) {
-            // Menus pass a bare Icon with no tint, which picks up LocalContentColor, so white here
-            // makes every menu's icons white without each one asking. A menu that sets its own tint
-            // (the red heart) still wins, which is intended.
+            // menus pass a bare icon with no tint which picks up the content colour so white here makes every menu's icons white without each one asking, and a menu that sets its own tint like the red heart still wins
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(SheetIconSize),
             ) {
                 CompositionLocalProvider(
-                    LocalContentColor provides Color.White.copy(alpha = contentAlpha),
+                    LocalContentColor provides ink.copy(alpha = contentAlpha),
                 ) {
                     icon()
                 }
@@ -121,7 +103,7 @@ internal fun MenuItemRow(
                 MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White.copy(alpha = contentAlpha),
+                    color = ink.copy(alpha = contentAlpha),
                 )
             ) {
                 title()

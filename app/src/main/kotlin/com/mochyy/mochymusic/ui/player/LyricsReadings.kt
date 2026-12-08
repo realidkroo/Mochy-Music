@@ -43,15 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
-/**
- * Fills [lines] with their readings and translations, the way the lyrics page shows them: the
- * romanisation (a sub-line, or ruby over Japanese and Chinese words) the settings ask for, and the
- * translation when it's switched on - from the database if one matches, otherwise translated now.
- * Each line carries them in its own flows ([LyricsEntry.romanizedTextFlow], [LyricsEntry.rubyFlow],
- * [LyricsEntry.translatedTextFlow]), so whoever draws the lines just collects those.
- *
- * Shared by the lyrics page and the player styles that perform the lyrics, so both read the same.
- */
+// fills the lines with their readings and translations the way the lyrics page shows them, the romanisation or ruby the settings ask for and the translation when it's on from the database or translated now, each line carries them in its own flows so whoever draws the lines just collects those, shared by the lyrics page and the player styles that perform the lyrics
 @Composable
 fun LyricsReadings(
     lines: List<LyricsEntry>,
@@ -63,10 +55,11 @@ fun LyricsReadings(
     val context = LocalContext.current
     // every language switch, in the order of RomanizeLanguageKeys; the list never changes, so reading them in a loop is safe
     val switches = RomanizeLanguageKeys.map { key -> rememberPreference(key, defaultValue = true).value }
+    val (readingScript) = rememberPreference(com.mochyy.mochymusic.constants.LyricsReadingScriptKey, defaultValue = com.mochyy.mochymusic.constants.defaultReadingScript())
 
-    LaunchedEffect(lines, switches) {
+    LaunchedEffect(lines, switches, readingScript) {
         val allowed = RomanizeLanguageKeys.zip(switches).toMap()
-        readSong(lines, allowed = { allowed[it] != false }) { index, reading ->
+        readSong(lines, allowed = { allowed[it] != false }, hangul = readingScript == "hangul") { index, reading ->
             val entry = lines[index]
             // the pieces first, so whoever sees the reading land finds its timing already there
             entry.romanizedWordsFlow.value = reading?.words
@@ -75,14 +68,8 @@ fun LyricsReadings(
         }
     }
 
-    // Translations. One effect owns them: whenever the lyrics, the on/off toggle, or any
-    // translation setting changes, it shows the stored translation if one matches and otherwise
-    // translates. Before, translating only happened inside a collector of the button's trigger
-    // that had captured the language at the moment the screen opened, so after switching from
-    // English to Indonesian it went on translating into English; the "whole session" switch was
-    // saved but never read; and "show original" only blanked the lines until the next database
-    // emission put the stored translation back.
-    val (translateLanguage) = rememberPreference(TranslateLanguageKey, defaultValue = "en")
+    // translations, one effect owns them and whenever the lyrics, the toggle or any translation setting changes it shows the stored translation if one matches and otherwise translates, before it translated inside a collector that had captured the language when the screen opened so switching language kept translating into the old one
+    val (translateLanguage) = rememberPreference(TranslateLanguageKey, defaultValue = com.mochyy.mochymusic.constants.defaultTranslateLanguage())
     val (translateSourceLanguage) = rememberPreference(TranslateSourceLanguageKey, defaultValue = "auto")
     val (translateMode) = rememberPreference(TranslateModeKey, defaultValue = "line")
     val (translateSessionWide) = rememberPreference(TranslateLyricsKey, defaultValue = false)
@@ -97,6 +84,7 @@ fun LyricsReadings(
     val (openRouterModel) = rememberPreference(OpenRouterModelKey, defaultValue = "")
     val (deeplKey) = rememberPreference(DeeplApiKey, defaultValue = "")
     val (deeplFormality) = rememberPreference(DeeplFormalityKey, defaultValue = "default")
+    val (translateInstructions) = rememberPreference(com.mochyy.mochymusic.constants.TranslateInstructionsKey, defaultValue = "")
     val (youtubeTranslations) = rememberPreference(YouTubeCaptionTranslationKey, defaultValue = true)
     val playerConnection = com.mochyy.mochymusic.LocalPlayerConnection.current
 
@@ -104,20 +92,19 @@ fun LyricsReadings(
         LyricsTranslationHelper.onSongChanged(songId, translateSessionWide)
     }
 
-    // Read, not keyed: saving a translation writes this row, and restarting on that write would
-    // cancel the translation that just finished.
+    // read and not keyed, saving a translation writes this row and restarting on that write would cancel the translation that just finished
     val latestLyricsEntity by androidx.compose.runtime.rememberUpdatedState(lyricsEntity)
 
     LaunchedEffect(
         lines, translationOn, translateLanguage, translateSourceLanguage, translateMode,
-        aiProvider, openRouterKey, deeplKey, youtubeTranslations,
+        aiProvider, openRouterKey, deeplKey, youtubeTranslations, openRouterModel, openRouterBaseUrl, translateInstructions,
     ) {
         if (lines.isEmpty()) return@LaunchedEffect
         if (!translationOn) {
             lines.forEach { it.translatedTextFlow.value = null }
             return@LaunchedEffect
         }
-        val target = translateLanguage.ifBlank { "en" }
+        val target = translateLanguage.ifBlank { com.mochyy.mochymusic.constants.defaultTranslateLanguage() }
 
         // a translation someone uploaded to the video beats any machine one, so it's tried first
         val metadata = playerConnection?.mediaMetadata?.value?.takeIf { it.id == songId }
@@ -150,9 +137,7 @@ fun LyricsReadings(
             )
         ) return@LaunchedEffect
 
-        // Google Translate needs no account, so it is used whenever the chosen AI provider has no
-        // key. (This used to check for ANY key, so DeepL picked with only an OpenRouter key saved
-        // went to DeepL and failed with "API key required".)
+        // google translate needs no account so its used whenever the chosen ai provider has no key, this used to check for any key so deepl picked with only an openrouter key saved went to deepl and failed
         if (!hasAiKeyFor(aiProvider, openRouterKey, deeplKey)) {
             LyricsTranslationHelper.translateWithGoogle(
                 lyrics = lines,
@@ -178,6 +163,7 @@ fun LyricsReadings(
                 deeplFormality = deeplFormality,
                 songId = songId.orEmpty(),
                 database = database,
+                extraInstructions = translateInstructions,
             )
         }
     }
@@ -220,6 +206,8 @@ private fun switchFor(body: String, script: LyricsUtils.Script): Preferences.Key
 suspend fun readSong(
     lines: List<LyricsEntry>,
     allowed: (Preferences.Key<Boolean>) -> Boolean,
+    // japanese and chinese readings in hangul instead of romaji and pinyin
+    hangul: Boolean = false,
     onLine: (index: Int, reading: LineReading?) -> Unit,
 ) = withContext(Dispatchers.Default) {
     // the whole song decides the language: a kanji line alone looks chinese, and an english verse alone looks like nothing
@@ -244,7 +232,9 @@ suspend fun readSong(
 
     suspend fun readLine(entry: LyricsEntry): LineReading {
         // japanese and chinese get ruby over each word like furigana; alphabets only get a line underneath
-        val ruby = LyricsUtils.rubyFor(entry.text, script)
+        val ruby = LyricsUtils.rubyFor(entry.text, script, spoken = hangul)?.let { tokens ->
+            if (hangul) tokens.map { it.copy(text = com.mochyy.mochymusic.lyrics.HangulReading.convert(it.text, script)) } else tokens
+        }
         // the whole line's reading too, ruby or not: it's what the line says when the romanisation is shown as the line itself
         val romanized = if (ruby != null) LyricsUtils.readingLine(entry.text, ruby) else romanizeOne(entry.text)
         val reading = romanized?.takeIf { it.isNotBlank() && it != entry.text }
@@ -282,8 +272,9 @@ suspend fun readSong(
     }
 }
 
+// google translate is used when this is false, so Google itself and a preset still missing its key both land there
 internal fun hasAiKeyFor(provider: String, openRouterKey: String, deeplKey: String): Boolean =
-    if (provider == "DeepL") deeplKey.isNotBlank() else openRouterKey.isNotBlank()
+    com.mochyy.mochymusic.api.TranslationProviders.hasKeyFor(provider, openRouterKey, deeplKey)
 
 // every language the readings can be switched off for; the style page's one switch sets them all
 val RomanizeLanguageKeys = listOf(

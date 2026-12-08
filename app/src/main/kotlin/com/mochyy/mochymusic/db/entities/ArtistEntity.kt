@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import com.music.innertube.YouTube
+import com.mochyy.mochymusic.backend.CatalogBackend
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -35,9 +35,9 @@ data class ArtistEntity(
 
     fun toggleLike() = localToggleLike().also {
         CoroutineScope(Dispatchers.IO).launch {
-            val targetChannelId = channelId ?: YouTube.getChannelId(id)
+            val targetChannelId = channelId ?: CatalogBackend.getChannelId(id)
             if (targetChannelId.isNotEmpty()) {
-                YouTube.subscribeChannel(targetChannelId, bookmarkedAt == null)
+                CatalogBackend.subscribeChannel(targetChannelId, bookmarkedAt == null)
             }
         }
     }
@@ -46,5 +46,8 @@ data class ArtistEntity(
         private const val Letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
         fun generateArtistId() = "LA" + CharArray(8) { Letters[Random.nextInt(Letters.length)] }.concatToString()
+
+        /** made by [generateArtistId]: no online source knows it */
+        fun isGeneratedId(id: String) = id.length == 10 && id.startsWith("LA") && id.all { it in Letters }
     }
 }

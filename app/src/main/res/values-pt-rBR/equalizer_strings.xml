@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="eqx_title">Equalizador</string>
     <string name="eqx_back">Laboratório de áudio</string>
@@ -48,7 +48,6 @@
         <item quantity="other">%1$d filtros</item>
     </plurals>
     <string name="eqx_apply_correction">Aplicar correção</string>
-    <string name="eqx_apply_correction_desc">Ajusta a resposta destes fones em direção ao alvo, mantendo sua própria curva</string>
     <string name="eqx_filter_bands">Bandas de filtro</string>
     <string name="eqx_bands_count">%1$d bandas</string>
     <string name="eqx_correct_up_to">Corrigir até</string>

@@ -10,13 +10,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.*
@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalDensity
 import com.mochyy.mochymusic.ui.component.backdropClick
 import com.mochyy.mochymusic.ui.component.SheetGrabber
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 
 private val IMAGE_INSET = 20.dp
 private val IMAGE_CORNER = 28.dp
@@ -119,7 +120,15 @@ fun PhotoCropperContainer(
 
     val effectiveProgress = overlayProgress.value
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawBehind {
+                if (effectiveProgress > 0.001f) {
+                    drawRect(Color.Black.copy(alpha = effectiveProgress.coerceIn(0f, 1f)))
+                }
+            }
+    ) {
 
         Box(
             modifier = Modifier
@@ -129,7 +138,7 @@ fun PhotoCropperContainer(
                     scaleX = scale
                     scaleY = scale
 
-                    clip = true
+                    clip = effectiveProgress > 0.001f
                     val radius = (32f * effectiveProgress).coerceAtLeast(0f)
                     shape = RoundedCornerShape(radius.dp.toPx())
                 }

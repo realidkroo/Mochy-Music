@@ -24,11 +24,7 @@ internal data class PendingScrobble(
     val sites: Set<ScrobbleSite>,
 )
 
-/**
- * Plays waiting to be sent, kept in a file so they outlast the app closing, a reboot, or a week
- * with no signal. Each play remembers which services still need it, so one service being down
- * doesn't hold back the other.
- */
+// plays waiting to be sent kept in a file so they outlast the app closing, a reboot or a week with no signal, each play remembers which services still need it so one service being down doesn't hold back the other
 internal class ScrobbleQueue(file: File) {
     private val file = AtomicFile(file)
     private val mutex = Mutex()
@@ -52,10 +48,14 @@ internal class ScrobbleQueue(file: File) {
         while (plays.size > MAX_PLAYS) plays.removeAt(0)
     }
 
-    /** The oldest plays [site] still needs, up to [max]. Plays too old for any service to take are dropped. */
+    // oldest plays this service still needs, dropping any past that service's age window without removing them for other services
     suspend fun nextFor(site: ScrobbleSite, max: Int): List<PendingScrobble> = edit { plays ->
-        val oldest = System.currentTimeMillis() / 1000 - MAX_AGE_SECONDS
-        plays.removeAll { it.startedAt < oldest }
+        val maxAge = site.backend.maxAgeSeconds
+        if (maxAge != null) {
+            val oldest = System.currentTimeMillis() / 1000 - maxAge
+            plays.replaceAll { if (site in it.sites && it.startedAt < oldest) it.copy(sites = it.sites - site) else it }
+            plays.removeAll { it.sites.isEmpty() }
+        }
         plays.filter { site in it.sites }.take(max)
     }
 
@@ -109,8 +109,5 @@ internal class ScrobbleQueue(file: File) {
     private companion object {
         const val LOG_TAG = "Scrobble"
         const val MAX_PLAYS = 5000
-
-        /** Last.fm turns away scrobbles more than two weeks old. */
-        const val MAX_AGE_SECONDS = 14L * 24 * 60 * 60
     }
 }

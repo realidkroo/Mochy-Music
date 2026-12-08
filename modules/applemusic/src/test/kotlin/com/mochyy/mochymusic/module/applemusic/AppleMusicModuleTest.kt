@@ -14,23 +14,24 @@ import com.mochyy.mochymusic.module.TrackMatcher
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.io.IOException
+import java.util.Collections
 import kotlin.io.path.createTempDirectory
 import java.util.Base64
 
-/**
- * The module against Apple's real catalog search (captured 2026-10-12) and a web-playback
- * exchange shaped like Apple's, served by a fake host.
- */
+// the module against apple's real catalog search and a web playback exchange shaped like apple's served by a fake host
 class AppleMusicModuleTest {
 
     private fun resource(name: String): String =
         requireNotNull(javaClass.classLoader?.getResource(name)) { "missing fixture $name" }.readText()
 
     private class FakeHost(val routes: (HttpRequest) -> HttpResponse) : ModuleHost {
-        val requests = ArrayList<HttpRequest>()
+        val requests: MutableList<HttpRequest> = Collections.synchronizedList(ArrayList())
         override val storage = object : ModuleStorage {
             val map = HashMap<String, String>()
             override fun get(key: String) = map[key]
@@ -229,5 +230,236 @@ class AppleMusicModuleTest {
         val module = AppleMusicModule().also { it.attach(host) }
         assertTrue(module.resolve(espresso, emptyMap()) is ResolveResult.Unavailable)
         assertTrue(host.requests.isEmpty())
+    }
+
+    @Test
+    fun `detects multilingual favorite songs playlists and lists albums and history`() = runBlocking {
+        val (module, host) = signedInModule { req ->
+            when {
+                // Reject include=catalog on library playlists/albums just like Apple's real web API
+                req.url.contains("/v1/me/library/playlists") && "include=catalog" in req.url -> HttpResponse(400, ByteArray(0))
+                req.url.contains("/v1/me/library/albums") && "include=catalog" in req.url -> HttpResponse(400, ByteArray(0))
+                req.url.contains("/v1/me/library/playlists") -> HttpResponse(
+                    200,
+                    """{"data":[
+                        {"id":"p.fav","attributes":{"name":"Lagu Favorit","canEdit":false}},
+                        {"id":"p.road","attributes":{"name":"Roadtrip","canEdit":true,"playParams":{"globalId":"pl.u-road123"}}}
+                    ]}""".toByteArray(),
+                )
+                req.url.contains("/v1/me/library/albums") -> HttpResponse(
+                    200,
+                    """{"data":[{"id":"l.alb1","attributes":{"name":"Blonde","artistName":"Frank Ocean","trackCount":17,"releaseDate":"2016-08-20","playParams":{"catalogId":"1146195596"}}}]}""".toByteArray(),
+                )
+                req.url.contains("/v1/me/recent/played/tracks") -> HttpResponse(
+                    200,
+                    """{"data":[{"id":"1146195721","attributes":{"name":"Nights","artistName":"Frank Ocean","albumName":"Blonde","durationInMillis":307151,"isrc":"QZ5C81600009","url":"https://music.apple.com/us/song/1146195721"}}]}""".toByteArray(),
+                )
+                else -> null
+            }
+        }
+        module.verifyAccount()
+
+        val playlists = module.playlists()
+        // Favorite Songs first, then virtual Library Songs, then user playlist
+        assertEquals(3, playlists.size)
+        assertTrue(playlists[0].isLiked)
+        assertEquals("Lagu Favorit", playlists[0].name)
+        assertTrue(playlists[1].isLibrary)
+        assertEquals("Roadtrip", playlists[2].name)
+        assertEquals("https://music.apple.com/us/playlist/pl.u-road123", playlists[2].shareUrl)
+
+        val albums = module.savedAlbums()
+        assertEquals(1, albums.size)
+        assertEquals("Blonde", albums[0].name)
+        assertEquals("2016", albums[0].releaseYear)
+        assertEquals("https://music.apple.com/us/album/1146195596", albums[0].shareUrl)
+
+        val history = module.listeningHistory()
+        assertEquals(1, history.size)
+        assertEquals("Nights", history[0].track.title)
+        assertEquals("QZ5C81600009", history[0].track.isrc)
+    }
+
+    @Test
+    fun `resolveLink falls back across storefronts and supports single-song album links`() = runBlocking {
+        val (module, host) = signedInModule { req ->
+            when {
+                req.url.contains("/v1/catalog/jp/playlists/pl.u-abc") -> HttpResponse(404, ByteArray(0))
+                req.url.contains("/v1/catalog/us/playlists/pl.u-abc") -> HttpResponse(
+                    200,
+                    """{"data":[{"id":"pl.u-abc","attributes":{"name":"Tokyo Pop","curatorName":"Apple Music"},"relationships":{"tracks":{"data":[{"id":"999","attributes":{"name":"Idol","artistName":"YOASOBI","albumName":"The Book 3","durationInMillis":213000,"isrc":"JPXX02300001"}}]}}}]}""".toByteArray(),
+                )
+                req.url.contains("/v1/catalog/us/songs/55555") -> HttpResponse(
+                    200,
+                    """{"data":[{"id":"55555","attributes":{"name":"Pink + White","artistName":"Frank Ocean","albumName":"Blonde","durationInMillis":184000,"isrc":"QZ5C81600003","url":"https://music.apple.com/us/song/55555"}}]}""".toByteArray(),
+                )
+                else -> null
+            }
+        }
+        module.verifyAccount()
+
+        // JP storefront 404s -> seamlessly falls back to account/US storefront
+        val resolvedPl = module.resolveLink("https://geo.music.apple.com/jp/playlist/tokyo-pop/pl.u-abc")
+        assertTrue(resolvedPl != null)
+        assertEquals("Tokyo Pop", resolvedPl!!.name)
+        assertEquals(1, resolvedPl.tracks.size)
+        assertEquals("JPXX02300001", resolvedPl.tracks[0].isrc)
+        assertTrue(host.requests.any { "/v1/catalog/jp/playlists/pl.u-abc" in it.url })
+        assertTrue(host.requests.any { "/v1/catalog/us/playlists/pl.u-abc" in it.url })
+
+        // Album URL with ?i=55555 resolves the exact single song
+        val resolvedSong = module.resolveLink("https://music.apple.com/album/blonde/1146195596?i=55555")
+        assertTrue(resolvedSong != null)
+        assertEquals("track", resolvedSong!!.kind)
+        assertEquals("Pink + White", resolvedSong.tracks.single().title)
+    }
+
+    @Test
+    fun `supports search, Listen Now shelves, exact song link match and two-way library writes`() = runBlocking {
+        val (module, host) = signedInModule { req ->
+            when {
+                req.url.contains("/v1/catalog/us/search?") && "types=songs,albums,artists,playlists" in req.url -> HttpResponse(
+                    200,
+                    """{"results":{"songs":{"data":[{"id":"1740212434","attributes":{"name":"Espresso","artistName":"Sabrina Carpenter","albumName":"Short n' Sweet","durationInMillis":175459,"url":"https://music.apple.com/us/song/1740212434"}}]},"artists":{"data":[{"id":"ar1","attributes":{"name":"Sabrina Carpenter","genreNames":["Pop"],"url":"https://music.apple.com/us/artist/ar1"}}]},"albums":{"data":[{"id":"al1","attributes":{"name":"Short n' Sweet","artistName":"Sabrina Carpenter","releaseDate":"2024-08-23","trackCount":12}}]},"playlists":{"data":[{"id":"pl.1","attributes":{"name":"Pop Hits","curatorName":"Apple Music"}}]}}}""".toByteArray(),
+                )
+                req.url.contains("/v1/me/recommendations") -> HttpResponse(
+                    200,
+                    """{"data":[{"id":"rec1","attributes":{"title":{"stringForDisplay":"Top Picks for You"}},"relationships":{"contents":{"data":[{"id":"pl.1","type":"playlists","attributes":{"name":"Favorites Mix","curatorName":"Apple Music"}}]}}}]}""".toByteArray(),
+                )
+                req.url.contains("/v1/me/history/heavy-rotation") -> HttpResponse(200, """{"data":[]}""".toByteArray())
+                req.url.contains("/v1/me/ratings/songs/1740212434") && req.method == "PUT" -> HttpResponse(200, ByteArray(0))
+                req.url.endsWith("/v1/me/library/playlists") && req.method == "POST" -> HttpResponse(
+                    201,
+                    """{"data":[{"id":"p.created","attributes":{"name":"Apple Mix"}}]}""".toByteArray(),
+                )
+                req.url.endsWith("/v1/me/library/playlists/p.created/tracks") && req.method == "POST" ->
+                    HttpResponse(204, ByteArray(0))
+                else -> null
+            }
+        }
+        module.verifyAccount()
+
+        val search = module.search("Espresso", 10)
+        assertEquals("Espresso", search.tracks.single().title)
+        assertEquals("Sabrina Carpenter", search.artists.single().name)
+        assertEquals("Short n' Sweet", search.albums.single().name)
+        assertEquals("Pop Hits", search.playlists.single().name)
+
+        val shelves = module.personalizedShelves()
+        assertEquals("Top Picks for You", shelves.single().title)
+        assertEquals("Favorites Mix", shelves.single().playlists.single().name)
+
+        val matchedLink = module.matchTrackLink("Espresso", listOf("Sabrina Carpenter"), durationMs = 175_000)
+        assertTrue(matchedLink != null && matchedLink.startsWith("https://music.apple.com/us/") && "1740212434" in matchedLink)
+
+        assertTrue(module.setTrackLiked("1740212434", true))
+        val created = module.createServicePlaylist("Apple Mix", "Desc")
+        assertEquals("p.created", created?.id)
+        assertTrue(module.addTracksToPlaylist("p.created", listOf("1740212434")))
+        assertTrue(host.requests.any { it.method == "PUT" && "/v1/me/ratings/songs/1740212434" in it.url })
+    }
+
+    @Test
+    fun `categories merges featured Apple Music categories with live storefront genres`() = runBlocking {
+        val (module, _) = signedInModule { req ->
+            when {
+                "/v1/catalog/us/genres" in req.url -> HttpResponse(
+                    200,
+                    """{"data":[{"id":"34","attributes":{"name":"Music"}},{"id":"14","attributes":{"name":"Pop"}},{"id":"18","attributes":{"name":"Hip-Hop/Rap"}}]}""".toByteArray(),
+                )
+                else -> null
+            }
+        }
+        module.verifyAccount()
+
+        val categories = module.categories()
+        assertTrue(categories.any { it.title == "Spatial Audio" && it.subtitle == "Featured" })
+        assertTrue(categories.any { it.title == "Pop" && it.subtitle == "Genres" })
+        assertTrue(categories.any { it.title == "Hip-Hop/Rap" && it.subtitle == "Genres" })
+        assertTrue(categories.none { it.title == "Music" })
+    }
+
+    @Test
+    fun `declares integrations identity and keeps session signed in on 503 and network errors`() = runBlocking {
+        var mode = 0
+        val (module, host) = signedInModule { req ->
+            if (req.url.endsWith("/v1/me/storefront")) {
+                when (mode) {
+                    1 -> HttpResponse(503, ByteArray(0))
+                    2 -> throw IOException("connection reset")
+                    3 -> HttpResponse(429, ByteArray(0))
+                    else -> null
+                }
+            } else null
+        }
+        assertEquals("integrations", module.category)
+        assertEquals(listOf("Sync", "Stations"), module.flairs)
+
+        val initial = module.verifyAccount()
+        assertTrue(initial is AccountState.SignedIn)
+        val savedLabel = (initial as AccountState.SignedIn).label
+
+        // 503 leaves the saved session signed in with no expired flag
+        mode = 1
+        assertEquals(AccountState.SignedIn(savedLabel), module.verifyAccount())
+        assertNull(host.storage.get("expired"))
+        assertTrue(module.accountState() is AccountState.SignedIn)
+
+        // network failure leaves the saved session signed in with no expired flag
+        mode = 2
+        assertEquals(AccountState.SignedIn(savedLabel), module.verifyAccount())
+        assertNull(host.storage.get("expired"))
+        assertTrue(module.accountState() is AccountState.SignedIn)
+
+        // rate limit leaves the saved session signed in with no expired flag
+        mode = 3
+        assertEquals(AccountState.SignedIn(savedLabel), module.verifyAccount())
+        assertNull(host.storage.get("expired"))
+    }
+
+    @Test
+    fun `recommendations caches answers per seed and never touches listening history`() = runBlocking {
+        val (module, host) = signedInModule { req ->
+            when {
+                req.url.contains("/v1/catalog/us/songs/1740212434?include=artists") -> HttpResponse(
+                    200,
+                    """{"data":[{"id":"1740212434","relationships":{"artists":{"data":[{"id":"ar1"}]}}}]}""".toByteArray(),
+                )
+                req.url.contains("/v1/catalog/us/artists/ar1/view/similar-artists") -> HttpResponse(
+                    200,
+                    """{"data":[{"id":"ar2"}]}""".toByteArray(),
+                )
+                req.url.contains("/v1/catalog/us/artists/ar2/view/top-songs") -> HttpResponse(
+                    200,
+                    """{"data":[{"id":"9001","attributes":{"name":"Good Luck, Babe!","artistName":"Chappell Roan","durationInMillis":218000}}]}""".toByteArray(),
+                )
+                req.url.contains("/v1/catalog/us/artists/ar1/view/top-songs") -> HttpResponse(
+                    200,
+                    """{"data":[{"id":"9002","attributes":{"name":"Please Please Please","artistName":"Sabrina Carpenter","durationInMillis":186000}}]}""".toByteArray(),
+                )
+                else -> null
+            }
+        }
+        module.verifyAccount()
+        host.requests.clear()
+
+        val first = module.recommendations(seedTracks = listOf("1740212434"), limit = 10)
+        assertEquals(listOf("9001", "9002"), first.map { it.id })
+        val callsAfterFirst = host.requests.size
+        assertTrue(callsAfterFirst >= 3)
+        assertTrue(host.requests.none { "/recent/played" in it.url })
+
+        // second call inside the cache window makes zero new catalog requests
+        val second = module.recommendations(seedTracks = listOf("1740212434"), limit = 10)
+        assertEquals(first, second)
+        assertEquals(callsAfterFirst, host.requests.size)
+
+        // unknown / album id returns empty without falling back to recently played history
+        host.requests.clear()
+        val albumMistake = module.recommendations(seedTracks = listOf("1739079974"), limit = 10)
+        assertTrue(albumMistake.isEmpty())
+        assertTrue(host.requests.none { "/recent/played" in it.url })
+        assertFalse(module.setTrackLiked("https://music.apple.com/us/album/short-n-sweet/1739079974", true))
+        assertFalse(module.addTracksToPlaylist("p.created", listOf("https://music.apple.com/us/album/short-n-sweet/1739079974")))
     }
 }

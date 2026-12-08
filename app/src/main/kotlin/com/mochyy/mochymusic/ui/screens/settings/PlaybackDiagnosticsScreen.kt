@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -31,10 +30,11 @@ import com.mochyy.mochymusic.ui.component.SettingsGroup
 import com.mochyy.mochymusic.ui.component.SettingsGroupStyle
 import com.mochyy.mochymusic.ui.component.SettingsItem
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
+import com.mochyy.mochymusic.backend.CatalogBackend
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.utils.PlaybackLogEntry
 import com.mochyy.mochymusic.utils.PlaybackLogLevel
 import com.mochyy.mochymusic.utils.PlaybackLogManager
-import com.mochyy.mochymusic.utils.YTPlayerUtils
 
 /** newest entries first, capped so the scrolling column stays responsive */
 private const val VISIBLE_ENTRIES = 200
@@ -47,7 +47,7 @@ fun PlaybackDiagnosticsScreen(navController: NavController) {
     val recent = remember(logs) { logs.asReversed().take(VISIBLE_ENTRIES) }
 
     val lastValidated = remember(logs) { logs.lastOrNull { it.message == "Stream validated" } }
-    val hasPoToken = YTPlayerUtils.hasPoToken
+    val hasPoToken = CatalogBackend.hasSessionToken
 
     SubSettingsScaffold(
         title = stringResource(R.string.playback_diagnostics_title),
@@ -94,7 +94,6 @@ fun PlaybackDiagnosticsScreen(navController: NavController) {
                 listOf(
                     SettingsItem(
                         title = { Text(stringResource(R.string.playback_copy_logs_title)) },
-                        descriptionText = stringResource(R.string.playback_copy_logs_desc),
                         icon = painterResource(R.drawable.key),
                         iconShape = CircleShape,
                         onClick = {
@@ -104,7 +103,6 @@ fun PlaybackDiagnosticsScreen(navController: NavController) {
                     ),
                     SettingsItem(
                         title = { Text(stringResource(R.string.playback_clear_logs_title)) },
-                        descriptionText = stringResource(R.string.playback_clear_logs_desc),
                         icon = painterResource(R.drawable.delete),
                         iconShape = CircleShape,
                         onClick = { PlaybackLogManager.clearLogs() },

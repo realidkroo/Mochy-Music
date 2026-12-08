@@ -21,13 +21,11 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.applecanvas.AppleMusicCanvasProvider
-import com.mochyy.mochymusic.canvas.SpotifyCanvasProvider
-import com.mochyy.mochymusic.constants.SpotifyCanvasKey
+import com.mochyy.mochymusic.backend.CanvasBackend
+import com.mochyy.mochymusic.module.TrackQuery
 import com.mochyy.mochymusic.discord.CanvasGifProgress.Stage
 import com.mochyy.mochymusic.ui.player.normalizeCanvasArtistName
 import com.mochyy.mochymusic.ui.player.normalizeCanvasSongTitle
-import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.utils.get
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -179,6 +177,8 @@ internal class CanvasGif(
         val key = "$title|$artist|$source|$fps|$size"
         val now = System.currentTimeMillis()
         made[key]?.let { if (now < it.usableUntilMs) return it.url }
+        if (made.size > 64) made.entries.removeIf { now >= it.value.usableUntilMs }
+        if (failedAt.size > 64) failedAt.entries.removeIf { now - it.value >= RetryAfterFailureMs }
         if (failedAt[key]?.let { now - it < RetryAfterFailureMs } == true) return null
         if (working.add(key)) {
             CanvasQueue.add(
@@ -378,8 +378,9 @@ internal class CanvasGif(
             val k = size.toFloat() / minOf(vw, vh)
             val dw = (vw * k).roundToInt().coerceAtLeast(size)
             val dh = (vh * k).roundToInt().coerceAtLeast(size)
-            // as many workers as the phone can feed, each has its own retriever (not thread safe) and takes every nth frame
-            val workers = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(2, 6)
+            // cap concurrent native MediaMetadataRetriever decoders to 1 on low-ram phones and 2 otherwise to prevent 150+ mb native spikes
+            val am = context.getSystemService(android.app.ActivityManager::class.java)
+            val workers = if (am?.isLowRamDevice == true) 1 else 2
             // frames wait for the palette as 15-bit colours, half of what full pixels take; 360 full frames at 240 px ran a 256 MB heap out
             val frames = arrayOfNulls<ShortArray>(count)
             val samples = arrayOfNulls<IntArray>(count)
@@ -496,26 +497,25 @@ internal object CanvasVideo {
         val by = normalizeCanvasArtistName(artist)
         val named = song.length >= 2 && by.length >= 2
 
-        // both sources are asked at the same time, the order below only decides who wins
-        val spotify = if (source != PresencePicture.CanvasSource.APPLE) {
-            async(Dispatchers.IO) { safe { spotifyUrl(context, title, artist, durationSec) } }
-        } else null
-        // apple's ones are hls streams, CanvasGif turns them into a file first
-        val apple = if (source != PresencePicture.CanvasSource.SPOTIFY && named) {
-            async(Dispatchers.IO) { safe { AppleMusicCanvasProvider.getBySongArtist(song, by, null, "us", durationSec)?.preferredAnimationUrl } }
-        } else null
-
-        val url = spotify?.await() ?: apple?.await()
-        spotify?.cancel()
-        apple?.cancel()
+        // only the sources the app graph's canvas stack has, in its order
+        val allowed = com.mochyy.mochymusic.ui.player.canvasSources(context)
+        val allowSpotify = source != PresencePicture.CanvasSource.APPLE && "spotify" in allowed
+        val order = when (source) {
+            PresencePicture.CanvasSource.SPOTIFY -> listOf("spotify")
+            PresencePicture.CanvasSource.APPLE -> listOf("apple_music")
+            else -> listOf("spotify", "apple_music")
+        }.filter { it in allowed }
+        if (order.isEmpty()) return@coroutineScope null
+        val query = TrackQuery(
+            title = if (named) song else title,
+            artists = listOf(if (named) by else artist).filter { it.isNotBlank() },
+            durationMs = durationSec?.takeIf { it > 0 }?.times(1000L),
+        )
+        val url = safe {
+            CanvasBackend.canvasForTrack(query, preferredOrder = order, allowSpotify = allowSpotify, storefront = "us")?.preferredAnimationUrl
+        }
         Timber.tag("CanvasGif").i(if (url == null) "no video for $title ($source)" else "video found for $title ($source): $url")
         url
-    }
-
-    // spotify only answers once it's switched on and signed in on the canvas page
-    private suspend fun spotifyUrl(context: Context, title: String, artist: String, durationSec: Int?): String? {
-        if (!context.dataStore.get(SpotifyCanvasKey, false)) return null
-        return SpotifyCanvasProvider.getBySongArtist(context, title, artist, durationSec)?.preferredAnimationUrl
     }
 
     // one source blowing up shouldnt take the other one down with it

@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
+import com.mochyy.mochymusic.modules.ModuleFlairs
 import android.graphics.Shader
 import android.os.Build
 import androidx.compose.ui.draw.drawWithCache
@@ -21,6 +22,9 @@ import com.mochyy.mochymusic.ui.component.DownscaledBlur
 import com.mochyy.mochymusic.ui.component.LocalBlurQuality
 import com.mochyy.mochymusic.ui.component.ScrollAwayCover
 import com.mochyy.mochymusic.ui.component.rememberElementBlurAvailable
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.scrollEdgeFade
 import android.text.format.Formatter
 import androidx.compose.foundation.background
@@ -45,8 +49,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -105,8 +107,8 @@ private val StorePageMaxWidth = 760.dp
 private val PageCard = Color.White.copy(alpha = 0.16f)
 private val PageInk = Color.White.copy(alpha = 0.88f)
 private val PageSoft = Color.White.copy(alpha = 0.62f)
-private val CardShape = RoundedCornerShape(26.dp)
-private val PreviewShape = RoundedCornerShape(26.dp)
+private val CardShape by squarable { RoundedCornerShape(26.dp) }
+private val PreviewShape by squarable { RoundedCornerShape(26.dp) }
 private const val StoreFootBlur = 28f
 // the same red as removing a module on its own page
 private val RemoveFill = Color(0x33FF453A)
@@ -136,7 +138,7 @@ fun ModuleStoreScreen(navController: NavController, post: String, viewModel: Mod
         Modifier
             .fillMaxSize()
             // grows out of the card that was tapped, like a playlist out of its cover
-            .containerTransformTarget(moduleTransitionKey(post), sourceCornerRadius = 36.dp)
+            .containerTransformTarget(moduleTransitionKey(post), sourceCornerRadius = CardRadius)
             .background(Color.Black)
             .coverTintBackground(art, seed = post),
     ) {
@@ -229,7 +231,7 @@ private fun StoreBannerArt(picture: String?) {
             },
     ) {
         AsyncImage(
-            model = picture?.let(::artModel), contentDescription = null, contentScale = ContentScale.Crop,
+            model = storeArtModel(picture), contentDescription = null, contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().drawWithContent {
                 // recorded once, so the blurred foot draws the same picture without loading it twice
                 recorded.record { this@drawWithContent.drawContent() }
@@ -254,7 +256,7 @@ private fun StoreBannerArt(picture: String?) {
 @Composable
 private fun StoreHeader(module: FeedModule, action: BrowserAction, fetching: Boolean, onAction: () -> Unit, onRemove: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        ModuleLogo(module.moduleId ?: module.id, module.name, size = 96, art = module.icon, corner = 0.26f)
+        ModuleLogo(module.moduleId ?: module.id, module.name, size = 96, art = module.icon, corner = 0.26f, fromStore = true)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -371,16 +373,11 @@ private fun FactLine() {
     Box(Modifier.padding(horizontal = 14.dp).width(1.5.dp).fillMaxHeight().background(PageSoft))
 }
 
-// the first two flairs stacked in small pills, as the forum names them
+// the first two flairs stacked in small pills, as the forum names them, in the colours the hub gives them
 @Composable
 private fun Flairs(tags: List<String>) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        tags.take(2).forEach { tag ->
-            Text(
-                tag, color = PageInk, fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 9.sp, lineHeight = 11.sp, maxLines = 1,
-                modifier = Modifier.clip(CircleShape).background(PageCard).padding(horizontal = 8.dp, vertical = 2.dp),
-            )
-        }
+        ModuleFlairs.ofTags(tags.take(2)).forEach { flair -> FlairPill(flair, small = true) }
     }
 }
 
@@ -418,7 +415,7 @@ private fun PackRow(item: PackItem, action: BrowserAction, fetching: Boolean, on
         remember(item) { listOfNotNull(item.version, item.size?.let { Formatter.formatShortFileSize(context, it) }).joinToString(" · ") }
     }
     Row(Modifier.fillMaxWidth().clip(CardShape).background(PageCard).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        ModuleLogo(item.moduleId ?: item.id, item.name, size = 52, art = item.icon, corner = 0.28f)
+        ModuleLogo(item.moduleId ?: item.id, item.name, size = 52, art = item.icon, corner = 0.28f, fromStore = true)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(item.name, color = Color.White, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -1,7 +1,4 @@
-// TransferProgress.kt
-//
-// What the Library's progress card and progress sheet show, whichever job is running: songs being
-// downloaded for offline, or files being imported from the phone.
+// what the library's progress card and progress sheet show whichever job is running, sogns being downloaded for offline or files being imported from the phone
 
 package com.mochyy.mochymusic.models
 
@@ -22,6 +19,8 @@ data class TransferItem(
     val progress: Float = 0f,
     /** The song in the library once there is one, for "Create playlist". */
     val songId: String? = null,
+    // short reason shown under the song title when a download fails
+    val error: String? = null,
 )
 
 /** Every song of one batch, in the order they were started. */

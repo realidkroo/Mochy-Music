@@ -10,16 +10,16 @@ import com.mochyy.mochymusic.db.entities.Song
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.utils.ListeningGenres
 import com.mochyy.mochymusic.utils.NotRecommended
-import com.music.innertube.YouTube
-import com.music.innertube.models.AlbumItem
-import com.music.innertube.models.BrowseEndpoint
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.SongItem
-import com.music.innertube.models.WatchEndpoint
-import com.music.innertube.models.YTItem
-import com.music.innertube.models.filterExplicit
-import com.music.innertube.pages.ArtistPage
-import com.music.innertube.pages.MoodAndGenres
+import com.mochyy.mochymusic.backend.CatalogBackend
+import com.mochyy.mochymusic.module.catalog.AlbumItem
+import com.mochyy.mochymusic.module.catalog.BrowseEndpoint
+import com.mochyy.mochymusic.module.catalog.PlaylistItem
+import com.mochyy.mochymusic.module.catalog.SongItem
+import com.mochyy.mochymusic.module.catalog.WatchEndpoint
+import com.mochyy.mochymusic.module.catalog.CatalogItem
+import com.mochyy.mochymusic.module.catalog.filterExplicit
+import com.mochyy.mochymusic.module.catalog.ArtistPage
+import com.mochyy.mochymusic.module.catalog.MoodAndGenres
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -42,10 +42,12 @@ data class HomeCategory(
     val id: String,
     val kind: Kind,
     val title: String,
-    val items: List<YTItem>,
+    val items: List<CatalogItem>,
     val thumbnailUrl: String? = null,
     // where the title's chevron goes: the artist, or the genre's page
     val endpoint: BrowseEndpoint? = null,
+    // optional eyebrow label supplied by a service module (e.g. "Spotify", "Apple Music")
+    val label: String? = null,
 ) {
     enum class Kind {
         /** "Because you like <song>": songs that grow out of one you play a lot (Apple's and Spotify's song shelves) */
@@ -62,6 +64,10 @@ data class HomeCategory(
 
         /** this year's singles and albums from the artists you play most (Spotify's Release Radar idea) */
         NewFromArtists,
+
+        /** shelves a signed-in service made for you, kept under its old name so a saved home still reads */
+        @kotlinx.serialization.SerialName("SpotifyForYou")
+        ServiceShelf,
     }
 }
 
@@ -79,12 +85,7 @@ class TasteProfile(
     val topArtists: List<Artist>,
 )
 
-/**
- * builds Home's recommendation rows. the ideas are the ones Apple Music and Spotify are known for:
- * shelves grown from a song, from an artist, from a genre, and new releases from who you play.
- * all of them lean on what you play now over what you played months ago, skip anything you skipped,
- * keep songs you've heard to a few per row, and spread a row across artists.
- */
+// builds home's recommendation rows the way apple music and spotify do, shelves grown from a song, an artist or a genre plus new releases from who you play, leaning on what you play now over months ago, skipping anything you skipped and spreading a row across artists
 class HomeRecommender(
     private val database: MusicDatabase,
     private val artistPage: suspend (String) -> ArtistPage?,
@@ -141,8 +142,7 @@ class HomeRecommender(
             .filter { it.artist.isYouTubeArtist && it.artist.name.lowercase() !in avoidArtists }
             .sortedByDescending { it.timeListened ?: 0 }
             .ifEmpty {
-                // nothing played yet: the artists picked during onboarding (saved to the library)
-                // stand in until listening history takes over
+                // nothing played yet so the artists picked during onboarding stand in until listening history takes over
                 database.artists(com.mochyy.mochymusic.constants.ArtistSortType.CREATE_DATE, true).first()
                     .filter { it.artist.isYouTubeArtist && it.artist.name.lowercase() !in avoidArtists }
                     .take(14)
@@ -163,9 +163,9 @@ class HomeRecommender(
             seeds.map { seed ->
                 async(Dispatchers.IO) {
                     gate.withPermit {
-                        val endpoint = YouTube.next(WatchEndpoint(videoId = seed.id)).getOrNull()?.relatedEndpoint
+                        val endpoint = CatalogBackend.next(WatchEndpoint(videoId = seed.id)).getOrNull()?.relatedEndpoint
                             ?: return@withPermit null
-                        val page = YouTube.related(endpoint).getOrNull() ?: return@withPermit null
+                        val page = CatalogBackend.related(endpoint).getOrNull() ?: return@withPermit null
                         val songs = pick(page.songs.filter { it.id != seed.id }, profile, hideExplicit, limit = 10, perArtist = 2)
                         val playlists = page.playlists.filterExplicit(hideExplicit).take(3)
                         HomeCategory(
@@ -187,7 +187,7 @@ class HomeRecommender(
                 async(Dispatchers.IO) {
                     val page = artistPage(seed.id) ?: return@async null
                     val radio = page.artist.radioEndpoint ?: return@async null
-                    val queue = gate.withPermit { YouTube.next(radio).getOrNull()?.items }.orEmpty()
+                    val queue = gate.withPermit { CatalogBackend.next(radio).getOrNull()?.items }.orEmpty()
                     val name = seed.artist.name
                     val others = queue.filter { song ->
                         song.artists.none { it.id == seed.id || it.name.equals(name, ignoreCase = true) }
@@ -211,12 +211,9 @@ class HomeRecommender(
             }.awaitAll().filterNotNull()
         }
 
-    /**
-     * five genres: up to three your top artists are filed under (iTunes knows an artist's genre,
-     * YouTube doesn't), weighted by listening time, and the rest ones you don't play yet
-     */
+    // five genres, up to three your top artists are filed under weighted by listening time and the rest ones you don't play yet, itunes knows an artist's genre and youtube doesn't
     suspend fun genres(profile: TasteProfile, hideExplicit: Boolean): List<HomeCategory> {
-        val genres = YouTube.moodAndGenres().getOrNull()
+        val genres = CatalogBackend.moodAndGenres().getOrNull()
             // the grid whose titles read as genres; the other one is moods
             ?.maxByOrNull { section -> ListeningGenres.genreScore(section.items.map { it.title }) }
             ?.items
@@ -243,7 +240,7 @@ class HomeRecommender(
                 .map { (genre, kind) ->
                     async(Dispatchers.IO) {
                         val page = gate.withPermit {
-                            YouTube.browse(genre.endpoint.browseId, genre.endpoint.params).getOrNull()
+                            CatalogBackend.browse(genre.endpoint.browseId, genre.endpoint.params).getOrNull()
                         } ?: return@async null
                         val shelves = page.items.map { it.items }
                         val songs = pick(
@@ -295,10 +292,7 @@ class HomeRecommender(
         )
     }
 
-    /**
-     * mostly songs you haven't heard, plus a few you have so the row still feels like you. nothing you
-     * skipped, no videos (these are song rows), and only [perArtist] songs from any one artist.
-     */
+    // mostly songs you haven't heard plus a few you have so the row still feels like you, nothing you skipped, no videos and only a few songs from any one artist
     private fun pick(
         songs: List<SongItem>,
         profile: TasteProfile,
@@ -326,11 +320,7 @@ class HomeRecommender(
     }
 
     companion object {
-        /**
-         * puts the rows in the order Home shows them: a song row, an artist row and a genre row in
-         * turn, new releases after the first round, the new genres last. a song only shows up in the
-         * first row that has it, and a row left with fewer than four cards is dropped.
-         */
+        // puts the rows in the order home shows them, a song row, an artist row and a genre row in turn with new releases after the first round and new genres last, a song only shows in the frist row that has it and a row left with fewer than four cards is dropped
         fun arrange(parts: Map<HomeCategory.Kind, List<HomeCategory>>): List<HomeCategory> {
             val rounds = listOf(
                 HomeCategory.Kind.BecauseYouLike,
@@ -338,6 +328,7 @@ class HomeRecommender(
                 HomeCategory.Kind.YourGenre,
             ).map { ArrayDeque(parts[it].orEmpty()) }
             val ordered = buildList {
+                addAll(parts[HomeCategory.Kind.ServiceShelf].orEmpty())
                 var first = true
                 while (rounds.any { it.isNotEmpty() }) {
                     rounds.forEach { queue -> queue.removeFirstOrNull()?.let(::add) }
@@ -355,7 +346,7 @@ class HomeRecommender(
         }
 
         /** a playlist after every three songs, the rest of the playlists at the end */
-        private fun mix(songs: List<SongItem>, playlists: List<YTItem>): List<YTItem> = buildList {
+        private fun mix(songs: List<SongItem>, playlists: List<CatalogItem>): List<CatalogItem> = buildList {
             var next = 0
             songs.forEachIndexed { index, song ->
                 add(song)
@@ -364,10 +355,7 @@ class HomeRecommender(
             addAll(playlists.drop(next))
         }
 
-        /**
-         * [count] picks where a stronger score is likelier to win but never certain to, so a refresh
-         * doesn't grow every row from the same few songs (Efraimidis-Spirakis weighted sampling)
-         */
+        // picks where a stronger score is likelier to win but never certain to, so a refresh doesn't grow every row from the same few songs, weighted sampling
         private fun <T> weightedSample(candidates: List<Pair<T, Double>>, count: Int): List<T> =
             candidates
                 .map { (item, weight) -> item to ln(Random.nextDouble(1e-9, 1.0)) / weight.coerceAtLeast(1e-6) }
@@ -377,11 +365,7 @@ class HomeRecommender(
     }
 }
 
-/**
- * what the player says about taste between loads: songs dropped in the first seconds, and songs
- * played through. skips are kept across launches (the newest 200), so a song you skipped keeps
- * out of recommendations for two weeks and an artist you skip three times sits out too.
- */
+// what the player says about taste between loads, songs dropped in the first seconds and songs played through, skips are kept across launches so a skipped song stays out of recommendations for two weeks and an artist skipped three times sits out too
 class ListeningSignals(context: Context) {
     @Serializable
     data class Skip(val songId: String, val artists: List<String>, val at: Long)

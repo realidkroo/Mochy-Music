@@ -27,16 +27,14 @@ import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mochyy.mochymusic.ui.theme.LookTheme
+import com.mochyy.mochymusic.ui.theme.flickerOf
 import kotlinx.coroutines.launch
 
 /** the pressed row from the Figma: #1E1E1E on the black pages, and the same lift on any darker colour */
 val HighlightColor = Color.White.copy(alpha = 0.12f)
 
-/**
- * a soft rounded box that fades in behind whatever is pressed, in place of material's square
- * ripple. it's drawn under the content so nothing gets clipped, and it can spill past the bounds
- * (or sit inside them, with a negative spill) so a card or a row gets some room around it.
- */
+// a soft rounded box that fades in behind whatever is pressed in place of material's square ripple, darwn under the content so nothing gets clipped and it can spill past the bounds or sit inside them so a card or row gets some room around it
 @Immutable
 class RoundedHighlight(
     private val cornerRadius: Dp,
@@ -104,16 +102,32 @@ private class RoundedHighlightNode(
         if (s > 0f) {
             val dx = spillX.toPx()
             val dy = spillY.toPx()
-            drawRoundRect(
-                color = color.copy(alpha = color.alpha * s),
-                topLeft = Offset(-dx, -dy),
-                size = Size(size.width + dx * 2f, size.height + dy * 2f),
-                cornerRadius = CornerRadius(cornerRadius.toPx()),
-            )
+            val flash = if (LookTheme.flickerPress) LookTheme.press else null
+            if (flash != null) {
+                // a look theme's tap: a square flash in its own colour that catches and drops like an old screen on the way in and out
+                drawRect(
+                    color = flash.copy(alpha = FlickerFlashAlpha * flickerOf(s)),
+                    topLeft = Offset(-dx, -dy),
+                    size = Size(size.width + dx * 2f, size.height + dy * 2f),
+                )
+            } else {
+                drawRoundRect(
+                    color = color.copy(alpha = color.alpha * s),
+                    topLeft = Offset(-dx, -dy),
+                    size = Size(size.width + dx * 2f, size.height + dy * 2f),
+                    cornerRadius = CornerRadius(cornerRadius.toPx()),
+                )
+            }
         }
         drawContent()
     }
 }
+
+// strong enough to read as the screen lighting up under the finger, faint enough that the words stay readable
+private const val FlickerFlashAlpha = 0.34f
+
+/** the highlight every plain tap gets while a look's theme flickers them, mochy's own rows already flicker through [RoundedHighlight] */
+val FlickerTap: IndicationNodeFactory = RoundedHighlight(cornerRadius = 0.dp)
 
 /** a soft wash and a thin outline on whatever the tv remote rests on, fingers never focus so phones never see it */
 object RemoteFocus : IndicationNodeFactory {
@@ -165,10 +179,7 @@ private val RemoteFocusStroke = 2.dp
 fun Modifier.backdropClick(onClick: () -> Unit = {}): Modifier =
     focusProperties { canFocus = false }.clickable(interactionSource = null, indication = null, onClick = onClick)
 
-/**
- * squishes under the finger and springs back with a little overshoot. a quick tap inside a list
- * reports its press and release together, so the release plays the squish first when it never showed.
- */
+// squishes under the finger and springs back with a little overshoot, a quick tap inside a list reports its press and release together so the release plays the squish first when it never showed
 @Composable
 fun Modifier.pressBounce(
     interactionSource: InteractionSource,

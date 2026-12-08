@@ -48,6 +48,13 @@ class LinkResponse private constructor(
 
         fun status(status: Int, message: String = "") = bytes(message.toByteArray(Charsets.UTF_8), "text/plain; charset=utf-8", status)
 
+        // a call turned away, saying which device turned it away, why, and the time here
+        fun refused(by: String, reason: String): LinkResponse {
+            val message = "not paired".toByteArray(Charsets.UTF_8)
+            val headers = mapOf(LinkAuth.RefusedBy to by, LinkAuth.RefusedFor to reason, LinkAuth.RefusedAt to System.currentTimeMillis().toString())
+            return LinkResponse(401, "text/plain; charset=utf-8", headers, message.size.toLong()) { it.write(message) }
+        }
+
         // a body whose size isn't known up front (a zipped database): it runs until the connection closes
         fun stream(contentType: String, writer: (OutputStream) -> Unit) = LinkResponse(200, contentType, emptyMap(), -1L, writer)
 
@@ -106,6 +113,7 @@ class LinkHttpServer(
         val server = runCatching { ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(preferredPort)) } }
             .getOrElse { ServerSocket(0) }
         socket = server
+        com.mochyy.mochymusic.utils.OwnPorts.add(server.localPort)
         // bounded worker pool that shrinks to 0 idle threads so a background link doesn't pin 6 permanent threads in ram
         val pool = ThreadPoolExecutor(
             MaxConnections,
@@ -124,6 +132,7 @@ class LinkHttpServer(
 
     @Synchronized
     fun stop() {
+        socket?.let { com.mochyy.mochymusic.utils.OwnPorts.remove(it.localPort) }
         runCatching { socket?.close() }
         socket = null
         workers?.shutdownNow()

@@ -1,8 +1,4 @@
-// LibraryCollection.kt
-//
-// The page behind All Songs, Albums, Artists and Playlists: the title with how much is there and how
-// long it runs, Play / shuffle / search, a list or grid switch, and the A-Z rail down the side. Everything the list needs (sorting thousands of
-// titles into letters, Japanese and all) is worked out off the main thread.
+// the page behind all songs, albums, artists and playlists, the title with how much is there and how long it runs, play, shuffle and search, a list or grid switch and the a to z rail down the side, and everything the list needs like sorting thousands of titles into letters is worked out off the main thread
 
 package com.mochyy.mochymusic.ui.screens.library
 
@@ -29,8 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,6 +70,9 @@ import com.mochyy.mochymusic.ui.component.detail.playlistCompactHeaderHeight
 import com.mochyy.mochymusic.ui.screens.playlist.GeneratedGroupHeader
 import com.mochyy.mochymusic.ui.screens.playlist.GeneratedNoResults
 import com.mochyy.mochymusic.ui.screens.playlist.GeneratedSearchCapsule
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.backToMain
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.rememberPreference
@@ -98,7 +95,7 @@ data class CollectionEntry(
 )
 
 private const val GridColumns = 3
-private val TileShape = RoundedCornerShape(14.dp)
+private val TileShape by squarable { RoundedCornerShape(14.dp) }
 
 private sealed interface CollectionRow<out T> {
     val key: String
@@ -163,10 +160,7 @@ private fun <T> layoutOf(
     )
 }
 
-/**
- * the page itself. [onOpen] and [onPlay] get the items in the order shown, so a tap or Play queues
- * what's on screen. [pageKey] remembers this page's list or grid choice on its own.
- */
+// the page itself, open and play get the items in the order shown so a tap or play queues what's on screen, and the page key remembers this page's list or grid choice on its own
 @Composable
 fun <T> LibraryCollectionPage(
     title: String,

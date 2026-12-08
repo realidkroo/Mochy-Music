@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,11 +49,14 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.DiagnosticStep
 import com.mochyy.mochymusic.module.TrackQuery
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.utils.youtubeIdOrNull
 import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.viewmodels.ModulesViewModel
-import com.music.innertube.models.WatchEndpoint
+import com.mochyy.mochymusic.module.catalog.WatchEndpoint
 
 /** a song the test can run with: what the module is asked for, and what the row shows */
 private class TestSong(val id: String?, val track: TrackQuery, val cover: String?, val subtitle: String)
@@ -78,7 +79,7 @@ internal fun ModuleTest(entry: ModuleEntry, viewModel: ModulesViewModel) {
             playing?.let {
                 TestSong(
                     it.id,
-                    TrackQuery(it.title, it.artists.map { a -> a.name }, it.album?.title, it.duration.takeIf { d -> d > 0 }?.times(1000L)),
+                    TrackQuery(it.title, it.artists.map { a -> a.name }, it.album?.title, it.duration.takeIf { d -> d > 0 }?.times(1000L), videoId = youtubeIdOrNull(it.id)),
                     it.thumbnailUrl,
                     it.artists.joinToString(", ") { a -> a.name },
                 )
@@ -88,7 +89,7 @@ internal fun ModuleTest(entry: ModuleEntry, viewModel: ModulesViewModel) {
         found.map { song ->
             TestSong(
                 song.id,
-                TrackQuery(song.title, song.artists.map { it.name }, song.album?.name, song.duration?.times(1000L)),
+                TrackQuery(song.title, song.artists.map { it.name }, song.album?.name, song.duration?.times(1000L), videoId = youtubeIdOrNull(song.id)),
                 song.thumbnail,
                 listOfNotNull(song.artists.joinToString(", ") { it.name }, song.album?.name).joinToString(" · "),
             )
@@ -200,7 +201,7 @@ private fun ResultRow(song: TestSong, running: Boolean, enabled: Boolean, onTest
             ) {
                 Icon(painterResource(R.drawable.more_horiz), null, tint = Color.White, modifier = Modifier.size(20.dp))
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            com.mochyy.mochymusic.ui.component.LookDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.module_run_test)) },
                     enabled = enabled,

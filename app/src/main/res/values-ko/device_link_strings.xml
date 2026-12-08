@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="devices_title">기기 연동</string>
-    <string name="devices_row_detail">같은 Wi-Fi의 TV, 다른 휴대전화 또는 태블릿 연결</string>
     <string name="devices_hero">같은 Wi-Fi에서 다른 휴대전화, 태블릿, TV, 차량용 헤드 유닛 등 최대 10개 기기를 연결하세요.</string>
     <string name="devices_mine">내 기기</string>
     <string name="devices_add_more">여기에서 기기 추가</string>
@@ -102,4 +101,21 @@
     <string name="link_setting_studio_for_videos">뮤직비디오 대신 스튜디오 버전 재생</string>
     <string name="link_setting_data_saver">데이터 절약</string>
     <string name="link_setting_player_style">플레이어 모양</string>
+    <string name="devices_kind_computer">컴퓨터</string>
+    <string name="devices_remote_control_computer_detail">이 폰이나 컴퓨터에서 서로 재생, 건너뛰기, 설정 변경을 할 수 있어요</string>
+    <string name="remote_volume_down">소리 줄이기</string>
+    <string name="remote_volume_up">소리 키우기</string>
+    <string name="remote_settings_follow">%1$s을(를) 제어하는 동안에는 여기서 바꾼 설정이 그쪽에도 적용돼요.</string>
+    <string name="link_section_now_playing">지금 재생 중</string>
+    <string name="link_setting_pause_on_mute">음소거하면 일시정지</string>
+    <string name="link_setting_remember_state">대기열 기억하기</string>
+    <string name="link_setting_keep_shuffle">셔플 계속 켜 두기</string>
+    <string name="link_setting_hide_explicit">청소년 유해 곡 숨기기</string>
+    <string name="link_setting_lyrics_blur">멀리 있는 가사 줄 흐리게</string>
+    <string name="link_setting_animated_covers">움직이는 커버</string>
+    <string name="link_setting_animated_covers_best">가장 선명한 움직이는 커버</string>
+    <string name="link_setting_video_background">플레이어 뒤에 뮤직비디오 표시</string>
+    <string name="remote_menu_song_details">곡 정보</string>
+    <string name="remote_menu_youtube_video">YouTube 동영상</string>
+    <string name="remote_menu_high_quality_covers">고화질 커버</string>
 </resources>

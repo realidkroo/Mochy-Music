@@ -52,7 +52,34 @@ internal data class WebModuleManifest(
     val appBackground: JsonElement? = null,
     val sheet: JsonElement? = null,
     val menu: JsonElement? = null,
+    // the module's own sheets, by id, each a layout of player blocks
+    val sheets: JsonElement? = null,
+    // how the rest of the app looks while it's on: corners, colours, taps, motion, covers, the whole screen and the startup
+    val theme: JsonElement? = null,
+    // effects for the mixer: liveprog scripts in the zip, and for a module with its own code a native library (ModuleAudio.kt)
+    val audio: JsonElement? = null,
+    // which shelf it sits on and a few short tags, raw json so a list where a word was expected can't sink the manifest
+    val category: JsonElement? = null,
+    val subcategory: JsonElement? = null,
+    val flairs: JsonElement? = null,
 ) {
+    /** the category as written, checked against mochy's own list later */
+    val categoryName: String? get() = (category as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** the row inside its category as written (player, theme, stream, eq…), checked against mochy's own list later */
+    val subcategoryName: String? get() = (subcategory as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** its flairs as a list or one comma line, three at most */
+    val flairNames: List<String>
+        get() {
+            val raw = when (val f = flairs) {
+                is kotlinx.serialization.json.JsonArray -> f.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                is JsonPrimitive -> f.contentOrNull?.split(',').orEmpty()
+                else -> emptyList()
+            }
+            return raw.map { it.trim() }.filter { it.isNotEmpty() && it.length <= 24 }.distinct().take(3)
+        }
+
     @Serializable
     data class Setting(
         val key: String = "",
@@ -152,11 +179,14 @@ internal data class WebModuleManifest(
     // anything that changes how mochy looks or what it shows: settings, players, a font, a glass, a nav bar, a mini player, floating lyrics, app background, sheet/menu style, pages, menu rows
     val changesLook: Boolean
         get() = look.isNotEmpty() || player != null || players != null || bar != null || mini != null || font != null || pages != null || actions != null || glass != null ||
-            floating != null || background != null || appBackground != null || sheet != null || menu != null ||
+            floating != null || background != null || appBackground != null || sheet != null || menu != null || theme != null ||
             settings.any { it.changesLook }
 
+    /** brings effects for the mixer */
+    val bringsAudio: Boolean get() = audio != null
+
     // a manifest that lists nothing is an audio source, that's what most services of this kind are
-    val playsSongs: Boolean get() = (resourceNames.isEmpty() && !changesLook) || "search" in resourceNames
+    val playsSongs: Boolean get() = (resourceNames.isEmpty() && !changesLook && !bringsAudio) || "search" in resourceNames
 
     val hasLyrics: Boolean get() = "lyrics" in resourceNames
 
@@ -178,17 +208,28 @@ internal data class WebModuleManifest(
         }
 
         private val SiteKeys = listOf("start_url", "display", "short_name", "icons")
-        private val ModuleKeys = listOf("resources", "look", "player", "players", "bar", "mini", "font", "pages", "actions", "glass", "floating", "background", "appBackground", "sheet", "menu")
+        private val ModuleKeys = listOf("resources", "look", "player", "players", "bar", "mini", "font", "pages", "actions", "glass", "floating", "background", "appBackground", "sheet", "menu", "theme", "audio")
 
         // people paste the manifest's own link as often as the service's, both end up as the service's base
         fun baseOf(link: String): String? {
             var text = link.trim()
             if (text.isEmpty()) return null
-            if (!text.contains("://")) text = "https://$text"
+            // a server on this phone (termux) or at a home network address almost never has https, so a bare one means plain http
+            if (!text.contains("://")) text = if (looksLocal(text)) "http://$text" else "https://$text"
             val uri = runCatching { URI(text) }.getOrNull() ?: return null
             if (uri.scheme !in setOf("https", "http") || uri.host.isNullOrBlank()) return null
             val path = uri.path.orEmpty().replace(Regex("/[^/]*\\.json$"), "").trimEnd('/')
             return URI(uri.scheme, uri.userInfo, uri.host, uri.port, path, uri.query, null).toString().trimEnd('/')
+        }
+
+        // localhost, 127.0.0.1 or a private ipv4 address (10.x, 172.16-31.x, 192.168.x, tailscale's 100.64-127.x) at the start of a bare link
+        private fun looksLocal(bare: String): Boolean {
+            val host = bare.substringBefore('/').substringBefore(':').lowercase()
+            if (host == "localhost" || host == "127.0.0.1") return true
+            val parts = host.split('.').map { it.toIntOrNull() ?: return false }
+            if (parts.size != 4 || parts.any { it !in 0..255 }) return false
+            val (a, b) = parts
+            return a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168) || (a == 100 && b in 64..127)
         }
 
         // the service's own id under a web prefix, so it can never take the place of a built-in module

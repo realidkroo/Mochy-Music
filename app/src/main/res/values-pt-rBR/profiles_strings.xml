@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profiles_whos_listening">Quem está ouvindo?</string>
+    <string name="profiles_or">ou</string>
+    <string name="profiles_create_new">Criar novo perfil</string>
+    <string name="profiles_unnamed">Sem nome</string>
+    <string name="profiles_locked_cd">Protegido por código</string>
+    <string name="profiles_enter_passcode">Digite o código de acesso</string>
+    <plurals name="profiles_wrong_passcode"><item quantity="one">Não é esse. Você tem mais %1$d tentativa antes de uma pausa.</item><item quantity="other">Não é esse. Você tem mais %1$d tentativas antes de uma pausa.</item></plurals>
+    <string name="profiles_wait">Muitas tentativas. Tente novamente em %1$s.</string>
+    <plurals name="profiles_seconds"><item quantity="one">%1$d segundo</item><item quantity="other">%1$d segundos</item></plurals>
+    <string name="profiles_forgot">Esqueceu o código de acesso?</string>
+    <string name="profiles_answer_hint">Sua resposta</string>
+    <string name="profiles_answer_wrong">Essa resposta não confere.</string>
+    <string name="profiles_answer_wait">Muitas tentativas. Aguarde um pouco e tente novamente.</string>
+    <string name="profiles_continue">Continuar</string>
+    <string name="profiles_passcode_removed">Código de acesso removido. Você pode criar outro em Editar perfil.</string>
+    <string name="profiles_create_title">Criar um novo perfil</string>
+    <string name="profiles_username">Nome de usuário</string>
+    <string name="profiles_username_hint">Como devemos chamar você?</string>
+    <string name="profiles_passcode">Código de acesso</string>
+    <string name="profiles_passcode_optional">Opcional, com 6 dígitos. Deixe em branco se não quiser criar um.</string>
+    <string name="profiles_create_button">Criar perfil</string>
+    <string name="profiles_sheet_title">Perfil</string>
+    <string name="profiles_edit_cd">Editar perfil</string>
+    <string name="profiles_delete_cd">Excluir perfil</string>
+    <string name="profiles_export_cd">Exportar perfil</string>
+    <string name="profiles_exported">Perfil exportado</string>
+    <string name="profiles_cancel">Cancelar</string>
+    <string name="profiles_delete_title">Excluir %1$s?</string>
+    <string name="profiles_delete_body">A biblioteca, o histórico, as configurações, os logins e os downloads desse perfil serão excluídos deste celular. Não é possível desfazer.</string>
+    <string name="profiles_delete_last_body">Este é o último perfil. Tudo será excluído e o Mochy será iniciado como se fosse novo. Não é possível desfazer.</string>
+    <string name="profiles_delete_passcode">Digite o código de acesso do perfil para excluí-lo</string>
+    <string name="profiles_delete_confirm">Excluir</string>
+    <string name="profiles_set_passcode">Criar código de acesso</string>
+    <string name="profiles_change_passcode">Alterar código de acesso</string>
+    <string name="profiles_remove_passcode">Remover código de acesso</string>
+    <string name="profiles_add_backup_question">Adicionar pergunta de recuperação</string>
+    <string name="profiles_change_backup_question">Alterar pergunta de recuperação</string>
+    <string name="profiles_passcode_current">Digite seu código de acesso atual</string>
+    <string name="profiles_passcode_new">Escolha um código de acesso com 6 dígitos</string>
+    <string name="profiles_passcode_repeat">Digite novamente</string>
+    <string name="profiles_passcode_mismatch">Os códigos não conferem. Tente novamente.</string>
+    <string name="profiles_passcode_saved">Código de acesso salvo</string>
+    <string name="profiles_passcode_removed_plain">Código de acesso removido</string>
+    <string name="profiles_backup_title">Pergunta de recuperação</string>
+    <string name="profiles_backup_body">Se você esquecer o código de acesso, a resposta correta permitirá entrar novamente.</string>
+    <string name="profiles_backup_question_hint">Uma pergunta que só você pode responder</string>
+    <string name="profiles_backup_saved">Pergunta de recuperação salva</string>
+    <string name="profiles_save">Salvar</string>
+</resources>

@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -27,8 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +68,10 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.screens.search.rememberScrollCollapseProgress
 import kotlin.math.PI
 import kotlin.math.sin
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.LookTheme
+import com.mochyy.mochymusic.ui.theme.lookFill
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 
 private val PagePadding = 20.dp
@@ -109,8 +112,7 @@ fun SubSettingsScaffold(
 
     val headerFoundationColor = Color.Black
 
-    // Latch-and-settle collapse, same as Library/Search: once the threshold is crossed the morph
-    // always finishes smoothly, even after the user's finger lifts mid-scroll.
+    // latch and settle collapse like library and search, once the threshold is crossed the morph always finishes smoothly even after the finger lifts mid scroll
     val collapse = rememberScrollCollapseProgress(scrollState)
     // only ever read in layout, draw or a snapshot flow, so the 900 ms morph doesn't recompose the scaffold every frame
     val collapseProgress by collapse
@@ -128,11 +130,7 @@ fun SubSettingsScaffold(
 
     var searchOverlayVisible by remember { mutableStateOf(false) }
 
-    // The search pill is a single element that actually resizes (real layout constraints, not a
-    // scaled graphicsLayer) and slides from its resting spot below the header to the icon slot at
-    // top-right, so it reads as one shape warping into a circle rather than one thing fading out
-    // while an unrelated icon fades in elsewhere. The two rects are plain layout constants - no
-    // live position measurement feeding back into the content a RenderNode is capturing.
+    // the search pill is a single element that really resizes with real layout constraints and slides from its resting spot below the header to the icon slot at top right, so it reads as one shape warping into a circle, and the two rects are plain layout constants with no live measurement feeding back into the captured content
     val expandedBarX = PagePadding
     val expandedBarY = totalHeaderHeight
     val collapsedBarY = statusBarTop + HeaderTopPadding
@@ -146,16 +144,15 @@ fun SubSettingsScaffold(
             modifier = Modifier
                 .fillMaxSize()
 
-                .glassRoot(glassState, isActive = { !scrollState.isScrollInProgress })
+                // keep capturing live while collapsed instead of freezing during scroll, and skip completely while uncollapsed at rest
+                .glassRoot(glassState, isActive = { collapse.value > 0.01f })
                 .verticalScroll(scrollState)
                 .padding(horizontal = PagePadding)
         ) {
             Spacer(modifier = Modifier.height(totalHeaderHeight))
 
             if (searchBar != null) {
-                // Reserves the pill's resting space in the normal flow; the pill itself is drawn
-                // as an overlay below so it can slide out over the header instead of being
-                // clipped by the scrolling column.
+                // reserves the pill's resting space in the normal flow, the pill itself is drawn as an overlay below so it can slide out over the header instead of being clipped by the scrolling column
                 Spacer(modifier = Modifier.height(SearchBarHeight + 16.dp))
             }
 
@@ -164,40 +161,45 @@ fun SubSettingsScaffold(
             Spacer(modifier = Modifier.height(bottomInset.calculateBottomPadding() + 24.dp))
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(totalHeaderHeight)
-                .align(Alignment.TopCenter)
-                .graphicsLayer { alpha = collapseProgress }
-        ) {
-            ProgressiveGlassBackground(
-                state = glassState,
-                maxBlurRadius = { 40f * collapseProgress },
-                foundationColor = headerFoundationColor.copy(alpha = 0.55f),
-                direction = BlurDirection.BottomToTop,
-                steps = 2,
-                modifier = Modifier.fillMaxSize()
-            )
+        com.mochyy.mochymusic.ui.utils.OwnScope {
+            val headerBlurVisible by remember { derivedStateOf { collapse.value > 0.01f } }
+            if (headerBlurVisible) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(totalHeaderHeight)
+                        .align(Alignment.TopCenter)
+                        .graphicsLayer { alpha = collapseProgress }
+                ) {
+                    ProgressiveGlassBackground(
+                        state = glassState,
+                        maxBlurRadius = { 40f * collapseProgress },
+                        foundationColor = headerFoundationColor.copy(alpha = 0.55f),
+                        direction = BlurDirection.BottomToTop,
+                        steps = 2,
+                        modifier = Modifier.fillMaxSize()
+                    )
 
-            val progressive = rememberProgressiveBlur()
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .drawWithCache {
-                        val gradient = if (progressive) {
-                            Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.90f),
-                                0.20f to Color.Black.copy(alpha = 0.50f),
-                                0.45f to Color.Black.copy(alpha = 0.18f),
-                                0.75f to Color.Transparent,
-                            )
-                        } else {
-                            SolidColor(Color.Black.copy(alpha = FlatBarScrimAlpha))
-                        }
-                        onDrawBehind { drawRect(brush = gradient) }
-                    }
-            )
+                    val progressive = rememberProgressiveBlur()
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .drawWithCache {
+                                val gradient = if (progressive) {
+                                    Brush.verticalGradient(
+                                        0f to Color.Black.copy(alpha = 0.90f),
+                                        0.20f to Color.Black.copy(alpha = 0.50f),
+                                        0.45f to Color.Black.copy(alpha = 0.18f),
+                                        0.75f to Color.Transparent,
+                                    )
+                                } else {
+                                    SolidColor(Color.Black.copy(alpha = FlatBarScrimAlpha))
+                                }
+                                onDrawBehind { drawRect(brush = gradient) }
+                            }
+                    )
+                }
+            }
         }
 
         Box(
@@ -212,14 +214,14 @@ fun SubSettingsScaffold(
                     .padding(top = HeaderTopPadding)
                     .size(BackButtonSize)
                     .clip(CircleShape)
-                    .background(Color(0xFF2C2C2E))
+                    .lookFill(Color(0xFF2C2C2E), CircleShape)
                     .clickable(onClick = onBack),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(R.drawable.arrow_back_ios),
                     contentDescription = stringResource(R.string.back_content_desc),
-                    tint = Color.White,
+                    tint = LookTheme.ink ?: Color.White,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -260,10 +262,7 @@ fun SubSettingsScaffold(
                         translationY = lerp(ExpandedTitleTop.toPx(), collapsedTop, p)
 
                         val blurPx = sin(p.coerceIn(0f, 1f) * PI.toFloat()) * TitleMorphMaxBlurPx
-                        // DECAL is API 31. The argument is read before BlurEffectCache.get can
-                        // return early, so naming it outside this check threw NoSuchFieldError on
-                        // Android 11 and older the first time the header drew: every settings
-                        // page crashed on opening. Below 31 there's no blur either way.
+                        // decal is api 31 and the argument is read befor the blur cache can return early, so naming it outside this check threw nosuchfielderror on android 11 and older and every settings page crashed on opening, below 31 there's no blur either way
                         renderEffect = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                             BlurEffectCache.element(blurPx, android.graphics.Shader.TileMode.DECAL)
                         } else {
@@ -287,12 +286,10 @@ fun SubSettingsScaffold(
         }
 
         if (searchBar != null) {
+            com.mochyy.mochymusic.ui.utils.OwnScope {
             val iconTappable by remember { derivedStateOf { collapse.value > 0.6f } }
 
-            // One element whose actual layout size and position are animated (a true warp, not a
-            // scaled copy): the real search field fades out as it shrinks, an icon fades in on top
-            // of it, and because both share the same shrinking frame they read as one shape
-            // deforming into a circle rather than a new element appearing elsewhere.
+            // one element whose real layout size and position are animated, a true warp and not a scaled copy, the search field fades out as it shrinks and an icon fades in on top so they read as one shape deforming into a circle
             Box(
                 modifier = Modifier
                     .layout { measurable, constraints ->
@@ -312,10 +309,12 @@ fun SubSettingsScaffold(
                         }
                     }
                     .graphicsLayer {
-                        shape = RoundedCornerShape(lerpDp(26.dp, BackButtonSize / 2, collapse.value))
+                        // both heights use half their own height as corner radius, so CircleShape matches every frame with zero allocation
+                        shape = CircleShape
                         clip = true
                     }
-                    .background(Color(0xFF2C2C2E))
+                    .background(LookTheme.cardFill(Color(0xFF2C2C2E)))
+                    .then(LookTheme.border?.let { Modifier.border(it) } ?: Modifier)
             ) {
                 if (!iconTappable && !searchOverlayVisible) {
                     Box(
@@ -354,6 +353,7 @@ fun SubSettingsScaffold(
                     )
                 }
             }
+            }
 
             BackHandler(enabled = searchOverlayVisible) { searchOverlayVisible = false }
 
@@ -382,15 +382,16 @@ fun SubSettingsSearchBar(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
-            .background(Color(0xFF1C1C1E))
-            .padding(horizontal = 20.dp),
-        contentAlignment = Alignment.CenterStart
-    ) {
+        val barShape = com.mochyy.mochymusic.ui.theme.RoundedCornerShape(26.dp)
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .clip(barShape)
+                .lookFill(Color(0xFF1C1C1E), barShape)
+                .padding(horizontal = 20.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
         androidx.compose.foundation.layout.Row(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically
@@ -421,16 +422,20 @@ fun SubSettingsSearchBar(
             )
 
             if (query.isNotEmpty()) {
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.size(8.dp))
-                Icon(
-                    painter = painterResource(R.drawable.close),
-                    contentDescription = stringResource(R.string.settings_clear_search),
-                    tint = Color.White.copy(alpha = 0.7f),
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .clickable { onQueryChange("") }
-                )
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.close),
+                        contentDescription = stringResource(R.string.settings_clear_search),
+                        tint = Color.White.copy(alpha = 0.7f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }

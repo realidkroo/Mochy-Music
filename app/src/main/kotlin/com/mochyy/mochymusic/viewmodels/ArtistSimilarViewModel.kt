@@ -8,12 +8,12 @@ import androidx.lifecycle.viewModelScope
 import com.mochyy.mochymusic.utils.ArtistPageCache
 import com.mochyy.mochymusic.utils.ArtistVideos
 import com.mochyy.mochymusic.utils.reportException
-import com.music.innertube.YouTube
-import com.music.innertube.models.AlbumItem
-import com.music.innertube.models.ArtistItem
-import com.music.innertube.models.PlaylistItem
-import com.music.innertube.models.SongItem
-import com.music.innertube.pages.ArtistPage
+import com.mochyy.mochymusic.backend.CatalogBackend
+import com.mochyy.mochymusic.module.catalog.AlbumItem
+import com.mochyy.mochymusic.module.catalog.ArtistItem
+import com.mochyy.mochymusic.module.catalog.PlaylistItem
+import com.mochyy.mochymusic.module.catalog.SongItem
+import com.mochyy.mochymusic.module.catalog.ArtistPage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -67,7 +67,7 @@ class ArtistSimilarViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val page = _page.value ?: YouTube.artist(artistId)
+            val page = _page.value ?: CatalogBackend.artist(artistId)
                 .onFailure(::reportException)
                 .getOrNull()
                 ?.also {
@@ -90,21 +90,18 @@ class ArtistSimilarViewModel @Inject constructor(
                 .distinctBy { it.id }
             _groups.value = SimilarGroups(artists = artists, playlists = playlists, songs = pickedSongs, albums = pickedAlbums)
 
-            // a handful of the similar artists' pages at once, each given a few seconds; the slow
-            // or failing ones are just left out
+            // a handful of the similar artists' pages at once each given a few seconds, the slow or failing ones are just left out
             val pages = withContext(Dispatchers.IO) {
                 artists.take(5).map { artist ->
                     async {
                         ArtistPageCache.page(artist.id)
-                            ?: withTimeoutOrNull(8_000) { YouTube.artist(artist.id).getOrNull() }
+                            ?: withTimeoutOrNull(8_000) { CatalogBackend.artist(artist.id).getOrNull() }
                                 ?.also { ArtistPageCache.putPage(artist.id, it) }
                     }
                 }.awaitAll()
             }.filterNotNull()
 
-            // the box's own songs first, then three top songs from each similar artist, one artist
-            // at a time so no single one fills the row
-            // one list, deduplicated as a whole: a repeated id would crash the row's keys
+            // the box's own songs first then three top songs from each similar artist one artist at a time so no single one fills the row, as one list deduplicated as a whole since a repeated id would crash the row's keys
             val songs = (pickedSongs + ArtistVideos.interleave(
                 pages.map { similar ->
                     similar.sections

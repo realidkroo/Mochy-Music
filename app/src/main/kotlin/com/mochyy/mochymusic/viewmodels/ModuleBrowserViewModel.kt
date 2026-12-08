@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.mochyy.mochymusic.constants.SimulateForkKey
 import com.mochyy.mochymusic.modules.ModuleRegistry
 import com.mochyy.mochymusic.modules.browser.FeedInstall
+import com.mochyy.mochymusic.modules.browser.FeedKind
 import com.mochyy.mochymusic.modules.browser.FeedModule
 import com.mochyy.mochymusic.modules.browser.FeedResult
 import com.mochyy.mochymusic.modules.browser.ModuleFeed
@@ -53,14 +54,19 @@ class ModuleBrowserViewModel @Inject constructor(
                 .map { it[SimulateForkKey] ?: false }
                 .distinctUntilChanged()
                 .drop(1)
-                .collect { reload() }
+                .collect { reload(fresh = true) }
         }
     }
 
-    /** asks the feed again; what's on screen stays while it does, so a refresh never blanks the list */
-    fun reload() {
+    /** asks the feed again, or takes the list it gave a moment ago unless [fresh]; what's on screen stays while it does, so a refresh never blanks the list */
+    fun reload(fresh: Boolean = false) {
         loadJob?.cancel()
-        loadJob = viewModelScope.launch { _page.value = feed.load() }
+        loadJob = viewModelScope.launch { _page.value = feed.load(fresh) }
+    }
+
+    /** counts a store module added by its link or opened as a web page, which the feed can't see on its own; a zip is counted when it comes down */
+    fun reportAdded(module: FeedModule) {
+        viewModelScope.launch { feed.reportAdded(module.id) }
     }
 
     fun signInUri(): Uri? = feed.signInUri()

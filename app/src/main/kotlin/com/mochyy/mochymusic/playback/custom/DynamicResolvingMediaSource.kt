@@ -47,10 +47,7 @@ class DynamicResolvingMediaSource(
     @Volatile private var fetchError: IOException? = null
     private var fetchScope = CoroutineScope(Dispatchers.IO + Job())
 
-    // The resolved stream's source is built and prepared on the playback thread this source was
-    // prepared on, as Media3 requires. It used to be done on main, which mostly got away with it,
-    // but a DRM session manager binds itself to the thread it's set up on, and one bound to main
-    // never decrypted anything ("DefaultDrmSessionManager accessed on the wrong thread").
+    // the resolved stream's source is built and prepared on the playback thread this source was prepared on as media3 requires, it used to be done on main which mostly got away with it but a drm session manager binds itself to the thread it's set up on and one bound to main never decrypted anything
     @Volatile private var playbackHandler: Handler? = null
     /** bumped on every prepare and release, so a resolution that finishes late is dropped */
     private var generation = 0
@@ -60,9 +57,7 @@ class DynamicResolvingMediaSource(
         playbackHandler = Handler(Looper.myLooper() ?: Looper.getMainLooper())
         val gen = ++generation
 
-        // A source is released and prepared again whenever the player stops and restarts (a
-        // quality change does exactly that). Release cancels the fetch scope, and launching on a
-        // cancelled scope silently does nothing, which left the song buffering forever.
+        // a source is released and prepared again whenever the player stops and restarts like a quality change does, release cancels the fetch scope and launching on a cancelled scope silently does nothing which left the song buffering forever
         fetchScope.cancel()
         fetchScope = CoroutineScope(Dispatchers.IO + Job())
         fetchError = null
@@ -93,74 +88,84 @@ class DynamicResolvingMediaSource(
                 return@launch
             }
 
-            val builder = originalMediaItem.buildUpon().setUri(Uri.parse(result.streamUrl))
-            result.cacheKey?.let(builder::setCustomCacheKey)
-
-            val cleanUrl = result.streamUrl.substringBefore('?')
-            if (result.isDash || cleanUrl.endsWith(".mpd", ignoreCase = true)) {
-                builder.setMimeType(MimeTypes.APPLICATION_MPD)
+            // building a protected stream's drm can throw on some phones, and uncaught here it took the whole app down
+            try {
+                prepareResolved(gen, result)
+            } catch (e: Exception) {
+                Timber.e(e, "Couldn't set up the stream for mediaId: $mediaId")
+                fetchError = if (e is java.io.IOException) e else java.io.IOException(e)
             }
-            if (result.isHls || cleanUrl.endsWith(".m3u8", ignoreCase = true)) {
-                builder.setMimeType(MimeTypes.APPLICATION_M3U8)
-            }
+        }
+    }
 
-            val widevine = result.widevineLicense
-            if (widevine != null) {
-                // a source module's Widevine stream: the device's CDM decrypts, the module licenses
-                val drmManager = WidevineDrm.sessionManager(widevine)
-                builder.setDrmConfiguration(
-                    MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID).setMultiSession(true).build()
-                )
-                prepareChild(gen, mediaSourceFactoryProvider(drmManager), builder.build())
-            } else if (!result.decryptionKey.isNullOrBlank()) {
+    private fun prepareResolved(gen: Int, result: CustomStreamResult) {
+        val builder = originalMediaItem.buildUpon().setUri(Uri.parse(result.streamUrl))
+        result.cacheKey?.let(builder::setCustomCacheKey)
 
-                val drmCallback = object : MediaDrmCallback {
-                    override fun executeProvisionRequest(uuid: UUID, request: ExoMediaDrm.ProvisionRequest): ByteArray {
-                        return ByteArray(0)
-                    }
+        val cleanUrl = result.streamUrl.substringBefore('?')
+        if (result.isDash || cleanUrl.endsWith(".mpd", ignoreCase = true)) {
+            builder.setMimeType(MimeTypes.APPLICATION_MPD)
+        }
+        if (result.isHls || cleanUrl.endsWith(".m3u8", ignoreCase = true)) {
+            builder.setMimeType(MimeTypes.APPLICATION_M3U8)
+        }
 
-                    override fun executeKeyRequest(uuid: UUID, request: ExoMediaDrm.KeyRequest): ByteArray {
-                        try {
-                            val requestStr = String(request.data, Charsets.UTF_8)
-                            val requestJson = JSONObject(requestStr)
-                            val kids = requestJson.getJSONArray("kids")
-                            val kid = kids.getString(0)
+        val widevine = result.widevineLicense
+        if (widevine != null) {
+            // a source module's Widevine stream: the device's CDM decrypts, the module licenses
+            val drmManager = WidevineDrm.sessionManager(widevine)
+            builder.setDrmConfiguration(
+                MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID).setMultiSession(true).build()
+            )
+            prepareChild(gen, mediaSourceFactoryProvider(drmManager), builder.build())
+        } else if (!result.decryptionKey.isNullOrBlank()) {
 
-                            val keyBytes = hexStringToByteArray(result.decryptionKey)
-                            val kBase64Url = Base64.encodeToString(keyBytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
-
-                            val responseJson = JSONObject().apply {
-                                put("keys", JSONArray().apply {
-                                    put(JSONObject().apply {
-                                        put("kty", "oct")
-                                        put("k", kBase64Url)
-                                        put("kid", kid)
-                                    })
-                                })
-                                put("type", "temporary")
-                            }
-                            return responseJson.toString().toByteArray(Charsets.UTF_8)
-                        } catch (e: Exception) {
-                            Timber.e(e, "Failed to generate ClearKey response")
-                            throw RuntimeException(e)
-                        }
-                    }
+            val drmCallback = object : MediaDrmCallback {
+                override fun executeProvisionRequest(uuid: UUID, request: ExoMediaDrm.ProvisionRequest): ByteArray {
+                    return ByteArray(0)
                 }
 
-                val drmManager = DefaultDrmSessionManager.Builder()
-                    .setUuidAndExoMediaDrmProvider(C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
-                    .build(drmCallback)
+                override fun executeKeyRequest(uuid: UUID, request: ExoMediaDrm.KeyRequest): ByteArray {
+                    try {
+                        val requestStr = String(request.data, Charsets.UTF_8)
+                        val requestJson = JSONObject(requestStr)
+                        val kids = requestJson.getJSONArray("kids")
+                        val kid = kids.getString(0)
 
-                val localFactory = mediaSourceFactoryProvider(drmManager)
+                        val keyBytes = hexStringToByteArray(result.decryptionKey)
+                        val kBase64Url = Base64.encodeToString(keyBytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
 
-                builder.setDrmConfiguration(
-                    MediaItem.DrmConfiguration.Builder(C.CLEARKEY_UUID).build()
-                )
-
-                prepareChild(gen, localFactory, builder.build())
-            } else {
-                prepareChild(gen, mediaSourceFactoryProvider(null), builder.build())
+                        val responseJson = JSONObject().apply {
+                            put("keys", JSONArray().apply {
+                                put(JSONObject().apply {
+                                    put("kty", "oct")
+                                    put("k", kBase64Url)
+                                    put("kid", kid)
+                                })
+                            })
+                            put("type", "temporary")
+                        }
+                        return responseJson.toString().toByteArray(Charsets.UTF_8)
+                    } catch (e: Exception) {
+                        Timber.e(e, "Failed to generate ClearKey response")
+                        throw RuntimeException(e)
+                    }
+                }
             }
+
+            val drmManager = DefaultDrmSessionManager.Builder()
+                .setUuidAndExoMediaDrmProvider(C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
+                .build(drmCallback)
+
+            val localFactory = mediaSourceFactoryProvider(drmManager)
+
+            builder.setDrmConfiguration(
+                MediaItem.DrmConfiguration.Builder(C.CLEARKEY_UUID).build()
+            )
+
+            prepareChild(gen, localFactory, builder.build())
+        } else {
+            prepareChild(gen, mediaSourceFactoryProvider(null), builder.build())
         }
     }
 
@@ -168,9 +173,17 @@ class DynamicResolvingMediaSource(
         playbackHandler?.post {
             // released, or prepared again, while the stream was being looked up
             if (gen != generation) return@post
-            val source = factory.createMediaSource(item)
-            innerMediaSource = source
-            prepareChildSource(null, source)
+            // a drm that won't start throws from prepare on the player's own thread, which nothing above catches, so it fails the song like any other stream
+            try {
+                val source = factory.createMediaSource(item)
+                innerMediaSource = source
+                prepareChildSource(null, source)
+            } catch (e: Exception) {
+                Timber.e(e, "Couldn't prepare the stream for mediaId: ${item.mediaId}")
+                if (innerMediaSource != null) runCatching { releaseChildSource(null) }
+                innerMediaSource = null
+                fetchError = if (e is java.io.IOException) e else java.io.IOException(e)
+            }
         }
     }
 

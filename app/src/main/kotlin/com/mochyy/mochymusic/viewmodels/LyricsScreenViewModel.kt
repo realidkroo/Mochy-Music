@@ -19,8 +19,7 @@ class LyricsScreenViewModel
 @Inject
 constructor(
     private val lyricsHelper: LyricsHelper,
-    // Exposed so the lyrics screen can hand it to LyricsTranslationHelper, which persists a
-    // finished translation against the song row.
+    // exposed so the lyrics screen can hand it to the translation helper which saves a finished translation against the sogn row
     val database: MusicDatabase,
 ) : ViewModel() {
     private val requestedIds = mutableSetOf<String>()
@@ -31,28 +30,25 @@ constructor(
 
         viewModelScope.launch(Dispatchers.IO) {
             val existing = database.lyrics(id).first()
-            // YouLyPlus and Paxsenix used to join syllables with spaces ("wa nt yo u"). Their
-            // converters are fixed, but lyrics cached before that keep the split text forever, so
-            // a cached copy from either that still reads as syllable-split is fetched again once.
+            // youlyplus once cached syllables split by spaces ("wa nt yo u"), so a copy that still reads that way is fetched again once
             val staleSyllableSplit = existing != null &&
                 existing.provider in SyllableFixedProviders &&
                 com.mochyy.mochymusic.lyrics.LyricsUtils.isSyllableSplit(existing.lyrics)
-            if (existing != null && !staleSyllableSplit) return@launch
+            // lyrics kept from a source the app no longer asks are fetched again from the ones it does
+            val retiredSource = existing != null && existing.provider in RetiredProviders
+            if (existing != null && existing.stillStands() && !staleSyllableSplit && !retiredSource) return@launch
 
             val lyricsWithProvider = lyricsHelper.getLyrics(mediaMetadata)
             // nothing was asked: not a "not found" to keep
             if (lyricsWithProvider.provider == com.mochyy.mochymusic.lyrics.LyricsHelper.NoConnectionProvider) return@launch
             database.query {
-                upsert(
-                    LyricsEntity(
-                        id = id,
-                        lyrics = lyricsWithProvider.lyrics,
-                        provider = lyricsWithProvider.provider,
-                    ),
-                )
+                upsert(LyricsEntity.fromLookup(id, lyricsWithProvider.lyrics, lyricsWithProvider.provider))
             }
         }
     }
 }
 
-private val SyllableFixedProviders = setOf("YouLyPlus", "Paxsenix")
+private val SyllableFixedProviders = setOf("YouLyPlus")
+
+// sources taken out of the app; what they left in the lyrics cache is replaced the next time it's shown
+private val RetiredProviders = setOf("Paxsenix")

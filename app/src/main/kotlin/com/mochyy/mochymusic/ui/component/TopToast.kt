@@ -1,10 +1,4 @@
-// TopToast.kt
-//
-// Feedback for an action ("Added to Queue", "Removed from playlist - Undo", "Stream failed") as a
-// dark pill that drops in from the top of the screen. TopToaster is a process-wide singleton so it
-// can be called from anywhere - a menu, a view model, the playback service - and TopToastHost, put
-// once above the app, draws whatever it holds. A new toast replaces the one showing; a swipe up
-// puts one away early.
+// feedback for an action like added to queue, removed from playlist with undo or stream failed as a dark pill that drops in from the top of the screen, the toaster is a process wide singleton so it can be called from anywhere and the host above the app draws whatever it holds, a new toast replaces the one showing and a swipe up puts one away early
 
 package com.mochyy.mochymusic.ui.component
 
@@ -22,6 +16,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,8 +31,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +57,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.stableSystemBars
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,10 +87,7 @@ object TopToaster {
     private val state = MutableStateFlow<TopToast?>(null)
     val current: StateFlow<TopToast?> = state.asStateFlow()
 
-    /**
-     * Shows [text] with a cover (or [iconRes] when there is none). With an [actionLabel] the pill
-     * carries "-> label", which runs [onAction] and closes it; those stay up a little longer.
-     */
+    // shows the text with a cover or an icon when ther is none, with an action label the pill carries the label which runs the action and closes it, and those stay up a little longer
     fun show(
         text: String,
         thumbnail: String? = null,
@@ -116,8 +108,8 @@ object TopToaster {
     }
 }
 
-private val ToastCard = Color(0xFF1E1E1E)
-private val ToastSquare = Color(0xFFD9D9D9)
+private val ToastCard: Color get() = com.mochyy.mochymusic.ui.theme.LookTheme.cardFill(Color(0xFF1E1E1E))
+private val ToastSquare: Color get() = com.mochyy.mochymusic.ui.theme.LookTheme.placeholderFill(Color(0xFFD9D9D9))
 private val ToastError = Color(0xFFEE5A52)
 private val ToastEase = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
@@ -136,16 +128,19 @@ fun TopToastHost(modifier: Modifier = Modifier) {
             targetState = toast,
             contentKey = { it?.id },
             transitionSpec = {
-                (
-                    slideInVertically(spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMedium)) { -it - 40 } +
-                        fadeIn(tween(160)) +
-                        scaleIn(tween(320, easing = ToastEase), initialScale = 0.92f)
-                    ) togetherWith (
-                    slideOutVertically(tween(260, easing = ToastEase)) { -it - 40 } + fadeOut(tween(200))
-                    ) using SizeTransform(clip = false) { _, _ -> tween(1) }
+                if (com.mochyy.mochymusic.ui.theme.LookTheme.flickerMotion) {
+                    (com.mochyy.mochymusic.ui.theme.FlickerEnter togetherWith com.mochyy.mochymusic.ui.theme.FlickerExit) using SizeTransform(clip = false) { _, _ -> tween(1) }
+                } else {
+                    (
+                        slideInVertically(spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMedium)) { -it - 40 } +
+                            fadeIn(tween(160)) +
+                            scaleIn(tween(320, easing = ToastEase), initialScale = 0.92f)
+                        ) togetherWith (
+                        slideOutVertically(tween(260, easing = ToastEase)) { -it - 40 } + fadeOut(tween(200))
+                        ) using SizeTransform(clip = false) { _, _ -> tween(1) }
+                }
             },
-            // full width, top-centred: with nothing left to show the box shrinks, and an exiting pill
-            // would otherwise be re-aligned into the shrinking box and jump sideways before it leaves
+            // full width and top centred, with nothing left to show the box shrinks and an exiting pill would be re-aligned into it and jump sideways before it leaves
             contentAlignment = Alignment.TopCenter,
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -168,14 +163,17 @@ private fun ToastPill(toast: TopToast) {
         delay(toast.durationMs)
         TopToaster.dismiss(toast.id)
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer { translationY = lift.value }
-            .shadow(14.dp, RoundedCornerShape(30.dp), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(RoundedCornerShape(30.dp))
-            .background(ToastCard)
+        val toastShape = RoundedCornerShape(30.dp)
+        val toastBorder = com.mochyy.mochymusic.ui.theme.LookTheme.border
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { translationY = lift.value }
+                .then(if (toastBorder == null) Modifier.shadow(14.dp, toastShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black) else Modifier)
+                .clip(toastShape)
+                .background(ToastCard)
+                .then(if (toastBorder != null) Modifier.border(toastBorder, toastShape) else Modifier)
             .pointerInput(toast.id) {
                 // dragging up closes it; it follows the finger only that way
                 detectVerticalDragGestures(

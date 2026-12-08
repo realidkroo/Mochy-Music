@@ -22,12 +22,14 @@ import com.mochyy.mochymusic.link.LinkPeer
 import com.mochyy.mochymusic.link.LinkPlayer
 import com.mochyy.mochymusic.link.LinkRequest
 import com.mochyy.mochymusic.link.LinkResponse
+import com.mochyy.mochymusic.link.LinkSkews
 import com.mochyy.mochymusic.link.LinkWire
 import com.mochyy.mochymusic.playback.DownloadUtil
 import com.mochyy.mochymusic.utils.dataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -74,6 +76,9 @@ class PhoneLinkHost @Inject constructor(
     private val _arrivals = MutableSharedFlow<LiveDevice>(extraBufferCapacity = 4)
     val arrivals: SharedFlow<LiveDevice> = _arrivals.asSharedFlow()
 
+    // when computers were last caught up from the backup cloud
+    @Volatile private var cloudCaughtUpAt = 0L
+
     // when each tv last streamed a song from this phone, for the notification's "streaming" line
     private val _lastStream = MutableStateFlow<Map<String, Long>>(emptyMap())
     val lastStream: StateFlow<Map<String, Long>> = _lastStream.asStateFlow()
@@ -116,8 +121,7 @@ class PhoneLinkHost @Inject constructor(
             _menuShown.value = value
         }
 
-    // the background switch lives here too, so the boot receiver can read it without the settings store;
-    // opt-in (defaults off) so closing mochy doesn't keep the process and connected-device notification alive in ram
+    // the background switch lives here too so the boot receiver can read it without the settings store, opt in and off by default so closing mochy doesn't keep the process and connected device notification alive in ram
     var staysReachable: Boolean
         get() = prefs.getBoolean(StayKey, false)
         set(value) {
@@ -149,6 +153,7 @@ class PhoneLinkHost @Inject constructor(
     private val verifier = LinkAuth.Verifier()
     private val control = LinkControlRoutes(context)
     private val peers = PhonePeers(context, this, scope)
+    private val streamLocks = StreamLocks(context, scope)
 
     // where the link server listens, -1 while it's down
     val port: Int get() = if (server.isRunning) server.port else -1
@@ -205,12 +210,27 @@ class PhoneLinkHost @Inject constructor(
         advert = null
         advertPort = -1
         server.stop()
+        streamLocks.release()
     }
 
     fun appShown() {
         _foreground.value = true
         scope.launch(Dispatchers.IO) {
             if (_devices.value.isNotEmpty()) refresh()
+            // a moment for the computer to say hello first, since one on this wi-fi syncs straight over it
+            delay(CloudCatchUpWaitMs)
+            if (_foreground.value && System.currentTimeMillis() - cloudCaughtUpAt >= CloudShare.everyMinutes(context) * 60_000L) catchUpFromCloud()
+        }
+    }
+
+    // computers that aren't on this wi-fi are caught up from what they last put in the backup cloud, on the backup's own timer
+    suspend fun catchUpFromCloud() {
+        val away = _devices.value.filter { it.kind == DeviceKind.Desktop && it.mirrorLibrary && liveDevice(it.id) == null }.map { it.id }
+        if (away.isEmpty()) return
+        cloudCaughtUpAt = System.currentTimeMillis()
+        CloudShare.manager(context).takeComputerDrops(away) { id, changes ->
+            library.applyChanges(changes, id)
+            revision.incrementAndGet()
         }
     }
 
@@ -345,13 +365,13 @@ class PhoneLinkHost @Inject constructor(
     }
 
     // this phone's id and the key it shares with one device, for signing a call to it
-    private fun credentials(key: String) = LinkCredentials(LinkIdentity.id(context), key)
+    private fun credentials(device: LiveDevice) = LinkCredentials(LinkIdentity.id(context), device.key, LinkSkews.of(device.id))
 
     // sends one call to a device that's around: a get without a body, a post with one; null when it couldn't be reached or said no
     suspend fun tell(device: LiveDevice, path: String, body: JSONObject? = null): JSONObject? = withContext(Dispatchers.IO) {
         runCatching {
             val url = "${LinkWire.baseUrl(device.host, device.port)}$path"
-            val response = if (body == null) LinkWire.get(url, credentials(device.key)) else LinkWire.postJson(url, credentials(device.key), body.toString())
+            val response = if (body == null) LinkWire.get(url, credentials(device)) else LinkWire.postJson(url, credentials(device), body.toString())
             response.use { if (it.isSuccessful) JSONObject(it.body.string().ifBlank { "{}" }) else null }
         }.getOrNull()
     }
@@ -362,7 +382,7 @@ class PhoneLinkHost @Inject constructor(
         forget(id)
         if (live != null && !live.kind.isTv) {
             scope.launch(Dispatchers.IO) {
-                runCatching { LinkWire.postJson("${LinkWire.baseUrl(live.host, live.port)}/unlink", credentials(live.key), "{}").close() }
+                runCatching { LinkWire.postJson("${LinkWire.baseUrl(live.host, live.port)}/unlink", credentials(live), "{}").close() }
             }
         }
     }
@@ -370,6 +390,7 @@ class PhoneLinkHost @Inject constructor(
     // drops a device on this side only, when it unlinked this phone or the person unlinked it here
     internal fun forget(id: String) {
         _live.update { it - id }
+        ComputerFiles.forget(id)
         change { list -> list.filterNot { it.id == id } }
         refresh()
         syncBackgroundService()
@@ -386,6 +407,10 @@ class PhoneLinkHost @Inject constructor(
         val live = LiveDevice(device.id, device.name, device.kind, host, port, device.key, now)
         _live.update { it + (device.id to live) }
         if (!device.kind.isTv && (device.host != host || device.port != port)) update(device.id) { it.copy(host = host, port = port) }
+        // a computer's shared songs are asked for when it turns up, and again once the list has gone stale
+        if (device.kind == DeviceKind.Desktop && (!wasAround || ComputerFiles.stale(device.id, now))) {
+            scope.launch(Dispatchers.IO) { ComputerFiles.fetch(device.id, LinkWire.baseUrl(host, port), credentials(live)) }
+        }
         if (wasAround) return
         _arrivals.tryEmit(live)
         if (device.kind.isTv && notifySync) PhoneLinkNotices.connected(context, device.name)
@@ -408,9 +433,9 @@ class PhoneLinkHost @Inject constructor(
         // a device still on the old protocol sends its key in a header; told to update rather than turned away as unpaired, which made it forget this phone
         if (request.header(LinkWire.OldKeyHeader) != null) return LinkResponse.status(426, "update mochy on that device")
         // the call must be signed by a paired device's key; the key itself is never in the call
-        val from = verifier.verify(request) { id -> _devices.value.firstOrNull { it.id == id }?.key }
-        val device = from?.let { id -> _devices.value.firstOrNull { it.id == id } }
-            ?: return LinkResponse.status(401, "not paired")
+        val verdict = verifier.check(request) { id -> _devices.value.firstOrNull { it.id == id }?.key }
+        val device = verdict.id?.let { id -> _devices.value.firstOrNull { it.id == id } }
+            ?: return LinkResponse.refused(LinkIdentity.id(context), verdict.reason ?: "unknown")
         seen(device)
         return when {
             request.path == "/hello" -> hello(request, device)
@@ -426,17 +451,29 @@ class PhoneLinkHost @Inject constructor(
                 }
             }
             request.path == "/files" -> LinkResponse.json(if (device.streamLocal) library.files().toString() else "[]")
+            request.path.startsWith("/cover/") -> {
+                if (!device.streamLocal) return LinkResponse.status(403, "streaming is off")
+                library.cover(request.path.removePrefix("/cover/"))
+            }
             request.path.startsWith("/file/") -> {
                 if (!device.streamLocal) return LinkResponse.status(403, "streaming is off")
                 _lastStream.update { it + (device.id to System.currentTimeMillis()) }
+                streamLocks.touch()
                 library.file(request, request.path.removePrefix("/file/"))
             }
             request.path == "/changes" && request.method == "POST" -> {
                 if (device.mirrorLibrary) {
-                    library.applyChanges(JSONObject(request.bodyText()))
+                    library.applyChanges(JSONObject(request.bodyText()), device.id)
                     revision.incrementAndGet()
                 }
                 LinkResponse.json("{}")
+            }
+            // a computer keeps in step through this phone's backup cloud while they're apart; the login goes over sealed with their own key
+            request.path == "/cloud" -> {
+                if (device.kind != DeviceKind.Desktop || !device.mirrorLibrary) return LinkResponse.status(403, "library sharing is off")
+                val payload = runBlocking { CloudShare.payload(context) }
+                val answer = JSONObject().apply { if (payload != null) put("sealed", LinkAuth.seal(device.key, payload.toString())) }
+                LinkResponse.json(answer.toString())
             }
             request.path == "/unlink" && request.method == "POST" -> {
                 forget(device.id)
@@ -537,10 +574,10 @@ class PhoneLinkHost @Inject constructor(
         if (notifySync) PhoneLinkNotices.synced(context, device.name)
     }
 
-    // written at most once a minute, a tv calls every few seconds while it's open
+    // persisted at most every 15 minutes so routine tv hellos don't re-encrypt keystore and rewrite flash every minute
     private fun seen(device: PairedDevice) {
         val now = System.currentTimeMillis()
-        if (now - device.lastSeenAt < 60_000) return
+        if (now - device.lastSeenAt < 900_000L) return
         update(device.id) { it.copy(lastSeenAt = now) }
     }
 
@@ -551,6 +588,9 @@ class PhoneLinkHost @Inject constructor(
 
         // how many devices one phone keeps; past this the list is a chore and the wi-fi gets chatty
         const val MaxDevices = 10
+
+        // a little longer than a hello takes to come round, so a computer here isn't looked for in the cloud
+        private const val CloudCatchUpWaitMs = 30_000L
 
         // what a phone in pairing mode answers when it already has all the devices it takes
         internal const val FullReply = "full"
