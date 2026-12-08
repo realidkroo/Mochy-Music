@@ -605,6 +605,19 @@ fun NavGraphBuilder.navigationBuilder(
     coverSourceComposable(com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute) {
         com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserScreen(navController = navController)
     }
+    // one of the store's charts on its own page, on the store's own list so it never asks the feed again
+    coverSourceComposable(
+        route = com.mochyy.mochymusic.ui.screens.settings.modules.ModuleChartRoutePattern,
+        arguments = listOf(navArgument("chart") { type = NavType.StringType }),
+    ) { entry ->
+        val browser = remember(entry) { navController.getBackStackEntry(com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute) }
+        com.mochyy.mochymusic.ui.screens.settings.modules.ModuleChartScreen(
+            navController = navController,
+            chart = com.mochyy.mochymusic.modules.browser.StoreChart.fromWire(entry.arguments?.getString("chart"))
+                ?: com.mochyy.mochymusic.modules.browser.StoreChart.Popular,
+            viewModel = hiltViewModel(browser),
+        )
+    }
     composable(
         route = com.mochyy.mochymusic.ui.screens.settings.modules.ModuleStoreRoutePattern,
         arguments = listOf(navArgument("post") { type = NavType.StringType }),

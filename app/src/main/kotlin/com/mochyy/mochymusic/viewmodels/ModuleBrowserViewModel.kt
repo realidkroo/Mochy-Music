@@ -54,14 +54,19 @@ class ModuleBrowserViewModel @Inject constructor(
                 .map { it[SimulateForkKey] ?: false }
                 .distinctUntilChanged()
                 .drop(1)
-                .collect { reload() }
+                .collect { reload(fresh = true) }
         }
     }
 
-    /** asks the feed again; what's on screen stays while it does, so a refresh never blanks the list */
-    fun reload() {
+    /** asks the feed again, or takes the list it gave a moment ago unless [fresh]; what's on screen stays while it does, so a refresh never blanks the list */
+    fun reload(fresh: Boolean = false) {
         loadJob?.cancel()
-        loadJob = viewModelScope.launch { _page.value = feed.load() }
+        loadJob = viewModelScope.launch { _page.value = feed.load(fresh) }
+    }
+
+    /** counts a store module added by its link or opened as a web page, which the feed can't see on its own; a zip is counted when it comes down */
+    fun reportAdded(module: FeedModule) {
+        viewModelScope.launch { feed.reportAdded(module.id) }
     }
 
     fun signInUri(): Uri? = feed.signInUri()
@@ -108,25 +113,6 @@ fun List<FeedModule>.matching(query: String, category: String?): List<FeedModule
 }
 
 private val PaidWords = Regex("paid|premium", RegexOption.IGNORE_CASE)
-
-/** the store's search by tiles */
-enum class StorePreset { MustHave, Popular, HiRes, Minigame }
-
-/** narrows or orders the list for a search by tile, reading the forum's tags, the chart and the maker's words; null leaves it as it is */
-fun List<FeedModule>.preset(preset: StorePreset?, chart: List<FeedModule>): List<FeedModule> {
-    fun FeedModule.says(vararg words: String): Boolean {
-        val text = (tags + blurb).joinToString(" ").lowercase()
-        return words.any { it in text }
-    }
-    val rank = chart.withIndex().associate { (i, m) -> m.id to i }
-    return when (preset) {
-        null -> this
-        StorePreset.MustHave -> filter { it.says("must have", "must-have", "essential") || (rank[it.id] ?: Int.MAX_VALUE) < 5 }
-        StorePreset.Popular -> sortedBy { rank[it.id] ?: Int.MAX_VALUE }
-        StorePreset.HiRes -> filter { it.kind == FeedKind.Source && it.says("hi-res", "hires", "hi res", "lossless", "flac", "24-bit") }
-        StorePreset.Minigame -> filter { it.says("minigame", "game") }
-    }
-}
 
 /** what the spinner on one of a pack's modules goes by */
 fun packKey(module: FeedModule, item: PackItem) = "${module.id}/${item.id}"

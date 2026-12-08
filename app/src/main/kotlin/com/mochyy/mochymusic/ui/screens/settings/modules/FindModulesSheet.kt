@@ -102,6 +102,53 @@ fun PopupSheetState.showAddCheckedSheet(ready: LinkCheck.Ready, viewModel: Modul
     }
 }
 
+/** a .mochypck from the store, already fetched and checked: the same pack sheet one picked from the phone gets */
+fun PopupSheetState.showAddCheckedPackSheet(prepared: PreparedPack, viewModel: ModulesViewModel, onAdded: (String) -> Unit) {
+    var sheet: PopupSheetHandle? = null
+    sheet = showWithHandle {
+        AddCheckedPackContent(
+            prepared = prepared,
+            viewModel = viewModel,
+            onAdded = { id ->
+                sheet?.dismiss()
+                onAdded(id)
+            },
+            onCancel = {
+                prepared.stagedFile.delete()
+                sheet?.dismiss()
+            },
+        )
+    }
+}
+
+@Composable
+private fun AddCheckedPackContent(prepared: PreparedPack, viewModel: ModulesViewModel, onAdded: (String) -> Unit, onCancel: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var adding by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        ConfirmAddPack(
+            prepared = prepared,
+            adding = adding,
+            storeReady = viewModel.storeReady,
+            isTaken = { viewModel.isTaken(prepared.index.packId, it) },
+            onInstall = { chosen ->
+                adding = true
+                scope.launch {
+                    val added = viewModel.installPack(prepared, chosen)
+                    val first = added?.providerIds?.firstOrNull()
+                    if (first != null) return@launch onAdded(first)
+                    adding = false
+                    problem = context.getString(R.string.modules_code_broken)
+                }
+            },
+            onCancel = onCancel,
+        )
+        problem?.let { ProblemText(it) }
+    }
+}
+
 @Composable
 private fun AddCheckedContent(ready: LinkCheck.Ready, viewModel: ModulesViewModel, onAdded: (String) -> Unit, onCancel: () -> Unit) {
     val context = LocalContext.current

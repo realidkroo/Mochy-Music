@@ -49,7 +49,8 @@ import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
-import com.mochyy.mochymusic.viewmodels.StorePreset
+import com.mochyy.mochymusic.modules.browser.FeedResult
+import com.mochyy.mochymusic.modules.browser.StoreChart
 
 internal val BrowserCard = Color(0xFF292929)
 internal val BrowserChipOn = Color(0xFF525252)
@@ -182,8 +183,12 @@ private fun ModuleRow(module: FeedModule, action: BrowserAction, fetching: Boole
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(module.name, color = Color.White, fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, letterSpacing = (-0.3).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            module.author?.let {
-                Text(stringResource(R.string.module_browser_by, it), color = BrowserSoft, fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // who made it and how many have it, on one line
+            val by = module.author?.let { stringResource(R.string.module_browser_by, it) }
+            val downloads = module.downloads.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.module_browser_downloads, it, compactCount(it)) }
+            val line = listOfNotNull(by, downloads).joinToString(" · ")
+            if (line.isNotEmpty()) {
+                Text(line, color = BrowserSoft, fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // the list shows its flairs in the same colours as the hub; version and size wait on its page
             if (detail && module.tags.isNotEmpty()) {
@@ -346,18 +351,14 @@ private val BrowserAction.isBright get() = this == BrowserAction.Add || this == 
 
 /** the store's search by tiles in a 2 by 2 grid; a tap narrows the list below, a second tap lets it go */
 @Composable
-internal fun SearchByTiles(selected: StorePreset?, onSelect: (StorePreset) -> Unit, modifier: Modifier = Modifier) {
-    val tiles = listOf(
-        Triple(StorePreset.MustHave, R.string.module_store_must_have, Color(0xFF69F0AE)),
-        Triple(StorePreset.Popular, R.string.module_store_popular, Color(0xFFFF8AD8)),
-        Triple(StorePreset.HiRes, R.string.module_store_hi_res, Color(0xFF7CB8FF)),
-        Triple(StorePreset.Minigame, R.string.module_store_minigame, Color(0xFFF2D14B)),
-    )
+internal fun SearchByTiles(store: FeedResult.Modules, onOpen: (StoreChart) -> Unit, modifier: Modifier = Modifier) {
+    val tiles = listOf(StoreChart.MustHave, StoreChart.Popular, StoreChart.HiRes, StoreChart.Minigames)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         tiles.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { (preset, label, tint) ->
-                    SearchByTile(stringResource(label), tint, picked = selected == preset, onClick = { onSelect(preset) }, modifier = Modifier.weight(1f))
+                row.forEach { chart ->
+                    val modules = remember(store, chart) { store.chartList(chart) }
+                    SearchByTile(stringResource(chart.label), chart.tint, modules, onClick = { onOpen(chart) }, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -366,22 +367,24 @@ internal fun SearchByTiles(selected: StorePreset?, onSelect: (StorePreset) -> Un
 
 // a borderless matte card with a big soft circle cut off at its left edge and the label bottom-right like the mockup
 @Composable
-private fun SearchByTile(label: String, tint: Color, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun SearchByTile(label: String, tint: Color, modules: List<FeedModule>, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
             .height(82.dp)
             .clip(RoundedCornerShape(22.dp))
-            .background(if (picked) Color.White else BrowserCard)
+            .background(BrowserCard)
             .clickable(onClick = onClick)
             .drawBehind {
-                drawCircle(tint.copy(alpha = if (picked) 0.9f else 0.72f), radius = size.height * 0.48f, center = Offset(size.height * 0.14f, size.height * 0.64f))
+                drawCircle(tint.copy(alpha = 0.72f), radius = size.height * 0.48f, center = Offset(size.height * 0.14f, size.height * 0.64f))
             }
             .padding(start = 52.dp, end = 14.dp, top = 10.dp, bottom = 12.dp),
         contentAlignment = Alignment.BottomEnd,
     ) {
+        // a peek at what's inside: the first few icons stacked in the corner
+        TileIcons(modules.take(3), Modifier.align(Alignment.TopEnd))
         Text(
             label,
-            color = if (picked) Color.Black else Color.White,
+            color = Color.White,
             fontFamily = InterFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 15.sp,
@@ -392,4 +395,24 @@ private fun SearchByTile(label: String, tint: Color, picked: Boolean, onClick: (
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+// up to three icons overlapping, each ringed in the card's grey so they read apart
+@Composable
+private fun TileIcons(modules: List<FeedModule>, modifier: Modifier = Modifier) {
+    if (modules.isEmpty()) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
+        modules.forEach { module ->
+            Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(BrowserCard).padding(1.5.dp)) {
+                ModuleLogo(module.moduleId ?: module.id, module.name, size = 21, art = module.icon, corner = 0.28f, fromStore = true)
+            }
+        }
+    }
+}
+
+/** a count kept short for a card's line: 980, 1.2k, 3.4M */
+internal fun compactCount(n: Int): String = when {
+    n < 1_000 -> n.toString()
+    n < 1_000_000 -> String.format(java.util.Locale.getDefault(), "%.1fk", n / 1_000f).replace(Regex("[.,]0k$"), "k")
+    else -> String.format(java.util.Locale.getDefault(), "%.1fM", n / 1_000_000f).replace(Regex("[.,]0M$"), "M")
 }

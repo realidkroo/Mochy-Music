@@ -560,4 +560,15 @@
     <string name="modules_pack_id_taken">It goes by the same inside name as a module you already have (%1$s). Remove that one first, or ask its maker to rename theirs.</string>
     <string name="modules_pack_unknown_problem">Mochy couldn\'t check that pack, so it wasn\'t added. Try downloading it again.</string>
 
+    <!-- the store's chart pages -->
+    <plurals name="module_browser_downloads">
+        <item quantity="one">%s download</item>
+        <item quantity="other">%s downloads</item>
+    </plurals>
+    <string name="module_chart_empty">Nothing here yet. The mods fill this one from Discord.</string>
+    <string name="module_chart_top_picks_blurb">The five the mods love most right now.</string>
+    <string name="module_chart_popular_blurb">What people add the most. Each person counts once.</string>
+    <string name="module_chart_must_have_blurb">The ones the mods think everyone should try.</string>
+    <string name="module_chart_hi_res_blurb">Sources that play lossless and hi-res sound.</string>
+    <string name="module_chart_minigames_blurb">Little games that run right inside Mochy.</string>
 </resources>

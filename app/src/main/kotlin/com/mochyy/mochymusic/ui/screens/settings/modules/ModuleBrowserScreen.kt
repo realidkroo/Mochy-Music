@@ -75,6 +75,7 @@ import com.mochyy.mochymusic.modules.ModuleRegistry.LinkCheck
 import com.mochyy.mochymusic.modules.browser.FeedInstall
 import com.mochyy.mochymusic.modules.browser.FeedModule
 import com.mochyy.mochymusic.modules.browser.FeedResult
+import com.mochyy.mochymusic.modules.browser.StoreChart
 import com.mochyy.mochymusic.modules.browser.PackItem
 import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
@@ -86,9 +87,7 @@ import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.ModuleBrowserViewModel
 import com.mochyy.mochymusic.viewmodels.ModulesViewModel
-import com.mochyy.mochymusic.viewmodels.StorePreset
 import com.mochyy.mochymusic.viewmodels.matching
-import com.mochyy.mochymusic.viewmodels.preset
 import kotlinx.coroutines.launch
 
 const val ModuleBrowserRoute = "module_browser"
@@ -115,7 +114,6 @@ fun ModuleBrowserScreen(
     val entries by modules.entries.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
-    var preset by rememberSaveable { mutableStateOf<StorePreset?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var termsAccepted by rememberPreference(ModuleStoreTermsKey, 0)
     val (username) = rememberPreference(UsernameKey, "")
@@ -134,8 +132,8 @@ fun ModuleBrowserScreen(
         else -> 1
     }
     val store = page as? FeedResult.Modules
-    val rows = remember(store, query, category, preset, columns) {
-        store?.modules?.matching(query, category)?.preset(preset, store.chart).orEmpty().chunked(columns)
+    val rows = remember(store, query, category, columns) {
+        store?.modules?.matching(query, category).orEmpty().chunked(columns)
     }
     val pending = remember(store, entries, added) { pendingUpdates(store?.modules.orEmpty(), entries, added) }
     val featuredWidth = min(pageWidth - StorePadding - FeaturedPeek, FeaturedMaxWidth)
@@ -205,8 +203,7 @@ fun ModuleBrowserScreen(
                         featuredWidth = featuredWidth,
                         pending = pending,
                         onUpdates = { overlay.showModuleUpdates(viewModel, modules) },
-                        preset = preset,
-                        onPreset = { picked -> preset = if (preset == picked) null else picked },
+                        onChart = { chart -> navController.navigate(moduleChartRoute(chart)) },
                         added = added,
                         fetching = fetching,
                         onOpen = open,
@@ -267,8 +264,7 @@ private fun LazyListScope.storeItems(
     featuredWidth: Dp,
     pending: List<PendingUpdate>,
     onUpdates: () -> Unit,
-    preset: StorePreset?,
-    onPreset: (StorePreset) -> Unit,
+    onChart: (StoreChart) -> Unit,
     added: AddedModules,
     fetching: String?,
     onOpen: (FeedModule) -> Unit,
@@ -292,7 +288,7 @@ private fun LazyListScope.storeItems(
         BrowserSectionTitle(stringResource(R.string.module_store_search_by), Modifier.padding(start = StorePadding, end = StorePadding, bottom = 14.dp))
     }
     item(key = "search-by", contentType = "search-by") {
-        SearchByTiles(preset, onPreset, Modifier.padding(start = StorePadding, end = StorePadding, bottom = 26.dp))
+        SearchByTiles(store, onChart, Modifier.padding(start = StorePadding, end = StorePadding, bottom = 26.dp))
     }
     item(key = CategoriesKey, contentType = "title") {
         Box(
@@ -419,12 +415,19 @@ internal fun rememberStoreAdd(viewModel: ModuleBrowserViewModel, modules: Module
                 context.openDevUrl(module.postUrl)
             } else if (module.install == FeedInstall.Web) {
                 context.openDevUrl(module.link ?: module.postUrl)
+                viewModel.reportAdded(module)
             } else if (module.install == FeedInstall.Pack) {
                 navController.navigate(moduleStoreRoute(module.id))
             } else {
                 scope.launch {
+                    // a linked module never comes through the feed's zip, so the store is told once it's in
+                    val added = { id: String ->
+                        if (module.install == FeedInstall.Link) viewModel.reportAdded(module)
+                        navController.navigate(moduleRoute(id))
+                    }
                     when (val result = viewModel.fetch(module)) {
-                        is LinkCheck.Ready -> overlay.showAddCheckedSheet(result, modules) { id -> navController.navigate(moduleRoute(id)) }
+                        is LinkCheck.Ready -> overlay.showAddCheckedSheet(result, modules, added)
+                        is LinkCheck.ReadyPack -> overlay.showAddCheckedPackSheet(result.prepared, modules, added)
                         LinkCheck.Unreachable -> Toast.makeText(context, context.getString(R.string.module_browser_fetch_failed, module.name), Toast.LENGTH_LONG).show()
                         else -> linkProblem(context, result)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
                     }
@@ -447,8 +450,13 @@ internal fun rememberPackAdd(viewModel: ModuleBrowserViewModel, modules: Modules
                 context.openDevUrl(module.postUrl)
             } else {
                 scope.launch {
+                    val added = { id: String ->
+                        if (item.isLink) viewModel.reportAdded(module)
+                        navController.navigate(moduleRoute(id))
+                    }
                     when (val result = viewModel.fetchItem(module, item)) {
-                        is LinkCheck.Ready -> overlay.showAddCheckedSheet(result, modules) { id -> navController.navigate(moduleRoute(id)) }
+                        is LinkCheck.Ready -> overlay.showAddCheckedSheet(result, modules, added)
+                        is LinkCheck.ReadyPack -> overlay.showAddCheckedPackSheet(result.prepared, modules, added)
                         LinkCheck.Unreachable -> Toast.makeText(context, context.getString(R.string.module_browser_fetch_failed, item.name), Toast.LENGTH_LONG).show()
                         else -> linkProblem(context, result)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
                     }
