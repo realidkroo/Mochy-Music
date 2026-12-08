@@ -35,6 +35,7 @@ class TvStore(private val context: Context) {
             onboardingComplete = prefs[KEY_ONBOARDING] ?: false,
             motionEnabled = prefs[KEY_MOTION] ?: true,
             crossfadeSec = prefs[KEY_CROSSFADE_SEC] ?: if (defaultLowPower) 0 else 5,
+            preferMonochrome = prefs[KEY_PREFER_MONOCHROME] ?: true,
         )
     }
 
@@ -103,6 +104,10 @@ class TvStore(private val context: Context) {
 
     suspend fun setOledShift(enabled: Boolean) {
         context.tvDataStore.edit { it[KEY_OLED_SHIFT] = enabled }
+    }
+
+    suspend fun setPreferMonochrome(enabled: Boolean) {
+        context.tvDataStore.edit { it[KEY_PREFER_MONOCHROME] = enabled }
     }
 
     suspend fun setEqPreset(preset: TvEqPreset) {
@@ -200,6 +205,7 @@ class TvStore(private val context: Context) {
         val KEY_SPATIAL_AUDIO = booleanPreferencesKey("spatial_audio")
         val KEY_LOUDNESS_BOOST = booleanPreferencesKey("loudness_boost")
         val KEY_CROSSFADE_SEC = intPreferencesKey("crossfade_sec")
+        val KEY_PREFER_MONOCHROME = booleanPreferencesKey("prefer_monochrome")
         val KEY_LIKED_TRACKS = stringPreferencesKey("liked_tracks_json")
         val KEY_RECENT_TRACKS = stringPreferencesKey("recent_tracks_json")
         val KEY_RECENT_SEARCHES = stringPreferencesKey("recent_searches_json")

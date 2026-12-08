@@ -47,6 +47,7 @@ fun TvSettingsScreen(
     onToggleOledShift: () -> Unit,
     onCycleSleepTimer: () -> Unit,
     onCycleCrossfade: () -> Unit = {},
+    onTogglePreferMonochrome: () -> Unit = {},
     linkState: TvLinkUiState = TvLinkUiState(),
     onOpenPhonePairing: () -> Unit = {},
     onTogglePhoneControl: () -> Unit = {},
@@ -190,6 +191,15 @@ fun TvSettingsScreen(
                     onClick = onToggleMotion,
                 )
             }
+        }
+
+        item(key = "music_source") {
+            SettingRow(
+                title = "Music Source (Monochrome)",
+                subtitle = "Auto picks Monochrome FLAC on fast Wi-Fi/Ethernet and falls back to YouTube Music if unavailable or on slow networks.",
+                value = if (settings.preferMonochrome) "Auto (Network)" else "YouTube First",
+                onClick = onTogglePreferMonochrome,
+            )
         }
 
         item(key = "quality") {

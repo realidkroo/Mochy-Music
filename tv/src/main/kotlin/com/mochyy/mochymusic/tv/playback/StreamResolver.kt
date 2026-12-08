@@ -1,14 +1,27 @@
 package com.mochyy.mochymusic.tv.playback
 
+import android.util.Log
+import com.mochyy.mochymusic.module.HttpRequest
+import com.mochyy.mochymusic.module.HttpResponse
+import com.mochyy.mochymusic.module.ModuleHost
+import com.mochyy.mochymusic.module.ModuleStorage
+import com.mochyy.mochymusic.module.ResolveResult
+import com.mochyy.mochymusic.module.TrackQuery
+import com.mochyy.mochymusic.module.monochrome.MonochromeModule
 import com.mochyy.mochymusic.tv.data.TvAudioQuality
+import com.mochyy.mochymusic.tv.data.TvTrack
 import com.music.innertube.YouTube
 import com.music.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_ATV
 import com.music.innertube.models.YouTubeClient
 import com.music.innertube.models.response.PlayerResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 object StreamResolver {
@@ -25,10 +38,57 @@ object StreamResolver {
 
     private val probeClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(6, TimeUnit.SECONDS)
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
             .followRedirects(true)
             .build()
+    }
+
+    private val monochrome: MonochromeModule by lazy {
+        MonochromeModule().apply {
+            attach(
+                object : ModuleHost {
+                    private val mem = ConcurrentHashMap<String, String>()
+                    override val storage: ModuleStorage = object : ModuleStorage {
+                        override fun get(key: String): String? = mem[key]
+                        override fun set(key: String, value: String?) {
+                            if (value == null) mem.remove(key) else mem[key] = value
+                        }
+                    }
+
+                    override fun http(request: HttpRequest): HttpResponse {
+                        val builder = Request.Builder().url(request.url)
+                        request.headers.forEach { (k, v) -> builder.header(k, v) }
+                        when (request.method.uppercase()) {
+                            "GET" -> builder.get()
+                            "HEAD" -> builder.head()
+                            else -> {
+                                val body = (request.body ?: ByteArray(0))
+                                    .toRequestBody(request.contentType?.toMediaTypeOrNull())
+                                builder.method(request.method, body)
+                            }
+                        }
+                        probeClient.newCall(builder.build()).execute().use { resp ->
+                            val hdrs = HashMap<String, String>()
+                            resp.headers.names().forEach { name ->
+                                resp.header(name)?.let { hdrs[name.lowercase()] = it }
+                            }
+                            return HttpResponse(
+                                code = resp.code,
+                                body = resp.body?.bytes() ?: ByteArray(0),
+                                headers = hdrs,
+                            )
+                        }
+                    }
+
+                    override fun log(message: String) {
+                        Log.d("TvMonochrome", message)
+                    }
+
+                    override val folder: File = File(System.getProperty("java.io.tmpdir") ?: ".", "mochy-tv-monochrome")
+                },
+            )
+        }
     }
 
     data class ResolvedStream(
@@ -47,7 +107,19 @@ object StreamResolver {
         quality: TvAudioQuality,
         hintIsVideo: Boolean = false,
         maxVideoHeight: Int = 1080,
+        track: TvTrack? = null,
+        preferMonochrome: Boolean = false,
+        forceMonochrome: Boolean = false,
     ): Result<ResolvedStream> = withContext(Dispatchers.IO) {
+        if (forceMonochrome && track != null && !hintIsVideo) {
+            resolveFromMonochrome(track)?.let { return@withContext Result.success(it) }
+            return@withContext Result.failure(IllegalStateException("Track unavailable on Monochrome"))
+        }
+
+        if (preferMonochrome && track != null && !hintIsVideo) {
+            resolveFromMonochrome(track)?.let { return@withContext Result.success(it) }
+        }
+
         if (YouTube.visitorData.isNullOrBlank()) {
             YouTube.visitorData().getOrNull()?.let { YouTube.visitorData = it }
         }
@@ -147,8 +219,44 @@ object StreamResolver {
                 ),
             )
         }
+        if (!preferMonochrome && track != null && !hintIsVideo) {
+            resolveFromMonochrome(track)?.let { return@withContext Result.success(it) }
+        }
+
         Result.failure(lastError ?: IllegalStateException("No playable audio stream found"))
     }
+
+    private suspend fun resolveFromMonochrome(track: TvTrack): ResolvedStream? = runCatching {
+        val artists = track.artist
+            .split(",", "&", "feat.", "ft.", "·")
+            .map { it.trim() }
+            .filter { it.isNotBlank() && !it.equals("Unknown Artist", ignoreCase = true) }
+        val query = TrackQuery(
+            title = track.title,
+            artists = artists.ifEmpty { listOf(track.artist) },
+            album = track.albumTitle,
+            durationMs = track.durationSec.takeIf { it > 0 }?.times(1000L),
+            videoId = track.id,
+        )
+        when (val res = monochrome.resolve(query, emptyMap())) {
+            is ResolveResult.Found -> {
+                val s = res.stream
+                val ua = s.headers["User-Agent"]
+                    ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+                ResolvedStream(
+                    url = s.url,
+                    videoUrl = null,
+                    isVideo = false,
+                    userAgent = ua,
+                    requestHeaders = s.headers,
+                    durationMs = s.matched.durationMs ?: track.durationSec.takeIf { it > 0 }?.times(1000L) ?: 0L,
+                    formatBadge = s.qualityLabel.ifBlank { s.codec ?: "FLAC" },
+                    sourceLabel = "Monochrome (${s.sourceLabel})",
+                )
+            }
+            else -> null
+        }
+    }.getOrNull()
 
     private fun buildStreamHeaders(client: YouTubeClient): Map<String, String> {
         if (client.isNativeApp) return emptyMap()

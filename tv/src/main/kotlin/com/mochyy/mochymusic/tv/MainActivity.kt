@@ -522,6 +522,7 @@ private fun MochyTvRoot(
                                     onToggleOledShift = { scope.launch { app.store.setOledShift(!settings.oledBurnInShift) } },
                                     onCycleSleepTimer = ::cycleSleepTimer,
                                     onCycleCrossfade = { scope.launch { app.store.setCrossfadeSec(nextCrossfadeSec(settings.crossfadeSec)) } },
+                                    onTogglePreferMonochrome = { scope.launch { app.store.setPreferMonochrome(!settings.preferMonochrome) } },
                                     linkState = linkState,
                                     onOpenPhonePairing = { withLocalNetwork { pairingPhone = true } },
                                     onTogglePhoneControl = { app.link.setControlAllowed(!linkState.controlAllowed) },

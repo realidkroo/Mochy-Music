@@ -97,6 +97,8 @@ dependencies {
     implementation(project(":providers:innertube"))
     implementation(project(":providers:youlyplus"))
     implementation(project(":providers:lrclib"))
+    implementation(project(":modules:api"))
+    implementation(project(":modules:monochrome"))
 
     implementation(libs.activity)
     implementation(libs.datastore)

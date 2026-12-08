@@ -82,6 +82,7 @@ data class TvSettings(
     val onboardingComplete: Boolean = false,
     val motionEnabled: Boolean = true,
     val crossfadeSec: Int = 5,
+    val preferMonochrome: Boolean = true,
 )
 
 data class LyricWord(

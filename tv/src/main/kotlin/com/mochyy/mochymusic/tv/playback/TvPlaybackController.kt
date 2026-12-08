@@ -3,6 +3,8 @@ package com.mochyy.mochymusic.tv.playback
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.util.Log
 import android.view.SurfaceView
@@ -111,6 +113,7 @@ class TvPlaybackController(
     private var preloadedStream: StreamResolver.ResolvedStream? = null
     private var crossfading: Boolean = false
     private var resolvingStream = false
+    private var fallbackAttemptedTrackId: String? = null
     private var pendingHistory: TvTrack? = null
 
     private val snapshotJob = scope.launch(Dispatchers.Main) {
@@ -254,6 +257,20 @@ class TvPlaybackController(
 
             override fun onPlayerError(error: PlaybackException) {
                 if (resolvingStream) return
+                val current = _state.value
+                val track = current.currentTrack
+                if (track != null && !current.isVideoMode && !track.isVideo && fallbackAttemptedTrackId != track.id && current.currentIndex in current.queue.indices) {
+                    fallbackAttemptedTrackId = track.id
+                    val wasMonochrome = current.streamSourceLabel?.startsWith("Monochrome", ignoreCase = true) == true
+                    Log.w("TvPlayback", "Playback source error (${error.localizedMessage}); auto-retrying via ${if (wasMonochrome) "InnerTube" else "Monochrome"}")
+                    loadAndPlayIndex(
+                        index = current.currentIndex,
+                        newSelection = false,
+                        overrideForceMonochrome = !wasMonochrome,
+                        overrideDisableMonochrome = wasMonochrome,
+                    )
+                    return
+                }
                 _state.value = _state.value.copy(
                     isBuffering = false,
                     isPlaying = false,
@@ -428,8 +445,17 @@ class TvPlaybackController(
             preloadedNextIndex = nextIdx
             preloadedStream = null
             preloadJob = scope.launch {
-                val quality = runCatching { store.settings.first().audioQuality }.getOrDefault(TvAudioQuality.HIGH)
-                val res = StreamResolver.resolve(nextTrack.id, quality, hintIsVideo = false)
+                val currentSettings = runCatching { store.settings.first() }.getOrNull()
+                val quality = currentSettings?.audioQuality ?: TvAudioQuality.HIGH
+                val autoMonochrome = (currentSettings?.preferMonochrome ?: true) &&
+                    shouldPreferMonochromeForNetwork(quality)
+                val res = StreamResolver.resolve(
+                    videoId = nextTrack.id,
+                    quality = quality,
+                    hintIsVideo = false,
+                    track = nextTrack,
+                    preferMonochrome = autoMonochrome,
+                )
                 res.onSuccess { stream ->
                     if (!stream.isVideo && preloadedTrackId == nextTrack.id) {
                         preloadedStream = stream
@@ -607,10 +633,16 @@ class TvPlaybackController(
     }
 
     @OptIn(UnstableApi::class)
-    private fun loadAndPlayIndex(index: Int, newSelection: Boolean) {
+    private fun loadAndPlayIndex(
+        index: Int,
+        newSelection: Boolean,
+        overrideForceMonochrome: Boolean = false,
+        overrideDisableMonochrome: Boolean = false,
+    ) {
         val current = _state.value
         val track = current.queue.getOrNull(index) ?: return
         cancelCrossfade(restoreVolume = true)
+        if (newSelection) fallbackAttemptedTrackId = null
         resolveJob?.cancel()
         resolvingStream = true
         player?.pause()
@@ -644,11 +676,17 @@ class TvPlaybackController(
             val currentSettings = runCatching { store.settings.first() }.getOrNull()
             val quality: TvAudioQuality = currentSettings?.audioQuality ?: TvAudioQuality.HIGH
             val maxVideoHeight = if (currentSettings?.lowPowerMode == true) 720 else 1080
+            val autoMonochrome = !overrideDisableMonochrome &&
+                (currentSettings?.preferMonochrome ?: true) &&
+                shouldPreferMonochromeForNetwork(quality)
             val resolved = StreamResolver.resolve(
                 videoId = track.id,
                 quality = quality,
                 hintIsVideo = isVideoHint,
                 maxVideoHeight = maxVideoHeight,
+                track = track,
+                preferMonochrome = autoMonochrome,
+                forceMonochrome = overrideForceMonochrome,
             )
             ensureActive()
             resolved.onSuccess { stream ->
@@ -725,6 +763,21 @@ class TvPlaybackController(
                 }
             }
         }
+    }
+
+    private fun shouldPreferMonochromeForNetwork(quality: TvAudioQuality): Boolean {
+        if (quality == TvAudioQuality.LOW) return false
+        return runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return@runCatching true
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return@runCatching false
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return@runCatching true
+            val isUnmeteredWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+            if (!isUnmeteredWifi) return@runCatching false
+            val downKbps = caps.linkDownstreamBandwidthKbps
+            // 5+ Mbps (or 0/unknown on older Android 9 TV Wi-Fi drivers) is ample for lossless FLAC
+            downKbps <= 0 || downKbps >= 5_000
+        }.getOrDefault(false)
     }
 
     fun selectLyricsSource(source: TvLyricSource) {
