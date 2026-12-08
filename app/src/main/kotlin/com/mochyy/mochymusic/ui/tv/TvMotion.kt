@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.tv
 
+import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
@@ -11,8 +12,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mochyy.mochymusic.link.isLowRamDevice
 import kotlinx.coroutines.delay
 
 // the tv's one easing: quick out of the gate, a long soft landing
@@ -21,6 +24,12 @@ internal val TvEase = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 // a row or card that rises and fades in the first time it shows, and never again; seen holds the keys already shown
 @Composable
 internal fun Modifier.tvReveal(key: Any, seen: MutableSet<Any>, delayMillis: Int = 0): Modifier {
+    val context = LocalContext.current
+    val skipReveal = remember(context) { context.isLowRamDevice() || Build.VERSION.SDK_INT < Build.VERSION_CODES.S }
+    if (skipReveal) {
+        remember(key) { seen.add(key) }
+        return this
+    }
     val first = remember(key) { seen.add(key) }
     val progress = remember(key) { Animatable(if (first) 0f else 1f) }
     LaunchedEffect(key) {

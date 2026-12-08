@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.ui.tv
 
 import android.app.Activity
+import android.os.Build
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -141,7 +142,11 @@ internal fun TvShell(
             if (sheet.isDismissed && playerWasOpen) runCatching { appFocus.requestFocus() }
             playerWasOpen = !sheet.isDismissed
         }
-        val blurQuality by rememberEnumPreference(BlurQualityKey, BlurQuality.LOW)
+        val constrainedTv = remember(activity) {
+            activity.isLowRamDevice() || Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+        }
+        val blurQualityPref by rememberEnumPreference(BlurQualityKey, BlurQuality.LOW)
+        val blurQuality = if (constrainedTv) BlurQuality.LOW else blurQualityPref
         val glassState = remember { GlassState() }
         val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
         val snackbarHostState = remember { SnackbarHostState() }
@@ -179,8 +184,10 @@ internal fun TvShell(
                             .graphicsLayer {
                                 val open = (sheet.value / sheet.expandedBound).coerceIn(0f, 1f)
                                 alpha = 1f - open
-                                // one cached layer while the player slides over, nothing at all once it's covered
-                                if (open > 0.001f && open < 0.999f) compositingStrategy = CompositingStrategy.Offscreen
+                                // one cached layer while the player slides over on capable TVs; skip full-screen offscreen FBO on low-RAM / pre-Android 12 TVs to avoid GPU freezes
+                                if (!constrainedTv && open > 0.001f && open < 0.999f) {
+                                    compositingStrategy = CompositingStrategy.Offscreen
+                                }
                             },
                     ) {
                         CompositionLocalProvider(LocalAppContentObscured provides obscured) {
@@ -190,10 +197,22 @@ internal fun TvShell(
                                     NavHost(
                                         navController = navController,
                                         startDestination = TvRoutes.Home,
-                                        enterTransition = { fadeIn(tween(320, easing = TvEase)) + scaleIn(tween(420, easing = TvEase), initialScale = 0.96f) },
-                                        exitTransition = { fadeOut(tween(180)) },
-                                        popEnterTransition = { fadeIn(tween(320, easing = TvEase)) + scaleIn(tween(420, easing = TvEase), initialScale = 1.03f) },
-                                        popExitTransition = { fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 0.97f) },
+                                        enterTransition = {
+                                            if (constrainedTv) fadeIn(tween(150))
+                                            else fadeIn(tween(320, easing = TvEase)) + scaleIn(tween(420, easing = TvEase), initialScale = 0.96f)
+                                        },
+                                        exitTransition = {
+                                            if (constrainedTv) fadeOut(tween(120))
+                                            else fadeOut(tween(180))
+                                        },
+                                        popEnterTransition = {
+                                            if (constrainedTv) fadeIn(tween(150))
+                                            else fadeIn(tween(320, easing = TvEase)) + scaleIn(tween(420, easing = TvEase), initialScale = 1.03f)
+                                        },
+                                        popExitTransition = {
+                                            if (constrainedTv) fadeOut(tween(120))
+                                            else fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 0.97f)
+                                        },
                                     ) {
                                         // the phone's pages stay reachable for anything the player opens (an equalizer, a lyrics source)
                                         navigationBuilder(navController, scrollBehavior, activity, snackbarHostState)
@@ -229,7 +248,11 @@ internal fun TvShell(
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .growFromPill(progress = { sheet.value / sheet.expandedBound }, pill = { pillBounds }),
+                                .growFromPill(
+                                    progress = { sheet.value / sheet.expandedBound },
+                                    pill = { pillBounds },
+                                    simpleFade = constrainedTv,
+                                ),
                         ) {
                             TvPlayerHost(state = sheet, player = player, navController = navController)
                         }
@@ -242,8 +265,8 @@ internal fun TvShell(
         // a song sent from the phone opens the player, so the room sees what's on
         LaunchedEffect(Unit) { TvControl.openPlayer.collect { openPlayer() } }
 
-        // a closed player drops its pages after a while, a tv has little memory to spare (and low-ram sticks drop it even sooner)
-        val unmountDelayMs = remember(activity) { if (activity.isLowRamDevice()) PlayerUnmountLowRamMs else PlayerUnmountMs }
+        // a closed player drops its pages after a while, a tv has little memory to spare (and low-ram / pre-Android 12 boxes drop it even sooner)
+        val unmountDelayMs = remember(constrainedTv) { if (constrainedTv) PlayerUnmountLowRamMs else PlayerUnmountMs }
         LaunchedEffect(sheet.isDismissed) {
             if (sheet.isDismissed && playerMounted) {
                 delay(unmountDelayMs)
@@ -324,10 +347,19 @@ private fun handleMediaKey(key: Key, type: KeyEventType, player: PlayerConnectio
 private const val PillGrowFadeShare = 0.35f
 
 // the full player scales and clips down to exactly the pill's own rect at rest and grows back out to the whole screen as progress goes from 0 to 1, the same pill the remote just pressed and not a generic slide up
-private fun Modifier.growFromPill(progress: () -> Float, pill: () -> Rect?): Modifier = graphicsLayer {
-    val source = pill() ?: return@graphicsLayer
+private fun Modifier.growFromPill(
+    progress: () -> Float,
+    pill: () -> Rect?,
+    simpleFade: Boolean = false,
+): Modifier = graphicsLayer {
     val t = progress().coerceIn(0f, 1f)
     if (t >= 0.999f) return@graphicsLayer
+    if (simpleFade) {
+        // Avoid per-frame full-screen RoundedCornerShape clipping on low-RAM / pre-Android 12 TV GPUs
+        alpha = t
+        return@graphicsLayer
+    }
+    val source = pill() ?: return@graphicsLayer
     val screenCenter = Offset(size.width / 2f, size.height / 2f)
     val pillCenter = source.center
     scaleX = lerp(source.width / size.width, 1f, t)
