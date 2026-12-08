@@ -494,7 +494,7 @@ fun PlayerSelectorOverlay(
                         painter = painterResource(R.drawable.arrow_back_ios),
                         contentDescription = stringResource(R.string.back_button_desc),
                         tint = Color.White,
-                        modifier = Modifier.size(15.dp).offset(x = 2.dp),
+                        modifier = Modifier.size(15.dp).offset(x = (-0.5).dp),
                     )
                 }
                 Column(
