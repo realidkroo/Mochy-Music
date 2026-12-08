@@ -13,4 +13,5 @@
     <string name="builtin_module_account_region">A da sua conta</string>
     <string name="builtin_module_account_region_description">Pesquisa no catálogo do país da sua conta Apple</string>
     <string name="builtin_module_region_description">Pesquisa no catálogo de %1$s. Músicas sem licença no país da sua conta ainda podem não ser reproduzidas</string>
+    <string name="builtin_module_spotify_description">Conecta sua conta do Spotify para acessar playlists, álbuns salvos e histórico de reprodução, além de copiar links e usar o Canvas.</string>
 </resources>

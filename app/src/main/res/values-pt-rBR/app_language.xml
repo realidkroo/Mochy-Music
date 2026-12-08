@@ -12,6 +12,7 @@
     <string name="settings_local_auto_metadata">Metadados automáticos de músicas locais</string>
     <string name="settings_disable_video_autoplay">Desativar reprodução automática de vídeos do YouTube</string>
     <string name="settings_youtube_translations">Traduções do YouTube</string>
+    <string name="settings_lyrics_sources">Fontes de letras</string>
     <string name="settings_sync_lyrics_video">Sincronizar letras com vídeos musicais</string>
     <string name="settings_dont_skip_failure">Não pular em caso de falha</string>
     <string name="settings_skip_timeout">Tempo limite para pular</string>

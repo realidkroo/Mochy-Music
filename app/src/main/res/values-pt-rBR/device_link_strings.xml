@@ -106,4 +106,21 @@
     <string name="link_setting_studio_for_videos">Reproduzir a versão de estúdio nos videoclipes</string>
     <string name="link_setting_data_saver">Economia de dados</string>
     <string name="link_setting_player_style">Aparência do player</string>
+    <string name="devices_kind_computer">Computador</string>
+    <string name="devices_remote_control_computer_detail">Reproduza, pule faixas e altere as configurações do computador ou deste celular</string>
+    <string name="remote_volume_down">Diminuir volume</string>
+    <string name="remote_volume_up">Aumentar volume</string>
+    <string name="remote_settings_follow">Enquanto você controla %1$s, as configurações alteradas aqui também mudam lá.</string>
+    <string name="link_section_now_playing">Em reprodução</string>
+    <string name="link_setting_pause_on_mute">Pausar ao silenciar</string>
+    <string name="link_setting_remember_state">Lembrar a fila</string>
+    <string name="link_setting_keep_shuffle">Manter o modo aleatório ativado</string>
+    <string name="link_setting_hide_explicit">Ocultar músicas explícitas</string>
+    <string name="link_setting_lyrics_blur">Desfocar mais os versos distantes</string>
+    <string name="link_setting_animated_covers">Capas animadas</string>
+    <string name="link_setting_animated_covers_best">Capas animadas com máxima nitidez</string>
+    <string name="link_setting_video_background">Videoclipe ao fundo do player</string>
+    <string name="remote_menu_song_details">Detalhes da música</string>
+    <string name="remote_menu_youtube_video">Vídeo do YouTube</string>
+    <string name="remote_menu_high_quality_covers">Capas em alta qualidade</string>
 </resources>

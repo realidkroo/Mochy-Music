@@ -74,4 +74,7 @@
     <string name="fx_width">Largura</string>
     <string name="fx_pre_delay">Pré-atraso</string>
     <string name="fx_low_cut">Corte de graves</string>
+    <string name="fx_presets">Predefinições</string>
+    <string name="fx_presets_place">Efeitos de áudio</string>
+    <string name="fx_preset_hint">Passeio noturno de carro</string>
 </resources>

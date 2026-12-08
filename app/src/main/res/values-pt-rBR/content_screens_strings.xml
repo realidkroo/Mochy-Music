@@ -115,4 +115,24 @@
     <string name="album_releases_for_you">Lançamentos para você</string>
     <string name="album_explicit_tag">Conteúdo explícito</string>
     <string name="album_load_failed">Não foi possível carregar este álbum. Toque para tentar novamente</string>
+    <string name="about_license_offline_title">Licença Pública Geral GNU v3.0</string>
+    <string name="about_license_offline_subtitle">Leia a licença completa sem conexão</string>
+    <string name="about_license_loading">Carregando texto da licença…</string>
+    <string name="about_license_open_online">Ver no GitHub →</string>
+    <string name="about_license_failed">Não foi possível ler o arquivo da licença incluído no app.</string>
+    <string name="playlist_menu_duplicates">Remover duplicadas</string>
+    <string name="playlist_menu_duplicates_desc">Revise as músicas que aparecem mais de uma vez nesta playlist</string>
+    <string name="duplicates_title">Duplicadas</string>
+    <string name="duplicates_looking">Procurando músicas repetidas nesta playlist…</string>
+    <string name="duplicates_none">Todas as músicas aparecem apenas uma vez nesta playlist.</string>
+    <string name="duplicates_hint">As cópias marcadas serão removidas. Repetições da mesma música já vêm marcadas; outras versões, como o videoclipe, só serão removidas se você marcá-las.</string>
+    <string name="duplicates_group">%1$s · %2$s</string>
+    <string name="duplicates_row_first">Primeira na playlist · nº %1$d</string>
+    <string name="duplicates_row_same">Mesma música novamente · nº %1$d</string>
+    <string name="duplicates_row_video">Videoclipe · nº %1$d</string>
+    <string name="duplicates_row_version">Outra versão · nº %1$d</string>
+    <string name="duplicates_nothing_ticked">Marque uma cópia para removê-la</string>
+    <string name="duplicates_removing">Removendo…</string>
+    <plurals name="duplicates_remove"><item quantity="one">Remover %d música</item><item quantity="other">Remover %d músicas</item></plurals>
+    <plurals name="duplicates_removed"><item quantity="one">%1$d duplicada removida de %2$s</item><item quantity="other">%1$d duplicadas removidas de %2$s</item></plurals>
 </resources>

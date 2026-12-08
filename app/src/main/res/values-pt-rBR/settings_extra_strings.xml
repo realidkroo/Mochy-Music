@@ -188,4 +188,5 @@
     <string name="discord_playing_prefix">Jogando </string>
     <string name="discord_time_elapsed">%1$s decorridos</string>
     <string name="discord_cd_avatar">Sua foto do Discord</string>
+    <string name="experimental_rewarp_title">Rewrap</string>
 </resources>

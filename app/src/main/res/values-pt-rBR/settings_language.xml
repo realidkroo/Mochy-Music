@@ -202,4 +202,21 @@ das letras</string>
     <string name="customise_lyrics_translation">Tradução</string>
     <string name="customise_lyrics_preview_translation">si je suis une pierre</string>
     <string name="settings_floating_lyrics">Letras flutuantes</string>
+    <string name="canvas_providers">Provedores do Canvas</string>
+    <string name="settings_up_next_from">Próximas da playlist</string>
+    <string name="settings_notification_lyrics">Letra na notificação</string>
+    <string name="settings_island_lyrics">Letra na ilha</string>
+    <string name="settings_island_lyrics_permission">Ative as atualizações em tempo real do Mochy para mostrar a letra na ilha</string>
+    <string name="island_lyrics_channel">Letra na ilha</string>
+    <string name="island_lyrics_song">%1$s · %2$s</string>
+    <string name="settings_section_recommendations">Recomendações</string>
+    <string name="settings_hide_ai_music">Ocultar músicas geradas por IA</string>
+    <string name="settings_hide_ai_music_desc">Oculta capas e músicas geradas por IA da página inicial, do rádio e da reprodução automática</string>
+    <string name="settings_ai_artists">Artistas marcados como gerados por IA</string>
+    <string name="settings_ai_artists_none">Nenhum por enquanto</string>
+    <plurals name="settings_ai_artists_count"><item quantity="one">%d artista</item><item quantity="other">%d artistas</item></plurals>
+    <string name="ai_artists_title">Artistas marcados como gerados por IA</string>
+    <string name="ai_artists_hint">Eles não aparecem na página inicial, no rádio nem na reprodução automática. Toque em um artista para voltar a incluí-lo.</string>
+    <string name="ai_artists_empty">Ainda não há nada aqui. Quando aparecer uma música gerada por IA, abra o menu do player e toque em Esta é uma música gerada por IA.</string>
+    <string name="ai_artists_show_again">Mostrar novamente</string>
 </resources>

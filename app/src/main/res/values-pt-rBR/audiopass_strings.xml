@@ -118,4 +118,15 @@
     <string name="audiopass_offer_title">Alguns recursos estão impedindo a passagem direta</string>
     <string name="audiopass_offer_body">A passagem direta só funciona quando nada altera o som. Estes recursos estão ativos agora:</string>
     <string name="audiopass_offer_keep">Manter ativados</string>
+    <string name="audiopass_mode_native">Nativo</string>
+    <string name="audiopass_mode_native_desc">O Mochy decodifica FLAC com a libFLAC e envia cada música ao DAC na taxa original, aproveitando ao máximo o celular. Só quando o DAC não aceita uma taxa é que o filtro do próprio Mochy a converte.</string>
+    <string name="audiopass_blocker_mix_it">Misturar na playlist em reprodução (desative nas configurações dessa playlist)</string>
+    <string name="audiopass_now_converted">Exclusivo para %1$s · %2$s → %3$s kHz · %4$s bits. O DAC não aceita a taxa original da música, então o filtro do próprio Mochy a converte.</string>
+    <string name="audiopass_now_scaled">Exclusivo para %1$s · %2$s kHz · %3$s bits, mas, como o volume do celular está abaixo do máximo, o Android pode reduzir o nível do áudio. Para obter bit-perfect, abaixe o volume do amplificador e depois coloque o volume do celular no máximo.</string>
+    <string name="audiopass_usb_driver">Driver USB</string>
+    <string name="audiopass_usb_driver_mochy">Do próprio Mochy</string>
+    <string name="audiopass_usb_driver_libusb">libusb</string>
+    <string name="audiopass_usb_driver_desc">O driver do próprio Mochy se comunica diretamente com o DAC. libusb é uma biblioteca de código aberto usada por muitos players de áudio USB. Experimente se o DAC estalar, ficar sem som ou não iniciar; se não melhorar, volte para o driver anterior.</string>
+    <string name="audiopass_every_rate">Todas as taxas, inclusive as que não aparecem no DAC</string>
+    <string name="audiopass_every_rate_desc">Envia a música na taxa original mesmo quando o DAC informa que não consegue reproduzi-la. Alguns DACs reproduzem normalmente; outros podem apresentar ruídos. Experimente e desative se o áudio ficar pior.</string>
 </resources>
