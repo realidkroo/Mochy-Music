@@ -2233,6 +2233,12 @@ class MusicService :
             com.mochyy.mochymusic.ui.component.TopToaster.error(notice.text)
             return
         }
+        // a provider turning the song down fails every song after it too, so the toast says how to fix it
+        val refusedBy = e?.let(::refusingProvider)
+        if (refusedBy != null && isNetworkConnected.value) {
+            com.mochyy.mochymusic.ui.component.TopToaster.error(getString(R.string.error_provider_refused, sourceModules.nameOf(refusedBy)))
+            return
+        }
         val reason = when {
             // a file on the phone failing has nothing to do with the connection
             (!isNetworkConnected.value && player.currentMediaItem?.let(::playsOffline) != true) ||
@@ -2244,12 +2250,28 @@ class MusicService :
         com.mochyy.mochymusic.ui.component.TopToaster.error("Stream failed: $reason")
     }
 
+    // the module the failed song streamed from, when it refused it with its license or a 401/403, which a stale sign in does
+    private fun refusingProvider(e: PlaybackException): String? {
+        val id = player.currentMediaItem?.mediaId?.let { resolvedSourceIds[it] } ?: return null
+        if (id == com.mochyy.mochymusic.modules.SourceModules.YouTubeId) return null
+        val code = getHttpResponseCode(e)
+        val refused = e.errorCode == PlaybackException.ERROR_CODE_DRM_LICENSE_ACQUISITION_FAILED ||
+            e.errorCode == PlaybackException.ERROR_CODE_DRM_DISALLOWED_OPERATION ||
+            e.errorCode == PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED ||
+            code == 401 || code == 403
+        return id.takeIf { refused }
+    }
+
     /** A readable reason from the root cause, since IO_UNSPECIFIED alone says nothing. */
     private fun plainReason(e: PlaybackException): String {
         val causes = generateSequence<Throwable>(e) { it.cause }.toList()
         val noProvider = causes.firstOrNull { it is com.mochyy.mochymusic.playback.custom.NoProviderException }
+        // the stream lookup's own reason, which media3 wraps in a plain io error on the way out
+        val lookupReason = causes.drop(1).firstOrNull { it is PlaybackException && it.errorCode == PlaybackException.ERROR_CODE_REMOTE_ERROR }
+            ?.message?.takeIf { it.isNotBlank() }
         return when {
             noProvider != null -> noProvider.message.orEmpty()
+            lookupReason != null -> lookupReason
             causes.any { it is java.net.SocketTimeoutException } -> "connection timed out"
             causes.any { it is java.net.SocketException || it is java.io.EOFException } -> "connection interrupted"
             causes.any { it is javax.net.ssl.SSLException } -> "secure connection failed"
@@ -4320,6 +4342,11 @@ class MusicService :
     private fun friendlyReason(throwable: Throwable): String {
         val msg = throwable.message.orEmpty()
         return when {
+            // every way the pack knows came back empty, and a sign in gone stale is the usual cause while signed in
+            throwable is com.mochyy.mochymusic.backend.NoPackAnswerException -> {
+                val name = CatalogBackend.activeProviderName.value ?: "YouTube"
+                getString(if (CatalogBackend.cookie == null) R.string.error_no_stream_from else R.string.error_no_stream_signed_in, name)
+            }
             msg.contains("bot", ignoreCase = true) && msg.contains("sign in", ignoreCase = true) -> getString(R.string.error_bot_check)
             msg.contains("premium", ignoreCase = true) ->
                 getString(if (CatalogBackend.cookie == null) R.string.error_premium_only_login else R.string.error_premium_only)
