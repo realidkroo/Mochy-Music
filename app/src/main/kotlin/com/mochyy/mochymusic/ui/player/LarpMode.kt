@@ -71,7 +71,7 @@ fun rememberLarpMode(): LarpLevel? {
     return if (larping) level else null
 }
 
-// the badge while larping, it still follows the badge and sample rate switches so turning them off hides it
+// the badge while larping: larp only changes what it says, the badge and sample rate switches still decide whether it shows and whether the rate is on it
 internal fun larpBadgeText(level: LarpLevel, showSampleRate: Boolean): String? =
     streamBadgeText(StreamFacts(codec = "FLAC", sampleRate = level.sampleRateKhz * 1000), showSampleRate)
 
