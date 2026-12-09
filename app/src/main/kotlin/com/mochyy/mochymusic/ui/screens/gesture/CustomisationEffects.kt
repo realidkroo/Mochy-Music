@@ -247,7 +247,7 @@ internal fun LyricsStyleSection(modifier: Modifier = Modifier) {
 // romanisation, the romanisation as the line itself and translation, what every style draws under and over its words, plus the lyrics floating over other apps
 @Composable
 private fun LyricsReadingToggles(modifier: Modifier = Modifier) {
-    val languages = com.mochyy.mochymusic.ui.player.RomanizeLanguageKeys.map { rememberPreference(it, defaultValue = true) }
+    val languages = com.mochyy.mochymusic.ui.player.RomanizeLanguageKeys.map { rememberPreference(it, defaultValue = com.mochyy.mochymusic.constants.defaultRomanize(it)) }
     val romanize = languages.any { it.value }
     val (asMain, onAsMain) = rememberPreference(com.mochyy.mochymusic.constants.LyricsRomanizeAsMainKey, defaultValue = false)
     val (translate, onTranslate) = rememberPreference(com.mochyy.mochymusic.constants.TranslateLyricsKey, defaultValue = false)

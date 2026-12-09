@@ -1002,6 +1002,9 @@ val LyricsReadingScriptKey = stringPreferencesKey("lyricsReadingScript")
 
 fun defaultReadingScript(): String = if (java.util.Locale.getDefault().language == "ko") "hangul" else "latin"
 
+// a language's readings switch before anyone touches it: on, except korean for someone using the app in korean, who reads hangul already
+fun defaultRomanize(key: Preferences.Key<Boolean>): Boolean = !(key == LyricsRomanizeKoreanKey && java.util.Locale.getDefault().language == "ko")
+
 // extra wishes added to the AI's translation prompt, like "casual speech" or "keep it singable"
 val TranslateInstructionsKey = stringPreferencesKey("translateInstructions")
 

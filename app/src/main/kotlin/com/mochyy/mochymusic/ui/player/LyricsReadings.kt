@@ -54,7 +54,7 @@ fun LyricsReadings(
 ) {
     val context = LocalContext.current
     // every language switch, in the order of RomanizeLanguageKeys; the list never changes, so reading them in a loop is safe
-    val switches = RomanizeLanguageKeys.map { key -> rememberPreference(key, defaultValue = true).value }
+    val switches = RomanizeLanguageKeys.map { key -> rememberPreference(key, defaultValue = com.mochyy.mochymusic.constants.defaultRomanize(key)).value }
     val (readingScript) = rememberPreference(com.mochyy.mochymusic.constants.LyricsReadingScriptKey, defaultValue = com.mochyy.mochymusic.constants.defaultReadingScript())
 
     LaunchedEffect(lines, switches, readingScript) {

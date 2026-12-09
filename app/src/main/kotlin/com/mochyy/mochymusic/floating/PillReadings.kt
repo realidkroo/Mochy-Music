@@ -34,7 +34,7 @@ internal data class ReadingSettings(
 internal fun readingSettings(context: Context): Flow<ReadingSettings> = context.dataStore.data
     .map { prefs ->
         ReadingSettings(
-            romanize = RomanizeLanguageKeys.associateWith { prefs[it] ?: true },
+            romanize = RomanizeLanguageKeys.associateWith { prefs[it] ?: com.mochyy.mochymusic.constants.defaultRomanize(it) },
             romanizedAsMain = prefs[LyricsRomanizeAsMainKey] ?: false,
             language = prefs[TranslateLanguageKey]?.takeIf { it.isNotBlank() } ?: com.mochyy.mochymusic.constants.defaultTranslateLanguage(),
             sourceLanguage = prefs[TranslateSourceLanguageKey]?.takeIf { it.isNotBlank() } ?: "auto",
