@@ -78,7 +78,7 @@ fun AppBehaviourSettingsScreen(navController: NavController) {
         SettingsSection(stringResource(R.string.settings_section_library_privacy), libraryItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_recommendations), recommendationItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_lyrics), lyricsItems(navController).matching(query))
-        SettingsSection(title = null, items = streamingShareItems().matching(query))
+        SettingsSection(stringResource(R.string.settings_section_streaming), streamingShareItems().matching(query))
         SettingsSection(stringResource(R.string.settings_related), relatedItems(navController).matching(query))
         Spacer(Modifier.height(140.dp))
     }
