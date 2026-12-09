@@ -205,7 +205,9 @@ class StorageViewModel @Inject constructor(
 
         val songCache = sizeOf(songCacheDir)
         val downloadedSongs = sizeOf(downloadDir)
-        val cache = songCache + sizeOf(context.cacheDir) + sizeOf(context.codeCacheDir)
+        // covers sit outside the cache folder now, so the cache line still counts them and "clear caches" still matches it
+        val covers = SingletonImageLoader.get(context).diskCache?.size ?: 0L
+        val cache = songCache + covers + sizeOf(context.cacheDir) + sizeOf(context.codeCacheDir)
         val downloads = downloadedSongs
         val db = sizeOf(databases)
         val localCovers = com.mochyy.mochymusic.importer.LocalArtwork.sizeOnDisk(context)
