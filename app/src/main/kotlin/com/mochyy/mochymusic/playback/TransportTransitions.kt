@@ -70,6 +70,12 @@ class TransportTransitions(
     @Volatile var enabled = true
     @Volatile var lengthMs = 2_000f
     @Volatile var effect = TransportEffect.OFF
+    // where a running pause fade started: the player keeps playing under the fade but the UI shows this,
+    // so the bar holds still instead of running ahead and snapping back when the player is rewound to it
+    @Volatile private var pauseAnchorMs: Long? = null
+
+    /** The position a running pause fade will rewind to, null when no pause fade runs. */
+    val pauseAnchor: Long? get() = if (phase == Phase.Pausing) pauseAnchorMs else null
 
     // the buttons' meaning while a fade runs (the player only catches up once it's over); null follows the player
     private val _playIntent = MutableStateFlow<Boolean?>(null)
@@ -122,6 +128,7 @@ class TransportTransitions(
         val anchor = player.currentPosition
         val songId = player.currentMediaItem?.mediaId
         val processor = armOut(player, lengthMs)
+        pauseAnchorMs = anchor
         phase = Phase.Pausing
         _playIntent.value = false
         job = scope.launch {
@@ -389,6 +396,7 @@ class TransportTransitions(
         level = 1f
         heard = 1f
         applyLevel(player)
+        pauseAnchorMs = null
         phase = Phase.Idle
         _playIntent.value = null
     }
@@ -465,6 +473,7 @@ class TransportTransitions(
         job?.cancel()
         job = null
         disarm()
+        pauseAnchorMs = null
         phase = Phase.Idle
         pickedSong = null
         _playIntent.value = null
