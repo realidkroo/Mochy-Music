@@ -192,7 +192,11 @@ class ArtistViewModel @Inject constructor(
             val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
             val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, true)
             // the pack can still be starting when the page opens; giving up at once left the page loading for good
-            if (withTimeoutOrNull(10_000) { CatalogBackend.isAvailable.first { it } } == null) return@launch
+            if (withTimeoutOrNull(10_000) { CatalogBackend.isAvailable.first { it } } == null) {
+                // still no pack: say so, so the page offers a retry instead of loading forever
+                if (_page.value == null) _loadFailed.value = true
+                return@launch
+            }
             // an artist saved without an online id (youtube uploads, local files) only has a made-up "LA…" id no source knows, so find the real one by name
             val onlineId = if (ArtistEntity.isGeneratedId(artistId)) {
                 val name = database.artist(artistId).first()?.artist?.name
