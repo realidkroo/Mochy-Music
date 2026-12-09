@@ -168,6 +168,10 @@ val HomeSearchProviderKey = stringPreferencesKey("homeSearchProvider")
 val SpotifyClientModeKey = booleanPreferencesKey("spotifyClientMode")
 /** Preferred link format when copying a song link: "auto", "youtube", "spotify", or "applemusic". */
 val PreferredShareLinkSourceKey = stringPreferencesKey("preferredShareLinkSource")
+// the "Share to streaming apps" tile, off by default since it sends the track link to a resolver
+val ShareToStreamingAppsKey = booleanPreferencesKey("shareToStreamingApps")
+// the link resolvers as ordered JSON, blank means the defaults
+val LinkResolversKey = stringPreferencesKey("linkResolvers")
 val AppleMusicAutoSyncKey = booleanPreferencesKey("appleMusicAutoSync")
 val AppleMusicSyncHistoryKey = booleanPreferencesKey("appleMusicSyncHistory")
 val AppleMusicSyncLikesKey = booleanPreferencesKey("appleMusicSyncLikes")

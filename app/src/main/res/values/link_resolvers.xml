@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- song share sheet: the row and the streaming app picker -->
+    <string name="streaming_share_tile">Streaming app</string>
+    <string name="streaming_share_tile_hint">Spotify, Apple Music and more</string>
+    <string name="streaming_share_title">Share to streaming app</string>
+    <string name="streaming_share_subtitle">Find this track on another music service</string>
+    <string name="streaming_share_local_file">Streaming links aren\'t available for local files. Pick a track with an online source.</string>
+    <string name="streaming_share_finding">Finding this track…</string>
+    <string name="streaming_share_copy">Copy link</string>
+    <string name="streaming_share_open">Open</string>
+    <string name="streaming_share_share">Share</string>
+    <string name="streaming_share_chooser">Share link</string>
+    <string name="streaming_share_another">Choose another service</string>
+    <string name="streaming_share_try_again">Try again</string>
+    <string name="streaming_share_copied">%1$s link copied</string>
+    <string name="streaming_share_found_by">Found by %1$s</string>
+    <string name="streaming_share_approximate">Approximate: this opens a search on %1$s, not the exact track</string>
+    <string name="streaming_share_no_resolver">No link resolver is turned on. Enable one in Settings, under Share to streaming apps.</string>
+    <string name="streaming_share_offline">Can\'t reach the link resolvers. Check your connection and try again.</string>
+    <string name="streaming_share_not_found">Couldn\'t find this track on %1$s.</string>
+
+    <!-- settings -->
+    <string name="settings_share_streaming_title">Share to streaming apps</string>
+    <string name="settings_share_streaming_desc">Adds a row to the share sheet. Sends the track\'s link to the resolvers you pick below.</string>
+    <string name="settings_link_resolvers_title">Link resolvers</string>
+    <string name="settings_link_resolvers_desc">%1$d of %2$d on, tried top to bottom</string>
+    <string name="link_resolvers_sheet_title">Link resolvers</string>
+    <string name="link_resolvers_sheet_hint">Tried from top to bottom until one finds the track. Hold and drag to reorder.</string>
+    <string name="link_resolvers_add">Add resolver</string>
+    <string name="link_resolvers_restore">Restore defaults</string>
+    <string name="link_resolvers_done">Done</string>
+    <string name="link_resolvers_remove">Remove</string>
+    <string name="link_resolvers_test">Test</string>
+    <string name="link_resolvers_testing">Testing…</string>
+    <string name="link_resolvers_works">Works</string>
+    <string name="link_resolvers_failed">Failed, test again</string>
+    <string name="link_resolvers_kurl_public">Public Kurl instance</string>
+    <string name="link_resolvers_self_host">Host your own Kurl (GitHub)</string>
+    <string name="link_resolvers_custom_title">Kurl-compatible resolver</string>
+    <string name="link_resolvers_custom_endpoint">Address, like https://kurl.example.workers.dev</string>
+</resources>

@@ -62,6 +62,15 @@ https://github.com/realidkroo/Mochy-Music
   GNU General Public License v2.0 with Classpath Exception.
   https://github.com/google/desugar_jdk_libs
 
+- Kurl (MIT) by John Shields
+  https://github.com/johnshields/kurl
+  Copyright (c) 2026 John Shields
+  Mochy calls Kurl's public HTTP API as a link resolver. No Kurl source code is included.
+
+- Redomi (GPL-3.0) by acszo
+  https://github.com/acszo/Redomi
+  Inspiration for "Share to streaming apps". No Redomi source code is included.
+
 
 =======================================================================
 2. EEL2 / WDL (zlib-style License)

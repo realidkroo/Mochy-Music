@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.ServiceLinkResolver
+import com.mochyy.mochymusic.constants.ShareToStreamingAppsKey
 import com.mochyy.mochymusic.lyrics.LyricsUtils
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
@@ -65,6 +66,7 @@ import com.mochyy.mochymusic.ui.player.share.showLinePicker
 import com.mochyy.mochymusic.ui.player.share.song.export.copySongLink
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.utils.resize
+import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -77,6 +79,7 @@ internal fun PopupSheetState.showKindPage(session: SongShareSession): PopupSheet
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         var preferredProvider by remember { mutableStateOf<String?>(null) }
+        val (streamingShareEnabled) = rememberPreference(ShareToStreamingAppsKey, defaultValue = false)
         LaunchedEffect(session.song.id) {
             preferredProvider = ServiceLinkResolver.preferredSourceLabel(context)
         }
@@ -143,6 +146,10 @@ internal fun PopupSheetState.showKindPage(session: SongShareSession): PopupSheet
                     tint = Color.White.copy(alpha = 0.8f),
                     modifier = Modifier.align(Alignment.Center).size(40.dp),
                 )
+            }
+            // off by default; the setting shows or hides the row straight away
+            if (streamingShareEnabled) {
+                StreamingShareRow { popup.showStreamingProviderPage(session) }
             }
         }
     }
