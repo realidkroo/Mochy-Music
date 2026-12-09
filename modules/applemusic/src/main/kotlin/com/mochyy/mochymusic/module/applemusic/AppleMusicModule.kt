@@ -166,7 +166,8 @@ class AppleMusicModule : SourceModule, ServiceIntegrationModule, ModuleIdentity 
 
     override fun accountState(): AccountState = when {
         userToken == null -> AccountState.SignedOut
-        host.storage.get("expired") != null -> AccountState.Expired(host.storage.get("expired")!!)
+        // no !!: a background token refresh can clear this between the two reads (crashed on open)
+        host.storage.get("expired") != null -> AccountState.Expired(host.storage.get("expired") ?: "Session expired")
         else -> AccountState.SignedIn(host.storage.get("account_label") ?: "Signed in")
     }
 
