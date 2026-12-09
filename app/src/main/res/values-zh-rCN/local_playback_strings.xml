@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Songs imported from the phone -->
+    <string name="local_already_on_phone">这首歌已在你的手机上</string>
+
+    <!-- Why a song imported from the phone couldn't play -->
+    <string name="local_error_file_gone">这首歌的文件已不在你的手机上。可能已被移动或删除。</string>
+    <string name="local_error_access_lost">Mochy 无法再打开此文件。请从媒体库中重新添加其所在文件夹以恢复。</string>
+    <string name="local_error_permission">Mochy 需要读取音乐的权限才能播放这首歌</string>
+    <string name="local_error_format">Mochy 暂时还无法播放这种文件</string>
+    <string name="local_error_damaged">此文件似乎已损坏，无法播放</string>
+
+    <!-- Local import -->
+    <plurals name="local_import_skipped_formats">
+        <item quantity="one">已跳过 %1$d 个 Mochy 暂时无法播放的文件（WMA、AIFF、APE、WavPack 或 DSD）</item>
+        <item quantity="other">已跳过 %1$d 个 Mochy 暂时无法播放的文件（WMA、AIFF、APE、WavPack 或 DSD）</item>
+    </plurals>
+    <string name="local_import_folder_cap">该文件夹中有超过 %1$d 首歌曲，因此只导入了前 %1$d 首。剩下的请逐个添加其中的子文件夹。</string>
+    <string name="local_import_pick_folder_hint">歌曲这么多时，请直接添加文件夹。Android 对单个文件的访问权限大约只保留 500 个，超出后最早添加的文件将无法播放。</string>
+    <plurals name="local_missing_files">
+        <item quantity="one">%1$d 首歌曲的文件已不在手机上</item>
+        <item quantity="other">%1$d 首歌曲的文件已不在手机上</item>
+    </plurals>
+    <string name="local_missing_remove">移除</string>
+</resources>

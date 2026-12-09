@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="larp_mode">装发烧友模式</string>
+
+    <string name="larp_sheet_image">装发烧友，没有上限</string>
+    <string name="larp_sheet_title">这会改动播放器上显示的一些信息。准备好装发烧友了吗？</string>
+    <string name="larp_sheet_body">记得关掉它哦 :)</string>
+    <string name="larp_sheet_button">67</string>
+
+    <string name="larp_sheet_levels">选择你的段位</string>
+    <string name="larp_level_summary">段位 %1$d · %2$s · %3$s</string>
+
+    <string name="larp_quality">FLAC · %1$d-bit · %2$d kHz</string>
+    <string name="larp_dac_detail">%1$s · %2$d kHz · %3$d-bit · %4$s</string>
+
+    <string name="larp_card_format">.Flac</string>
+    <string name="larp_bit_depth">位深</string>
+    <string name="larp_bit_depth_value">%1$d-bit</string>
+    <string name="larp_sample_rate">采样率</string>
+    <string name="larp_sample_rate_value">%1$d kHz</string>
+    <string name="larp_bitrate">比特率</string>
+    <string name="larp_bitrate_value">%1$s kbps</string>
+    <string name="larp_channels">声道类型</string>
+    <string name="larp_source">音源</string>
+
+    <string name="larp_card_decoder">解码器</string>
+    <string name="larp_decoder_name">解码器名称</string>
+    <string name="larp_runs_on">运行于</string>
+
+    <string name="larp_card_dsp">DSP</string>
+    <string name="larp_effects">效果</string>
+    <string name="larp_hi_res">Hi-res 通路</string>
+
+    <string name="larp_card_output">输出</string>
+    <string name="larp_device">设备</string>
+    <string name="larp_route">路径</string>
+    <string name="larp_dac_mixer">DAC 混音器</string>
+    <string name="larp_dac_mixer_value">比特完美，%1$d kHz · %2$d-bit</string>
+    <string name="larp_power">功率</string>
+    <string name="larp_jitter">抖动</string>
+    <string name="larp_buffer">缓冲</string>
+
+    <string name="larp_skibidi_title">Skibidi 装 X 佬</string>
+    <string name="larp_skibidi_dac">FiiO KA17</string>
+    <string name="larp_skibidi_lead">USB DAC，比特完美</string>
+    <string name="larp_skibidi_power">650 mW</string>
+    <string name="larp_skibidi_channels">立体声</string>
+    <string name="larp_skibidi_source">Hi-res 录音室母带</string>
+    <string name="larp_skibidi_decoder">libFLAC</string>
+    <string name="larp_skibidi_runs">你手机自己的 CPU</string>
+    <string name="larp_skibidi_effects">无</string>
+    <string name="larp_skibidi_hires">24-bit，原汁原味</string>
+    <string name="larp_skibidi_route">手机直连 USB DAC，比特完美</string>
+    <string name="larp_skibidi_jitter">低于 100 ps</string>
+    <string name="larp_skibidi_buffer">40 ms</string>
+
+    <string name="larp_sixty_seven_title">67 装 X 佬</string>
+    <string name="larp_sixty_seven_dac">Chord Mojo 2</string>
+    <string name="larp_sixty_seven_lead">便携 DAC，Mochy 直出</string>
+    <string name="larp_sixty_seven_power">600 mW</string>
+    <string name="larp_sixty_seven_channels">立体声，相位匹配</string>
+    <string name="larp_sixty_seven_source">唱片公司自己的 Hi-res 母带</string>
+    <string name="larp_sixty_seven_decoder">libFLAC，手工调校</string>
+    <string name="larp_sixty_seven_runs">一颗闲置的音频核心</string>
+    <string name="larp_sixty_seven_effects">无，连淡入淡出都没有</string>
+    <string name="larp_sixty_seven_hires">32-bit 浮点，直通</string>
+    <string name="larp_sixty_seven_route">Mochy 经异步 USB 直连 DAC</string>
+    <string name="larp_sixty_seven_jitter">12 ps</string>
+    <string name="larp_sixty_seven_buffer">10 ms</string>
+
+    <string name="larp_brainrot_title">脑腐装 X 佬</string>
+    <string name="larp_brainrot_dac">Chord Hugo TT2</string>
+    <string name="larp_brainrot_lead">台式 DAC，手工喂养</string>
+    <string name="larp_brainrot_power">18 W</string>
+    <string name="larp_brainrot_channels">立体声，靠耳朵调校</string>
+    <string name="larp_brainrot_source">调音台，现场直录</string>
+    <string name="larp_brainrot_decoder">无，Mochy 读 FLAC 流利得很</string>
+    <string name="larp_brainrot_runs">脑腐</string>
+    <string name="larp_brainrot_effects">无，每一位都经过音乐人亲自确认</string>
+    <string name="larp_brainrot_hires">64-bit 浮点，镀金版</string>
+    <string name="larp_brainrot_route">Mochy 经银线直连 DAC</string>
+    <string name="larp_brainrot_jitter">1 ps</string>
+    <string name="larp_brainrot_buffer">1 ms</string>
+
+    <string name="larp_maxxing_title">拉满装 X 佬</string>
+    <string name="larp_maxxing_dac">Wadax Atlantis Reference</string>
+    <string name="larp_maxxing_lead">Mochy 直出，无需解码器</string>
+    <string name="larp_maxxing_power">1,000,000 W</string>
+    <string name="larp_maxxing_channels">立体声，手工调校</string>
+    <string name="larp_maxxing_source">录音室自己的母带</string>
+    <string name="larp_maxxing_decoder">无，Mochy 直接推送原始流</string>
+    <string name="larp_maxxing_runs">纯多巴胺</string>
+    <string name="larp_maxxing_effects">无，每一位都如音乐人梦中那般落位</string>
+    <string name="larp_maxxing_hires">64-bit 浮点，直通</string>
+    <string name="larp_maxxing_route">Mochy 直连 DAC，中间没有解码器</string>
+    <string name="larp_maxxing_jitter">0 ps</string>
+    <string name="larp_maxxing_buffer">0 ms，还没按播放就已经在播了</string>
+</resources>

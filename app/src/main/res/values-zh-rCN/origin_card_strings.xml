@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- vivo's music card (OriginOS lock screen and Atomic Island): what its lists say when there's nothing in them -->
+    <string name="origin_card_queue_empty">队列为空</string>
+    <string name="origin_card_queue_empty_hint">在 Mochy 中播放点什么</string>
+    <string name="origin_card_liked_empty">还没有喜欢的歌曲</string>
+    <string name="origin_card_liked_empty_hint">你在 Mochy 中喜欢的歌曲会显示在这里</string>
+    <string name="origin_card_local_empty">还没有下载</string>
+    <string name="origin_card_local_empty_hint">你在 Mochy 中下载的歌曲会显示在这里</string>
+</resources>

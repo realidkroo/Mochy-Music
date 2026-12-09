@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the tv app -->
+    <string name="tv_hii">嗨！</string>
+    <string name="tv_tap_anything">按任意按键继续</string>
+    <string name="tv_welcome">欢迎\n使用 Mochy Music</string>
+    <string name="tv_lets_sync">与你的手机同步</string>
+    <string name="tv_skip_phone">不连接手机，直接使用 Mochy</string>
+    <string name="tv_whats_your_name">我们该怎么称呼你？</string>
+    <string name="tv_continue">继续</string>
+    <string name="tv_whos_listening">谁在听？</string>
+    <string name="tv_add_profile">添加成员</string>
+    <string name="tv_remove_profile">要从这台电视上移除 %1$s 吗？他们在电视上的媒体库也会一并删除。</string>
+    <string name="tv_remove">移除</string>
+    <string name="tv_cancel">取消</string>
+    <string name="tv_done">完成</string>
+
+    <string name="tv_your_phone">你的手机</string>
+    <string name="tv_library">媒体库</string>
+    <string name="tv_playing">正在播放</string>
+    <string name="tv_paused">已暂停</string>
+    <string name="tv_loading">正在加载…</string>
+    <string name="tv_nothing_found">没有找到相关内容。换个关键词试试。</string>
+    <string name="tv_nothing_here">这里还没有内容。</string>
+    <string name="tv_search_hint">歌曲、音乐人、专辑</string>
+
+    <string name="tv_recap_headline">看看本月\n回顾！</string>
+    <string name="tv_view">查看</string>
+    <string name="tv_hello_again">你好，%1$s</string>
+    <string name="tv_play_something">播放点什么</string>
+    <string name="tv_regular_music">常规音乐与专辑</string>
+    <string name="tv_recap_title">你的%1$s</string>
+    <string name="tv_recap_stats">%1$d 分钟 · %2$d 次播放</string>
+
+    <string name="tv_tab_all">全部</string>
+    <string name="tv_cached">已缓存</string>
+    <string name="tv_local_and_downloaded">本地与已下载</string>
+    <string name="tv_imported">已导入</string>
+    <string name="tv_downloaded_here">已下载到这台电视</string>
+    <string name="tv_local_files">歌曲文件</string>
+    <string name="tv_on_your_phone">在你的手机上</string>
+
+    <string name="tv_end_of_line">到底了</string>
+    <plurals name="tv_ledger_songs">
+        <item quantity="one">%d 首歌曲</item>
+        <item quantity="other">%d 首歌曲</item>
+    </plurals>
+    <plurals name="tv_ledger_minutes">
+        <item quantity="one">%d 分钟</item>
+        <item quantity="other">%d 分钟</item>
+    </plurals>
+    <plurals name="tv_song_count">
+        <item quantity="one">%d 首歌曲</item>
+        <item quantity="other">%d 首歌曲</item>
+    </plurals>
+
+    <string name="tv_follow">关注</string>
+    <string name="tv_following">已关注</string>
+    <string name="tv_similar_artists">相似音乐人</string>
+
+    <string name="tv_lyrics">歌词</string>
+    <string name="tv_lyrics_provider">歌词提供商</string>
+    <string name="tv_song_info">歌曲信息</string>
+    <string name="tv_flagship_square">旗舰方形</string>
+    <string name="tv_like">喜欢</string>
+    <string name="tv_unlike">取消喜欢</string>
+    <string name="tv_go_to_album">前往专辑</string>
+    <string name="tv_go_to_artist">前往 %1$s</string>
+    <string name="tv_go_to_playlists">前往播放列表</string>
+    <string name="tv_copy_to_tv">从手机复制到这台电视</string>
+
+    <string name="tv_sync_from_phone">从手机同步</string>
+    <string name="tv_same_wifi">请确保手机与这台电视连接同一 Wi-Fi</string>
+    <string name="tv_pair_step_open">在手机上打开 Mochy，前往“设置 → 设备集成 → 添加设备”</string>
+    <string name="tv_pair_step_pick">从列表中选择 %1$s</string>
+    <string name="tv_pair_step_code">输入上方的配对码</string>
+    <string name="tv_from_phone">来自 %1$s</string>
+    <string name="tv_sync_now">立即同步</string>
+    <string name="tv_copy_all">将所有歌曲复制到这里</string>
+    <string name="tv_unlink">取消关联</string>
+    <string name="tv_controlled_from">由 %1$s 控制</string>
+    <string name="tv_sync_looking">正在寻找你的手机…</string>
+    <string name="tv_sync_syncing">正在同步你的媒体库…</string>
+    <string name="tv_sync_away">找不到你的手机。请在同一 Wi-Fi 下打开手机上的 Mochy。</string>
+    <string name="tv_sync_unlinked">你的手机已取消关联这台电视。媒体库会保留在这里。</string>
+    <string name="tv_sync_failed">同步失败。请确保两台设备上的 Mochy 均为最新版本，然后重试。</string>
+    <string name="tv_sync_no_phone">未关联手机</string>
+    <string name="tv_sync_just_now">刚刚同步</string>
+    <plurals name="tv_sync_minutes_ago">
+        <item quantity="one">1 分钟前同步</item>
+        <item quantity="other">%d 分钟前同步</item>
+    </plurals>
+    <plurals name="tv_sync_copying">
+        <item quantity="one">正在向这台电视复制 1 首歌曲…</item>
+        <item quantity="other">正在向这台电视复制 %d 首歌曲…</item>
+    </plurals>
+
+    <!-- the phone side of the tv link -->
+    <string name="tv_link_title">电视上的 Mochy</string>
+    <string name="tv_link_tap_to_unlink">已关联。点击取消关联。</string>
+    <string name="tv_link_found">此 Wi-Fi 下的电视</string>
+    <string name="tv_link_enter_code">输入 %1$s 上显示的配对码</string>
+    <string name="tv_link_code_label">6 位配对码</string>
+    <string name="tv_link_pair">关联</string>
+    <string name="tv_link_pairing">正在关联…</string>
+    <string name="tv_link_channel">电视关联</string>
+
+    <!-- the tv's mochy page -->
+    <string name="tv_mochy">Mochy</string>
+    <string name="tv_mochy_version">版本 %1$s</string>
+    <string name="tv_mochy_link_phone">关联手机，把你的媒体库带过来</string>
+    <string name="tv_mochy_phone_control">手机可以控制这台电视</string>
+    <string name="tv_on">开</string>
+    <string name="tv_off">关</string>
+    <string name="tv_mochy_updates">更新</string>
+    <string name="tv_mochy_support">支持 Mochy</string>
+    <string name="tv_mochy_support_detail">帮助它持续发展</string>
+
+    <!-- playing next, up in the tv's player -->
+    <string name="tv_playing_next">接下来播放</string>
+    <string name="tv_queue_empty">这首歌之后没有排队的歌曲</string>
+    <string name="tv_queue_play_now">立即播放</string>
+    <string name="tv_queue_earlier">前移</string>
+    <string name="tv_queue_later">后移</string>
+    <string name="tv_queue_remove">从队列中移除</string>
+
+    <!-- the phone's player menu and remote for a linked tv -->
+    <string name="tv_menu_play_on">在 %1$s 上播放</string>
+    <string name="tv_menu_play_next_on">在 %1$s 上接下来播放</string>
+    <string name="tv_menu_control">控制 %1$s</string>
+    <string name="tv_menu_sent">正在 %1$s 上播放</string>
+    <string name="tv_menu_next_sent">已排到 %1$s 的下一首</string>
+    <string name="tv_menu_unreachable">无法连接到 %1$s。请确保上面打开了 Mochy。</string>
+    <string name="tv_menu_nothing_on">没有在播放的内容</string>
+    <string name="tv_link_open_now">当前正在使用。点击取消关联。</string>
+    <string name="tv_link_control_title">当前正在使用</string>
+    <string name="tv_link_control_detail">在这里播放、切歌和切换播放器</string>
+
+    <!-- the phone's tv page, its notices, the tv's banner and the tv's song panel -->
+    <string name="tv_link_notify">电视同步时通知我</string>
+    <string name="tv_link_notify_detail">电视连接成功以及同步到最新媒体库时发送一条简短通知</string>
+    <string name="tv_link_status_open">当前正在使用</string>
+    <string name="tv_link_status_open_synced">当前正在使用 · 已于 %1$s 同步</string>
+    <string name="tv_link_status_seen">上次打开于 %1$s</string>
+    <string name="tv_link_status_waiting">等待上面打开 Mochy</string>
+    <string name="tv_link_status_connected">已连接到 %1$s</string>
+    <string name="tv_link_status_connected_detail">你的媒体库已同步</string>
+    <string name="tv_link_status_streaming">正在串流到 %1$s</string>
+    <string name="tv_link_status_streaming_detail">你的下载内容正从这部手机在电视上播放</string>
+    <string name="tv_link_events_channel">电视同步</string>
+    <string name="tv_link_notice_connected">已连接到 %1$s</string>
+    <string name="tv_link_notice_connected_detail">你的电视可以从这部手机同步和串流</string>
+    <string name="tv_link_notice_synced">%1$s 已同步</string>
+    <string name="tv_link_notice_synced_detail">你的电视已同步最新的喜欢、播放列表和下载内容</string>
+    <string name="tv_toast_connected">已连接到 %1$s</string>
+    <string name="tv_toast_connected_detail">正在同步你的媒体库</string>
+    <string name="tv_toast_synced">已与 %1$s 同步</string>
+    <string name="tv_toast_synced_detail">你的媒体库已是最新</string>
+    <string name="tv_info_about">关于</string>
+    <string name="tv_info_go_to">前往</string>
+    <string name="tv_info_source">播放来源</string>
+    <string name="tv_info_source_unknown">正在查找播放来源</string>
+    <string name="tv_info_close">关闭</string>
+
+    <!-- pairing by sheet and by address -->
+    <string name="tv_pair_by_address">或者，在手机上通过地址关联：%1$s</string>
+    <string name="tv_pair_sheet_title">关联 %1$s</string>
+    <string name="tv_pair_sheet_by_address">通过地址关联</string>
+    <string name="tv_pair_sheet_address_detail">输入电视在配对码下方显示的地址，然后输入配对码</string>
+    <string name="tv_pair_address_hint">192.168.1.20</string>
+</resources>

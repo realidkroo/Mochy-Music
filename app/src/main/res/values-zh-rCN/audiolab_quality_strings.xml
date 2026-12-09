@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aq_title_first">音频</string>
+    <string name="aq_title_second">音质</string>
+    <string name="aq_nothing_on">未开启任何内容</string>
+    <string name="aq_turn_provider_on">开启一个提供方</string>
+    <string name="aq_youtube_tier">YouTube · %1$s</string>
+    <string name="aq_section_streaming">在线播放</string>
+    <string name="aq_section_download">下载</string>
+    <string name="aq_section_provider">提供方</string>
+    <string name="aq_youtube_status_on">播放其他提供方没有的内容</string>
+    <string name="aq_youtube_status_off_none">已关闭，且没有其他提供方开启，因此歌曲无法播放</string>
+    <string name="aq_youtube_status_off">已关闭：其他提供方没有的歌曲将被跳过</string>
+    <string name="aq_quality_auto">自动</string>
+    <string name="aq_quality_high">高</string>
+    <string name="aq_quality_medium">中</string>
+    <string name="aq_quality_low">低</string>
+    <string name="aq_quality_lossless">无损</string>
+    <string name="aq_desc_auto">Wi-Fi 下为高，移动数据下为中</string>
+    <string name="aq_desc_high">流媒体提供的最佳音质：压缩更少，流量更多</string>
+    <string name="aq_desc_medium">约 128 kbps，节省流量</string>
+    <string name="aq_desc_low">最小的码流，适合慢速网络</string>
+    <string name="aq_fmt_adaptive">自适应</string>
+    <string name="aq_fmt_high">~160 kbps · Opus</string>
+    <string name="aq_fmt_medium">~128 kbps · AAC</string>
+    <string name="aq_fmt_low">~50–70 kbps · Opus</string>
+    <string name="aq_desc_monochrome_lossless">FLAC，按 Monochrome 提供的品质：CD 音质或更高</string>
+    <string name="aq_module_settings">%1$s 设置</string>
+    <string name="aq_dl_desc_high">YouTube 提供的最佳音质：约 160 kbps Opus</string>
+    <string name="aq_dl_desc_medium">约 128 kbps，占用一半空间</string>
+    <string name="aq_dl_desc_low">最小的文件，约 50–70 kbps</string>
+    <string name="aq_status_sign_in">登录后可从此播放</string>
+    <string name="aq_status_sign_in_again">重新登录</string>
+    <string name="aq_status_on">开启</string>
+    <string name="aq_status_off_tap">已关闭，点击开启</string>
+</resources>

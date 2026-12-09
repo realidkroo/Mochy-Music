@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- stream info's banner and the sheet around the report -->
+    <string name="aa_banner_title">查看音频文件信息</string>
+    <string name="aa_banner_desc">频谱图、响度、真实峰值与无损检测，基于整首歌曲读取</string>
+    <string name="aa_title">音频分析</string>
+    <string name="aa_reading">正在读取整首歌曲</string>
+    <string name="aa_reading_progress">%1$s / %2$s</string>
+    <string name="aa_reading_speed">比播放快 %1$s 倍</string>
+    <string name="aa_reading_hint">仅在本页面打开时运行。结果会保存，下次直接打开。</string>
+    <string name="aa_failed">无法读取这首歌曲。请检查网络后重试。</string>
+    <string name="aa_try_again">重试</string>
+    <string name="aa_read_again">重新读取</string>
+    <string name="aa_read_in">用时 %1$s 秒</string>
+    <string name="aa_unknown">未知</string>
+
+    <!-- units, with the number in front -->
+    <string name="aa_db">%1$s dB</string>
+    <string name="aa_dbfs">%1$s dBFS</string>
+    <string name="aa_dbtp">%1$s dBTP</string>
+    <string name="aa_lufs">%1$s LUFS</string>
+    <string name="aa_lufs_unit">LUFS</string>
+    <string name="aa_lu">%1$s LU</string>
+    <string name="aa_khz">%1$s kHz</string>
+    <string name="aa_hz">%1$s Hz</string>
+    <string name="aa_bpm">%1$s BPM</string>
+    <string name="aa_kbps">%1$s kbps</string>
+    <string name="aa_mb">%1$s MB</string>
+    <string name="aa_seconds">%1$s 秒</string>
+    <string name="aa_percent">%1$s%%</string>
+    <string name="aa_at">位于 %1$s</string>
+
+    <!-- the lossless check -->
+    <string name="aa_check_title">无损检测</string>
+    <string name="aa_expected">预期：%1$s</string>
+    <string name="aa_expected_lossless">%1$s · %2$s / %3$d-bit</string>
+    <string name="aa_expected_lossy">%1$s · %2$s</string>
+    <string name="aa_codec_unknown">未知格式</string>
+    <string name="aa_chip_genuine">真无损 · %1$d%%</string>
+    <string name="aa_chip_flagged">存疑 · %1$d%%</string>
+    <string name="aa_chip_expected">符合预期</string>
+    <string name="aa_chip_unclear">无法判断</string>
+    <string name="aa_verdict_lossless">真无损</string>
+    <string name="aa_verdict_lossless_detail">全频段均无编码器截断，声音可达 %1$s，真正的无损母带就是如此。</string>
+    <string name="aa_verdict_transcode">无损文件中的有损音源</string>
+    <string name="aa_verdict_transcode_detail">编码器的陡峭低通滤波截断了 %1$s 以上的所有声音。这原本是有损文件，后来才保存为无损格式，因此听起来不会比原文件更好。</string>
+    <string name="aa_verdict_upsampled">升频所得，并非真高解析</string>
+    <string name="aa_verdict_upsampled_detail">声音止于 %1$s，因此这份高解析文件是由 44.1 或 48 kHz 母带升频而来的。</string>
+    <string name="aa_verdict_stream">有损流媒体</string>
+    <string name="aa_verdict_stream_detail">%1$s 本就是有损格式，其编码器会在 %2$s 处截断高频。这是该格式的正常表现。</string>
+    <string name="aa_verdict_stream_detail_full">%1$s 本就是有损格式，而这一份的声音一直延伸到 %2$s。</string>
+    <string name="aa_verdict_unclear">无法判断</string>
+    <string name="aa_verdict_unclear_detail">声音仅到 %1$s，高频信息太少，无法判断这份文件。</string>
+    <string name="aa_bit_depth">位深</string>
+    <string name="aa_bits">%1$d-bit</string>
+    <string name="aa_bits_used">每一位都有声音</string>
+    <string name="aa_bits_padded">%1$d-bit 音频存于 %2$d-bit 文件中</string>
+    <string name="aa_bits_lossy">无，有损</string>
+    <string name="aa_bits_lossy_sub">有损音频没有固定位深</string>
+    <string name="aa_bits_float">浮点</string>
+    <string name="aa_bits_decoder16">本机解码器仅支持 16-bit，因此文件的最低位无法读取。</string>
+    <string name="aa_bandwidth">带宽</string>
+    <string name="aa_bandwidth_sub">声音止于何处</string>
+    <string name="aa_bandwidth_cut">截断于 %1$s</string>
+    <string name="aa_stereo">立体声</string>
+    <string name="aa_stereo_sub">相位相关性</string>
+    <string name="aa_mono">单声道</string>
+
+    <!-- spectrogram and spectrum -->
+    <string name="aa_spectrogram">频谱图</string>
+    <string name="aa_scale_log">对数</string>
+    <string name="aa_scale_linear">线性</string>
+    <string name="aa_channel_all">全部</string>
+    <string name="aa_channel_left">L</string>
+    <string name="aa_channel_right">R</string>
+    <string name="aa_inspect_hint">点击图片，或按住拖动，可读取任意一点</string>
+    <string name="aa_probe">%1$s · %2$s · %3$s</string>
+    <string name="aa_spectrum">频谱</string>
+    <string name="aa_spectrum_peak">峰值保持</string>
+    <string name="aa_spectrum_average">平均值</string>
+    <string name="aa_floor_16">16-bit 本底</string>
+    <string name="aa_floor_24">24-bit 本底</string>
+    <string name="aa_inspect_spectrum_hint">点击图表，或按住拖动，可读取频率</string>
+    <string name="aa_probe_spectrum">%1$s · 平均 %2$s · 峰值 %3$s</string>
+    <string name="aa_tone">音色平衡</string>
+    <string name="aa_tone_sub">超低频</string>
+    <string name="aa_tone_sub_range">20 Hz 以下</string>
+    <string name="aa_tone_bass">低频</string>
+    <string name="aa_tone_bass_range">20 至 250 Hz</string>
+    <string name="aa_tone_mid">中频</string>
+    <string name="aa_tone_mid_range">250 Hz 至 4 kHz</string>
+    <string name="aa_tone_treble">高频</string>
+    <string name="aa_tone_treble_range">4 至 12 kHz</string>
+    <string name="aa_tone_air">极高频</string>
+    <string name="aa_tone_air_range">12 kHz 以上</string>
+
+    <!-- loudness, dynamics and stereo -->
+    <string name="aa_loudness">响度</string>
+    <string name="aa_integrated">综合响度，EBU R128</string>
+    <string name="aa_range">动态范围</string>
+    <string name="aa_max_momentary">最大瞬时响度</string>
+    <string name="aa_max_short">最大短期响度</string>
+    <string name="aa_true_peak">真实峰值</string>
+    <string name="aa_plr">峰值响度比</string>
+    <string name="aa_suggested_gain">建议增益</string>
+    <string name="aa_suggested_gain_sub">目标 -18 LUFS</string>
+    <string name="aa_hot_master">过热母带：采样点之间的峰值超过 0 dBFS，在 DAC 或音量与效果处理后可能削波。</string>
+    <string name="aa_dynamics">动态</string>
+    <string name="aa_dr">DR%1$d</string>
+    <string name="aa_dr_great">动态极佳</string>
+    <string name="aa_dr_good">动态良好</string>
+    <string name="aa_dr_fair">略有压缩</string>
+    <string name="aa_dr_compressed">已压缩</string>
+    <string name="aa_dr_crushed">严重压缩</string>
+    <string name="aa_per_channel">左 %1$s · 右 %2$s</string>
+    <string name="aa_peak">峰值</string>
+    <string name="aa_rms">RMS</string>
+    <string name="aa_crest">波峰因数</string>
+    <string name="aa_clipping">削波</string>
+    <string name="aa_clipping_none">无</string>
+    <plurals name="aa_clipped_runs">
+        <item quantity="one">%1$s 段削波</item>
+        <item quantity="other">%1$s 段削波</item>
+    </plurals>
+    <plurals name="aa_decoder_overs">
+        <item quantity="one">%1$s 个采样超满量程</item>
+        <item quantity="other">%1$s 个采样超满量程</item>
+    </plurals>
+    <string name="aa_overs">采样间超量</string>
+    <string name="aa_dc">直流偏移</string>
+    <string name="aa_channel_line_left">左声道：峰值 %1$s dBFS，RMS %2$s dBFS，波峰因数 %3$s dB，DR %4$s</string>
+    <string name="aa_channel_line_right">右声道：峰值 %1$s dBFS，RMS %2$s dBFS，波峰因数 %3$s dB，DR %4$s</string>
+    <string name="aa_stereo_image">立体声声像</string>
+    <string name="aa_corr_mono">接近单声道</string>
+    <string name="aa_corr_safe">宽广，单声道播放也安全</string>
+    <string name="aa_corr_wide">非常宽广，单声道播放时部分声音会变薄</string>
+    <string name="aa_corr_phase">相位反相，单声道播放时会变薄</string>
+    <string name="aa_balance">平衡</string>
+    <string name="aa_balance_centre">居中</string>
+    <string name="aa_balance_left">左 +%1$s dB</string>
+    <string name="aa_balance_right">右 +%1$s dB</string>
+    <string name="aa_side_mid">边声道与中声道</string>
+    <string name="aa_out_of_phase">相位反相</string>
+
+    <!-- mastering score -->
+    <string name="aa_mastering">母带评分</string>
+    <string name="aa_out_of_100">/ 100 分</string>
+    <string name="aa_grade_excellent">优秀</string>
+    <string name="aa_grade_good">良好</string>
+    <string name="aa_grade_average">一般</string>
+    <string name="aa_grade_loud">偏响</string>
+    <string name="aa_grade_crushed">过度压缩</string>
+    <string name="aa_score_dynamics">动态</string>
+    <string name="aa_score_peaks">峰值</string>
+    <string name="aa_score_clipping">削波</string>
+    <string name="aa_score_part">%1$d/%2$d</string>
+    <string name="aa_mastering_note">此评分针对歌曲的母带处理，而非文件质量。</string>
+
+    <!-- the file -->
+    <string name="aa_file">文件</string>
+    <string name="aa_codec">编码</string>
+    <string name="aa_codec_lossless">%1$s，无损</string>
+    <string name="aa_codec_lossy">%1$s，有损</string>
+    <string name="aa_sample_rate">采样率</string>
+    <string name="aa_nyquist">奈奎斯特频率</string>
+    <string name="aa_file_bits">文件位深</string>
+    <string name="aa_decoded_as">解码为</string>
+    <string name="aa_decoded_8">8-bit 整数</string>
+    <string name="aa_decoded_16">16-bit 整数</string>
+    <string name="aa_decoded_24">24-bit 整数</string>
+    <string name="aa_decoded_32">32-bit 整数</string>
+    <string name="aa_decoded_float">32-bit 浮点</string>
+    <string name="aa_bitrate">比特率</string>
+    <string name="aa_channels">声道</string>
+    <string name="aa_channels_stereo">立体声</string>
+    <string name="aa_channels_n">%1$d 声道</string>
+    <string name="aa_duration">时长</string>
+    <string name="aa_size">大小</string>
+    <string name="aa_samples">采样数</string>
+    <string name="aa_leading">开头静音</string>
+    <string name="aa_trailing">结尾静音</string>
+    <string name="aa_gaps">间隙</string>
+    <string name="aa_gaps_none">无</string>
+    <plurals name="aa_gaps_count">
+        <item quantity="one">%1$d 处间隙，共 %2$s 秒</item>
+        <item quantity="other">%1$d 处间隙，共 %2$s 秒</item>
+    </plurals>
+    <string name="aa_tempo">速度</string>
+    <string name="aa_key">调性</string>
+
+    <string name="aa_how_title">测量方式</string>
+    <string name="aa_how_body">歌曲的每个采样都会在本机上以解码器的完整精度解码并读取一次。频谱图采用 Blackman-Harris 加窗 STFT，每个声道独立 FFT，并校准为满量程正弦波读数为 0 dB。响度遵循 ITU-R BS.1770-4 与 EBU R128 门控，响度范围遵循 EBU Tech 3342，真实峰值采用标准规定的 4 倍过采样滤波器。DR 为 Pleasurize Music Foundation 的动态范围测量。无损检测通过歌曲长期频谱中的编码器砖墙式低通来判断，位深则根据任一采样使用的最低有效位读取。</string>
+</resources>
