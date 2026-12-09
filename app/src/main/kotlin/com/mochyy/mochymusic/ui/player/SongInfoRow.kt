@@ -362,9 +362,9 @@ private fun SongLines(
         }.collectAsState(initial = null)
         val larp = rememberLarpMode()
         val badge = when {
-            larp != null -> larpBadgeText(larp)
-            showFormatBadge -> streamBadgeText(facts, showSampleRate)
-            else -> null
+            !showFormatBadge -> null
+            larp != null -> larpBadgeText(larp, showSampleRate)
+            else -> streamBadgeText(facts, showSampleRate)
         }
         // what the badge said, so it can still say it while it leaves
         val lastBadge = remember { arrayOfNulls<String>(1) }

@@ -335,9 +335,9 @@ private fun TitleLines(mediaId: String, title: String, artist: String, modifier:
         val facts by remember(mediaId) { connection.streamFacts(mediaId) }.collectAsState(initial = null)
         val larp = rememberLarpMode()
         val badge = when {
-            larp != null -> larpBadgeText(larp)
-            showBadge -> streamBadgeText(facts, showSampleRate)
-            else -> null
+            !showBadge -> null
+            larp != null -> larpBadgeText(larp, showSampleRate)
+            else -> streamBadgeText(facts, showSampleRate)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             FadingOverflowText(
