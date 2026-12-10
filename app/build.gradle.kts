@@ -206,7 +206,10 @@ extensions.configure<ApplicationExtension> {
             res.directories.add("src/foss/res")
         }
         listOf("release", "profileable", "fast").forEach { buildType ->
-            maybeCreate(buildType).java.directories.add("src/noDriveBackup/kotlin")
+            maybeCreate(buildType).apply {
+                java.directories.add("src/noDriveBackup/kotlin")
+                kotlin.directories.add("src/noDriveBackup/kotlin")
+            }
         }
     }
 
