@@ -6,6 +6,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Build
+import android.os.storage.StorageManager
 import android.provider.MediaStore
 import com.mochyy.mochymusic.db.AllMigrations
 import com.mochyy.mochymusic.db.MusicDatabaseVersion
@@ -48,14 +49,29 @@ class TransferImporter @Inject constructor(
 
     private fun unpackAndConvert(source: Uri, onProgress: (Float) -> Unit): TransferManifest {
         val manifest = readManifest(source)
-        val needed = manifest.bytes + SpareBytes
+        val headroom = (manifest.bytes / 10L).coerceIn(MinSpareBytes, MaxSpareBytes)
+        val needed = manifest.bytes + headroom
+
+        // Remove any leftover staging from a previous interrupted import BEFORE checking free space
+        TransferRestore.stagingDir(context).deleteRecursively()
+        StoragePlaces.sdCards(context).forEach { File(it.root, TransferRestore.DownloadsStagingName).deleteRecursively() }
+
         // if downloads are already kept on an sd card or phone storage lacks room while a mounted sd card has plenty, stage downloaded songs directly onto that sd card instead of forcing everything through internal storage
-        val externalDownloadsRoot = chooseDownloadsRoot(needed)
+        var externalDownloadsRoot = chooseDownloadsRoot(needed)
+        if (externalDownloadsRoot == null && context.dataDir.usableSpace < needed) {
+            reclaimSpaceForImport(source, needed)
+            externalDownloadsRoot = chooseDownloadsRoot(needed)
+        }
         val downloadsStage = externalDownloadsRoot?.let { File(it, TransferRestore.DownloadsStagingName) }
         if (externalDownloadsRoot == null && context.dataDir.usableSpace < needed) {
-            throw TransferException("Not enough free space. Mochy needs about ${needed / 1_000_000} MB free to import this.")
+            val needMb = ((needed + 999_999L) / 1_000_000L).coerceAtLeast(1L)
+            throw TransferException("Not enough free space. Mochy needs about $needMb MB free to import this.")
         }
-        if (externalDownloadsRoot != null && context.dataDir.usableSpace < SpareBytes) {
+        val dbNeeded = MinSpareBytes
+        if (externalDownloadsRoot != null && context.dataDir.usableSpace < dbNeeded) {
+            reclaimSpaceForImport(source, dbNeeded)
+        }
+        if (externalDownloadsRoot != null && context.dataDir.usableSpace < dbNeeded) {
             throw TransferException("Not enough free space on this phone for your library database.")
         }
 
@@ -99,6 +115,38 @@ class TransferImporter @Inject constructor(
         )
         onProgress(1f)
         return manifest
+    }
+
+    // clears disposable app caches (without deleting the picked import zip) and asks Android to reclaim cached bytes when tight on internal space
+    private fun reclaimSpaceForImport(source: Uri, neededBytes: Long) {
+        val keepPath = if (source.scheme == "file") runCatching { source.path?.let { File(it).canonicalPath } }.getOrNull() else null
+        fun clearDirPreservingSource(dir: File) {
+            if (!dir.exists()) return
+            dir.listFiles().orEmpty().forEach { child ->
+                val canon = runCatching { child.canonicalPath }.getOrNull()
+                if (keepPath != null && (canon == keepPath || keepPath.startsWith("$canon${File.separator}"))) {
+                    if (child.isDirectory) clearDirPreservingSource(child)
+                } else {
+                    runCatching { child.deleteRecursively() }
+                }
+            }
+        }
+        clearDirPreservingSource(context.cacheDir)
+        context.externalCacheDir?.let { clearDirPreservingSource(it) }
+        if (context.dataDir.usableSpace < neededBytes) {
+            // streaming cache is disposable and automatically rebuilt during playback
+            runCatching { StoragePlaces.dir(context, StoredKind.SongCache).deleteRecursively() }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && context.dataDir.usableSpace < neededBytes) {
+            runCatching {
+                val sm = context.getSystemService(StorageManager::class.java) ?: return@runCatching
+                val uuid = sm.getUuidForPath(context.dataDir)
+                val allocatable = sm.getAllocatableBytes(uuid)
+                if (allocatable >= neededBytes) {
+                    sm.allocateBytes(uuid, neededBytes)
+                }
+            }
+        }
     }
 
     private fun chooseDownloadsRoot(neededBytes: Long): File? {
@@ -324,10 +372,13 @@ class TransferImporter @Inject constructor(
     }
 
     private fun Result<TransferManifest>.friendly(): Result<TransferManifest> = recoverCatching { error ->
-        throw when (error) {
-            is TransferException -> error
-            is NotAnExport -> TransferException("That isn't a Mochy export. Pick the .zip you exported from your old app.")
-            else -> TransferException("Couldn't import that file. Make sure there's free space and try again.", error)
+        val noSpace = generateSequence(error) { it.cause }
+            .any { it.message?.contains("ENOSPC", ignoreCase = true) == true || it.message?.contains("No space left", ignoreCase = true) == true }
+        throw when {
+            error is TransferException -> error
+            error is NotAnExport -> TransferException("That isn't a Mochy export. Pick the .zip you exported from your old app.")
+            noSpace -> TransferException("Not enough free space to finish importing this backup.", error)
+            else -> TransferException("Couldn't import that file. Try exporting again or picking the file again.", error)
         }
     }
 
@@ -338,7 +389,8 @@ class TransferImporter @Inject constructor(
     }
 
     companion object {
-        private const val SpareBytes = 64L * 1024 * 1024
+        private const val MinSpareBytes = 8L * 1024 * 1024
+        private const val MaxSpareBytes = 32L * 1024 * 1024
         private const val MaxManifestBytes = 2 * 1024 * 1024
         private const val MaxJsonEntryBytes = 16L * 1024 * 1024
 
