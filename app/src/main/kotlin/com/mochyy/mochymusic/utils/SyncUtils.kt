@@ -44,10 +44,15 @@ import com.mochyy.mochymusic.module.catalog.AlbumItem
 import com.mochyy.mochymusic.module.catalog.ArtistItem
 import com.mochyy.mochymusic.module.catalog.PlaylistItem
 import com.mochyy.mochymusic.module.catalog.SongItem
-import com.mochyy.mochymusic.module.catalog.parseCookieString
+import com.mochyy.mochymusic.module.catalog.hasYouTubeAuthCookie
+import com.mochyy.mochymusic.modules.ModuleRegistry
 import com.mochyy.mochymusic.playlistcover.PlaylistCoverStore
 import com.mochyy.mochymusic.scrobble.Scrobbler
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -93,6 +98,7 @@ sealed class SyncOperation {
     data class SinglePlaylist(val browseId: String, val playlistId: String) : SyncOperation()
     data class LikeSong(val song: SongEntity) : SyncOperation()
     data class History(val maxRequests: Int = 8) : SyncOperation()
+    data object FlushPendingLikes : SyncOperation()
     data object FlushPendingPlaylists : SyncOperation()
     data object CleanupDuplicates : SyncOperation()
     data object ClearAllSynced : SyncOperation()
@@ -125,7 +131,14 @@ class SyncUtils @Inject constructor(
     private val database: MusicDatabase,
     private val scrobbler: Scrobbler,
     private val serviceSyncEngine: ServiceSyncEngine,
+    private val moduleRegistry: ModuleRegistry,
 ) {
+    @EntryPoint
+    @InstallIn(SingletonComponent::class)
+    interface Accessor {
+        fun syncUtils(): SyncUtils
+    }
+
     private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
         if (throwable !is CancellationException) {
             Timber.e(throwable, "Sync coroutine exception")
@@ -139,6 +152,7 @@ class SyncUtils @Inject constructor(
     private val queuedOps = ConcurrentHashMap.newKeySet<SyncOperation>()
     private val lastSectionSyncAt = ConcurrentHashMap<String, Long>()
     private val syncMutex = Mutex()
+    private val playlistMutationMutex = Mutex()
     private var processingJob: Job? = null
 
     private val _syncState = MutableStateFlow(SyncState())
@@ -156,6 +170,45 @@ class SyncUtils @Inject constructor(
         private val DayNoYearFormatters = listOf("MMMM d", "MMM d", "d MMMM", "d MMM")
             .map { DateTimeFormatter.ofPattern(it, Locale.ENGLISH) }
         private val MonthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
+
+        fun from(context: Context): SyncUtils? = runCatching {
+            EntryPointAccessors.fromApplication(context.applicationContext, Accessor::class.java).syncUtils()
+        }.getOrNull()
+
+        /**
+         * Merges local-only/unpushed additions with remote playlist IDs while preserving duplicate occurrences.
+         */
+        internal fun mergePlaylistIdsPreservingDuplicates(
+            stillPendingAdds: List<String>,
+            effectiveRemoteIds: List<String>,
+        ): List<String> {
+            if (stillPendingAdds.isEmpty()) return effectiveRemoteIds
+            val remainingToDrop = HashMap<String, Int>()
+            stillPendingAdds.forEach { id -> remainingToDrop[id] = (remainingToDrop[id] ?: 0) + 1 }
+            val tail = ArrayList<String>(effectiveRemoteIds.size)
+            for (id in effectiveRemoteIds) {
+                val drop = remainingToDrop[id] ?: 0
+                if (drop > 0) {
+                    remainingToDrop[id] = drop - 1
+                } else {
+                    tail += id
+                }
+            }
+            return stillPendingAdds + tail
+        }
+
+        /**
+         * Guards against transient YouTube hiccups returning an empty or truncated album/artist shelf.
+         */
+        internal fun isSuspiciousLibraryDrop(
+            localCount: Int,
+            remoteCount: Int,
+            droppedCount: Int,
+        ): Boolean {
+            if (droppedCount <= 0) return false
+            if (remoteCount == 0 && localCount >= 3) return true
+            return droppedCount > 10 && localCount > 0 && droppedCount * 3 > localCount
+        }
     }
 
     init {
@@ -211,10 +264,11 @@ class SyncUtils @Inject constructor(
             is SyncOperation.AutoSyncPlaylists -> syncMutex.withLock { executeSyncAutoSyncPlaylists() }
             is SyncOperation.SinglePlaylist -> syncMutex.withLock { executeSyncPlaylist(operation.browseId, operation.playlistId) }
             is SyncOperation.LikeSong -> executeLikeSong(operation.song)
-            is SyncOperation.History -> syncMutex.withLock {
+            is SyncOperation.History -> if (!isFresh("history")) syncMutex.withLock {
                 runCatching { pullYouTubeHistory(operation.maxRequests, manual = false) }
                     .onFailure { Timber.e(it, "Failed to sync YouTube history") }
             }
+            is SyncOperation.FlushPendingLikes -> syncMutex.withLock { flushPendingLikes() }
             is SyncOperation.FlushPendingPlaylists -> syncMutex.withLock { flushPendingPlaylistMutations() }
             is SyncOperation.CleanupDuplicates -> syncMutex.withLock { executeCleanupDuplicatePlaylists() }
             is SyncOperation.ClearAllSynced -> syncMutex.withLock { executeClearAllSyncedContent() }
@@ -223,15 +277,19 @@ class SyncUtils @Inject constructor(
 
     suspend fun hasYouTubeAccount(): Boolean = isLoggedIn()
 
+    private suspend fun ensureCatalogReady(): Boolean {
+        if (!CatalogBackend.isAvailable.value) {
+            runCatching { moduleRegistry.awaitStartup() }
+        }
+        return CatalogBackend.isAvailable.value
+    }
+
     private suspend fun isLoggedIn(): Boolean {
         return try {
             val cookie = context.dataStore.data
                 .map { it[InnerTubeCookieKey] }
                 .first()
-            cookie?.let {
-                val parsed = parseCookieString(it)
-                "SAPISID" in parsed || "__Secure-3PAPISID" in parsed
-            } ?: false
+            hasYouTubeAuthCookie(cookie)
         } catch (e: Exception) {
             Timber.e(e, "Error checking login status")
             false
@@ -271,16 +329,18 @@ class SyncUtils @Inject constructor(
     }
 
     fun pendingOperationsCount(): Int =
-        PendingYouTubeLikes.readStates(context).size + PendingYouTubePlaylists.pendingOperationCount(context)
+        PendingYouTubeLikes.readStates(context).size +
+            PendingYouTubePlaylists.pendingOperationCount(context) +
+            PlaylistAddedHere.pendingMutationCount(context)
 
     fun performFullSync() = enqueue(SyncOperation.FullSync)
 
-    suspend fun performFullSyncSuspend(manual: Boolean = false) {
-        if (!isLoggedIn()) {
-            Timber.w("Skipping full sync - user not logged in")
+    suspend fun performFullSyncSuspend(manual: Boolean = false, includeHistory: Boolean = true) {
+        if (!isLoggedIn() || !ensureCatalogReady()) {
+            Timber.w("Skipping full sync - user not logged in or backend unavailable")
             return
         }
-        syncMutex.withLock { executeFullSync(manual) }
+        syncMutex.withLock { executeFullSync(manual, includeHistory) }
     }
 
     fun tryAutoSync() {
@@ -290,11 +350,14 @@ class SyncUtils @Inject constructor(
                 Timber.d("Skipping auto sync - user not logged in")
                 return@launch
             }
-            if (!context.isSyncEnabled() || !context.isInternetConnected()) {
+            if (!ensureCatalogReady() || !context.isSyncEnabled() || !context.isInternetConnected()) {
                 return@launch
             }
 
-            // always flush pending local playlist mutations quickly if any are waiting
+            // always flush pending local likes and playlist mutations quickly if any are waiting
+            if (PendingYouTubeLikes.readStates(context).isNotEmpty()) {
+                enqueue(SyncOperation.FlushPendingLikes)
+            }
             if (PendingYouTubePlaylists.pendingOperationCount(context) > 0) {
                 enqueue(SyncOperation.FlushPendingPlaylists)
             }
@@ -362,23 +425,25 @@ class SyncUtils @Inject constructor(
             PendingYouTubePlaylists.addDelete(context, browseId, playlist.isEditable, playlist.id)
         }
         syncScope.launch {
-            runCatching {
-                database.withTransaction {
-                    deleteImportedPlaylist(playlist.id)
-                    if (deleteLocally) {
-                        clearPlaylist(playlist.id)
-                        delete(playlist)
+            playlistMutationMutex.withLock {
+                runCatching {
+                    database.withTransaction {
+                        deleteImportedPlaylist(playlist.id)
+                        if (deleteLocally) {
+                            clearPlaylist(playlist.id)
+                            delete(playlist)
+                        }
                     }
                 }
-            }
-            PlaylistCoverStore.deleteStale(context.applicationContext, playlist.id, null)
-            if (browseId != null && isLoggedIn() && context.isInternetConnected()) {
-                val ok = if (playlist.isEditable) {
-                    withRetryResult(maxRetries = 2) { CatalogBackend.deletePlaylist(browseId) }.isSuccess
-                } else {
-                    withRetryResult(maxRetries = 2) { CatalogBackend.likePlaylist(browseId, false) }.isSuccess
+                PlaylistCoverStore.deleteStale(context.applicationContext, playlist.id, null)
+                if (browseId != null && isLoggedIn() && ensureCatalogReady() && context.isInternetConnected()) {
+                    val ok = if (playlist.isEditable) {
+                        withRetryResult(maxRetries = 2) { CatalogBackend.deletePlaylist(browseId) }.isSuccess
+                    } else {
+                        withRetryResult(maxRetries = 2) { CatalogBackend.likePlaylist(browseId, false) }.isSuccess
+                    }
+                    if (ok) PendingYouTubePlaylists.confirmDelete(context, browseId)
                 }
-                if (ok) PendingYouTubePlaylists.confirmDelete(context, browseId)
             }
         }
     }
@@ -388,10 +453,12 @@ class SyncUtils @Inject constructor(
         if (browseId == null || !isEditable) return
         PendingYouTubePlaylists.addRename(context, playlistId, browseId, newName)
         syncScope.launch {
-            if (!isLoggedIn() || !context.isInternetConnected()) return@launch
-            if (withRetryResult(maxRetries = 2) { CatalogBackend.renamePlaylist(browseId, newName) }.isSuccess) {
-                PendingYouTubePlaylists.confirmRename(context, browseId)
-                PendingYouTubePlaylists.invalidateFingerprint(context, browseId)
+            playlistMutationMutex.withLock {
+                if (!isLoggedIn() || !ensureCatalogReady() || !context.isInternetConnected()) return@withLock
+                if (withRetryResult(maxRetries = 2) { CatalogBackend.renamePlaylist(browseId, newName) }.isSuccess) {
+                    PendingYouTubePlaylists.confirmRename(context, browseId)
+                    PendingYouTubePlaylists.invalidateFingerprint(context, browseId)
+                }
             }
         }
     }
@@ -401,13 +468,63 @@ class SyncUtils @Inject constructor(
         if (browseId == null) return
         PendingYouTubePlaylists.addReorder(context, playlistId, browseId, setVideoId, successorSetVideoId)
         syncScope.launch {
-            if (!isLoggedIn() || !context.isInternetConnected()) return@launch
-            if (withRetryResult(maxRetries = 2) {
-                    CatalogBackend.moveSongPlaylist(browseId, setVideoId, successorSetVideoId)
-                }.isSuccess
-            ) {
-                PendingYouTubePlaylists.confirmReorder(context, browseId, setVideoId)
-                PendingYouTubePlaylists.invalidateFingerprint(context, browseId)
+            playlistMutationMutex.withLock {
+                if (!isLoggedIn() || !ensureCatalogReady() || !context.isInternetConnected()) return@withLock
+                if (withRetryResult(maxRetries = 2) {
+                        CatalogBackend.moveSongPlaylist(browseId, setVideoId, successorSetVideoId)
+                    }.isSuccess
+                ) {
+                    PendingYouTubePlaylists.confirmReorder(context, browseId, setVideoId)
+                    PendingYouTubePlaylists.invalidateFingerprint(context, browseId)
+                }
+            }
+        }
+    }
+
+    /**
+     * Pushes one or more songs added to a synced playlist on application-scoped [syncScope] so dismissing
+     * AddToPlaylistDialog or Undo toasts never cancels the YouTube write, and stores returned setVideoIds.
+     */
+    fun addSongsToSyncedPlaylist(playlistId: String, browseId: String?, songIds: List<String>) {
+        if (browseId == null || songIds.isEmpty()) return
+        val nonLocalIds = songIds.filterNot { it.startsWith("LOCAL_") || ':' in it }
+        if (nonLocalIds.isEmpty()) return
+        PlaylistAddedHere.add(context, playlistId, nonLocalIds)
+        PendingYouTubePlaylists.invalidateFingerprint(context, browseId)
+        syncScope.launch {
+            playlistMutationMutex.withLock {
+                if (!isLoggedIn() || !ensureCatalogReady() || !context.isInternetConnected()) return@withLock
+                val actualNonLocal = runCatching {
+                    database.getSongsByIds(nonLocalIds)
+                        .filterNot { it.song.isLocal || it.song.localUri != null }
+                        .map { it.id }
+                        .ifEmpty { nonLocalIds }
+                }.getOrDefault(nonLocalIds)
+                if (actualNonLocal.isEmpty()) return@withLock
+
+                withRetryResult(maxRetries = 2) {
+                    CatalogBackend.addVideosToPlaylistWithSetVideoIds(browseId, actualNonLocal)
+                }.onSuccess { addedPairs ->
+                    // edit_playlist verified STATUS_SUCCEEDED; confirm pushed IDs so next sync won't duplicate them
+                    val confirmed = if (addedPairs.isNotEmpty()) addedPairs.map { it.first } else actualNonLocal
+                    PlaylistAddedHere.confirmAdded(context, playlistId, confirmed)
+                    PendingYouTubePlaylists.invalidateFingerprint(context, browseId)
+                    if (addedPairs.isNotEmpty()) {
+                        val queues = addedPairs.groupBy({ it.first }, { it.second }).mapValues { ArrayDeque(it.value) }
+                        val maps = database.playlistSongs(playlistId).first().map { it.map }.sortedBy { it.position }
+                        database.withTransaction {
+                            maps.forEach { map ->
+                                if (map.setVideoId == null) {
+                                    queues[map.songId]?.removeFirstOrNull()?.let { svid ->
+                                        update(map.copy(setVideoId = svid))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }.onFailure { e ->
+                    Timber.w(e, "Failed to push playlist additions to YouTube ($browseId); kept pending for next sync")
+                }
             }
         }
     }
@@ -415,25 +532,45 @@ class SyncUtils @Inject constructor(
     /** Removes one or more songs from a synced playlist on YouTube on application-scoped [syncScope]. */
     fun removeSongsFromSyncedPlaylist(playlistId: String, browseId: String?, songs: List<Pair<String, String?>>) {
         if (browseId == null || songs.isEmpty()) return
-        PlaylistAddedHere.addRemoval(context, playlistId, songs.map { it.first })
+        val remoteOnly = songs.filterNot { (songId, _) -> songId.startsWith("LOCAL_") || ':' in songId }
+        if (remoteOnly.isEmpty()) return
+        PlaylistAddedHere.addRemoval(context, playlistId, remoteOnly.map { it.first })
         PendingYouTubePlaylists.invalidateFingerprint(context, browseId)
         syncScope.launch {
-            if (!isLoggedIn() || !context.isInternetConnected()) return@launch
-            var remoteIndex: Map<String, ArrayDeque<String>>? = null
-            for ((songId, setVideoId) in songs) {
-                val resolved = setVideoId ?: run {
-                    if (remoteIndex == null) {
-                        val remote = CatalogBackend.playlist(browseId).completed().getOrNull()?.songs.orEmpty()
-                        remoteIndex = remote.filter { it.setVideoId != null }
-                            .groupBy({ it.id }, { it.setVideoId!! })
-                            .mapValues { ArrayDeque(it.value) }
+            playlistMutationMutex.withLock {
+                if (!isLoggedIn() || !ensureCatalogReady() || !context.isInternetConnected()) return@withLock
+                var localMapIndex: Map<String, ArrayDeque<String>>? = null
+                var remoteIndex: Map<String, ArrayDeque<String>>? = null
+                for ((songId, setVideoId) in remoteOnly) {
+                    val resolved = setVideoId
+                        ?: run {
+                            if (localMapIndex == null) {
+                                localMapIndex = runCatching {
+                                    database.playlistSongs(playlistId).first()
+                                        .filter { it.map.setVideoId != null }
+                                        .groupBy({ it.song.id }, { it.map.setVideoId!! })
+                                        .mapValues { ArrayDeque(it.value) }
+                                }.getOrDefault(emptyMap())
+                            }
+                            localMapIndex?.get(songId)?.removeFirstOrNull()
+                        }
+                        ?: run {
+                            if (remoteIndex == null) {
+                                val remote = CatalogBackend.playlist(browseId).completed().getOrNull()?.songs.orEmpty()
+                                remoteIndex = remote.filter { it.setVideoId != null }
+                                    .groupBy({ it.id }, { it.setVideoId!! })
+                                    .mapValues { ArrayDeque(it.value) }
+                            }
+                            remoteIndex?.get(songId)?.removeFirstOrNull()
+                        }
+                    if (resolved != null && withRetryResult(maxRetries = 2) {
+                            CatalogBackend.removeFromPlaylist(browseId, songId, resolved)
+                        }.isSuccess
+                    ) {
+                        PlaylistAddedHere.confirmRemoved(context, playlistId, listOf(songId))
                     }
-                    remoteIndex?.get(songId)?.removeFirstOrNull()
+                    delay(80)
                 }
-                if (resolved != null && CatalogBackend.removeFromPlaylist(browseId, songId, resolved).isSuccess) {
-                    PlaylistAddedHere.confirmRemoved(context, playlistId, listOf(songId))
-                }
-                delay(80)
             }
         }
     }
@@ -458,9 +595,9 @@ class SyncUtils @Inject constructor(
         executeSyncArtistsSubscriptions()
     }
 
-    private suspend fun executeFullSync(manual: Boolean) = withContext(Dispatchers.IO) {
-        if (!isLoggedIn()) {
-            Timber.w("Skipping full sync - user not logged in")
+    private suspend fun executeFullSync(manual: Boolean, includeHistory: Boolean = true) = withContext(Dispatchers.IO) {
+        if (!isLoggedIn() || !ensureCatalogReady()) {
+            Timber.w("Skipping full sync - user not logged in or backend unavailable")
             return@withContext
         }
         if (!manual && context.dataStore.get(YtSyncHoldKey, false)) {
@@ -475,6 +612,8 @@ class SyncUtils @Inject constructor(
             if (context.dataStore.get(YtSyncLikedSongsKey, true)) {
                 executeSyncLikedSongs()
                 delay(DB_OPERATION_DELAY_MS)
+            } else {
+                flushPendingLikes()
             }
 
             if (context.dataStore.get(YtSyncLibraryKey, true)) {
@@ -502,10 +641,11 @@ class SyncUtils @Inject constructor(
                 executeSyncAutoSyncPlaylists(skipBrowseIds = syncedBrowseIds)
             }
 
-            if (!manual && context.dataStore.get(YtPullHistoryKey, true)) {
+            if (includeHistory && context.dataStore.get(YtPullHistoryKey, true)) {
                 delay(DB_OPERATION_DELAY_MS)
-                runCatching { pullYouTubeHistory(HISTORY_PAGES_AUTO, manual = false) }
-                    .onFailure { Timber.w(it, "Auto history pull failed") }
+                val pages = if (manual) HISTORY_PAGES_FULL else HISTORY_PAGES_AUTO
+                runCatching { pullYouTubeHistory(pages, manual = manual) }
+                    .onFailure { Timber.w(it, "History pull failed") }
             }
 
             val syncedAt = LocalDateTime.now().toEpochSecond(ZoneOffset.UTC)
@@ -523,51 +663,74 @@ class SyncUtils @Inject constructor(
         }
     }
 
-    /** Flushes pending playlist deletes, renames, creates, and reorders to YouTube before pulling remote state. */
-    private suspend fun flushPendingPlaylistMutations() = withContext(Dispatchers.IO) {
-        if (!isLoggedIn() || !context.isInternetConnected()) return@withContext
-        val state = PendingYouTubePlaylists.readState(context)
-
-        // 1. Deletes & unsaves first so they never come back during the pull below
-        for (pending in state.deletes) {
-            val ok = if (pending.isEditable) {
-                CatalogBackend.deletePlaylist(pending.browseId).isSuccess
-            } else {
-                CatalogBackend.likePlaylist(pending.browseId, false).isSuccess
-            }
-            if (ok) PendingYouTubePlaylists.confirmDelete(context, pending.browseId)
-            delay(100)
-        }
-
-        // 2. Renames before pull so remote old titles never overwrite local renames
-        for (pending in state.renames) {
-            if (CatalogBackend.renamePlaylist(pending.browseId, pending.newName).isSuccess) {
-                PendingYouTubePlaylists.confirmRename(context, pending.browseId)
-                PendingYouTubePlaylists.invalidateFingerprint(context, pending.browseId)
-            }
-            delay(100)
-        }
-
-        // 3. Creates (playlists created while offline or when createPlaylist failed)
-        for (pending in state.creates) {
-            val existing = database.playlist(pending.playlistId).first()?.playlist
-            if (existing == null || existing.browseId != null) {
-                PendingYouTubePlaylists.confirmCreate(context, pending.playlistId)
+    /** Flushes pending offline like/unlike operations without needing a full LM playlist pull. */
+    private suspend fun flushPendingLikes() = withContext(Dispatchers.IO) {
+        if (!isLoggedIn() || !ensureCatalogReady() || !context.isInternetConnected()) return@withContext
+        val pending = PendingYouTubeLikes.readStates(context)
+        if (pending.isEmpty()) return@withContext
+        val excluded = excludedFromYouTube()
+        val done = mutableSetOf<String>()
+        for ((id, wantedLiked) in pending) {
+            if (id in excluded) {
+                done += id
                 continue
             }
-            if (YouTubePlaylistMirror.mirror(context, database, pending.playlistId, existing.name)) {
-                PendingYouTubePlaylists.confirmCreate(context, pending.playlistId)
-            }
-            delay(200)
-        }
-
-        // 4. Track reorders
-        for (pending in state.reorders) {
-            if (CatalogBackend.moveSongPlaylist(pending.browseId, pending.setVideoId, pending.successorSetVideoId).isSuccess) {
-                PendingYouTubePlaylists.confirmReorder(context, pending.browseId, pending.setVideoId)
-                PendingYouTubePlaylists.invalidateFingerprint(context, pending.browseId)
+            if (withRetryResult(maxRetries = 2) { CatalogBackend.likeVideo(id, wantedLiked) }.isSuccess) {
+                done += id
+                if (wantedLiked) YouTubeLikesMemory.markSeen(context, id) else YouTubeLikesMemory.unmarkSeen(context, id)
             }
             delay(100)
+        }
+        if (done.isNotEmpty()) PendingYouTubeLikes.remove(context, done)
+    }
+
+    /** Flushes pending playlist deletes, renames, creates, and reorders to YouTube before pulling remote state. */
+    private suspend fun flushPendingPlaylistMutations() = withContext(Dispatchers.IO) {
+        if (!isLoggedIn() || !ensureCatalogReady() || !context.isInternetConnected()) return@withContext
+        playlistMutationMutex.withLock {
+            val state = PendingYouTubePlaylists.readState(context)
+
+            // 1. Deletes & unsaves first so they never come back during the pull below
+            for (pending in state.deletes) {
+                val ok = if (pending.isEditable) {
+                    CatalogBackend.deletePlaylist(pending.browseId).isSuccess
+                } else {
+                    CatalogBackend.likePlaylist(pending.browseId, false).isSuccess
+                }
+                if (ok) PendingYouTubePlaylists.confirmDelete(context, pending.browseId)
+                delay(100)
+            }
+
+            // 2. Renames before pull so remote old titles never overwrite local renames
+            for (pending in state.renames) {
+                if (CatalogBackend.renamePlaylist(pending.browseId, pending.newName).isSuccess) {
+                    PendingYouTubePlaylists.confirmRename(context, pending.browseId)
+                    PendingYouTubePlaylists.invalidateFingerprint(context, pending.browseId)
+                }
+                delay(100)
+            }
+
+            // 3. Creates (playlists created while offline or when createPlaylist failed)
+            for (pending in state.creates) {
+                val existing = database.playlist(pending.playlistId).first()?.playlist
+                if (existing == null || existing.browseId != null) {
+                    PendingYouTubePlaylists.confirmCreate(context, pending.playlistId)
+                    continue
+                }
+                if (YouTubePlaylistMirror.mirror(context, database, pending.playlistId, existing.name)) {
+                    PendingYouTubePlaylists.confirmCreate(context, pending.playlistId)
+                }
+                delay(200)
+            }
+
+            // 4. Track reorders
+            for (pending in state.reorders) {
+                if (CatalogBackend.moveSongPlaylist(pending.browseId, pending.setVideoId, pending.successorSetVideoId).isSuccess) {
+                    PendingYouTubePlaylists.confirmReorder(context, pending.browseId, pending.setVideoId)
+                    PendingYouTubePlaylists.invalidateFingerprint(context, pending.browseId)
+                }
+                delay(100)
+            }
         }
     }
 
@@ -929,10 +1092,12 @@ class SyncUtils @Inject constructor(
 
                 if (page.continuation == null) {
                     val dropped = localAlbums.filterNot { it.id in remoteIds }
-                    if (dropped.isNotEmpty()) {
+                    if (dropped.isNotEmpty() && !isSuspiciousLibraryDrop(localAlbums.size, remoteIds.size, dropped.size)) {
                         database.withTransaction {
                             dropped.forEach { album -> update(album.album.copy(bookmarkedAt = null)) }
                         }
+                    } else if (dropped.isNotEmpty()) {
+                        Timber.w("Liked albums came back suspiciously short (remote=${remoteIds.size}, local=${localAlbums.size}), keeping bookmarks")
                     }
                 }
 
@@ -1043,10 +1208,12 @@ class SyncUtils @Inject constructor(
 
                 if (page.continuation == null) {
                     val dropped = localArtists.filterNot { it.id in remoteIds }
-                    if (dropped.isNotEmpty()) {
+                    if (dropped.isNotEmpty() && !isSuspiciousLibraryDrop(localArtists.size, remoteIds.size, dropped.size)) {
                         database.withTransaction {
                             dropped.forEach { artist -> update(artist.artist.copy(bookmarkedAt = null)) }
                         }
+                    } else if (dropped.isNotEmpty()) {
+                        Timber.w("Subscribed artists came back suspiciously short (remote=${remoteIds.size}, local=${localArtists.size}), keeping subscriptions")
                     }
                 }
 
@@ -1286,149 +1453,166 @@ class SyncUtils @Inject constructor(
     }
 
     private suspend fun executeSyncPlaylist(browseId: String, playlistId: String) = withContext(Dispatchers.IO) {
-        withRetryResult {
-            CatalogBackend.playlist(browseId).completed()
-        }.onSuccess { page ->
-            try {
-                val remoteSongs = page.songs.map(SongItem::toMediaMetadata)
-                if (page.songsContinuation != null) {
-                    Timber.w("syncPlaylist: Remote list came back short ($browseId), leaving local playlist as is")
-                    return@onSuccess
-                }
+        if (!ensureCatalogReady()) return@withContext Result.failure<Unit>(IllegalStateException("Backend unavailable"))
+        playlistMutationMutex.withLock {
+            withRetryResult {
+                CatalogBackend.playlist(browseId).completed()
+            }.onSuccess { page ->
+                try {
+                    val remoteSongs = page.songs.map(SongItem::toMediaMetadata)
+                    if (page.songsContinuation != null) {
+                        Timber.w("syncPlaylist: Remote list came back short ($browseId), leaving local playlist as is")
+                        return@onSuccess
+                    }
 
-                val loggedIn = isLoggedIn() && context.isInternetConnected()
-                val localEntries = database.playlistSongs(playlistId).first()
-                    .sortedBy { it.map.position }
-                val localIds = localEntries.map { it.song.id }
-                val localIdSet = localIds.toSet()
-                // Keep device-local audio files and non-YouTube provider tracks (which YouTube can never hold)
-                val localOnlyIds = localEntries.filter {
-                    it.song.song.isLocal || it.song.song.localUri != null || it.song.id.startsWith("LOCAL_") || ':' in it.song.id
-                }.map { it.song.id }
-                val localOnlyIdSet = localOnlyIds.toSet()
+                    val loggedIn = isLoggedIn() && context.isInternetConnected()
+                    val localEntries = database.playlistSongs(playlistId).first()
+                        .sortedBy { it.map.position }
+                    val localIds = localEntries.map { it.song.id }
+                    val localIdSet = localIds.toSet()
+                    // Keep device-local audio files and non-YouTube provider tracks (which YouTube can never hold)
+                    val localOnlyIds = localEntries.filter {
+                        it.song.song.isLocal || it.song.song.localUri != null || it.song.id.startsWith("LOCAL_") || ':' in it.song.id
+                    }.map { it.song.id }
+                    val localOnlyIdSet = localOnlyIds.toSet()
 
-                val rawRemoteIds = remoteSongs.map { it.id }
-                val rawRemoteIdSet = rawRemoteIds.toSet()
+                    val rawRemoteIds = remoteSongs.map { it.id }
+                    val rawRemoteIdSet = rawRemoteIds.toSet()
 
-                val seenBefore = PlaylistAddedHere.remoteSeen(context, playlistId)
-                val pendingAdds = PlaylistAddedHere.added(context, playlistId).filter { it in localIdSet }
-                val pendingRemovals = PlaylistAddedHere.pendingRemovals(context, playlistId).filter { it !in localIdSet }.toSet()
+                    val seenBefore = PlaylistAddedHere.remoteSeen(context, playlistId)
+                    val pendingAdds = PlaylistAddedHere.added(context, playlistId).filter { it in localIdSet }
+                    val pendingRemovals = PlaylistAddedHere.pendingRemovals(context, playlistId).filter { it !in localIdSet }.toSet()
 
-                // Any song present locally that YouTube has NEVER reported in this playlist (e.g. imported or added
-                // before YouTube indexed it, or a mirrored playlist where push failed) must be preserved rather than dropped
-                val neverSeenRemoteLocalIds = localIds.filter { id ->
-                    id !in rawRemoteIdSet &&
-                        id !in localOnlyIdSet &&
-                        id !in pendingRemovals &&
-                        (seenBefore == null || id !in seenBefore)
-                }
-                val protectedLocalAdds = (pendingAdds + neverSeenRemoteLocalIds).distinct()
+                    // Any song present locally that YouTube has NEVER reported in this playlist (e.g. imported or added
+                    // before YouTube indexed it, or a mirrored playlist where push failed) must be preserved rather than dropped
+                    val neverSeenRemoteLocalIds = localIds.filter { id ->
+                        id !in rawRemoteIdSet &&
+                            id !in localOnlyIdSet &&
+                            id !in pendingRemovals &&
+                            (seenBefore == null || id !in seenBefore)
+                    }
+                    val protectedLocalAdds = (pendingAdds + neverSeenRemoteLocalIds).distinct()
 
-                // an expired YouTube session returns the playlist with no songs; trusting it wiped every synced song
-                if (remoteSongs.isEmpty() && localIds.any { it !in localOnlyIdSet && it !in protectedLocalAdds }) {
-                    Timber.w("syncPlaylist: Remote list came back empty ($browseId), leaving local playlist as is")
-                    return@onSuccess
-                }
+                    // an expired YouTube session returns the playlist with no songs; trusting it wiped every synced song
+                    if (remoteSongs.isEmpty() && localIds.any { it !in localOnlyIdSet && it !in protectedLocalAdds }) {
+                        Timber.w("syncPlaylist: Remote list came back empty ($browseId), leaving local playlist as is")
+                        return@onSuccess
+                    }
 
-                // 1. Push any pending local removals that YouTube still has.
-                val pushedRemovals = mutableSetOf<String>()
-                val failedRemovals = mutableSetOf<String>()
-                if (loggedIn && pendingRemovals.isNotEmpty()) {
-                    for (song in remoteSongs) {
-                        if (song.id !in pendingRemovals) continue
-                        val svid = song.setVideoId
-                        if (svid != null && CatalogBackend.removeFromPlaylist(browseId, song.id, svid).isSuccess) {
-                            pushedRemovals += song.id
-                        } else {
-                            failedRemovals += song.id
+                    // 1. Push any pending local removals that YouTube still has.
+                    val pushedRemovals = mutableSetOf<String>()
+                    val failedRemovals = mutableSetOf<String>()
+                    if (loggedIn && pendingRemovals.isNotEmpty()) {
+                        for (song in remoteSongs) {
+                            if (song.id !in pendingRemovals) continue
+                            val svid = song.setVideoId
+                            if (svid != null && withRetryResult(maxRetries = 2) {
+                                    CatalogBackend.removeFromPlaylist(browseId, song.id, svid)
+                                }.isSuccess
+                            ) {
+                                pushedRemovals += song.id
+                            } else {
+                                failedRemovals += song.id
+                            }
+                            delay(80)
                         }
-                        delay(80)
+                    } else {
+                        failedRemovals += pendingRemovals.filter { it in rawRemoteIdSet }
                     }
-                } else {
-                    failedRemovals += pendingRemovals.filter { it in rawRemoteIdSet }
-                }
 
-                // 2. Push any pending/unseen local additions that YouTube doesn't have yet.
-                val toPushAdds = protectedLocalAdds.filter { it !in rawRemoteIdSet && it !in localOnlyIdSet }
-                val pushedAddSetVideoIds = HashMap<String, ArrayDeque<String>>()
-                val pushedAdds = mutableSetOf<String>()
-                if (loggedIn && toPushAdds.isNotEmpty()) {
-                    CatalogBackend.addVideosToPlaylistWithSetVideoIds(browseId, toPushAdds).getOrNull().orEmpty().forEach { (vid, svid) ->
-                        if (vid in toPushAdds) pushedAdds += vid
-                        pushedAddSetVideoIds.getOrPut(vid) { ArrayDeque() }.addLast(svid)
-                    }
-                }
-
-                val suppressedRemovals = pushedRemovals + failedRemovals
-                val effectiveRemoteSongs = remoteSongs.filterNot { it.id in suppressedRemovals }
-                val effectiveRemoteIds = effectiveRemoteSongs.map { it.id } + pushedAdds.filterNot { it in rawRemoteIdSet }
-                val effectiveRemoteIdSet = effectiveRemoteIds.toSet()
-
-                val stillPendingAdds = (protectedLocalAdds.filterNot { it in effectiveRemoteIdSet } + localOnlyIds).distinct()
-                val mergedIds = stillPendingAdds + effectiveRemoteIds.filter { it !in stillPendingAdds }
-
-                // Record only truly confirmed remote songs in seenRemote so newly pushed songs aren't lost to YouTube indexing lag
-                val confirmedRemoteIds = effectiveRemoteSongs.map { it.id }
-                PlaylistAddedHere.remember(
-                    context = context,
-                    playlistId = playlistId,
-                    remoteIds = confirmedRemoteIds,
-                    stillAdded = (protectedLocalAdds.filterNot { it in rawRemoteIdSet } - pushedAdds).filterNot { it in localOnlyIdSet },
-                    stillRemoved = failedRemovals,
-                )
-
-                val remoteSetVideoIdQueues = HashMap<String, ArrayDeque<String>>()
-                effectiveRemoteSongs.forEach { song ->
-                    song.setVideoId?.let { svid ->
-                        remoteSetVideoIdQueues.getOrPut(song.id) { ArrayDeque() }.addLast(svid)
-                    }
-                }
-                pushedAddSetVideoIds.forEach { (vid, q) ->
-                    val dest = remoteSetVideoIdQueues.getOrPut(vid) { ArrayDeque() }
-                    q.forEach { dest.addLast(it) }
-                }
-
-                val hasMissingSetVideoIds = localEntries.any { entry ->
-                    entry.map.setVideoId == null && remoteSetVideoIdQueues[entry.song.id]?.isNotEmpty() == true
-                }
-
-                if (mergedIds == localIds && !hasMissingSetVideoIds) return@onSuccess
-
-                val remoteById = effectiveRemoteSongs.associateBy { it.id }
-                val localSetVideoIds = localEntries
-                    .filter { it.map.setVideoId != null }
-                    .groupBy({ it.song.id }, { it.map.setVideoId!! })
-                    .mapValues { ArrayDeque(it.value) }
-                val existingSongIds = mergedIds.chunked(500).flatMap { database.getSongsByIds(it) }.mapTo(HashSet()) { it.id }
-                val localRowIds = localEntries
-                    .sortedBy { it.map.id }
-                    .groupBy({ it.song.id }, { it.map.id })
-                    .mapValues { ArrayDeque(it.value) }
-                database.withTransaction {
-                    database.clearPlaylist(playlistId)
-                    mergedIds.forEachIndexed { idx, id ->
-                        val song = remoteById[id]
-                        if (song != null && existingSongIds.add(song.id)) {
-                            database.insert(song)
+                    // 2. Push any pending/unseen local additions that YouTube doesn't have yet.
+                    val toPushAdds = protectedLocalAdds.filter { it !in rawRemoteIdSet && it !in localOnlyIdSet }
+                    val pushedAddSetVideoIds = HashMap<String, ArrayDeque<String>>()
+                    val pushedAdds = mutableSetOf<String>()
+                    if (loggedIn && toPushAdds.isNotEmpty()) {
+                        withRetryResult(maxRetries = 2) {
+                            CatalogBackend.addVideosToPlaylistWithSetVideoIds(browseId, toPushAdds)
+                        }.onSuccess { pairs ->
+                            // STATUS_SUCCEEDED was verified by InnerTube: mark pushed even if YouTube omitted editResults
+                            if (pairs.isNotEmpty()) {
+                                pairs.forEach { (vid, svid) ->
+                                    if (vid in toPushAdds) pushedAdds += vid
+                                    pushedAddSetVideoIds.getOrPut(vid) { ArrayDeque() }.addLast(svid)
+                                }
+                            } else {
+                                pushedAdds += toPushAdds
+                            }
+                        }.onFailure { e ->
+                            Timber.w(e, "syncPlaylist: Failed to push ${toPushAdds.size} pending adds to $browseId")
                         }
-                        val setVideoId = remoteSetVideoIdQueues[id]?.removeFirstOrNull()
-                            ?: localSetVideoIds[id]?.removeFirstOrNull()
-                        database.insert(
-                            PlaylistSongMap(
-                                id = localRowIds[id]?.removeFirstOrNull() ?: 0,
-                                songId = id,
-                                playlistId = playlistId,
-                                position = idx,
-                                setVideoId = setVideoId,
+                    }
+
+                    val suppressedRemovals = pushedRemovals + failedRemovals
+                    val effectiveRemoteSongs = remoteSongs.filterNot { it.id in suppressedRemovals }
+                    val effectiveRemoteIds = effectiveRemoteSongs.map { it.id } + pushedAdds.filterNot { it in rawRemoteIdSet }
+                    val effectiveRemoteIdSet = effectiveRemoteIds.toSet()
+
+                    val stillPendingAdds = (protectedLocalAdds.filterNot { it in effectiveRemoteIdSet } + localOnlyIds).distinct()
+                    val mergedIds = mergePlaylistIdsPreservingDuplicates(stillPendingAdds, effectiveRemoteIds)
+
+                    // Record only truly confirmed remote songs in seenRemote so newly pushed songs aren't lost to YouTube indexing lag
+                    val confirmedRemoteIds = effectiveRemoteSongs.map { it.id }
+                    PlaylistAddedHere.remember(
+                        context = context,
+                        playlistId = playlistId,
+                        remoteIds = confirmedRemoteIds,
+                        stillAdded = (protectedLocalAdds.filterNot { it in rawRemoteIdSet } - pushedAdds).filterNot { it in localOnlyIdSet },
+                        stillRemoved = failedRemovals,
+                    )
+
+                    val remoteSetVideoIdQueues = HashMap<String, ArrayDeque<String>>()
+                    effectiveRemoteSongs.forEach { song ->
+                        song.setVideoId?.let { svid ->
+                            remoteSetVideoIdQueues.getOrPut(song.id) { ArrayDeque() }.addLast(svid)
+                        }
+                    }
+                    pushedAddSetVideoIds.forEach { (vid, q) ->
+                        val dest = remoteSetVideoIdQueues.getOrPut(vid) { ArrayDeque() }
+                        q.forEach { dest.addLast(it) }
+                    }
+
+                    val hasMissingSetVideoIds = localEntries.any { entry ->
+                        entry.map.setVideoId == null && remoteSetVideoIdQueues[entry.song.id]?.isNotEmpty() == true
+                    }
+
+                    if (mergedIds == localIds && !hasMissingSetVideoIds) return@onSuccess
+
+                    val remoteById = effectiveRemoteSongs.associateBy { it.id }
+                    val localSetVideoIds = localEntries
+                        .filter { it.map.setVideoId != null }
+                        .groupBy({ it.song.id }, { it.map.setVideoId!! })
+                        .mapValues { ArrayDeque(it.value) }
+                    val existingSongIds = mergedIds.chunked(500).flatMap { database.getSongsByIds(it) }.mapTo(HashSet()) { it.id }
+                    val localRowIds = localEntries
+                        .sortedBy { it.map.id }
+                        .groupBy({ it.song.id }, { it.map.id })
+                        .mapValues { ArrayDeque(it.value) }
+                    database.withTransaction {
+                        database.clearPlaylist(playlistId)
+                        mergedIds.forEachIndexed { idx, id ->
+                            val song = remoteById[id]
+                            if (song != null && existingSongIds.add(song.id)) {
+                                database.insert(song)
+                            }
+                            val setVideoId = remoteSetVideoIdQueues[id]?.removeFirstOrNull()
+                                ?: localSetVideoIds[id]?.removeFirstOrNull()
+                            database.insert(
+                                PlaylistSongMap(
+                                    id = localRowIds[id]?.removeFirstOrNull() ?: 0,
+                                    songId = id,
+                                    playlistId = playlistId,
+                                    position = idx,
+                                    setVideoId = setVideoId,
+                                )
                             )
-                        )
+                        }
                     }
+                } catch (e: Exception) {
+                    Timber.e(e, "Error processing playlist sync ($browseId)")
                 }
-            } catch (e: Exception) {
-                Timber.e(e, "Error processing playlist sync ($browseId)")
+            }.onFailure { e ->
+                Timber.e(e, "syncPlaylist: Failed after retries ($browseId)")
             }
-        }.onFailure { e ->
-            Timber.e(e, "syncPlaylist: Failed after retries ($browseId)")
         }
     }
 
@@ -1525,6 +1709,7 @@ class SyncUtils @Inject constructor(
             newestCursor?.let { cursor ->
                 context.dataStore.edit { it[YtHistoryLastSeenKey] = cursor }
             }
+            markFresh("history")
             updateState { copy(history = SyncStatus.Completed) }
             Timber.d("pullYouTubeHistory: Copied ${toInsert.size} new plays (bounded from $older, hitCursor=$hitCursor)")
             toInsert.size

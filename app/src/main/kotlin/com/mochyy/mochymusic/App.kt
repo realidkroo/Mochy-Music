@@ -22,6 +22,8 @@ import coil3.request.crossfade
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.catalog.CatalogLocale
 import com.mochyy.mochymusic.module.catalog.IpVersion
+import com.mochyy.mochymusic.module.catalog.extractBrandPageId
+import com.mochyy.mochymusic.module.catalog.normalizeDataSyncId
 import com.mochyy.mochymusic.constants.*
 import com.mochyy.mochymusic.di.ApplicationScope
 import com.mochyy.mochymusic.i18n.AppLanguage
@@ -224,6 +226,9 @@ class App : Application(), SingletonImageLoader.Factory {
             var lastOffline: Boolean? = null
             var lastVisitor: String? = null
             var lastDataSyncId: String? = null
+            var lastAuthUser: String? = null
+            var lastPageId: String? = null
+            var lastUseLoginForBrowse: Boolean? = null
             var lastCookie: String? = null
             var lastPremium: Boolean? = null
             var lastLocaleKey: Pair<String?, String?>? = null
@@ -249,13 +254,25 @@ class App : Application(), SingletonImageLoader.Factory {
                 }
 
                 val dataSyncId = prefs[DataSyncIdKey]
-                if (!initialized || dataSyncId != lastDataSyncId) {
+                val rawPageId = prefs[PageIdKey]
+                if (!initialized || dataSyncId != lastDataSyncId || rawPageId != lastPageId) {
                     lastDataSyncId = dataSyncId
-                    CatalogBackend.dataSyncId = dataSyncId?.let {
-                        it.takeIf { !it.contains("||") }
-                            ?: it.takeIf { it.endsWith("||") }?.substringBefore("||")
-                            ?: it.substringAfter("||")
-                    }
+                    lastPageId = rawPageId
+                    val resolvedPageId = extractBrandPageId(rawPageId, dataSyncId)
+                    CatalogBackend.pageId = resolvedPageId
+                    CatalogBackend.dataSyncId = resolvedPageId ?: normalizeDataSyncId(dataSyncId)
+                }
+
+                val authUser = prefs[AuthUserKey]
+                if (!initialized || authUser != lastAuthUser) {
+                    lastAuthUser = authUser
+                    CatalogBackend.authUser = authUser?.trim()?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+                }
+
+                val useLoginForBrowse = prefs[UseLoginForBrowse] ?: true
+                if (!initialized || useLoginForBrowse != lastUseLoginForBrowse) {
+                    lastUseLoginForBrowse = useLoginForBrowse
+                    CatalogBackend.useLoginForBrowse = useLoginForBrowse
                 }
 
                 val cookie = prefs[InnerTubeCookieKey]
@@ -375,6 +392,8 @@ class App : Application(), SingletonImageLoader.Factory {
                 settings.remove(InnerTubeCookieKey)
                 settings.remove(VisitorDataKey)
                 settings.remove(DataSyncIdKey)
+                settings.remove(AuthUserKey)
+                settings.remove(PageIdKey)
                 settings.remove(AccountNameKey)
                 settings.remove(AccountEmailKey)
                 settings.remove(AccountChannelHandleKey)
@@ -391,6 +410,8 @@ class App : Application(), SingletonImageLoader.Factory {
             CatalogBackend.cookie = null
             CatalogBackend.visitorData = null
             CatalogBackend.dataSyncId = null
+            CatalogBackend.authUser = null
+            CatalogBackend.pageId = null
             CatalogBackend.accountIsPremium = null
             com.mochyy.mochymusic.importer.YouTubeLikesMemory.clear(context)
             com.mochyy.mochymusic.importer.PendingYouTubeLikes.clear(context)

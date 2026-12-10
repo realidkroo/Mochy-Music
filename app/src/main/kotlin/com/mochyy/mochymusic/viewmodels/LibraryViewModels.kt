@@ -313,7 +313,7 @@ constructor(
     fun refresh() {
         viewModelScope.launch(Dispatchers.IO) {
             _isRefreshing.value = true
-            syncUtils.performFullSyncSuspend()
+            syncUtils.performFullSyncSuspend(manual = true)
             _isRefreshing.value = false
         }
     }

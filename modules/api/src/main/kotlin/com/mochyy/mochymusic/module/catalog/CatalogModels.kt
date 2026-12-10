@@ -649,13 +649,43 @@ fun <T : CatalogItem> List<T>.filterAiGenerated(enabled: Boolean = false): List<
     if (enabled) filterNot { it.looksAiGenerated() } else this
 
 fun parseCookieString(cookie: String): Map<String, String> =
-    cookie.split("; ")
+    cookie.split(';')
+        .map { it.trim() }
         .filter { it.isNotEmpty() }
         .mapNotNull { part ->
             val idx = part.indexOf('=')
-            if (idx <= 0) null else part.substring(0, idx) to part.substring(idx + 1)
+            if (idx <= 0) null else part.substring(0, idx).trim() to part.substring(idx + 1).trim()
         }
         .toMap()
+
+/** true when the cookie jar holds any Google/YouTube SAPISID signing credential */
+fun hasYouTubeAuthCookie(cookie: String?): Boolean {
+    if (cookie.isNullOrBlank()) return false
+    val parsed = parseCookieString(cookie)
+    return !parsed["SAPISID"].isNullOrBlank() ||
+        !parsed["__Secure-3PAPISID"].isNullOrBlank() ||
+        !parsed["__Secure-1PAPISID"].isNullOrBlank()
+}
+
+/** normalizes YouTube's DATASYNC_ID (Brand Account: "pageId||ownerId", Personal: "ownerId||") */
+fun normalizeDataSyncId(raw: String?): String? {
+    val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() && it != "null" } ?: return null
+    return if ("||" in trimmed) {
+        trimmed.substringBefore("||").ifBlank { trimmed.substringAfter("||") }.trim().ifBlank { null }
+    } else {
+        trimmed
+    }
+}
+
+/** extracts Brand Account X-Goog-PageId when DATASYNC_ID has both sides populated ("pageId||ownerId") */
+fun extractBrandPageId(explicitPageId: String?, rawDataSyncId: String?): String? {
+    explicitPageId?.trim()?.takeIf { it.isNotEmpty() && it != "null" }?.let { return it }
+    val trimmed = rawDataSyncId?.trim()?.takeIf { it.isNotEmpty() && it != "null" } ?: return null
+    if ("||" !in trimmed) return null
+    val left = trimmed.substringBefore("||").trim()
+    val right = trimmed.substringAfter("||").trim()
+    return if (left.isNotEmpty() && right.isNotEmpty()) left else null
+}
 
 /** generic link parser that recognizes external media urls passed into search or share intents */
 object MediaUrlParser {

@@ -9,8 +9,11 @@ import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.catalog.HistoryPage
 import com.mochyy.mochymusic.constants.HideVideoSongsKey
 import com.mochyy.mochymusic.constants.HistorySource
+import com.mochyy.mochymusic.constants.YtPullHistoryKey
 import com.mochyy.mochymusic.db.MusicDatabase
+import com.mochyy.mochymusic.utils.SyncUtils
 import com.mochyy.mochymusic.utils.dataStore
+import com.mochyy.mochymusic.utils.get
 import com.mochyy.mochymusic.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,10 +37,19 @@ class HistoryViewModel
 constructor(
     @ApplicationContext private val context: Context,
     val database: MusicDatabase,
+    private val syncUtils: SyncUtils,
 ) : ViewModel() {
     var historySource = MutableStateFlow(HistorySource.LOCAL)
 
     val historyPage = MutableStateFlow<HistoryPage?>(null)
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (context.dataStore.get(YtPullHistoryKey, true) && syncUtils.hasYouTubeAccount()) {
+                syncUtils.syncHistory()
+            }
+        }
+    }
 
     val events =
         context.dataStore.data

@@ -32,14 +32,19 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.AccountChannelHandleKey
 import com.mochyy.mochymusic.constants.AccountEmailKey
 import com.mochyy.mochymusic.constants.AccountNameKey
+import com.mochyy.mochymusic.constants.AuthUserKey
 import com.mochyy.mochymusic.constants.DataSyncIdKey
 import com.mochyy.mochymusic.constants.InnerTubeCookieKey
+import com.mochyy.mochymusic.constants.PageIdKey
 import com.mochyy.mochymusic.constants.VisitorDataKey
 import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.catalog.AccountInfo
-import com.mochyy.mochymusic.module.catalog.parseCookieString
+import com.mochyy.mochymusic.module.catalog.extractBrandPageId
+import com.mochyy.mochymusic.module.catalog.hasYouTubeAuthCookie
+import com.mochyy.mochymusic.module.catalog.normalizeDataSyncId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -69,11 +74,16 @@ private const val READ_CONFIG_JS = """
 (function() {
   try {
     var get = function(k) {
-      if (window.ytcfg && ytcfg.get) { var v = ytcfg.get(k); if (v) return v; }
-      if (window.yt && yt.config_ && yt.config_[k]) return yt.config_[k];
+      if (window.ytcfg && ytcfg.get) { var v = ytcfg.get(k); if (v !== undefined && v !== null) return String(v); }
+      if (window.yt && yt.config_ && yt.config_[k] !== undefined && yt.config_[k] !== null) return String(yt.config_[k]);
       return null;
     };
-    return { visitorData: get('VISITOR_DATA'), dataSyncId: get('DATASYNC_ID') };
+    return {
+      visitorData: get('VISITOR_DATA'),
+      dataSyncId: get('DATASYNC_ID'),
+      delegatedSessionId: get('DELEGATED_SESSION_ID'),
+      sessionIndex: get('SESSION_INDEX')
+    };
   } catch (e) { return null; }
 })();
 """
@@ -102,29 +112,38 @@ fun YouTubeLoginWebContent(
         url: String,
     ) {
         if (saving || finished) return
-        val cookie = CookieManager.getInstance().getCookie(url) ?: return
-        if ("SAPISID" !in runCatching { parseCookieString(cookie) }.getOrDefault(emptyMap())) return
+        val cm = CookieManager.getInstance()
+        cm.flush()
+        val cookie = cm.getCookie(url) ?: return
+        if (!hasYouTubeAuthCookie(cookie)) return
         saving = true
         view.evaluateJavascript(READ_CONFIG_JS) { raw ->
             val config = runCatching { JSONObject(raw) }.getOrNull()
-            val visitorData = config?.optString("visitorData")?.takeIf { it.isNotBlank() && it != "null" }
-            val dataSyncId = config?.optString("dataSyncId")?.takeIf { it.isNotBlank() && it != "null" }
+            val visitorData = config?.optString("visitorData")?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+            val rawDataSyncId = config?.optString("dataSyncId")?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+            val explicitPageId = config?.optString("delegatedSessionId")?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+            val authUser = config?.optString("sessionIndex")?.trim()?.takeIf { it.isNotBlank() && it.all(Char::isDigit) }
+            val pageId = extractBrandPageId(explicitPageId, rawDataSyncId)
+            val normalizedDataSyncId = pageId ?: normalizeDataSyncId(rawDataSyncId)
             scope.launch(Dispatchers.IO) {
                 try {
                     // account details need the new session, the app would set these from prefs anyway
                     CatalogBackend.cookie = cookie
                     visitorData?.let { CatalogBackend.visitorData = it }
-                    CatalogBackend.dataSyncId =
-                        dataSyncId?.let {
-                            it.takeIf { !it.contains("||") }
-                                ?: it.takeIf { it.endsWith("||") }?.substringBefore("||")
-                                ?: it.substringAfter("||")
-                        }
+                    CatalogBackend.dataSyncId = normalizedDataSyncId
+                    CatalogBackend.authUser = authUser
+                    CatalogBackend.pageId = pageId
                     val info = CatalogBackend.accountInfo().getOrNull()
+                        ?: run {
+                            delay(600)
+                            CatalogBackend.accountInfo().getOrNull()
+                        }
                     context.dataStore.edit { settings ->
                         settings[InnerTubeCookieKey] = cookie
                         visitorData?.let { settings[VisitorDataKey] = it }
-                        dataSyncId?.let { settings[DataSyncIdKey] = it }
+                        if (rawDataSyncId != null) settings[DataSyncIdKey] = rawDataSyncId else settings.remove(DataSyncIdKey)
+                        if (authUser != null) settings[AuthUserKey] = authUser else settings.remove(AuthUserKey)
+                        if (pageId != null) settings[PageIdKey] = pageId else settings.remove(PageIdKey)
                         settings[AccountNameKey] = info?.name.orEmpty()
                         settings[AccountEmailKey] = info?.email.orEmpty()
                         settings[AccountChannelHandleKey] = info?.channelHandle.orEmpty()

@@ -50,7 +50,7 @@ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.ImportSyncViewModel
 import com.mochyy.mochymusic.viewmodels.PendingImport
-import com.mochyy.mochymusic.module.catalog.parseCookieString
+import com.mochyy.mochymusic.module.catalog.hasYouTubeAuthCookie
 
 const val ImportSyncRoute = "import_sync"
 const val ImportProvidersRoute = "import_providers"
@@ -62,10 +62,7 @@ const val YouTubeSyncRoute = "youtube_sync"
 fun rememberYouTubeSignedIn(): Boolean {
     val cookie by rememberPreference(InnerTubeCookieKey, "")
     return remember(cookie) {
-        runCatching {
-            val map = parseCookieString(cookie)
-            "SAPISID" in map || "__Secure-3PAPISID" in map
-        }.getOrDefault(false)
+        runCatching { hasYouTubeAuthCookie(cookie) }.getOrDefault(false)
     }
 }
 

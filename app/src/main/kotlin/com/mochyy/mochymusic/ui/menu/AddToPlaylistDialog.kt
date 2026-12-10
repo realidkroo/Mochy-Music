@@ -57,6 +57,7 @@ import com.mochyy.mochymusic.importer.PlaylistAddedHere
 import com.mochyy.mochymusic.importer.ServiceSyncEngine
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.utils.SyncUtils
 import com.mochyy.mochymusic.viewmodels.PlaylistsViewModel
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.backend.completed
@@ -132,16 +133,25 @@ internal suspend fun addToPlaylistKeepingSync(
         }
         return
     }
-    if (!context.isUserLoggedIn()) return
 
     // skip device-local files — never send local audio file IDs to YouTube
-    val nonLocalIds = database.getSongsByIds(ids).filterNot { it.song.isLocal }.map { it.id }
+    val nonLocalIds = database.getSongsByIds(ids)
+        .filterNot { it.song.isLocal || it.song.localUri != null }
+        .map { it.id }
     if (nonLocalIds.isEmpty()) return
 
+    // run on SyncUtils' application-scoped syncScope so dismissing AddToPlaylistDialog never cancels the YouTube push
+    val syncUtils = SyncUtils.from(context)
+    if (syncUtils != null) {
+        syncUtils.addSongsToSyncedPlaylist(playlist.id, browseId, nonLocalIds)
+        return
+    }
+
+    if (!context.isUserLoggedIn()) return
     CatalogBackend.addVideosToPlaylistWithSetVideoIds(browseId, nonLocalIds)
         .onSuccess { addedPairs ->
-            // a refused add comes back as an empty success, so only what youtube handed an entry for counts as there; the rest waits for the next sync
-            PlaylistAddedHere.confirmAdded(context, playlist.id, addedPairs.map { it.first })
+            val confirmed = if (addedPairs.isNotEmpty()) addedPairs.map { it.first } else nonLocalIds
+            PlaylistAddedHere.confirmAdded(context, playlist.id, confirmed)
             if (addedPairs.isNotEmpty()) {
                 val queues = addedPairs.groupBy({ it.first }, { it.second }).mapValues { ArrayDeque(it.value) }
                 val maps = database.playlistSongs(playlist.id).first().map { it.map }.sortedBy { it.position }
@@ -171,11 +181,17 @@ internal suspend fun removeFromPlaylistKeepingSync(
     setVideoId: String?,
 ) {
     if (browseId == null) return
+    val syncUtils = SyncUtils.from(context)
+    if (syncUtils != null) {
+        syncUtils.removeSongsFromSyncedPlaylist(playlistId, browseId, listOf(songId to setVideoId))
+        return
+    }
     PlaylistAddedHere.addRemoval(context, playlistId, listOf(songId))
     if (!context.isUserLoggedIn()) return
 
     val resolvedSetVideoId = setVideoId
-        ?: database.getSetVideoId(songId)?.setVideoId
+        ?: database.playlistSongs(playlistId).first()
+            .firstOrNull { it.song.id == songId && it.map.setVideoId != null }?.map?.setVideoId
         ?: CatalogBackend.playlist(browseId).completed().getOrNull()
             ?.songs?.firstOrNull { it.id == songId && it.setVideoId != null }?.setVideoId
 

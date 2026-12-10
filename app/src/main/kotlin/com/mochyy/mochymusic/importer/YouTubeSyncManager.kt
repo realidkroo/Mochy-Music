@@ -77,7 +77,7 @@ class YouTubeSyncManager @Inject constructor(
     fun syncNow() = launchTask("Syncing with YouTube Music…") {
         requireOnlineAndSignedIn()
         context.dataStore.edit { it[YtSyncHoldKey] = false }
-        syncUtils.performFullSyncSuspend(manual = true)
+        syncUtils.performFullSyncSuspend(manual = true, includeHistory = false)
         if (context.dataStore.get(YtPullHistoryKey, true)) {
             setLabel("Syncing YouTube listening history…")
             val copied = syncUtils.pullYouTubeHistory(SyncUtils.HISTORY_PAGES_FULL, manual = true)

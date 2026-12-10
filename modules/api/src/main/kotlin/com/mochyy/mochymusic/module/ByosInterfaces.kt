@@ -56,6 +56,8 @@ data class CatalogSessionConfig(
     val ipVersion: IpVersion = IpVersion.AUTO,
     val streamEngine: String = "innertubex",
     val accountIsPremium: Boolean? = null,
+    val authUser: String? = null,
+    val pageId: String? = null,
 )
 
 /** full catalog, search, browse, radio, audio/video stream, and account sync backend provided by a .mochypck */
@@ -142,8 +144,17 @@ interface CatalogModule : MochyModule {
     suspend fun addPlaylistToPlaylist(playlistId: String, addPlaylistId: String): Boolean = false
     suspend fun removeFromPlaylist(playlistId: String, videoId: String, setVideoId: String): Boolean = false
     suspend fun moveSongPlaylist(playlistId: String, setVideoId: String, successorSetVideoId: String?): Boolean = false
+    suspend fun playbackTracking(videoId: String, playlistId: String? = null): StreamTrackingInfo? = null
     suspend fun registerPlayback(tracking: StreamTrackingInfo, cpn: String): Boolean = false
-    suspend fun reportWatchtime(tracking: StreamTrackingInfo, cpn: String, playedSeconds: Double, totalSeconds: Double): Boolean = false
+    suspend fun reportAtr(tracking: StreamTrackingInfo, cpn: String): Boolean = false
+    suspend fun reportWatchtime(
+        tracking: StreamTrackingInfo,
+        cpn: String,
+        playedSeconds: Double,
+        totalSeconds: Double,
+        startSeconds: Double = 0.0,
+        isFinal: Boolean = false,
+    ): Boolean = false
 }
 
 /** a module or .mochypck bundling multiple named lyrics providers (betterlyrics, unison, lrclib, etc.) */

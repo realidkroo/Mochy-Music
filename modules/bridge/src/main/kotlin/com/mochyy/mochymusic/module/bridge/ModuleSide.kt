@@ -226,13 +226,27 @@ class ModuleSide : ModuleBridge, SurfaceBridge {
         "addPlaylistToPlaylist" -> JsonPrimitive(catalog().addPlaylistToPlaylist(args.text("playlistId").orEmpty(), args.text("addPlaylistId").orEmpty()))
         "removeFromPlaylist" -> JsonPrimitive(catalog().removeFromPlaylist(args.text("playlistId").orEmpty(), args.text("videoId").orEmpty(), args.text("setVideoId").orEmpty()))
         "moveSongPlaylist" -> JsonPrimitive(catalog().moveSongPlaylist(args.text("playlistId").orEmpty(), args.text("setVideoId").orEmpty(), args.text("successorSetVideoId")))
+        "playbackTracking" -> catalog().playbackTracking(args.text("videoId").orEmpty(), args.text("playlistId"))?.let { Wire.encode(it) } ?: JsonNull
         "registerPlayback" -> {
             val tracking = Wire.decodeOrNull<StreamTrackingInfo>(args["tracking"])
             JsonPrimitive(tracking != null && catalog().registerPlayback(tracking, args.text("cpn").orEmpty()))
         }
+        "reportAtr" -> {
+            val tracking = Wire.decodeOrNull<StreamTrackingInfo>(args["tracking"])
+            JsonPrimitive(tracking != null && catalog().reportAtr(tracking, args.text("cpn").orEmpty()))
+        }
         "reportWatchtime" -> {
             val tracking = Wire.decodeOrNull<StreamTrackingInfo>(args["tracking"])
-            JsonPrimitive(tracking != null && catalog().reportWatchtime(tracking, args.text("cpn").orEmpty(), args.double("playedSeconds") ?: 0.0, args.double("totalSeconds") ?: 0.0))
+            JsonPrimitive(
+                tracking != null && catalog().reportWatchtime(
+                    tracking = tracking,
+                    cpn = args.text("cpn").orEmpty(),
+                    playedSeconds = args.double("playedSeconds") ?: 0.0,
+                    totalSeconds = args.double("totalSeconds") ?: 0.0,
+                    startSeconds = args.double("startSeconds") ?: 0.0,
+                    isFinal = args.bool("isFinal"),
+                ),
+            )
         }
         // service integration async calls
         "integrationPlaylists" -> Wire.encode(integration().playlists(args.int("limit") ?: 100))

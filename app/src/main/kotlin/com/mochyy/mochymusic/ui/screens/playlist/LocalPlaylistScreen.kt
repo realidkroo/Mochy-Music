@@ -766,26 +766,11 @@ fun LocalPlaylistScreen(
                                 }
                                 val browseId = targetPlaylist?.playlist?.browseId
                                 if (browseId != null) {
-                                    com.mochyy.mochymusic.importer.PlaylistAddedHere.add(
-                                        context.applicationContext,
-                                        removed.map.playlistId,
-                                        listOf(removed.map.songId),
+                                    syncUtils.addSongsToSyncedPlaylist(
+                                        playlistId = removed.map.playlistId,
+                                        browseId = browseId,
+                                        songIds = listOf(removed.map.songId),
                                     )
-                                    CatalogBackend.addVideosToPlaylistWithSetVideoIds(browseId, listOf(removed.map.songId))
-                                        .onSuccess { pairs ->
-                                            com.mochyy.mochymusic.importer.PlaylistAddedHere.confirmAdded(
-                                                context.applicationContext,
-                                                removed.map.playlistId,
-                                                pairs.map { it.first },
-                                            )
-                                            pairs.firstOrNull { it.first == removed.map.songId }?.second?.let { freshSvid ->
-                                                val maps = database.playlistSongs(removed.map.playlistId).first()
-                                                    .map { it.map }
-                                                maps.firstOrNull { it.songId == removed.map.songId && it.setVideoId == null }?.let { m ->
-                                                    database.update(m.copy(setVideoId = freshSvid))
-                                                }
-                                            }
-                                        }
                                 }
                             }
                         },

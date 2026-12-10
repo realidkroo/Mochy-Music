@@ -20,7 +20,7 @@ import com.mochyy.mochymusic.constants.InnerTubeCookieKey
 import com.mochyy.mochymusic.constants.YtSyncNewPlaylistsKey
 import com.mochyy.mochymusic.db.entities.PlaylistEntity
 import com.mochyy.mochymusic.extensions.isSyncEnabled
-import com.mochyy.mochymusic.module.catalog.parseCookieString
+import com.mochyy.mochymusic.module.catalog.hasYouTubeAuthCookie
 import com.mochyy.mochymusic.playlistcover.CoverChoice
 import com.mochyy.mochymusic.playlistcover.PlaylistCoverStyle
 import com.mochyy.mochymusic.playlistcover.PlaylistCovers
@@ -49,8 +49,7 @@ fun CreatePlaylistDialog(
 
     val innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
     val isSignedIn = remember(innerTubeCookie) {
-        val parsed = runCatching { parseCookieString(innerTubeCookie) }.getOrDefault(emptyMap())
-        "SAPISID" in parsed || "__Secure-3PAPISID" in parsed
+        runCatching { hasYouTubeAuthCookie(innerTubeCookie) }.getOrDefault(false)
     }
     val syncNewPlaylists by rememberPreference(YtSyncNewPlaylistsKey, false)
 
