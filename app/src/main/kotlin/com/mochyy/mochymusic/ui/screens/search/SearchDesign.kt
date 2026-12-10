@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -588,19 +589,18 @@ fun MoodTile(
 ) {
     val tint = remember(stripeColor) { moodTint(stripeColor) }
 
-    var titleWraps by remember(title) { mutableStateOf(false) }
+    var textRightPx by remember(title) { mutableFloatStateOf(0f) }
 
     val tileStart = remember(tint) { blendOver(tint.copy(alpha = 0.55f), SearchColors.Tile) }
     val tileEnd = remember(tint) { blendOver(tint.copy(alpha = 0.16f), SearchColors.Tile) }
     val tileBrush = remember(tileStart, tileEnd) {
-        Brush.linearGradient(colors = listOf(tileStart, tileEnd))
+        Brush.horizontalGradient(colors = listOf(tileStart, tileEnd))
     }
 
     Box(
         modifier = modifier
             .height(76.dp)
             .clip(RoundedCornerShape(14.dp))
-
             .background(brush = tileBrush)
             .clickable(onClick = onClick),
     ) {
@@ -609,20 +609,7 @@ fun MoodTile(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 2.dp)
-                .size(width = 84.dp, height = 76.dp)
-                // veil over the left edge with the tile's own colour instead of Offscreen + DstIn so every wrapping tile skips a gpu render target
-                .drawWithCache {
-                    val midColor = androidx.compose.ui.graphics.lerp(tileStart, tileEnd, 0.58f)
-                    val veil = Brush.horizontalGradient(
-                        0.00f to midColor,
-                        0.42f to midColor.copy(alpha = 0.45f),
-                        0.70f to Color.Transparent,
-                    )
-                    onDrawWithContent {
-                        drawContent()
-                        if (titleWraps) drawRect(brush = veil)
-                    }
-                },
+                .size(width = 84.dp, height = 76.dp),
         ) {
 
             LayeredCover(
@@ -631,7 +618,6 @@ fun MoodTile(
                 offsetX = (-2).dp,
                 offsetY = 2.dp,
                 size = 44.dp,
-
                 alpha = 1f,
             )
             LayeredCover(
@@ -644,20 +630,54 @@ fun MoodTile(
             )
         }
 
+        // match the horizontal tile gradient across the full width with a smootherstep ramp anchored to the text edge, avoiding an offscreen render target and Mach bands over bright covers
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val w = size.width
+                    val coverLeftPx = w - 92.5.dp.toPx()
+                    val textEndPx = 14.dp.toPx() + textRightPx
+                    val overlaps = w > 1f && textRightPx > 0f && textEndPx > coverLeftPx - 4.dp.toPx()
+                    if (!overlaps) {
+                        onDrawBehind {}
+                    } else {
+                        val solidEndPx = (textEndPx - 22.dp.toPx()).coerceIn(
+                            0f,
+                            (w - 84.dp.toPx()).coerceAtLeast(0f),
+                        )
+                        val maxFadePx = (w - 14.dp.toPx()).coerceAtLeast(solidEndPx)
+                        val fadeEndPx = (solidEndPx + 70.dp.toPx()).coerceAtMost(maxFadePx)
+                        val spanPx = (fadeEndPx - solidEndPx).coerceAtLeast(1f)
+                        val stops = Array(9) { i ->
+                            if (i == 0) {
+                                0f to tileStart
+                            } else {
+                                val u = (i - 1) / 7f
+                                val eased = u * u * u * (u * (6f * u - 15f) + 10f)
+                                val pos = ((solidEndPx + spanPx * u) / w).coerceIn(0f, 1f)
+                                pos to blendOver(tileEnd.copy(alpha = pos), tileStart).copy(alpha = 1f - eased)
+                            }
+                        }
+                        val veil = Brush.horizontalGradient(*stops)
+                        onDrawBehind { drawRect(brush = veil) }
+                    }
+                },
+        )
+
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
-
                 lineHeight = 17.sp,
             ),
             color = SearchColors.Primary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             onTextLayout = { result ->
-                val wraps = result.lineCount > 1
-                if (wraps != titleWraps) titleWraps = wraps
+                val maxLineRight = (0 until result.lineCount).maxOfOrNull { result.getLineRight(it) } ?: 0f
+                if (maxLineRight != textRightPx) textRightPx = maxLineRight
             },
             modifier = Modifier
                 .align(Alignment.CenterStart)
