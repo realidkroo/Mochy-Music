@@ -93,7 +93,7 @@ import com.mochyy.mochymusic.ui.component.RemoteFocus
 // the volume's row, the room under it and the pills' row (the pill is drawn smaller inside, the rest is touch room)
 private val VolumeRowHeight = 28.dp
 private val PillGap = 15.dp
-private val PillTouchHeight = 41.dp
+internal val PillTouchHeight = 41.dp
 
 // the pills as the design has them: 294 by 67 of its 1172 units across
 internal val PillHeight = 23.dp

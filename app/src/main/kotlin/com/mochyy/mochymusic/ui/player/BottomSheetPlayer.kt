@@ -744,6 +744,7 @@ private fun PlayerSheet(
         val swipe = remember(transition, deck, morph, screenHeightPx, density) {
             val commitPx = with(density) { PageSwipeCommit.toPx() }
             val flingPx = with(density) { PageSwipeFling.toPx() }
+            val bottomBarGuardPx = with(density) { 12.dp.toPx() }
             object : ExpandedSwipe {
                 // summed per gesture because one move is too small to tell a vertical swipe from a horizontal one
                 private var sumStart = Offset.Unspecified
@@ -831,6 +832,8 @@ private fun PlayerSheet(
                 }
 
                 override fun canCollapseFrom(start: Offset): Boolean {
+                    // Never collapse the player from a touch starting on the bottom lyrics/queue pill or bottom card deck (protects taps on sensitive/high-DPI touchscreens)
+                    if (rects.bottomBar?.inflate(bottomBarGuardPx)?.contains(start) == true) return false
                     if (!owned()) return true
                     val pageOpen = transition.page != PlayerPage.NONE
                     // down to the cover's top when there's room above it, with a page open the cover is the header thumbnail inside the strip anyway
@@ -1353,6 +1356,7 @@ private fun PlayerSheet(
                         .align(Alignment.BottomCenter)
                         .widthIn(max = 600.dp)
                         .padding(horizontal = 26.dp)
+                        .onGloballyPositioned { if (state.isExpanded) rects.bottomBar = it.boundsInRoot() }
                         .then(Modifier.studioAnchor(studioAnchors) { it.card })
                         .then(Modifier.studioBarLayer(studioParts) { it.card })
                         .then(Modifier.studioPiece(studioPieces, StudioPieces.CARD_STACK))
@@ -1374,6 +1378,7 @@ private fun PlayerSheet(
                     .widthIn(max = 600.dp)
                     .padding(bottom = flagshipBarFootprint() - FlagshipBarHeight)
                     .padding(horizontal = 26.dp)
+                    .onGloballyPositioned { if (state.isExpanded) rects.bottomBar = it.boundsInRoot() }
                     .studioAnchor(studioAnchors) { it.volumeBar }
                     .studioBarLayer(studioParts) { it.volumeBar }
                     .studioPiece(studioPieces, StudioPieces.VOLUME_BAR)
@@ -2102,10 +2107,11 @@ private fun Modifier.blurBleedRoom(room: androidx.compose.ui.unit.Dp): Modifier 
     }
 
 
-// where the cover and the controls sit on screen (root px), for the swipe handler
+// where the cover, controls, and bottom pill/deck sit on screen (root px), for the swipe handler
 private class PlayerRects {
     var cover: androidx.compose.ui.geometry.Rect? = null
     var controls: androidx.compose.ui.geometry.Rect? = null
+    var bottomBar: androidx.compose.ui.geometry.Rect? = null
 }
 
 // runs the block each time the sheet starts heading down, read here so the flip doesn't recompose the player

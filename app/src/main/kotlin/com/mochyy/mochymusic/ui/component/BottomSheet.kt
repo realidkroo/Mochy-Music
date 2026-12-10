@@ -814,7 +814,8 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectSh
         }
     }
     val distance = total.getDistance()
-    onDragStart(started.position)
+    // Report the initial touch-down position (not the post-slop point) so region guards like the lyrics pill stay accurate even if the thumb rolled slightly
+    onDragStart(down.position)
     onDrag(started, if (distance > 0f) total * ((distance - slop) / distance) else Offset.Zero)
     val finished = drag(started.id) {
         onDrag(it, it.positionChange())

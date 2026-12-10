@@ -141,23 +141,25 @@ internal fun PagesPill(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .width(PillWidth)
-            .height(PillHeight)
+            .height(PillTouchHeight)
             .drawWithCache {
                 val lyricsPath = Path()
                 val queuePath = Path()
                 val lineWidth = 1.dp.toPx()
                 val lineHeight = 15.5.dp.toPx()
+                val visualHeight = PillHeight.toPx()
                 onDrawBehind {
                     val split = split()
                     val half = size.width / 2f
-                    val inner = size.height / 2f * split
+                    val top = (size.height - visualHeight) / 2f
+                    val inner = visualHeight / 2f * split
                     // lyrics is the start half, queue the end half that meets the bar's edge
                     val startOnLeft = layoutDirection == LayoutDirection.Ltr
                     val toEnd = if (startOnLeft) half else -half
-                    val startRect = Rect(if (startOnLeft) 0f else half, 0f, if (startOnLeft) half else size.width, size.height)
+                    val startRect = Rect(if (startOnLeft) 0f else half, top, if (startOnLeft) half else size.width, top + visualHeight)
                     val endRect = startRect.translate(toEnd, 0f)
-                    pillHalf(lyricsPath, startRect.translate(toEnd * lyricsSlide(), 0f), startOnLeft, inner, shown(PlayerPage.LYRICS), lyricsLit)
-                    pillHalf(queuePath, endRect, !startOnLeft, inner, shown(PlayerPage.QUEUE), queueLit)
+                    pillHalf(lyricsPath, startRect.translate(toEnd * lyricsSlide(), 0f), startOnLeft, visualHeight / 2f, inner, shown(PlayerPage.LYRICS), lyricsLit)
+                    pillHalf(queuePath, endRect, !startOnLeft, visualHeight / 2f, inner, shown(PlayerPage.QUEUE), queueLit)
                     val line = 0.38f * (1f - split)
                     if (line > 0.002f) {
                         drawRect(
@@ -204,9 +206,9 @@ internal fun PagesPill(
 private fun PlayerPage.pillIndex(): Int = if (this == PlayerPage.QUEUE) 1 else 0
 
 // one half of the pages pill, small and faint while it's still coming back
-private fun DrawScope.pillHalf(path: Path, rect: Rect, onLeft: Boolean, inner: Float, shown: Float, lit: Boolean) {
+private fun DrawScope.pillHalf(path: Path, rect: Rect, onLeft: Boolean, outer: Float, inner: Float, shown: Float, lit: Boolean) {
     if (shown <= 0.002f) return
-    path.setPillHalf(rect, size.height / 2f, inner, onLeft)
+    path.setPillHalf(rect, outer, inner, onLeft)
     val grow = 0.7f + 0.3f * shown
     scale(grow, grow, rect.center) {
         drawPath(path, PillFill.copy(alpha = PillFill.alpha * shown))
@@ -227,12 +229,17 @@ private fun RowScope.PillHalf(
 ) {
     val source = remember { MutableInteractionSource() }
     val toEnd = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
+    val visualHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { PillHeight.toPx() }
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
-            .onGloballyPositioned { onPlaced(it.boundsInRoot()) }
+            .onGloballyPositioned { coords ->
+                val full = coords.boundsInRoot()
+                val trim = ((full.height - visualHeightPx) / 2f).coerceAtLeast(0f)
+                onPlaced(Rect(full.left, full.top + trim, full.right, full.bottom - trim))
+            }
             .clickable(enabled = enabled, interactionSource = source, indication = RemoteFocus, onClick = onClick)
             .semantics {
                 contentDescription = description
