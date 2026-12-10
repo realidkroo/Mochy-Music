@@ -35,10 +35,12 @@ import com.mochyy.mochymusic.constants.HapticSensitivity
 import com.mochyy.mochymusic.constants.MusicHapticsEnabledKey
 import com.mochyy.mochymusic.constants.MusicHapticsSensitivityKey
 import com.mochyy.mochymusic.constants.SetupCompletedKey
+import com.mochyy.mochymusic.ui.component.LocalBottomSheetPageState
 import com.mochyy.mochymusic.ui.component.SettingsGroup
 import com.mochyy.mochymusic.ui.component.SettingsGroupStyle
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
 import com.mochyy.mochymusic.ui.component.SettingsItem
+import com.mochyy.mochymusic.ui.screens.recap.showRewarpStory
 import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
@@ -86,7 +88,7 @@ fun ExperimentalSettingsScreen(navController: NavController) {
 
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    var showRewarp by remember { mutableStateOf(false) }
+    val sheetState = LocalBottomSheetPageState.current
 
     SubSettingsScaffold(
         title = stringResource(R.string.experimental_settings_title),
@@ -230,7 +232,7 @@ fun ExperimentalSettingsScreen(navController: NavController) {
                             highlightKey = "Rewarp",
                             icon = painterResource(R.drawable.ic_mochy_mark),
                             iconShape = com.mochyy.mochymusic.ui.theme.CircleShape,
-                            onClick = { showRewarp = true },
+                            onClick = { sheetState.showRewarpStory(anytime = true) },
                         )
                     )
                     add(
@@ -351,9 +353,5 @@ fun ExperimentalSettingsScreen(navController: NavController) {
                     )
                 }
             )
-    }
-
-    if (showRewarp) {
-        com.mochyy.mochymusic.ui.screens.recap.RewarpStoryHost(onClosed = { showRewarp = false }, anytime = true)
     }
 }

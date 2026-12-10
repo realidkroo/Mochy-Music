@@ -45,6 +45,7 @@ internal class RewarpTimeline(initialChapters: List<RewarpChapter>) {
     var isPaused by mutableStateOf(false)
     var isShareOpen by mutableStateOf(false)
     var isHintOpen by mutableStateOf(false)
+    var isTooShort by mutableStateOf(false)
     var finished by mutableStateOf(false)
 
     private var glideFrom = 0f
@@ -53,7 +54,7 @@ internal class RewarpTimeline(initialChapters: List<RewarpChapter>) {
     private var glideLength = 0f
 
     val effectivelyPaused: Boolean
-        get() = isPaused || isShareOpen || isHintOpen
+        get() = isPaused || isShareOpen || isHintOpen || isTooShort
 
     val totalSeconds: Float
         get() = starts[starts.lastIndex] + chapters.last().durationSec
@@ -125,6 +126,7 @@ internal class RewarpTimeline(initialChapters: List<RewarpChapter>) {
         }
         if (effectivelyPaused || finished) return
         storySeconds = (storySeconds + dt).coerceAtMost(totalSeconds)
+        if (storySeconds >= totalSeconds) finished = true
     }
 
     // plays on quickly to the next beat, through the exit and the next entrance; past the last one the story ends

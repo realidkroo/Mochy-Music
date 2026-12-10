@@ -1,13 +1,10 @@
-// the yearly Rewrap story in its own full screen dialog: one clock runs every page, taps glide it, hold shares, swipe down leaves
+// the yearly Rewrap story in a fixed portrait sheet: one clock runs every page, taps glide it, hold shares, swipe down or end of story collapses it
 
 package com.mochyy.mochymusic.ui.screens.recap
 
-import android.graphics.drawable.ColorDrawable
-import android.os.Build
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -18,22 +15,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -41,7 +39,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -58,23 +55,22 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.ui.component.PopupSheetHost
+import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.TopToaster
-import com.mochyy.mochymusic.ui.utils.stableStatusBars
+import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -82,26 +78,66 @@ import java.time.LocalDate
 
 private const val RewarpTag = "Rewarp"
 
+// the story's fixed portrait aspect ratio (401 x 874 concept frame)
+private const val RewarpPortraitAspect = 401f / 874f
+
+// below this sheet height (e.g. phone in landscape), show the gray rotate prompt instead of squishing the story
+private val RewarpMinPlayableHeight = 460.dp
+
+// neutral gray surface shown when the screen is too short to display Rewrap
+private val RewarpRotateGray = Color(0xFF3A3A3C)
+
 // genres come from the network the first time; the story waits this long for them before opening without
 private const val GenreWaitMs = 2500L
 
 private data class RewarpSnippetCue(val songId: String?, val paused: Boolean, val live: Boolean)
 
-// the yearly story, loaded then opened edge to edge; [anytime] is the experimental preview, which opens outside december and january too
+// opens the yearly Rewrap story in a fixed portrait sheet; [anytime] is the experimental preview, which opens outside december and january too
+fun PopupSheetState.showRewarpStory(anytime: Boolean = false) {
+    var handleRef: PopupSheetHandle? = null
+    handleRef = showWithHandle(
+        fullBleed = true,
+        edgeToEdge = true,
+        topFade = false,
+        surface = Color.Black,
+        fixedPortraitAspect = RewarpPortraitAspect,
+        tag = "rewrap_story",
+    ) {
+        val handle = handleRef ?: return@showWithHandle
+        RewarpStorySheet(
+            sheetState = this@showRewarpStory,
+            handle = handle,
+            anytime = anytime,
+        )
+    }
+}
+
 @Composable
-fun RewarpStoryHost(onClosed: () -> Unit, anytime: Boolean = false) {
+private fun RewarpStorySheet(
+    sheetState: PopupSheetState,
+    handle: PopupSheetHandle,
+    anytime: Boolean,
+) {
     val context = LocalContext.current
     val database = LocalDatabase.current
-    val currentOnClosed by rememberUpdatedState(onClosed)
     val emptyMessage = stringResource(R.string.rw_empty_history)
+
+    // the main player rests while the story plays its own snippets, and picks up after
+    val playerConnection = LocalPlayerConnection.current
+    DisposableEffect(playerConnection) {
+        val player = playerConnection?.player
+        val wasPlaying = player?.isPlaying == true
+        player?.pause()
+        onDispose { if (wasPlaying) player.play() }
+    }
 
     var loaded by remember { mutableStateOf<RewarpBundle?>(null) }
 
-    LaunchedEffect(database) {
+    LaunchedEffect(database, anytime) {
         val year = loadRewarpYear(database, LocalDate.now(), anytime)
         if (year == null) {
             TopToaster.show(emptyMessage, iconRes = R.drawable.history)
-            currentOnClosed()
+            handle.dismiss()
             return@LaunchedEffect
         }
         val (stats, plays) = year
@@ -110,81 +146,69 @@ fun RewarpStoryHost(onClosed: () -> Unit, anytime: Boolean = false) {
         loaded = RewarpBundle(stats, extras, genres)
     }
 
-    val exitRequests = remember { Channel<Unit>(Channel.CONFLATED) }
-
-    Dialog(
-        onDismissRequest = { exitRequests.trySend(Unit) },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnClickOutside = false,
-            dismissOnBackPress = false,
-        ),
-    ) {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            window?.run {
-                setWindowAnimations(0)
-                setDimAmount(0f)
-                clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-                setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-                @Suppress("DEPRECATION")
-                clearFlags(
-                    WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
-                        WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION,
-                )
-                addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-                addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
-                @Suppress("DEPRECATION")
-                statusBarColor = android.graphics.Color.TRANSPARENT
-                @Suppress("DEPRECATION")
-                navigationBarColor = android.graphics.Color.TRANSPARENT
-                if (Build.VERSION.SDK_INT >= 28) {
-                    attributes = attributes.also {
-                        it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                    }
-                }
-                if (Build.VERSION.SDK_INT >= 29) isNavigationBarContrastEnforced = false
-                if (Build.VERSION.SDK_INT >= 30) {
-                    attributes = attributes.also { it.fitInsetsTypes = 0 }
-                } else {
-                    addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
-                }
-                WindowCompat.setDecorFitsSystemWindows(this, false)
-                WindowCompat.getInsetsController(this, decorView).apply {
-                    isAppearanceLightStatusBars = false
-                    isAppearanceLightNavigationBars = false
-                }
-            }
-        }
-
-        // the main player rests while the story plays its own snippets, and picks up after
-        val playerConnection = LocalPlayerConnection.current
-        DisposableEffect(playerConnection) {
-            val player = playerConnection?.player
-            val wasPlaying = player?.isPlaying == true
-            player?.pause()
-            onDispose { if (wasPlaying) player.play() }
-        }
-
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val tooShort = maxHeight < RewarpMinPlayableHeight
         val bundle = loaded
+
         if (bundle == null) {
-            BackHandler(enabled = true) { currentOnClosed() }
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(RewarpTones.Scrim),
-            ) {
-                CircularProgressIndicator(
-                    color = Color.White.copy(alpha = 0.75f),
-                    strokeWidth = 2.5.dp,
-                    modifier = Modifier.size(32.dp),
-                )
+            if (tooShort) {
+                RotatePhoneOverlay()
+            } else {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(RewarpTones.Scrim),
+                ) {
+                    CircularProgressIndicator(
+                        color = Color.White.copy(alpha = 0.75f),
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
             }
         } else {
-            RewarpStory(initial = bundle, exitRequests = exitRequests, onClosed = currentOnClosed)
+            RewarpStory(
+                initial = bundle,
+                sheetState = sheetState,
+                handle = handle,
+                tooShort = tooShort,
+                widthPx = constraints.maxWidth.toFloat(),
+                heightPx = constraints.maxHeight.toFloat(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RotatePhoneOverlay() {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(RewarpRotateGray)
+            .padding(horizontal = 28.dp),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.screen_rotation),
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.size(34.dp),
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = stringResource(R.string.rw_rotate_prompt),
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+                letterSpacing = (-0.01).em,
+                color = Color.White.copy(alpha = 0.9f),
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
@@ -192,8 +216,11 @@ fun RewarpStoryHost(onClosed: () -> Unit, anytime: Boolean = false) {
 @Composable
 private fun RewarpStory(
     initial: RewarpBundle,
-    exitRequests: Channel<Unit>,
-    onClosed: () -> Unit,
+    sheetState: PopupSheetState,
+    handle: PopupSheetHandle,
+    tooShort: Boolean,
+    widthPx: Float,
+    heightPx: Float,
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -203,14 +230,11 @@ private fun RewarpStory(
     val scope = rememberCoroutineScope()
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    val currentOnClosed by rememberUpdatedState(onClosed)
-
-    val topInsetDp = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
-    val topInsetPx = with(density) { topInsetDp.toPx() }
 
     var bundle by remember { mutableStateOf(initial) }
     val timeline = remember { RewarpTimeline(initial.chapters) }
     LaunchedEffect(bundle.chapters) { timeline.syncChapters(bundle.chapters) }
+    LaunchedEffect(tooShort) { timeline.isTooShort = tooShort }
 
     // the highlight pictures, each fading in from whenever it arrived so a late one never pops
     val photos = remember { mutableStateMapOf<String, RewarpPhoto>() }
@@ -253,18 +277,13 @@ private fun RewarpStory(
 
     val exportState = remember { RecapExportState() }
     val captureLayer = rememberGraphicsLayer()
-    val shareSheet = remember { PopupSheetState() }
     var offscreenHost by remember { mutableStateOf<ViewGroup?>(null) }
 
-    val entrance = remember { Animatable(0f) }
     val chrome = remember { Animatable(0f) }
     val holdSqueeze = remember { Animatable(0f) }
     val hintAlpha = remember { Animatable(0f) }
     val pausedAlpha = remember { Animatable(0f) }
     var ready by remember { mutableStateOf(false) }
-    var exiting by remember { mutableStateOf(false) }
-
-    fun shareZoom(): Float = shareSheet.presence
 
     fun dismissHint() {
         if (!timeline.isHintOpen) return
@@ -274,18 +293,26 @@ private fun RewarpStory(
         }
     }
 
-    BackHandler(enabled = true) {
-        when {
-            timeline.isHintOpen -> dismissHint()
-            ready && !exiting -> exitRequests.trySend(Unit)
+    // while the hint overlay is up, back dismisses the hint first; otherwise PopupSheet's own BackHandler collapses the sheet
+    BackHandler(enabled = timeline.isHintOpen && !handle.isClosing && handle.depthAbove < 0.01f) {
+        dismissHint()
+    }
+
+    // stop audio and exports as soon as the sheet starts collapsing
+    LaunchedEffect(handle) {
+        snapshotFlow { handle.isClosing }.collect { closing ->
+            if (closing) {
+                exportState.cancel()
+                snippet.stop(350L)
+            }
         }
     }
 
     // the snippet follows whichever page is on screen
-    LaunchedEffect(timeline) {
+    LaunchedEffect(timeline, handle) {
         snapshotFlow {
             val song = bundle.snippetFor(timeline.currentChapter)
-            RewarpSnippetCue(song, timeline.effectivelyPaused, ready && !exiting)
+            RewarpSnippetCue(song, timeline.effectivelyPaused, ready && !handle.isClosing)
         }.collect { cue ->
             if (!cue.live) {
                 snippet.stop(350L)
@@ -304,7 +331,7 @@ private fun RewarpStory(
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
         var lastNanos = -1L
-        while (!exiting) {
+        while (!handle.isClosing) {
             withFrameNanos { nanos ->
                 if (lastNanos >= 0L) timeline.step((nanos - lastNanos) / 1_000_000_000f)
                 lastNanos = nanos
@@ -312,220 +339,178 @@ private fun RewarpStory(
         }
     }
 
+    // auto-collapse the sheet when the story reaches the end
     LaunchedEffect(timeline.finished) {
-        if (timeline.finished && !exiting) exitRequests.trySend(Unit)
+        if (timeline.finished && !handle.isClosing) handle.dismiss()
     }
 
     LaunchedEffect(Unit) {
         withFrameNanos { }
-        entrance.animateTo(1f, tween(420, easing = Emphasized))
         ready = true
         launch { chrome.animateTo(1f, tween(420, easing = FastOutSlowInEasing)) }
         timeline.isHintOpen = true
         launch { hintAlpha.animateTo(1f, tween(380, easing = AppleSmooth)) }
-
-        exitRequests.receive()
-        exiting = true
-        exportState.cancel()
-        shareSheet.dismissAll()
-        snippet.stop(350L)
-        launch { chrome.animateTo(0f, tween(200)) }
-        launch { hintAlpha.animateTo(0f, tween(180)) }
-        launch { pausedAlpha.animateTo(0f, tween(180)) }
-        entrance.animateTo(0f, tween(320, easing = EmphasizedAccelerate))
-        currentOnClosed()
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val w = constraints.maxWidth.toFloat()
-        val h = constraints.maxHeight.toFloat()
-        val mock = remember(w, h) { Mock(w, h) }
+    if (tooShort) {
+        RotatePhoneOverlay()
+        return
+    }
 
-        fun openShare() {
-            if (!ready || exiting || timeline.isShareOpen) return
-            timeline.isShareOpen = true
-            exportState.statusRes = null
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            scope.launch { holdSqueeze.animateTo(0f, tween(180, easing = AppleSmooth)) }
-            shareSheet.showRecapShare(
-                state = exportState,
-                onPhoto = {
-                    if (!exportState.isBusy) {
-                        exportState.activeMode = RecapExportMode.Photo
-                        exportState.statusRes = null
-                        shareSheet.setLocked(true)
-                        exportState.job = scope.launch {
-                            try {
-                                val saved = exportRecapPhoto(context, captureLayer, "rewrap-${bundle.year}")
-                                exportState.statusRes = if (saved) R.string.rc_new_export_saved else null
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Throwable) {
-                                Log.e(RewarpTag, "Photo export failed", e)
-                                exportState.statusRes = R.string.rc_new_export_failed
-                            } finally {
-                                exportState.activeMode = null
-                                shareSheet.setLocked(false)
-                            }
-                        }
-                    }
-                },
-                onVideo = {
-                    val host = offscreenHost
-                    if (!exportState.isBusy && host != null) {
-                        exportState.activeMode = RecapExportMode.Video
-                        exportState.progress = 0f
-                        exportState.statusRes = null
-                        shareSheet.setLocked(true)
-                        val index = timeline.currentIndex
-                        val request = RewarpVideoRequest(
-                            bundle = bundle,
-                            chapter = timeline.chapters[index],
-                            previous = timeline.chapters.getOrNull(index - 1),
-                            photos = photos.mapValues { (_, photo) -> RewarpPhoto(photo.bitmap, shownFrom = -10f) },
-                            colors = colorScheme,
-                            typography = typography,
-                            screenWidthDp = w / density.density,
-                            songSource = songSource,
-                            database = database,
-                            songStarts = songStarts.toMap(),
-                        )
-                        exportState.job = scope.launch {
-                            try {
-                                val saved = exportRewarpVideo(context, host, request, exportState)
-                                exportState.statusRes = if (saved) R.string.rc_new_export_saved else null
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Throwable) {
-                                Log.e(RewarpTag, "Video export failed", e)
-                                exportState.statusRes = R.string.rc_new_export_failed
-                            } finally {
-                                exportState.activeMode = null
-                                shareSheet.setLocked(false)
-                            }
-                        }
-                    }
-                },
-                onReceipt = { shareSheet.showRewrapCard(bundle) },
-                receiptTitle = R.string.rw_card_title,
-                receiptSubtitle = R.string.rw_card_sub,
-                onClosed = {
-                    exportState.cancel()
+    val mock = remember(widthPx, heightPx) { Mock(widthPx, heightPx) }
+
+    fun openShare() {
+        if (!ready || handle.isClosing || timeline.isShareOpen) return
+        timeline.isShareOpen = true
+        exportState.statusRes = null
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        scope.launch { holdSqueeze.animateTo(0f, tween(180, easing = AppleSmooth)) }
+        sheetState.showRecapShare(
+            state = exportState,
+            onPhoto = {
+                if (!exportState.isBusy) {
+                    exportState.activeMode = RecapExportMode.Photo
                     exportState.statusRes = null
-                    timeline.isShareOpen = false
-                },
-            )
-        }
+                    sheetState.setLocked(true)
+                    exportState.job = scope.launch {
+                        try {
+                            val saved = exportRecapPhoto(context, captureLayer, "rewrap-${bundle.year}")
+                            exportState.statusRes = if (saved) R.string.rc_new_export_saved else null
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            Log.e(RewarpTag, "Photo export failed", e)
+                            exportState.statusRes = R.string.rc_new_export_failed
+                        } finally {
+                            exportState.activeMode = null
+                            sheetState.setLocked(false)
+                        }
+                    }
+                }
+            },
+            onVideo = {
+                val host = offscreenHost
+                if (!exportState.isBusy && host != null) {
+                    exportState.activeMode = RecapExportMode.Video
+                    exportState.progress = 0f
+                    exportState.statusRes = null
+                    sheetState.setLocked(true)
+                    val index = timeline.currentIndex
+                    val request = RewarpVideoRequest(
+                        bundle = bundle,
+                        chapter = timeline.chapters[index],
+                        previous = timeline.chapters.getOrNull(index - 1),
+                        photos = photos.mapValues { (_, photo) -> RewarpPhoto(photo.bitmap, shownFrom = -10f) },
+                        colors = colorScheme,
+                        typography = typography,
+                        screenWidthDp = widthPx / density.density,
+                        songSource = songSource,
+                        database = database,
+                        songStarts = songStarts.toMap(),
+                    )
+                    exportState.job = scope.launch {
+                        try {
+                            val saved = exportRewarpVideo(context, host, request, exportState)
+                            exportState.statusRes = if (saved) R.string.rc_new_export_saved else null
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            Log.e(RewarpTag, "Video export failed", e)
+                            exportState.statusRes = R.string.rc_new_export_failed
+                        } finally {
+                            exportState.activeMode = null
+                            sheetState.setLocked(false)
+                        }
+                    }
+                }
+            },
+            onReceipt = { sheetState.showRewrapCard(bundle) },
+            receiptTitle = R.string.rw_card_title,
+            receiptSubtitle = R.string.rw_card_sub,
+            onClosed = {
+                exportState.cancel()
+                exportState.statusRes = null
+                timeline.isShareOpen = false
+            },
+        )
+    }
 
-        val zoomTarget = remember { FloatArray(2) }
-        fun shareTarget() {
-            val sheetHeight = shareSheet.frames.lastOrNull()?.heightPx ?: 0f
-            val sheetTop = if (sheetHeight > 0f) h - sheetHeight else h * 0.7f
-            val gap = with(density) { 18.dp.toPx() }
-            val top = topInsetPx + gap
-            val room = (sheetTop - gap - top).coerceAtLeast(h * 0.3f)
-            zoomTarget[0] = (room / h).coerceIn(0.36f, 0.7f)
-            zoomTarget[1] = top + room / 2f
-        }
+    val hintShowing by remember { derivedStateOf { timeline.isHintOpen || hintAlpha.value > 0.005f } }
 
-        val hintShowing by remember { derivedStateOf { timeline.isHintOpen || hintAlpha.value > 0.005f } }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        AndroidView(
+            factory = { ctx -> FrameLayout(ctx).apply { visibility = View.INVISIBLE }.also { offscreenHost = it } },
+            modifier = Modifier.size(1.dp),
+        )
 
-        PopupSheetHost(states = listOf(shareSheet), recedeContent = false) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val squeeze = holdSqueeze.value
+                    val scale = 1f - 0.035f * squeeze
+                    scaleX = scale
+                    scaleY = scale
+                    val cornerPx = squeeze * 18.dp.toPx()
+                    if (cornerPx > 0.5f) {
+                        shape = cachedRecapCornerShape(cornerPx / scale.coerceAtLeast(0.1f))
+                        clip = true
+                    }
+                }
+                .rewarpGestures(
+                    enabled = ready && !handle.isClosing,
+                    timeline = timeline,
+                    width = widthPx,
+                    holdSqueeze = holdSqueeze,
+                    onHint = ::dismissHint,
+                    onHold = ::openShare,
+                    onHaptic = { haptics.performHapticFeedback(it) },
+                ),
+        ) {
+            // what a shared photo shows: everything but the bar, the paused pill and the guide
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        val e = entrance.value
-                        alpha = e
-                        val sc = lerpF(0.95f, 1f, e)
-                        scaleX = sc
-                        scaleY = sc
-                    }
-                    .background(Color.Black),
+                    .drawWithContent {
+                        captureLayer.record { this@drawWithContent.drawContent() }
+                        drawLayer(captureLayer)
+                    },
             ) {
-                AndroidView(
-                    factory = { ctx -> FrameLayout(ctx).apply { visibility = View.INVISIBLE }.also { offscreenHost = it } },
-                    modifier = Modifier.size(1.dp),
+                RewarpBackdrop(
+                    sky = { out ->
+                        bundle.skyAt(timeline.chapters, timeline.chapterStarts, timeline.storySeconds, photos, out)
+                    },
+                    photos = photos,
+                    forExport = false,
+                    modifier = Modifier.fillMaxSize(),
                 )
+                RewarpChaptersHost(timeline = timeline, bundle = bundle, mock = mock)
+            }
 
-                // black around the story while it's zoomed out for sharing
-                Spacer(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = shareZoom() }
-                        .background(Color.Black),
-                )
+            RecapProgressBar(
+                segmentCount = timeline.chapters.size,
+                activeIndex = { timeline.currentIndex },
+                activeProgress = { timeline.progressOf(timeline.currentIndex) },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(top = 16.dp, start = 16.dp, end = 16.dp)
+                    .graphicsLayer { alpha = chrome.value },
+            )
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val z = shareZoom().coerceIn(0f, 1f)
-                            val squeeze = holdSqueeze.value * (1f - z)
-                            shareTarget()
-                            val scale = lerpF(1f, zoomTarget[0], z) * (1f - 0.035f * squeeze)
-                            scaleX = scale
-                            scaleY = scale
-                            translationY = lerpF(0f, zoomTarget[1] - h / 2f, z)
-                            val cornerPx = lerpF(0f, 34.dp.toPx(), z) + squeeze * 18.dp.toPx()
-                            if (cornerPx > 0.5f) {
-                                shape = cachedRecapCornerShape(cornerPx / scale.coerceAtLeast(0.1f))
-                                clip = true
-                            }
-                        }
-                        .rewarpGestures(
-                            enabled = ready && !exiting,
-                            timeline = timeline,
-                            width = w,
-                            holdSqueeze = holdSqueeze,
-                            onHint = ::dismissHint,
-                            onHold = ::openShare,
-                            onDismiss = { exitRequests.trySend(Unit) },
-                            onHaptic = { haptics.performHapticFeedback(it) },
-                        ),
-                ) {
-                    // what a shared photo shows: everything but the bar, the paused pill and the guide
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .drawWithContent {
-                                captureLayer.record { this@drawWithContent.drawContent() }
-                                drawLayer(captureLayer)
-                            },
-                    ) {
-                        RewarpBackdrop(
-                            sky = { out ->
-                                bundle.skyAt(timeline.chapters, timeline.chapterStarts, timeline.storySeconds, photos, out)
-                            },
-                            photos = photos,
-                            forExport = false,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        RewarpChaptersHost(timeline = timeline, bundle = bundle, mock = mock)
-                    }
+            RecapPausedPill(
+                alpha = { pausedAlpha.value },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 30.dp, end = 18.dp),
+            )
 
-                    RecapProgressBar(
-                        segmentCount = timeline.chapters.size,
-                        activeIndex = { timeline.currentIndex },
-                        activeProgress = { timeline.progressOf(timeline.currentIndex) },
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .padding(top = topInsetDp + 10.dp, start = 16.dp, end = 16.dp)
-                            .graphicsLayer { alpha = chrome.value },
-                    )
-
-                    RecapPausedPill(
-                        alpha = { pausedAlpha.value * (1f - shareZoom()) },
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(top = topInsetDp + 24.dp, end = 18.dp),
-                    )
-
-                    if (hintShowing) {
-                        RecapHintOverlay(alpha = { hintAlpha.value }, modifier = Modifier.fillMaxSize())
-                    }
-                }
+            if (hintShowing) {
+                RecapHintOverlay(alpha = { hintAlpha.value }, modifier = Modifier.fillMaxSize())
             }
         }
     }
@@ -561,7 +546,6 @@ private fun Modifier.rewarpGestures(
     holdSqueeze: Animatable<Float, AnimationVector1D>,
     onHint: () -> Unit,
     onHold: () -> Unit,
-    onDismiss: () -> Unit,
     onHaptic: (HapticFeedbackType) -> Unit,
 ): Modifier = this
     .pointerInput(enabled) {
@@ -605,18 +589,4 @@ private fun Modifier.rewarpGestures(
                 }
             },
         )
-    }
-    .pointerInput(enabled) {
-        if (!enabled) return@pointerInput
-        val threshold = 96.dp.toPx()
-        var total = 0f
-        detectVerticalDragGestures(
-            onDragStart = { total = 0f },
-            onDragEnd = {
-                val free = !timeline.isShareOpen && !timeline.isHintOpen
-                if (free && total > threshold) onDismiss()
-                total = 0f
-            },
-            onDragCancel = { total = 0f },
-        ) { _, dragAmount -> total += dragAmount }
     }
