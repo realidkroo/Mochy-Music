@@ -2,6 +2,7 @@ package com.mochyy.mochymusic.ui.player.lockscreen
 
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -15,7 +16,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -32,13 +32,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,20 +59,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.mochyy.mochymusic.LocalPlayerConnection
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.BlurQuality
-import com.mochyy.mochymusic.constants.LockScreenFlagshipControlsKey
-import com.mochyy.mochymusic.lyrics.LyricsEntry
-import com.mochyy.mochymusic.lyrics.LyricsUtils
 import com.mochyy.mochymusic.ui.component.BlurDirection
 import com.mochyy.mochymusic.ui.component.GlassPillBackground
 import com.mochyy.mochymusic.ui.component.GlassState
@@ -87,13 +82,15 @@ import com.mochyy.mochymusic.ui.player.styles.rememberDurationMs
 import com.mochyy.mochymusic.ui.player.styles.rememberLivePosition
 import com.mochyy.mochymusic.ui.player.styles.rememberStyleLyrics
 import com.mochyy.mochymusic.ui.player.styles.withLyricsOffset
-import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
-import com.mochyy.mochymusic.utils.rememberPreference
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-// two copied/mirrored cover images stretched above and below the sharp square cover, with progressive blur melting both seams into the clock and controls
+// how long transport buttons stay visible before smoothly collapsing so the seekbar & lyrics glide down
+private const val ControlsAutoHideMs = 4_000L
+
+// edgeless full-bleed cover with optimized progressive blur melting top and bottom seams into the clock and controls, flowing lyrics, like button, and auto-hiding transport row
 @Composable
 fun FlagshipLockScreen(
     modifier: Modifier = Modifier,
@@ -114,8 +111,23 @@ fun FlagshipLockScreen(
     val lyrics = rememberStyleLyrics(readings = live)
     val time = rememberLockScreenTime(live)
 
-    var showControls by rememberPreference(LockScreenFlagshipControlsKey, defaultValue = true)
-    val effectiveControls = if (preview) true else showControls
+    // transport controls start visible and auto-hide after inactivity; tapping reveals/toggles them
+    var controlsVisible by remember { mutableStateOf(true) }
+    var interactionNonce by remember { mutableIntStateOf(0) }
+    var seeking by remember { mutableStateOf(false) }
+
+    fun bumpControls() {
+        controlsVisible = true
+        interactionNonce++
+    }
+
+    LaunchedEffect(live, controlsVisible, interactionNonce, seeking) {
+        if (!live || !controlsVisible || seeking) return@LaunchedEffect
+        delay(ControlsAutoHideMs)
+        controlsVisible = false
+    }
+
+    val effectiveControls = if (preview) true else controlsVisible
 
     val glassState = remember { GlassState() }
     val blurAvailable = live && rememberGlassBlurAvailable()
@@ -129,45 +141,67 @@ fun FlagshipLockScreen(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xFF0E0E10))
-            .then(if (preview) Modifier.inert() else Modifier),
+            .then(
+                if (preview) {
+                    Modifier.inert()
+                } else {
+                    Modifier.pointerInput(Unit) {
+                        detectTapGestures {
+                            if (controlsVisible) {
+                                controlsVisible = false
+                            } else {
+                                bumpControls()
+                            }
+                        }
+                    }
+                }
+            ),
     ) {
         val w = maxWidth
         val h = maxHeight
-        // square album art in the upper-middle, leaving room above for the top blurred copy + clock and below for the bottom blurred copy + lyrics/controls
-        val coverSize = minOf(w, h * 0.45f)
-        val coverTop = (h * 0.145f).coerceAtLeast(statusTop + 54.dp)
+        // full-width square artwork in the upper-middle so both top & bottom edges melt edgelessly into the blurred extensions
+        val coverSize = minOf(w, h * 0.48f)
+        val coverTop = (h * 0.145f).coerceAtLeast(statusTop + 52.dp)
         val coverBottom = coverTop + coverSize
-        val overlap = coverSize * 0.14f
+        val overlap = coverSize * 0.24f
         val artworkUrl = track.thumbnailUrl
 
-        // background layer captured into glassState: two copied mirrored images stretched top & bottom around the crisp center artwork
+        // background layer captured into glassState: pre-blurred full-bleed cover + soft-blended mirrored top/bottom extensions + edgeless feathered sharp cover
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (blurAvailable) Modifier.glassRoot(glassState) else Modifier),
         ) {
             if (artworkUrl != null) {
-                // top copied image: vertically mirrored and stretched from top edge down past the cover's top seam
+                // seamless pre-blurred base so no pixel anywhere can ever expose a hard seam
+                BlurredCoverPicture(
+                    url = artworkUrl,
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+                // top mirrored blurred extension softly fading at its inner (bottom) edge into the cover's upper tones
                 BlurredCoverPicture(
                     url = artworkUrl,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(coverTop + overlap)
                         .align(Alignment.TopCenter)
+                        .softBottomEdgeFade()
                         .graphicsLayer { scaleY = -1f },
                 )
 
-                // bottom copied image: vertically mirrored and stretched from the cover's bottom seam all the way to the bottom edge
+                // bottom mirrored blurred extension softly fading at its inner (top) edge into the cover's lower tones
                 BlurredCoverPicture(
                     url = artworkUrl,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height((h - coverBottom + overlap).coerceAtLeast(1.dp))
                         .offset(y = coverBottom - overlap)
+                        .softTopEdgeFade()
                         .graphicsLayer { scaleY = -1f },
                 )
 
-                // crisp square album artwork in the center; in preview/no-blur both top and bottom edges feather softly into the two blurred copies
+                // crisp full-width album artwork whose top & bottom edges ALWAYS melt smoothly into the blurred backdrop
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
                         .data(artworkUrl.resize(900, 900))
@@ -175,31 +209,31 @@ fun FlagshipLockScreen(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .width(coverSize)
+                        .fillMaxWidth()
                         .height(coverSize)
                         .align(Alignment.TopCenter)
                         .offset(y = coverTop)
-                        .then(if (!blurAvailable) Modifier.bothVerticalEdgesFade() else Modifier),
+                        .bothVerticalEdgesFade(),
                 )
             }
         }
 
-        // progressive blur overlays on top of both seams when live glass blur is available
+        // optimized downscaled progressive blur overlays calibrated so blur reaches full silky softness right across both cover fade zones
         if (blurAvailable && artworkUrl != null) {
-            val topBlurHeight = coverTop + coverSize * 0.17f
-            val bottomBlurTop = (coverBottom - coverSize * 0.17f).coerceAtLeast(0.dp)
+            val topBlurHeight = coverTop + coverSize * 0.28f
+            val bottomBlurTop = (coverBottom - coverSize * 0.28f).coerceAtLeast(0.dp)
             val bottomBlurHeight = (h - bottomBlurTop + 16.dp).coerceAtLeast(1.dp)
-            val topRadiusPx = with(density) { 40.dp.toPx() }
-            val bottomRadiusPx = with(density) { 44.dp.toPx() }
+            val topRadiusPx = with(density) { 38.dp.toPx() }
+            val bottomRadiusPx = with(density) { 42.dp.toPx() }
 
-            // top progressive blur: heavy over the top stretched copy & clock, melting to sharp into the top of the cover
+            // top progressive blur: starts clear inside the upper cover, blooms across the top feather into rich frost behind the clock
             GlassPillBackground(
                 state = glassState,
                 blurRadius = { topRadiusPx },
                 tileMode = android.graphics.Shader.TileMode.CLAMP,
                 mask = if (smooth) TopProgressiveMask else TopFlatMask,
                 progressive = if (smooth || preApi31) BlurDirection.BottomToTop else null,
-                progressiveRamp = 0.72f,
+                progressiveRamp = 0.52f,
                 fallbackMaskMode = 2,
                 fallbackMaskParam = 0.08f,
                 modifier = Modifier
@@ -208,14 +242,14 @@ fun FlagshipLockScreen(
                     .align(Alignment.TopCenter),
             )
 
-            // bottom progressive blur: melting from sharp at the cover's bottom edge into rich frost across lyrics and controls
+            // bottom progressive blur: starts clear inside the lower cover, blooms across the bottom feather into rich frost behind lyrics & controls
             GlassPillBackground(
                 state = glassState,
                 blurRadius = { bottomRadiusPx },
                 tileMode = android.graphics.Shader.TileMode.CLAMP,
                 mask = if (smooth) BottomProgressiveMask else BottomFlatMask,
                 progressive = if (smooth || preApi31) BlurDirection.TopToBottom else null,
-                progressiveRamp = 0.34f,
+                progressiveRamp = 0.26f,
                 fallbackMaskMode = 1,
                 fallbackMaskParam = 0.08f,
                 modifier = Modifier
@@ -229,12 +263,12 @@ fun FlagshipLockScreen(
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(coverTop + 20.dp)
+                .height(coverTop + 28.dp)
                 .align(Alignment.TopCenter)
                 .drawWithCache {
                     val topScrim = Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.24f),
-                        0.72f to Color.Black.copy(alpha = 0.10f),
+                        0f to Color.Black.copy(alpha = 0.28f),
+                        0.68f to Color.Black.copy(alpha = 0.12f),
                         1f to Color.Transparent,
                     )
                     onDrawBehind { drawRect(topScrim) }
@@ -243,13 +277,13 @@ fun FlagshipLockScreen(
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
-                .height((h - coverBottom + coverSize * 0.14f).coerceAtLeast(1.dp))
+                .height((h - coverBottom + coverSize * 0.22f).coerceAtLeast(1.dp))
                 .align(Alignment.BottomCenter)
                 .drawWithCache {
                     val bottomScrim = Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.28f to Color.Black.copy(alpha = 0.22f),
-                        1f to Color.Black.copy(alpha = 0.42f),
+                        0.30f to Color.Black.copy(alpha = 0.24f),
+                        1f to Color.Black.copy(alpha = 0.48f),
                     )
                     onDrawBehind { drawRect(bottomScrim) }
                 },
@@ -264,21 +298,22 @@ fun FlagshipLockScreen(
                 .padding(top = ((coverTop + statusTop) / 2f - 10.dp).coerceAtLeast(statusTop + 14.dp)),
         )
 
-        // bottom stack: synced lyrics snippet + inline title/artist/circle button + progress bar + collapsible transport controls
+        // bottom stack: flowing aligned lyrics + inline title/artist/like button + progress bar + auto-hiding transport controls
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
-                .padding(bottom = navBottom + 40.dp),
+                .padding(bottom = navBottom + 42.dp),
         ) {
             if (lyrics.lines.isNotEmpty()) {
-                LockScreenLyricsSnippet(
+                LockScreenFlowingLyrics(
                     lines = lyrics.lines,
-                    position = lyricsPosition,
+                    fallbackPosition = lyricsPosition,
+                    live = live,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(20.dp))
             }
 
             Row(
@@ -291,10 +326,13 @@ fun FlagshipLockScreen(
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(12.dp))
-                FlagshipControlsToggleDot(
-                    expanded = effectiveControls,
+                FlagshipLockLikeButton(
+                    liked = track.liked,
                     enabled = live,
-                    onClick = { showControls = !showControls },
+                    onClick = {
+                        bumpControls()
+                        connection?.toggleLike()
+                    },
                 )
             }
 
@@ -304,14 +342,21 @@ fun FlagshipLockScreen(
                 position = position,
                 duration = duration,
                 interactive = live,
-                onSeek = { ms -> connection?.seekTo(ms) },
+                onSeekingChange = { active ->
+                    seeking = active
+                    if (active) bumpControls()
+                },
+                onSeek = { ms ->
+                    bumpControls()
+                    connection?.seekTo(ms)
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
 
             AnimatedVisibility(
                 visible = effectiveControls,
-                enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = 360f)) + fadeIn(tween(200)),
-                exit = shrinkVertically(spring(dampingRatio = 0.85f, stiffness = 360f)) + fadeOut(tween(150)),
+                enter = expandVertically(spring(dampingRatio = 0.86f, stiffness = 320f)) + fadeIn(tween(220)),
+                exit = shrinkVertically(spring(dampingRatio = 0.88f, stiffness = 320f)) + fadeOut(tween(180)),
             ) {
                 Column {
                     Spacer(Modifier.height(16.dp))
@@ -321,6 +366,7 @@ fun FlagshipLockScreen(
                         canSkipPrevious = canSkipPrevious,
                         canSkipNext = canSkipNext,
                         interactive = live,
+                        onInteraction = { bumpControls() },
                     )
                 }
             }
@@ -328,90 +374,10 @@ fun FlagshipLockScreen(
     }
 }
 
-// compact 4-line synced lyrics window (1 past line, 1 bright active line, 2 upcoming lines) matching the flagship lock screen mockup
+// circular like button on the right of the title row matching the flagship player's heart pill
 @Composable
-private fun LockScreenLyricsSnippet(
-    lines: List<LyricsEntry>,
-    position: LivePosition,
-    modifier: Modifier = Modifier,
-) {
-    val current by remember(lines, position) {
-        derivedStateOf { LyricsUtils.findCurrentLineIndex(lines, position.positionMs()) }
-    }
-    val activeIdx = current.coerceIn(0, (lines.size - 1).coerceAtLeast(0))
-    val prevLine = if (activeIdx > 0) lines.getOrNull(activeIdx - 1)?.text else null
-    val activeLine = lines.getOrNull(activeIdx)?.text.orEmpty()
-    val next1 = lines.getOrNull(activeIdx + 1)?.text
-    val next2 = lines.getOrNull(activeIdx + 2)?.text
-
-    Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = modifier,
-    ) {
-        if (!prevLine.isNullOrBlank()) {
-            Text(
-                text = prevLine,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 11.5.sp,
-                    lineHeight = 14.sp,
-                    color = Color.White.copy(alpha = 0.36f),
-                ),
-            )
-        }
-        if (activeLine.isNotBlank()) {
-            Text(
-                text = activeLine,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.5.sp,
-                    lineHeight = 18.sp,
-                    letterSpacing = (-0.02).em,
-                    color = Color.White,
-                ),
-            )
-        }
-        if (!next1.isNullOrBlank()) {
-            Text(
-                text = next1,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 11.5.sp,
-                    lineHeight = 14.sp,
-                    color = Color.White.copy(alpha = 0.44f),
-                ),
-            )
-        }
-        if (!next2.isNullOrBlank()) {
-            Text(
-                text = next2,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 11.5.sp,
-                    lineHeight = 14.sp,
-                    color = Color.White.copy(alpha = 0.32f),
-                ),
-            )
-        }
-    }
-}
-
-// the clean white circle on the right of the title row: tapping smoothly toggles the transport controls row (iPhone 18 Pro - 5 <-> 6)
-@Composable
-private fun FlagshipControlsToggleDot(
-    expanded: Boolean,
+private fun FlagshipLockLikeButton(
+    liked: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
@@ -419,24 +385,29 @@ private fun FlagshipControlsToggleDot(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.82f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 700f),
-        label = "lockCirclePress",
+        animationSpec = spring(dampingRatio = 0.52f, stiffness = 700f),
+        label = "lockLikePress",
     )
-    val alpha by animateFloatAsState(
-        targetValue = if (expanded) 1f else 0.88f,
-        animationSpec = tween(180),
-        label = "lockCircleAlpha",
+    val containerColor by animateColorAsState(
+        targetValue = if (liked) Color.White else Color.White.copy(alpha = 0.22f),
+        animationSpec = tween(200),
+        label = "lockLikeContainer",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (liked) Color(0xFF141416) else Color.White,
+        animationSpec = tween(200),
+        label = "lockLikeTint",
     )
     Box(
+        contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(22.dp)
+            .size(30.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-                this.alpha = alpha
             }
             .clip(CircleShape)
-            .background(Color.White)
+            .background(containerColor)
             .then(
                 if (enabled) Modifier.clickable(
                     interactionSource = interaction,
@@ -444,7 +415,14 @@ private fun FlagshipControlsToggleDot(
                     onClick = onClick,
                 ) else Modifier
             ),
-    )
+    ) {
+        Icon(
+            painter = painterResource(if (liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill),
+            contentDescription = stringResource(R.string.ps_action_like),
+            tint = iconTint,
+            modifier = Modifier.size(16.dp),
+        )
+    }
 }
 
 // clean pill progress bar with direct drag & tap seek on the lock screen
@@ -453,6 +431,7 @@ private fun LockScreenProgressBar(
     position: LivePosition,
     duration: Long,
     interactive: Boolean,
+    onSeekingChange: (Boolean) -> Unit,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -476,6 +455,7 @@ private fun LockScreenProgressBar(
                         detectHorizontalDragGestures(
                             onDragStart = { offset ->
                                 dragging = true
+                                onSeekingChange(true)
                                 if (size.width > 0) dragFraction = (offset.x / size.width).coerceIn(0f, 1f)
                             },
                             onHorizontalDrag = { change, _ ->
@@ -484,9 +464,13 @@ private fun LockScreenProgressBar(
                             },
                             onDragEnd = {
                                 dragging = false
+                                onSeekingChange(false)
                                 if (duration > 0L) onSeek((dragFraction * duration).toLong())
                             },
-                            onDragCancel = { dragging = false },
+                            onDragCancel = {
+                                dragging = false
+                                onSeekingChange(false)
+                            },
                         )
                     }
             )
@@ -518,18 +502,54 @@ private fun LockScreenProgressBar(
     )
 }
 
-// feathers both top and bottom edges of the crisp center cover when live glass blur is off or in selector preview cards
+// smoothstep vertical feather on BOTH top and bottom edges of the crisp center cover so it melts completely edgelessly into the blurred backdrop
 private fun Modifier.bothVerticalEdgesFade(): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithCache {
-        val edge = 0.22f
+        val topEdge = 0.20f
+        val bottomEdge = 0.22f
+        val stops = buildList {
+            for (i in 0..8) {
+                val t = i / 8f
+                val s = t * t * (3f - 2f * t)
+                add((t * topEdge) to Color.Black.copy(alpha = s))
+            }
+            for (i in 0..8) {
+                val t = i / 8f
+                val s = t * t * (3f - 2f * t)
+                add((1f - bottomEdge + t * bottomEdge) to Color.Black.copy(alpha = 1f - s))
+            }
+        }.toTypedArray()
+        val mask = Brush.verticalGradient(*stops)
+        onDrawWithContent {
+            drawContent()
+            drawRect(mask, blendMode = BlendMode.DstIn)
+        }
+    }
+
+// feathers the bottom of the top mirrored extension into the full-bleed base
+private fun Modifier.softBottomEdgeFade(): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithCache {
+        val mask = Brush.verticalGradient(
+            0f to Color.Black,
+            0.70f to Color.Black,
+            1f to Color.Transparent,
+        )
+        onDrawWithContent {
+            drawContent()
+            drawRect(mask, blendMode = BlendMode.DstIn)
+        }
+    }
+
+// feathers the top of the bottom mirrored extension into the full-bleed base
+private fun Modifier.softTopEdgeFade(): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithCache {
         val mask = Brush.verticalGradient(
             0f to Color.Transparent,
-            edge * 0.45f to Color.Black.copy(alpha = 0.45f),
-            edge to Color.Black,
-            1f - edge to Color.Black,
-            1f - edge * 0.45f to Color.Black.copy(alpha = 0.45f),
-            1f to Color.Transparent,
+            0.22f to Color.Black,
+            1f to Color.Black,
         )
         onDrawWithContent {
             drawContent()
@@ -545,20 +565,24 @@ private val TopProgressiveMask = Brush.verticalGradient(
 
 private val TopFlatMask = Brush.verticalGradient(
     0f to Color.Black,
-    0.58f to Color.Black,
-    0.82f to Color.Black.copy(alpha = 0.45f),
-    1f to Color.Transparent,
+    *Array(9) { i ->
+        val t = i / 8f
+        val s = t * t * (3f - 2f * t)
+        (0.45f + t * 0.55f) to Color.Black.copy(alpha = 1f - s)
+    },
 )
 
 private val BottomProgressiveMask = Brush.verticalGradient(
     0f to Color.Transparent,
-    0.06f to Color.Black,
+    0.05f to Color.Black,
     1f to Color.Black,
 )
 
 private val BottomFlatMask = Brush.verticalGradient(
-    0f to Color.Transparent,
-    0.16f to Color.Black.copy(alpha = 0.45f),
-    0.34f to Color.Black,
+    *Array(9) { i ->
+        val t = i / 8f
+        val s = t * t * (3f - 2f * t)
+        (t * 0.36f) to Color.Black.copy(alpha = s)
+    },
     1f to Color.Black,
 )

@@ -181,8 +181,8 @@ fun PlayerSelectorOverlay(
     onSet: (Int, Float) -> Unit,
     /** the editor for the focused style (its index) */
     onEdit: (Int) -> Unit,
-    /** optional editor callback when editing a custom module lock screen */
-    onEditLockModule: ((ModuleStyle) -> Unit)? = null,
+    /** optional editor callback when editing a lock screen style (style + optional custom module) */
+    onEditLock: ((LockScreenStyle, ModuleStyle?) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val shown by remember(studio) { derivedStateOf { studio.selector.value > 0.0005f || studio.stage == StudioStage.SELECTOR } }
@@ -878,8 +878,7 @@ fun PlayerSelectorOverlay(
                     val focusedLockModule = if (focusedLockStyle == LockScreenStyle.MODULE) {
                         moduleLockStyles.getOrNull(focusedLock - firstModuleLockStyle)
                     } else null
-                    val lockEditable = focusedLockModule != null && onEditLockModule != null &&
-                        focusedLockModule.player.let { it.editor != null || it.customise != null }
+                    val lockEditable = focusedLockStyle != null && focusedLockStyle != LockScreenStyle.OFF && onEditLock != null
                     Row(
                         modifier = Modifier
                             .then(if (w > h) Modifier.widthIn(max = 440.dp) else Modifier)
@@ -891,7 +890,7 @@ fun PlayerSelectorOverlay(
                             label = stringResource(R.string.ps_studio_edit),
                             enabled = active && lockEditable,
                             dimmed = !lockEditable,
-                            onClick = { focusedLockModule?.let { onEditLockModule?.invoke(it) } },
+                            onClick = { focusedLockStyle?.let { onEditLock?.invoke(it, focusedLockModule) } },
                             modifier = Modifier.weight(1f),
                         )
                         CardIconButton(

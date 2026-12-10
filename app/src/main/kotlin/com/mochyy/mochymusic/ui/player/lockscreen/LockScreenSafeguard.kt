@@ -140,27 +140,34 @@ internal fun LockScreenSafeguardHost(
             content()
         }
 
-        // always-on-top subtle bottom gesture handle: tapping or swiping up always gets the user out
+        // always-on-top subtle bottom chevron: tapping or swiping up always gets the user out
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .zIndex(999f)
                 .fillMaxWidth()
-                .padding(bottom = navBottom + 8.dp)
-                .height(28.dp)
+                .padding(bottom = navBottom + 6.dp)
+                .height(32.dp)
                 .clickable(
                     interactionSource = null,
                     indication = null,
                     onClick = onUnlock,
                 ),
         ) {
-            Spacer(
+            Icon(
+                painter = painterResource(R.drawable.flagship_card_chevron),
+                contentDescription = stringResource(R.string.ps_lock_exit),
+                tint = Color.White.copy(alpha = 0.54f),
                 modifier = Modifier
-                    .width(46.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.42f)),
+                    .width(22.dp)
+                    .height(12.dp)
+                    .graphicsLayer {
+                        val lift = dragOffsetY.value.coerceAtMost(0f)
+                        translationY = lift * 0.35f
+                        val progress = (-lift / (dismissThresholdPx * 1.5f)).coerceIn(0f, 1f)
+                        alpha = 1f - progress * 0.8f
+                    },
             )
         }
 

@@ -212,6 +212,7 @@ internal fun LockScreenTransportRow(
     skipWidth: Dp = 27.dp,
     playHeight: Dp = 20.dp,
     spacing: Dp = 22.dp,
+    onInteraction: () -> Unit = {},
 ) {
     val connection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
@@ -227,6 +228,7 @@ internal fun LockScreenTransportRow(
             enabled = interactive && canSkipPrevious,
             alpha = if (canSkipPrevious || !interactive) 1f else 0.42f,
             onClick = {
+                onInteraction()
                 scope.launch { prevCycle.step() }
                 connection?.seekToPrevious()
             },
@@ -243,6 +245,7 @@ internal fun LockScreenTransportRow(
             enabled = interactive,
             alpha = 1f,
             onClick = {
+                onInteraction()
                 val c = connection ?: return@LockTransportButton
                 if (playbackState == Player.STATE_ENDED) {
                     c.player.seekTo(0, 0)
@@ -263,6 +266,7 @@ internal fun LockScreenTransportRow(
             enabled = interactive && canSkipNext,
             alpha = if (canSkipNext || !interactive) 1f else 0.42f,
             onClick = {
+                onInteraction()
                 scope.launch { nextCycle.step() }
                 connection?.seekToNext()
             },

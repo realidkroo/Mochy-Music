@@ -17,6 +17,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +39,7 @@ import com.mochyy.mochymusic.LocalDownloadUtil
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.constants.BlurQualityKey
+import com.mochyy.mochymusic.constants.LockScreenAlwaysOnKey
 import com.mochyy.mochymusic.constants.LockScreenStyle
 import com.mochyy.mochymusic.constants.LockScreenStyleKey
 import com.mochyy.mochymusic.db.MusicDatabase
@@ -51,6 +53,7 @@ import com.mochyy.mochymusic.ui.theme.DefaultThemeColor
 import com.mochyy.mochymusic.ui.theme.MochyTheme
 import com.mochyy.mochymusic.ui.theme.extractThemeColor
 import com.mochyy.mochymusic.utils.rememberEnumPreference
+import com.mochyy.mochymusic.utils.rememberPreference
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -132,6 +135,18 @@ class LockScreenActivity : ComponentActivity() {
         setContent {
             val style by rememberEnumPreference(LockScreenStyleKey, LockScreenStyle.OFF)
             val blurQuality by rememberEnumPreference(BlurQualityKey, BlurQuality.HIGH)
+            val alwaysOn by rememberPreference(LockScreenAlwaysOnKey, defaultValue = false)
+
+            DisposableEffect(alwaysOn) {
+                if (alwaysOn) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                onDispose {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
 
             LaunchedEffect(style) {
                 if (style == LockScreenStyle.OFF) finishQuietly()

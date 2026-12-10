@@ -219,6 +219,10 @@
     <string name="ps_lock_allow_bg">Allow over lock screen</string>
     <string name="ps_lock_mode_player">Player styles</string>
     <string name="ps_lock_mode_lock">Lock screen styles</string>
+    <string name="ps_lock_always_on">Always on</string>
+    <string name="ps_lock_always_on_desc">Keep the screen awake while the lock screen player is showing</string>
+    <string name="ps_lock_module_options">Style options</string>
+    <string name="ps_lock_module_options_desc">Customise this lock screen style</string>
     <string name="ps_studio_card_style">Card Style</string>
     <string name="ps_studio_controls">Controls</string>
     <string name="ps_studio_seek_bar">Seek bar</string>
