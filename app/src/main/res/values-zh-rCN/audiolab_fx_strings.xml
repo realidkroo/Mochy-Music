@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fx_title_audio">音频</string>
+
+    <string name="fx_loudness_title">响度</string>
+    <string name="fx_loudness_gentle">轻柔</string>
+    <string name="fx_loudness_punchy">有力</string>
+    <string name="fx_loudness_night">夜间模式</string>
+    <string name="fx_loudness_max">最大</string>
+    <string name="fx_boost">提升</string>
+    <string name="fx_compression">压缩</string>
+    <string name="fx_compression_note">压缩会把安静的部分提升到接近响亮部分。夜间模式让轻声细语与爆炸声保持接近。</string>
+    <string name="fx_even_out">均衡各歌曲音量</string>
+    <string name="fx_replaygain">REPLAYGAIN</string>
+    <string name="fx_rg_track">单曲</string>
+    <string name="fx_rg_album">专辑</string>
+    <string name="fx_preamp">前置放大</string>
+    <string name="fx_replaygain_note">带有 ReplayGain 的歌曲（Monochrome 的 FLAC 以及许多你自己的文件）会据此均衡：按单曲可让每首歌音量一致，按专辑可保留专辑中安静与响亮歌曲原本的母带对比。YouTube 歌曲使用 YouTube 的响度。</string>
+
+    <string name="fx_spatial_title">空间音频</string>
+    <string name="fx_mode_crossfeed">串扰</string>
+    <string name="fx_mode_speakers">扬声器</string>
+    <string name="fx_xf_light">轻微</string>
+    <string name="fx_xf_natural">自然</string>
+    <string name="fx_xf_strong">强烈</string>
+    <string name="fx_head_shadow">头部阴影</string>
+    <string name="fx_amount">强度</string>
+    <string name="fx_speaker_angle">扬声器角度</string>
+    <string name="fx_speakers_note">两只虚拟扬声器位于模拟头部前方：远侧耳朵听到的声音会稍晚、稍暗，如同在房间中一样。30° 为录音室监听角度。</string>
+
+    <string name="fx_mono_title">单声道音频</string>
+
+    <string name="fx_atmos_title">Dolby Atmos 与环绕声</string>
+    <string name="fx_atmos_decoder">Atmos 解码器</string>
+    <string name="fx_atmos_spatializer">Android 空间音频器</string>
+    <string name="fx_atmos_yes">支持</string>
+    <string name="fx_atmos_not_on_phone">本机不支持</string>
+    <string name="fx_atmos_needs_android">Android 12L 及以上</string>
+    <string name="fx_state_not_available">不可用</string>
+    <string name="fx_state_on">开启</string>
+    <string name="fx_state_off">关闭</string>
+    <string name="fx_state_unknown">未知</string>
+
+    <string name="fx_speed_normal">正常</string>
+    <string name="fx_speed_slowed">慢速</string>
+    <string name="fx_speed_slowed_reverb">慢速 + 混响</string>
+    <string name="fx_speed_nightcore">Nightcore</string>
+    <string name="fx_speed_title">播放速度</string>
+    <string name="fx_pitch_stays">音调保持不变</string>
+    <string name="fx_pitch_follows">音调随速度变化，如同唱片</string>
+    <string name="fx_speed">速度</string>
+    <string name="fx_preserve_pitch">保持音调</string>
+    <string name="fx_pitch">音调</string>
+    <string name="fx_semitones">%1$s 个半音</string>
+    <string name="fx_reset">重置</string>
+
+    <string name="fx_volume_title">指数音量</string>
+    <string name="fx_curve_gentle">平缓</string>
+    <string name="fx_curve_exponential">指数</string>
+    <string name="fx_curve_steep">陡峭</string>
+    <string name="fx_curve">曲线</string>
+    <string name="fx_volume_limit">音量上限</string>
+    <string name="fx_volume_note">调整 Mochy 自身的音量（播放器滑块、淡入淡出与闪避）。上限限制应用播放的最大音量。</string>
+
+    <string name="fx_reverb_title">混响</string>
+    <string name="fx_reverb_room">房间</string>
+    <string name="fx_reverb_studio">录音室</string>
+    <string name="fx_reverb_bathroom">浴室</string>
+    <string name="fx_reverb_plate">板式</string>
+    <string name="fx_reverb_hall">大厅</string>
+    <string name="fx_reverb_cathedral">大教堂</string>
+    <string name="fx_reverb_stadium">体育场</string>
+    <string name="fx_reverb_dream">梦幻</string>
+    <string name="fx_reverb_custom">自定义</string>
+    <string name="fx_mix">混合</string>
+    <string name="fx_room_size">房间大小</string>
+    <string name="fx_damping">阻尼</string>
+    <string name="fx_wet">湿声</string>
+    <string name="fx_fine_tune">微调</string>
+    <string name="fx_dry">干声</string>
+    <string name="fx_width">宽度</string>
+    <string name="fx_pre_delay">预延迟</string>
+    <string name="fx_low_cut">低切</string>
+    <string name="fx_presets">预设</string>
+    <string name="fx_presets_place">音频效果</string>
+    <string name="fx_preset_hint">深夜驾车</string>
+</resources>

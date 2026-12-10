@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="builtin_module_apple_description">通过 Apple Music 订阅以 AAC 256 播放，并支持全部 Audio Lab 音效，同时集成你的播放列表、专辑、历史记录和链接</string>
+    <string name="builtin_module_spotify_description">连接你的 Spotify 账号，用于播放列表、已保存专辑、收听历史、链接复制和 Canvas</string>
+    <string name="builtin_module_monochrome_description">为 Monochrome 拥有的每首歌提供无损 FLAC，无需账号，并支持全部 Audio Lab 音效</string>
+    <string name="builtin_module_jiosaavn_description">JioSaavn 的曲库，AAC 最高 320 kbps，无需账号。印度音乐资源最丰富</string>
+    <string name="builtin_module_stream">串流</string>
+    <string name="builtin_module_apple_aac_description">Apple Music 的标准立体声串流</string>
+    <string name="builtin_module_apple_he_description">数据量仅为四分之一，适用于网速较慢或按流量计费的网络</string>
+    <string name="builtin_module_saavn_320_description">JioSaavn 的最佳音质，没有该音质的歌曲为 160 kbps</string>
+    <string name="builtin_module_saavn_160_description">数据量减半，音质依然清晰</string>
+    <string name="builtin_module_saavn_96_description">适用于网速较慢或按流量计费的网络</string>
+    <string name="builtin_module_region">地区</string>
+    <string name="builtin_module_account_region">你的账号所在地区</string>
+    <string name="builtin_module_account_region_description">搜索你的 Apple 账号所在国家的曲库</string>
+    <string name="builtin_module_region_description">搜索 %1$s 的曲库。你的账号所在国家未授权的歌曲仍可能被拒绝</string>
+</resources>

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="supplemental_support_enjoying">喜欢 Mochy Music 吗？</string>
+    <string name="supplemental_support_title">支持 Mochy 的开发！</string>
+    <string name="supplemental_support_body">感谢你试用！顺便说一下，Mochy Music 永远免费，永远属于你！ &lt;3\n\n如果你能支持一下开发者，无论多少都会很有帮助！！ &lt;3\n给 Mochy 的仓库点个星就足够了。再次感谢！</string>
+    <string name="supplemental_support_donate">捐赠我们！</string>
+    <string name="supplemental_support_star">给仓库点星！</string>
+    <string name="supplemental_support_dismiss">把这个乞丐赶走，不要！</string>
+    <string name="supplemental_coming_soon">即将推出</string>
+    <string name="supplemental_coming_soon_detail">%1$s 仍在开发中。</string>
+    <string name="supplemental_adding">正在添加…</string>
+    <string name="supplemental_search_all_songs">搜索全部歌曲</string>
+    <string name="supplemental_playlist_recommended">为此播放列表推荐</string>
+    <string name="supplemental_in_library">在媒体库中</string>
+    <string name="supplemental_online_search_failed">无法在线搜索，请检查网络后重试。</string>
+    <string name="supplemental_search_nothing">未找到与“%1$s”相关的内容。</string>
+    <string name="supplemental_playlist_suggestions_empty">先添加几首歌曲，我们会推荐更多合适的。</string>
+    <string name="supplemental_playlist_suggestions_failed">暂时没有推荐，请检查网络，或在上方搜索歌曲。</string>
+    <string name="supplemental_library_search_empty">你的媒体库是空的，在上方搜索任意歌曲。</string>
+    <string name="supplemental_add_songs_failed">无法添加这些歌曲，请重试。</string>
+    <string name="supplemental_update_personal">有可用更新，%1$s！</string>
+    <string name="supplemental_update_changes">%1$s 的更新内容</string>
+    <string name="supplemental_update_install_target">待安装 -</string>
+    <string name="supplemental_update_downloading">正在下载…%1$d%%</string>
+    <string name="supplemental_update_no_apk">此版本没有 APK</string>
+    <string name="supplemental_install_here">在此安装</string>
+    <string name="supplemental_update_open_web">打开网页</string>
+    <string name="supplemental_update_snooze">不用，24 小时后再提醒我</string>
+    <string name="supplemental_install_permission">请允许 Mochy“安装未知应用”，然后再次点按“在此安装”。</string>
+    <string name="supplemental_featured_playlist">精选播放列表</string>
+    <string name="supplemental_featured_songs">精选歌曲</string>
+    <string name="supplemental_artist_new_releases">他们的新作</string>
+    <string name="supplemental_nothing_here">这里还没有内容</string>
+    <string name="supplemental_start_of_line">开始</string>
+    <plurals name="supplemental_add_song_count">
+        <item quantity="one">添加 %1$d 首歌曲</item>
+        <item quantity="other">添加 %1$d 首歌曲</item>
+    </plurals>
+    <string name="supplemental_artist_top_songs">前 %1$s 首热门歌曲</string>
+    <string name="supplemental_artist_category">%1$s %2$s</string>
+    <string name="supplemental_kind_songs">歌曲</string>
+    <string name="supplemental_kind_albums">专辑</string>
+    <string name="supplemental_kind_videos">视频</string>
+    <string name="supplemental_kind_playlists">播放列表</string>
+    <string name="supplemental_kind_artists">音乐人</string>
+    <string name="supplemental_count_songs">%1$s 首歌曲</string>
+    <string name="supplemental_count_albums">%1$s 张专辑</string>
+    <string name="supplemental_count_videos">%1$s 个视频</string>
+    <string name="supplemental_count_playlists">%1$s 个播放列表</string>
+    <string name="supplemental_count_artists">%1$s 位音乐人</string>
+    <string name="supplemental_items_retry">无法加载此页面，点按重试</string>
+    <plurals name="supplemental_song_count">
+        <item quantity="one">%1$d 首歌曲</item>
+        <item quantity="other">%1$d 首歌曲</item>
+    </plurals>
+</resources>

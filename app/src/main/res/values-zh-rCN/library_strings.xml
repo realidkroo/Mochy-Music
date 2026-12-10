@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared labels -->
+    <string name="lib_artist">音乐人</string>
+    <string name="lib_album">专辑</string>
+    <string name="lib_playlist">播放列表</string>
+    <string name="lib_nothing_to_show">这里没有内容</string>
+    <string name="lib_no_results">你的媒体库中没有与“%1$s”匹配的内容</string>
+    <plurals name="lib_song_count">
+        <item quantity="one">%1$d 首歌曲</item>
+        <item quantity="other">%1$d 首歌曲</item>
+    </plurals>
+    <string name="lib_count_on_device">%1$s · 本机</string>
+    <string name="lib_count_cached">%1$s · 已缓存</string>
+
+    <!-- Albums / artists / playlists / songs screens -->
+    <string name="lib_albums_local_subtitle">本机有音乐的专辑。</string>
+    <string name="lib_albums_cached_subtitle">缓存中有歌曲的专辑。</string>
+    <string name="lib_artists_local_subtitle">本机有音乐的音乐人。</string>
+    <string name="lib_artists_cached_subtitle">缓存中有歌曲的音乐人。</string>
+    <string name="lib_artists_all_subtitle">媒体库中的所有音乐人都在这里。</string>
+    <string name="lib_artists_search">按名称查找音乐人</string>
+    <string name="lib_playlists_imported_subtitle">从 %1$s 导入的播放列表。</string>
+    <string name="lib_playlists_local_subtitle">本机有音乐的播放列表。</string>
+    <string name="lib_playlists_cached_subtitle">缓存中有歌曲的播放列表。</string>
+    <string name="lib_playlists_all_subtitle">媒体库中的所有播放列表都在这里。</string>
+    <string name="lib_playlists_search">按名称查找播放列表</string>
+    <string name="lib_songs_subtitle">媒体库中的所有歌曲都在这里。</string>
+    <string name="lib_songs_search">按标题或音乐人查找歌曲</string>
+    <string name="lib_recent_title">最近添加</string>
+    <string name="lib_recent_subtitle">最近</string>
+    <string name="lib_recent_search">按歌词或音乐人查找此处的歌曲</string>
+
+    <!-- Imported screen -->
+    <string name="lib_imported_unknown_source">未知来源</string>
+    <plurals name="lib_imported_songs_subtitle">
+        <item quantity="one">已从 %2$s 导入 %1$d 首歌曲。</item>
+        <item quantity="other">已从 %2$s 导入 %1$d 首歌曲。</item>
+    </plurals>
+    <string name="lib_imported_search">查找从 %1$s 导入的歌曲</string>
+    <string name="lib_imported_queue_title">从 %1$s 导入</string>
+
+    <!-- Tabs -->
+    <string name="lib_cached_empty">还没有缓存。播放过的歌曲会显示在这里。</string>
+    <string name="lib_manage_cache_pill">管理缓存</string>
+    <string name="lib_cached_all_music">全部缓存音乐</string>
+    <string name="lib_all_music">全部音乐</string>
+    <string name="lib_manage_imports_pill">管理导入</string>
+    <string name="lib_manage_local_pill">管理本地音乐</string>
+    <string name="lib_local_or">或</string>
+    <string name="lib_local_let_read">允许 Mochy 读取你的存储空间，以找到你的所有歌曲</string>
+    <string name="lib_local_import_here">在此导入本地音乐</string>
+    <string name="lib_local_imported_from_local">从本地导入</string>
+
+    <!-- Import banner -->
+    <string name="lib_import_banner_title">在此导入你的音乐！</string>
+    <string name="lib_import_checking_resync">正在检查“%1$s”中的新歌曲…</string>
+    <string name="lib_import_adding_resync">正在添加 %1$d/%2$d 首新歌曲到“%3$s”</string>
+    <string name="lib_import_getting_ready">正在准备你的曲目…</string>
+    <string name="lib_import_adding_from">正在添加 %1$d/%2$d 首来自 %3$s 的曲目</string>
+    <string name="lib_import_adding">正在添加 %1$d/%2$d 首曲目</string>
+    <string name="lib_import_still_running">导入仍在进行中，等它完成后再试。</string>
+
+    <!-- Local import -->
+    <string name="lib_local_no_access">没有权限，Mochy 看不到你的音乐</string>
+    <string name="lib_local_no_new_songs">你的音乐文件夹中没有新歌曲</string>
+    <plurals name="lib_local_repaired">
+        <item quantity="one">已修复 %1$d 首歌曲的名称、歌词或封面</item>
+        <item quantity="other">已修复 %1$d 首歌曲的名称、歌词或封面</item>
+    </plurals>
+
+    <!-- Transfer progress -->
+    <string name="lib_transfer_download_title">下载进度</string>
+    <string name="lib_transfer_download_idle">目前没有正在下载的内容。</string>
+    <string name="lib_transfer_import_title">导入进度</string>
+    <string name="lib_transfer_import_idle">目前没有正在导入的内容。</string>
+    <string name="lib_transfer_n_of_m">%1$d / %2$d</string>
+    <string name="lib_transfer_failed">无法添加这一首</string>
+    <string name="lib_transfer_failed_offline">无网络连接</string>
+    <string name="lib_transfer_failed_no_source">无可用的下载来源</string>
+    <string name="lib_transfer_failed_unavailable">音源已过期或不可用</string>
+    <string name="lib_transfer_failed_storage">存储空间不足</string>
+    <string name="lib_transfer_failed_unplugged">下载已在应用管理器中停用</string>
+    <string name="lib_transfer_cancel_all">取消全部下载</string>
+    <string name="lib_transfer_create_playlist">创建播放列表</string>
+
+    <!-- Song picker sheets -->
+    <string name="lib_picker_done">完成</string>
+    <plurals name="lib_picker_add_songs">
+        <item quantity="one">添加 %1$d 首歌曲</item>
+        <item quantity="other">添加 %1$d 首歌曲</item>
+    </plurals>
+    <plurals name="lib_picker_remove_songs">
+        <item quantity="one">移除 %1$d 首歌曲</item>
+        <item quantity="other">移除 %1$d 首歌曲</item>
+    </plurals>
+    <string name="lib_picker_add_music">添加音乐</string>
+    <string name="lib_picker_looking">正在查找手机上的音乐…</string>
+    <string name="lib_picker_all_in_library">手机上的所有歌曲都已在你的媒体库中。</string>
+    <string name="lib_picker_remove_from_list">从列表中移除</string>
+    <string name="lib_picker_no_local_files">媒体库中还没有手机上的文件。</string>
+    <string name="lib_picker_files_stay">文件仍保留在手机上。</string>
+    <string name="lib_picker_remove_from_cache">从缓存中移除</string>
+    <string name="lib_picker_nothing_cached">还没有缓存。</string>
+    <string name="lib_picker_cache_hint">下次播放时将重新在线播放。</string>
+    <string name="lib_picker_pick_to_remove">选择要移除的歌曲</string>
+    <string name="lib_picker_select_none">全不选</string>
+    <string name="lib_picker_select_all">全选</string>
+    <string name="lib_picker_nothing_matches">没有与“%1$s”匹配的内容</string>
+
+    <!-- Manage sheets -->
+    <string name="lib_manage_delete_all_imports">删除所有导入内容</string>
+    <string name="lib_manage_delete_all_imports_title">删除所有导入内容？</string>
+    <string name="lib_manage_delete_all_imports_msg">你导入的所有歌曲、喜欢和播放列表都将从媒体库中移除。原本已在其中的歌曲会保留，YouTube 同步保持更新的音乐也会保留。</string>
+    <string name="lib_manage_undo_session">撤销导入会话</string>
+    <string name="lib_manage_undo_last_title">撤销上次导入？</string>
+    <string name="lib_manage_undo_last_msg">上次导入带来的歌曲、喜欢和播放列表将从媒体库中移除。之前已有的内容会保留。</string>
+    <string name="lib_manage_undo_import">撤销导入</string>
+    <string name="lib_manage_resync_all">全部重新同步</string>
+    <string name="lib_manage_delete_source">删除 %1$s 的导入内容</string>
+    <string name="lib_manage_delete_source_title">删除 %1$s 的导入内容？</string>
+    <string name="lib_manage_delete_source_msg">你从 %1$s 导入的所有内容都将从媒体库中移除，包括播放列表。</string>
+    <string name="lib_manage_delete_source_msg_youtube">你从 %1$s 导入的所有内容都将从媒体库中移除，包括播放列表。YouTube 同步保持更新的音乐会保留。</string>
+    <string name="lib_manage_delete">删除</string>
+    <string name="lib_manage_rescan_local">重新扫描本地音乐</string>
+    <string name="lib_manage_delete_from_list">从列表中删除</string>
+    <string name="lib_manage_add_folder">添加音乐文件夹</string>
+    <string name="lib_manage_undo_local_title">撤销上次本地导入？</string>
+    <string name="lib_manage_undo_local_msg">它添加的歌曲将从媒体库中移除，文件仍保留在手机上。</string>
+    <string name="lib_manage_clear_cache">清除缓存</string>
+    <string name="lib_manage_clear_cache_title">清除缓存？</string>
+    <string name="lib_manage_clear_cache_msg">所有缓存歌曲将从本机删除，下次播放时会重新在线播放。你的媒体库和下载内容保持不变。</string>
+    <string name="lib_manage_remove_songs">移除歌曲</string>
+    <string name="library_tab_genres">流派</string>
+    <string name="lib_all_songs_title">全部歌曲</string>
+    <string name="lib_stats_in_library">在你的媒体库中 · %1$s</string>
+    <string name="lib_stats_in_library_time">在你的媒体库中 · %1$s · 收听时长 %2$s</string>
+    <string name="lib_time_hours_minutes">%1$d小时%2$d分</string>
+    <string name="lib_time_minutes">%1$d分钟</string>
+    <string name="lib_view_grid">网格视图</string>
+    <string name="lib_view_list">列表视图</string>
+    <string name="lib_see_all">查看全部</string>
+    <string name="lib_history_empty">还没有播放过歌曲。你听过的歌曲会显示在这里。</string>
+    <string name="lib_history_all">全部历史</string>
+    <string name="lib_genres_local_empty">还没有流派。收藏、喜欢或播放几首歌曲，它们就会自动归类到这里。</string>
+    <string name="lib_genre_search">查找此流派中的歌曲</string>
+    <string name="lib_added_when">添加于 %1$s</string>
+    <string name="lib_added_earlier">更早</string>
+    <string name="lib_nothing_matches">此处没有与“%1$s”匹配的内容</string>
+</resources>

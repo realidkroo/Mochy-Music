@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="integration_backup_name">备份</string>
+    <string name="integration_backup_desc">将媒体库和统计数据安全保存在你自己的云端</string>
+    <string name="backup_page_subtitle">播放列表、喜欢、收听统计、回顾、个人资料和设置，都保存在你自己的云端。歌曲不包含在内，因此备份很小。</string>
+    <string name="backup_group_where">备份到</string>
+    <string name="backup_not_set_up">此版本未设置</string>
+    <string name="backup_signed_in_as">已登录为 %1$s</string>
+    <string name="backup_webdav_connected">正在备份到 %1$s</string>
+    <string name="backup_waiting_browser">请在浏览器中完成登录</string>
+    <string name="backup_finishing_sign_in">正在登录…</string>
+    <string name="backup_no_browser">此手机上没有可用于登录的浏览器。</string>
+    <string name="backup_dropbox_notice">Dropbox 备份仍在测试中，仅前 500 人可以连接，在 Dropbox 批准 Mochy 之前，可能会提前停止新用户登录。如果 Dropbox 不让你登录，WebDAV 没有人数限制。</string>
+    <string name="backup_disconnect">断开连接</string>
+    <string name="backup_connected_toast">已连接，备份现在会保存到 %1$s。</string>
+    <string name="backup_group_backups">备份</string>
+    <string name="backup_now">立即备份</string>
+    <string name="backup_last">上次备份 %1$s · %2$s</string>
+    <string name="backup_never">尚未备份</string>
+    <string name="backup_connect_first">请先在上方连接一个云端</string>
+    <string name="backup_packing">正在打包… %1$d%%</string>
+    <string name="backup_uploading">正在上传… %1$d%%</string>
+    <string name="backup_downloading">正在下载… %1$d%%</string>
+    <string name="backup_unpacking">正在解压… %1$d%%</string>
+    <string name="backup_restored">已恢复，Mochy 正在重启…</string>
+    <string name="backup_done_toast">已备份到 %1$s</string>
+    <string name="backup_last_failed">上次自动备份失败。%1$s</string>
+    <string name="backup_restore_title">恢复备份</string>
+    <string name="backup_auto_title">自动备份</string>
+    <string name="backup_auto_desc">有网络时在后台运行，没有变化时跳过一次</string>
+    <string name="backup_every">备份频率</string>
+    <string name="backup_keep">在云端保留</string>
+    <string name="backup_keep_note">每次备份后，会删除本机最旧的备份，只保留这么多，其他手机的备份不受影响。</string>
+    <plurals name="backup_every_minutes">
+        <item quantity="one">每分钟</item>
+        <item quantity="other">每 %d 分钟</item>
+    </plurals>
+    <plurals name="backup_every_hours">
+        <item quantity="one">每小时</item>
+        <item quantity="other">每 %d 小时</item>
+    </plurals>
+    <plurals name="backup_every_days">
+        <item quantity="one">每天</item>
+        <item quantity="other">每 %d 天</item>
+    </plurals>
+    <plurals name="backup_every_weeks">
+        <item quantity="one">每周</item>
+        <item quantity="other">每 %d 周</item>
+    </plurals>
+    <plurals name="backup_keep_count">
+        <item quantity="one">%d 个备份</item>
+        <item quantity="other">%d 个备份</item>
+    </plurals>
+    <string name="backup_restore_body">请选择一个。媒体库、统计数据和设置将被替换为其中的内容，然后 Mochy 会重启。已下载歌曲不受影响。</string>
+    <string name="backup_restore_loading">正在查看你的云端…</string>
+    <string name="backup_restore_empty">云端还没有备份。</string>
+    <string name="backup_restore_item">%1$s · %2$s</string>
+    <string name="backup_restore_this">恢复并重启</string>
+    <string name="backup_try_again">重试</string>
+    <string name="webdav_title">连接 WebDAV 服务器</string>
+    <string name="webdav_body">备份会保存到该地址下的 Mochy Backups 文件夹中。密码只保存在本机，绝不会进入备份。</string>
+    <string name="webdav_address">服务器地址</string>
+    <string name="webdav_address_hint">https://cloud.example.com/remote.php/dav/files/you/</string>
+    <string name="webdav_username_hint">你的用户名</string>
+    <string name="webdav_password_hint">你的密码或应用专用密码</string>
+    <string name="webdav_connect">连接</string>
+    <string name="webdav_connecting">正在检查…</string>
+    <string name="cloud_problem_offline">无法连接云端，请检查网络后重试。</string>
+    <string name="cloud_problem_signed_out">Mochy 在该云端已退出登录，请重新登录以继续备份。</string>
+    <string name="cloud_problem_wrong_login">服务器拒绝了该用户名或密码。</string>
+    <string name="cloud_problem_bad_address">这看起来不像服务器地址。</string>
+    <string name="cloud_problem_not_found">在服务器上找不到该文件夹，请检查地址。</string>
+    <string name="cloud_problem_not_webdav">该地址的响应不像是 WebDAV 服务器，请检查后重试。</string>
+    <string name="cloud_problem_full">云端已满，请清理一些空间后重试。</string>
+    <string name="cloud_problem_no_room">无法打包备份，请确保本机有足够的可用空间后重试。</string>
+    <string name="cloud_problem_busy">云端暂时出了点问题，请稍后再试。</string>
+    <string name="cloud_problem_denied">你在登录页点了拒绝，因此什么都没连接。</string>
+    <string name="cloud_problem_expired">该登录链接已过期，请重新登录。</string>
+</resources>

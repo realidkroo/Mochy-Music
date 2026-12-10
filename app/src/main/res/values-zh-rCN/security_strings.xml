@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_settings">安全与隐私</string>
+    <string name="security_section_lock">锁定</string>
+    <string name="security_passcode_lock">密码锁</string>
+    <string name="security_passcode_lock_desc">每次启动 Mochy 时都要求输入个人资料密码，音乐会继续在通知栏播放。</string>
+    <string name="security_section_privacy">隐私</string>
+    <string name="security_block_audio">阻止录音</string>
+    <string name="security_block_audio_desc">录屏软件和其他应用只能录到静音，而不是你的音乐。实时字幕仍可正常使用。</string>
+    <string name="security_section_network">网络</string>
+    <string name="security_allow_http">允许 HTTP</string>
+    <string name="security_allow_http_desc">允许模块使用明文 HTTP 连接本机上的服务器（例如 Termux 中的服务）或家庭网络和 Tailscale 上的服务器。互联网始终使用 HTTPS，本机上的模块只能访问添加时指定的那个端口。</string>
+</resources>

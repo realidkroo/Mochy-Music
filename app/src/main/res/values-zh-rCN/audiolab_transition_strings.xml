@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="xmix_title">淡入淡出</string>
+    <string name="xmix_back">音频实验室</string>
+    <string name="xmix_off">关闭</string>
+    <string name="xmix_off_desc">无聊，无聊，无聊</string>
+    <string name="xmix_auto">自动淡入淡出</string>
+    <string name="xmix_auto_desc">每首歌以 %1$d 秒平滑过渡到下一首</string>
+    <string name="xmix_manual">手动淡入淡出</string>
+    <string name="xmix_manual_desc">自定义淡入淡出</string>
+    <string name="xmix_length">时长</string>
+    <string name="xmix_crossmix">CrossMix</string>
+    <string name="xmix_crossmix_desc">DJ 风格：读取每首歌的速度、节拍、调性、能量与人声位置，从 27 种过渡中挑选最合适的一种，让两个人声永不同时演唱</string>
+    <string name="xmix_crossmix_desc_unavailable">仍在调校中，暂时无法开启。DJ 风格混音：读取每首歌的速度、节拍、调性与人声</string>
+    <string name="xmix_gapless">保持无缝专辑完整</string>
+    <string name="xmix_in_progress">进行中</string>
+    <string name="xmix_transport_title">暂停、播放、前进与后退过渡</string>
+    <string name="xmix_fade_enable">启用淡化</string>
+    <string name="xmix_fade_enable_desc">暂停或切歌时音乐渐出，播放时渐入</string>
+    <string name="xmix_layered_effect">叠加效果</string>
+    <string name="xmix_layered_effect_desc">在淡化之上叠加 CrossMix 效果，如回声尾音或唱片倒转</string>
+    <string name="xmix_choose_effect">选择效果</string>
+    <string name="xmix_effect_none">无</string>
+    <string name="xmix_effect_echo">回声</string>
+    <string name="xmix_effect_rewind">倒带</string>
+    <string name="xmix_effect_tape_stop">磁带停止</string>
+    <string name="xmix_effect_far_away">渐行渐远</string>
+    <string name="xmix_effect_reverb">混响弥漫</string>
+    <string name="xmix_effect_filter">滤波器扫频</string>
+    <string name="xmix_test_title">在这首歌上试听</string>
+</resources>

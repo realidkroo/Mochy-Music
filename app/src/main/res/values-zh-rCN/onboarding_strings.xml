@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- common -->
+    <string name="onb_next">下一步</string>
+    <string name="onb_next_lower">下一步</string>
+    <string name="onb_done">完成</string>
+    <string name="onb_close">关闭</string>
+    <string name="onb_go_back">才不要，返回</string>
+    <string name="onb_yes">好的！</string>
+    <string name="onb_skip">跳过</string>
+    <string name="onb_stop">停止</string>
+    <string name="onb_selected">已选择</string>
+
+    <!-- welcome -->
+    <string name="onb_welcome_title">欢迎来到\nmochy！</string>
+    <string name="onb_welcome_subtitle">以不一样的方式\n聆听并拥有你的音乐。</string>
+
+    <!-- photo cropper -->
+    <string name="onb_adjust_photo">调整你的头像</string>
+    <string name="onb_select_new_image">选择新图片</string>
+
+    <!-- import -->
+    <string name="onb_import_title">导入音乐</string>
+    <string name="onb_import_ask_subtitle">要从 Spotify、Apple Music、Tidal 或 SoundCloud 等其他平台导入音乐，或与 YouTube Music 同步数据吗？</string>
+    <string name="onb_import_mode_subtitle">你想做什么？</string>
+    <string name="onb_import_previous_title">导入之前的数据</string>
+    <string name="onb_import_previous_desc">从旧应用导出的 .zip 文件，包含你的媒体库、历史记录、下载内容和设置</string>
+    <string name="onb_import">导入</string>
+    <string name="onb_import_desc">从 Apple Music、Spotify、Tidal 和 YouTube Music 等支持的平台导入音乐、播放列表和专辑</string>
+    <string name="onb_import_backup_title">从备份导入</string>
+    <string name="onb_import_backup_desc">如果你碰巧有 Mochy 备份</string>
+
+    <!-- restoring previous data -->
+    <string name="onb_all_set">一切就绪！</string>
+    <string name="onb_bringing_over">正在把你的音乐搬过来</string>
+    <string name="onb_restart_once">Mochy 会重启一次以完成操作，马上见！</string>
+    <string name="onb_restore_counts">来自旧应用的 %1$s、%2$s 和 %3$s。</string>
+    <string name="onb_reading_export">正在读取你的导出文件…</string>
+    <string name="onb_restarting">正在重启…</string>
+    <string name="onb_restore_progress">%1$d%% · 请保持 Mochy 打开，完成后它会自动重启</string>
+    <plurals name="onb_songs">
+        <item quantity="one">%1$,d 首歌曲</item>
+        <item quantity="other">%1$,d 首歌曲</item>
+    </plurals>
+    <plurals name="onb_playlists">
+        <item quantity="one">%1$,d 个播放列表</item>
+        <item quantity="other">%1$,d 个播放列表</item>
+    </plurals>
+    <plurals name="onb_plays">
+        <item quantity="one">%1$,d 次播放</item>
+        <item quantity="other">%1$,d 次播放</item>
+    </plurals>
+
+    <!-- provider -->
+    <string name="onb_select_provider">选择平台</string>
+    <string name="onb_provider_spotify_desc">喜欢的歌曲和播放列表</string>
+    <string name="onb_provider_apple_desc">媒体库播放列表和喜欢的歌曲</string>
+    <string name="onb_provider_youtube_desc">喜欢的音乐和播放列表 · 还支持同步</string>
+    <string name="onb_provider_tidal_desc">我的曲目和你的播放列表</string>
+    <string name="onb_or">或</string>
+    <string name="onb_import_from_link">通过播放列表链接导入</string>
+    <string name="onb_import_from_link_desc">Spotify、Apple Music、YouTube、Deezer 或 SoundCloud，无需登录。</string>
+    <string name="onb_link_title">粘贴链接</string>
+    <string name="onb_link_subtitle">来自 Spotify、Apple Music、YouTube Music、Deezer 或 SoundCloud 的任何公开播放列表或专辑。</string>
+    <string name="onb_link_hint">播放列表或专辑链接</string>
+    <string name="onb_link_paste">粘贴</string>
+    <string name="onb_link_clear">清除</string>
+    <string name="onb_link_read">读取播放列表</string>
+    <string name="onb_link_reading">正在读取…</string>
+    <string name="onb_link_reading_body">正在读取播放列表…</string>
+    <string name="onb_link_unknown">该链接不是我们目前能读取的服务。</string>
+    <string name="onb_link_source_songs">%1$s · %2$s</string>
+    <string name="onb_link_by">%1$s</string>
+    <plurals name="onb_link_import_songs">
+        <item quantity="one">导入 %d 首歌曲</item>
+        <item quantity="other">导入 %d 首歌曲</item>
+    </plurals>
+    <string name="onb_provider_setup_title">%1$s 设置</string>
+    <string name="onb_provider_setup_subtitle">你将登录你的账号，我们看不到你的密码。随后会打开一个网页。</string>
+    <string name="onb_sign_in_again">重新登录</string>
+    <string name="onb_try_again">重试</string>
+    <string name="onb_open_sign_in">打开登录页</string>
+    <string name="onb_provider_setup_body">在 %1$s 自己的页面上登录。登录后页面会关闭，你的播放列表会显示在这里。</string>
+    <string name="onb_sign_in_to">登录 %1$s</string>
+
+    <!-- what to import -->
+    <string name="onb_what_to_import">导入什么</string>
+    <string name="onb_signed_in_as">已登录为 %1$s</string>
+    <string name="onb_choose_what_to_import">选择要导入的内容</string>
+    <string name="onb_import_count">导入 %1$d 项</string>
+    <string name="onb_reading_progress">%1$s（%2$d/%3$d）</string>
+    <string name="onb_select_none">全不选</string>
+    <string name="onb_select_all">全选</string>
+    <string name="onb_nothing_in_account">此账号中还没有内容。</string>
+
+    <!-- sync options -->
+    <string name="onb_sync_title">还要保持同步吗？</string>
+    <string name="onb_sync_subtitle">YouTube Music 可以与 Mochy 保持同步：你的播放列表、喜欢和历史记录，双向同步。</string>
+    <string name="onb_import_and_sync">导入并同步</string>
+    <string name="onb_just_import">仅导入</string>
+    <string name="onb_sync_launch_title">启动时同步媒体库</string>
+    <string name="onb_sync_launch_desc">每次打开 Mochy 时同步喜欢、媒体库和你选择的播放列表</string>
+    <string name="onb_sync_new_playlists_title">新播放列表同步到 YouTube</string>
+    <string name="onb_sync_new_playlists_desc">在此创建的播放列表也会在 YouTube 上创建</string>
+    <string name="onb_sync_push_plays_title">将播放记录推送到 YouTube 历史</string>
+    <string name="onb_sync_push_plays_desc">在此播放的内容会显示在你的 YouTube 历史记录中</string>
+    <string name="onb_sync_bring_history_title">将 YouTube 历史记录带到这里</string>
+    <string name="onb_sync_bring_history_desc">来自其他设备的播放记录会加入 Mochy 的历史记录</string>
+
+    <!-- profile -->
+    <string name="onb_profile_title">来创建你的个人资料吧！</string>
+    <string name="onb_never_store">Mochy 绝不会把你的数据存储到网上！</string>
+    <string name="onb_username_prompt">你的用户名是？</string>
+    <string name="onb_username_hint">用户名</string>
+    <string name="onb_set_photo">在这里设置头像！</string>
+    <string name="onb_profile_picture">头像</string>
+    <string name="onb_add_profile_picture">添加头像</string>
+    <string name="onb_card_profile_usr">个人档案 USR#%1$s</string>
+    <string name="onb_card_id_of">身份卡</string>
+    <string name="onb_card_of_name">%1$s 的卡片</string>
+
+    <!-- hello / done -->
+    <string name="onb_hello">你好！</string>
+    <string name="onb_welcome_to_mochy">欢迎来到 mochy！</string>
+    <string name="onb_all_good">一切就绪</string>
+
+    <!-- blur warning -->
+    <string name="onb_warning">警告</string>
+    <string name="onb_blur_warning_body">你的手机可能性能不足，无法流畅运行模糊效果。要关闭模糊吗？你随时可以在设置中更改。</string>
+    <string name="onb_disable_blur">关闭模糊</string>
+    <string name="onb_measured">测得：%1$s</string>
+    <string name="onb_continue">继续</string>
+    <string name="onb_no_continue">不，继续</string>
+    <string name="onb_blur_needs_android_12">模糊效果需要 Android 12</string>
+    <string name="onb_blur_slow_frames">%1$d%% 慢帧 · %2$d Hz</string>
+    <string name="onb_blur_low_memory">%1$s · 低内存设备</string>
+
+    <!-- last one -->
+    <string name="onb_last_one">最后一个</string>
+    <string name="onb_last_one_subtitle">关闭你不喜欢的任何功能</string>
+    <string name="onb_auto_crossfade_title">自动淡入淡出</string>
+    <string name="onb_auto_crossfade_desc">自动淡入淡出，分析音调、节奏等以选择最佳切换时刻</string>
+    <string name="onb_ai_filter_title">AI 音乐人过滤</string>
+    <string name="onb_ai_filter_desc">关闭后可能会收到 AI 劣质内容推荐</string>
+
+    <!-- terms of use -->
+    <string name="onb_terms_updated">更新于 %1$s</string>
+    <string name="onb_terms_read_first">请先读到最后</string>
+    <string name="onb_terms_agree">我已阅读全部内容并同意</string>
+    <string name="onb_continue_button">继续</string>
+
+    <!-- new or returning -->
+    <string name="onb_before_title">在此之前…</string>
+    <string name="onb_new_title">我是 Mochy 新用户</string>
+    <string name="onb_new_desc">我们会引导你完成设置，并介绍值得了解的功能。</string>
+    <string name="onb_old_title">我以前用过 Mochy</string>
+    <string name="onb_old_desc">登录备份的云端，或从本机文件恢复数据。</string>
+
+    <!-- welcome back -->
+    <string name="onb_welcome_back_title">欢迎回来</string>
+    <string name="onb_welcome_back_subtitle">通过以下方式回来</string>
+    <string name="onb_log_in_to">登录</string>
+    <string name="onb_import_local_title">从本地导入</string>
+    <string name="onb_import_local_desc">Mochy 导出或备份（.zip），或播放列表 .csv</string>
+    <string name="onb_cloud_in_browser">请在浏览器中完成 %1$s 的登录，然后回到这里。</string>
+    <string name="onb_cloud_unavailable">此版本无法登录 %1$s。</string>
+    <string name="onb_not_a_backup">该文件不是 Mochy 备份或播放列表 .csv。</string>
+
+    <!-- importing music, for someone new -->
+    <string name="onb_import_music_subtitle">来自其他平台</string>
+    <string name="onb_import_csv_title">从 .csv 导入</string>
+    <string name="onb_import_csv_desc">来自 TuneMyMusic、Exportify 或 Mochy 的播放列表文件</string>
+
+    <!-- essential modulepack -->
+    <string name="onb_pack_title">来选一个必备模块包</string>
+    <string name="onb_pack_body">比如你想在线听歌，模块包可以自带流媒体后端、搜索功能和一堆特性。接下来，我们只会向你展示在线听歌必备的模块包。你也可以跳过这一步，随时从模块商店安装。在安装必备模块包之前，Mochy 仍可作为离线本地播放器完整使用。</string>
+    <string name="onb_pack_note">模块包来自第三方，因此下架请求请联系其作者。Mochy 只是为模块包提供运行场所。</string>
+    <string name="onb_pack_skip">不了，跳过，我就离线用</string>
+    <string name="essentials_title">必备</string>
+    <string name="essentials_subtitle">目前只能选一个</string>
+    <string name="essentials_by">%1$s</string>
+    <string name="essentials_by_version">%1$s · %2$s</string>
+    <string name="essentials_loading">正在查找必备模块包…</string>
+    <string name="essentials_unavailable">无法加载列表，请检查网络后重试。</string>
+    <string name="essentials_empty">还没有必备模块包。先跳过，稍后从模块商店添加。</string>
+    <string name="essentials_installing">正在安装…</string>
+    <string name="essentials_installed">已安装</string>
+    <string name="essentials_preinstalled">预装</string>
+    <string name="essentials_preinstalled_note">随 Mochy 附带，可随时在“设置 → 模块”中关闭。</string>
+    <string name="essentials_install_changed">此模块包的文件自审核通过后发生了变化，因此未安装。</string>
+    <string name="essentials_install_broken">无法安装此模块包，稍后再试。</string>
+    <string name="essentials_install_offline">无法下载此模块包，请检查网络后重试。</string>
+    <string name="essentials_install_not_signed">此模块包未针对此版本的 Mochy 签名。</string>
+    <string name="essentials_install_no_release">此模块包尚无可安装的版本。</string>
+
+    <!-- tutorial -->
+    <string name="tutorial_title">教程</string>
+    <string name="tutorial_subtitle">Mochy 使用基础</string>
+    <string name="tutorial_step">%1$d/%2$d · %3$s</string>
+    <string name="tutorial_editor_label">播放器编辑器</string>
+    <string name="tutorial_gesture_label">播放器手势</string>
+    <string name="tutorial_menu_label">播放器菜单</string>
+    <string name="tutorial_sheet_label">底部弹窗</string>
+    <string name="tutorial_hold_cover">长按播放器封面</string>
+    <string name="tutorial_hold_done">这样会打开编辑器。选一种样式，随意摆放，打造属于你的播放器。</string>
+    <string name="tutorial_swipe_cover">左右滑动封面</string>
+    <string name="tutorial_swipe_card">现在滑动底部卡片</string>
+    <string name="tutorial_gestures_done">封面用于切歌，卡片可在歌词和接下来播放之间切换。</string>
+    <string name="tutorial_open_pill">点按底部的小播放器</string>
+    <string name="tutorial_swipe_down">这是一个底部弹窗，向下滑动即可关闭</string>
+    <string name="tutorial_sheet_done">Mochy 中所有从底部滑出的内容都是底部弹窗，关闭方式都一样。</string>
+    <string name="tutorial_finish">完成</string>
+    <string name="tutorial_skip">跳过教程</string>
+    <string name="tutorial_song_one">Blue Afternoon</string>
+    <string name="tutorial_song_two">Coffee Run</string>
+    <string name="tutorial_artist">Mochy</string>
+    <string name="tutorial_lyric">and the whole city hums along</string>
+    <string name="tutorial_slide_card">上下滑动底部卡片进行切换</string>
+    <string name="tutorial_swipe_up_lyrics">在控制区上滑打开歌词</string>
+    <string name="tutorial_tap_cover_close">点按封面，或在播放器区域下滑即可关闭</string>
+    <string name="tutorial_lyrics_done">歌词就是这样打开和关闭的。你随时可以点按封面或在播放器区域下滑。</string>
+    <string name="tutorial_tap_chevron">点按展开按钮打开快捷操作</string>
+    <string name="tutorial_tap_other_menu">点按“其他”菜单打开设置弹窗</string>
+    <string name="tutorial_menu_done">更多歌曲选项和播放器设置都在这个弹窗里。向下滑动可关闭任意弹窗。</string>
+    <!-- the tutorial's two songs, named as they are on every service -->
+    <string name="tutorial_song_rick" translatable="false">Never Gonna Give You Up</string>
+    <string name="tutorial_artist_rick" translatable="false">Rick Astley</string>
+    <string name="tutorial_lyric_rick" translatable="false">Never gonna give you up</string>
+    <string name="tutorial_song_verity" translatable="false">It\'s me, It\'s Verity</string>
+    <string name="tutorial_artist_verity" translatable="false">Horror Skunx</string>
+    <string name="tutorial_lyric_verity" translatable="false">It\'s me, it\'s Verity</string>
+</resources>

@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- mixer entry card on audio fx -->
+    <string name="mixer_card_title">声音混音台</string>
+    <string name="mixer_open">打开</string>
+    <plurals name="mixer_effect_count">
+        <item quantity="one">%d 个效果</item>
+        <item quantity="other">%d 个效果</item>
+    </plurals>
+
+    <!-- mixer page -->
+    <string name="mixer_back_audio_fx">音频效果</string>
+    <string name="mixer_switch">声音混音台</string>
+    <string name="mixer_mixes">预设</string>
+    <string name="mixer_save_mix">保存</string>
+    <string name="mixer_save_mix_hint">预设名称</string>
+    <string name="mixer_reset_mix">重置</string>
+    <string name="mixer_delete_mix">删除</string>
+    <string name="mixer_rename_mix">重命名</string>
+    <string name="mixer_buses">通道</string>
+    <string name="mixer_add_bus">新建</string>
+    <string name="mixer_bus_name">通道 %1$d</string>
+    <string name="mixer_master">主输出</string>
+    <string name="mixer_mute">M</string>
+    <string name="mixer_solo">S</string>
+    <string name="mixer_mute_label">静音</string>
+    <string name="mixer_solo_label">独奏</string>
+    <string name="mixer_takes_song">输入</string>
+    <string name="mixer_strip_fx">效果</string>
+    <string name="mixer_strip_fx_count">%1$d 个效果</string>
+    <string name="mixer_fader_label">%1$s 音量</string>
+    <string name="mixer_pan_label">%1$s 声像</string>
+    <string name="mixer_clip">削波</string>
+    <string name="mixer_db">%1$s dB</string>
+
+    <!-- loudness -->
+    <string name="mixer_loudness">响度</string>
+    <string name="mixer_lufs_momentary">瞬时</string>
+    <string name="mixer_lufs_short">短时</string>
+    <string name="mixer_lufs_integrated">积分</string>
+    <string name="mixer_lufs_range">动态范围</string>
+    <string name="mixer_true_peak">真峰值</string>
+    <string name="mixer_loudness_reset">重置</string>
+
+    <!-- sends -->
+    <string name="mixer_routing">发送</string>
+    <string name="mixer_send_to">发送至 %1$s</string>
+
+    <!-- channel / effects chain page -->
+    <string name="mixer_bus_title">效果</string>
+    <string name="mixer_bus_settings">通道</string>
+    <string name="mixer_bus_input">歌曲输入</string>
+    <string name="mixer_bus_focus">声道</string>
+    <string name="mixer_focus_all">完整混音</string>
+    <string name="mixer_focus_mid">中置（Mid）</string>
+    <string name="mixer_focus_side">两侧</string>
+    <string name="mixer_focus_left">左声道</string>
+    <string name="mixer_focus_right">右声道</string>
+    <string name="mixer_focus_centre">中置声道</string>
+    <string name="mixer_focus_lfe">低音炮</string>
+    <string name="mixer_focus_rear">后置</string>
+    <string name="mixer_focus_surround">环绕</string>
+    <string name="mixer_focus_top_front">顶部前置</string>
+    <string name="mixer_focus_top_rear">顶部后置</string>
+    <string name="mixer_bus_name_hint">重命名</string>
+    <string name="mixer_bus_colour">颜色</string>
+    <string name="mixer_remove_bus">移除</string>
+    <string name="mixer_effects">效果</string>
+    <string name="mixer_no_effects">暂无效果</string>
+    <string name="mixer_add_effect">添加效果</string>
+    <string name="mixer_effects_full">已达到效果数量上限</string>
+
+    <!-- effect slot -->
+    <string name="mixer_move_up">上移</string>
+    <string name="mixer_move_down">下移</string>
+    <string name="mixer_remove_effect">移除</string>
+    <string name="mixer_slot_missing">效果缺失</string>
+    <string name="mixer_slot_missing_body">模块已关闭或已移除</string>
+    <string name="mixer_decay_whole">衰减</string>
+    <string name="mixer_decay_bass">低音</string>
+    <string name="mixer_decay_treble">高音</string>
+    <string name="mixer_decay_long">长</string>
+    <string name="mixer_problem_compile">编译错误：%1$s</string>
+    <string name="mixer_problem_slow">已暂停（CPU 占用过高）</string>
+    <string name="mixer_problem_numbers">已静音无效输出</string>
+    <string name="mixer_problem_no_sample">缺少 @sample 部分</string>
+    <string name="mixer_problem_memory">内存不足</string>
+    <string name="mixer_problem_other">效果启动失败</string>
+    <string name="mixer_problem_resume">继续</string>
+    <string name="mixer_edit_script">编辑脚本</string>
+    <string name="mixer_console_show">控制台</string>
+    <string name="mixer_console_hide">隐藏控制台</string>
+    <string name="mixer_console_empty">无输出</string>
+
+    <!-- add effect sheet -->
+    <string name="mixer_add_title">添加效果</string>
+    <string name="mixer_add_scripts">脚本</string>
+    <string name="mixer_new_script">新建脚本</string>
+    <string name="mixer_open_script">导入 .eel 文件</string>
+    <string name="mixer_from_module">%1$s</string>
+    <string name="mixer_script_unreadable">无法打开 .eel 文件</string>
+
+    <!-- script editor -->
+    <string name="liveprog_page_title">脚本编辑器</string>
+    <string name="liveprog_name_hint">脚本名称</string>
+    <string name="liveprog_check">检查</string>
+    <string name="liveprog_apply">应用</string>
+    <string name="liveprog_builds">OK</string>
+    <string name="liveprog_save_file">导出</string>
+    <string name="liveprog_saved">已保存</string>
+    <string name="liveprog_no_knobs">无旋钮</string>
+    <plurals name="liveprog_knobs_found">
+        <item quantity="one">%d 个旋钮</item>
+        <item quantity="other">%d 个旋钮</item>
+    </plurals>
+    <string name="liveprog_unsaved">未保存</string>
+</resources>

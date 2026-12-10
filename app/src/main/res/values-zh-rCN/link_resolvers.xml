@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="streaming_share_tile">串流应用</string>
+    <string name="streaming_share_tile_hint">Spotify、Apple Music 等</string>
+    <string name="streaming_share_title">分享到串流应用</string>
+    <string name="streaming_share_subtitle">在其他音乐服务上查找这首歌</string>
+    <string name="streaming_share_local_file">本地文件无法提供串流链接。请选择一首有在线来源的歌曲。</string>
+    <string name="streaming_share_finding">正在查找这首歌…</string>
+    <string name="streaming_share_copy">复制链接</string>
+    <string name="streaming_share_open">打开</string>
+    <string name="streaming_share_share">分享</string>
+    <string name="streaming_share_chooser">分享链接</string>
+    <string name="streaming_share_another">选择其他服务</string>
+    <string name="streaming_share_try_again">重试</string>
+    <string name="streaming_share_copied">已复制 %1$s 链接</string>
+    <string name="streaming_share_found_by">由 %1$s 找到</string>
+    <string name="streaming_share_approximate">近似结果：这会在 %1$s 上打开搜索，而不是精确曲目</string>
+    <string name="streaming_share_no_resolver">未开启任何链接解析器。请在“设置”的“分享到串流应用”下开启一个。</string>
+    <string name="streaming_share_offline">无法访问链接解析器。请检查网络连接，然后重试。</string>
+    <string name="streaming_share_not_found">在 %1$s 上找不到这首歌。</string>
+    <string name="settings_share_streaming_title">分享到串流应用</string>
+    <string name="settings_share_streaming_desc">在分享菜单中添加一行。将歌曲链接发送到你在下方选择的解析器。</string>
+    <string name="settings_link_resolvers_title">链接解析器</string>
+    <string name="settings_link_resolvers_desc">%1$d / %2$d 个已开启，按从上到下的顺序尝试</string>
+    <string name="link_resolvers_sheet_title">链接解析器</string>
+    <string name="link_resolvers_sheet_hint">按从上到下的顺序尝试，直到找到这首歌。按住拖动可重新排序。</string>
+    <string name="link_resolvers_add">添加解析器</string>
+    <string name="link_resolvers_restore">恢复默认</string>
+    <string name="link_resolvers_done">完成</string>
+    <string name="link_resolvers_remove">移除</string>
+    <string name="link_resolvers_test">测试</string>
+    <string name="link_resolvers_testing">测试中…</string>
+    <string name="link_resolvers_works">可用</string>
+    <string name="link_resolvers_failed">失败，请重新测试</string>
+    <string name="link_resolvers_kurl_public">公共 Kurl 实例</string>
+    <string name="link_resolvers_self_host">自行托管 Kurl（GitHub）</string>
+    <string name="link_resolvers_custom_title">兼容 Kurl 的解析器</string>
+    <string name="link_resolvers_custom_endpoint">地址，例如 https://kurl.example.workers.dev</string>
+</resources>

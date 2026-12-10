@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="customise_font">字体</string>
+    <string name="customise_font_open_customizer">打开字体自定义</string>
+    <string name="customise_font_default">默认</string>
+    <string name="customise_font_system">系统</string>
+    <string name="customise_font_custom">自定义</string>
+    <string name="customise_font_sample">正在播放 · ABC 123</string>
+    <string name="customise_font_import">导入字体</string>
+    <string name="customise_font_replace">更换</string>
+    <string name="customise_font_remove">删除</string>
+    <string name="customise_font_file_help">选择最大 32 MB 的 .ttf 或 .otf 文件。</string>
+    <string name="customise_font_missing">导入的字体在此设备上不可用，请重新导入字体以再次使用。</string>
+    <string name="customise_font_invalid">此文件不是受支持的字体，请选择 .ttf 或 .otf 文件。</string>
+    <string name="customise_font_too_large">字体超过 32 MB 限制。</string>
+    <string name="customise_font_storage_error">无法打开文件选择器或保存字体设置。</string>
+    <string name="customise_font_role_heading">标题</string>
+    <string name="customise_font_role_subheading">副标题</string>
+    <string name="customise_font_role_global">全局</string>
+    <string name="customise_font_follow_global">与全局相同</string>
+    <string name="customise_font_following_value">%1$s · 全局</string>
+    <string name="customise_font_picker_title">%1$s 字体</string>
+    <string name="customise_font_reset_role">重置 %1$s 字体</string>
+    <string name="customise_font_style_bold">粗体</string>
+    <string name="customise_font_style_italic">斜体</string>
+    <string name="customise_font_style_light">细体</string>
+    <string name="customise_font_kind_builtin">内置</string>
+    <string name="customise_font_kind_variable">可变</string>
+    <string name="customise_font_kind_custom">自定义</string>
+    <string name="customise_font_single_style">仅常规体</string>
+    <string name="customise_font_meta_pair">%1$s · %2$s</string>
+    <string name="customise_font_summary_custom">%1$s · 自定义角色</string>
+    <string name="customise_font_preview_heading">你好</string>
+    <string name="customise_font_preview_subheading">最近播放</string>
+    <string name="customise_font_preview_track_1">Midnight Echoes</string>
+    <string name="customise_font_preview_artist_1">Mochy Mix</string>
+    <string name="customise_font_preview_track_2">Velvet Horizon</string>
+    <string name="customise_font_preview_artist_2">Night Drive</string>
+    <string name="customise_font_preview_track_3">Soft Static</string>
+    <string name="customise_font_preview_artist_3">Lo-Fi Sessions</string>
+</resources>
