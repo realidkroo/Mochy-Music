@@ -4,6 +4,9 @@ package com.mochyy.mochymusic.discord
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import com.mochyy.mochymusic.ui.player.LarpLevel
+import com.mochyy.mochymusic.ui.player.larpLevelFrom
+import com.mochyy.mochymusic.ui.player.larpQualityString
 import com.mochyy.mochymusic.utils.OfflineMode
 import com.mochyy.mochymusic.utils.dataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -54,8 +57,18 @@ class DiscordPresence @Inject constructor(
     private val json = Json { ignoreUnknownKeys = true }
 
     private val _nowPlaying = MutableStateFlow<NowPlaying?>(null)
-    /** what the player last reported, for the Discord page's preview */
-    val nowPlaying: StateFlow<NowPlaying?> = _nowPlaying.asStateFlow()
+
+    private val larpLevel: StateFlow<LarpLevel?> = context.dataStore.data
+        .map(::larpLevelFrom)
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** what the player last reported (with Larp quality applied when active), for the Discord page's preview */
+    val nowPlaying: StateFlow<NowPlaying?> = combine(_nowPlaying, larpLevel) { track, larp ->
+        track?.withLarp(larp)
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    private fun NowPlaying.withLarp(level: LarpLevel?): NowPlaying =
+        if (level == null) this else copy(quality = larpQualityString(context, level))
 
     val settings: StateFlow<PresenceSettings> = context.dataStore.data
         .map(PresenceSettings::from)
@@ -124,7 +137,7 @@ class DiscordPresence @Inject constructor(
     }
 
     private suspend fun follow() {
-        combine(auth.signedIn.onEach { signedInNow = it }, settings.debounce(SettingsSettleMs), _nowPlaying, nudges) { signedIn, settings, track, _ ->
+        combine(auth.signedIn.onEach { signedInNow = it }, settings.debounce(SettingsSettleMs), nowPlaying, nudges) { signedIn, settings, track, _ ->
             Triple(signedIn, settings, track)
         }.collectLatest { (signedIn, settings, track) ->
             when {

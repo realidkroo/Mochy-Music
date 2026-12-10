@@ -2,9 +2,11 @@
 
 package com.mochyy.mochymusic.ui.player
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import androidx.datastore.preferences.core.Preferences
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.LarpLevelKey
 import com.mochyy.mochymusic.constants.LarpModeKey
@@ -70,6 +72,16 @@ fun rememberLarpMode(): LarpLevel? {
     val (level) = rememberEnumPreference(LarpLevelKey, defaultValue = LarpLevel.MAXXING)
     return if (larping) level else null
 }
+
+// non-composable helper for background services (like Discord RPC) to read the active larp level from DataStore
+internal fun larpLevelFrom(prefs: Preferences): LarpLevel? {
+    if (prefs[LarpModeKey] != true) return null
+    val raw = prefs[LarpLevelKey]
+    return LarpLevel.entries.find { it.name == raw } ?: LarpLevel.MAXXING
+}
+
+internal fun larpQualityString(context: Context, level: LarpLevel): String =
+    context.getString(R.string.larp_quality, level.bitDepth, level.sampleRateKhz)
 
 // the badge while larping, shown even with the badge switched off, or what's the point
 internal fun larpBadgeText(level: LarpLevel): String? =

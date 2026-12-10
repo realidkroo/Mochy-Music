@@ -79,9 +79,11 @@ fun DiscordScreen(
     val login by viewModel.login.collectAsState()
     val connection by viewModel.connection.collectAsState()
     val playing by viewModel.nowPlaying.collectAsState()
-    // nothing playing: show a made-up song so the preview still means something
+    val larp = com.mochyy.mochymusic.ui.player.rememberLarpMode()
+    val larpQuality = larp?.let { com.mochyy.mochymusic.ui.player.larpQualityText(it) }
+    // nothing playing: show a made-up song so the preview still means something (reflecting Larp mode when on)
     val sample = remember { NowPlaying.sample(System.currentTimeMillis()) }
-    val track = playing ?: sample
+    val track = playing ?: if (larpQuality != null) sample.copy(quality = larpQuality) else sample
 
     LaunchedEffect(signedIn) {
         if (signedIn) viewModel.refreshProfile()
