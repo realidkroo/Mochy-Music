@@ -939,6 +939,7 @@ class MainActivity : ComponentActivity() {
                 // with more than one profile, who's listening is asked before the intro plays
                 var choosingProfile by remember { mutableStateOf(com.mochyy.mochymusic.ui.screens.profiles.ProfileGate.needed(context)) }
                 val profileSheet = remember { com.mochyy.mochymusic.ui.screens.profiles.ProfileSheetController() }
+                val profileQuickPopup = remember { com.mochyy.mochymusic.ui.screens.profiles.ProfileQuickPopupController() }
                 // a restore from setup restarts mochy with setup already marked done, so setup comes back once for the tutorial and the card
                 var finishingSetup by remember { mutableStateOf(com.mochyy.mochymusic.viewmodels.OnboardingViewModel.isResumingAfterRestore(context)) }
                 var showModulePackPrompt by remember { mutableStateOf(false) }
@@ -985,6 +986,7 @@ class MainActivity : ComponentActivity() {
                     LocalLaunchIntro provides launchIntro,
                     com.mochyy.mochymusic.ui.component.LocalBlurQuality provides blurQuality,
                     com.mochyy.mochymusic.ui.screens.profiles.LocalProfileSheet provides profileSheet,
+                    com.mochyy.mochymusic.ui.screens.profiles.LocalProfileQuickPopup provides profileQuickPopup,
                 ) {
                     val menuStateLocal = com.mochyy.mochymusic.ui.component.LocalMenuState.current
                     val bottomSheetPageStateLocal = com.mochyy.mochymusic.ui.component.LocalBottomSheetPageState.current
@@ -1432,6 +1434,9 @@ class MainActivity : ComponentActivity() {
 
                     // holding the id card on the Mochy page opens this, the card flies into it
                     com.mochyy.mochymusic.ui.screens.profiles.ProfileSheetHost(profileSheet)
+
+                    // tapping the top-bar profile icon expands this anchored popup out of the avatar
+                    com.mochyy.mochymusic.ui.screens.profiles.ProfileQuickPopupHost(profileQuickPopup)
 
                     sharedSong?.let { song ->
                         playerConnection?.let {

@@ -49,7 +49,7 @@ import com.mochyy.mochymusic.viewmodels.OnlineSearchSuggestionViewModel
 import com.mochyy.mochymusic.module.catalog.WatchEndpoint
 import com.mochyy.mochymusic.module.catalog.MediaUrlParser
 import com.mochyy.mochymusic.ui.component.LocalMenuState
-import com.mochyy.mochymusic.ui.screens.profiles.showProfileQuickSheet
+import com.mochyy.mochymusic.ui.screens.profiles.rememberProfilePopupAnchor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -163,9 +163,16 @@ fun SearchSidePane(
             title = stringResource(R.string.search),
             trailing = {
                 val menuState = LocalMenuState.current
+                val (anchorMod, openPopup) = rememberProfilePopupAnchor(
+                    anchorId = "search_side",
+                    navController = navController,
+                    popupSheets = menuState,
+                    showEditHome = false,
+                )
                 SearchAvatar(
                     imageUrl = profilePicStr.ifBlank { null },
-                    onClick = { menuState.showProfileQuickSheet(navController = navController, showEditHome = false) },
+                    onClick = openPopup,
+                    modifier = anchorMod,
                 )
             },
         ) {

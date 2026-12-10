@@ -122,7 +122,7 @@ import com.mochyy.mochymusic.constants.HomeStyleKey
 import com.mochyy.mochymusic.constants.HomeHiddenSectionsKey
 import com.mochyy.mochymusic.constants.HomeSectionOrderKey
 import com.mochyy.mochymusic.constants.ProfilePicUriKey
-import com.mochyy.mochymusic.ui.screens.profiles.showProfileQuickSheet
+import com.mochyy.mochymusic.ui.screens.profiles.rememberProfilePopupAnchor
 import com.mochyy.mochymusic.constants.ThumbnailCornerRadius
 import com.mochyy.mochymusic.db.entities.Album
 import com.mochyy.mochymusic.db.entities.Artist
@@ -1900,6 +1900,12 @@ fun HomeScreen(
                         )
                     }
 
+                    val (profileAnchorMod, openProfilePopup) = rememberProfilePopupAnchor(
+                        anchorId = "home",
+                        navController = navController,
+                        popupSheets = menuState,
+                        showEditHome = true,
+                    )
                     Box(
                         modifier = Modifier
                             .launchRise(order = 0, distance = HomeTopBarRise)
@@ -1911,14 +1917,14 @@ fun HomeScreen(
                             }
                             .height(44.dp)
                             .clip(RoundedCornerShape(50))
-                            .clickable { menuState.showProfileQuickSheet(navController = navController, showEditHome = true) },
+                            .clickable(onClick = openProfilePopup),
                         contentAlignment = Alignment.CenterEnd
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(vertical = 4.dp)
                         ) {
-            val avatarBoundsModifier = Modifier
+                            val avatarBoundsModifier = profileAnchorMod
                             if (profileImageUrl != null) {
                                 AsyncImage(
                                     model = profileImageRequest,
