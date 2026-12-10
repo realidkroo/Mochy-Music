@@ -27,8 +27,11 @@ import com.mochyy.mochymusic.viewmodels.ModulesViewModel
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
 
 @Composable
-fun SkinCustomiseSheet(onDismiss: () -> Unit) {
-    val style = ActiveSkin.style
+fun SkinCustomiseSheet(
+    onDismiss: () -> Unit,
+    targetStyle: com.mochyy.mochymusic.modules.skin.ModuleStyle? = null,
+) {
+    val style = targetStyle ?: ActiveSkin.style
     val skin = style?.skin
     val customise = style?.player?.customise
     val viewModel: ModulesViewModel = hiltViewModel()

@@ -41,9 +41,12 @@ internal object SkinParser {
         menu: JsonElement? = null,
         sheets: JsonElement? = null,
         theme: JsonElement? = null,
+        lockScreen: JsonElement? = null,
+        lockScreens: JsonElement? = null,
     ): ModuleSkin? {
         val fromZip = files != null
         val parsedPlayers = SkinPlayerParser.players(player, players, moduleName, fromZip = fromZip)
+        val parsedLockScreens = SkinPlayerParser.lockScreens(lockScreen, lockScreens, moduleName, fromZip = fromZip)
         // a font has to be a file on the phone, so only a zip can bring one
         val parsedFont = (font as? JsonObject)?.let(::font)?.takeIf { fromZip }
         val parsedPages = (pages as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let { o -> page(o, fromZip = fromZip) } }.distinctBy { it.id }.take(MaxPages)
@@ -62,7 +65,7 @@ internal object SkinParser {
             .distinctBy { it.id }
             .take(MaxSheets)
         val parsedTheme = SkinThemeParser.theme(theme, fromZip)
-        if (parsedPlayers.isEmpty() && parsedFont == null && parsedPages.isEmpty() && parsedActions.isEmpty() &&
+        if (parsedPlayers.isEmpty() && parsedLockScreens.isEmpty() && parsedFont == null && parsedPages.isEmpty() && parsedActions.isEmpty() &&
             parsedGlass == null && parsedBar == null && parsedMini == null &&
             parsedFloating == null && parsedSheet == null && parsedAppBg == null && parsedMenuStyle == null && parsedSheets.isEmpty() &&
             parsedTheme == null
@@ -71,6 +74,7 @@ internal object SkinParser {
             moduleId = moduleId,
             moduleName = moduleName,
             players = parsedPlayers,
+            lockScreens = parsedLockScreens,
             font = parsedFont,
             pages = parsedPages,
             files = files,

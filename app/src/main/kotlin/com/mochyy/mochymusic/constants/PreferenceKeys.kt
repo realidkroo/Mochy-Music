@@ -808,6 +808,27 @@ enum class PlayerStyle(val displayName: String, val selectorName: String) {
 
 val PlayerStyleKey = stringPreferencesKey("playerStyle")
 
+// lock screen players picked from the lock screen side of the selector pill; OFF keeps the phone's own lock screen
+enum class LockScreenStyle(val displayName: String, val selectorName: String) {
+    OFF("Off", "Off"),
+    FLAGSHIP("Flagship", "Flagship"),
+    TURNTABLE("Turntable", "Turntable"),
+    MODULE("Module", "Module");
+
+    companion object {
+        // built-in lock screen cards in the selector, Flagship and Turntable first and Off at the end
+        val selectorColumns: List<List<LockScreenStyle>> = listOf(
+            listOf(FLAGSHIP),
+            listOf(TURNTABLE),
+            listOf(OFF),
+        )
+    }
+}
+
+val LockScreenStyleKey = stringPreferencesKey("lockScreenStyle")
+// whether the flagship lock screen shows the transport row under the progress bar (toggled by its circle button)
+val LockScreenFlagshipControlsKey = booleanPreferencesKey("lockScreenFlagshipControls")
+
 // the tv's "flagship square": the flagship with its whole cover as a rounded square
 val TvFlagshipSquareKey = booleanPreferencesKey("tvFlagshipSquare")
 // a phone on its side: the flagship's cover fills the left and melts into the controls, instead of a rounded square beside them

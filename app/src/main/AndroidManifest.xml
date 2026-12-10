@@ -106,6 +106,17 @@
             android:excludeFromRecents="true"
             android:process=":crash" />
 
+        <!-- dedicated lock screen player host in its own task so dismissing it never exposes the app library while locked -->
+        <activity
+            android:name=".ui.player.lockscreen.LockScreenActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:showWhenLocked="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:theme="@style/Theme.mochy" />
+
         <!-- the big-screen app; the tv home screen only lists main + leanback launcher, so this is what a tv opens -->
         <activity
             android:name=".ui.tv.TvActivity"

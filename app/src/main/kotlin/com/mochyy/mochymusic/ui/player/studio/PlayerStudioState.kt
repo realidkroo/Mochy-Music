@@ -173,6 +173,10 @@ class PlayerStudioState internal constructor(
 
     /** the player shrunk into its selector card */
     val selector = Motion(scope)
+    /** 0 in player selector mode, 1 in lock screen selector mode */
+    val lockMode = Motion(scope)
+    var selectorLockMode by mutableStateOf(false)
+        private set
     /** the flagship laid out as edit tiles */
     val edit = Motion(scope)
     /** the cover editor */
@@ -233,6 +237,15 @@ class PlayerStudioState internal constructor(
         LiftedPart.BAR -> bar
     }
 
+    fun switchLockMode(on: Boolean) {
+        if (selectorLockMode == on) return
+        selectorLockMode = on
+        lockMode.animateTo(
+            if (on) 1f else 0f,
+            spec = androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        )
+    }
+
     fun open(livePage: Int) {
         if (stage != StudioStage.PLAYER) return
         this.livePage = livePage
@@ -241,6 +254,8 @@ class PlayerStudioState internal constructor(
         rowMotions.forEach { (column, motion) -> motion.value = if (column == liveColumn) liveRow.toFloat() else 0f }
         rows(liveColumn).value = liveRow.toFloat()
         handoff.value = 0f
+        selectorLockMode = false
+        lockMode.value = 0f
         stage = StudioStage.SELECTOR
         sheet = null
         // prepare then animate, the cards are built before the player starts shrinking into its own so their first frames aren't the spring's
@@ -278,6 +293,8 @@ class PlayerStudioState internal constructor(
         sheet = null
         when (target) {
             StudioStage.PLAYER -> {
+                selectorLockMode = false
+                lockMode.animateTo(0f, spec = androidx.compose.animation.core.tween(200))
                 if (handoff.value > 0f) handoff.animateTo(0f, spec = androidx.compose.animation.core.tween(280, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
                 selector.animateTo(0f, velocity = selectorVelocity); edit.animateTo(0f); cover.animateTo(0f)
                 backdrop.animateTo(0f); middle.animateTo(0f); menu.animateTo(0f); bar.animateTo(0f)
@@ -290,6 +307,8 @@ class PlayerStudioState internal constructor(
                 backdrop.animateTo(0f); middle.animateTo(0f); menu.animateTo(0f); bar.animateTo(0f)
             }
             StudioStage.EDIT -> {
+                selectorLockMode = false
+                lockMode.value = 0f
                 // the editor works on the live card, so the cards line up on it even if something nudged them on the way in
                 page.animateTo(liveColumn.toFloat())
                 rows(liveColumn).animateTo(liveRow.toFloat())
@@ -318,7 +337,7 @@ class PlayerStudioState internal constructor(
     fun back() {
         when (stage) {
             StudioStage.PLAYER -> Unit
-            StudioStage.SELECTOR -> go(StudioStage.PLAYER)
+            StudioStage.SELECTOR -> if (selectorLockMode) switchLockMode(false) else go(StudioStage.PLAYER)
             StudioStage.EDIT -> go(StudioStage.SELECTOR)
             StudioStage.COVER -> if (backdrop.value > 0.5f) backdrop.animateTo(0f) else go(StudioStage.EDIT)
             StudioStage.MIDDLE -> go(StudioStage.EDIT)
@@ -330,8 +349,9 @@ class PlayerStudioState internal constructor(
     /** leaves at once, with no animation (the player closed under it) */
     fun reset() {
         stage = StudioStage.PLAYER
+        selectorLockMode = false
         sheet = null
-        listOf(selector, edit, cover, backdrop, middle, menu, bar, handoff).forEach { it.value = 0f }
+        listOf(selector, lockMode, edit, cover, backdrop, middle, menu, bar, handoff).forEach { it.value = 0f }
         page.value = liveColumn.toFloat()
         rows(liveColumn).value = liveRow.toFloat()
         coverPage.value = coverCommitted.toFloat()

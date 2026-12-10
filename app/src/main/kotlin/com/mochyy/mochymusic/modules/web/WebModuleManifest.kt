@@ -43,6 +43,9 @@ internal data class WebModuleManifest(
     val glass: JsonElement? = null,
     // more players than the one, each with sub-styles of its own, and a nav bar of the look's own
     val players: JsonElement? = null,
+    // custom lock screen players, shown in the lock screen selector and hosted with Mochy's escape safeguards
+    val lockScreen: JsonElement? = null,
+    val lockScreens: JsonElement? = null,
     val bar: JsonElement? = null,
     // the look's own mini player
     val mini: JsonElement? = null,
@@ -178,7 +181,7 @@ internal data class WebModuleManifest(
 
     // anything that changes how mochy looks or what it shows: settings, players, a font, a glass, a nav bar, a mini player, floating lyrics, app background, sheet/menu style, pages, menu rows
     val changesLook: Boolean
-        get() = look.isNotEmpty() || player != null || players != null || bar != null || mini != null || font != null || pages != null || actions != null || glass != null ||
+        get() = look.isNotEmpty() || player != null || players != null || lockScreen != null || lockScreens != null || bar != null || mini != null || font != null || pages != null || actions != null || glass != null ||
             floating != null || background != null || appBackground != null || sheet != null || menu != null || theme != null ||
             settings.any { it.changesLook }
 
@@ -208,7 +211,7 @@ internal data class WebModuleManifest(
         }
 
         private val SiteKeys = listOf("start_url", "display", "short_name", "icons")
-        private val ModuleKeys = listOf("resources", "look", "player", "players", "bar", "mini", "font", "pages", "actions", "glass", "floating", "background", "appBackground", "sheet", "menu", "theme", "audio")
+        private val ModuleKeys = listOf("resources", "look", "player", "players", "lockScreen", "lockScreens", "bar", "mini", "font", "pages", "actions", "glass", "floating", "background", "appBackground", "sheet", "menu", "theme", "audio")
 
         // people paste the manifest's own link as often as the service's, both end up as the service's base
         fun baseOf(link: String): String? {

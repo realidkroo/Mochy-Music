@@ -142,6 +142,7 @@ internal data class LookValues(val skin: ModuleSkin, val values: Map<String, Str
 /** which look each part comes from: every look with players, the app's font, the glass, the nav bar, floating lyrics, sheet style, app background, menu style and every module with a takeover page */
 internal data class SkinParts(
     val players: List<LookValues> = emptyList(),
+    val lockScreens: List<LookValues> = emptyList(),
     val font: ModuleSkin? = null,
     val glassSkin: ModuleSkin? = null,
     val glass: SkinGlass? = null,
@@ -161,17 +162,31 @@ object ActiveSkin {
     var styles: List<ModuleStyle> by mutableStateOf(emptyList())
         private set
 
+    /** every module lock screen player and sub-style there is to pick, the highest look's first */
+    var lockStyles: List<ModuleStyle> by mutableStateOf(emptyList())
+        private set
+
     // the pick as kept: a style's key, or "module/" for that module's first player
     private var picked: String by mutableStateOf("")
+    private var pickedLock: String by mutableStateOf("")
 
     /** where a new pick is kept, set by the registry so it survives a restart */
     internal var onPick: ((String) -> Unit)? = null
+    internal var onPickLock: ((String) -> Unit)? = null
 
     /** the style the module player draws: the one picked, else the highest look's first */
     val style: ModuleStyle?
         get() {
             val all = styles
             val pick = picked
+            return all.firstOrNull { it.key == pick } ?: all.firstOrNull { pick.isNotEmpty() && it.key.startsWith(pick) } ?: all.firstOrNull()
+        }
+
+    /** the style the module lock screen player draws: the one picked, else the highest look's first */
+    val lockStyle: ModuleStyle?
+        get() {
+            val all = lockStyles
+            val pick = pickedLock
             return all.firstOrNull { it.key == pick } ?: all.firstOrNull { pick.isNotEmpty() && it.key.startsWith(pick) } ?: all.firstOrNull()
         }
 
@@ -252,9 +267,20 @@ object ActiveSkin {
         onPick?.invoke(key)
     }
 
+    /** picks a lock screen module style by key (or "module/" for its first one) and keeps it */
+    fun pickLock(key: String) {
+        if (key == pickedLock) return
+        pickedLock = key
+        onPickLock?.invoke(key)
+    }
+
     /** the pick saved last time, before the first publish */
     internal fun restorePick(key: String) {
         picked = key
+    }
+
+    internal fun restoreLockPick(key: String) {
+        pickedLock = key
     }
 
     @Volatile
@@ -274,11 +300,12 @@ object ActiveSkin {
         if (parts == requested) return
         requested = parts
         val glassSkin = parts.glassSkin
-        val shaded = (parts.players.map { it.skin } + parts.sheets.map { it.skin } + listOfNotNull(parts.bar?.skin, parts.mini?.skin, parts.appBackground?.skin, parts.theme?.skin)).distinct()
+        val allPlayerSkins = (parts.players + parts.lockScreens).map { it.skin }
+        val shaded = (allPlayerSkins + parts.sheets.map { it.skin } + listOfNotNull(parts.bar?.skin, parts.mini?.skin, parts.appBackground?.skin, parts.theme?.skin)).distinct()
         scope.launch(Dispatchers.IO) {
             val loaded = synchronized(this@ActiveSkin) {
                 // the app's font and each player's own font, each loaded once and kept while its look stays
-                val wanted = (listOfNotNull(parts.font) + parts.players.map { it.skin }.filter { it.font != null }).distinct()
+                val wanted = (listOfNotNull(parts.font) + allPlayerSkins.filter { it.font != null }).distinct()
                 fonts = wanted.associateWith { skin -> if (skin in fonts) fonts[skin] else skin.font?.let { fontFamily(skin, it) } }
                 val compiled = if (glassSkin != null && parts.glass != null) compile(glassSkin, parts.glass) else Compiled(null, null)
                 val problems = mutableMapOf<String, String>()
@@ -288,15 +315,18 @@ object ActiveSkin {
                     val evictKey = programs.keys.firstOrNull { it !in activeKeys } ?: break
                     programs.remove(evictKey)
                 }
-                val playerFonts = parts.players.mapNotNull { (skin, _) -> fonts[skin]?.let { skin.moduleId to it } }.toMap()
+                val playerFonts = (parts.players + parts.lockScreens).mapNotNull { (skin, _) -> fonts[skin]?.let { skin.moduleId to it } }.toMap()
                 Loaded(parts.font?.let { fonts[it] }, playerFonts, compiled, loadedPrograms, problems)
             }
             withContext(Dispatchers.Main) {
                 if (requested != parts) return@withContext
-                val nextStyles = stylesOf(parts.players)
+                val nextStyles = stylesOf(parts.players) { it.players }
                 // the same styles again change nothing, so the picker and the player don't rebuild; a reloaded module is a new skin and counts
                 val same = nextStyles.size == styles.size && nextStyles.zip(styles).all { (a, b) -> a.key == b.key && a.values == b.values && a.skin === b.skin && a.player == b.player }
                 if (!same) styles = nextStyles
+                val nextLockStyles = stylesOf(parts.lockScreens) { it.lockScreens }
+                val sameLocks = nextLockStyles.size == lockStyles.size && nextLockStyles.zip(lockStyles).all { (a, b) -> a.key == b.key && a.values == b.values && a.skin === b.skin && a.player == b.player }
+                if (!sameLocks) lockStyles = nextLockStyles
                 LookFont.family = loaded.appFonts
                 if (playerFonts != loaded.playerFonts) playerFonts = loaded.playerFonts
                 glass = if (glassSkin != null && parts.glass != null && (loaded.compiled.shader != null || parts.glass.fallback != null)) {
@@ -362,8 +392,8 @@ object ActiveSkin {
     }
 
     // each player as a style, its sub-styles after it, in the looks' order
-    private fun stylesOf(players: List<LookValues>): List<ModuleStyle> = players.flatMap { (skin, values) ->
-        skin.players.flatMap { player ->
+    private fun stylesOf(players: List<LookValues>, list: (ModuleSkin) -> List<SkinPlayer>): List<ModuleStyle> = players.flatMap { (skin, values) ->
+        list(skin).flatMap { player ->
             listOf(ModuleStyle("${skin.moduleId}/${player.id}", skin, player, player.name, null, values)) +
                 player.variants.map { variant ->
                     ModuleStyle("${skin.moduleId}/${player.id}/${variant.id}", skin, variant.player, player.name, variant.name, values + variant.values)

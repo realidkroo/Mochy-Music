@@ -42,11 +42,14 @@ internal fun BedsideWindowFlags(keepAwake: Boolean, overLockScreen: Boolean) {
                 .distinctUntilChanged()
                 .collect { open ->
                     activity.keepAwake(open && keepAwake)
-                    activity.standOverLockScreen(open && overLockScreen)
+                    val over = open && overLockScreen
+                    activity.standOverLockScreen(over)
+                    com.mochyy.mochymusic.ui.player.lockscreen.LockScreenController.bedsideOverLockScreen = over
                 }
         } finally {
             activity.keepAwake(false)
             activity.standOverLockScreen(false)
+            com.mochyy.mochymusic.ui.player.lockscreen.LockScreenController.bedsideOverLockScreen = false
         }
     }
 }

@@ -604,7 +604,7 @@ internal fun rememberPageActionRunner(page: PageContext): (ActionTarget) -> Unit
                     ButtonKind.Rewind30 -> connection?.let { it.seekTo((it.player.currentPosition - 30_000L).coerceAtLeast(0L)) }
                     ButtonKind.Restart -> connection?.seekTo(0L)
                     ButtonKind.OpenPlayer -> if (playing != null) playerSheet?.expandSoft()
-                    ButtonKind.Close, ButtonKind.Back -> page.onDismissSheet?.invoke() ?: page.navController.navigateUp()
+                    ButtonKind.Close, ButtonKind.Back, ButtonKind.Unlock -> page.onDismissSheet?.invoke() ?: page.navController.navigateUp()
                     ButtonKind.Settings -> openRoute("mochy_settings")
                     ButtonKind.Search -> openRoute("search_input")
                     ButtonKind.Home -> openRoute("home")

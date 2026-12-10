@@ -13,6 +13,7 @@ import com.mochyy.mochymusic.lyrics.LyricsUtils
 import com.mochyy.mochymusic.modules.skin.SkinLyricField
 import com.mochyy.mochymusic.modules.skin.SkinPlayerField
 import com.mochyy.mochymusic.modules.skin.SkinQueueField
+import com.mochyy.mochymusic.ui.player.lockscreen.rememberLockScreenTime
 import com.mochyy.mochymusic.utils.makeTimeString
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -128,6 +129,17 @@ private fun fillPlayer(text: String, context: SkinContext): String {
             .replace("{length}", makeTimeString(duration), ignoreCase = true)
             .replace("{percent}", (if (duration > 0) (second * 100_000L / duration).coerceIn(0L, 100L) else 0L).toString(), ignoreCase = true)
     }
+    if (ClockField.containsMatchIn(filled)) {
+        val clock = rememberLockScreenTime(live = !context.preview)
+        filled = filled
+            .replace("{time}", clock.time, ignoreCase = true)
+            .replace("{clock}", clock.time, ignoreCase = true)
+            .replace("{date}", clock.date, ignoreCase = true)
+            .replace("{shortDate}", clock.shortDate, ignoreCase = true)
+            .replace("{hour}", clock.hours, ignoreCase = true)
+            .replace("{minute}", clock.minutes, ignoreCase = true)
+            .replace("{period}", clock.period, ignoreCase = true)
+    }
     if (SkinQueueField.containsMatchIn(filled)) {
         val queue = context.queue ?: return filled
         val state = queue.state
@@ -171,3 +183,4 @@ private fun fillNextToken(key: String, queue: SkinQueue): String {
 private val NoTranslation = MutableStateFlow<String?>(null)
 // android's regex engine refuses a bare closing brace, so it's escaped or the player crashes on open
 private val TimeField = Regex("""\{(elapsed|remaining|length|percent)\}""", RegexOption.IGNORE_CASE)
+private val ClockField = Regex("""\{(time|clock|date|shortdate|hour|minute|period)\}""", RegexOption.IGNORE_CASE)

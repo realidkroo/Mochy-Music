@@ -210,8 +210,15 @@
     <string name="ps_studio_edit_seekbar">Edit Seekbar</string>
     <string name="ps_studio_edit_end_timestamp">Edit end\ntimestamp</string>
     <string name="ps_studio_styles">Styles</string>
+    <string name="ps_studio_lock_screen">Lock screen</string>
     <string name="ps_studio_edit">Edit</string>
     <string name="ps_studio_set">Set</string>
+    <string name="ps_lock_off_title">Off</string>
+    <string name="ps_lock_off_desc">Use your phone\'s default lock screen</string>
+    <string name="ps_lock_exit">Exit</string>
+    <string name="ps_lock_allow_bg">Allow over lock screen</string>
+    <string name="ps_lock_mode_player">Player styles</string>
+    <string name="ps_lock_mode_lock">Lock screen styles</string>
     <string name="ps_studio_card_style">Card Style</string>
     <string name="ps_studio_controls">Controls</string>
     <string name="ps_studio_seek_bar">Seek bar</string>

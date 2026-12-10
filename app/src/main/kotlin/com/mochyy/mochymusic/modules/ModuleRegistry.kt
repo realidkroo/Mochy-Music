@@ -249,6 +249,8 @@ class ModuleRegistry @Inject constructor(
         // the module player picked last time, kept here beside the switches
         ActiveSkin.restorePick(prefs.getString(PlayerPickKey, null).orEmpty())
         ActiveSkin.onPick = { key -> prefs.edit { putString(PlayerPickKey, key) } }
+        ActiveSkin.restoreLockPick(prefs.getString(LockPickKey, null).orEmpty())
+        ActiveSkin.onPickLock = { key -> prefs.edit { putString(LockPickKey, key) } }
         // only pre-warm the isolated sandbox when a community pack actually has an enabled provider
         if (MochyPackManager.savedPacks(prefs).any { pack -> !pack.official && pack.providerIds.any(::isEnabled) }) {
             PackSandbox.warm(context)
@@ -392,6 +394,7 @@ class ModuleRegistry @Inject constructor(
             SkinParts(
                 // every look's players can be picked, so they never cover each other
                 players = looks.mapNotNull { entry -> entry.skin?.takeIf { it.players.isNotEmpty() }?.let { LookValues(it, entry.values) } },
+                lockScreens = looks.mapNotNull { entry -> entry.skin?.takeIf { it.lockScreens.isNotEmpty() }?.let { LookValues(it, entry.values) } },
                 font = looks.firstOrNull { it.skin?.font?.wholeApp == true }?.skin,
                 glassSkin = glass?.skin,
                 glass = glass?.glass,
@@ -1042,6 +1045,7 @@ class ModuleRegistry @Inject constructor(
         private const val CodeModulesKey = "code_modules"
         private const val ModuleOrderKey = "module_order"
         private const val PlayerPickKey = "player_pick"
+        private const val LockPickKey = "lock_pick"
         // a zip is only searched this far for its manifest, and a manifest bigger than this isn't one
         private const val MaxZipEntries = 200
         private const val MaxManifestBytes = 256 * 1024

@@ -425,6 +425,7 @@ private fun PlayerSheet(
     }
     // a module player without an editor page of its own edits through its customise sheet, over the player
     var moduleCustomiseOpen by remember { mutableStateOf(false) }
+    var lockModuleCustomise by remember { mutableStateOf<com.mochyy.mochymusic.modules.skin.ModuleStyle?>(null) }
     // the flagship's editor on a module player: its parts as tiles, a panel for the open one
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val moduleRegistry = remember(appContext) {
@@ -1993,12 +1994,26 @@ private fun PlayerSheet(
                     studio.go(StudioStage.EDIT)
                 }
             },
+            onEditLockModule = { moduleStyle ->
+                val editor = moduleStyle.player.editor
+                if (editor != null) {
+                    styleActions.onOpenRoute(com.mochyy.mochymusic.ui.screens.settings.modules.modulePageRoute(moduleStyle.skin.moduleId, editor))
+                } else {
+                    lockModuleCustomise = moduleStyle
+                }
+            },
         )
         // the Poster's, the iPod's and the bedside's sheets, each over its own style
         if (playerStyle == PlayerStyle.POSTER || playerStyle == PlayerStyle.IPOD || playerStyle.isBedside) {
             com.mochyy.mochymusic.ui.player.studio.StyleSheets(studio)
         }
         if (moduleCustomiseOpen) com.mochyy.mochymusic.ui.player.menu.SkinCustomiseSheet(onDismiss = { moduleCustomiseOpen = false })
+        lockModuleCustomise?.let { target ->
+            com.mochyy.mochymusic.ui.player.menu.SkinCustomiseSheet(
+                onDismiss = { lockModuleCustomise = null },
+                targetStyle = target,
+            )
+        }
         if (playerStyle.flagshipFamily) {
             val (showBigDiscStyles) = rememberPreference(com.mochyy.mochymusic.constants.ShowBigDiscStylesKey, defaultValue = false)
             val coverStyles = remember(showBigDiscStyles, coverStyle) {

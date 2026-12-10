@@ -952,6 +952,7 @@ class MusicService :
                     screenOnFlow.value = false
                     stopWidgetUpdates()
                     updateFinePositionWake()
+                    com.mochyy.mochymusic.ui.player.lockscreen.LockScreenController.onScreenOff(this@MusicService, player.isPlaying)
                 }
                 Intent.ACTION_SCREEN_ON -> {
                     screenOnFlow.value = true
@@ -959,6 +960,10 @@ class MusicService :
                     if (player.isPlaying && widgetManager.hasTickingWidgets && widgetUpdateJob == null) {
                         startWidgetUpdates()
                     }
+                    com.mochyy.mochymusic.ui.player.lockscreen.LockScreenController.onScreenOn(this@MusicService, player.isPlaying)
+                }
+                Intent.ACTION_USER_PRESENT -> {
+                    com.mochyy.mochymusic.ui.player.lockscreen.LockScreenController.onUserPresent()
                 }
             }
         }
@@ -975,9 +980,10 @@ class MusicService :
             (screenInteractive && widgetManager.hasTickingWidgets)
     }
 
-    // floating, car and island lyrics follow the song after the app hides, so the playback thread reads their flags live
+    // floating, car, island lyrics and lock screen player follow the song after the app hides, so the playback thread reads their flags live
     private fun wantsFinePosition(): Boolean =
-        needsFinePositionWake || floatingLyrics?.isOpen == true || carLyrics?.isActive == true || islandLyrics?.isActive == true
+        needsFinePositionWake || floatingLyrics?.isOpen == true || carLyrics?.isActive == true || islandLyrics?.isActive == true ||
+            com.mochyy.mochymusic.ui.player.lockscreen.LockScreenController.isVisible
 
     // the session's new wrapper, with the old one let go so it can't keep a finished player alive
     private fun wrapSessionPlayer(base: ExoPlayer): OriginCardPlayer {
@@ -1185,6 +1191,7 @@ class MusicService :
             val screenFilter = android.content.IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
             }
             androidx.core.content.ContextCompat.registerReceiver(
                 this,

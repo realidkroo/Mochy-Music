@@ -322,22 +322,36 @@ internal fun rememberTargetRunner(context: SkinContext): (SkinTarget) -> Unit {
                 }
                 when (target) {
                     is SkinTarget.Control -> runBtn(target.kind)
-                    is SkinTarget.Action -> openModuleTarget(
-                        context = android,
-                        target = target.target,
-                        song = connection?.mediaMetadata?.value,
-                        moduleId = context.skin.moduleId,
-                        openRoute = context.actions.onOpenRoute,
-                        onOpenSheet = openSheet,
-                        onControl = runBtn,
-                        onSetField = { key, value ->
-                            val next = value ?: if (registry.fieldValues(context.skin.moduleId)[key].equals("true", true)) "false" else "true"
-                            registry.setField(context.skin.moduleId, key, next)
-                        },
-                        onSetAppSetting = { key, value ->
-                            scope.launch { applySafeAppSetting(android, key, value) }
-                        },
-                    )
+                    is SkinTarget.Action -> {
+                        // lock screen safeguard: never let a module open links, navigate routes, launch sheets or change app settings while the phone is locked
+                        if (context.lockScreen) {
+                            when (val a = target.target) {
+                                is ActionTarget.Control -> runBtn(a.kind)
+                                is ActionTarget.SetField -> {
+                                    val next = a.value ?: if (registry.fieldValues(context.skin.moduleId)[a.key].equals("true", true)) "false" else "true"
+                                    registry.setField(context.skin.moduleId, a.key, next)
+                                }
+                                else -> Unit
+                            }
+                            return@remember
+                        }
+                        openModuleTarget(
+                            context = android,
+                            target = target.target,
+                            song = connection?.mediaMetadata?.value,
+                            moduleId = context.skin.moduleId,
+                            openRoute = context.actions.onOpenRoute,
+                            onOpenSheet = openSheet,
+                            onControl = runBtn,
+                            onSetField = { key, value ->
+                                val next = value ?: if (registry.fieldValues(context.skin.moduleId)[key].equals("true", true)) "false" else "true"
+                                registry.setField(context.skin.moduleId, key, next)
+                            },
+                            onSetAppSetting = { key, value ->
+                                scope.launch { applySafeAppSetting(android, key, value) }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -382,6 +396,15 @@ internal suspend fun applySafeAppSetting(context: Context, key: String, value: S
     }
 }
 
+private val SafeLockScreenButtons = setOf(
+    ButtonKind.PlayPause, ButtonKind.Play, ButtonKind.Pause,
+    ButtonKind.Previous, ButtonKind.Next, ButtonKind.Like,
+    ButtonKind.Shuffle, ButtonKind.Repeat,
+    ButtonKind.Forward, ButtonKind.Rewind, ButtonKind.Forward30, ButtonKind.Rewind30, ButtonKind.Restart,
+    ButtonKind.VolumeUp, ButtonKind.VolumeDown, ButtonKind.Mute,
+    ButtonKind.Close, ButtonKind.Back, ButtonKind.Unlock,
+)
+
 private fun runControl(
     kind: ButtonKind,
     connection: PlayerConnection?,
@@ -391,6 +414,7 @@ private fun runControl(
     scope: CoroutineScope,
     context: SkinContext,
 ) {
+    if (context.lockScreen && kind !in SafeLockScreenButtons) return
     when (kind) {
         ButtonKind.PlayPause -> connection?.togglePlayPause()
         ButtonKind.Play -> connection?.player?.play()
@@ -487,6 +511,7 @@ private fun runControl(
         ButtonKind.Search -> context.actions.onOpenRoute("search_input")
         ButtonKind.Home -> context.actions.onOpenRoute("home")
         ButtonKind.Back -> context.actions.onClose()
+        ButtonKind.Unlock -> context.actions.onClose()
     }
 }
 
@@ -540,6 +565,7 @@ internal fun iconForButton(kind: ButtonKind, on: Boolean = false): Int = when (k
     ButtonKind.Search -> R.drawable.search_filled
     ButtonKind.Home -> R.drawable.home_filled
     ButtonKind.Back -> R.drawable.arrow_back
+    ButtonKind.Unlock -> R.drawable.lock_open
 }
 
 @DrawableRes

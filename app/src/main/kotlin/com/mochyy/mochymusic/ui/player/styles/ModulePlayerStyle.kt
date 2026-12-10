@@ -142,6 +142,8 @@ internal class SkinContext(
     val editor: ModuleEditorState? = null,
     /** the song's facts for {about}, {genres} and friends, null when no text names them */
     val songInfo: SkinSongInfo? = null,
+    /** true when rendered on the lock screen: blocks navigation, links, menus and settings changes while locked */
+    val lockScreen: Boolean = false,
 ) {
     /** a size that stays mochy's own however the blocks are scaled, for what lines up with the chevron */
     fun fixed(size: Dp): Dp = size / scale
@@ -191,19 +193,27 @@ internal class SkinContext(
 }
 
 @Composable
-internal fun ModulePlayerStyle(actions: StyleActions, modifier: Modifier, preview: Boolean) {
+internal fun ModulePlayerStyle(
+    actions: StyleActions,
+    modifier: Modifier,
+    preview: Boolean,
+    lockScreen: Boolean = false,
+) {
     // the look can go off a frame before the player falls back to the flagship; nothing is drawn for that frame
-    val style = LocalModuleStyle.current ?: ActiveSkin.style ?: return
+    val style = LocalModuleStyle.current ?: (if (lockScreen) ActiveSkin.lockStyle else ActiveSkin.style) ?: return
     val skin = style.skin
     val layout = style.player
     var customiseOpen by remember { mutableStateOf(false) }
     val openMenu = remember { mutableStateOf({}) }
     // what someone is dragging in the editor shows at once, before it's kept
-    val editor = LocalModuleEditor.current?.takeIf { !preview }
+    val editor = if (lockScreen) null else LocalModuleEditor.current?.takeIf { !preview }
     val values = editor?.let { style.values + it.overrides } ?: style.values
     val context = rememberSkinContext(
         style, actions, preview, rememberStyleCarousel(preview), values,
-        openMenu = { openMenu.value() }, openCustomise = { customiseOpen = true }, editor = editor,
+        openMenu = if (lockScreen) ({}) else ({ openMenu.value() }),
+        openCustomise = if (lockScreen) ({}) else ({ customiseOpen = true }),
+        editor = editor,
+        lockScreen = lockScreen,
     )
     val tones = context.tones
     val scale = context.scale
@@ -212,7 +222,7 @@ internal fun ModulePlayerStyle(actions: StyleActions, modifier: Modifier, previe
     // which of the layout's surfaces is fullscreen, kept over the swap between the layout and the fullscreen copy
     val surfaceStage = remember(layout) { SurfaceStage() }
     StyleFrame(preview, modifier, tones, background) { landscape, menuOpen, setMenuOpen ->
-        openMenu.value = { setMenuOpen(true) }
+        openMenu.value = { if (!lockScreen) setMenuOpen(true) }
         // the corner every editor tile is measured from
         Box(Modifier.fillMaxSize().editRoot(editor))
         val insets = styleInsets(landscape)
@@ -221,8 +231,8 @@ internal fun ModulePlayerStyle(actions: StyleActions, modifier: Modifier, previe
         CompositionLocalProvider(LocalSurfaceStage provides surfaceStage) {
             PlayerFont(skin.moduleId) {
                 ScaledContent(scale) {
-                    // a surface gone fullscreen covers the layout and its header, the chevron still over it
-                    val full = surfaceStage.full?.takeIf { !preview }
+                    // a surface gone fullscreen covers the layout and its header, the chevron still over it; disabled on lock screen so a surface can never hijack the keyguard
+                    val full = if (lockScreen) null else surfaceStage.full?.takeIf { !preview }
                     if (full != null) {
                         SurfaceFullscreenHost(full, context, insets)
                     } else {
@@ -232,47 +242,49 @@ internal fun ModulePlayerStyle(actions: StyleActions, modifier: Modifier, previe
                 }
             }
         }
-        val button = layout.menuButton
-        val buttonTones = remember(tones, button, context.cover, context.accent) {
-            tones.copy(
-                chip = button.fill?.let(context::color) ?: tones.chip,
-                ink = button.color?.let(context::color) ?: tones.ink,
-            )
+        if (!lockScreen) {
+            val button = layout.menuButton
+            val buttonTones = remember(tones, button, context.cover, context.accent) {
+                tones.copy(
+                    chip = button.fill?.let(context::color) ?: tones.chip,
+                    ink = button.color?.let(context::color) ?: tones.ink,
+                )
+            }
+            val chevron = rememberChevronArt(button, context)
+            val side = if (button.side == MenuSide.Start) insets.start else insets.end
+            val customMenuStyle = layout.menuStyle ?: ActiveSkin.menuStyle?.style
+            val menuExtras = rememberSkinMenuExtras(context) + listOfNotNull(rememberSurfaceMenuItem(surfaceStage, context))
+            if (customMenuStyle != null) {
+                SkinBubbleMenu(
+                    open = menuOpen,
+                    onOpenChange = setMenuOpen,
+                    context = context,
+                    style = customMenuStyle,
+                    end = 22.dp + side,
+                    edge = if (customMenuStyle.atBottom) insets.bottom + 20.dp else insets.top + 20.dp,
+                    buttonSize = MenuButton,
+                    showButton = button.side != MenuSide.Hidden,
+                    extras = menuExtras,
+                    atStart = button.side == MenuSide.Start,
+                    buttonTones = buttonTones,
+                    chevron = chevron,
+                )
+            } else {
+                StyleMenu(
+                    open = menuOpen, onOpenChange = setMenuOpen, tones = tones, actions = actions,
+                    atBottom = false,
+                    end = 22.dp + side, edge = insets.top + 20.dp, buttonSize = MenuButton,
+                    showButton = button.side != MenuSide.Hidden,
+                    extras = menuExtras,
+                    atStart = button.side == MenuSide.Start,
+                    buttonTones = buttonTones,
+                    chevron = chevron,
+                )
+            }
+            if (customiseOpen) SkinCustomiseSheet(onDismiss = { customiseOpen = false })
+            // over everything, the chevron too, so while the editor is up only the tiles answer a finger
+            ModuleEditTiles(context, editor)
         }
-        val chevron = rememberChevronArt(button, context)
-        val side = if (button.side == MenuSide.Start) insets.start else insets.end
-        val customMenuStyle = layout.menuStyle ?: ActiveSkin.menuStyle?.style
-        val menuExtras = rememberSkinMenuExtras(context) + listOfNotNull(rememberSurfaceMenuItem(surfaceStage, context))
-        if (customMenuStyle != null) {
-            SkinBubbleMenu(
-                open = menuOpen,
-                onOpenChange = setMenuOpen,
-                context = context,
-                style = customMenuStyle,
-                end = 22.dp + side,
-                edge = if (customMenuStyle.atBottom) insets.bottom + 20.dp else insets.top + 20.dp,
-                buttonSize = MenuButton,
-                showButton = button.side != MenuSide.Hidden,
-                extras = menuExtras,
-                atStart = button.side == MenuSide.Start,
-                buttonTones = buttonTones,
-                chevron = chevron,
-            )
-        } else {
-            StyleMenu(
-                open = menuOpen, onOpenChange = setMenuOpen, tones = tones, actions = actions,
-                atBottom = false,
-                end = 22.dp + side, edge = insets.top + 20.dp, buttonSize = MenuButton,
-                showButton = button.side != MenuSide.Hidden,
-                extras = menuExtras,
-                atStart = button.side == MenuSide.Start,
-                buttonTones = buttonTones,
-                chevron = chevron,
-            )
-        }
-        if (customiseOpen) SkinCustomiseSheet(onDismiss = { customiseOpen = false })
-        // over everything, the chevron too, so while the editor is up only the tiles answer a finger
-        ModuleEditTiles(context, editor)
     }
 }
 
@@ -322,6 +334,7 @@ internal fun rememberSkinContext(
     openMenu: () -> Unit,
     openCustomise: () -> Unit,
     editor: ModuleEditorState? = null,
+    lockScreen: Boolean = false,
 ): SkinContext {
     val skin = style.skin
     val layout = style.player
@@ -354,6 +367,7 @@ internal fun rememberSkinContext(
         openMenu = openMenu, openCustomise = openCustomise,
         live = live, events = events, landscape = landscape, glass = glass, audio = audio, queue = queue,
         lyricClock = lyricClock, scale = scale, editor = editor, songInfo = songInfo,
+        lockScreen = lockScreen,
     )
 }
 
