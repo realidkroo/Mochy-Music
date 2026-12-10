@@ -9,12 +9,25 @@
     <string name="profile_greeting_format">%1$s, %2$s!</string>
 
     <!-- Profile Header & ID Card -->
+    <string name="profile_card_usr">USR  #%1$s</string>
     <string name="profile_joined_at">joined at %1$s</string>
     <string name="profile_pull_down_cd">Pull down</string>
     <string name="profile_swipe_down_hint">swipe down here!!</string>
     <string name="profile_scratch_hint">scratch!</string>
     <string name="profile_come_back_later">come back later</string>
     <string name="profile_swipe_up_to_close">swipe up to close</string>
+
+    <!-- Mochy Page Sections & Actions -->
+    <string name="profile_section_what_to_do">What you want to do?</string>
+    <string name="profile_section_mochy_stuff">mochy stuff</string>
+    <string name="profile_listening_stats">Listening stats</string>
+    <string name="profile_module_store">Module store</string>
+    <string name="profile_version_label">version</string>
+    <string name="profile_join_bar_eyebrow">Lets have a fun!</string>
+    <string name="profile_join_bar_title">Join mochy bar!</string>
+    <string name="profile_app_info_contributors">App info &amp; cool contributors</string>
+    <string name="profile_support_project">Support the\nproject</string>
+    <string name="profile_developer_playground">Developer\nplayground</string>
 
     <!-- Listening Time Card & Stats -->
     <string name="profile_total_listening_time">"Total Listening\ntime"</string>

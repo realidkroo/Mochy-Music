@@ -162,11 +162,11 @@ class ProfileSheetController {
 
 val LocalProfileSheet = staticCompositionLocalOf { ProfileSheetController() }
 
-// the id card's own grey, which the sheet's rows share so the flying card never changes colour
-internal val ProfileRowSurface = Color(0xFF2F2F2F)
-private val CardStripColor = Color(0xFF1B1B1B)
-private val RowStripColor = Color(0xFF4F4F4F)
-private val CardCorner = 22.dp
+// the id card's own charcoal, which the sheet's rows share so the flying card never changes colour
+internal val ProfileRowSurface = Color(0xFF171717)
+private val CardStripColor = Color(0xFF222222)
+private val RowStripColor = Color(0xFF383838)
+private val CardCorner = 24.dp
 
 // overlay drawn above the popup host whlie the profile sheet opens or closes, it morphs the mochy page's id card with its frame, circular photo, username, right strip and 3d lean straight into the active profile's row inside the sheet and plays the reverse when the sheet dismisses
 @Composable
@@ -196,7 +196,7 @@ private fun FlyingCard(controller: ProfileSheetController, origin: OriginHolder)
     val fromWidthDp = with(density) { from.width.toDp() }
     val fromHeightDp = with(density) { from.height.toDp() }
     val unitDp = fromWidthDp / 332f
-    val cardStripWidthPx = with(density) { (unitDp * 40f).toPx() }
+    val cardStripWidthPx = with(density) { (unitDp * 42f).toPx() }
     val rowStripWidthPx = with(density) { 22.dp.toPx() }
     val rowPhotoSizePx = with(density) { 50.dp.toPx() }
     val rowPhotoLeftPx = with(density) { 16.dp.toPx() }
@@ -204,18 +204,18 @@ private fun FlyingCard(controller: ProfileSheetController, origin: OriginHolder)
 
     val cardPhotoFallback = remember(from, density) {
         with(density) {
-            val s = (unitDp * 96f).toPx()
+            val s = (unitDp * 84f).toPx()
             Rect(
-                offset = Offset((unitDp * 22f).toPx(), (from.height - s) / 2f + (unitDp * 6f).toPx()),
+                offset = Offset((unitDp * 20f).toPx(), (from.height - s) / 2f + (unitDp * 4f).toPx()),
                 size = Size(s, s),
             )
         }
     }
     val photoFrom = controller.cardPhotoLocal ?: cardPhotoFallback
     val nameFrom = controller.cardNameLocal ?: with(density) {
-        Offset(photoFrom.right + (unitDp * 18f).toPx(), from.height * 0.48f)
+        Offset(photoFrom.right + (unitDp * 16f).toPx(), from.height * 0.44f)
     }
-    val cardNameScale = (unitDp.value * 21f / 16f).coerceIn(0.85f, 2f)
+    val cardNameScale = (unitDp.value * 26f / 16f).coerceIn(0.85f, 2.2f)
     val displayName = active?.name?.ifBlank { look.username } ?: look.username
     val cardDisplayName = idCardName(displayName)
     val rowDisplayName = displayName.ifBlank { stringResource(R.string.profiles_unnamed) }
@@ -308,11 +308,13 @@ private fun FlyingCard(controller: ProfileSheetController, origin: OriginHolder)
                     .graphicsLayer { alpha = (1f - progress() * 2.3f).coerceIn(0f, 1f) },
             ) {
                 MarqueeStrip(
-                    text = stringResource(R.string.onb_card_of_name, cardDisplayName),
-                    color = Color(0xFF8A8A8A),
+                    text = "MOCHY",
+                    color = Color(0xFFDCDCDC),
                     background = Color.Transparent,
-                    fontSizeSp = unitDp.value * 17f,
+                    fontSizeSp = unitDp.value * 16.5f,
                     running = { false },
+                    separator = "   ",
+                    upright = true,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

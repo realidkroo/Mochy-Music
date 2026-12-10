@@ -182,8 +182,8 @@ internal fun IdCardBack(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(IdCardAspect)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color(0xFF303030)),
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color(0xFF171717)),
     ) {
         val unit = maxWidth / 332f
         Row(modifier = Modifier.fillMaxSize()) {
@@ -235,14 +235,17 @@ internal fun IdCardBack(
                 }
             }
             MarqueeStrip(
-                text = "${name}`s CARD",
-                color = Color(0xFF4B4B4B),
-                background = Color(0xFF131313),
+                text = "MOCHY",
+                color = Color(0xFF6B6B6B),
+                background = Color(0xFF222222),
                 modifier = Modifier
-                    .width(unit * 40f)
+                    .width(unit * 42f)
                     .fillMaxHeight(),
-                fontSizeSp = unit.value * 17f,
+                fontSizeSp = unit.value * 16.5f,
                 running = marqueeRunning,
+                scalloped = true,
+                upright = true,
+                separator = "   ",
             )
         }
     }
