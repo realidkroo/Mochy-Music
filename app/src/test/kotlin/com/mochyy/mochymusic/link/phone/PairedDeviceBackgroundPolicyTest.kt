@@ -24,6 +24,18 @@ class PairedDeviceBackgroundPolicyTest {
     }
 
     @Test
+    fun `only phones and computers with remote control on keep the link up while the music plays`() {
+        val desktop = PairedDevice("d1", "Mac", "k", DeviceKind.Desktop, 0L, 0L, remoteControl = true)
+        val phone = PairedDevice("p1", "Pixel", "k", DeviceKind.Phone, 0L, 0L, remoteControl = true)
+        val tv = PairedDevice("t1", "Living Room TV", "k", DeviceKind.Tv, 0L, 0L, remoteControl = true)
+
+        assertTrue(desktop.steersThis)
+        assertTrue(phone.steersThis)
+        assertFalse(desktop.copy(remoteControl = false).steersThis)
+        assertFalse(tv.steersThis)
+    }
+
+    @Test
     fun `json precheck ignores phones and computers and detects background-capable tvs without unsealing keys`() {
         assertFalse(PairedDeviceStore.hasBackgroundCapableJson(null))
         assertFalse(PairedDeviceStore.hasBackgroundCapableJson("[]"))
