@@ -2,6 +2,7 @@ package com.mochyy.mochymusic.ui.screens.settings
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material3.Text
@@ -25,6 +26,7 @@ import com.mochyy.mochymusic.constants.CanvasThumbnailAnimationKey
 import com.mochyy.mochymusic.constants.CanvasWifiOnlyKey
 import com.mochyy.mochymusic.constants.DisableVideoAutoplayKey
 import com.mochyy.mochymusic.constants.KeepCanvasesKey
+import com.mochyy.mochymusic.constants.IslandLyricsLeadKey
 import com.mochyy.mochymusic.constants.NotificationLyricsKey
 import com.mochyy.mochymusic.constants.LyricsHighBloomKey
 import com.mochyy.mochymusic.constants.LyricsSoftLightKey
@@ -45,6 +47,7 @@ import com.mochyy.mochymusic.playback.islandLyricsSupported
 import com.mochyy.mochymusic.playback.rememberIslandLyricsSwitch
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.screens.settings.appmanager.showSlotSheet
+import com.mochyy.mochymusic.ui.component.DefaultPlayerSeekBarSlider
 import com.mochyy.mochymusic.ui.component.SettingsHighlight
 import com.mochyy.mochymusic.ui.component.SettingsItem
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
@@ -52,6 +55,7 @@ import com.mochyy.mochymusic.ui.component.SubSettingsSearchBar
 import com.mochyy.mochymusic.ui.player.SoftLightSupported
 import com.mochyy.mochymusic.ui.player.forgetKeptCanvases
 import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.utils.hyperIslandProtocol
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
 import kotlinx.coroutines.launch
@@ -117,6 +121,8 @@ private fun lyricsItems(): List<SettingsItem> {
     val (floatingLyrics, onFloatingLyricsChange) = rememberFloatingLyricsSwitch()
     val (notificationLyrics, onNotificationLyricsChange) = rememberPreference(NotificationLyricsKey, defaultValue = false)
     val (islandLyrics, onIslandLyricsChange) = rememberIslandLyricsSwitch()
+    val (islandLead, onIslandLeadChange) = rememberPreference(IslandLyricsLeadKey, defaultValue = 700)
+    val hyperIsland = hyperIslandProtocol(LocalContext.current) >= 3
     return listOf(
         switchItem(
             key = "Translations from YouTube",
@@ -178,6 +184,25 @@ private fun lyricsItems(): List<SettingsItem> {
             checked = islandLyrics,
             onCheckedChange = onIslandLyricsChange,
             visible = islandLyricsSupported(LocalContext.current),
+        ),
+        // only hyperos's super island lags behind the song enough to need a head start
+        SettingsItem(
+            title = { ValueTitle(stringResource(R.string.settings_island_lyrics_lead), "$islandLead ms") },
+            highlightKey = "Show island lines early",
+            searchText = stringResource(R.string.settings_island_lyrics_lead),
+            description = {
+                DefaultPlayerSeekBarSlider(
+                    value = islandLead.toFloat(),
+                    onValueChange = { onIslandLeadChange(it.toInt()) },
+                    valueRange = 0f..1500f,
+                    steps = 14,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            },
+            icon = painterResource(R.drawable.speed),
+            iconShape = CircleShape,
+            isVisible = hyperIsland && islandLyrics,
+            isSubOption = true,
         ),
     )
 }

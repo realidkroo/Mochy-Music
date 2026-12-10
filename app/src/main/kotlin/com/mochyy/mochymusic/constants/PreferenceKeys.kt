@@ -956,6 +956,8 @@ val CarLyricsKey = booleanPreferencesKey("carLyrics")
 val NotificationLyricsKey = booleanPreferencesKey("notificationLyrics")
 // the line being sung on the phone's island: an android 16 live update, or the session's title on vivo's origin island; off by default
 val IslandLyricsKey = booleanPreferencesKey("islandLyrics")
+// how far ahead of the song hyperos's super island is sent its line, to make up for the moment it takes to redraw
+val IslandLyricsLeadKey = intPreferencesKey("islandLyricsLeadMs")
 // the line being sung floating over other apps in a little pill, off until turned on and allowed to draw over them
 val FloatingLyricsKey = booleanPreferencesKey("floatingLyrics")
 // where the floating lyrics pill was left on screen, in px from the top left; missing until it's first moved
