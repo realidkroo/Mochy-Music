@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Stats screen -->
+    <string name="rc_stats_done">完成</string>
+    <string name="rc_stats_title">统计</string>
+    <string name="rc_stats_year_recap_link">"%1$d 年回顾  &gt;"</string>
+    <string name="rc_stats_year_recap">%1$d 年回顾</string>
+    <string name="rc_stats_collapse_all">全部折叠</string>
+    <string name="rc_stats_expand_all">全部展开</string>
+    <string name="rc_stats_empty_title">%1$s 还没有播放记录。</string>
+    <string name="rc_stats_empty_hint">播放几首歌曲，这里就会自动填充。</string>
+    <string name="rc_stats_often">来看看你喜欢多久听一次音乐</string>
+    <string name="rc_stats_privacy">这里的一切都来自你在这款应用中的使用情况，绝不会被发送到任何服务器！（流派仅按音乐人名称查询。）</string>
+    <string name="rc_stats_cd_profile">个人资料</string>
+    <string name="rc_stats_cd_collapse">折叠</string>
+    <string name="rc_stats_cd_expand">展开</string>
+
+    <string name="rc_stats_total_month">这个月，你已经听了</string>
+    <string name="rc_stats_total_year">今年，你已经听了</string>
+    <string name="rc_stats_every_day">%1$s 的每一天</string>
+    <string name="rc_stats_every_month">%1$d 年的每个月</string>
+    <plurals name="rc_stats_fact_songs">
+        <item quantity="one">%1$d 首歌曲</item>
+        <item quantity="other">%1$d 首歌曲</item>
+    </plurals>
+    <plurals name="rc_stats_fact_artists">
+        <item quantity="one">%1$d 位音乐人</item>
+        <item quantity="other">%1$d 位音乐人</item>
+    </plurals>
+    <plurals name="rc_stats_fact_albums">
+        <item quantity="one">%1$d 张专辑</item>
+        <item quantity="other">%1$d 张专辑</item>
+    </plurals>
+    <plurals name="rc_stats_fact_plays">
+        <item quantity="one">%1$d 次播放</item>
+        <item quantity="other">%1$d 次播放</item>
+    </plurals>
+
+    <string name="rc_stats_dominant_genre">主要流派</string>
+    <string name="rc_stats_genre_loading">正在整理你的流派…</string>
+    <string name="rc_stats_genre_unavailable">暂时无法确定你的流派——首次需要联网。</string>
+
+    <string name="rc_stats_artist_love">你真的很喜欢听这位音乐人</string>
+    <plurals name="rc_stats_artist_row">
+        <item quantity="one">%1$s · %2$d 次播放</item>
+        <item quantity="other">%1$s · %2$d 次播放</item>
+    </plurals>
+    <plurals name="rc_stats_artist_summary">
+        <item quantity="one">%1$s 播放时长，来自 %3$s 的 %2$d 次播放</item>
+        <item quantity="other">%1$s 播放时长，来自 %3$s 的 %2$d 次播放</item>
+    </plurals>
+
+    <string name="rc_stats_song_number_one">不知不觉中，这首歌成了你的第一名</string>
+    <plurals name="rc_stats_song_row">
+        <item quantity="one">%1$s · %2$d 次播放 · %3$s</item>
+        <item quantity="other">%1$s · %2$d 次播放 · %3$s</item>
+    </plurals>
+    <string name="rc_stats_song_from">%1$s 来自 %2$s</string>
+    <plurals name="rc_stats_song_summary">
+        <item quantity="one">%1$s 播放时长和 %2$d 次播放</item>
+        <item quantity="other">%1$s 播放时长和 %2$d 次播放</item>
+    </plurals>
+
+    <string name="rc_stats_weekday_month">这个月，你喜欢每周</string>
+    <string name="rc_stats_weekday_year">今年，你喜欢每周</string>
+    <string name="rc_stats_totaling_hours">共 %1$s 小时</string>
+    <string name="rc_stats_hour_morning">你喜欢在早上大约</string>
+    <string name="rc_stats_hour_afternoon">你喜欢在下午大约</string>
+    <string name="rc_stats_hour_evening">你喜欢在晚上大约</string>
+    <string name="rc_stats_hour_night">你喜欢在深夜大约</string>
+    <string name="rc_stats_totaling_hours_time">在这个时间段共 %1$s 小时！</string>
+
+    <string name="rc_stats_vs_more">比 %2$s 多 %1$d%% ↑</string>
+    <string name="rc_stats_vs_less">比 %2$s 少 %1$d%% ↓</string>
+    <string name="rc_stats_vs_same">与 %1$s 差不多</string>
+    <string name="rc_stats_vs_more_so_far">到目前为止比 %2$s 多 %1$d%% ↑</string>
+    <string name="rc_stats_vs_less_so_far">到目前为止比 %2$s 少 %1$d%% ↓</string>
+    <string name="rc_stats_vs_same_so_far">到目前为止与 %1$s 差不多</string>
+
+    <string name="rc_stats_repeat_title">这首歌你怎么也听不够</string>
+    <plurals name="rc_stats_repeat_times">
+        <item quantity="one">%1$d 次 · %2$s</item>
+        <item quantity="other">%1$d 次 · %2$s</item>
+    </plurals>
+
+    <string name="rc_stats_new_title">一路走来，你发现了新音乐</string>
+    <plurals name="rc_stats_new_songs">
+        <item quantity="one">%1$d 首新歌</item>
+        <item quantity="other">%1$d 首新歌</item>
+    </plurals>
+    <string name="rc_stats_new_share">%1$d%% 的收听是你从未播放过的音乐</string>
+    <string name="rc_stats_new_best">最佳新发现</string>
+
+    <string name="rc_stats_habits_title">你的收听习惯</string>
+    <string name="rc_stats_habit_days">听歌天数</string>
+    <string name="rc_stats_habit_days_value">%1$d / %2$d</string>
+    <string name="rc_stats_habit_days_average">平均每天约 %1$s</string>
+    <string name="rc_stats_habit_streak">最长连续</string>
+    <plurals name="rc_stats_habit_streak_value">
+        <item quantity="one">%1$d 天</item>
+        <item quantity="other">%1$d 天</item>
+    </plurals>
+    <string name="rc_stats_habit_streak_hint">连续有音乐的日子</string>
+    <string name="rc_stats_habit_session">最长一次</string>
+    <string name="rc_stats_habit_biggest">最多的一天</string>
+    <string name="rc_stats_date_at_time">%1$s %2$s</string>
+
+    <string name="rc_stats_show_by">按</string>
+    <string name="rc_stats_kind_month">月</string>
+    <string name="rc_stats_kind_year">年</string>
+    <string name="rc_stats_selected">已选择</string>
+    <string name="rc_stats_what_year">哪一年？</string>
+    <string name="rc_stats_what_month">哪一月？</string>
+    <string name="rc_stats_this_month_tag">（本月）</string>
+
+    <!-- Recap availability (why the recap is locked) -->
+
+    <!-- Recap story -->
+    <string name="rc_story_hey">嘿，%1$s！</string>
+    <string name="rc_story_journey_started">%1$s，你在 Mochy 的旅程始于</string>
+    <string name="rc_story_journey_listening">而你听音乐的总时长为</string>
+    <string name="rc_story_journey_bye">后会有期，伙伴们！</string>
+    <string name="rc_story_month_is">%1$s 是</string>
+    <string name="rc_story_out_of_100" formatted="false">满分 100%</string>
+    <string name="rc_story_weekday_at_this_time">而在这个时间，</string>
+    <string name="rc_story_weekday_favourite">是你最喜欢听音乐的日子</string>
+    <plurals name="rc_story_hours">
+        <item quantity="one">小时</item>
+        <item quantity="other">小时</item>
+    </plurals>
+    <plurals name="rc_story_minutes">
+        <item quantity="one">分钟</item>
+        <item quantity="other">分钟</item>
+    </plurals>
+    <string name="rc_story_more_than_second">比第二名还多！</string>
+    <string name="rc_story_nothing_close">其他都望尘莫及！</string>
+    <string name="rc_story_receipt_recap">%1$s 回顾</string>
+    <string name="rc_story_receipt_printed">打印于 %1$s/%2$s</string>
+    <string name="rc_story_receipt_top_artist">最爱音乐人</string>
+    <string name="rc_story_receipt_top_music">最爱音乐</string>
+    <string name="rc_story_receipt_total">总计：%1$s 播放时长</string>
+    <string name="rc_story_receipt_counts">%1$d 次播放 · %2$d 首歌曲 · %3$d 位音乐人</string>
+    <string name="rc_story_receipt_end">到此结束</string>
+    <string name="rc_story_there_you_go">给你</string>
+    <string name="rc_story_thats_your">这是你的\n%1$s 回顾！</string>
+    <string name="rc_story_tap_finish">点按完成</string>
+
+    <!-- Stamps -->
+    <string name="recap_stamp_verified">已验证</string>
+    <string name="recap_stamp_invalid">无效</string>
+
+    <!-- Recap Not Yet -->
+    <string name="recap_not_yet_single">播放一首歌曲后</string>
+    <string name="recap_not_yet_date">在 %1$s %2$d 日，播放 %3$d 首歌曲后</string>
+    <string name="recap_not_yet_missing">本月再播放 %1$d 首%2$s后解锁</string>
+    <string name="recap_song_singular">首歌曲</string>
+    <string name="recap_song_plural">首歌曲</string>
+
+    <!-- Monthly recap story: the colour pages and sharing -->
+    <string name="rc_new_this">本月</string>
+    <string name="rc_new_minutes_unit">分钟</string>
+    <string name="rc_new_you_listened_for">你听了</string>
+    <string name="rc_new_minutes_value">%1$s 分钟</string>
+    <string name="rc_new_again_line1">一次又</string>
+    <string name="rc_new_again_line2">一次。</string>
+    <string name="rc_new_your">你的</string>
+    <string name="rc_new_artist_label">音乐人</string>
+    <string name="rc_new_first_play">首次播放</string>
+    <string name="rc_new_your_fav_from">你最喜欢的 %1$s</string>
+    <plurals name="rc_new_plays_word">
+        <item quantity="one">次播放</item>
+        <item quantity="other">次播放</item>
+    </plurals>
+    <string name="rc_new_top">最</string>
+    <string name="rc_new_which_one">是哪一首…</string>
+    <string name="rc_new_your_top_song">你最喜欢的歌曲</string>
+    <string name="rc_new_your_top_genre_line1">你最喜欢的</string>
+    <string name="rc_new_your_top_genre_line2">流派</string>
+    <string name="rc_new_genre_label">流派</string>
+    <string name="rc_new_receipt_title">你的收据</string>
+    <string name="rc_new_receipt_subtitle">滑动查看 · 长按分享</string>
+    <string name="rc_new_receipt_top_genres">热门流派</string>
+    <string name="rc_new_hint_double_tap">双击暂停</string>
+    <string name="rc_new_hint_tap_next">点按跳到下一页</string>
+    <string name="rc_new_hint_hold_share">长按分享</string>
+    <string name="rc_new_paused">已暂停</string>
+    <string name="rc_new_share_title">分享</string>
+    <string name="rc_new_share_photo">照片</string>
+    <string name="rc_new_share_photo_sub">清晰静态图片</string>
+    <string name="rc_new_share_video">视频</string>
+    <string name="rc_new_share_video_sub">9:16 动态短片</string>
+    <string name="rc_new_share_receipt">保存收据</string>
+    <string name="rc_new_share_receipt_sub">带背景的完整收据图片</string>
+    <string name="rc_new_exporting_photo">正在保存照片…</string>
+    <string name="rc_new_exporting_video">正在渲染视频…%1$d%%</string>
+    <string name="rc_new_exporting_receipt">正在保存收据…</string>
+    <string name="rc_new_export_saved">已保存到相册</string>
+    <string name="rc_new_export_failed">没能生成，请稍后再试。</string>
+    <string name="rc_new_export_cancel">取消</string>
+    <string name="rc_new_share_chooser">分享你的 Mochy 回顾</string>
+
+    <!-- Yearly Rewrap story -->
+    <string name="rw_brand_name">Rewrap</string>
+    <string name="rw_empty_history">先播放几首歌曲来解锁你的 Rewrap。</string>
+    <string name="rw_year_stories">一年可以有\n很多故事</string>
+    <string name="rw_small_part_eyebrow">而这只是</string>
+    <string name="rw_small_part_title">其中的一小部分</string>
+    <string name="rw_minutes_giant">分钟</string>
+    <string name="rw_my_minutes">我的分钟数</string>
+    <string name="rw_biggest_day">我收听最多\n的一天</string>
+    <string name="rw_again_and_again">一次又一次\n\n你听了这位音乐人</string>
+    <plurals name="rw_plays_this_year">
+        <item quantity="one">今年 %1$s 次播放</item>
+        <item quantity="other">今年 %1$s 次播放</item>
+    </plurals>
+    <plurals name="rw_minutes_count">
+        <item quantity="one">%1$s 分钟</item>
+        <item quantity="other">%1$s 分钟</item>
+    </plurals>
+    <string name="rw_top_artists">我最喜欢的音乐人</string>
+    <string name="rw_streak_in_a_row">连续 %1$d 天</string>
+    <string name="rw_streak_fav_in">你在 %1$s 的最爱</string>
+    <string name="rw_songs_total_lead">今年你一共听了</string>
+    <plurals name="rw_songs_this_year">
+        <item quantity="one">首歌曲</item>
+        <item quantity="other">首歌曲</item>
+    </plurals>
+    <string name="rw_became_fav">成了你的最爱</string>
+    <string name="rw_top_song">最爱歌曲</string>
+    <plurals name="rw_song_plays">
+        <item quantity="one">%1$s 次播放</item>
+        <item quantity="other">%1$s 次播放</item>
+    </plurals>
+    <string name="rw_by_artist">%1$s</string>
+    <string name="rw_album_made_year">这张专辑\n成就了你的一年</string>
+    <string name="rw_top_album">最爱专辑</string>
+    <plurals name="rw_album_plays">
+        <item quantity="one">%1$s 次播放</item>
+        <item quantity="other">%1$s 次播放</item>
+    </plurals>
+    <string name="rw_first_play">首次播放：%1$s</string>
+    <string name="rw_fav_genre">你最喜欢的流派</string>
+    <string name="rw_card_title">你的年度卡片</string>
+    <string name="rw_card_sub">最爱歌曲、音乐人和专辑尽在一图</string>
+    <string name="rw_card_user_yearly">%1$s · 年度</string>
+    <string name="rw_card_yearly">年度</string>
+    <string name="rw_card_minutes_listened">收听分钟数</string>
+    <string name="rw_card_top_songs">最爱歌曲</string>
+    <string name="rw_card_top_artists">最爱音乐人</string>
+    <string name="rw_card_top_albums">最爱专辑</string>
+    <string name="rw_card_brand">rewrap</string>
+    <string name="rw_card_share">分享</string>
+    <string name="rw_card_sharing">正在分享…</string>
+    <string name="rw_hero_title">你的年度\nRewrap 来了</string>
+    <string name="rw_hero_share">分享</string>
+    <string name="rw_outro_title">明年见</string>
+    <string name="rw_outro_hint">长按分享，\n有惊喜！</string>
+</resources>

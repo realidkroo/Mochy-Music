@@ -341,4 +341,26 @@ de fim</string>
         <item quantity="one">%1$d linha selecionada</item>
         <item quantity="other">%1$d linhas selecionadas</item>
     </plurals>
+    <string name="ps_device_link_play_there">Mochy · toque para reproduzir lá</string>
+    <string name="ps_device_link_playing_there">Mochy · reproduzindo lá agora</string>
+    <string name="ps_remote_stream_from">Reproduzindo em %1$s a partir de %2$s</string>
+    <string name="settings_reading_in_hangul">Pronúncia em hangul (japonês, chinês)</string>
+    <string name="ps_translate_engine">Mecanismo de tradução</string>
+    <string name="ps_translate_engine_google">Google Tradutor (grátis, sem chave)</string>
+    <string name="ps_translate_engine_ollama">Ollama (no seu computador)</string>
+    <string name="ps_translate_engine_custom">Personalizado (compatível com OpenAI)</string>
+    <string name="ps_translate_engine_google_hint">Funciona sem uma conta. Escolha um mecanismo de IA para obter letras mais naturais, pronúncia com as letras do seu idioma e instruções personalizadas.</string>
+    <string name="ps_translate_key_missing_hint">O Google Tradutor será usado até você adicionar uma chave.</string>
+    <string name="ps_translate_api_key">Chave de API</string>
+    <string name="ps_translate_api_key_optional">Chave de API (se o servidor exigir)</string>
+    <string name="ps_translate_key_where">Obtenha uma chave em %1$s</string>
+    <string name="ps_translate_api_url">Endereço do servidor</string>
+    <string name="ps_translate_model">Modelo</string>
+    <string name="ps_translate_model_hint">Nome do modelo usado pelo servidor</string>
+    <string name="ps_translate_mode">Como traduzir</string>
+    <string name="ps_translate_mode_meaning">Significado (tradução)</string>
+    <string name="ps_translate_mode_sound">Pronúncia com as letras do idioma de destino</string>
+    <string name="ps_translate_mode_romanized">Romanização (letras latinas)</string>
+    <string name="ps_translate_wishes">Instruções para a IA</string>
+    <string name="ps_translate_wishes_hint">Por exemplo: tom informal, manter o ritmo da letra, não traduzir nomes</string>
 </resources>

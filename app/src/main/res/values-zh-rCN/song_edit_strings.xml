@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the song edit sheet, the add to library first sheet, and select video -->
+<resources>
+    <!-- the edit sheet -->
+    <string name="song_edit_menu">编辑歌曲信息</string>
+    <string name="song_edit_cover_custom">自定义</string>
+    <string name="song_edit_cover_current">当前</string>
+    <string name="song_edit_cover_looking">正在查找更多封面…</string>
+    <string name="song_edit_cover_pick">选择图片</string>
+    <string name="song_edit_name">歌曲名称</string>
+    <string name="song_edit_name_hint">这首歌叫什么？</string>
+    <string name="song_edit_lyrics">自定义歌词</string>
+    <string name="song_edit_lyrics_add">添加歌词</string>
+    <string name="song_edit_lyrics_add_hint">.lrc、.ttml 或 .txt 文件</string>
+    <plurals name="song_edit_lyrics_lines">
+        <item quantity="one">%1$s · %2$d 行</item>
+        <item quantity="other">%1$s · %2$d 行</item>
+    </plurals>
+    <string name="song_edit_lyrics_remove">移除这些歌词</string>
+    <string name="lyrics_file_added">正在使用你的歌词文件</string>
+    <string name="song_edit_lyrics_unreadable">无法读取该文件，请尝试 .lrc 或 .txt 文件。</string>
+    <string name="song_edit_lyrics_keep">保留原有歌词</string>
+    <string name="song_edit_lyrics_source">%1$s · %2$s</string>
+    <string name="song_edit_lyrics_word">逐词同步</string>
+    <string name="song_edit_lyrics_line">逐行同步</string>
+    <string name="song_edit_lyrics_plain">纯文本</string>
+    <string name="song_edit_lyrics_source_desc">歌词来源</string>
+    <string name="song_edit_offset">设置歌词偏移</string>
+    <string name="song_edit_offset_value">%1$s 秒</string>
+    <string name="song_edit_offset_reset">将歌词偏移恢复为零</string>
+    <string name="song_edit_offset_min">-2 分钟</string>
+    <string name="song_edit_offset_max">+3 分钟</string>
+    <string name="song_edit_speed">设置播放速度</string>
+    <string name="song_edit_speed_value">%1$s×</string>
+    <string name="song_edit_speed_min">0.25×</string>
+    <string name="song_edit_speed_max">5×</string>
+    <string name="song_edit_speed_hint">随这首歌曲保存，之后每次都以此速度播放。</string>
+    <string name="song_edit_eq">设置均衡器预设</string>
+    <string name="song_edit_eq_none">与其他歌曲相同</string>
+    <string name="song_edit_eq_desc">此歌曲的均衡器预设</string>
+    <string name="song_edit_artist">设置音乐人</string>
+    <string name="song_edit_artist_search">搜索音乐人</string>
+    <string name="song_edit_artist_new">添加“%1$s”</string>
+    <string name="song_edit_artist_pick_one">请至少选择一位音乐人。</string>
+    <string name="song_edit_more">更多详情</string>
+    <string name="song_edit_album">专辑</string>
+    <string name="song_edit_album_hint">专辑名称</string>
+    <string name="song_edit_year">年份</string>
+    <string name="song_edit_year_hint">发行年份</string>
+    <string name="song_edit_video">视频</string>
+    <string name="song_edit_video_auto">由 Mochy 找到</string>
+    <string name="song_edit_video_picked">由你选择</string>
+    <string name="song_edit_video_none">无视频</string>
+    <string name="song_edit_saving">正在保存…</string>
+    <string name="song_edit_failed">无法保存你的更改，请重试。</string>
+
+    <!-- shown first when the song isn't in the library yet -->
+    <string name="song_edit_need_library">需要先将这首歌曲加入媒体库才能编辑。</string>
+    <string name="song_edit_add_to_library">加入媒体库</string>
+    <string name="song_edit_not_now">暂不</string>
+
+    <!-- select video -->
+    <string name="video_pick_title">选择视频</string>
+    <string name="video_pick_subtitle">视频不对？或者没有？</string>
+    <string name="video_pick_search">搜索 YouTube 视频</string>
+    <string name="video_pick_auto">让 Mochy 查找</string>
+    <string name="video_pick_auto_desc">有官方视频时就用它</string>
+    <string name="video_pick_none">无视频</string>
+    <string name="video_pick_none_desc">这首歌只显示封面</string>
+    <string name="video_pick_nothing">未找到，请换个词试试。</string>
+    <string name="video_pick_next">下一步</string>
+    <string name="video_wrong">视频不对？</string>
+    <string name="video_find">查找视频</string>
+</resources>

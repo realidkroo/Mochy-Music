@@ -134,4 +134,89 @@
     <string name="rc_story_thats_your">Esta é sua\nretrospectiva de %1$s!</string>
     <string name="rc_story_tap_finish">TOQUE PARA CONCLUIR</string>
     <!-- Recap ID card back -->
+    <string name="recap_stamp_verified">VERIFICADO</string>
+    <string name="recap_stamp_invalid">INVÁLIDO</string>
+    <string name="recap_not_yet_single">uma vez que você ouvir uma música</string>
+    <string name="recap_not_yet_date">em %1$s %2$d, depois de ouvir %3$d músicas</string>
+    <string name="recap_not_yet_missing">quando você ouvir mais %1$d %2$s neste mês</string>
+    <string name="recap_song_singular">música</string>
+    <string name="recap_song_plural">músicas</string>
+    <string name="rc_new_this">Este</string>
+    <string name="rc_new_minutes_unit">minutos</string>
+    <string name="rc_new_you_listened_for">foi o tempo que você ouviu</string>
+    <string name="rc_new_minutes_value">%1$s minutos</string>
+    <string name="rc_new_again_line1">De novo</string>
+    <string name="rc_new_again_line2">E mais uma vez.</string>
+    <string name="rc_new_your">Seu</string>
+    <string name="rc_new_artist_label">artista</string>
+    <string name="rc_new_first_play">Primeira reprodução</string>
+    <string name="rc_new_your_fav_from">Seu favorito de %1$s</string>
+    <plurals name="rc_new_plays_word"><item quantity="one">Reprodução</item><item quantity="other">Reproduções</item></plurals>
+    <string name="rc_new_top">Mais ouvido</string>
+    <string name="rc_new_which_one">Qual deles…</string>
+    <string name="rc_new_your_top_song">sua música mais ouvida</string>
+    <string name="rc_new_your_top_genre_line1">Seu gênero</string>
+    <string name="rc_new_your_top_genre_line2">mais ouvido</string>
+    <string name="rc_new_genre_label">Gênero</string>
+    <string name="rc_new_receipt_title">Seu comprovante</string>
+    <string name="rc_new_receipt_subtitle">role para ver · mantenha pressionado para compartilhar</string>
+    <string name="rc_new_receipt_top_genres">Gêneros mais ouvidos</string>
+    <string name="rc_new_hint_double_tap">Toque 2 vezes para pausar</string>
+    <string name="rc_new_hint_tap_next">Toque para pular para a próxima</string>
+    <string name="rc_new_hint_hold_share">mantenha pressionado para compartilhar</string>
+    <string name="rc_new_paused">Pausado</string>
+    <string name="rc_new_share_title">Compartilhar</string>
+    <string name="rc_new_share_photo">Foto</string>
+    <string name="rc_new_share_photo_sub">Imagem estática em alta qualidade</string>
+    <string name="rc_new_share_video">Vídeo</string>
+    <string name="rc_new_share_video_sub">Clipe animado vertical (9:16)</string>
+    <string name="rc_new_share_receipt">Salvar comprovante</string>
+    <string name="rc_new_share_receipt_sub">Imagem completa do comprovante com fundo</string>
+    <string name="rc_new_exporting_photo">Salvando foto…</string>
+    <string name="rc_new_exporting_video">Renderizando vídeo… %1$d%%</string>
+    <string name="rc_new_exporting_receipt">Salvando comprovante…</string>
+    <string name="rc_new_export_saved">Salvo na galeria</string>
+    <string name="rc_new_export_failed">Não foi possível criar este arquivo. Tente novamente daqui a pouco.</string>
+    <string name="rc_new_export_cancel">Cancelar</string>
+    <string name="rc_new_share_chooser">Compartilhar seu Rewind do Mochy</string>
+    <string name="rw_brand_name">Rewrap</string>
+    <string name="rw_empty_history">Ouça algumas músicas para liberar seu Rewrap.</string>
+    <string name="rw_year_stories">Um ano pode ter\nmuitas histórias</string>
+    <string name="rw_small_part_eyebrow">e isto é</string>
+    <string name="rw_small_part_title">só uma pequena parte\ndelas</string>
+    <string name="rw_minutes_giant">MINUTOS</string>
+    <string name="rw_my_minutes">Meus minutos</string>
+    <string name="rw_biggest_day">meu maior dia\nde música</string>
+    <string name="rw_again_and_again">De novo e de novo\n\nVocê ouviu\neste artista</string>
+    <plurals name="rw_plays_this_year"><item quantity="one">%1$s reprodução neste ano</item><item quantity="other">%1$s reproduções neste ano</item></plurals>
+    <plurals name="rw_minutes_count"><item quantity="one">%1$s minuto</item><item quantity="other">%1$s minutos</item></plurals>
+    <string name="rw_top_artists">meus artistas mais ouvidos</string>
+    <string name="rw_streak_in_a_row">%1$d seguidas</string>
+    <string name="rw_streak_fav_in">seu favorito em %1$s</string>
+    <string name="rw_songs_total_lead">No total, você ouviu</string>
+    <plurals name="rw_songs_this_year"><item quantity="one">música neste ano</item><item quantity="other">músicas neste ano</item></plurals>
+    <string name="rw_became_fav">virou seu favorito</string>
+    <string name="rw_top_song">Música mais ouvida</string>
+    <plurals name="rw_song_plays"><item quantity="one">%1$s reprodução</item><item quantity="other">%1$s reproduções</item></plurals>
+    <string name="rw_by_artist">por %1$s</string>
+    <string name="rw_album_made_year">Este álbum\nmarcou seu ano</string>
+    <string name="rw_top_album">Álbum mais ouvido</string>
+    <plurals name="rw_album_plays"><item quantity="one">%1$s reprodução</item><item quantity="other">%1$s reproduções</item></plurals>
+    <string name="rw_first_play">primeira reprodução: %1$s</string>
+    <string name="rw_fav_genre">seu gênero favorito</string>
+    <string name="rw_card_title">Seu resumo do ano</string>
+    <string name="rw_card_sub">Músicas, artistas e álbuns mais ouvidos em uma imagem</string>
+    <string name="rw_card_user_yearly">%1$s | Anual</string>
+    <string name="rw_card_yearly">Anual</string>
+    <string name="rw_card_minutes_listened">minutos ouvindo</string>
+    <string name="rw_card_top_songs">MÚSICAS MAIS OUVIDAS</string>
+    <string name="rw_card_top_artists">ARTISTAS MAIS OUVIDOS</string>
+    <string name="rw_card_top_albums">ÁLBUNS MAIS OUVIDOS</string>
+    <string name="rw_card_brand">rewrap</string>
+    <string name="rw_card_share">Compartilhar</string>
+    <string name="rw_card_sharing">Compartilhando…</string>
+    <string name="rw_hero_title">Seu Rewrap\ndo ano chegou</string>
+    <string name="rw_hero_share">Compartilhar</string>
+    <string name="rw_outro_title">Até\no ano que vem</string>
+    <string name="rw_outro_hint">mantenha pressionado para compartilhar\ne ver algumas surpresas!</string>
 </resources>

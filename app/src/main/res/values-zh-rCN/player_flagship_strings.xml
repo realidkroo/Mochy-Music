@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the new flagship player's bottom bar: where the sound is going -->
+    <string name="flagship_output_speaker">内置扬声器</string>
+    <string name="flagship_output_wired">有线耳机</string>
+    <string name="flagship_output_usb">USB 音频</string>
+    <string name="flagship_output_bluetooth">蓝牙</string>
+    <string name="flagship_output_hdmi">HDMI</string>
+    <string name="flagship_output_change">更改音乐播放位置</string>
+
+    <!-- read out for the buttons that only show an icon -->
+    <string name="flagship_play">播放</string>
+    <string name="flagship_pause">暂停</string>
+    <string name="flagship_next">下一首</string>
+    <string name="flagship_previous">上一首</string>
+    <string name="flagship_back_ten">后退 10 秒</string>
+    <string name="flagship_forward_ten">前进 10 秒</string>
+    <string name="flagship_lyrics">歌词</string>
+    <string name="flagship_queue">播放队列</string>
+    <string name="flagship_repeat">循环</string>
+    <string name="flagship_volume">音量</string>
+
+    <!-- the flagship's controls sheet in the player editor -->
+    <string name="flagship_layout_three">上一首、播放、下一首</string>
+    <string name="flagship_layout_three_caption">三个大按钮，周围没有其他控件</string>
+    <string name="flagship_layout_ten">带 10 秒快进快退</string>
+    <string name="flagship_layout_ten_caption">前后跳 10 秒，播放按钮在中间</string>
+    <string name="flagship_layout_queue_repeat">带队列和循环</string>
+    <string name="flagship_layout_queue_repeat_caption">队列和循环在两侧，播放按钮在中间</string>
+</resources>

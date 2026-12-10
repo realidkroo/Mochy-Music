@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- About Sheet -->
+    <string name="about_app">关于应用</string>
+    <string name="about_mochy_music_version">Mochy Music | %1$s</string>
+    <string name="about_app_description">Mochy Music 是一款音乐应用，\n但有点酷。</string>
+    <string name="about_actions">操作</string>
+    <string name="about_support_me">请支持我 :3 \u2192</string>
+    <string name="about_github">Mochy Music GitHub \u2192</string>
+    <string name="about_meet_lead_dev">认识主开发者</string>
+    <string name="about_we_wont_exist">没有他们就没有我们</string>
+    <string name="about_and_more">更多 \u2192</string>
+    <string name="about_license">许可证</string>
+    <string name="about_more_license">关于许可证的更多信息</string>
+    <string name="about_license_offline_title">GNU General Public License v3.0</string>
+    <string name="about_license_offline_subtitle">离线阅读完整的 GPL-3.0 许可证</string>
+    <string name="about_license_loading">正在加载许可证文本…</string>
+    <string name="about_license_open_online">在 GitHub 上查看 \u2192</string>
+    <string name="about_license_failed">无法读取内置的许可证文件。</string>
+    <string name="about_cool_contributors">酷酷的贡献者</string>
+    <string name="about_credits">致谢</string>
+
+    <!-- Update Sheet -->
+    <string name="update_actions">操作</string>
+    <string name="update_checking">正在检查…</string>
+    <string name="update_check_for_update">检查更新</string>
+    <string name="update_downgrade_to">降级到 %1$s</string>
+    <string name="update_switch_nightly">切换到 Nightly 版</string>
+    <string name="update_not_out_yet">尚未发布</string>
+    <string name="update_help_us">帮帮我们！</string>
+    <string name="update_status_new_update">有新更新！</string>
+    <string name="update_action_update_now">立即更新</string>
+    <string name="update_status_looking">正在查找更新</string>
+    <string name="update_status_latest">你已使用最新版本</string>
+    <string name="update_status_all_good">一切正常</string>
+    <string name="update_status_failed">无法检查更新</string>
+    <string name="update_status_offline">离线？</string>
+    <string name="update_action_try_again">重试</string>
+    <string name="update_install_permission_error">请允许 Mochy“安装未知应用”，然后再次点按“在此安装”。</string>
+    <string name="update_back_desc">返回</string>
+    <string name="update_changelog">更新日志</string>
+    <string name="update_to_be_installed">待安装 -</string>
+    <string name="update_download_failed">下载失败</string>
+    <string name="update_downloading_progress">正在下载…%1$d%%</string>
+    <string name="update_no_apk">此版本没有 APK</string>
+    <string name="update_install_here">在此安装</string>
+    <string name="update_open_web">打开网页</string>
+
+    <!-- Artist Screen -->
+    <string name="artist_menu_shuffle">随机播放</string>
+    <string name="artist_menu_start_radio">开始电台</string>
+    <string name="artist_menu_copy_link">复制链接</string>
+    <string name="artist_link_label">音乐人链接</string>
+    <string name="artist_top_songs">热门歌曲</string>
+    <string name="artist_albums">专辑</string>
+    <string name="artist_singles_eps">单曲与 EP</string>
+    <string name="artist_videos">视频</string>
+    <string name="artist_concert">演唱会</string>
+    <string name="artist_featured_on">出现于</string>
+    <string name="artist_similar">相似音乐人</string>
+    <string name="artist_in_your_library">在你的媒体库中</string>
+    <string name="artist_saved_albums_of">你收藏的 %1$s 的专辑</string>
+    <string name="artist_about">关于 %1$s</string>
+    <string name="artist_load_failed">无法加载此音乐人，点按重试</string>
+
+    <!-- Playlist Screens -->
+    <string name="playlist_removed_song_from">已从 %2$s 中移除 %1$s</string>
+    <string name="playlist_fallback_name">播放列表</string>
+    <string name="playlist_drag_to_move">拖动以移动</string>
+    <string name="playlist_related">相关播放列表</string>
+    <string name="playlist_sort_order">排序</string>
+    <string name="playlist_sort_desc">（降序）</string>
+    <string name="playlist_sort_asc">（升序）</string>
+
+    <!-- Search & Genre Screens -->
+    <string name="genre_nothing_here">这里还没有内容</string>
+    <string name="genre_featured">精选</string>
+    <string name="genre_from_the_community">来自社区</string>
+    <string name="item_kind_album">专辑</string>
+    <string name="item_kind_artist">音乐人</string>
+    <string name="item_kind_playlist">播放列表</string>
+    <string name="item_kind_video">视频</string>
+    <string name="item_kind_song">歌曲</string>
+    <string name="search_category_all">全部</string>
+    <string name="search_category_music">音乐</string>
+    <string name="search_category_artist">音乐人</string>
+    <string name="search_category_video">视频</string>
+    <string name="search_category_album">专辑</string>
+    <string name="search_category_playlist">播放列表</string>
+    <string name="search_category_featured">精选</string>
+    <string name="search_top_results">最佳结果</string>
+    <string name="search_exact_matches">精确匹配</string>
+    <string name="search_no_results">无结果</string>
+    <string name="search_placeholder_tracks_albums">搜索歌曲、专辑、歌词…</string>
+    <string name="search_by_artist">%1$s</string>
+
+    <!-- Suggestion Region Sheet -->
+    <string name="suggestion_choose_region">选择推荐地区</string>
+    <string name="suggestion_search_regions">搜索地区…</string>
+    <string name="suggestion_search_desc">搜索</string>
+    <string name="suggestion_system">系统</string>
+    <string name="suggestion_system_default">系统默认</string>
+    <string name="suggestion_countries_regions">国家/地区</string>
+    <string name="suggestion_selected_desc">已选择</string>
+
+    <!-- Donate Sheet -->
+    <string name="donate_dismiss_button">不，我不要</string>
+    <string name="donate_thank_you_title">阿里嘎多！:3</string>
+    <string name="donate_subtitle">这是支持和捐赠我们的方式！</string>
+    <string name="donate_kofi">在 Ko-fi 上支持我们</string>
+    <string name="donate_sociabuzz">在 SociaBuzz 上支持我们</string>
+    <string name="donate_sociabuzz_desc">推荐部分东南亚和拉美国家/地区使用</string>
+    <string name="donate_buymeacoffee">在 Buy Me a Coffee 上支持我们</string>
+    <string name="donate_note">你的捐赠无论多少，对我们都非常非常有帮助 :3</string>
+
+    <!-- Album Screen -->
+    <string name="album_more_by_artist">%1$s 的更多作品</string>
+    <string name="album_more_by_this_artist">这位音乐人的更多作品</string>
+    <string name="album_other_versions">其他版本</string>
+    <string name="album_releases_for_you">为你推荐的新作</string>
+    <string name="album_explicit_tag">少儿不宜</string>
+    <string name="album_load_failed">无法加载此专辑，点按重试</string>
+    <string name="playlist_menu_duplicates">删除重复项</string>
+    <string name="playlist_menu_duplicates_desc">查看在此出现多次的歌曲</string>
+    <string name="duplicates_title">重复项</string>
+    <string name="duplicates_looking">正在查找出现两次的歌曲…</string>
+    <string name="duplicates_none">此播放列表中的每首歌曲都只出现一次。</string>
+    <string name="duplicates_hint">勾选的副本将被移除。重复出现的同一首歌曲已为你勾选，其他版本（如音乐视频）除非勾选否则会保留。</string>
+    <string name="duplicates_group">%1$s · %2$s</string>
+    <string name="duplicates_row_first">播放列表中的首次出现 · 第 %1$d 首</string>
+    <string name="duplicates_row_same">再次出现的同一首歌曲 · 第 %1$d 首</string>
+    <string name="duplicates_row_video">音乐视频 · 第 %1$d 首</string>
+    <string name="duplicates_row_version">另一个版本 · 第 %1$d 首</string>
+    <string name="duplicates_nothing_ticked">勾选一个副本以移除</string>
+    <string name="duplicates_removing">正在移除…</string>
+    <plurals name="duplicates_remove">
+        <item quantity="one">移除 %d 首歌曲</item>
+        <item quantity="other">移除 %d 首歌曲</item>
+    </plurals>
+    <plurals name="duplicates_removed">
+        <item quantity="one">已移除 %1$d 个来自 %2$s 的重复项</item>
+        <item quantity="other">已移除 %1$d 个来自 %2$s 的重复项</item>
+    </plurals>
+</resources>

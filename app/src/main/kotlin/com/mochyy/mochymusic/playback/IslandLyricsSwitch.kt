@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.IslandLyricsKey
 import com.mochyy.mochymusic.utils.hasOriginIsland
+import com.mochyy.mochymusic.utils.hyperIslandProtocol
 import com.mochyy.mochymusic.utils.rememberAllowedSwitch
 import com.mochyy.mochymusic.utils.rememberPreference
 
@@ -23,7 +24,9 @@ fun islandLyricsSupported(context: Context): Boolean = Build.VERSION.SDK_INT >= 
 @Composable
 fun rememberIslandLyricsSwitch(): Pair<Boolean, (Boolean) -> Unit> {
     // originos keeps live updates from other apps off its island, the line goes through the music card there and needs no permission
-    if (hasOriginIsland(LocalContext.current)) {
+    // hyperos's super island is a focus notification, not a live update, so there's nothing to ask for there either
+    val context = LocalContext.current
+    if (hasOriginIsland(context) || hyperIslandProtocol(context) >= 3) {
         val (on, setOn) = rememberPreference(IslandLyricsKey, defaultValue = false)
         return on to setOn
     }

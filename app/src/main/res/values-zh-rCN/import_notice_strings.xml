@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_notice_channel">音乐导入</string>
+    <string name="import_notice_finished">导入完成</string>
+    <string name="import_notice_matched">已匹配 %1$d / %2$d 首歌曲</string>
+    <string name="import_notice_resync_failed">无法重新同步“%1$s”。%2$s</string>
+    <plurals name="import_notice_added_missing">
+        <item quantity="one">已向“%2$s”添加 %1$d 首新歌，另有 %3$d 首在 YouTube Music 上没有找到</item>
+        <item quantity="other">已向“%2$s”添加 %1$d 首新歌，另有 %3$d 首在 YouTube Music 上没有找到</item>
+    </plurals>
+    <plurals name="import_notice_added">
+        <item quantity="one">已向“%2$s”添加 %1$d 首新歌</item>
+        <item quantity="other">已向“%2$s”添加 %1$d 首新歌</item>
+    </plurals>
+    <plurals name="import_notice_missing">
+        <item quantity="one">在 YouTube Music 上没有找到 %1$d 首新歌</item>
+        <item quantity="other">在 YouTube Music 上没有找到 %1$d 首新歌</item>
+    </plurals>
+    <string name="import_notice_up_to_date">“%1$s”已是最新</string>
+    <string name="import_notice_many_added">新增歌曲：%1$d；已更新的播放列表：%2$d</string>
+    <plurals name="import_notice_many_current">
+        <item quantity="one">你的 %1$d 个已导入播放列表已是最新</item>
+        <item quantity="other">你的 %1$d 个已导入播放列表已是最新</item>
+    </plurals>
+    <string name="import_notice_many_failed">无法重新同步 %1$s</string>
+    <string name="import_notice_preview_failed">预览 CSV 文件失败</string>
+    <string name="media_info_copied">已复制 %1$s</string>
+    <string name="update_notice_available">Mochy %1$s 已发布</string>
+    <string name="update_notice_details">点按查看新内容。</string>
+</resources>

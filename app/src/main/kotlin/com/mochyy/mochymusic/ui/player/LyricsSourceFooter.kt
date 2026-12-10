@@ -122,7 +122,8 @@ private fun ReadingCredit(rawLyrics: String?) {
     val switch = remember(rawLyrics) {
         rawLyrics?.let { romanizeSwitchFor(com.mochyy.mochymusic.lyrics.LyricsUtils.parseLyricsCached(it)) }
     }
-    val (on) = com.mochyy.mochymusic.utils.rememberPreference(switch ?: com.mochyy.mochymusic.constants.LyricsRomanizeJapaneseKey, defaultValue = true)
+    val key = switch ?: com.mochyy.mochymusic.constants.LyricsRomanizeJapaneseKey
+    val (on) = com.mochyy.mochymusic.utils.rememberPreference(key, defaultValue = com.mochyy.mochymusic.constants.defaultRomanize(key))
     val (script) = com.mochyy.mochymusic.utils.rememberPreference(
         com.mochyy.mochymusic.constants.LyricsReadingScriptKey,
         defaultValue = com.mochyy.mochymusic.constants.defaultReadingScript(),

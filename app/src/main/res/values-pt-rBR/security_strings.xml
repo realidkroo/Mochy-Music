@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Configurações de segurança e privacidade -->
+<resources>
+    <string name="security_settings">Segurança e privacidade</string>
+    <string name="security_section_lock">Bloqueio</string>
+    <string name="security_passcode_lock">Bloqueio por código</string>
+    <string name="security_passcode_lock_desc">Solicita o código do seu perfil sempre que o Mochy é iniciado. A música continua tocando pela notificação.</string>
+    <string name="security_section_privacy">Privacidade</string>
+    <string name="security_block_audio">Bloquear gravação de áudio</string>
+    <string name="security_block_audio_desc">Gravadores de tela e outros apps recebem silêncio em vez da sua música. As legendas instantâneas continuam funcionando.</string>
+    <string name="security_section_network">Rede</string>
+    <string name="security_allow_http">Permitir HTTP</string>
+    <string name="security_allow_http_desc">Permite que módulos usem HTTP sem criptografia para acessar um servidor neste celular, como um servidor no Termux, ou na sua rede doméstica e no Tailscale. O acesso à internet continua usando HTTPS, e um módulo neste celular só alcança a porta configurada para ele.</string>
+</resources>

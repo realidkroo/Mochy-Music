@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- audio pass: audio lab's page for usb dacs, bluetooth codecs and bit-perfect output -->
+    <string name="audiopass_hub_title">Audio Pass</string>
+    <string name="audiopass_title_first">DAC 的</string>
+    <string name="audiopass_title_second">那些事</string>
+    <string name="audiopass_joined">%1$s · %2$s</string>
+
+    <string name="audiopass_status_label">状态</string>
+    <string name="audiopass_status_connected">已连接</string>
+    <string name="audiopass_status_driven">由 Mochy 驱动</string>
+    <string name="audiopass_status_bluetooth">蓝牙</string>
+    <string name="audiopass_status_wired">耳机</string>
+    <string name="audiopass_status_none">未连接</string>
+    <string name="audiopass_status_none_hint">插入 USB DAC / 连接耳机。</string>
+    <string name="audiopass_kind_usb">USB DAC</string>
+    <string name="audiopass_kind_speaker">手机扬声器</string>
+
+    <string name="audiopass_info_dac">DAC</string>
+    <string name="audiopass_info_maker">制造商</string>
+    <string name="audiopass_info_usb">USB 音频</string>
+    <string name="audiopass_info_takes">支持</string>
+    <string name="audiopass_info_bitperfect">比特完美</string>
+    <string name="audiopass_info_mixer">Android 混音器</string>
+    <string name="audiopass_info_id">ID</string>
+    <string name="audiopass_info_power">功耗</string>
+    <string name="audiopass_info_mic">麦克风</string>
+    <string name="audiopass_info_headphones">耳机</string>
+    <string name="audiopass_info_codec">编解码器</string>
+    <string name="audiopass_info_quality">音质</string>
+    <string name="audiopass_info_also">还支持</string>
+    <string name="audiopass_info_output">输出</string>
+    <string name="audiopass_info_playing">正在播放</string>
+
+    <string name="audiopass_value_uac">UAC %1$d</string>
+    <string name="audiopass_value_uac_async">UAC %1$d · 独立时钟运行</string>
+    <string name="audiopass_value_any_rate">任意采样率</string>
+    <string name="audiopass_value_khz">%1$s kHz</string>
+    <string name="audiopass_value_bits">%1$s-bit</string>
+    <string name="audiopass_value_needs_14">需要 Android 14</string>
+    <string name="audiopass_value_not_offered">此 DAC 不提供</string>
+    <string name="audiopass_value_power">最高耗电 %1$d mA</string>
+    <string name="audiopass_value_firmware">%1$s · 固件 %2$s</string>
+    <string name="audiopass_value_yes">是</string>
+    <string name="audiopass_value_no">否</string>
+    <string name="audiopass_value_kbps">%1$d kbps</string>
+    <string name="audiopass_value_adaptive">自适应</string>
+    <string name="audiopass_value_jack">耳机插孔</string>
+    <string name="audiopass_value_le_audio">LE Audio</string>
+    <string name="audiopass_value_unknown">本机暂未提供此信息</string>
+
+    <string name="audiopass_bt_reencoded">蓝牙总会重新编码音乐，因此永远无法比特完美。更好的编解码器只是损失更少。</string>
+    <string name="audiopass_bt_lossless">aptX Lossless 在信号良好时可保持 CD 音质。</string>
+    <string name="audiopass_bt_better">你的耳机可以使用 %1$s，但当前播放的是 %2$s。可在开发者选项中切换。</string>
+    <string name="audiopass_bt_ldac_low">LDAC 当前设为 %1$s。手机在附近时，990 kbps 音质最佳。</string>
+    <string name="audiopass_bt_open_developer">打开开发者选项</string>
+    <string name="audiopass_bt_developer_off">请先开启开发者选项：在“关于手机”中连续点击版本号 7 次。</string>
+    <string name="audiopass_bt_permission">显示编解码器</string>
+    <string name="audiopass_bt_permission_hint">Mochy 需要“附近设备”权限才能查看耳机使用的编解码器。</string>
+    <string name="audiopass_bt_unknown_hint">本机不会直接向应用告知编解码器，切换后便会显示在这里。</string>
+
+    <string name="audiopass_options">选项</string>
+    <string name="audiopass_prefer_usb">连接时使用 DAC</string>
+    <string name="audiopass_hires">高解析输出（32-bit）</string>
+    <string name="audiopass_exclusive">独占输出</string>
+    <string name="audiopass_resampler">Mochy 自带高保真重采样器</string>
+    <string name="audiopass_passthrough">比特完美直通</string>
+    <string name="audiopass_modes">模式</string>
+    <string name="audiopass_mode_native">原生</string>
+    <string name="audiopass_mode_native_desc">Mochy 使用 libFLAC 自行解码 FLAC，并以每首歌曲自身的采样率发送到 DAC，这是本机最好的方式。只有当 DAC 不支持某个采样率时，Mochy 自己的滤波器才会进行转换。</string>
+    <string name="audiopass_mode_song_rate">歌曲采样率</string>
+    <string name="audiopass_mode_song_rate_desc">Android 以每首歌曲自身的采样率驱动 DAC，效果依然可用。</string>
+    <string name="audiopass_mode_bit_perfect">比特完美</string>
+    <string name="audiopass_mode_bit_perfect_desc">Android 将每首无损歌曲原样交给 DAC。</string>
+    <string name="audiopass_mode_direct_usb">USB 直连</string>
+    <string name="audiopass_mode_direct_usb_desc">Mochy 可在任何 Android 版本上自行驱动 DAC，并在 DAC 上调节音量。需要授予 USB 访问权限。</string>
+    <string name="audiopass_mode_exclusive_usb">USB 独占</string>
+    <string name="audiopass_mode_exclusive_usb_desc">DAC 仅供 Mochy 使用，并以歌曲的采样率打开。并非所有手机都支持。</string>
+    <string name="audiopass_mode_exclusive_dac">内置 DAC</string>
+    <string name="audiopass_mode_exclusive_dac_desc">适用于自带 DAC 的音乐播放器：耳机插孔仅供 Mochy 使用。</string>
+    <string name="audiopass_mode_needs">需要 Android %1$s</string>
+
+    <string name="audiopass_blockers_title">比特完美需先关闭以下项目</string>
+    <string name="audiopass_blockers_clear_title">一切就绪</string>
+    <string name="audiopass_blockers_button">关闭这些项目</string>
+    <string name="audiopass_blocker_equalizer">均衡器</string>
+    <string name="audiopass_blocker_fx">音频效果</string>
+    <string name="audiopass_blocker_volume">音量低于 100%</string>
+    <string name="audiopass_blocker_normalization">均衡各歌曲音量（标准化）</string>
+    <string name="audiopass_blocker_speed">倍速或变调</string>
+    <string name="audiopass_blocker_transitions">淡入淡出或淡化效果</string>
+    <string name="audiopass_blocker_mix_it">当前播放列表开启了 Mix It（请在该播放列表设置中关闭）</string>
+    <string name="audiopass_blocker_silence">跳过静音或触感反馈</string>
+    <string name="audiopass_blocker_lossy">有损歌曲（YouTube、Apple Music）始终以普通方式播放。</string>
+    <string name="audiopass_now_bitperfect">比特完美输出至 %1$s · %2$s kHz · %3$s-bit</string>
+    <string name="audiopass_now_untouched">原样输出至 %1$s · %2$s kHz · %3$s-bit。歌曲本身在到达这里之前已被压缩。</string>
+    <string name="audiopass_now_inexact">原样送达 %1$s，但这首歌的采样在 Mochy 收到之前已被取整。</string>
+    <string name="audiopass_now_converted">独占输出至 %1$s · %2$s → %3$s kHz · %4$s-bit。DAC 不支持歌曲自身的采样率，因此由 Mochy 自己的滤波器进行转换。</string>
+    <string name="audiopass_now_scaled">独占输出至 %1$s · %2$s kHz · %3$s-bit，但手机音量未开满时，Android 可能会缩放采样。如需比特完美，请先调低功放音量，再将手机音量开到最大。</string>
+    <string name="audiopass_now_waiting">已就绪。下一首可直通的歌曲将直接送入 DAC。</string>
+    <string name="audiopass_now_fell">一首 %1$s kHz %2$s-bit 的歌曲无法以此方式打开 DAC，因此以普通方式播放。</string>
+    <string name="audiopass_usb_title">USB 直连</string>
+    <string name="audiopass_usb_permission">允许 USB 访问</string>
+    <string name="audiopass_usb_permission_hint">每次插入 DAC 时 Android 都会询问。授予权限之前，歌曲以普通方式播放。</string>
+    <string name="audiopass_usb_no_dac">插入 USB DAC，剩下的交给 Mochy。</string>
+    <string name="audiopass_fixed_volume">无自带音量的 DAC</string>
+    <string name="audiopass_usb_driver">USB 驱动</string>
+    <string name="audiopass_usb_driver_mochy">Mochy 自带</string>
+    <string name="audiopass_usb_driver_libusb">libusb</string>
+    <string name="audiopass_usb_driver_desc">Mochy 自带驱动直接与 DAC 通信。libusb 是许多 USB 音频播放器使用的开源库；如果 DAC 出现咔嗒声、无声或无法启动，可以试试它，若无改善再切换回来。</string>
+    <string name="audiopass_every_rate">所有采样率，包括 DAC 未列出的</string>
+    <string name="audiopass_every_rate_desc">即使 DAC 标称不支持，也按歌曲自身的采样率发送。有些 DAC 播放完美，有些则会爆音。可以试试，如果某个采样率听起来变差，再关掉它。</string>
+    <string name="audiopass_dac_volume">DAC 音量</string>
+    <string name="audiopass_dac_volume_desc">在 DAC 自身上调节，因此音乐不会被缩放。音量键同样可以调节。</string>
+    <string name="audiopass_value_db">%1$s dB</string>
+    <string name="audiopass_blocker_lossy_direct">有损歌曲也会原样送入 DAC，只是在到达这里之前已被压缩。</string>
+    <string name="audiopass_blockers_restore">重新开启这些项目</string>
+    <string name="audiopass_beta">BETA</string>
+
+    <!-- the stats sheet's line on whether this song went straight to the DAC, and why not -->
+    <string name="audiopass_stat_label">直通</string>
+    <string name="audiopass_stat_off">关闭，歌曲经过 Android 混音器</string>
+    <string name="audiopass_stat_song_rate">歌曲采样率：Android 仍会混音</string>
+    <string name="audiopass_stat_old_android">此模式需要 Android %1$s</string>
+    <string name="audiopass_stat_blocked">等待关闭以下项目：%1$s</string>
+    <string name="audiopass_stat_skip_busy">淡入淡出中的另一首歌正在使用 DAC</string>
+    <string name="audiopass_stat_skip_format">此歌曲的格式无法直接送入 DAC</string>
+    <string name="audiopass_stat_skip_lossy">此模式下有损歌曲以普通方式播放</string>
+    <string name="audiopass_stat_skip_decoded_16">这首歌在直通开启前已开始播放，因此已被截断为 16-bit。下一首将直接送入 DAC</string>
+    <string name="audiopass_stat_skip_fell">此采样率与位深之前无法打开 DAC，因此以普通方式播放</string>
+    <string name="audiopass_stat_skip_no_dac">未找到适用于此模式的 DAC。请插入 DAC 或选择其他模式</string>
+    <string name="audiopass_stat_skip_no_access">Mochy 尚无法使用 DAC。请在 Audio Pass 页面点击“允许 USB 访问”</string>
+    <string name="audiopass_stat_skip_dac_cant">你的 DAC 没有适用于此歌曲采样率与位深的设置</string>
+    <string name="audiopass_stat_unknown">已开启，但这首歌以普通方式播放</string>
+
+    <!-- asked when passthrough is switched on while something still changes the sound -->
+    <string name="audiopass_offer_title">有几项设置挡住了直通</string>
+    <string name="audiopass_offer_body">直通仅在没有任何处理改变声音时生效。以下项目当前处于开启状态：</string>
+    <string name="audiopass_offer_keep">保持开启</string>
+</resources>

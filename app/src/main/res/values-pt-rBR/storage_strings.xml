@@ -103,4 +103,15 @@
     <string name="storage_import_title">Substituir sua biblioteca?</string>
     <string name="storage_import_message">Tudo o que está no Mochy agora será substituído pelo conteúdo da exportação, incluindo biblioteca, histórico, downloads e configurações. Seus logins serão mantidos. O Mochy será reiniciado uma vez para concluir.</string>
     <string name="storage_import_action">Escolher o arquivo .zip</string>
+    <string name="storage_legend_local_covers">Capas das músicas locais</string>
+    <string name="storage_clear_local_covers">Limpar capas das músicas locais</string>
+    <string name="storage_local_covers_detail">%1$s em imagens salvas dos seus arquivos de música</string>
+    <string name="storage_clear_local_covers_title">Limpar as capas das músicas locais?</string>
+    <string name="storage_clear_local_covers_message">As imagens salvas pelo Mochy dos seus arquivos de música serão excluídas. Suas músicas e os arquivos originais não serão alterados. A capa de cada música será recuperada quando ela tocar. Para recuperar todas, acesse Biblioteca → Local → Verificar novamente.</string>
+    <string name="storage_clear_local_covers_action">Limpar capas</string>
+    <string name="storage_export_destination">Onde exportar</string>
+    <string name="storage_export_to_card">Exportar para %1$s</string>
+    <string name="storage_export_card_detail">Salva na pasta mochy-preserve do cartão de memória</string>
+    <string name="storage_export_pick_folder">Outra pasta</string>
+    <string name="storage_export_pick_folder_detail">Escolha qualquer pasta neste celular ou em um cartão de memória</string>
 </resources>

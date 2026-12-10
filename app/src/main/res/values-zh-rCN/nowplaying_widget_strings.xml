@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_np_2x2">正在播放 2×2</string>
+    <string name="widget_np_4x1">正在播放 4×1</string>
+    <string name="widget_np_4x2">正在播放 4×2</string>
+    <string name="widget_np_description">正在播放卡片，含上一首、播放和下一首</string>
+    <string name="widget_np_pill_description">纤细的正在播放胶囊，含喜欢、播放和循环控制</string>
+    <string name="widget_np_preview_title">歌名</string>
+    <string name="widget_np_preview_artist">音乐人</string>
+    <string name="widget_np_preview_title_artist">歌名 - 音乐人</string>
+    <string name="widget_np_previous">上一首</string>
+    <string name="widget_np_next">下一首</string>
+    <string name="widget_np_repeat">循环</string>
+    <string name="widget_np_lyrics_unavailable">暂无歌词</string>
+    <string name="widget_np_lyrics_loading">正在查找歌词…</string>
+    <string name="widget_np_lyrics_not_synced">这首歌的歌词未同步</string>
+    <string name="widget_np_time_zero">00:00</string>
+</resources>

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stage_title_first">3D</string>
+    <string name="stage_title_second">模拟</string>
+
+    <string name="stage_card_title">3D 模拟</string>
+    <string name="stage_open">打开房间</string>
+    <string name="stage_room_hint">拖动圆点可移动，双指可抬起，拖动房间可旋转视角</string>
+    <string name="stage_reset_view">重置视角</string>
+
+    <string name="stage_source_vocal">人声</string>
+    <string name="stage_source_center">中置</string>
+    <string name="stage_source_left">左</string>
+    <string name="stage_source_right">右</string>
+    <string name="stage_source_ambience">环境声</string>
+    <string name="stage_source_sub">低音</string>
+    <string name="stage_source_numbered">%1$s %2$d</string>
+    <string name="stage_you">你</string>
+    <string name="stage_add">添加声音</string>
+    <string name="stage_add_title">添加到房间</string>
+    <string name="stage_add_count">房间内 %1$d / %2$d</string>
+    <string name="stage_add_full">%1$d 个已全部在房间内</string>
+    <string name="stage_remove">移除</string>
+    <string name="stage_mute">静音</string>
+    <string name="stage_solo">独奏</string>
+
+    <string name="stage_axis_side">左右</string>
+    <string name="stage_axis_height">高度</string>
+    <string name="stage_axis_depth">前后</string>
+    <string name="stage_level">音量</string>
+    <string name="stage_width">宽度</string>
+    <string name="stage_facing">朝向</string>
+    <string name="stage_middle">居中</string>
+    <string name="stage_meters_left">左 %1$s 米</string>
+    <string name="stage_meters_right">右 %1$s 米</string>
+    <string name="stage_meters_up">上 %1$s 米</string>
+    <string name="stage_meters_front">前 %1$s 米</string>
+    <string name="stage_meters_back">后 %1$s 米</string>
+    <string name="stage_facing_ahead">正前方</string>
+    <string name="stage_facing_left">左 %1$d°</string>
+    <string name="stage_facing_right">右 %1$d°</string>
+
+    <string name="stage_presets">房间</string>
+    <string name="stage_preset_studio">录音室</string>
+    <string name="stage_preset_living">客厅</string>
+    <string name="stage_preset_front_row">前排</string>
+    <string name="stage_preset_on_stage">舞台上</string>
+    <string name="stage_preset_around">环绕</string>
+    <string name="stage_preset_hall">音乐厅</string>
+
+    <string name="stage_room">房间</string>
+    <string name="stage_room_size">大小</string>
+    <string name="stage_room_size_value">%1$s × %2$s 米</string>
+    <string name="stage_walls_soft">柔软</string>
+    <string name="stage_walls_wood">木质</string>
+    <string name="stage_walls_concrete">混凝土</string>
+    <string name="stage_room_amount">房间声</string>
+    <string name="stage_output_level">输出音量</string>
+
+    <string name="stage_output">播放设备</string>
+    <string name="stage_output_phone">手机扬声器</string>
+    <string name="stage_output_wired">有线耳机</string>
+    <string name="stage_output_usb">USB 音频</string>
+    <string name="stage_output_bluetooth">蓝牙</string>
+    <string name="stage_output_hdmi">电视或 HDMI</string>
+    <string name="stage_kind_headphones">耳机</string>
+    <string name="stage_kind_speaker">扬声器</string>
+    <string name="stage_output_guessed">Mochy 根据设备猜测的结果。如不正确，请选择正确的设备。</string>
+    <string name="stage_output_set">你已为此设备选择了该项。</string>
+    <string name="stage_output_reset">让 Mochy 猜测</string>
+    <string name="stage_on_speakers">在扬声器上</string>
+    <string name="stage_speakers_off">关闭</string>
+    <string name="stage_speakers_stereo">纯立体声</string>
+    <string name="stage_speakers_3d">保持 3D</string>
+    <string name="stage_speakers_note">3D 音效是为双耳设计的。在扬声器上，纯立体声会保留你设置的左右布局，房间效果仍在。</string>
+
+    <string name="stage_surround_note">环绕声与 Atmos 歌曲从下一首起使用各自的声道作为声源。</string>
+    <string name="stage_credit">耳部测量数据来自 MIT 媒体实验室 Bill Gardner 与 Keith Martin 的 KEMAR 数据集。</string>
+    <string name="stage_spatial_note">3D 模拟已开启，因此由它来定位声音。</string>
+</resources>

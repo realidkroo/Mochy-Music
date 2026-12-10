@@ -74,6 +74,8 @@ class CloudBackupViewModel @Inject constructor(
 
     suspend fun loginUri(kind: CloudKind): Uri = signIn.loginUri(kind)
 
+    suspend fun connectGoogleDrive(email: String) = manager.connectGoogleDrive(email)
+
     fun cancelWaiting() = signIn.cancelWaiting()
 
     fun dismissLoginProblem() = signIn.dismissProblem()

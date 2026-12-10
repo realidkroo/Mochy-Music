@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="platform_generated_empty">没有与“%1$s”匹配的内容</string>
+    <string name="platform_duration_hours_minutes">%1$d小时%2$d分钟</string>
+    <string name="platform_duration_minutes">%1$d分钟</string>
+    <string name="platform_stats_pair">%1$s · %2$s</string>
+    <string name="platform_artist_subscribers">%1$s 位订阅者</string>
+    <string name="platform_artist_monthly_listeners">%1$s 月听众</string>
+    <string name="platform_artist_see_all">查看全部</string>
+    <string name="platform_stats_ruler_description">正在显示 %1$s，拖动以选择其他内容。</string>
+    <string name="platform_volume_level">音量</string>
+    <string name="platform_audio_available">可用</string>
+    <string name="platform_device_connected">已连接</string>
+    <string name="platform_external_speaker">外接扬声器</string>
+    <string name="platform_audio_load_failed">加载设备失败：%1$s</string>
+    <string name="platform_cast_play_first">请先播放一首歌再投屏</string>
+    <string name="platform_cast_stop">停止投屏</string>
+    <string name="platform_cast_active">正在投屏</string>
+    <string name="platform_cast_target">投屏到</string>
+    <string name="platform_cast_none">未找到投屏设备</string>
+    <string name="platform_cast_same_wifi">请确保你的设备连接了同一 Wi-Fi 网络</string>
+</resources>

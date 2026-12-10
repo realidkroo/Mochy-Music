@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- android auto -->
+    <string name="car_tab_home">首页</string>
+    <string name="car_tab_remote">遥控</string>
+    <string name="car_tab_recent">最近</string>
+    <string name="car_tab_library">媒体库</string>
+
+    <string name="car_quick_picks">歌曲快选</string>
+    <string name="car_categories">分类</string>
+    <string name="car_home_empty">在手机上播放几首歌，你的精选就会出现在这里！</string>
+
+    <string name="car_recent_songs">歌曲</string>
+    <string name="car_recent_lists">专辑和播放列表</string>
+    <string name="car_recent_empty">你播放过的歌曲会出现在这里。</string>
+
+    <string name="car_liked">喜欢的歌曲</string>
+    <string name="car_downloaded">已下载</string>
+    <string name="car_playlists">播放列表</string>
+    <string name="car_albums">专辑</string>
+    <string name="car_artists">音乐人</string>
+    <string name="car_list_empty">这里还没有内容。</string>
+    <string name="car_couldnt_load">加载失败。请检查网络后重试。</string>
+    <string name="car_shuffle">随机播放</string>
+
+    <string name="car_lyrics">歌词</string>
+    <string name="car_lyrics_on_player">在播放器上显示</string>
+    <string name="car_lyrics_none">这首歌没有歌词。</string>
+    <string name="car_lyrics_player_on">开车时歌词可能会显示在播放器上，嘿，这还是测试功能！</string>
+    <string name="car_lyrics_player_off">播放器上的歌词已关闭。</string>
+
+    <string name="car_pair_code">配对码</string>
+    <string name="car_pair_status">状态</string>
+    <string name="car_pair_how">如何配对</string>
+    <string name="car_pair_steps">在另一部手机上打开 Mochy，前往“设置 › 设备集成 › 添加设备”，然后输入此配对码。两部手机需要连接同一 Wi-Fi。</string>
+    <string name="car_pair_waiting">未连接。正在等待手机配对。</string>
+    <string name="car_pair_connected">已连接到 %1$s</string>
+    <plurals name="car_pair_connected_more">
+        <item quantity="one">已连接到 %1$s 和另外 %2$d 部手机</item>
+        <item quantity="other">已连接到 %1$s 和另外 %2$d 部手机</item>
+    </plurals>
+    <string name="car_pair_getting_code">正在准备配对码…</string>
+</resources>

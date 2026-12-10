@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="module_adds_catalog">Catálogo e pesquisa</string>
+    <string name="module_adds_cover">Capas</string>
+    <string name="module_adds_canvas">Canvas</string>
+
+    <string name="byos_offline_badge">Modo local e off-line</string>
+    <string name="byos_no_pack_title">Nenhum pacote de fontes instalado</string>
+    <string name="byos_no_pack_body">O Mochy funciona localmente e sem conexão até você adicionar um pacote de fontes .mochypck para streaming, pesquisa, capas ou letras.</string>
+    <string name="byos_import_pack">Importar .mochypck</string>
+    <string name="byos_open_modules">Gerenciar módulos e pacotes</string>
+
+    <string name="modules_pack_verified">Pacote oficial verificado</string>
+    <string name="modules_pack_community">Pacote da comunidade</string>
+    <string name="modules_pack_preinstalled">Pré-instalado</string>
+    <string name="modules_pack_trust_title">Instalar pacote da comunidade?</string>
+    <string name="modules_pack_trust_body">Este arquivo .mochypck não foi assinado com a chave do Mochy. O código dele é executado em um ambiente isolado e protegido, sem acesso aos seus arquivos, logins e chaves, mas ainda pode ver o que o Mochy solicita, como as músicas que você pesquisa. Adicione apenas pacotes de pessoas em quem confia.</string>
+    <string name="modules_pack_fingerprint">SHA-256: %1$s</string>
+    <string name="modules_pack_providers_count">%1$d provedores incluídos</string>
+    <string name="modules_pack_invalid">Não foi possível verificar este arquivo .mochypck: %1$s</string>
+    <string name="modules_choose_pack_or_zip">Escolha arquivos .mochypck ou .zip</string>
+
+    <plurals name="modules_pack_brings">
+        <item quantity="one">Também adiciona %d módulo</item>
+        <item quantity="other">Também adiciona %d módulos</item>
+    </plurals>
+    <string name="modules_pack_module_in_pack">Incluído no pacote</string>
+    <string name="modules_pack_module_from_store">Da loja de módulos</string>
+    <plurals name="modules_pack_remove_modules">
+        <item quantity="one">Também remove o módulo que ele adicionou</item>
+        <item quantity="other">Também remove os %d módulos que ele adicionou</item>
+    </plurals>
+    <string name="modules_pack_skipped">%1$s não foi adicionado: %2$s</string>
+
+    <string name="pack_module_broken">Algo deu errado ao adicionar o módulo</string>
+    <string name="pack_module_store_failed">Não foi possível obtê-lo na loja de módulos</string>
+    <string name="pack_module_store_signed_out">Entre na loja de módulos para adicioná-lo</string>
+    <string name="pack_module_not_a_module">Este item não pode ser adicionado por um pacote</string>
+    <string name="pack_module_have_it">Você já tem este item</string>
+
+    <string name="cipher_byos_status_pack">Gerenciado pelo pacote de fontes</string>
+    <string name="cipher_byos_status_none">Nenhum pacote de streaming instalado</string>
+    <string name="cipher_byos_desc">A descriptografia do streaming e os scripts do player ficam no pacote de backend .mochypck instalado, e não no núcleo do Mochy.</string>
+    <string name="cipher_byos_refresh_done">Solicitada a preparação do mecanismo de streaming no pacote ativo.</string>
+    <string name="cipher_byos_cleared">Os caches do mecanismo de streaming do pacote ativo foram limpos.</string>
+</resources>

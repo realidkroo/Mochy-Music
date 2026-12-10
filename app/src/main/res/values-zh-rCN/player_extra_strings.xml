@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Playback logs -->
+    <string name="playback_logs_clip_label">播放日志</string>
+
+    <!-- Manage downloads sheet -->
+    <string name="storage_manage_sort_by">排序方式 - </string>
+    <string name="storage_manage_sort_size">大小</string>
+    <string name="storage_manage_sort_name">名称</string>
+    <string name="storage_manage_sort_recent">最近下载</string>
+    <string name="storage_manage_sort_most_played">最常播放</string>
+    <string name="storage_manage_sort_least_played">最少播放</string>
+    <string name="storage_manage_done">完成</string>
+    <string name="storage_manage_remove_one">移除 1 首歌曲 · %1$s</string>
+    <string name="storage_manage_remove_many">移除 %1$d 首歌曲 · %2$s</string>
+    <string name="storage_manage_confirm_remove_one">要移除这首下载吗？</string>
+    <string name="storage_manage_confirm_remove_many">要移除 %1$d 首下载吗？</string>
+    <string name="storage_manage_confirm_message">它们将从本手机删除，但仍保留在媒体库中，播放时可再次在线播放。</string>
+    <string name="storage_manage_confirm_action">移除</string>
+    <string name="storage_manage_search_placeholder">搜索已下载内容</string>
+    <string name="storage_manage_song_single">首歌曲</string>
+    <string name="storage_manage_song_plural">首歌曲</string>
+    <string name="storage_manage_empty_note">尚未下载任何内容。下载的歌曲会显示在这里。</string>
+    <string name="storage_manage_no_match">没有与“%1$s”匹配的下载。</string>
+    <string name="storage_manage_shelf_biggest">最大</string>
+    <string name="storage_manage_shelf_less_listened">很少收听</string>
+    <string name="storage_manage_shelf_less_listened_sub">下载已久，很少播放</string>
+    <string name="storage_manage_all">全部</string>
+    <string name="storage_manage_unpick">取消选择</string>
+    <string name="storage_manage_pick_all">全选</string>
+
+    <!-- Playlist menu & sheets -->
+    <string name="sheet_label_recents">最近</string>
+    <string name="sheet_label_results">结果</string>
+    <string name="sheet_label_all">全部</string>
+
+    <!-- Device output -->
+    <string name="ps_device_usb_audio">USB 音频</string>
+    <string name="ps_device_usb_dac">USB DAC</string>
+</resources>

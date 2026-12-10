@@ -31,6 +31,7 @@ import com.mochyy.mochymusic.backup.CloudAccount
 import com.mochyy.mochymusic.backup.CloudBackupStep
 import com.mochyy.mochymusic.backup.CloudKind
 import com.mochyy.mochymusic.backup.CloudLogin
+import com.mochyy.mochymusic.backup.GoogleDriveSignIn
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.SettingsGroup
@@ -63,6 +64,13 @@ fun BackupScreen(
     val account by viewModel.account.collectAsState()
     val login by viewModel.login.collectAsState()
     val step by viewModel.step.collectAsState()
+    val driveAvailable = GoogleDriveSignIn.available(context)
+    val signInToDrive = rememberGoogleDriveLogin(
+        onAuthorized = viewModel::connectGoogleDrive,
+        onProblem = { problem ->
+            Toast.makeText(context, viewModel.messageOf(problem), Toast.LENGTH_LONG).show()
+        },
+    )
 
     LaunchedEffect(login) {
         (login as? CloudLogin.Failed)?.let {
@@ -106,6 +114,10 @@ fun BackupScreen(
     }
 
     fun signIn(kind: CloudKind) {
+        if (kind == CloudKind.GoogleDrive) {
+            signInToDrive()
+            return
+        }
         if (kind == CloudKind.WebDav) {
             openWebDav()
             return
@@ -135,7 +147,10 @@ fun BackupScreen(
         CloudGroup(
             account = account,
             login = login,
-            isConfigured = viewModel::isConfigured,
+            showDrive = driveAvailable || account?.kind == CloudKind.GoogleDrive,
+            isConfigured = { kind ->
+                if (kind == CloudKind.GoogleDrive) driveAvailable else viewModel.isConfigured(kind)
+            },
             onSignIn = ::signIn,
             onDisconnect = viewModel::disconnect,
         )
@@ -159,11 +174,13 @@ fun BackupScreen(
 private fun CloudGroup(
     account: CloudAccount?,
     login: CloudLogin,
+    showDrive: Boolean,
     isConfigured: (CloudKind) -> Boolean,
     onSignIn: (CloudKind) -> Unit,
     onDisconnect: () -> Unit,
 ) {
-    val clouds = ShownClouds.map { kind ->
+    val providers = if (showDrive) ShownClouds + CloudKind.GoogleDrive else ShownClouds
+    val clouds = providers.map { kind ->
         val connected = account?.kind == kind
         val configured = isConfigured(kind)
         SettingsItem(

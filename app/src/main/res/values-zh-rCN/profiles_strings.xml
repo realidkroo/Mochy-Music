@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profiles_whos_listening">谁在听？</string>
+    <string name="profiles_or">或</string>
+    <string name="profiles_create_new">创建新个人资料</string>
+    <string name="profiles_unnamed">尚未命名</string>
+    <string name="profiles_locked_cd">已设置密码</string>
+    <string name="profiles_enter_passcode">输入密码</string>
+    <plurals name="profiles_wrong_passcode">
+        <item quantity="one">不对，还剩 %1$d 次尝试，之后需稍等片刻。</item>
+        <item quantity="other">不对，还剩 %1$d 次尝试，之后需稍等片刻。</item>
+    </plurals>
+    <string name="profiles_wait">尝试次数过多，请 %1$s 后再试。</string>
+    <plurals name="profiles_seconds">
+        <item quantity="one">%1$d 秒</item>
+        <item quantity="other">%1$d 秒</item>
+    </plurals>
+    <string name="profiles_forgot">忘记密码？</string>
+    <string name="profiles_answer_hint">你的答案</string>
+    <string name="profiles_answer_wrong">答案不匹配。</string>
+    <string name="profiles_answer_wait">尝试次数过多，请稍等片刻再试。</string>
+    <string name="profiles_continue">继续</string>
+    <string name="profiles_passcode_removed">密码已移除，可在“编辑个人资料”中设置新密码。</string>
+    <string name="profiles_create_title">创建新个人资料</string>
+    <string name="profiles_username">用户名</string>
+    <string name="profiles_username_hint">该怎么称呼你？</string>
+    <string name="profiles_passcode">密码</string>
+    <string name="profiles_passcode_optional">可选，6 位数字。不需要可留空。</string>
+    <string name="profiles_create_button">创建个人资料</string>
+    <string name="profiles_sheet_title">个人资料</string>
+    <string name="profiles_edit_cd">编辑个人资料</string>
+    <string name="profiles_delete_cd">删除个人资料</string>
+    <string name="profiles_export_cd">导出个人资料</string>
+    <string name="profiles_exported">个人资料已导出</string>
+    <string name="profiles_cancel">取消</string>
+    <string name="profiles_delete_title">删除 %1$s？</string>
+    <string name="profiles_delete_body">该个人资料的媒体库、历史记录、设置、登录信息和下载内容将从本机删除，此操作无法撤销。</string>
+    <string name="profiles_delete_last_body">这是最后一个个人资料，所有内容将被删除，Mochy 将重新开始初始设置，此操作无法撤销。</string>
+    <string name="profiles_delete_passcode">输入其密码以删除</string>
+    <string name="profiles_delete_confirm">删除</string>
+    <string name="profiles_set_passcode">设置密码</string>
+    <string name="profiles_change_passcode">更改密码</string>
+    <string name="profiles_remove_passcode">移除密码</string>
+    <string name="profiles_add_backup_question">添加备用问题</string>
+    <string name="profiles_change_backup_question">更改备用问题</string>
+    <string name="profiles_passcode_current">输入当前密码</string>
+    <string name="profiles_passcode_new">设置 6 位数字密码</string>
+    <string name="profiles_passcode_repeat">再输入一次</string>
+    <string name="profiles_passcode_mismatch">两次输入不一致，请重试。</string>
+    <string name="profiles_passcode_saved">密码已保存</string>
+    <string name="profiles_passcode_removed_plain">密码已移除</string>
+    <string name="profiles_backup_title">备用问题</string>
+    <string name="profiles_backup_body">如果忘记密码，答对即可重新进入。</string>
+    <string name="profiles_backup_question_hint">只有你能回答的问题</string>
+    <string name="profiles_backup_saved">备用问题已保存</string>
+    <string name="profiles_save">保存</string>
+</resources>

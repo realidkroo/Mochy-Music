@@ -208,7 +208,8 @@ class NavidromeModule : SourceModule, ServiceIntegrationModule, ModuleFields {
 
     override fun accountState(): AccountState = when {
         !hasCredentials() -> AccountState.SignedOut
-        host.storage.get(KeyExpired) != null -> AccountState.Expired(host.storage.get(KeyExpired)!!)
+        // no !!: a background token refresh can clear this between the two reads (crashed on open)
+        host.storage.get(KeyExpired) != null -> AccountState.Expired(host.storage.get(KeyExpired) ?: "Session expired")
         verified -> AccountState.SignedIn(host.storage.get(KeyAccountLabel) ?: "${username.orEmpty()} @ ${hostLabel()}")
         else -> AccountState.SignedOut
     }

@@ -352,9 +352,13 @@ class App : Application(), SingletonImageLoader.Factory {
             if (cacheSize == 0) {
                 diskCachePolicy(CachePolicy.DISABLED)
             } else {
+                // kept out of cache: some phones (tecno, infinix) empty the cache folder when the app closes, so every cover went grey offline; no_backup so backups and phone transfers skip it
+                val coverDir = noBackupFilesDir.resolve("coil")
+                // covers saved before this move along with it, a rename on the same disk is instant
+                cacheDir.resolve("coil").let { old -> if (old.exists() && !coverDir.exists()) old.renameTo(coverDir) }
                 diskCache(
                     DiskCache.Builder()
-                        .directory(cacheDir.resolve("coil"))
+                        .directory(coverDir)
                         .maxSizeBytes(cacheSize * 1024 * 1024L)
                         .build()
                 )

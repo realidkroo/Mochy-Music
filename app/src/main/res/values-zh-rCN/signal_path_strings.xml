@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- signal path: a usb dac song's road as a chain in stream info, with a check that every bit arrives untouched -->
+    <string name="signal_path_option">信号链路</string>
+    <string name="signal_path_option_desc">使用 USB DAC 时，“流媒体信息”会以链条形式展示每首歌通往 DAC 的完整路径，并检查每一位是否原样送达。</string>
+    <string name="signal_path_idle">播放一首歌即可查看其信号链路。</string>
+    <string name="signal_path_title">信号链路</string>
+
+    <string name="signal_stage_source">音源</string>
+    <string name="signal_stage_decoder">解码器</string>
+    <string name="signal_stage_resampler">采样率转换器</string>
+    <string name="signal_stage_dsp">DSP 链</string>
+    <string name="signal_stage_output">输出</string>
+
+    <string name="signal_badge_lossless">无损</string>
+    <string name="signal_badge_lossy">有损</string>
+    <string name="signal_badge_decoded">已解码</string>
+    <string name="signal_badge_exact">精确</string>
+    <string name="signal_badge_cut">已截断为 16-bit</string>
+    <string name="signal_badge_reshaped">已改变</string>
+    <string name="signal_badge_rounded">已取整</string>
+    <string name="signal_badge_bypassed">已旁路</string>
+    <string name="signal_badge_mochy">Mochy 高保真</string>
+    <string name="signal_badge_android">Android</string>
+    <string name="signal_badge_stretch">时间拉伸</string>
+    <string name="signal_badge_as_needed">由 Android 决定</string>
+    <string name="signal_badge_casting">投屏中</string>
+    <string name="signal_badge_flat">平坦</string>
+    <string name="signal_badge_active">已启用</string>
+    <string name="signal_badge_bitperfect">比特完美</string>
+    <string name="signal_badge_exclusive">独占</string>
+    <string name="signal_badge_shared">共享</string>
+    <string name="signal_badge_bluetooth">蓝牙</string>
+
+    <string name="signal_line_resolution">分辨率</string>
+    <string name="signal_line_engine">引擎</string>
+    <string name="signal_line_precision">精度</string>
+    <string name="signal_line_resampling">重采样</string>
+    <string name="signal_line_path">链路</string>
+    <string name="signal_line_dac">DAC</string>
+    <string name="signal_line_stream_rate">码流采样率</string>
+    <string name="signal_line_equalizer">均衡器</string>
+    <string name="signal_line_stream">码流</string>
+
+    <string name="signal_value_pair">%1$s · %2$s</string>
+    <string name="signal_value_bits_rate">%1$d-bit / %2$s</string>
+    <string name="signal_value_float_holds">32-bit 浮点，可容纳全部 %1$d 位</string>
+    <string name="signal_value_none_bitperfect">无，比特完美</string>
+    <string name="signal_value_none">无</string>
+    <string name="signal_value_mochy_rs">%1$s → %2$s，Mochy sinc 滤波器</string>
+    <string name="signal_value_android_rs">%1$s → %2$s（Android 混音器）</string>
+    <string name="signal_value_off">关闭</string>
+    <string name="signal_value_untouched">原样</string>
+    <string name="signal_value_stream">%1$s / %2$d-bit</string>
+    <string name="signal_value_stream_padded">%1$s / %2$d-bit（存于 %3$d-bit 槽位）</string>
+    <string name="signal_value_buffer">%1$d 帧 · %2$d 毫秒</string>
+
+    <string name="signal_path_bitperfect_usb">Android 比特完美 USB 输出</string>
+    <string name="signal_path_direct_usb">Mochy 自带 USB 驱动</string>
+    <string name="signal_path_direct_libusb">Mochy USB 驱动（经 libusb）</string>
+    <string name="signal_path_aaudio_usb">独占 AAudio 流输出至 USB DAC</string>
+    <string name="signal_path_aaudio_dac">独占 AAudio 流输出至内置 DAC</string>
+    <string name="signal_path_mixer_bitperfect">Android 混音器，DAC 设为比特完美</string>
+    <string name="signal_path_mixer_song_rate">Android 混音器（歌曲采样率）</string>
+    <string name="signal_path_mixer">Android 共享混音器</string>
+    <string name="signal_path_bluetooth">蓝牙，途中重新编码</string>
+
+    <!-- the integrity card under the chain -->
+    <string name="signal_integrity">信号完整性</string>
+    <string name="signal_score">%1$d/100</string>
+    <string name="signal_check_path">链路</string>
+    <string name="signal_check_source">音源</string>
+    <string name="signal_check_samples">采样</string>
+    <string name="signal_check_decoder">解码器</string>
+    <string name="signal_check_resampling">重采样</string>
+    <string name="signal_check_effects">效果</string>
+    <string name="signal_check_volume">音量</string>
+    <string name="signal_check_dither">抖动</string>
+    <string name="signal_check_clipping">削波</string>
+    <string name="signal_check_peak">峰值电平</string>
+
+    <string name="signal_value_casting">投屏至 %1$s</string>
+    <string name="signal_value_lossless">无损</string>
+    <string name="signal_value_lossless_bits">无损，%1$d-bit</string>
+    <string name="signal_value_lossy">有损，%1$s</string>
+    <string name="signal_value_exact">精确，每一位与解码时一致</string>
+    <string name="signal_value_untouched_after_decode">解码后原样</string>
+    <string name="signal_value_rounded">在 Mochy 收到之前已被取整</string>
+    <string name="signal_value_reshaped">解码器改变了采样率或声道</string>
+    <string name="signal_value_converted">由 Mochy 转换为 DAC 支持的采样率</string>
+    <string name="signal_value_decoder_exact">精确，文件自身的位深与采样率</string>
+    <string name="signal_value_cut">已截断为 16-bit</string>
+    <string name="signal_value_bypassed">已旁路</string>
+    <string name="signal_value_stretch">倍速或变调</string>
+    <string name="signal_value_as_needed">由 Android 决定</string>
+    <string name="signal_value_effects_none">无</string>
+    <string name="signal_value_volume_dac">在 DAC 上调节</string>
+    <string name="signal_value_volume_dac_db">在 DAC 上调节，%1$s dB</string>
+    <string name="signal_value_volume_fixed">满音量，DAC 没有自带音量</string>
+    <string name="signal_value_volume_full">手机满音量，原样输出</string>
+    <string name="signal_value_volume_scaled">Android 可能会缩放，手机音量为 %1$d%%</string>
+    <string name="signal_value_volume_mochy">Mochy 将其调至 %1$d%%</string>
+    <string name="signal_value_volume_normalized">均衡各歌曲音量会改变它</string>
+    <string name="signal_value_volume_mixer">由 Android 混音器设置</string>
+    <string name="signal_value_clean">干净</string>
+    <plurals name="signal_value_clips">
+        <item quantity="one">录音中有 %1$d 处削波</item>
+        <item quantity="other">录音中有 %1$d 处削波</item>
+    </plurals>
+    <string name="signal_value_peak">%1$s dBFS</string>
+</resources>

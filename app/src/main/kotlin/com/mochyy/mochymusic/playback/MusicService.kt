@@ -208,6 +208,9 @@ import com.mochyy.mochymusic.extensions.toEnum
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.extensions.toPersistQueue
 import com.mochyy.mochymusic.extensions.toQueue
+import com.mochyy.mochymusic.link.LinkPlayer
+import com.mochyy.mochymusic.link.isTelevision
+import com.mochyy.mochymusic.link.phone.PhoneLinkHost
 import com.mochyy.mochymusic.lyrics.LyricsHelper
 import com.mochyy.mochymusic.models.PersistPlayerState
 import com.mochyy.mochymusic.models.PersistQueue
@@ -364,6 +367,10 @@ class MusicService :
 
     @Inject
     lateinit var serviceSyncEngine: com.mochyy.mochymusic.importer.ServiceSyncEngine
+
+    // lazy so nobody without a paired device brings up the link
+    @Inject
+    lateinit var phoneLink: dagger.Lazy<PhoneLinkHost>
 
     private lateinit var audioManager: AudioManager
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -1169,6 +1176,11 @@ class MusicService :
                 .also { it.start() }
         }
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(appLifecycleObserver)
+        // a paired computer or phone keeps seeing and steering the music here after mochy's screen is gone, like spotify's devices
+        LinkPlayer.musicStarted {
+            PlayerConnection(this, binder, database, scope).also { it.isUiVisible.value = false }
+        }
+        if (!isTelevision() && PhoneLinkHost.hasPairedDevices(this)) phoneLink.get().musicStarted()
         if (!screenReceiverRegistered) {
             val screenFilter = android.content.IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
@@ -5061,6 +5073,8 @@ class MusicService :
 
     override fun onDestroy() {
         isRunning = false
+        LinkPlayer.musicStopped()
+        if (!isTelevision() && PhoneLinkHost.hasPairedDevices(this)) phoneLink.get().musicStopped()
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.removeObserver(appLifecycleObserver)
         if (screenReceiverRegistered) {
             runCatching { unregisterReceiver(screenStateReceiver) }

@@ -479,6 +479,7 @@ fun SetupWizardScreen(
                             )
 
                             Step.WelcomeBack -> WelcomeBackPage(
+                                driveAvailable = cloud.driveAvailable,
                                 waiting = cloud.waiting,
                                 message = importError ?: cloud.message,
                                 isProblem = importError != null || cloud.isProblem,

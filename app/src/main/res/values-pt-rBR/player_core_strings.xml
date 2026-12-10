@@ -264,4 +264,15 @@
         <item quantity="one">%1$d importação antiga precisa do link. Sincronize-a novamente pelo próprio menu.</item>
         <item quantity="other">%1$d importações antigas precisam do link. Sincronize-as novamente pelos próprios menus.</item>
     </plurals>
+    <string name="pc_provider_search_title">Pesquisar em um provedor</string>
+    <string name="pc_provider_search_hint">Encontre a música exata em um provedor e force a reprodução desde o início.</string>
+    <string name="pc_provider_search_placeholder">Pesquisar música ou artista…</string>
+    <string name="pc_provider_search_direct">Forçar correspondência de “%1$s” em %2$s</string>
+    <string name="pc_provider_search_direct_sub">Enviar esta consulta exata diretamente ao provedor e reproduzir desde 0:00</string>
+    <string name="pc_provider_search_empty">Nenhum resultado. Edite o título ou tente outro provedor.</string>
+    <string name="pc_provider_search_no_providers">Ative um provedor de fontes em Módulos para pesquisar aqui.</string>
+    <string name="pc_lyrics_submitted_by">Enviada por</string>
+    <string name="pc_lyrics_reading_source">Pronúncia</string>
+    <string name="pc_lyrics_reading_in_hangul">%1$s, em hangul</string>
+    <string name="pc_lyrics_reading_note">A pronúncia é estimada automaticamente, então algumas palavras podem não corresponder à forma como são cantadas.</string>
 </resources>

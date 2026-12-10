@@ -121,11 +121,12 @@ class PlayerConnection(
         playbackState = MutableStateFlow(initialState.first)
         playWhenReady = MutableStateFlow(initialState.second)
         // a pause or play fade shows what you pressed straight away, not when the player catches up
+        // eager, so a stand-in with no screen watching it still answers a paired device with what's true now
         isPlaying = combine(playbackState, playWhenReady, service.transport.playIntent) { state, ready, intent ->
             (intent ?: ready) && state != STATE_ENDED
         }.stateIn(
             scope,
-            SharingStarted.Lazily,
+            SharingStarted.Eagerly,
             initialState.third
         )
 
