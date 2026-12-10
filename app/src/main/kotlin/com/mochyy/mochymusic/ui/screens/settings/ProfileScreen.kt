@@ -104,10 +104,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -896,35 +898,46 @@ fun ProfileScreen(navController: NavController) {
             }
 
             // ---- logo, and the greeting sliding into the bar beside it ----
-            Icon(
-                painter = painterResource(R.drawable.ic_mochy_mark),
-                contentDescription = "Mochy",
-                tint = Color.White,
-                modifier = Modifier
-                    .padding(start = HomeContentInset, top = statusBarTop + TopBarLogoTop)
-                    .size(width = 31.dp, height = 34.dp)
-                    .graphicsLayer {
-                        val k = 1f - collapseProgress * 0.18f
-                        scaleX = k
-                        scaleY = k
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                    },
-            )
             val showTopBarGreeting by remember { derivedStateOf { collapseProgress > 0.01f } }
-            if (showTopBarGreeting) {
-                Text(
-                    text = stringResource(R.string.profile_greeting_format, stringResource(MochyGreeting.currentRes), accountName.ifBlank { stringResource(R.string.profile_greeting_fallback) }),
-                    style = PageTitle.copy(fontSize = 18.sp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = HomeContentInset, end = HomeContentInset, top = statusBarTop + TopBarLogoTop),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_mochy_mark),
+                    contentDescription = "Mochy",
+                    tint = Color.White,
                     modifier = Modifier
-                        .padding(start = HomeContentInset + 40.dp, end = HomeContentInset, top = statusBarTop + 37.dp)
+                        .size(width = 31.dp, height = 34.dp)
                         .graphicsLayer {
-                            val p = ((collapseProgress - 0.35f) / 0.65f).coerceIn(0f, 1f)
-                            alpha = easeOutCubic(p)
-                            translationY = (1f - easeOutCubic(p)) * 12.dp.toPx()
+                            val k = 1f - collapseProgress * 0.18f
+                            scaleX = k
+                            scaleY = k
+                            transformOrigin = TransformOrigin(0f, 0.5f)
                         },
                 )
+                if (showTopBarGreeting) {
+                    Spacer(Modifier.width(9.dp))
+                    Text(
+                        text = stringResource(R.string.profile_greeting_format, stringResource(MochyGreeting.currentRes), accountName.ifBlank { stringResource(R.string.profile_greeting_fallback) }),
+                        style = PageTitle.copy(
+                            fontSize = 18.sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .graphicsLayer {
+                                val p = ((collapseProgress - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                                alpha = easeOutCubic(p)
+                                translationY = (1f - easeOutCubic(p)) * 12.dp.toPx()
+                            },
+                    )
+                }
             }
         }
 
