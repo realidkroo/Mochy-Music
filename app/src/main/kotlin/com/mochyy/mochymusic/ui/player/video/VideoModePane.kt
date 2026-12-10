@@ -181,7 +181,7 @@ internal fun BoxScope.VideoPaneHandle(
     Box(
         modifier = Modifier
             .align(Alignment.TopEnd)
-            .padding(end = (frame.paneWidth - HandleWidth) / 2, top = HandleTop)
+            .padding(end = ((frame.paneWidth - HandleWidth) / 2).coerceAtLeast(0.dp), top = HandleTop)
             .offset {
                 IntOffset(0, (travel * (1f - state.pane.value)).roundToInt())
             }
@@ -199,7 +199,7 @@ internal fun BoxScope.VideoPaneHandle(
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = (frame.paneWidth - HandleExclusionWidth) / 2)
+                .padding(end = ((frame.paneWidth - HandleExclusionWidth) / 2).coerceAtLeast(0.dp))
                 .size(HandleExclusionWidth, HandleExclusionHeight)
                 .systemGestureExclusion(),
         )

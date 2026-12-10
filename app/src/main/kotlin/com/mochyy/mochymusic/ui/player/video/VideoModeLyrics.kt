@@ -319,9 +319,10 @@ internal fun VideoRegularLyrics(
                     .fillMaxSize()
                     .drawBehind {
                         val strength = shadeOn * (1f - smooth(state.pane.value * 1.6f))
-                        if (strength < 0.01f) return@drawBehind
+                        if (strength < 0.01f || size.width <= 0f || size.height <= 0f) return@drawBehind
                         // one round gradient squashed flat: darkest in the corner, fading up and across in a single draw
                         val radius = size.width * ShadeWidth
+                        if (radius <= 0f) return@drawBehind
                         val center = Offset(size.width * shadeSide, size.height)
                         scale(scaleX = 1f, scaleY = size.height * ShadeHeight / radius, pivot = center) {
                             drawCircle(
@@ -496,7 +497,7 @@ internal fun VideoPaneLyrics(
         lyrics = lyrics,
         look = look,
         restingOffset = paneRestingOffset(frame),
-        bottomPadding = (frame.height - PaneListTop) * 0.6f,
+        bottomPadding = ((frame.height - PaneListTop) * 0.6f).coerceAtLeast(0.dp),
         positionProvider = positionProvider,
         modifier = modifier.fillMaxSize().padding(top = PaneListTop),
         opening = { state.pane.value },

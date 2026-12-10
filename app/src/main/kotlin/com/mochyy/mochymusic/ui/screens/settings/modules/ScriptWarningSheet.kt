@@ -20,12 +20,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.modules.security.ScriptFinding
@@ -36,6 +40,7 @@ import com.mochyy.mochymusic.ui.component.SheetPillButton
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
+import com.mochyy.mochymusic.ui.screens.settings.devspace.openDevUrl
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -44,10 +49,12 @@ import com.mochyy.mochymusic.ui.theme.squarable
 private val WarnAccent = Color(0xFFFFB340)
 private val WarnFill = Color(0x26FFB340)
 private val BlockAccent = Color(0xFFFF6B63)
+private val BlockDiamond = Color(0xFFC56C6C)
 private val BlockFill = Color(0x26FF453A)
 private val SafeAccent = Color(0xFF4CD964)
 private val SafeFill = Color(0x1F30D158)
 private val WarningCardShape by squarable { RoundedCornerShape(20.dp) }
+private const val MochyDevUrl = "https://mochy.dev"
 
 // pops up before running or adding a script / code module so nobody installs sketchy stuff blind
 internal fun PopupSheetState.showScriptWarningSheet(
@@ -188,44 +195,170 @@ private fun ScriptBlockedContent(
     findings: List<ScriptFinding>,
     onClose: () -> Unit,
 ) {
+    BlockedModuleContent(
+        reason = stringResource(R.string.module_script_blocked_body),
+        creator = targetName.takeIf { it.isNotBlank() },
+        detailsTitle = if (findings.isNotEmpty()) stringResource(R.string.module_script_blocked_reasons) else null,
+        detailsBody = findings.takeIf { it.isNotEmpty() }?.joinToString("\n") { "• ${it.file}: ${it.detail}" },
+        onGoBack = onClose,
+    )
+}
+
+/** Shared "Blocked" sheet view with diamond warning badge, user/dev guidance, and go back pill. */
+@Composable
+internal fun BlockedModuleContent(
+    reason: String,
+    creator: String? = null,
+    detailsTitle: String? = null,
+    detailsBody: String? = null,
+    onGoBack: () -> Unit,
+) {
+    val context = LocalContext.current
     Column(
-        Modifier
+        modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(top = sheetHandleRoom(), bottom = 12.dp),
+            .padding(top = sheetHandleRoom() + 18.dp, bottom = 12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Coral-red rotated diamond with exclamation mark
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Box(
-                Modifier.size(44.dp).clip(CircleShape).background(BlockFill),
                 contentAlignment = Alignment.Center,
+                modifier = Modifier.size(64.dp),
             ) {
-                Icon(painterResource(R.drawable.warning), null, tint = BlockAccent, modifier = Modifier.size(24.dp))
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.module_script_blocked_title),
-                    color = BlockAccent, fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp,
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .rotate(45f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(BlockDiamond),
                 )
-                Text(targetName, color = SearchColors.Secondary, fontFamily = InterFontFamily, fontSize = 13.sp, maxLines = 1)
+                Text(
+                    text = "!",
+                    color = Color(0xFF18181A),
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 30.sp,
+                )
             }
         }
+
         Spacer(Modifier.height(14.dp))
         Text(
-            stringResource(R.string.module_script_blocked_body),
-            color = SearchColors.Secondary, fontFamily = InterFontFamily, fontSize = 14.sp, lineHeight = 20.sp,
+            text = stringResource(R.string.modules_blocked_title),
+            color = Color.White,
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 28.sp,
+            letterSpacing = (-0.03).em,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
-        if (findings.isNotEmpty()) {
+
+        Spacer(Modifier.height(22.dp))
+        Text(
+            text = reason,
+            color = Color.White.copy(alpha = 0.88f),
+            fontFamily = InterFontFamily,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+        )
+
+        if (!detailsTitle.isNullOrBlank() && !detailsBody.isNullOrBlank()) {
             Spacer(Modifier.height(14.dp))
             SecurityInfoCard(
-                title = stringResource(R.string.module_script_blocked_reasons),
-                body = findings.joinToString("\n") { "• ${it.file}: ${it.detail}" },
+                title = detailsTitle,
+                body = detailsBody,
                 fill = BlockFill,
                 titleColor = BlockAccent,
             )
         }
-        Spacer(Modifier.height(20.dp))
-        SheetPillButton(text = stringResource(R.string.done), onClick = onClose)
+
+        Spacer(Modifier.height(24.dp))
+        Text(
+            text = stringResource(R.string.modules_blocked_what_you_can_do),
+            color = Color.White,
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+        )
+
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = stringResource(R.string.modules_blocked_as_user),
+            color = Color.White.copy(alpha = 0.65f),
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = if (!creator.isNullOrBlank()) {
+                stringResource(R.string.modules_blocked_contact_dev_named, creator)
+            } else {
+                stringResource(R.string.modules_blocked_contact_dev)
+            },
+            color = Color.White.copy(alpha = 0.88f),
+            fontFamily = InterFontFamily,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+        )
+
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = stringResource(R.string.modules_blocked_as_dev),
+            color = Color.White.copy(alpha = 0.65f),
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = stringResource(R.string.modules_blocked_dev_update),
+            color = Color.White.copy(alpha = 0.88f),
+            fontFamily = InterFontFamily,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+        )
+        Text(
+            text = stringResource(R.string.modules_blocked_dev_url),
+            color = Color.White.copy(alpha = 0.9f),
+            fontFamily = InterFontFamily,
+            fontSize = 14.sp,
+            textDecoration = TextDecoration.Underline,
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .clickable { context.openDevUrl(MochyDevUrl) }
+                .padding(vertical = 2.dp),
+        )
+
+        Spacer(Modifier.height(32.dp))
+        ModuleGoBackButton(onClick = onGoBack)
+    }
+}
+
+@Composable
+internal fun ModuleGoBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.14f))
+            .clickable(onClick = onClick),
+    ) {
+        Text(
+            text = stringResource(R.string.modules_go_back),
+            color = Color.White,
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+        )
     }
 }
 

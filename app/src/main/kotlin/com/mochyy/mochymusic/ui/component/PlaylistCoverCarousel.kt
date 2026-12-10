@@ -137,7 +137,7 @@ internal fun PlaylistCoverCarousel(
                 state = pagerState,
                 pageSize = PageSize.Fixed(card),
                 pageSpacing = 14.dp,
-                contentPadding = PaddingValues(horizontal = (maxWidth - card) / 2),
+                contentPadding = PaddingValues(horizontal = ((maxWidth - card) / 2).coerceAtLeast(0.dp)),
                 modifier = Modifier.fillMaxWidth(),
             ) { page ->
                 CoverCard(

@@ -89,7 +89,7 @@ fun DraggableScrollbar(
                         lastTargetIndex = -1
                         val viewportHeight = size.height.toFloat()
                         val constThumbHeight = with(density) { thumbHeight.toPx() }
-                        val maxThumbY = viewportHeight - constThumbHeight
+                        val maxThumbY = (viewportHeight - constThumbHeight).coerceAtLeast(0f)
                         smoothedThumbY = (offset.y - constThumbHeight / 2).coerceIn(0f, maxThumbY)
                     },
                     onDragEnd = {
@@ -104,7 +104,7 @@ fun DraggableScrollbar(
                     val currentTime = System.currentTimeMillis()
                     val viewportHeight = size.height.toFloat()
                     val constThumbHeight = with(density) { thumbHeight.toPx() }
-                    val maxThumbY = viewportHeight - constThumbHeight
+                    val maxThumbY = (viewportHeight - constThumbHeight).coerceAtLeast(0f)
 
                     val targetThumbY = (change.position.y - constThumbHeight / 2).coerceIn(0f, maxThumbY)
 
@@ -127,7 +127,7 @@ fun DraggableScrollbar(
 
                     val maxScrollIndex = max(1, totalContentItems - visibleItems.size)
 
-                    if (maxScrollIndex > minScrollRangeForDrag) {
+                    if (maxScrollIndex > minScrollRangeForDrag && size.height > 0 && layoutInfo.totalItemsCount > headerItems) {
                         val touchProgress = (change.position.y / size.height).coerceIn(0f, 1f)
 
                         val listSmoothingFactor = when {
@@ -173,17 +173,17 @@ fun DraggableScrollbar(
 
                 val rawIndex = (scrollState.firstVisibleItemIndex - headerItems).coerceAtLeast(0)
 
+                val maxThumbY = (viewportHeight - constThumbHeight).coerceAtLeast(0f)
                 val scrollProgress = if (totalContentItems < 30) {
 
                     val currentProgress = rawIndex.toFloat() / maxScrollIndex
                     val smoothingFactor = 0.2f
-                    val previousProgress = lastThumbPosition / (viewportHeight - constThumbHeight)
+                    val previousProgress = if (maxThumbY > 0f) (lastThumbPosition / maxThumbY).coerceIn(0f, 1f) else 0f
                     previousProgress * (1f - smoothingFactor) + currentProgress * smoothingFactor
                 } else {
                     rawIndex.toFloat() / maxScrollIndex
                 }
 
-                val maxThumbY = viewportHeight - constThumbHeight
                 val newPosition = (scrollProgress * maxThumbY).coerceIn(0f, maxThumbY)
 
                 lastThumbPosition = newPosition

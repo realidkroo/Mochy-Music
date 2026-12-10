@@ -86,7 +86,9 @@ import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.component.GlassState
+import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.component.glassRoot
+import com.mochyy.mochymusic.ui.screens.profiles.showProfileQuickSheet
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.MoodAndGenresViewModel
 import com.mochyy.mochymusic.viewmodels.coverKey
@@ -310,7 +312,11 @@ fun SearchScreen(
             pureBlack = pureBlack,
             title = stringResource(R.string.search),
             trailing = {
-                SearchAvatar(imageUrl = profilePicStr.ifBlank { null }, onClick = { navController.navigateToTab("settings") })
+                val menuState = LocalMenuState.current
+                SearchAvatar(
+                    imageUrl = profilePicStr.ifBlank { null },
+                    onClick = { menuState.showProfileQuickSheet(navController = navController, showEditHome = false) },
+                )
             },
         ) {
             SearchField(

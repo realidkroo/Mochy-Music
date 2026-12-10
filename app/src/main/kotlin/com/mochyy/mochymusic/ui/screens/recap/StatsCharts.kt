@@ -323,7 +323,8 @@ internal class RankRow(
 
 private fun DrawScope.drawAxisText(measurer: TextMeasurer, text: String, at: Offset, center: Boolean = false) {
     val layout = measurer.measure(text, AxisStyle, softWrap = false, maxLines = 1)
-    val x = if (center) (at.x - layout.size.width / 2f).coerceIn(0f, size.width - layout.size.width) else at.x
+    val maxX = (size.width - layout.size.width).coerceAtLeast(0f)
+    val x = if (center) (at.x - layout.size.width / 2f).coerceIn(0f, maxX) else at.x
     drawText(layout, topLeft = Offset(x, at.y))
 }
 
@@ -333,7 +334,8 @@ private fun DrawScope.drawTooltip(measurer: TextMeasurer, text: String, anchor: 
     val padV = 4.dp.toPx()
     val w = layout.size.width + padH * 2
     val h = layout.size.height + padV * 2
-    val x = (anchor.x - w / 2f).coerceIn(0f, size.width - w)
+    val maxX = (size.width - w).coerceAtLeast(0f)
+    val x = (anchor.x - w / 2f).coerceIn(0f, maxX)
     val y = (anchor.y - h - 8.dp.toPx()).coerceAtLeast(0f)
     drawRoundRect(TooltipBg, Offset(x, y), Size(w, h), CornerRadius(h / 2f))
     drawText(layout, topLeft = Offset(x + padH, y + padV))

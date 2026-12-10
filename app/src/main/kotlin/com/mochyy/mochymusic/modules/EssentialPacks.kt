@@ -105,7 +105,7 @@ class EssentialPacks @Inject constructor(
                     remember(id)
                 }
                 ModuleRegistry.LinkCheck.Unreachable -> return@withContext EssentialInstall.Failed(R.string.essentials_install_offline)
-                ModuleRegistry.LinkCheck.NotSigned -> return@withContext EssentialInstall.Failed(R.string.essentials_install_not_signed)
+                is ModuleRegistry.LinkCheck.NotSigned -> return@withContext EssentialInstall.Failed(R.string.essentials_install_not_signed)
                 ModuleRegistry.LinkCheck.NoRelease, ModuleRegistry.LinkCheck.NoModuleInRelease ->
                     return@withContext EssentialInstall.Failed(R.string.essentials_install_no_release)
                 // a pack that fails its own checks, or a release file that isn't a module at all

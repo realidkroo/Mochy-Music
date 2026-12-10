@@ -119,7 +119,10 @@ import com.mochyy.mochymusic.module.catalog.WatchEndpoint
 import com.mochyy.mochymusic.module.catalog.CatalogItem
 import com.mochyy.mochymusic.constants.HomeStyle
 import com.mochyy.mochymusic.constants.HomeStyleKey
+import com.mochyy.mochymusic.constants.HomeHiddenSectionsKey
+import com.mochyy.mochymusic.constants.HomeSectionOrderKey
 import com.mochyy.mochymusic.constants.ProfilePicUriKey
+import com.mochyy.mochymusic.ui.screens.profiles.showProfileQuickSheet
 import com.mochyy.mochymusic.constants.ThumbnailCornerRadius
 import com.mochyy.mochymusic.db.entities.Album
 import com.mochyy.mochymusic.db.entities.Artist
@@ -754,6 +757,8 @@ fun HomeScreen(
     val accountName by viewModel.accountName.collectAsState()
     val accountImageUrl by viewModel.accountImageUrl.collectAsState()
     val profilePicUri by rememberPreference(ProfilePicUriKey, "")
+    val homeSectionOrder by rememberPreference(HomeSectionOrderKey, "")
+    val homeHiddenSections by rememberPreference(HomeHiddenSectionsKey, "")
 
     val localProfileImageUrl = profilePicUri
         .takeIf { it.isNotBlank() }
@@ -1202,7 +1207,7 @@ fun HomeScreen(
                 list.add(HomeSection.HomePageSection(index, section.title))
             }
 
-            list
+            applyHomeLayout(list, homeSectionOrder, homeHiddenSections)
         }
     }
 
@@ -1906,7 +1911,7 @@ fun HomeScreen(
                             }
                             .height(44.dp)
                             .clip(RoundedCornerShape(50))
-                            .clickable { navController.navigateToTab("settings") },
+                            .clickable { menuState.showProfileQuickSheet(navController = navController, showEditHome = true) },
                         contentAlignment = Alignment.CenterEnd
                     ) {
                         Row(

@@ -197,9 +197,10 @@ private fun Modifier.searchPlacement(list: LazyListState, stick: State<Float>, s
     val button = StoreButton.toPx()
     val screen = constraints.maxWidth.toFloat()
     // open, it covers the title row, or the bar from the back button to the edge once it's up there
-    val wide = lerp(screen - pad * 2, screen - pad * 2 - button - StoreButtonGap.toPx(), p).coerceAtMost(StoreSearchMaxWidth.toPx())
-    val width = lerp(button, wide, shown.value).roundToInt()
-    val placeable = measurable.measure(Constraints.fixed(width, button.roundToInt()))
+    val wide = lerp(screen - pad * 2, screen - pad * 2 - button - StoreButtonGap.toPx(), p)
+        .coerceIn(0f, StoreSearchMaxWidth.toPx().coerceAtLeast(0f))
+    val width = lerp(button, wide, shown.value).roundToInt().coerceAtLeast(0)
+    val placeable = measurable.measure(Constraints.fixed(width, button.roundToInt().coerceAtLeast(0)))
     val barY = barTop.toPx()
     val title = list.topOf(CategoriesKey)?.let { it + (StoreTitleHeight.toPx() - button) / 2f } ?: barY
     val y = lerp(title.coerceAtLeast(barY), barY, p)

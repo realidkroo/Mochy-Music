@@ -361,19 +361,23 @@ internal fun DownscaledBlur(
                     renderEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         val mode = tileMode ?: android.graphics.Shader.TileMode.DECAL
                         if (mask is ShaderBrush) {
-                            val quantized = if (r > 0.5f) BlurEffectCache.quantize(r) else 0f
-                            val cache = maskCache
-                            if (cache.effect == null || cache.radius != quantized || cache.width != size.width ||
-                                cache.height != size.height || cache.tileOrdinal != mode.ordinal || cache.mask != mask
-                            ) {
-                                cache.effect = maskedBlurEffect(quantized, mode, mask.createShader(size))
-                                cache.radius = quantized
-                                cache.width = size.width
-                                cache.height = size.height
-                                cache.tileOrdinal = mode.ordinal
-                                cache.mask = mask
+                            if (size.minDimension <= 0f) {
+                                null
+                            } else {
+                                val quantized = if (r > 0.5f) BlurEffectCache.quantize(r) else 0f
+                                val cache = maskCache
+                                if (cache.effect == null || cache.radius != quantized || cache.width != size.width ||
+                                    cache.height != size.height || cache.tileOrdinal != mode.ordinal || cache.mask != mask
+                                ) {
+                                    cache.effect = maskedBlurEffect(quantized, mode, mask.createShader(size))
+                                    cache.radius = quantized
+                                    cache.width = size.width
+                                    cache.height = size.height
+                                    cache.tileOrdinal = mode.ordinal
+                                    cache.mask = mask
+                                }
+                                cache.effect
                             }
-                            cache.effect
                         } else {
                             BlurEffectCache.get(r, mode)
                         }

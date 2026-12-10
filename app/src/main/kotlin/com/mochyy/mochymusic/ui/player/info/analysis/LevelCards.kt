@@ -276,8 +276,10 @@ private fun CorrelationMeter(correlation: Float) {
                 alpha = 0.75f,
             )
             drawLine(Color.Black.copy(alpha = 0.5f), Offset(size.width / 2f, top), Offset(size.width / 2f, top + barHeight), strokeWidth = 1.dp.toPx())
+            val r = size.height / 2f
             val x = size.width * (correlation.coerceIn(-1f, 1f) + 1f) / 2f
-            drawCircle(Color.White, radius = size.height / 2f, center = Offset(x.coerceIn(size.height / 2f, size.width - size.height / 2f), size.height / 2f))
+            val cx = if (size.width >= size.height) x.coerceIn(r, size.width - r) else size.width / 2f
+            drawCircle(Color.White, radius = r, center = Offset(cx, r))
         }
         Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {

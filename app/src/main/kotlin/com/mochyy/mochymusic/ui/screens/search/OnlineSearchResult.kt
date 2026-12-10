@@ -99,6 +99,7 @@ import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.component.LocalMenuState
+import com.mochyy.mochymusic.ui.screens.profiles.showProfileQuickSheet
 import com.mochyy.mochymusic.ui.component.RoundedHighlight
 import com.mochyy.mochymusic.ui.component.SongSwipeBox
 import com.mochyy.mochymusic.ui.component.librarySwipeAction
@@ -625,7 +626,10 @@ fun OnlineSearchResult(
             pureBlack = pureBlack,
             title = stringResource(R.string.search),
             trailing = {
-                SearchAvatar(imageUrl = profilePicStr.ifBlank { null }, onClick = { navController.navigateToTab("settings") })
+                SearchAvatar(
+                    imageUrl = profilePicStr.ifBlank { null },
+                    onClick = { menuState.showProfileQuickSheet(navController = navController, showEditHome = false) },
+                )
             },
             below = {
                 SearchHeaderRows(viewModel, activeCategories, selectedIndex)

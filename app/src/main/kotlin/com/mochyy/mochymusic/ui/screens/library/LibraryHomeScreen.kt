@@ -44,6 +44,7 @@ import com.mochyy.mochymusic.ui.component.LikedCover
 import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.component.navigateToTab
 import com.mochyy.mochymusic.ui.menu.SongMenu
+import com.mochyy.mochymusic.ui.screens.profiles.showProfileQuickSheet
 import com.mochyy.mochymusic.ui.screens.search.SearchAvatar
 import com.mochyy.mochymusic.ui.screens.search.SearchHorizontalPadding
 import com.mochyy.mochymusic.ui.screens.search.rememberCollapseProgress
@@ -166,7 +167,7 @@ fun LibraryHomeScreen(
             trailing = {
                 SearchAvatar(
                     imageUrl = profilePicStr.ifBlank { null },
-                    onClick = { navController.navigateToTab("settings") },
+                    onClick = { menuState.showProfileQuickSheet(navController = navController, showEditHome = false) },
                 )
             },
             bottomInset = bottomInset,

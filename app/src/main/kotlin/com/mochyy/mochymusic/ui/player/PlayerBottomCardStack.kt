@@ -476,10 +476,14 @@ private fun BoxScope.DeckCard(
                     } else {
                         rowCenter - ArtworkSize.toPx() / 2f
                     }
-                    transformOrigin = TransformOrigin(
-                        (start / size.width).coerceIn(-4f, 4f),
-                        pivotY / size.height,
-                    )
+                    transformOrigin = if (size.width > 0f && size.height > 0f) {
+                        TransformOrigin(
+                            (start / size.width).coerceIn(-4f, 4f),
+                            (pivotY / size.height).coerceIn(-4f, 4f),
+                        )
+                    } else {
+                        TransformOrigin.Center
+                    }
                     val s = mixF(1f, grow, e)
                     scaleX = s
                     scaleY = s

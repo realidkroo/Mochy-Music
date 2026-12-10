@@ -55,7 +55,7 @@ private fun grooveBands(center: Offset, radius: Float, from: Float, to: Float, b
         stops += (from + (to - from) * i / n) to Color.Black.copy(alpha = dark)
     }
     stops += 1f to Color.Transparent
-    return Brush.radialGradient(*stops.toTypedArray(), center = center, radius = radius)
+    return Brush.radialGradient(*stops.toTypedArray(), center = center, radius = radius.coerceAtLeast(1f))
 }
 
 /** the grooves themselves: fine rings, one every [periodPx] */
@@ -64,7 +64,7 @@ private fun fineGrooves(center: Offset, periodPx: Float): Brush = Brush.radialGr
     0.5f to Color.Black.copy(alpha = 0.14f),
     1f to Color.Black.copy(alpha = 0f),
     center = center,
-    radius = periodPx,
+    radius = periodPx.coerceAtLeast(1f),
     tileMode = TileMode.Repeated,
 )
 

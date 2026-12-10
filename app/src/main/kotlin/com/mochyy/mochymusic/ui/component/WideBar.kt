@@ -113,8 +113,8 @@ class WideBar(
     val pillWidth: Dp get() = miniWidth + tabsWidth + extrasWidth
 
     val miniFrame = MiniPillFrame(
-        start = pillStart,
-        end = screenWidth - pillStart - miniWidth,
+        start = pillStart.coerceAtLeast(0.dp),
+        end = (screenWidth - pillStart - miniWidth).coerceAtLeast(0.dp),
         merged = true,
         withPrevious = true,
         height = height,
@@ -131,19 +131,22 @@ fun rememberWideBar(screenWidth: Dp, screenHeight: Dp, tabCount: Int): WideBar {
     val safeEnd = with(density) { sides.getRight(density, direction).toDp() }
     return remember(screenWidth, screenHeight, tabCount, safeStart, safeEnd) {
         val scale = (screenHeight / WideBarFullHeightFrom).coerceIn(WideBarMinScale, 1f)
-        val room = screenWidth - safeStart - safeEnd
+        val room = (screenWidth - safeStart - safeEnd).coerceAtLeast(0.dp)
         val tabsWidth = WideTabWidth * scale * tabCount + NavRowPadding * 2
         val extrasWidth = WideExtraWidth * scale * WideExtraCount + NavRowPadding
+        val maxFitMini = (room - tabsWidth - extrasWidth).coerceAtLeast(0.dp)
         val miniWidth = WideMiniWidth
-            .coerceAtMost(room - WideBarMargin * 2 - tabsWidth - extrasWidth)
-            .coerceAtLeast(WideMiniMinWidth)
+            .coerceAtMost((room - WideBarMargin * 2 - tabsWidth - extrasWidth).coerceAtLeast(0.dp))
+            .coerceAtLeast(minOf(WideMiniMinWidth, maxFitMini))
+        val pillStart = (safeStart + (room - miniWidth - tabsWidth - extrasWidth) / 2).coerceAtLeast(0.dp)
+        val tabsAloneStart = (safeStart + (room - tabsWidth) / 2).coerceAtLeast(0.dp)
         WideBar(
-            pillStart = safeStart + (room - miniWidth - tabsWidth - extrasWidth) / 2,
+            pillStart = pillStart,
             miniWidth = miniWidth,
             tabsWidth = tabsWidth,
             extrasWidth = extrasWidth,
             screenWidth = screenWidth,
-            tabsAloneStart = safeStart + (room - tabsWidth) / 2,
+            tabsAloneStart = tabsAloneStart,
             height = NavBarHeight * scale,
             pillGap = WideBarPillGap * scale,
         )
@@ -169,8 +172,8 @@ fun WideBarBackground(
                 .offset { IntOffset(lerp(bar.tabsAloneStart, bar.pillStart, withPlayer()).roundToPx(), bar.pillGap.roundToPx()) }
                 // the width is read while laying out, so the shrink onto the tabs never recomposes the bar
                 .layout { measurable, _ ->
-                    val width = lerp(bar.tabsWidth, bar.pillWidth, withPlayer()).roundToPx()
-                    val height = bar.height.roundToPx()
+                    val width = lerp(bar.tabsWidth, bar.pillWidth, withPlayer()).roundToPx().coerceAtLeast(0)
+                    val height = bar.height.roundToPx().coerceAtLeast(0)
                     val placeable = measurable.measure(Constraints.fixed(width, height))
                     layout(width, height) { placeable.place(0, 0) }
                 }

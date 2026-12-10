@@ -295,11 +295,11 @@ fun SubSettingsScaffold(
                     .layout { measurable, constraints ->
                         // the page's own width, not the screen's: beside the settings list the screen-wide pill spilt over the list and the icon slot sat off the page
                         val pageWidth = constraints.maxWidth.toDp()
-                        val expandedBarWidth = pageWidth - PagePadding * 2
-                        val collapsedBarX = pageWidth - PagePadding - BackButtonSize
+                        val expandedBarWidth = (pageWidth - PagePadding * 2).coerceAtLeast(BackButtonSize)
+                        val collapsedBarX = (pageWidth - PagePadding - BackButtonSize).coerceAtLeast(0.dp)
                         val p = collapse.value
-                        val width = lerpDp(expandedBarWidth, BackButtonSize, p).roundToPx()
-                        val height = lerpDp(SearchBarHeight, BackButtonSize, p).roundToPx()
+                        val width = lerpDp(expandedBarWidth, BackButtonSize, p).roundToPx().coerceAtLeast(0)
+                        val height = lerpDp(SearchBarHeight, BackButtonSize, p).roundToPx().coerceAtLeast(0)
                         val placeable = measurable.measure(Constraints.fixed(width, height))
                         layout(width, height) {
                             placeable.place(

@@ -356,8 +356,8 @@ internal fun RewarpBackdrop(
 
 // half size, scaled back up: the gradient never shows it, and the photo stays clear where a quarter size smeared it
 private fun Modifier.halfScaleLayer(): Modifier = layout { measurable, constraints ->
-    val width = constraints.maxWidth
-    val height = constraints.maxHeight
+    val width = if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth
+    val height = if (constraints.hasBoundedHeight) constraints.maxHeight else constraints.minHeight
     val small = measurable.measure(Constraints.fixed(((width + 1) / 2).coerceAtLeast(1), ((height + 1) / 2).coerceAtLeast(1)))
     layout(width, height) {
         small.placeWithLayer(0, 0) {

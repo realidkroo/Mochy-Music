@@ -86,7 +86,12 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
     var sorting by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<ModuleEntry?>(null) }
     var removingPack by remember { mutableStateOf<InstalledPackInfo?>(null) }
-    val findMore = { overlay.showFindModulesSheet(viewModel) { id -> navController.navigate(moduleRoute(id)) } }
+    val findMore = {
+        overlay.showFindModulesSheet(
+            viewModel = viewModel,
+            onOpenStore = { navController.navigate(ModuleBrowserRoute) },
+        ) { id -> navController.navigate(moduleRoute(id)) }
+    }
     // an integration opens on its manage page, everything else on its module page
     val open: (ModuleEntry) -> Unit = { entry ->
         navController.navigate(if (SlotCandidates.integration(entry.module) != null) integrationManageRoute(entry.id) else moduleRoute(entry.id))

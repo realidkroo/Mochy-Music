@@ -2176,7 +2176,7 @@ private fun ExpandMenuOverlay(
             val bottomPx = (screenHeightPx - chevronRect.bottom).coerceAtLeast(0f)
             with(density) { bottomPx.toDp() }
         } else {
-            (screenHeight * 0.19f) + 93.dp - controlsDrawShift
+            ((screenHeight * 0.19f) + 93.dp - controlsDrawShift).coerceAtLeast(0.dp)
         }
 
         val menuBottomDp = if (chevronRect != null) {
@@ -2189,7 +2189,7 @@ private fun ExpandMenuOverlay(
 
         // a chevron on the screen's left opens the menu the other way round, buttons up from it on its own line with names to their right
         val fromLeft = chevronRect != null && chevronRect.center.x < with(density) { screenWidth.toPx() } / 2f
-        val chevronStartDp = with(density) { (chevronRect?.left ?: 0f).toDp() }
+        val chevronStartDp = with(density) { (chevronRect?.left ?: 0f).coerceAtLeast(0f).toDp() }
         val chevronSizeDp = with(density) { (chevronRect?.width ?: 0f).toDp() }.coerceAtLeast(34.dp)
 
         // right edge of the chevron actually tapped, the lyrics page chevron and the song info one don't share an exact x

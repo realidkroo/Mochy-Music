@@ -297,6 +297,7 @@ private fun DrawScope.drawFluidSilkFallback(
     for (i in blobs.indices) {
         val center = Offset(pts[i * 2] * w, pts[i * 2 + 1] * w)
         val r = radii[i]
+        if (r <= 0f) continue
         drawCircle(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(

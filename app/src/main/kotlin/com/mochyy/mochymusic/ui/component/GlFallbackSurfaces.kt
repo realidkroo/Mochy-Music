@@ -421,7 +421,7 @@ private fun runGlassPass(
             MainHandler.post { onFailed(msg) }
             return
         }
-        if (!holder.output.ensureSize(outW, outH) || !holder.output.makeCurrent()) return
+        if (!holder.output.ensureSize(outW, outH) { holder.bitmap = null } || !holder.output.makeCurrent()) return
 
         if (hasNewInput) {
             val updated = holder.input.updateTexImage()
@@ -687,7 +687,7 @@ private fun runBlurOnlyPass(holder: BackdropGlHolder, scheduleTick: () -> Unit) 
     var drew = false
     try {
         if (capW <= 0 || capH <= 0) return
-        if (!holder.output.ensureSize(capW, capH) || !holder.output.makeCurrent()) return
+        if (!holder.output.ensureSize(capW, capH) { holder.bitmap = null } || !holder.output.makeCurrent()) return
 
         if (hasNewInput) {
             val updated = holder.input.updateTexImage()
@@ -835,7 +835,7 @@ internal fun FallbackGlShaderBox(
                             MainHandler.post { currentOnFailed(msg) }
                             return@post
                         }
-                        if (!holder.output.ensureSize(w, h) || !holder.output.makeCurrent()) return@post
+                        if (!holder.output.ensureSize(w, h) { holder.bitmap = null } || !holder.output.makeCurrent()) return@post
                         GlFallbackEngine.drawAgslShader(
                             program = prog,
                             contentTex = 0,

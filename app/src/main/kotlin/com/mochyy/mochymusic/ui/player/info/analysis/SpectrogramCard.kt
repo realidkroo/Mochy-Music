@@ -187,7 +187,8 @@ private fun SpectrogramPlot(
         }
         timeLabels.forEachIndexed { index, label ->
             val x = area.left + area.width * index / 4f
-            val left = (x - label.size.width / 2f).coerceIn(area.left, area.right - label.size.width)
+            val maxLeft = (area.right - label.size.width).coerceAtLeast(area.left)
+            val left = (x - label.size.width / 2f).coerceIn(area.left, maxLeft)
             drawText(label, topLeft = Offset(left, area.bottom + 4.dp.toPx()))
         }
         drawColourBar(area, dbLabels)
@@ -206,7 +207,8 @@ private fun DrawScope.drawColourBar(area: Rect, labels: List<TextLayoutResult>) 
     )
     labels.forEachIndexed { index, label ->
         val y = area.top + area.height * index / 4f
-        drawText(label, topLeft = Offset(left + BarWidth.toPx() + 4.dp.toPx(), (y - label.size.height / 2f).coerceIn(0f, size.height - label.size.height)))
+        val maxTop = (size.height - label.size.height).coerceAtLeast(0f)
+        drawText(label, topLeft = Offset(left + BarWidth.toPx() + 4.dp.toPx(), (y - label.size.height / 2f).coerceIn(0f, maxTop)))
     }
 }
 

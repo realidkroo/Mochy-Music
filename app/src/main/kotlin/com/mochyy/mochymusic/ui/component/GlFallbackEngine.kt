@@ -188,6 +188,17 @@ internal object GlFallbackEngine {
         }
     }
 
+    /** runs [block] after [delayMs] on the gl thread without requiring an active egl context (used to defer closing retired hardware buffers until renderthread finishes drawing) */
+    fun postDelayed(delayMs: Long, block: () -> Unit) {
+        ensureHandler().postDelayed({
+            try {
+                block()
+            } catch (t: Throwable) {
+                Timber.tag(Tag).w(t, "gles fallback deferred cleanup failed")
+            }
+        }, delayMs)
+    }
+
     /** validates and pre-compiles [glsl] off the main thread, returning the compiler's first error line or null on success */
     fun compileBlocking(glsl: String): String? {
         val latch = CountDownLatch(1)
@@ -844,10 +855,11 @@ internal class GlOutputTarget {
 
     val usesHardwareBuffer: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
-    fun ensureSize(width: Int, height: Int): Boolean {
+    fun ensureSize(width: Int, height: Int, onBeforeResize: (() -> Unit)? = null): Boolean {
         val w = width.coerceAtLeast(1)
         val h = height.coerceAtLeast(1)
         if (w == curW && h == curH && eglSurface != EGL14.EGL_NO_SURFACE) return true
+        onBeforeResize?.invoke()
         release()
         curW = w
         curH = h
@@ -916,15 +928,22 @@ internal class GlOutputTarget {
     fun release() {
         GlFallbackEngine.destroySurface(eglSurface)
         eglSurface = EGL14.EGL_NO_SURFACE
-        runCatching { retiringImage?.close() }
-        runCatching { displayedImage?.close() }
+        val oldRetiring = retiringImage
+        val oldDisplayed = displayedImage
+        val oldReader = reader
         retiringImage = null
         displayedImage = null
-        runCatching { reader?.close() }
         reader = null
+        if (oldRetiring != null || oldDisplayed != null || oldReader != null) {
+            // defer closing hardware buffers until RenderThread finishes any in-flight frame that sampled them
+            GlFallbackEngine.postDelayed(120L) {
+                runCatching { oldRetiring?.close() }
+                runCatching { oldDisplayed?.close() }
+                runCatching { oldReader?.close() }
+            }
+        }
         readBuf = null
-        swA?.recycle()
-        swB?.recycle()
+        // leave software bitmaps for GC instead of recycling synchronously while the UI thread may still draw them
         swA = null
         swB = null
         curW = 0

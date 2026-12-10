@@ -190,19 +190,21 @@ fun CanvasArtworkPlayer(
         val listener =
             object : Player.Listener {
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    val next =
-                        when (currentUrl) {
-                            primary -> fallback
-                            else -> null
+                    aspectRatioFrameLayout.post {
+                        val next =
+                            when (currentUrl) {
+                                primary -> fallback
+                                else -> null
+                            }
+                        if (!next.isNullOrBlank()) {
+                            currentUrl = next
+                            isVideoReady = false
                         }
-                    if (!next.isNullOrBlank()) {
-                        currentUrl = next
-                        isVideoReady = false
                     }
                 }
 
                 override fun onRenderedFirstFrame() {
-                    isVideoReady = true
+                    aspectRatioFrameLayout.post { isVideoReady = true }
                 }
 
                 override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {

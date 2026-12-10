@@ -504,7 +504,7 @@ class ModuleRegistry @Inject constructor(
         data object NotAZip : LinkCheck
         data object NeedsUrl : LinkCheck
         /** its code isn't signed with this mochy's key, so it can't run here */
-        data object NotSigned : LinkCheck
+        data class NotSigned(val author: String? = null, val name: String? = null) : LinkCheck
         /** a github project with no published release */
         data object NoRelease : LinkCheck
         /** the newest release has no zip with mochyymodule in its name */
@@ -596,7 +596,12 @@ class ModuleRegistry @Inject constructor(
         val cleanCode = code.trimStart('/')
         if (cleanCode.isBlank() || '\\' in cleanCode || '\u0000' in cleanCode || cleanCode.split('/').any { it.isEmpty() || it == "." || it == ".." }) return LinkCheck.NotAModule
         val apk = CodeModules.extract(context, uri, root + cleanCode) ?: return LinkCheck.NotAModule
-        if (!CodeModules.signedLikeMochy(context, apk)) return LinkCheck.NotSigned
+        if (!CodeModules.signedLikeMochy(context, apk)) {
+            return LinkCheck.NotSigned(
+                author = manifest.author?.takeIf { it.isNotBlank() },
+                name = manifest.name.takeIf { it.isNotBlank() },
+            )
+        }
         val adds = buildSet {
             if (manifest.playsSongs) add(ModuleFeature.AudioSource)
             if (manifest.hasLyrics) add(ModuleFeature.Lyrics)
