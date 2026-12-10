@@ -79,12 +79,17 @@ fun Song.toMediaMetadata() =
         album?.let {
             MediaMetadata.Album(
                 id = it.id,
-                title = it.title,
+                title = song.albumName?.takeIf { name -> name.isNotBlank() } ?: it.title,
             )
         } ?: song.albumId?.let { albumId ->
             MediaMetadata.Album(
                 id = albumId,
                 title = song.albumName.orEmpty(),
+            )
+        } ?: song.albumName?.takeIf { it.isNotBlank() }?.let { albumName ->
+            MediaMetadata.Album(
+                id = "",
+                title = albumName,
             )
         },
         explicit = song.explicit,

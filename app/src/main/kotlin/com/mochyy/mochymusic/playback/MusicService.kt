@@ -1261,6 +1261,16 @@ class MusicService :
 
         // the hand edits from the song edit sheet, kept in memory for building queue items and the player
         com.mochyy.mochymusic.songedit.SongEdits.follow(database, scope)
+        scope.launch {
+            com.mochyy.mochymusic.songedit.SongEdits.all.collect {
+                val raw = player.currentMetadata ?: return@collect
+                val applied = com.mochyy.mochymusic.songedit.SongEdits.applyTo(raw)
+                if (currentMediaMetadata.value != applied) {
+                    currentMediaMetadata.value = applied
+                    publishPresence()
+                }
+            }
+        }
 
         scope.launch {
             connectivityObserver.networkStatus.collect { isConnected ->
@@ -4272,12 +4282,13 @@ class MusicService :
         val presenceActive = discordPresence.isActive
         // skip presence work in the background when discord is off, while keeping the foreground preview current
         if (!presenceActive && !appInForegroundFlow.value) return
-        val metadata = player.currentMetadata
+        val rawMetadata = player.currentMetadata
         val state = player.playbackState
-        if (metadata == null || state == Player.STATE_IDLE || state == Player.STATE_ENDED) {
+        if (rawMetadata == null || state == Player.STATE_IDLE || state == Player.STATE_ENDED) {
             discordPresence.update(null)
             return
         }
+        val metadata = com.mochyy.mochymusic.songedit.SongEdits.applyTo(rawMetadata)
         // the library's record lags a moment behind a song change; use it only once it's this song
         val song = currentSong.value?.takeIf { it.id == metadata.id }
         val facts = streamFacts.value[metadata.id]
@@ -4286,7 +4297,7 @@ class MusicService :
                 mediaId = metadata.id,
                 title = metadata.title,
                 artist = metadata.artists.joinToString { it.name },
-                album = metadata.album?.title ?: song?.song?.albumName,
+                album = metadata.album?.title?.takeIf { it.isNotBlank() } ?: song?.song?.albumName?.takeIf { it.isNotBlank() },
                 artworkUrl = metadata.thumbnailUrl,
                 artistArtworkUrl = song?.artists?.firstNotNullOfOrNull { it.thumbnailUrl }
                     ?: if (presenceActive) artistPhotoFor(song?.artists) else null,

@@ -31,5 +31,10 @@ object SongEdits {
 
     fun of(songId: String?): SongEdit? = songId?.let { _all.value[it] }
 
+    /** Updates the in-memory edit map immediately after a save so live player UI and notifications refresh without waiting for Room. */
+    internal fun putLocal(edit: SongEdit) {
+        _all.value = _all.value + (edit.songId to edit)
+    }
+
     fun applyTo(metadata: MediaMetadata): MediaMetadata = of(metadata.id)?.applyTo(metadata) ?: metadata
 }

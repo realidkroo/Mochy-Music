@@ -56,14 +56,22 @@ object SongEditSaver {
 
         val before = database.songEditBlocking(songId)
         val title = draft.title.trim().ifBlank { entity.title }
-        val album = draft.album.trim().ifBlank { null }
+        val existingAlbum = entity.albumName?.takeIf { it.isNotBlank() } ?: song.album?.title?.takeIf { it.isNotBlank() }
+        val albumTrimmed = draft.album.trim()
+        val album = albumTrimmed.ifBlank { null }
+        val albumChanged = album != existingAlbum
+        val resolvedAlbumEdit = when {
+            albumChanged && album == null -> "" // explicit clear sentinel so refetches don't bring the old album back
+            albumChanged -> album
+            else -> before?.album
+        }
         val oldArtists = song.artists.map { it.id to it.name }
         val artistsChanged = draft.artists.isNotEmpty() && draft.artists.map { it.id to it.name } != oldArtists
         // a field is only locked once it differs from what youtube gave, or was locked already
         val edit = (before ?: SongEdit(songId)).copy(
             title = title.takeIf { it != entity.title || before?.title != null },
             artists = if (artistsChanged) EditedArtist.encode(draft.artists) else before?.artists,
-            album = album.takeIf { it != entity.albumName || before?.album != null },
+            album = resolvedAlbumEdit,
             year = draft.year.takeIf { it != entity.year || before?.year != null },
             cover = cover ?: before?.cover,
         )
@@ -74,6 +82,8 @@ object SongEditSaver {
                 entity.copy(
                     title = title,
                     thumbnailUrl = cover ?: entity.thumbnailUrl,
+                    // Clear stale albumId when user clears or renames the album so the old AlbumEntity title doesn't override the edit
+                    albumId = if (albumChanged) null else entity.albumId,
                     albumName = album,
                     year = draft.year,
                     lyricsOffset = draft.lyricsOffsetMs,
@@ -82,6 +92,7 @@ object SongEditSaver {
             if (artistsChanged) replaceArtists(songId, draft.artists)
             draft.customLyrics?.let { upsert(LyricsEntity(id = songId, lyrics = it, provider = LyricsMenuViewModel.USER_EDITED)) }
         }
+        SongEdits.putLocal(edit)
 
         // the picture that's the cover now stays, every older one of this song goes
         if (cover != null) SongCoverFiles.deleteStale(appContext, songId, cover)
@@ -98,24 +109,32 @@ object SongEditSaver {
     // the youtube video for the cover video and the video mode: a picked one, none at all, or both null to let mochy find it again
     suspend fun setVideo(database: MusicDatabase, songId: String, videoId: String?, noVideo: Boolean) =
         withContext(Dispatchers.IO) {
+            val updated = (database.songEditBlocking(songId) ?: SongEdit(songId)).copy(videoId = videoId, noVideo = noVideo)
             database.withTransaction {
-                upsert((songEditBlocking(songId) ?: SongEdit(songId)).copy(videoId = videoId, noVideo = noVideo))
+                upsert(updated)
             }
+            SongEdits.putLocal(updated)
         }
 
     private fun MusicDatabase.replaceArtists(songId: String, artists: List<EditedArtist>) {
         songArtistMap(songId).forEach { delete(it) }
         artists.forEachIndexed { index, artist ->
+            // Reuse an existing local artist by name for custom typed artists so we don't create duplicate library rows
+            val resolvedId = if (artist.id.startsWith("UC")) {
+                artist.id
+            } else {
+                artistByName(artist.name)?.id ?: artist.id
+            }
             // an artist already in the library keeps its own photo and details
             insert(
                 ArtistEntity(
-                    id = artist.id,
+                    id = resolvedId,
                     name = artist.name,
                     thumbnailUrl = artist.thumbnail,
-                    channelId = artist.id.takeIf { it.startsWith("UC") },
+                    channelId = resolvedId.takeIf { it.startsWith("UC") },
                 ),
             )
-            insert(SongArtistMap(songId = songId, artistId = artist.id, position = index))
+            insert(SongArtistMap(songId = songId, artistId = resolvedId, position = index))
         }
     }
 }

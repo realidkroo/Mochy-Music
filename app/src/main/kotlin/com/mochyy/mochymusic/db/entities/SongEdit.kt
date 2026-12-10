@@ -36,8 +36,12 @@ data class SongEdit(
     fun applyTo(metadata: MediaMetadata): MediaMetadata = metadata.copy(
         title = title ?: metadata.title,
         artists = artistList?.map { MediaMetadata.Artist(it.id, it.name) } ?: metadata.artists,
-        // only renames an album the song already links to, a made up album id would open an empty page
-        album = if (album != null && metadata.album != null) metadata.album.copy(title = album) else metadata.album,
+        // empty string means the user explicitly cleared the album; a non-blank string renames or sets an album even on singles
+        album = when {
+            album == null -> metadata.album
+            album.isEmpty() -> null
+            else -> metadata.album?.copy(title = album) ?: MediaMetadata.Album(id = "", title = album)
+        },
         thumbnailUrl = cover ?: metadata.thumbnailUrl,
     )
 }
