@@ -12,6 +12,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "mochy"
+includeBuild("modules/google-drive-backup")
 include(":app")
 include(":providers:lastfm")
 include(":providers:shazamkit")

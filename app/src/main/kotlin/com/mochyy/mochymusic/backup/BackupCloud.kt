@@ -9,6 +9,7 @@ enum class CloudKind(val label: String) {
     Dropbox("Dropbox"),
     OneDrive("OneDrive"),
     WebDav("WebDAV"),
+    GoogleDrive("Google Drive"),
 }
 
 /** one backup zip sitting in the cloud */
