@@ -553,6 +553,9 @@ class ServiceSyncEngine @Inject constructor(
             var nextPos = (existingSongs.maxOfOrNull { it.map.position } ?: -1) + 1
             val toAdd = matched.filter { it.id !in existingIds }
             if (toAdd.isNotEmpty()) {
+                if (localPlaylist.playlist.browseId != null) {
+                    PlaylistAddedHere.add(context, localPlaylist.id, toAdd.map { it.id })
+                }
                 database.withTransaction {
                     toAdd.forEach { item ->
                         insert(item.toMediaMetadata())

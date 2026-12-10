@@ -130,7 +130,7 @@ class YouTubeSyncManager @Inject constructor(
         val failed = mutableListOf<String>()
         locals.forEachIndexed { index, playlist ->
             setLabel("Uploading \"${playlist.playlist.name}\" (${index + 1}/${locals.size})")
-            if (YouTubePlaylistMirror.mirror(database, playlist.playlist.id, playlist.playlist.name)) {
+            if (YouTubePlaylistMirror.mirror(context, database, playlist.playlist.id, playlist.playlist.name)) {
                 PendingYouTubePlaylists.confirmCreate(context, playlist.playlist.id)
                 created++
             } else {

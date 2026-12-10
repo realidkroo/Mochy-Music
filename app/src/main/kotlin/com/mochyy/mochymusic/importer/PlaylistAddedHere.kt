@@ -9,7 +9,7 @@ import org.json.JSONArray
 // for playlists that mirror youtube, tracks pending local additions and removals that haven't been confirmed on youtube yet plus what youtube had last time so two way sync keeps offline changes and mirrors remote additions and removals cleanly
 object PlaylistAddedHere {
     private const val Prefs = "playlist_added_here"
-    private const val MaxRemembered = 300
+    private const val MaxRemembered = 10_000
 
     fun add(context: Context, playlistId: String, songIds: List<String>) {
         if (songIds.isEmpty()) return

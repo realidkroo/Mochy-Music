@@ -267,7 +267,7 @@ internal class ImportSteps(
 
     private suspend fun mirrorPlaylist(playlistId: String, name: String) {
         progress.update { it.copy(currentLabel = "Creating \"$name\" on YouTube") }
-        if (!YouTubePlaylistMirror.mirror(database, playlistId, name)) {
+        if (!YouTubePlaylistMirror.mirror(context, database, playlistId, name)) {
             progress.update { it.copy(youtubeFailures = it.youtubeFailures + name) }
         }
     }

@@ -555,7 +555,7 @@ class SyncUtils @Inject constructor(
                 PendingYouTubePlaylists.confirmCreate(context, pending.playlistId)
                 continue
             }
-            if (YouTubePlaylistMirror.mirror(database, pending.playlistId, existing.name)) {
+            if (YouTubePlaylistMirror.mirror(context, database, pending.playlistId, existing.name)) {
                 PendingYouTubePlaylists.confirmCreate(context, pending.playlistId)
             }
             delay(200)
@@ -1301,17 +1301,31 @@ class SyncUtils @Inject constructor(
                     .sortedBy { it.map.position }
                 val localIds = localEntries.map { it.song.id }
                 val localIdSet = localIds.toSet()
-                val localFileIds = localEntries.filter { it.song.song.isLocal }.map { it.song.id }
-                val localFileIdSet = localFileIds.toSet()
+                // Keep device-local audio files and non-YouTube provider tracks (which YouTube can never hold)
+                val localOnlyIds = localEntries.filter {
+                    it.song.song.isLocal || it.song.song.localUri != null || it.song.id.startsWith("LOCAL_") || ':' in it.song.id
+                }.map { it.song.id }
+                val localOnlyIdSet = localOnlyIds.toSet()
 
                 val rawRemoteIds = remoteSongs.map { it.id }
                 val rawRemoteIdSet = rawRemoteIds.toSet()
 
+                val seenBefore = PlaylistAddedHere.remoteSeen(context, playlistId)
                 val pendingAdds = PlaylistAddedHere.added(context, playlistId).filter { it in localIdSet }
                 val pendingRemovals = PlaylistAddedHere.pendingRemovals(context, playlistId).filter { it !in localIdSet }.toSet()
 
+                // Any song present locally that YouTube has NEVER reported in this playlist (e.g. imported or added
+                // before YouTube indexed it, or a mirrored playlist where push failed) must be preserved rather than dropped
+                val neverSeenRemoteLocalIds = localIds.filter { id ->
+                    id !in rawRemoteIdSet &&
+                        id !in localOnlyIdSet &&
+                        id !in pendingRemovals &&
+                        (seenBefore == null || id !in seenBefore)
+                }
+                val protectedLocalAdds = (pendingAdds + neverSeenRemoteLocalIds).distinct()
+
                 // an expired YouTube session returns the playlist with no songs; trusting it wiped every synced song
-                if (remoteSongs.isEmpty() && localIds.any { it !in localFileIdSet && it !in pendingAdds }) {
+                if (remoteSongs.isEmpty() && localIds.any { it !in localOnlyIdSet && it !in protectedLocalAdds }) {
                     Timber.w("syncPlaylist: Remote list came back empty ($browseId), leaving local playlist as is")
                     return@onSuccess
                 }
@@ -1334,8 +1348,8 @@ class SyncUtils @Inject constructor(
                     failedRemovals += pendingRemovals.filter { it in rawRemoteIdSet }
                 }
 
-                // 2. Push any pending local additions that YouTube doesn't have yet.
-                val toPushAdds = pendingAdds.filter { it !in rawRemoteIdSet && it !in localFileIdSet }
+                // 2. Push any pending/unseen local additions that YouTube doesn't have yet.
+                val toPushAdds = protectedLocalAdds.filter { it !in rawRemoteIdSet && it !in localOnlyIdSet }
                 val pushedAddSetVideoIds = HashMap<String, ArrayDeque<String>>()
                 val pushedAdds = mutableSetOf<String>()
                 if (loggedIn && toPushAdds.isNotEmpty()) {
@@ -1350,14 +1364,16 @@ class SyncUtils @Inject constructor(
                 val effectiveRemoteIds = effectiveRemoteSongs.map { it.id } + pushedAdds.filterNot { it in rawRemoteIdSet }
                 val effectiveRemoteIdSet = effectiveRemoteIds.toSet()
 
-                val stillPendingAdds = (pendingAdds.filterNot { it in effectiveRemoteIdSet } + localFileIds).distinct()
+                val stillPendingAdds = (protectedLocalAdds.filterNot { it in effectiveRemoteIdSet } + localOnlyIds).distinct()
                 val mergedIds = stillPendingAdds + effectiveRemoteIds.filter { it !in stillPendingAdds }
 
+                // Record only truly confirmed remote songs in seenRemote so newly pushed songs aren't lost to YouTube indexing lag
+                val confirmedRemoteIds = effectiveRemoteSongs.map { it.id }
                 PlaylistAddedHere.remember(
                     context = context,
                     playlistId = playlistId,
-                    remoteIds = effectiveRemoteIds,
-                    stillAdded = stillPendingAdds.filterNot { it in localFileIdSet },
+                    remoteIds = confirmedRemoteIds,
+                    stillAdded = (protectedLocalAdds.filterNot { it in rawRemoteIdSet } - pushedAdds).filterNot { it in localOnlyIdSet },
                     stillRemoved = failedRemovals,
                 )
 
