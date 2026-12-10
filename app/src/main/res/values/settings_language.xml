@@ -198,6 +198,7 @@
     <string name="settings_floating_lyrics">Floating lyrics</string>
     <string name="settings_notification_lyrics">Lyrics in the notification</string>
     <string name="settings_island_lyrics">Lyrics on the island</string>
+    <string name="settings_island_lyrics_lead">Show lines early</string>
     <string name="settings_island_lyrics_permission">Turn on live updates for Mochy so the lyrics can show on the island</string>
     <string name="island_lyrics_channel">Lyrics on the island</string>
     <string name="island_lyrics_song">%1$s · %2$s</string>
