@@ -5,18 +5,15 @@ package com.mochyy.mochymusic.ui.screens.settings
 import com.mochyy.mochymusic.ui.component.BlurEffectCache
 import com.mochyy.mochymusic.ui.component.rememberDeviceTilt
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -108,6 +105,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -180,7 +178,6 @@ import com.mochyy.mochymusic.ui.screens.settings.devspace.openDevUrl
 import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.IdCardAspect
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProfileIdCard
-import com.mochyy.mochymusic.ui.screens.update.UpdateHeadline
 import com.mochyy.mochymusic.ui.screens.update.rememberUpdateState
 import com.mochyy.mochymusic.ui.screens.update.showAboutSheet
 import com.mochyy.mochymusic.ui.screens.update.showUpdateSheet
@@ -876,15 +873,8 @@ fun ProfileScreen(navController: NavController) {
                         Spacer(Modifier.height(26.dp))
                         SectionHeading(stringResource(R.string.profile_section_mochy_stuff))
                         VersionCard(
-                            updateHeadline = if (hasUpdate) UpdateHeadline else null,
+                            hasUpdate = hasUpdate,
                             onCardClick = { zoomOutState.showUpdateSheet(updateState, onOpenDevSpace = openDevSpace) },
-                            onPillClick = {
-                                if (hasUpdate) {
-                                    zoomOutState.showUpdateSheet(updateState, onOpenDevSpace = openDevSpace)
-                                } else {
-                                    zoomOutState.showAboutSheet(onOpenDevSpace = openDevSpace)
-                                }
-                            },
                         )
                         Spacer(Modifier.height(12.dp))
                         MascotBannerCard(
@@ -1271,35 +1261,29 @@ private data class VersionDisplay(
 )
 
 private fun parseVersionDisplay(raw: String): VersionDisplay {
-    val token = raw.substringBefore(' ').trim().ifEmpty { "1.0.0" }
+    val token = raw.substringBefore(' ').trim().ifEmpty { "10.0.0" }
     val numeric = token.substringBefore('-')
-    val parts = numeric.split('.')
-    val major = parts.getOrNull(0)?.ifBlank { token } ?: token
-    val minor = parts.getOrNull(1)
+    // Front label uses only the single major integer (10, 11, 12...) plus release channel (Beta while in beta)
+    val major = numeric.substringBefore('.').ifBlank { token }
     val channelRaw = token.substringAfter('-', "").trim().ifEmpty {
         when {
-            raw.contains("beta", ignoreCase = true) -> "Beta"
             raw.contains("alpha", ignoreCase = true) -> "Alpha"
             raw.contains("rc", ignoreCase = true) -> "RC"
-            else -> ""
+            else -> "Beta"
         }
     }
-    val headline = when {
-        channelRaw.isNotEmpty() -> "$major ${channelRaw.replaceFirstChar { it.uppercase() }}"
-        minor != null -> "$major.$minor"
-        else -> major
-    }
-    return VersionDisplay(major = major, headline = headline, semver = numeric)
+    val channel = channelRaw.replaceFirstChar { it.uppercase() }
+    return VersionDisplay(major = major, headline = "$major $channel", semver = numeric)
 }
 
 @Composable
 private fun VersionCard(
-    updateHeadline: String?,
+    hasUpdate: Boolean,
     onCardClick: () -> Unit,
-    onPillClick: () -> Unit,
 ) {
     val version = remember { parseVersionDisplay(BuildConfig.VERSION_NAME) }
     val interaction = remember { MutableInteractionSource() }
+    val watermarkMeasurer = rememberTextMeasurer()
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -1310,67 +1294,68 @@ private fun VersionCard(
             .clipToBounds(),
     ) {
         val k = widthScale(maxWidth.value)
+        val watermarkSizeSp = figureSp(186f * k)
 
-        // Subtle oversized major-version watermark anchored at the bottom-right behind the content
-        Text(
-            text = version.major,
-            style = TextStyle(
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Black,
-                fontSize = figureSp(138f * k),
-                lineHeight = figureSp(112f * k),
-                letterSpacing = (-6).sp,
-                color = Color.White.copy(alpha = 0.055f),
-            ),
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = 6.dp, y = 26.dp),
-        )
-
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
+                .drawWithCache {
+                    // Unbounded giant major-version watermark sliced cleanly by the right & bottom card edges
+                    val layout = watermarkMeasurer.measure(
+                        text = version.major,
+                        style = TextStyle(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Black,
+                            fontSize = watermarkSizeSp,
+                            letterSpacing = (-10f * k).sp,
+                            color = Color.White.copy(alpha = 0.055f),
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                        softWrap = false,
+                        maxLines = 1,
+                    )
+                    // Start the first digit just past "/x.y.z" so the trailing digit is cut off cleanly on the right
+                    val x = size.width * 0.56f
+                    // Place cap top just beneath the "version" row so the bottom clips cleanly past the card floor
+                    val y = size.height * 0.22f - layout.size.height * 0.15f
+                    onDrawBehind {
+                        drawText(layout, topLeft = Offset(x, y))
+                    }
+                }
+                .padding(horizontal = 22.dp, vertical = 20.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_mochy_mark),
-                    contentDescription = null,
-                    tint = Color(0xFF9E9E9E),
-                    modifier = Modifier.size(width = 14.dp, height = 15.5.dp),
-                )
-                Spacer(Modifier.width(7.dp))
-                Text(
-                    text = stringResource(R.string.profile_version_label),
-                    style = TextStyle(
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
-                        letterSpacing = (-0.2).sp,
-                        color = Color(0xFF9E9E9E),
-                    ),
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    modifier = Modifier.weight(1f),
-                ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mochy_mark),
+                        contentDescription = null,
+                        tint = Color(0xFFA0A0A0),
+                        modifier = Modifier.size(width = 16.dp, height = 17.5.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.profile_version_label),
+                        style = TextStyle(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            letterSpacing = (-0.2).sp,
+                            color = Color(0xFFA0A0A0),
+                        ),
+                    )
+                }
+                Spacer(Modifier.height(18.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = version.headline,
                         style = TextStyle(
                             fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = figureSp(38f * k),
-                            lineHeight = figureSp(40f * k),
-                            letterSpacing = (-1.6).sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = figureSp(44f * k),
+                            lineHeight = figureSp(44f * k),
+                            letterSpacing = (-1.9).sp,
                             color = Color.White,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1381,104 +1366,67 @@ private fun VersionCard(
                         text = "/${version.semver}",
                         style = TextStyle(
                             fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 12.sp,
-                            color = Color(0xFF8A8A8A),
+                            fontWeight = FontWeight.Normal,
+                            fontSize = figureSp(12.5f * k),
+                            letterSpacing = 0.4.sp,
+                            color = Color(0xFFB0B0B0),
                         ),
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.alignByBaseline(),
                     )
                 }
-                Spacer(Modifier.width(10.dp))
-                VersionCapsule(update = updateHeadline != null, onAbout = onPillClick)
+            }
+            AnimatedVisibility(
+                visible = hasUpdate,
+                enter = scaleIn(
+                    animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f),
+                    initialScale = 0.35f,
+                ) + fadeIn(tween(durationMillis = 160)),
+                exit = scaleOut(
+                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                    targetScale = 0.35f,
+                ) + fadeOut(tween(durationMillis = 120)),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 3.dp),
+            ) {
+                UpdatePill(onClick = onCardClick)
             }
         }
     }
 }
 
-// the version card's capsule says about app or the update label once one is out, the swap pops with the capsule squashing and springing back while the new word grows in on a bounce and the width springs to fit
 @Composable
-private fun VersionCapsule(update: Boolean, onAbout: () -> Unit) {
-    val shown = if (update) stringResource(R.string.profile_capsule_update) else stringResource(R.string.profile_capsule_about)
-
-    // the pop: a quick squash, then a spring that carries past full size and settles
-    val pop = remember { Animatable(1f) }
-    var popped by remember { mutableStateOf(false) }
-    LaunchedEffect(shown) {
-        // not on first showing - only when the label actually changes
-        if (!popped) {
-            popped = true
-            return@LaunchedEffect
-        }
-        pop.animateTo(0.86f, tween(durationMillis = 90, easing = FastOutSlowInEasing))
-        pop.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = 520f))
-    }
-
-    val pillBg = if (update) Color(0xFF1F4D2A) else Color(0xFF282828)
-    val pillFg = if (update) Color(0xFF6EF087) else Color(0xFFD6D6D6)
-
-    Box(
-        contentAlignment = Alignment.Center,
+private fun UpdatePill(onClick: () -> Unit) {
+    val pillBg = Color(0xFF1F4D2A)
+    val pillFg = Color(0xFF6EF087)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         modifier = Modifier
-            .graphicsLayer {
-                scaleX = pop.value
-                scaleY = pop.value
-            }
             .clip(CircleShape)
             .background(pillBg)
-            .clickable(onClick = onAbout)
-            .padding(horizontal = 13.dp, vertical = 7.dp),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
     ) {
-        AnimatedContent(
-            targetState = update,
-            transitionSpec = {
-                // the new word grows in on a bounce as the old one shrinks away
-                val enter = scaleIn(
-                    animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f),
-                    initialScale = 0.35f,
-                ) + fadeIn(tween(durationMillis = 160))
-                val exit = scaleOut(
-                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
-                    targetScale = 0.35f,
-                ) + fadeOut(tween(durationMillis = 120))
-                // and the capsule's width springs to fit it, overshooting a touch
-                (enter togetherWith exit) using SizeTransform(clip = false) { _, _ ->
-                    spring(
-                        dampingRatio = 0.6f,
-                        stiffness = 380f,
-                        visibilityThreshold = IntSize.VisibilityThreshold,
-                    )
-                }
-            },
-            contentAlignment = Alignment.Center,
-            label = "versionCapsule",
-        ) { isUpdate ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (isUpdate) {
-                    Icon(
-                        painter = painterResource(R.drawable.arrow_downward),
-                        contentDescription = null,
-                        tint = pillFg,
-                        modifier = Modifier.size(13.dp),
-                    )
-                }
-                Text(
-                    text = if (isUpdate) stringResource(R.string.profile_capsule_update) else stringResource(R.string.profile_capsule_about),
-                    style = TextStyle(
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
-                        color = pillFg,
-                    ),
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
+        Icon(
+            painter = painterResource(R.drawable.arrow_downward),
+            contentDescription = null,
+            tint = pillFg,
+            modifier = Modifier.size(13.dp),
+        )
+        Text(
+            text = stringResource(R.string.profile_capsule_update),
+            style = TextStyle(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.5.sp,
+                color = pillFg,
+            ),
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
