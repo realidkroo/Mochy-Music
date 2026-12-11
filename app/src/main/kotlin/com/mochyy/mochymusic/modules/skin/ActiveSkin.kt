@@ -46,6 +46,7 @@ class ActiveGlass(
     val drawsPill: Boolean = false,
     val isNative: Boolean = true,
     val fallback: SkinGlassFallback? = null,
+    val shaderSource: String? = null,
 )
 
 /** one of the player's shaders, compiled as RuntimeShader on 13+ or transpiled glsl on 7-12, with its declared uniforms */
@@ -291,6 +292,7 @@ object ActiveSkin {
     private var shaderKey: String? = null
     private var shaderDrawsPill = false
     private var shader: Any? = null
+    private var shaderSource: String? = null
     // bounded access-ordered cache so disabled/uninstalled module shaders don't accumulate forever
     private val programs = LinkedHashMap<String, SkinProgram>(32, 0.75f, true)
     private const val MaxCachedPrograms = 24
@@ -341,6 +343,7 @@ object ActiveSkin {
                         drawsPill = loaded.compiled.drawsPill,
                         isNative = loaded.compiled.isNative,
                         fallback = parts.glass.fallback,
+                        shaderSource = loaded.compiled.source,
                     )
                 } else null
                 glassProblem = loaded.compiled.problem?.let { glassSkin?.moduleId.orEmpty() to it }
@@ -462,7 +465,7 @@ object ActiveSkin {
         }.toMap()
     }
 
-    private class Compiled(val shader: Any?, val problem: String?, val drawsPill: Boolean = false, val isNative: Boolean = true)
+    private class Compiled(val shader: Any?, val problem: String?, val drawsPill: Boolean = false, val isNative: Boolean = true, val source: String? = null)
 
     // the shader's text, compiled once per file; android 13+ uses native RuntimeShader and 10-12 transpiles to gles 3.0
     private fun compile(skin: ModuleSkin, look: SkinGlass): Compiled {
@@ -472,7 +475,7 @@ object ActiveSkin {
         val file = skin.fontFile(look.shader)?.takeIf { it.isFile } ?: return Compiled(null, "its shader file ${look.shader} isn't in the module", isNative = native)
         if (file.length() > MaxShaderBytes) return Compiled(null, "its shader is bigger than ${MaxShaderBytes / 1024} KB", isNative = native)
         val key = "${if (native) "agsl" else "gles"}:${file.path}:${file.lastModified()}:${file.length()}"
-        if (key == shaderKey && shader != null) return Compiled(shader, null, shaderDrawsPill, isNative = native)
+        if (key == shaderKey && shader != null) return Compiled(shader, null, shaderDrawsPill, isNative = native, source = shaderSource)
         return try {
             val source = file.readText()
             ShaderSecurityGuard.validate(source)?.let { rejected ->
@@ -484,9 +487,10 @@ object ActiveSkin {
                 val made = createAgslShader(source)
                 shaderKey = key
                 shader = made
+                shaderSource = source
                 // a glass that takes the lit tab's place draws it itself, and mochy leaves its own highlight out
                 shaderDrawsPill = DeclaredUniform.findAll(source).any { it.groupValues[1] == "pill" }
-                Compiled(made, null, shaderDrawsPill, isNative = true)
+                Compiled(made, null, shaderDrawsPill, isNative = true, source = source)
             } else {
                 val transpiled = AgslTranspiler.transpile(source) ?: return Compiled(null, "shader has no main(float2) entry point", isNative = false)
                 GlFallbackEngine.compileBlocking(transpiled.glsl)?.let { err ->
@@ -496,6 +500,7 @@ object ActiveSkin {
                 }
                 shaderKey = key
                 shader = transpiled
+                shaderSource = null
                 shaderDrawsPill = "pill" in transpiled.declaredUniforms
                 Compiled(transpiled, null, shaderDrawsPill, isNative = false)
             }
