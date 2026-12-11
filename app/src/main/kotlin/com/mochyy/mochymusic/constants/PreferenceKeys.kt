@@ -1498,3 +1498,6 @@ val AppFontModeKey = stringPreferencesKey("appFontMode")
 val CustomFontIdKey = stringPreferencesKey("customFontId")
 val CustomFontNameKey = stringPreferencesKey("customFontName")
 val FontCustomizerConfigKey = stringPreferencesKey("fontCustomizerConfig")
+
+// true = redesigned grid settings layout (default), false = classic list layout
+val SettingsGridViewKey = booleanPreferencesKey("settingsGridView")

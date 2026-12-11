@@ -215,4 +215,14 @@
     <string name="ai_artists_hint">They stay out of Home, radio and autoplay. Tap one to let it back in.</string>
     <string name="ai_artists_empty">Nothing here yet. When an AI song slips through, open the player\'s menu and tap This is AI music.</string>
     <string name="ai_artists_show_again">Show again</string>
+    <string name="settings_grid_section_recommendations">Recommendations</string>
+    <string name="settings_grid_section_audio">Audio Stuff</string>
+    <string name="settings_grid_section_behaviour_looks">App Behaviour and looks</string>
+    <string name="settings_grid_section_integrations_module">Integrations &amp; module</string>
+    <string name="settings_grid_section_app_usage">App usage</string>
+    <string name="settings_storage_manager">Storage manager</string>
+    <string name="settings_grid_crumb">settings/%1$s</string>
+    <string name="settings_view_label">view</string>
+    <string name="settings_view_grid">Grid view</string>
+    <string name="settings_view_list">List view</string>
 </resources>
