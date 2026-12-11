@@ -22,6 +22,10 @@ class YouTubeQueue(
     private var continuation: String? = null
     private var failedPageLoads = 0
 
+    @Volatile
+    var lastQueueChips: List<com.mochyy.mochymusic.module.catalog.QueueChip> = emptyList()
+        private set
+
     override val isSongRadio: Boolean get() = isSongRadioEndpoint(endpoint)
 
     override suspend fun getInitialStatus(): Queue.Status {
@@ -61,6 +65,9 @@ class YouTubeQueue(
                     val mix = isMix()
                     endpoint = nextResult.endpoint
                     continuation = nextResult.continuation
+                    if (nextResult.chips.isNotEmpty()) {
+                        lastQueueChips = nextResult.chips
+                    }
                     var items = nextResult.items.map { it.toMediaItem() }
                     var index = nextResult.currentIndexFor(seedId)
 

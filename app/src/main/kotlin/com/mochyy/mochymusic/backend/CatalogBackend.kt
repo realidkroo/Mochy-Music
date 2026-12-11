@@ -72,6 +72,19 @@ object CatalogBackend {
     private val _activeProviderName = MutableStateFlow<String?>(null)
     val activeProviderName: StateFlow<String?> = _activeProviderName.asStateFlow()
 
+    private val _queueMoodsSupported = MutableStateFlow(false)
+    val queueMoodsSupported: StateFlow<Boolean> = _queueMoodsSupported.asStateFlow()
+
+    private val _queueMoodsEnabled = MutableStateFlow(false)
+    val queueMoodsEnabled: StateFlow<Boolean> = _queueMoodsEnabled.asStateFlow()
+
+    @Volatile
+    var onSetQueueMoodsEnabled: ((Boolean) -> Unit)? = null
+
+    fun setQueueMoodsEnabled(enabled: Boolean) {
+        onSetQueueMoodsEnabled?.invoke(enabled)
+    }
+
     val activeModuleId: String?
         get() = activeModule?.info?.id
 
@@ -165,10 +178,13 @@ object CatalogBackend {
         get() = activeModule?.hasSessionToken() == true
 
     /** called by ModuleRegistry whenever active modules or .mochypck packs change */
-    fun setActive(module: CatalogModule?) {
+    fun setActive(module: CatalogModule?, picks: Map<String, String> = emptyMap()) {
         activeModule = module
         _isAvailable.value = module != null
         _activeProviderName.value = module?.info?.name
+        val supportsMoods = module?.choices?.any { it.id == "queue_moods" } == true
+        _queueMoodsSupported.value = supportsMoods
+        _queueMoodsEnabled.value = supportsMoods && picks["queue_moods"] == "on"
         if (module != null) {
             pushConfig()
             module.currentVisitorData()?.takeIf { it.isNotBlank() }?.let { visitorData = it }

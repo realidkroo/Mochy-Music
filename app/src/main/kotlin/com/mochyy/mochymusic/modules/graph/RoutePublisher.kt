@@ -26,7 +26,8 @@ object RoutePublisher {
 
     fun publish(list: List<ModuleEntry>, plan: RoutePlan) {
         val active = list.filter { it.active }
-        CatalogBackend.setActive(activeCatalog(active, plan))
+        val catalogEntry = activeCatalogEntry(active, plan)
+        CatalogBackend.setActive(catalogEntry?.second, catalogEntry?.first?.picks.orEmpty())
         publishLyrics(active, plan)
         CoverBackend.setProviders(
             plan.arrange(Slot.Covers, active.filter { SlotCandidates.isCover(it.module) }) { it.id }.mapNotNull { it.module as? CoverModule },
@@ -51,15 +52,16 @@ object RoutePublisher {
     }
 
     // the catalog stays loaded while anything that leans on it is plugged in, so album and artist pages keep working
-    private fun activeCatalog(active: List<ModuleEntry>, plan: RoutePlan): CatalogModule? {
+    private fun activeCatalogEntry(active: List<ModuleEntry>, plan: RoutePlan): Pair<ModuleEntry, CatalogModule>? {
         val needed = listOf(Slot.Search, Slot.Home, Slot.Queue, Slot.Stream, Slot.Download, Slot.Accounts).any(plan::isLive)
         if (!needed) return null
         return active.firstNotNullOfOrNull { entry ->
-            when (val m = entry.module) {
+            val mod = when (val m = entry.module) {
                 is BridgedModule -> m.takeIf { it.supportsCatalog }
                 is CatalogModule -> m
                 else -> null
             }
+            mod?.let { entry to it }
         }
     }
 

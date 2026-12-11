@@ -271,6 +271,53 @@ fun QueueScreen(
             )
         }
 
+        // Pack-driven YouTube Music Up Next mood filters (disabled by default in mochy-essentials; hidden when disabled or unsupported)
+        val queueMoodsEnabled by com.mochyy.mochymusic.backend.CatalogBackend.queueMoodsEnabled.collectAsState()
+        val queueMoodChips by playerConnection.queueMoodChips.collectAsState()
+        val queueMoodLoading by playerConnection.queueMoodLoading.collectAsState()
+        val currentMediaId = queueItems.getOrNull(currentIndex)?.mediaId
+        LaunchedEffect(queueMoodsEnabled, currentMediaId) {
+            if (queueMoodsEnabled) playerConnection.refreshQueueMoods()
+        }
+        if (queueMoodsEnabled && queueMoodChips.isNotEmpty()) {
+            androidx.compose.foundation.lazy.LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(start = LyricsHeaderArtX, end = PlayerHorizontalPadding),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+            ) {
+                items(
+                    count = queueMoodChips.size,
+                    key = { index -> queueMoodChips[index].title },
+                ) { index ->
+                    val chip = queueMoodChips[index]
+                    val selected = chip.isSelected
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .height(30.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) Color.White else Color.White.copy(alpha = 0.14f))
+                            .clickable(enabled = !queueMoodLoading && chip.endpoint != null) {
+                                playerConnection.selectQueueMood(chip)
+                            }
+                            .padding(horizontal = 13.dp),
+                    ) {
+                        Text(
+                            text = chip.title,
+                            fontFamily = com.mochyy.mochymusic.ui.theme.InterFontFamily,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            fontSize = 12.5.sp,
+                            letterSpacing = (-0.2).sp,
+                            color = if (selected) Color.Black else Color.White.copy(alpha = 0.88f),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(top = 2.dp, bottom = controlsClearance + 8.dp),

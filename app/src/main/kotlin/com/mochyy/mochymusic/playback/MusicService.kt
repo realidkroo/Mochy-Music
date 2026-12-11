@@ -888,6 +888,10 @@ class MusicService :
     private val playReporter by lazy { YouTubePlayReporter({ scope }, { player.currentPosition }) }
 
     val automixItems = MutableStateFlow<List<MediaItem>>(emptyList())
+    val queueMoodChips = MutableStateFlow<List<com.mochyy.mochymusic.module.catalog.QueueChip>>(emptyList())
+    val queueMoodLoading = MutableStateFlow(false)
+    private var queueMoodSeedId: String? = null
+    private var queueMoodJob: Job? = null
 
     private var originalQueueSize: Int = 0
 
@@ -3016,7 +3020,93 @@ class MusicService :
         radioByChoice = true
         queueTitle = getString(R.string.radio_queue_title, title)
         showBanner(getString(R.string.radio_started, title))
+        if (CatalogBackend.queueMoodsEnabled.value && radioQueue.lastQueueChips.isNotEmpty()) {
+            queueMoodSeedId = currentMediaId
+            queueMoodChips.value = radioQueue.lastQueueChips
+        }
         if (dataStore.get(PersistentQueueKey, true)) saveQueueToDisk()
+    }
+
+    /** Lazily loads pack-provided Up Next mood chips (e.g. All, Familiar, Discover, Chill) when enabled in the active pack. */
+    fun refreshQueueMoods() {
+        if (!CatalogBackend.queueMoodsEnabled.value) {
+            queueMoodChips.value = emptyList()
+            queueMoodSeedId = null
+            return
+        }
+        if (!playerInitialized.value) return
+        val currentId = player.currentMediaItem?.mediaId ?: return
+        if (currentId.startsWith("LOCAL_")) {
+            queueMoodChips.value = emptyList()
+            queueMoodSeedId = null
+            return
+        }
+        if (queueMoodSeedId == currentId && queueMoodChips.value.isNotEmpty()) return
+        val fromCurrentQueue = (currentQueue as? YouTubeQueue)?.lastQueueChips.orEmpty()
+        if (fromCurrentQueue.isNotEmpty()) {
+            queueMoodSeedId = currentId
+            queueMoodChips.value = fromCurrentQueue
+            return
+        }
+        queueMoodJob?.cancel()
+        queueMoodJob = scope.launch(SilentHandler) {
+            val chips = withContext(Dispatchers.IO) {
+                CatalogBackend.next(WatchEndpoint(videoId = currentId, playlistId = "RDAMVM$currentId"))
+                    .getOrNull()?.chips.orEmpty()
+            }
+            if (player.currentMediaItem?.mediaId == currentId && CatalogBackend.queueMoodsEnabled.value) {
+                queueMoodSeedId = currentId
+                queueMoodChips.value = chips
+            }
+        }
+    }
+
+    /** Switches upcoming non-manual queue tracks to a pack-provided mood chip while keeping the current song & manual queue intact. */
+    fun selectQueueMood(chip: com.mochyy.mochymusic.module.catalog.QueueChip) {
+        if (!CatalogBackend.queueMoodsEnabled.value || !playerInitialized.value) return
+        val endpoint = chip.endpoint ?: return
+        val currentId = player.currentMediaItem?.mediaId ?: return
+        if (currentId.startsWith("LOCAL_")) return
+        queueMoodJob?.cancel()
+        // Optimistically reflect selected pill immediately for instant feedback
+        queueMoodChips.value = queueMoodChips.value.map { it.copy(isSelected = it.title == chip.title) }
+        queueMoodLoading.value = true
+        val generation = queueGeneration
+        queueMoodJob = scope.launch(SilentHandler) {
+            try {
+                val hideExplicit = dataStore.get(HideExplicitKey, false)
+                val hideVideoSongs = dataStore.get(HideVideoSongsKey, false)
+                val result = withContext(Dispatchers.IO) {
+                    CatalogBackend.next(endpoint).getOrNull()
+                } ?: return@launch
+                if (generation != queueGeneration || player.currentMediaItem?.mediaId != currentId) return@launch
+                val filtered = result.items
+                    .map { it.toMediaItem() }
+                    .filter { it.mediaId != currentId && it.mediaId !in NotRecommended }
+                    .withoutAi()
+                    .let { list ->
+                        val noExplicit = list.filterExplicit(hideExplicit)
+                        val noVideo = noExplicit.filterVideoSongs(hideVideoSongs)
+                        noVideo.ifEmpty { noExplicit }.distinctBy { it.mediaId }
+                    }
+                if (filtered.isNotEmpty()) {
+                    removeUpcomingExceptManual()
+                    player.addMediaItems(player.mediaItemCount, filtered)
+                    if (player.shuffleModeEnabled) {
+                        val shufflePlaylistFirst = dataStore.get(ShufflePlaylistFirstKey, false)
+                        applyShuffleOrder(player.currentMediaItemIndex, player.mediaItemCount, shufflePlaylistFirst)
+                    }
+                    currentQueue = YouTubeQueue(result.endpoint)
+                    radioByChoice = true
+                    if (dataStore.get(PersistentQueueKey, true)) saveQueueToDisk()
+                }
+                if (result.chips.isNotEmpty()) {
+                    queueMoodChips.value = result.chips
+                }
+            } finally {
+                queueMoodLoading.value = false
+            }
+        }
     }
 
     // the songs youtube lists as related to [songId], for when its station won't load

@@ -188,6 +188,11 @@ class ModuleRegistry @Inject constructor(
     private val phoneClients = java.util.concurrent.ConcurrentHashMap<Int, OkHttpClient>()
 
     init {
+        com.mochyy.mochymusic.backend.CatalogBackend.onSetQueueMoodsEnabled = { enabled ->
+            com.mochyy.mochymusic.backend.CatalogBackend.activeModuleId?.let { id ->
+                setPick(id, "queue_moods", if (enabled) "on" else "off")
+            }
+        }
         // every module's local network switch, known before the first module is attached or a saved link is read
         prefs.all.forEach { (key, value) ->
             if (key.startsWith(LocalNetworkKey) && value == true) ModuleNetworkAccess.set(key.removePrefix(LocalNetworkKey), true)

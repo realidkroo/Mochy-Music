@@ -61,22 +61,38 @@ private fun upNextItems(navController: NavController): List<SettingsItem> {
     val slots by appManager.slots.collectAsState()
     val overlay = com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState.current
     val queue = slots[com.mochyy.mochymusic.modules.graph.Slot.Queue]
-    return listOf(
-        linkItem(
-            key = "Up next from",
-            title = stringResource(R.string.settings_up_next_from),
-            value = if (queue?.live == false) stringResource(R.string.stack_off) else queue?.rows?.firstOrNull { !it.paused && it.usable }?.name.orEmpty(),
-            icon = painterResource(R.drawable.queue_music),
-            onClick = {
-                overlay.showSlotSheet(
-                    com.mochyy.mochymusic.modules.graph.Slot.Queue,
-                    appManager,
-                    onOpenModule = { id -> navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.moduleRoute(id)) },
-                    onOpenGraph = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.appmanager.appManagerRoute(com.mochyy.mochymusic.modules.graph.Slot.Queue)) },
-                )
-            },
-        ),
-    )
+    val queueMoodsSupported by com.mochyy.mochymusic.backend.CatalogBackend.queueMoodsSupported.collectAsState()
+    val queueMoodsEnabled by com.mochyy.mochymusic.backend.CatalogBackend.queueMoodsEnabled.collectAsState()
+    return buildList {
+        add(
+            linkItem(
+                key = "Up next from",
+                title = stringResource(R.string.settings_up_next_from),
+                value = if (queue?.live == false) stringResource(R.string.stack_off) else queue?.rows?.firstOrNull { !it.paused && it.usable }?.name.orEmpty(),
+                icon = painterResource(R.drawable.queue_music),
+                onClick = {
+                    overlay.showSlotSheet(
+                        com.mochyy.mochymusic.modules.graph.Slot.Queue,
+                        appManager,
+                        onOpenModule = { id -> navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.moduleRoute(id)) },
+                        onOpenGraph = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.appmanager.appManagerRoute(com.mochyy.mochymusic.modules.graph.Slot.Queue)) },
+                    )
+                },
+            ),
+        )
+        if (queueMoodsSupported) {
+            add(
+                switchItem(
+                    key = "Queue moods",
+                    title = stringResource(R.string.playback_queue_moods),
+                    description = stringResource(R.string.playback_queue_moods_desc),
+                    icon = painterResource(R.drawable.discover_tune),
+                    checked = queueMoodsEnabled,
+                    onCheckedChange = { com.mochyy.mochymusic.backend.CatalogBackend.setQueueMoodsEnabled(it) },
+                ),
+            )
+        }
+    }
 }
 
 @Composable
