@@ -87,7 +87,10 @@ fun FrostedChromeGlass(
         return
     }
     val moduleGlass = rememberChromeModuleGlass()
-    if (moduleGlass != null) {
+    // if the captured backdrop was discarded, keep mochy's own frosted chrome until a fresh capture lands
+    state.drawGeneration
+    val backdropReady = state.renderNode?.let { Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || glassNodeHasContent(it) } ?: false
+    if (moduleGlass != null && backdropReady) {
         if (moduleGlass.isNative && moduleGlass.shader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ModuleChromeGlass(state, moduleGlass, pureBlack, accentWash, surface, modifier, pill)
             return

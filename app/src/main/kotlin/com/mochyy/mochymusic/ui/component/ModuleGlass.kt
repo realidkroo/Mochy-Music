@@ -111,7 +111,7 @@ internal fun ModuleChromeGlass(
             state.drawGeneration
             val node = state.renderNode
             if (node == null || !glassNodeHasContent(node)) {
-                drawRect(Color(chrome).copy(alpha = 0.72f))
+                drawRect(Color(chrome).copy(alpha = 0.78f))
                 return@Canvas
             }
             translate(left = -(position.x - state.rootPosition.x), top = -(position.y - state.rootPosition.y)) {
