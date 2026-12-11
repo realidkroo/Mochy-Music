@@ -98,7 +98,17 @@ class TransferExporter @Inject constructor(
         val work = File(context.cacheDir, "transfer_export").apply { deleteRecursively(); mkdirs() }
         try {
             runCatching { block(work) }
-                .recoverCatching { throw if (it is TransferException) it else TransferException("Couldn't export. Make sure there's free space and try again.", it) }
+                .recoverCatching { error ->
+                    val noSpace = generateSequence(error) { it.cause }.any {
+                        it.message?.contains("ENOSPC", ignoreCase = true) == true ||
+                            it.message?.contains("No space left", ignoreCase = true) == true
+                    }
+                    throw when {
+                        error is TransferException -> error
+                        noSpace -> TransferException("Not enough free space to export. Free up some space and try again.", error)
+                        else -> TransferException("Couldn't export. Try picking another folder and try again.", error)
+                    }
+                }
         } finally {
             work.deleteRecursively()
             running.unlock()

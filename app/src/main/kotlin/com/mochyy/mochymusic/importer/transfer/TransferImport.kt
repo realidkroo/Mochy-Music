@@ -6,6 +6,8 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.os.StatFs
 import android.os.storage.StorageManager
 import android.provider.MediaStore
 import com.mochyy.mochymusic.db.AllMigrations
@@ -49,8 +51,9 @@ class TransferImporter @Inject constructor(
 
     private fun unpackAndConvert(source: Uri, onProgress: (Float) -> Unit): TransferManifest {
         val manifest = readManifest(source)
-        val headroom = (manifest.bytes / 10L).coerceIn(MinSpareBytes, MaxSpareBytes)
-        val needed = manifest.bytes + headroom
+        val declaredBytes = manifest.bytes.coerceAtLeast(0L)
+        val headroom = (declaredBytes / 10L).coerceIn(MinSpareBytes, MaxSpareBytes)
+        val needed = declaredBytes + headroom
 
         // Remove any leftover staging from a previous interrupted import BEFORE checking free space
         TransferRestore.stagingDir(context).deleteRecursively()
@@ -58,20 +61,23 @@ class TransferImporter @Inject constructor(
 
         // if downloads are already kept on an sd card or phone storage lacks room while a mounted sd card has plenty, stage downloaded songs directly onto that sd card instead of forcing everything through internal storage
         var externalDownloadsRoot = chooseDownloadsRoot(needed)
-        if (externalDownloadsRoot == null && context.dataDir.usableSpace < needed) {
+        if (externalDownloadsRoot == null && isTightOnInternalSpace(needed)) {
             reclaimSpaceForImport(source, needed)
             externalDownloadsRoot = chooseDownloadsRoot(needed)
         }
         val downloadsStage = externalDownloadsRoot?.let { File(it, TransferRestore.DownloadsStagingName) }
-        if (externalDownloadsRoot == null && context.dataDir.usableSpace < needed) {
+        val internalAvail = internalAvailableBytes()
+        // only reject upfront when Android reports a positive free-space figure that is genuinely smaller than needed; if the ROM returns 0/unknown (or huge 1TB+ statvfs quirk), proceed and rely on real ENOSPC
+        if (externalDownloadsRoot == null && internalAvail in 1L until needed) {
             val needMb = ((needed + 999_999L) / 1_000_000L).coerceAtLeast(1L)
             throw TransferException("Not enough free space. Mochy needs about $needMb MB free to import this.")
         }
         val dbNeeded = MinSpareBytes
-        if (externalDownloadsRoot != null && context.dataDir.usableSpace < dbNeeded) {
+        if (externalDownloadsRoot != null && isTightOnInternalSpace(dbNeeded)) {
             reclaimSpaceForImport(source, dbNeeded)
         }
-        if (externalDownloadsRoot != null && context.dataDir.usableSpace < dbNeeded) {
+        val dbAvail = internalAvailableBytes()
+        if (externalDownloadsRoot != null && dbAvail in 1L until dbNeeded) {
             throw TransferException("Not enough free space on this phone for your library database.")
         }
 
@@ -117,6 +123,35 @@ class TransferImporter @Inject constructor(
         return manifest
     }
 
+    // reads internal free bytes across StatFs, File.usableSpace, and StorageManager.getAllocatableBytes so OEM statvfs quirks, 1TB+ partitions, or unpurged system caches never falsely report storage full
+    private fun rawInternalFreeBytes(): Long {
+        val filesDir = context.filesDir.apply { if (!exists()) runCatching { mkdirs() } }
+        val fromFiles = runCatching { filesDir.usableSpace }.getOrDefault(0L).coerceAtLeast(0L)
+        val fromData = runCatching { context.dataDir.usableSpace }.getOrDefault(0L).coerceAtLeast(0L)
+        val fromStatFsFiles = runCatching { StatFs(filesDir.path).availableBytes }.getOrDefault(0L).coerceAtLeast(0L)
+        val fromStatFsData = runCatching { StatFs(Environment.getDataDirectory().path).availableBytes }.getOrDefault(0L).coerceAtLeast(0L)
+        return maxOf(fromFiles, fromData, fromStatFsFiles, fromStatFsData)
+    }
+
+    private fun internalAvailableBytes(): Long {
+        val raw = rawInternalFreeBytes()
+        val allocatable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching {
+                val sm = context.getSystemService(StorageManager::class.java) ?: return@runCatching 0L
+                val filesDir = context.filesDir.apply { if (!exists()) runCatching { mkdirs() } }
+                sm.getAllocatableBytes(sm.getUuidForPath(filesDir))
+            }.getOrDefault(0L).coerceAtLeast(0L)
+        } else {
+            0L
+        }
+        return maxOf(raw, allocatable)
+    }
+
+    private fun isTightOnInternalSpace(neededBytes: Long): Boolean {
+        val raw = rawInternalFreeBytes()
+        return raw in 1L until neededBytes
+    }
+
     // clears disposable app caches (without deleting the picked import zip) and asks Android to reclaim cached bytes when tight on internal space
     private fun reclaimSpaceForImport(source: Uri, neededBytes: Long) {
         val keepPath = if (source.scheme == "file") runCatching { source.path?.let { File(it).canonicalPath } }.getOrNull() else null
@@ -133,14 +168,15 @@ class TransferImporter @Inject constructor(
         }
         clearDirPreservingSource(context.cacheDir)
         context.externalCacheDir?.let { clearDirPreservingSource(it) }
-        if (context.dataDir.usableSpace < neededBytes) {
+        if (isTightOnInternalSpace(neededBytes)) {
             // streaming cache is disposable and automatically rebuilt during playback
             runCatching { StoragePlaces.dir(context, StoredKind.SongCache).deleteRecursively() }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && context.dataDir.usableSpace < neededBytes) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isTightOnInternalSpace(neededBytes)) {
             runCatching {
                 val sm = context.getSystemService(StorageManager::class.java) ?: return@runCatching
-                val uuid = sm.getUuidForPath(context.dataDir)
+                val filesDir = context.filesDir.apply { if (!exists()) runCatching { mkdirs() } }
+                val uuid = sm.getUuidForPath(filesDir)
                 val allocatable = sm.getAllocatableBytes(uuid)
                 if (allocatable >= neededBytes) {
                     sm.allocateBytes(uuid, neededBytes)
@@ -152,7 +188,8 @@ class TransferImporter @Inject constructor(
     private fun chooseDownloadsRoot(neededBytes: Long): File? {
         val current = StoragePlaces.placeOf(context, StoredKind.Downloads)
         if (!current.isPhone && current.free >= neededBytes) return current.root
-        if (context.dataDir.usableSpace >= neededBytes) return null
+        val internalAvail = internalAvailableBytes()
+        if (internalAvail <= 0L || internalAvail >= neededBytes) return null
         return StoragePlaces.sdCards(context).firstOrNull { it.free >= neededBytes }?.root
     }
 

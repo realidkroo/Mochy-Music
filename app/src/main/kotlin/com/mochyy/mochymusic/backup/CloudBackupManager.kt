@@ -209,7 +209,15 @@ class CloudBackupManager @Inject constructor(
             Timber.tag(Tag).w(e, "Backup to the cloud failed")
             val problem = when (e) {
                 is CloudException -> e.problem
-                is TransferException -> CloudProblem.NoRoom
+                is TransferException -> {
+                    val isSpaceError = generateSequence<Throwable>(e) { it.cause }.any {
+                        val m = it.message.orEmpty()
+                        m.contains("ENOSPC", ignoreCase = true) ||
+                            m.contains("No space left", ignoreCase = true) ||
+                            m.contains("free space", ignoreCase = true)
+                    }
+                    if (isSpaceError) CloudProblem.NoRoom else CloudProblem.Busy
+                }
                 is IOException -> CloudProblem.Offline
                 else -> CloudProblem.Busy
             }

@@ -4,15 +4,14 @@ package com.mochyy.mochymusic.ui.screens.recap
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,11 +45,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
@@ -78,23 +74,20 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.ProfilePicUriKey
 import com.mochyy.mochymusic.constants.UsernameKey
 import com.mochyy.mochymusic.ui.component.PopupSheetState
-import com.mochyy.mochymusic.ui.component.SheetPillButton
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.utils.rememberPreference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
-// the concept's card frame; everything on it is scaled to the card's actual width
+// Frame 409 exact proportions (583x1215 normalized to 494x1030); everything scales linearly with card width
 private const val CardW = 494f
-private const val CardH = 870f
+private const val CardH = 1030f
+private const val CardCorner = 32f
 
-// the concept's slate, until the cover's own colour is read
-private val CardSlate = Color(0xFF5B6B8F)
-
-// how much of the card the streaked cover covers from the top, and how strongly
-private const val GlowShare = 0.65f
-private const val GlowAlpha = 0.72f
+// concept slate-blue body and dusky violet-slate upper-left glow, used as fallback and tint reference
+private val CardSlate = Color(0xFF566A85)
+private val ExportPillColor = Color(0xFF474747)
 
 // the brightest a card colour may be with white text on it
 private const val MaxCardLuminance = 0.16
@@ -116,7 +109,7 @@ internal fun RewrapShareCard(
 ) {
     val context = LocalContext.current
     val cover = bundle.heroSong?.thumbnailUrl
-    // the card takes its colour from the top song's cover; a cover that can't be read keeps the slate
+    // the card adapts its smooth diffused gradient tones to the top song's palette without any background cover image
     val tone by produceState<Color?>(null, cover) {
         val palette = cover?.let { RecapPalettes.extract(context, it) }
         value = palette?.takeIf { it !== RecapPalette.Fallback }?.let { cardTone(it.c0) }
@@ -133,31 +126,27 @@ internal fun RewrapShareCard(
     }
 
     BoxWithConstraints(
-        modifier
-            .aspectRatio(CardW / CardH)
-            .drawBehind {
-                val mid = base.value
-                val top = lerp(mid, Color.Black, 0.24f)
-                val bottom = lerp(mid, Color.Black, 0.08f)
-                drawRect(Brush.verticalGradient(0f to top, 0.45f to mid, 1f to bottom))
-            },
+        modifier = modifier.aspectRatio(CardW / CardH),
     ) {
         val density = LocalDensity.current
         val scale = constraints.maxWidth / CardW
         fun dp(v: Float): Dp = with(density) { (v * scale).toDp() }
         fun sp(v: Float): TextUnit = with(density) { (v * scale).toSp() }
+        val cardShape = RoundedCornerShape(dp(CardCorner))
 
         val heading = TextStyle(
             fontFamily = InterFontFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = sp(25f),
+            fontSize = sp(27.5f),
+            lineHeight = sp(31f),
             letterSpacing = (-0.03).em,
             color = Color.White,
         )
         val line = TextStyle(
             fontFamily = InterFontFamily,
             fontWeight = FontWeight.Medium,
-            fontSize = sp(18f),
+            fontSize = sp(18.5f),
+            lineHeight = sp(22f),
             letterSpacing = (-0.015).em,
             color = Color.White.copy(alpha = 0.92f),
         )
@@ -165,198 +154,248 @@ internal fun RewrapShareCard(
         val artists = bundle.stats.topArtists.take(3)
         val albums = bundle.extras.topAlbums.take(3)
 
-        CardGlow(cover) { base.value }
-
-        Column(
+        // sharp rounded-corner container with a clean diffused multi-stop gradient (no blurred background image)
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = dp(38f), vertical = dp(34f)),
+                .clip(cardShape)
+                .drawBehind {
+                    val mid = base.value
+                    val topDusk = shiftDusk(mid)
+                    val topRight = lerp(mid, topDusk, 0.45f)
+                    val lowerGlow = lerp(mid, Color.White, 0.05f)
+                    // smooth base wash: dusky muted top transitioning cleanly into calm slate body
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to topDusk,
+                            0.30f to topRight,
+                            0.58f to mid,
+                            1f to lowerGlow,
+                        ),
+                    )
+                    // soft top-left atmospheric shadow glow matching Frame 409's diffused upper corner
+                    drawRect(
+                        Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0f to lerp(topDusk, Color.Black, 0.22f).copy(alpha = 0.65f),
+                                0.55f to topDusk.copy(alpha = 0.22f),
+                                1f to Color.Transparent,
+                            ),
+                            center = Offset(size.width * 0.14f, size.height * 0.06f),
+                            radius = size.width * 0.95f,
+                        ),
+                    )
+                    // subtle luminous mid-lower wash so the bottom stays bright and crisp like Frame 409
+                    drawRect(
+                        Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0f to lowerGlow.copy(alpha = 0.42f),
+                                0.65f to mid.copy(alpha = 0.12f),
+                                1f to Color.Transparent,
+                            ),
+                            center = Offset(size.width * 0.78f, size.height * 0.72f),
+                            radius = size.width * 1.15f,
+                        ),
+                    )
+                },
         ) {
-            // top row: circular user avatar on the left, greeting on the top-right
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = dp(42f), end = dp(32f), top = dp(50f), bottom = dp(34f)),
             ) {
-                UserAvatar(
-                    uri = profilePicUri,
-                    name = name,
-                    size = dp(96f),
-                    initialSize = sp(40f),
-                )
-                Spacer(Modifier.width(dp(12f)))
-                Text(
-                    text = if (name.isEmpty()) {
-                        stringResource(R.string.rw_card_greeting_anon)
-                    } else {
-                        stringResource(R.string.rw_card_greeting, name)
-                    },
-                    style = line.copy(fontSize = sp(15f), color = Color.White.copy(alpha = 0.85f)),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = dp(4f)),
-                )
-            }
-
-            Spacer(Modifier.height(dp(18f)))
-
-            // hero stat number + 2-line sentence
-            val statTextSize = statSizeFor(statValue)
-            Text(
-                text = statValue,
-                style = heading.copy(
-                    fontSize = sp(statTextSize),
-                    lineHeight = sp(statTextSize * 0.96f),
-                    letterSpacing = (-0.045).em,
-                ),
-                maxLines = 1,
-                softWrap = false,
-            )
-            Spacer(Modifier.height(dp(4f)))
-            val subtitleText = when (mode) {
-                RewrapCardMode.Minutes -> if (name.isEmpty()) {
-                    stringResource(R.string.rw_card_minutes_sentence_anon)
-                } else {
-                    stringResource(R.string.rw_card_minutes_sentence, name)
-                }
-                RewrapCardMode.Times -> if (name.isEmpty()) {
-                    stringResource(R.string.rw_card_times_sentence_anon)
-                } else {
-                    stringResource(R.string.rw_card_times_sentence, name)
-                }
-            }
-            Text(
-                text = subtitleText,
-                style = line.copy(
-                    fontSize = sp(14.5f),
-                    fontWeight = FontWeight.Normal,
-                    lineHeight = sp(19f),
-                    color = Color.White.copy(alpha = 0.78f),
-                ),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            // top 3 songs
-            if (songs.isNotEmpty()) {
-                Spacer(Modifier.height(dp(26f)))
-                Text(stringResource(R.string.rw_card_top_songs), style = heading)
-                Spacer(Modifier.height(dp(11f)))
-                songs.forEachIndexed { i, song ->
-                    if (i > 0) Spacer(Modifier.height(dp(9f)))
-                    CardRow(
-                        picture = song.thumbnailUrl,
-                        round = false,
-                        text = "${i + 1}. ${song.title}",
-                        style = line,
-                        dot = dp(26f),
-                        gap = dp(12f),
-                        corner = dp(6f),
-                    )
-                }
-            }
-
-            // top 3 artists with play count
-            if (artists.isNotEmpty()) {
-                Spacer(Modifier.height(dp(24f)))
-                Text(
-                    text = stringResource(R.string.rw_card_and_also),
-                    style = line.copy(
-                        fontSize = sp(13.5f),
-                        fontWeight = FontWeight.Normal,
-                        color = Color.White.copy(alpha = 0.72f),
-                    ),
-                )
-                Text(stringResource(R.string.rw_card_top_artists), style = heading)
-                Spacer(Modifier.height(dp(11f)))
-                artists.forEachIndexed { i, artist ->
-                    if (i > 0) Spacer(Modifier.height(dp(9f)))
-                    val playsText = pluralStringResource(
-                        R.plurals.rw_album_plays,
-                        artist.plays,
-                        formatNumber(artist.plays.toLong()),
-                    )
-                    CardRow(
-                        picture = artist.thumbnailUrl,
-                        round = true,
-                        text = "${i + 1}. ${artist.name} - $playsText",
-                        style = line,
-                        dot = dp(26f),
-                        gap = dp(12f),
-                        corner = dp(13f),
-                    )
-                }
-            }
-
-            // top 3 albums in a horizontal row
-            if (albums.isNotEmpty()) {
-                Spacer(Modifier.height(dp(26f)))
-                Text(stringResource(R.string.rw_card_top_albums), style = heading)
-                Spacer(Modifier.height(dp(12f)))
+                // top row: large circular user avatar on the left, greeting on the top-right
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(dp(14f)),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    albums.forEach { album ->
-                        Column(Modifier.weight(1f)) {
-                            RecapArtwork(
-                                url = album.coverUrl,
-                                decodePx = ArtSmall,
-                                shape = RoundedCornerShape(dp(16f)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(1f),
-                            )
-                            Spacer(Modifier.height(dp(7f)))
-                            Text(
-                                text = album.title,
-                                style = line.copy(fontSize = sp(13.5f), fontWeight = FontWeight.SemiBold),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            album.artist?.let {
+                    UserAvatar(
+                        uri = profilePicUri,
+                        name = name,
+                        size = dp(110f),
+                        initialSize = sp(44f),
+                    )
+                    Spacer(Modifier.width(dp(12f)))
+                    Text(
+                        text = if (name.isEmpty()) {
+                            stringResource(R.string.rw_card_greeting_anon)
+                        } else {
+                            stringResource(R.string.rw_card_greeting, name)
+                        },
+                        style = line.copy(
+                            fontSize = sp(15.5f),
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.85f),
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = dp(2f)),
+                    )
+                }
+
+                Spacer(Modifier.height(dp(20f)))
+
+                // hero stat number + 2-line sentence
+                val statTextSize = statSizeFor(statValue)
+                Text(
+                    text = statValue,
+                    style = heading.copy(
+                        fontSize = sp(statTextSize),
+                        lineHeight = sp(statTextSize * 0.95f),
+                        letterSpacing = (-0.04).em,
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Spacer(Modifier.height(dp(8f)))
+                val subtitleText = when (mode) {
+                    RewrapCardMode.Minutes -> if (name.isEmpty()) {
+                        stringResource(R.string.rw_card_minutes_sentence_anon)
+                    } else {
+                        stringResource(R.string.rw_card_minutes_sentence, name)
+                    }
+                    RewrapCardMode.Times -> if (name.isEmpty()) {
+                        stringResource(R.string.rw_card_times_sentence_anon)
+                    } else {
+                        stringResource(R.string.rw_card_times_sentence, name)
+                    }
+                }
+                Text(
+                    text = subtitleText,
+                    style = line.copy(
+                        fontSize = sp(15f),
+                        fontWeight = FontWeight.Normal,
+                        lineHeight = sp(19.5f),
+                        color = Color.White.copy(alpha = 0.82f),
+                    ),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                // top 3 songs
+                if (songs.isNotEmpty()) {
+                    Spacer(Modifier.height(dp(40f)))
+                    Text(stringResource(R.string.rw_card_top_songs), style = heading)
+                    Spacer(Modifier.height(dp(15f)))
+                    songs.forEachIndexed { i, song ->
+                        if (i > 0) Spacer(Modifier.height(dp(9f)))
+                        CardRow(
+                            picture = song.thumbnailUrl,
+                            round = false,
+                            text = "${i + 1}. ${song.title}",
+                            style = line,
+                            dot = dp(24f),
+                            gap = dp(11f),
+                            corner = dp(5.5f),
+                        )
+                    }
+                }
+
+                // top 3 artists with play count
+                if (artists.isNotEmpty()) {
+                    Spacer(Modifier.height(dp(40f)))
+                    Text(
+                        text = stringResource(R.string.rw_card_and_also),
+                        style = line.copy(
+                            fontSize = sp(14.5f),
+                            fontWeight = FontWeight.Normal,
+                            lineHeight = sp(17f),
+                            color = Color.White.copy(alpha = 0.78f),
+                        ),
+                    )
+                    Spacer(Modifier.height(dp(5f)))
+                    Text(stringResource(R.string.rw_card_top_artists), style = heading)
+                    Spacer(Modifier.height(dp(26f)))
+                    artists.forEachIndexed { i, artist ->
+                        if (i > 0) Spacer(Modifier.height(dp(9f)))
+                        val playsText = pluralStringResource(
+                            R.plurals.rw_album_plays,
+                            artist.plays,
+                            formatNumber(artist.plays.toLong()),
+                        )
+                        CardRow(
+                            picture = artist.thumbnailUrl,
+                            round = true,
+                            text = "${i + 1}. ${artist.name} - $playsText",
+                            style = line,
+                            dot = dp(24f),
+                            gap = dp(11f),
+                            corner = dp(12f),
+                        )
+                    }
+                }
+
+                // top 3 albums in a horizontal row (exact 107u squares matching Frame 409)
+                if (albums.isNotEmpty()) {
+                    Spacer(Modifier.height(dp(42f)))
+                    Text(stringResource(R.string.rw_card_top_albums), style = heading)
+                    Spacer(Modifier.height(dp(22f)))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(dp(12f)),
+                    ) {
+                        albums.forEach { album ->
+                            Column(Modifier.width(dp(107f))) {
+                                RecapArtwork(
+                                    url = album.coverUrl,
+                                    decodePx = ArtSmall,
+                                    shape = RoundedCornerShape(dp(16f)),
+                                    modifier = Modifier.size(dp(107f)),
+                                )
+                                Spacer(Modifier.height(dp(12f)))
                                 Text(
-                                    text = it,
+                                    text = album.title,
                                     style = line.copy(
-                                        fontSize = sp(11.5f),
-                                        fontWeight = FontWeight.Normal,
-                                        color = Color.White.copy(alpha = 0.65f),
+                                        fontSize = sp(14f),
+                                        fontWeight = FontWeight.Medium,
+                                        lineHeight = sp(17f),
                                     ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                album.artist?.let {
+                                    Spacer(Modifier.height(dp(2f)))
+                                    Text(
+                                        text = it,
+                                        style = line.copy(
+                                            fontSize = sp(12f),
+                                            fontWeight = FontWeight.Normal,
+                                            lineHeight = sp(15f),
+                                            color = Color.White.copy(alpha = 0.70f),
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                     }
-                    repeat((3 - albums.size).coerceAtLeast(0)) {
-                        Spacer(Modifier.weight(1f))
-                    }
                 }
-            }
 
-            Spacer(Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
 
-            // bottom-right mark + 2-digit year
-            Row(
-                modifier = Modifier.align(Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(dp(8f)),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_mochy_mark),
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.65f),
-                    modifier = Modifier.size(dp(23f), dp(25f)),
-                )
-                Text(
-                    text = (bundle.year % 100).toString().padStart(2, '0'),
-                    style = heading.copy(
-                        fontSize = sp(26f),
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.03).em,
-                        color = Color.White.copy(alpha = 0.65f),
-                    ),
-                )
+                // bottom-right mark + 2-digit year
+                Row(
+                    modifier = Modifier.align(Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(dp(7f)),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mochy_mark),
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.62f),
+                        modifier = Modifier.size(dp(23f), dp(25f)),
+                    )
+                    Text(
+                        text = (bundle.year % 100).toString().padStart(2, '0'),
+                        style = heading.copy(
+                            fontSize = sp(25f),
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.03).em,
+                            color = Color.White.copy(alpha = 0.62f),
+                        ),
+                    )
+                }
             }
         }
     }
@@ -400,40 +439,16 @@ private fun UserAvatar(uri: String, name: String, size: Dp, initialSize: TextUni
     }
 }
 
-// the top song's cover streaked sideways across the top of the card, fading into the card's colour
-@Composable
-private fun CardGlow(picture: String?, base: () -> Color) {
-    if (picture == null) return
-    val context = LocalContext.current
-    val streak by produceState<ImageBitmap?>(null, picture) {
-        value = loadCardStreak(context, picture)?.asImageBitmap()
+// produces the calm dusky top tone (slightly cooler/deeper violet-shifted like Frame 409's #423F52 -> #566A85)
+private fun shiftDusk(base: Color): Color {
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(base.toArgb(), hsl)
+    if (hsl[1] >= 0.08f) {
+        hsl[0] = (hsl[0] + 34f) % 360f
+        hsl[1] = (hsl[1] * 0.72f).coerceIn(0.10f, 0.36f)
     }
-    val shown = animateFloatAsState(if (streak != null) 1f else 0f, tween(500), label = "rewrapCardGlow")
-    val image = streak ?: return
-    Image(
-        bitmap = image,
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier
-            .fillMaxWidth()
-            .fillMaxHeight(GlowShare)
-            // the picture and its fade each drawn at the glow's alpha, no layer of their own
-            .graphicsLayer {
-                alpha = shown.value * GlowAlpha
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-            }
-            .drawWithContent {
-                drawContent()
-                val tone = base()
-                drawRect(
-                    Brush.verticalGradient(
-                        0f to lerp(tone, Color.Black, 0.28f).copy(alpha = 0.25f),
-                        0.55f to tone.copy(alpha = 0.65f),
-                        1f to tone,
-                    ),
-                )
-            },
-    )
+    hsl[2] = (hsl[2] * 0.70f).coerceIn(0.18f, 0.32f)
+    return Color(ColorUtils.HSLToColor(hsl))
 }
 
 // the cover's colour at about the concept slate's lightness and a little calmer, darkened until white text stays readable on it
@@ -441,8 +456,8 @@ private fun cardTone(main: Color): Color {
     val hsl = FloatArray(3)
     ColorUtils.colorToHSL(main.toArgb(), hsl)
     // a grey cover stays grey instead of getting a made-up hue
-    if (hsl[1] >= 0.08f) hsl[1] = (hsl[1] * 0.8f).coerceIn(0.16f, 0.5f)
-    hsl[2] = 0.46f
+    if (hsl[1] >= 0.08f) hsl[1] = (hsl[1] * 0.72f).coerceIn(0.16f, 0.42f)
+    hsl[2] = 0.44f
     var argb = ColorUtils.HSLToColor(hsl)
     while (ColorUtils.calculateLuminance(argb) > MaxCardLuminance && hsl[2] > 0.2f) {
         hsl[2] -= 0.03f
@@ -481,7 +496,7 @@ private fun CardRow(
     }
 }
 
-/** the year card in a sheet, swipeable between minutes listened and times listened, exporting whichever card is in front */
+/** the year card in a sheet, swipeable between minutes listened and times listened, exporting whichever card is in front as a curved-corner PNG */
 internal fun PopupSheetState.showRewrapCard(bundle: RewarpBundle) {
     show(fullBleed = true) { RewrapCardSheet(bundle) }
 }
@@ -501,7 +516,7 @@ private fun RewrapCardSheet(bundle: RewarpBundle) {
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(bottom = 14.dp),
+            .padding(top = 6.dp, bottom = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AnimatedContent(
@@ -524,12 +539,13 @@ private fun RewrapCardSheet(bundle: RewarpBundle) {
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(22.dp))
 
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val screenH = LocalConfiguration.current.screenHeightDp.dp
-            val maxCardH = (screenH * 0.76f - 150.dp).coerceAtLeast(240.dp)
-            val cardWidth = minOf(maxWidth * 0.76f, 310.dp, maxCardH * (CardW / CardH))
+            val maxCardH = (screenH * 0.78f - 148.dp).coerceAtLeast(260.dp)
+            // matches guideline's 72.4% sheet width card with peeking neighbor
+            val cardWidth = minOf(maxWidth * 0.724f, 304.dp, maxCardH * (CardW / CardH))
             val horizontalPad = ((maxWidth - cardWidth) / 2f).coerceAtLeast(24.dp)
 
             HorizontalPager(
@@ -550,15 +566,14 @@ private fun RewrapCardSheet(bundle: RewarpBundle) {
                             scaleX = s
                             scaleY = s
                             alpha = lerpF(1f, 0.72f, pageOffset)
-                        }
-                        .clip(RoundedCornerShape(26.dp)),
+                        },
                 ) {
+                    // recorded OUTSIDE the card's rounded clip so the exported PNG preserves curved transparent corners
                     RewrapShareCard(
                         bundle = bundle,
                         mode = mode,
                         modifier = Modifier
                             .fillMaxWidth()
-                            // recorded inside the rounding, so the shared picture keeps its square corners
                             .drawWithContent {
                                 layer.record { this@drawWithContent.drawContent() }
                                 drawLayer(layer)
@@ -568,13 +583,19 @@ private fun RewrapCardSheet(bundle: RewarpBundle) {
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(26.dp))
 
-        Box(Modifier.padding(horizontal = 24.dp)) {
-            SheetPillButton(
-                text = stringResource(if (busy) R.string.rw_card_sharing else R.string.rw_card_share),
-                enabled = !busy,
-                onClick = {
+        // guideline's charcoal pill button ("export & share")
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .padding(horizontal = 36.dp)
+                .fillMaxWidth()
+                .height(50.dp)
+                .clip(CircleShape)
+                .background(ExportPillColor)
+                .graphicsLayer { alpha = if (busy) 0.55f else 1f }
+                .clickable(enabled = !busy) {
                     val activePage = pagerState.currentPage
                     val activeLayer = if (activePage == 0) minutesCapture else timesCapture
                     val suffix = if (activePage == 0) "minutes" else "times"
@@ -593,6 +614,14 @@ private fun RewrapCardSheet(bundle: RewarpBundle) {
                         busy = false
                     }
                 },
+        ) {
+            Text(
+                text = stringResource(if (busy) R.string.rw_card_sharing else R.string.rw_card_share),
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 15.sp,
+                letterSpacing = (-0.02).em,
+                color = Color.White,
             )
         }
 
