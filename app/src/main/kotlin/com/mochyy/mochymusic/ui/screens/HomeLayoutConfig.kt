@@ -65,6 +65,7 @@ fun HomeSection.toSlot(): HomeCategorySlot = when (this) {
     HomeSection.DontForgetTheseSongs -> HomeCategorySlot.DontForgetTheseSongs
     HomeSection.MusicVideos -> HomeCategorySlot.MusicVideos
     HomeSection.AllTimeHits -> HomeCategorySlot.AllTimeHits
+    HomeSection.RecommendedForYou -> HomeCategorySlot.Recommendations
     is HomeSection.Category -> HomeCategorySlot.Recommendations
     is HomeSection.HomePageSection -> HomeCategorySlot.DiscoverFeed
 }

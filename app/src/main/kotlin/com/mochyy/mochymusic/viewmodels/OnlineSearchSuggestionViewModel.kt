@@ -6,8 +6,10 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mochyy.mochymusic.backend.CatalogBackend
-import com.mochyy.mochymusic.module.catalog.WatchEndpoint
 import com.mochyy.mochymusic.module.catalog.CatalogItem
+import com.mochyy.mochymusic.module.catalog.SearchFilter
+import com.mochyy.mochymusic.module.catalog.SongItem
+import com.mochyy.mochymusic.module.catalog.WatchEndpoint
 import com.mochyy.mochymusic.module.catalog.filterExplicit
 import com.mochyy.mochymusic.module.catalog.filterVideoSongs
 import com.mochyy.mochymusic.module.catalog.MediaUrlParser
@@ -52,9 +54,35 @@ constructor(
             query
                 .flatMapLatest { query ->
                     if (query.isEmpty()) {
-                        database.searchHistory().map { history ->
+                        // If Home hasn't populated the user recommendation cache yet, lazily warm it from the active pack
+                        if (UserRecommendationsCache.songs.value.isEmpty() &&
+                            !com.mochyy.mochymusic.utils.OfflineMode.isOn &&
+                            CatalogBackend.isAvailable.value
+                        ) {
+                            viewModelScope.launch(Dispatchers.IO) {
+                                val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+                                val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+                                val homeSongs = CatalogBackend.home().getOrNull()?.sections
+                                    ?.filterNot { it.isSpeedDial }
+                                    ?.flatMap { it.items.filterIsInstance<SongItem>() }
+                                    ?.distinctBy { it.id }
+                                    ?.filterExplicit(hideExplicit)
+                                    ?.filterVideoSongs(hideVideoSongs)
+                                    ?.take(12)
+                                    .orEmpty()
+                                if (homeSongs.isNotEmpty() && UserRecommendationsCache.songs.value.isEmpty()) {
+                                    UserRecommendationsCache.songs.value = homeSongs
+                                }
+                            }
+                        }
+                        combine(
+                            database.searchHistory(),
+                            UserRecommendationsCache.songs,
+                        ) { history, userRecs ->
                             SearchSuggestionViewState(
                                 history = history,
+                                recommendedSongs = userRecs.take(8),
+                                isLoading = false,
                             )
                         }
                     } else {
@@ -120,12 +148,48 @@ constructor(
                                 )
                             }
                         } else {
+                            delay(120)
                             val parsedUrl = MediaUrlParser.parse(query)
                             val parsedItem = if (parsedUrl != null) fetchParsedUrlItem(parsedUrl) else null
 
                             val result = if (parsedUrl != null) null else CatalogBackend.searchSuggestions(query).getOrNull()
                             val hideExplicit = context.dataStore.get(HideExplicitKey, false)
                             val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+
+                            val rawItems = (listOfNotNull(parsedItem) +
+                                result
+                                    ?.recommendedItems
+                                    ?.distinctBy { it.id }
+                                    ?.filter { it.id != parsedItem?.id }
+                                    .orEmpty())
+                                .filterExplicit(hideExplicit)
+                                .filterVideoSongs(hideVideoSongs)
+
+                            val suggestedSongs = rawItems.filterIsInstance<SongItem>()
+                            // Ensure up to 2 crisp top-match songs via the active pack when live suggestions have fewer than 2 songs
+                            val extraSongMatches = if (parsedUrl == null && suggestedSongs.size < 2) {
+                                withContext(Dispatchers.IO) {
+                                    CatalogBackend.search(query, SearchFilter.FILTER_SONG).getOrNull()?.items
+                                        ?.filterIsInstance<SongItem>()
+                                        ?.filterExplicit(hideExplicit)
+                                        ?.filterVideoSongs(hideVideoSongs)
+                                        ?.take(6)
+                                        .orEmpty()
+                                }
+                            } else {
+                                emptyList()
+                            }
+
+                            val allMatchedSongs = (suggestedSongs + extraSongMatches).distinctBy { it.id }
+                            val topMatches = allMatchedSongs.take(2)
+                            val topMatchIds = topMatches.mapTo(HashSet()) { it.id }
+                            val recSongs = (allMatchedSongs.drop(2) + UserRecommendationsCache.songs.value)
+                                .distinctBy { it.id }
+                                .filter { it.id !in topMatchIds }
+                                .filterExplicit(hideExplicit)
+                                .filterVideoSongs(hideVideoSongs)
+                                .take(6)
+                            val nonSongItems = rawItems.filterNot { it is SongItem && it.id in topMatchIds }
 
                             database
                                 .searchHistory(query)
@@ -142,15 +206,11 @@ constructor(
                                             // a suggestion repeated twice gave two rows the same key and closed the app
                                             ?.distinct()
                                             .orEmpty(),
-                                        items = listOfNotNull(parsedItem) +
-                                        result
-                                            ?.recommendedItems
-                                            ?.distinctBy { it.id }
-                                            ?.filter { it.id != parsedItem?.id }
-                                            ?.filterExplicit(hideExplicit)
-                                            ?.filterVideoSongs(hideVideoSongs)
-                                            .orEmpty(),
-                                        isFromLink = parsedUrl != null
+                                        topMatches = topMatches,
+                                        recommendedSongs = recSongs,
+                                        items = nonSongItems,
+                                        isFromLink = parsedUrl != null,
+                                        isLoading = false,
                                     )
                                 }
                         }
@@ -178,8 +238,11 @@ constructor(
 data class SearchSuggestionViewState(
     val history: List<SearchHistory> = emptyList(),
     val suggestions: List<String> = emptyList(),
+    val topMatches: List<SongItem> = emptyList(),
+    val recommendedSongs: List<SongItem> = emptyList(),
     val items: List<CatalogItem> = emptyList(),
     val isFromLink: Boolean = false,
+    val isLoading: Boolean = false,
 )
 
 /** how many of each kind offline search shows */

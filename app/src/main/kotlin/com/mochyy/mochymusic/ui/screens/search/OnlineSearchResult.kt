@@ -171,11 +171,21 @@ fun OnlineSearchResult(
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(viewModel.query, TextRange(viewModel.query.length)))
     }
+    var searchActive by rememberSaveable { mutableStateOf(false) }
+    val suggestionViewModel: com.mochyy.mochymusic.viewmodels.OnlineSearchSuggestionViewModel = hiltViewModel()
+    val suggestionState by suggestionViewModel.viewState.collectAsState()
+    val activeListState = rememberLazyListState()
 
     val listState = rememberLazyListState()
     val glassState = remember { GlassState() }
     val collapse = rememberCollapseProgress(listState)
-    val progressProvider = remember(collapse) { { collapse.value } }
+    val progressProvider = remember(collapse, searchActive) { { if (searchActive) 1f else collapse.value } }
+
+    LaunchedEffect(searchActive, query.text) {
+        if (searchActive) {
+            suggestionViewModel.query.value = query.text
+        }
+    }
 
     val selectedIndex = remember(searchFilter, activeCategories) {
         activeCategories.indexOfFirst { it.second?.value == searchFilter?.value }.coerceAtLeast(0)
@@ -193,13 +203,21 @@ fun OnlineSearchResult(
         }
     }
 
-    BackHandler { navController.navigateUp() }
+    BackHandler {
+        if (searchActive) {
+            searchActive = false
+            focusManager.clearFocus()
+        } else {
+            navController.navigateUp()
+        }
+    }
 
     val submit: (String) -> Unit = remember(navController, pauseSearchHistory) {
         { raw ->
             val text = raw.trim()
+            searchActive = false
+            focusManager.clearFocus()
             if (text.isNotEmpty() && text != viewModel.query) {
-                focusManager.clearFocus()
                 navController.navigate(searchRoute(text)) {
                     popUpTo(searchRoute(viewModel.query)) {
                         inclusive = true
@@ -620,51 +638,107 @@ fun OnlineSearchResult(
             ) {
                 SearchHeaderRows(viewModel, activeCategories, selectedIndex)
             }
-        } else SearchGlassTopBar(
-            glassState = glassState,
-            progressProvider = progressProvider,
-            pureBlack = pureBlack,
-            title = stringResource(R.string.search),
-            trailing = {
-                val (anchorMod, openPopup) = rememberProfilePopupAnchor(
-                    anchorId = "search_result",
-                    navController = navController,
-                    popupSheets = menuState,
-                    showEditHome = false,
-                )
-                SearchAvatar(
-                    imageUrl = profilePicStr.ifBlank { null },
-                    onClick = openPopup,
-                    modifier = anchorMod,
-                )
-            },
-            below = {
-                SearchHeaderRows(viewModel, activeCategories, selectedIndex)
-            },
-        ) {
-            SearchField(
-                value = query,
-                onValueChange = { query = it },
-                onSearch = submit,
-                placeholder = if (activeServiceName != null) {
-                    stringResource(R.string.search_service_placeholder, activeServiceName)
-                } else {
-                    stringResource(R.string.search_placeholder_tracks_albums)
-                },
-                leading = {
-                    Icon(
-                        painter = painterResource(R.drawable.arrow_back),
-                        contentDescription = null,
-                        tint = SearchColors.Secondary,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = RemoteFocus,
-                            ) { navController.navigateUp() },
+        } else {
+            if (searchActive) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(SearchColors.page(pureBlack)),
+                ) {
+                    SearchActiveContent(
+                        listState = activeListState,
+                        query = query.text,
+                        state = suggestionState,
+                        onFill = { text -> query = TextFieldValue(text, TextRange(text.length)) },
+                        onSubmit = submit,
+                        onDeleteHistory = { entry ->
+                            coroutineScope.launch(Dispatchers.IO) {
+                                database.query { delete(entry) }
+                            }
+                        },
+                        navController = navController,
+                        topPadding = searchTopBarHeight(withTitle = false),
+                    )
+                }
+            }
+            SearchGlassTopBar(
+                glassState = glassState,
+                progressProvider = progressProvider,
+                pureBlack = pureBlack,
+                title = stringResource(R.string.search),
+                trailing = {
+                    val (anchorMod, openPopup) = rememberProfilePopupAnchor(
+                        anchorId = "search_result",
+                        navController = navController,
+                        popupSheets = menuState,
+                        showEditHome = false,
+                    )
+                    SearchAvatar(
+                        imageUrl = profilePicStr.ifBlank { null },
+                        onClick = openPopup,
+                        modifier = anchorMod,
                     )
                 },
-            )
+                below = if (searchActive) null else {
+                    { SearchHeaderRows(viewModel, activeCategories, selectedIndex) }
+                },
+            ) {
+                SearchField(
+                    value = query,
+                    onValueChange = {
+                        query = it
+                        searchActive = true
+                    },
+                    onSearch = submit,
+                    focused = searchActive,
+                    onFocusChanged = { focused ->
+                        if (focused) searchActive = true
+                    },
+                    placeholder = if (activeServiceName != null) {
+                        stringResource(R.string.search_service_placeholder, activeServiceName)
+                    } else {
+                        stringResource(R.string.search_placeholder_tracks_albums)
+                    },
+                    leading = {
+                        Icon(
+                            painter = painterResource(R.drawable.arrow_back),
+                            contentDescription = null,
+                            tint = SearchColors.Secondary,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = RemoteFocus,
+                                ) {
+                                    if (searchActive) {
+                                        searchActive = false
+                                        focusManager.clearFocus()
+                                    } else {
+                                        navController.navigateUp()
+                                    }
+                                },
+                        )
+                    },
+                    trailing = if (query.text.isNotEmpty()) {
+                        {
+                            Icon(
+                                painter = painterResource(R.drawable.close),
+                                contentDescription = null,
+                                tint = SearchColors.Secondary,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = RemoteFocus,
+                                    ) {
+                                        query = TextFieldValue("")
+                                        searchActive = true
+                                    },
+                            )
+                        }
+                    } else null,
+                )
+            }
         }
     }
 }

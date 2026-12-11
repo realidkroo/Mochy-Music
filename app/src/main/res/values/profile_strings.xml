@@ -78,4 +78,13 @@
     <string name="profile_your_playlists">Your playlists</string>
     <string name="profile_top_artists">Top artists</string>
     <string name="profile_top_artists_empty">The artists you play the most will show up here.</string>
+    <!-- User Recommendations, Search Matches & Queue Moods -->
+    <string name="home_recommended_eyebrow">FOR YOU</string>
+    <string name="home_recommended_for_you">Recommended for you</string>
+    <string name="home_recommended_for_user">Recommended for %1$s</string>
+    <string name="search_top_matches">Top matches</string>
+    <string name="search_recommended_songs">Recommended songs</string>
+    <string name="search_recommended_for_you">Recommended for you</string>
+    <string name="playback_queue_moods">Queue moods</string>
+    <string name="playback_queue_moods_desc">Show mood and discovery filter chips in Up Next</string>
 </resources>

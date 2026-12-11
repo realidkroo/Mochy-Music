@@ -130,6 +130,8 @@ class HomeViewModel @Inject constructor(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
     val homePage = MutableStateFlow<HomePage?>(null)
+    val userRecommendedSongs = MutableStateFlow<List<SongItem>>(emptyList())
+    val promotedHomeSectionIndex = MutableStateFlow<Int?>(null)
     val explorePage = MutableStateFlow<ExplorePage?>(null)
     val communityPlaylists = MutableStateFlow<List<CommunityPlaylistItem>?>(null)
     val selectedChip = MutableStateFlow<HomePage.Chip?>(null)
@@ -917,6 +919,7 @@ class HomeViewModel @Inject constructor(
                     }
                     homePage.value = page.copy(sections = songVersionsOf(filteredSections))
                     homeFeedCache.saveHomePage(homePage.value!!)
+                    refreshUserRecommendations()
                 }.onFailure { reportException(it) }
             }
             launchSafely {
@@ -937,6 +940,45 @@ class HomeViewModel @Inject constructor(
 
         allYtItems.value = similarRecommendations.value?.flatMap { it.items }.orEmpty() +
                 homePage.value?.sections?.flatMap { it.items }.orEmpty()
+        refreshUserRecommendations()
+    }
+
+    private fun refreshUserRecommendations() {
+        val sections = homePage.value?.sections.orEmpty()
+        // Prefer YouTube Music's personalized Quick Picks / song-heavy home shelf from the active pack
+        val preferredIndex = sections.indexOfFirst { section ->
+            val t = section.title.lowercase()
+            !section.isSpeedDial &&
+                section.items.count { it is SongItem } >= 4 &&
+                ("quick pick" in t || "start radio" in t || "recommended" in t || "for you" in t || "listen again" in t)
+        }.takeIf { it >= 0 } ?: sections.indexOfFirst { section ->
+            !section.isSpeedDial && section.items.isNotEmpty() && section.items.all { it is SongItem }
+        }.takeIf { it >= 0 }
+
+        promotedHomeSectionIndex.value = preferredIndex
+        val fromHome = buildList {
+            preferredIndex?.let { idx ->
+                addAll(sections.getOrNull(idx)?.items.orEmpty().filterIsInstance<SongItem>())
+            }
+            sections.forEachIndexed { idx, section ->
+                if (idx != preferredIndex && !section.isSpeedDial) {
+                    addAll(section.items.filterIsInstance<SongItem>())
+                }
+            }
+            dailyDiscover.value.orEmpty().forEach { d ->
+                (d.recommendation as? SongItem)?.let(::add)
+            }
+            similarRecommendations.value.orEmpty().forEach { sim ->
+                addAll(sim.items.filterIsInstance<SongItem>())
+            }
+        }
+            .distinctBy { it.id }
+            .take(18)
+
+        if (fromHome.isNotEmpty()) {
+            userRecommendedSongs.value = fromHome
+            UserRecommendationsCache.songs.value = fromHome
+        }
     }
 
     private fun CoroutineScope.launchSafely(block: suspend () -> Unit) = launch(Dispatchers.IO) {
@@ -1413,3 +1455,8 @@ data class StarterSong(
     val artistName: String,
     val artistThumbnail: String?,
 )
+
+/** Shared in-memory cache of the active user's personalized song picks from Home so Search can surface them instantly. */
+object UserRecommendationsCache {
+    val songs = MutableStateFlow<List<SongItem>>(emptyList())
+}

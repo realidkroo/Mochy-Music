@@ -212,6 +212,7 @@ sealed class HomeSection(val id: String) {
     data object AllTimeHits : HomeSection("all_time_hits")
     data object LiveShows : HomeSection("live_shows")
     data object MusicVideos : HomeSection("music_videos")
+    data object RecommendedForYou : HomeSection("recommended_for_you")
     data class Category(val categoryId: String) : HomeSection("category_$categoryId")
 
     data class HomePageSection(val index: Int, val title: String) : HomeSection("home_page_section_${index}_$title")
@@ -686,6 +687,8 @@ fun HomeScreen(
         }
     }
     val homePage by viewModel.homePage.collectAsState()
+    val userRecommendedSongs by viewModel.userRecommendedSongs.collectAsState()
+    val promotedHomeSectionIndex by viewModel.promotedHomeSectionIndex.collectAsState()
     val dailyDiscover by viewModel.dailyDiscover.collectAsState()
     val similarRecommendations by viewModel.similarRecommendations.collectAsState()
     val communityPlaylists by viewModel.communityPlaylists.collectAsState()
@@ -729,6 +732,7 @@ fun HomeScreen(
 
     val startListeningGridState = rememberTrackGridState()
     val quickPicksLazyGridState = rememberTrackGridState()
+    val recommendedForYouGridState = rememberTrackGridState()
     val forgottenFavoritesLazyGridState = rememberTrackGridState()
     val homeStyle by rememberEnumPreference(HomeStyleKey, defaultValue = HomeStyle.MOCHYY)
 
@@ -1177,6 +1181,7 @@ fun HomeScreen(
 
             if (recentlyPlayed?.isNotEmpty() == true) list.add(HomeSection.RecentlyPlayed)
             if (pinnedItems.isNotEmpty()) list.add(HomeSection.Pinned)
+            if (userRecommendedSongs.isNotEmpty()) list.add(HomeSection.RecommendedForYou)
             if (mostPlayedSongsForHome?.isNotEmpty() == true) list.add(HomeSection.MostPlayed)
             addCategories()
             if (communityPlaylists?.isNotEmpty() == true) list.add(HomeSection.FromTheCommunity)
@@ -1198,7 +1203,8 @@ fun HomeScreen(
             val homePageSections = homePage?.sections.orEmpty()
                 .mapIndexed { index, section -> index to section }
                 .filter { (index, section) ->
-                    feedVideoKinds[index] != FeedVideoKind.Live && feedVideoKinds[index] != FeedVideoKind.MusicVideos &&
+                    index != promotedHomeSectionIndex &&
+                        feedVideoKinds[index] != FeedVideoKind.Live && feedVideoKinds[index] != FeedVideoKind.MusicVideos &&
                         !(section.isSpeedDial && homeStyle == HomeStyle.MOCHYY)
                 }
             homePageSections.firstOrNull()?.let { (index, section) -> list.add(HomeSection.HomePageSection(index, section.title)) }
@@ -1694,6 +1700,47 @@ fun HomeScreen(
                                 }
                             }
                         }
+                        HomeSection.RecommendedForYou -> {
+                            val recs = userRecommendedSongs
+                            if (recs.isNotEmpty()) {
+                                val owner = speedDialOwner
+                                homeItem("recommended_for_you_title", revealSeen, "title") {
+                                    HomeSectionTitle(
+                                        title = if (owner != null) {
+                                            stringResource(R.string.home_recommended_for_user, owner)
+                                        } else {
+                                            stringResource(R.string.home_recommended_for_you)
+                                        },
+                                        label = stringResource(R.string.home_recommended_eyebrow),
+                                    )
+                                }
+                                homeItem("recommended_for_you_list", revealSeen, "trackGrid") {
+                                    HomeTrackGrid(
+                                        items = recs,
+                                        state = recommendedForYouGridState,
+                                        rowSpacing = 6.dp,
+                                        columnWidth = trackColumnWidth,
+                                        key = { _, song -> song.id },
+                                    ) { _, song ->
+                                        HomeTrackRow(
+                                            thumbnailUrl = song.thumbnail,
+                                            songId = song.id,
+                                            title = song.title,
+                                            subtitle = song.artists.joinToString(", ") { it.name },
+                                            isActive = song.id == mediaMetadataState.value?.id,
+                                            isPlaying = isPlayingNow,
+                                            onClick = {
+                                                playerConnection.playQueue(
+                                                    YouTubeQueue.forSong(song.endpoint, song.toMediaMetadata())
+                                                )
+                                            },
+                                            onLongClick = { showYtItemMenu(song) },
+                                            onMoreClick = { showYtItemMenu(song) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         is HomeSection.HomePageSection -> {
                             val sectionData = homePage?.sections?.getOrNull(section.index)
                             sectionData?.let {
@@ -1806,7 +1853,7 @@ fun HomeScreen(
                     ) {
                         ProgressiveGlassBackground(
                             state = homeGlassState,
-                            maxBlurRadius = { 50f * heroScrollProgressProvider().coerceIn(0f, 1f) },
+                            maxBlurRadius = { 50f },
                             foundationColor = backgroundColor,
                             direction = BlurDirection.BottomToTop,
 
@@ -1853,9 +1900,9 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val isScrolled by remember { derivedStateOf { heroScrollProgress > 0.5f } }
-                    val topBarProgress by animateFloatAsState(
+                    val topBarProgressState = animateFloatAsState(
                         targetValue = if (isScrolled) 1f else 0f,
-                        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+                        animationSpec = com.mochyy.mochymusic.ui.utils.MochyMotion.Header,
                         label = "topBarProgress"
                     )
 
@@ -1869,14 +1916,15 @@ fun HomeScreen(
                                 .launchMarkTarget()
                                 .size(HomeMarkWidth, HomeMarkHeight)
                                 .graphicsLayer {
-                                    val a = 1f - topBarProgress
+                                    val p = topBarProgressState.value
+                                    val a = 1f - p
                                     alpha = a
-                                    val scale = 1f - topBarProgress * 0.25f
+                                    val scale = 1f - p * 0.25f
                                     scaleX = scale
                                     scaleY = scale
                                     transformOrigin = TransformOrigin(0f, 0.5f)
-                                    // drop the blur once hidden and step by 3 px so the 600 ms fade reuses ~5 tiny targets instead of 30
-                                    val blurPx = ((topBarProgress * 15f) / 3f).toInt() * 3f
+                                    // drop the blur once hidden and step by 3 px so the fade reuses ~5 tiny targets
+                                    val blurPx = ((p * 15f) / 3f).toInt() * 3f
                                     renderEffect = if (a > 0.001f && blurPx > 0.5f) BlurEffectCache.element(blurPx) else null
                                 }
                         )
@@ -1892,10 +1940,11 @@ fun HomeScreen(
                             color = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White,
                             maxLines = 1,
                             modifier = Modifier.graphicsLayer {
-                                alpha = topBarProgress
+                                val p = topBarProgressState.value
+                                alpha = p
                                 // drop the blur while at alpha 0 and step by 3 px so the title fade reuses ~5 tiny targets
-                                val blurPx = (((1f - topBarProgress) * 15f) / 3f).toInt() * 3f
-                                renderEffect = if (topBarProgress > 0.001f && blurPx > 0.5f) BlurEffectCache.element(blurPx) else null
+                                val blurPx = (((1f - p) * 15f) / 3f).toInt() * 3f
+                                renderEffect = if (p > 0.001f && blurPx > 0.5f) BlurEffectCache.element(blurPx) else null
                             }
                         )
                     }
@@ -1910,7 +1959,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .launchRise(order = 0, distance = HomeTopBarRise)
                             .graphicsLayer {
-                                val scale = 1f - (topBarProgress * 0.1f)
+                                val scale = 1f - (topBarProgressState.value * 0.1f)
                                 scaleX = scale
                                 scaleY = scale
                                 transformOrigin = TransformOrigin(1f, 0.5f)
