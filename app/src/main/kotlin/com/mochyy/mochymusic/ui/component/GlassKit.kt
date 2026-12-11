@@ -41,7 +41,7 @@ class GlassState {
     var renderNode by mutableStateOf<Any?>(null)
     var rootPosition by mutableStateOf(Offset.Zero)
     // bumped whenever glassRoot records a fresh display list so fallback gl surfaces skip idle captures
-    @Volatile internal var drawGeneration: Long = 0L
+    internal var drawGeneration by mutableLongStateOf(0L)
     // count of active fallback glass readers; api 29-30 skips recording when zero
     internal val fallbackReaders = mutableIntStateOf(0)
     // notified whenever glassRoot records a fresh frame so api 29-32 fallback glass updates live instead of freezing on mount
@@ -69,6 +69,7 @@ class GlassState {
     fun discard() {
         val node = renderNode ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) glassNodeDiscard(node)
+        drawGeneration++
     }
 }
 

@@ -43,6 +43,9 @@ private class GlassEffectCache {
     var pillRect: androidx.compose.ui.geometry.Rect? = null
     var pillShown = 0f
     var pillLift = 0f
+    var kind = -1f
+    var density = -1f
+    var blur = -1f
     var effect: RenderEffect? = null
 }
 
@@ -67,6 +70,8 @@ internal fun ModuleChromeGlass(
     val chrome = (if (pureBlack) Color.Black else GlassChromeColor).toArgb()
     var position by remember { mutableStateOf(Offset.Zero) }
     val cache = remember { GlassEffectCache() }
+    // each surface owns its RuntimeShader: uniforms are mutable, so sharing one lets nav/mini overwrite each other
+    val shader = remember(glass) { glass.shaderSource?.let(::createAgslShader) ?: glass.shader }
 
     Box(
         modifier = modifier
@@ -82,9 +87,9 @@ internal fun ModuleChromeGlass(
                     val lit = if (glass.drawsPill) pill?.invoke(Size(size.width - margin * 2f, size.height - margin * 2f)) else null
                     if (cache.effect == null || cache.glass !== glass || cache.width != size.width || cache.height != size.height ||
                         cache.margin != margin || cache.low != low || cache.chrome != chrome || cache.accent != accent ||
-                        cache.pillRect != lit?.rect || cache.pillShown != (lit?.shown ?: 0f) || cache.pillLift != (lit?.lift ?: 0f)
+                        cache.pillRect != lit?.rect || cache.pillShown != (lit?.shown ?: 0f) || cache.pillLift != (lit?.lift ?: 0f) || cache.kind != surface.kind || cache.density != density.density || cache.blur != blurPx
                     ) {
-                        cache.effect = glassEffect(glass, size, margin.toFloat(), density.density, low, chrome, accent, surface.kind, blurPx, lit)
+                        cache.effect = glassEffect(glass, shader, size, margin.toFloat(), density.density, low, chrome, accent, surface.kind, blurPx, lit)
                         cache.pillRect = lit?.rect
                         cache.pillShown = lit?.shown ?: 0f
                         cache.pillLift = lit?.lift ?: 0f
@@ -95,12 +100,20 @@ internal fun ModuleChromeGlass(
                         cache.low = low
                         cache.chrome = chrome
                         cache.accent = accent
+                        cache.kind = surface.kind
+                        cache.density = density.density
+                        cache.blur = blurPx
                     }
                     renderEffect = cache.effect
                 },
         ) {
-            val node = state.renderNode ?: return@Canvas
-            if (!glassNodeHasContent(node)) return@Canvas
+            // reading generation makes discard/resume redraw instead of leaving a transparent bar
+            state.drawGeneration
+            val node = state.renderNode
+            if (node == null || !glassNodeHasContent(node)) {
+                drawRect(Color(chrome).copy(alpha = 0.78f))
+                return@Canvas
+            }
             translate(left = -(position.x - state.rootPosition.x), top = -(position.y - state.rootPosition.y)) {
                 drawIntoCanvas { it.nativeCanvas.drawGlassNode(node) }
             }
@@ -115,6 +128,7 @@ internal fun ModuleChromeGlass(
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun glassEffect(
     glass: ActiveGlass,
+    surfaceShader: Any?,
     size: Size,
     margin: Float,
     density: Float,
@@ -125,7 +139,7 @@ private fun glassEffect(
     blur: Float,
     pill: ChromePill?,
 ): RenderEffect {
-    val shader = glass.shader ?: return android.graphics.RenderEffect.createOffsetEffect(0f, 0f).asComposeRenderEffect()
+    val shader = surfaceShader ?: return android.graphics.RenderEffect.createOffsetEffect(0f, 0f).asComposeRenderEffect()
     fun set(block: () -> Unit) = runCatching(block)
     set { shader.setAgslUniform("size", size.width, size.height) }
     set { shader.setAgslUniform("margin", margin) }
