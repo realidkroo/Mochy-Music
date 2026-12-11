@@ -60,7 +60,7 @@ val ContainerCloseEasing = CubicBezierEasing(0.4f, 0f, 0.1f, 1f)
 // both sides of a match animate their own bounds so they must pick the same spec, shrinking means closing
 @OptIn(ExperimentalSharedTransitionApi::class)
 private val ContainerBoundsTransform = BoundsTransform { initial, target ->
-    if (target.width < initial.width) {
+    if (target.width < initial.width || target.height < initial.height) {
         tween(ContainerCloseMillis, easing = ContainerCloseEasing)
     } else {
         spring(
@@ -71,9 +71,10 @@ private val ContainerBoundsTransform = BoundsTransform { initial, target ->
     }
 }
 
-// what each tapped card looked like by its screen's key plus the width an opened scren settles at, so both sides of the transition clip to the same outline, only touched on the main thread
+// what each tapped card looked like by its screen's key plus the width and height an opened screen settles at, so both sides of the transition clip to the same outline, only touched on the main thread
 private object ContainerTransformRegistry {
     val sourceWidths = HashMap<String, Float>()
+    val sourceHeights = HashMap<String, Float>()
     val sourceRadii = HashMap<String, Dp>()
     val sourceCovers = HashMap<String, String>()
     // which screens are showing a card for each key right now, so a page can tell where it was opened from
@@ -83,6 +84,7 @@ private object ContainerTransformRegistry {
     // the card a key's morph belongs to once a finger or the remote picked it, read in composition so the morph moves to it
     val claimed = mutableStateMapOf<String, TransformOwner>()
     var targetWidth = 0f
+    var targetHeight = 0f
 }
 
 // the nav entry this is composed in, "" outside a nav host
@@ -90,6 +92,7 @@ private object ContainerTransformRegistry {
 private fun currentScreenId(): String = (LocalViewModelStoreOwner.current as? NavBackStackEntry)?.id.orEmpty()
 
 // cards only pair with a page inside one screen's key, so Home's and Library's Liked cards never morph into each other on a tab switch
+private const val NO_HOST_SENTINEL = "\u0000"
 private fun screenKey(key: String, screenId: String?) = "$key@$screenId"
 
 // the cover the tapped card was showing, the opened screen draws it from its first frame insted of growing an empty canvas while its own data loads
@@ -111,12 +114,17 @@ private class MorphingCornerClip(
         layoutDirection: LayoutDirection,
         density: Density,
     ): Path {
-        val from = ContainerTransformRegistry.sourceWidths[key]
-        val to = ContainerTransformRegistry.targetWidth
-        val t = if (from != null && to > from + 1f) {
-            ((bounds.width - from) / (to - from)).coerceIn(0f, 1f)
-        } else {
-            1f
+        val fromW = ContainerTransformRegistry.sourceWidths[key]
+        val toW = ContainerTransformRegistry.targetWidth
+        val fromH = ContainerTransformRegistry.sourceHeights[key]
+        val toH = ContainerTransformRegistry.targetHeight
+        val dw = if (fromW != null) toW - fromW else 0f
+        val dh = if (fromH != null) toH - fromH else 0f
+        // use whichever axis travels farther so full-width cards (small width delta, large height delta) morph their corners smoothly too
+        val t = when {
+            dh > dw && dh > 1f && fromH != null -> ((bounds.height - fromH) / dh).coerceIn(0f, 1f)
+            dw > 1f && fromW != null -> ((bounds.width - fromW) / dw).coerceIn(0f, 1f)
+            else -> 1f
         }
         val start = ContainerTransformRegistry.sourceRadii[key] ?: startRadius
         val radius = lerp(with(density) { start.toPx() }, endRadiusPx(), t)
@@ -214,6 +222,7 @@ fun Modifier.containerTransformSource(
             .onPlaced {
                 owner.coordinates = it
                 ContainerTransformRegistry.sourceWidths[scoped] = it.size.width.toFloat()
+                ContainerTransformRegistry.sourceHeights[scoped] = it.size.height.toFloat()
                 ContainerTransformRegistry.sourceRadii[scoped] = cornerRadius
                 if (coverUrl != null) ContainerTransformRegistry.sourceCovers[key] = coverUrl
             }
@@ -242,18 +251,25 @@ fun Modifier.containerTransformSource(
 fun Modifier.containerTransformTarget(
     key: String?,
     sourceCornerRadius: Dp = HomeCardCornerRadius,
+    requireSource: Boolean = false,
 ): Modifier {
     if (key == null) return this
     val sharedScope = LocalSharedTransitionScope.current ?: return this
     val visibilityScope = LocalNavAnimatedContentScope.current ?: return this
     // the screen still showing this card as the page comes in is the one it opened from, saved so a tab coming back can't re-pick it
     val own = currentScreenId()
-    val scoped = rememberSaveable(key) { screenKey(key, ContainerTransformRegistry.hosts[key]?.lastOrNull { it != own }) }
+    val savedHost = rememberSaveable(key) { ContainerTransformRegistry.hosts[key]?.lastOrNull { it != own } ?: NO_HOST_SENTINEL }
+    val hostId = savedHost.takeUnless { it == NO_HOST_SENTINEL }
+    if (requireSource && hostId == null) return this
+    val scoped = remember(key, hostId) { screenKey(key, hostId) }
     val clip = rememberMorphingCornerClip(scoped, sourceCornerRadius)
 
     return with(sharedScope) {
         this@containerTransformTarget
-            .onSizeChanged { ContainerTransformRegistry.targetWidth = it.width.toFloat() }
+            .onSizeChanged {
+                ContainerTransformRegistry.targetWidth = it.width.toFloat()
+                ContainerTransformRegistry.targetHeight = it.height.toFloat()
+            }
             .sharedBounds(
                 sharedContentState = rememberSharedContentState(scoped),
                 animatedVisibilityScope = visibilityScope,
