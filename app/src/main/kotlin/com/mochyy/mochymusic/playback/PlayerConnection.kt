@@ -199,6 +199,8 @@ class PlayerConnection(
             if (steerTarget.value != null) return steerNow.value?.positionAt(System.currentTimeMillis())?.coerceAtLeast(0L) ?: 0L
             val cast = service.castConnectionHandler
             if (cast?.isCasting?.value == true) return cast.currentPositionNow().coerceAtLeast(0L)
+            // a pause fade keeps the song playing under it and rewinds after: show where it will land
+            service.transport.pauseAnchor?.let { return it }
             return attachedPlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
         }
 
@@ -229,7 +231,8 @@ class PlayerConnection(
             if (cast?.isCasting?.value == true) {
                 return cast.castIsPlaying.value && !cast.castIsBuffering.value
             }
-            return attachedPlayer?.isPlaying == true
+            // a pause fade is the pause already happening: the bar holds at the point it will rewind to
+            return attachedPlayer?.isPlaying == true && service.transport.pauseAnchor == null
         }
 
     val effectivePlaybackSpeed: Float
@@ -411,9 +414,11 @@ class PlayerConnection(
                     } else {
                         val p = attachedPlayer
                         if (p != null) {
-                            val position = p.currentPosition.coerceAtLeast(0L)
+                            // held at the pause fade's anchor, so the bar doesn't run ahead of the pause
+                            val anchor = service.transport.pauseAnchor
+                            val position = anchor ?: p.currentPosition.coerceAtLeast(0L)
                             val duration = p.duration.coerceAtLeast(0L)
-                            moving = p.isPlaying || p.playbackState == Player.STATE_BUFFERING
+                            moving = anchor == null && (p.isPlaying || p.playbackState == Player.STATE_BUFFERING)
                             trySend(
                                 com.mochyy.mochymusic.ui.player.models.ProgressState(
                                     position = position,
