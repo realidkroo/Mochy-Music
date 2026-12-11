@@ -647,12 +647,12 @@ private fun PlayerSheet(
     var lyricsImmersive by remember { mutableStateOf(false) }
     // the queue hides the controls the same way when scrolled, each page with its own flag so one never hides the other's controls
     var queueImmersive by remember { mutableStateOf(false) }
-    // kept as State so toggling lyrics/queue immersion doesn't recompose the entire player every frame for 420ms
+    // kept as State so toggling lyrics/queue immersion doesn't recompose the entire player every frame
     val controlsHiddenState = animateFloatAsState(
         targetValue = if (
             (lyricsImmersive && showLyrics) || (queueImmersive && showQueue)
         ) 1f else 0f,
-        animationSpec = tween(durationMillis = 420, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)),
+        animationSpec = com.mochyy.mochymusic.ui.utils.MochyMotion.Morph,
         label = "lyricsControlsHide",
     )
 
@@ -2179,16 +2179,19 @@ private fun ExpandMenuOverlay(
             val bgJob = launch {
                 bgAlpha.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 260, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
+                    animationSpec = com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade,
                 )
             }
             val itemsJob = launch {
                 val exitJobs = itemProgress.mapIndexed { index, anim ->
                     launch {
-                        kotlinx.coroutines.delay(index * 25L)
+                        kotlinx.coroutines.delay(index * 20L)
                         anim.animateTo(
                             targetValue = 0f,
-                            animationSpec = tween(durationMillis = 180, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                            animationSpec = androidx.compose.animation.core.spring(
+                                dampingRatio = 0.90f,
+                                stiffness = 420f,
+                            ),
                         )
                     }
                 }

@@ -248,6 +248,7 @@ internal fun PlayerBottomCardStack(
                     var claimed = false
                     var travelled = 0f
                     var dragAccum = 0f
+                    val velocityTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
 
                     while (true) {
                         val event = awaitPointerEvent()
@@ -261,6 +262,7 @@ internal fun PlayerBottomCardStack(
                             if (travelled < -slop) {
                                 claimed = true
                                 dragAccum = 0f
+                                velocityTracker.resetTracking()
                             } else if (travelled > slop) {
                                 // Heading down: hand the gesture to the sheet and stop watching.
                                 break
@@ -269,23 +271,30 @@ internal fun PlayerBottomCardStack(
 
                         if (claimed) {
                             change.consume()
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
                             dragAccum += -dy
                             val frac = (abs(dragAccum) / flipDistancePx).coerceIn(0f, 1f)
                             val target = if (deck.frontIndex == 0) frac else 1f - frac
-                            scope.launch { deck.flip.snapTo(target) }
+                            scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { deck.flip.snapTo(target) }
                         }
                     }
 
                     if (claimed) {
-                        if (abs(dragAccum) >= flipDistancePx * 0.4f) {
+                        val velPx = -velocityTracker.calculateVelocity().y
+                        val velProgress = (velPx / flipDistancePx.coerceAtLeast(1f)).coerceIn(-6f, 6f)
+                        val shouldFlip = abs(dragAccum) >= flipDistancePx * 0.35f || velProgress > 1.8f
+                        val prevFront = deck.frontIndex
+                        if (shouldFlip) {
                             deck.frontIndex = 1 - deck.frontIndex
                         }
+                        val signedVel = if (prevFront == 0) velProgress else -velProgress
                         scope.launch {
                             deck.flip.animateTo(
                                 targetValue = deck.frontIndex.toFloat(),
+                                initialVelocity = signedVel,
                                 animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioLowBouncy,
-                                    stiffness = Spring.StiffnessMediumLow,
+                                    dampingRatio = 0.78f,
+                                    stiffness = 340f,
                                 ),
                             )
                         }

@@ -132,11 +132,12 @@ fun TopToastHost(modifier: Modifier = Modifier) {
                     (com.mochyy.mochymusic.ui.theme.FlickerEnter togetherWith com.mochyy.mochymusic.ui.theme.FlickerExit) using SizeTransform(clip = false) { _, _ -> tween(1) }
                 } else {
                     (
-                        slideInVertically(spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMedium)) { -it - 40 } +
-                            fadeIn(tween(160)) +
-                            scaleIn(tween(320, easing = ToastEase), initialScale = 0.92f)
+                        slideInVertically(spring(dampingRatio = 0.76f, stiffness = 420f)) { -it - 40 } +
+                            fadeIn(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade) +
+                            scaleIn(spring(dampingRatio = 0.80f, stiffness = 420f), initialScale = 0.92f)
                         ) togetherWith (
-                        slideOutVertically(tween(260, easing = ToastEase)) { -it - 40 } + fadeOut(tween(200))
+                        slideOutVertically(spring(dampingRatio = 0.94f, stiffness = 420f)) { -it - 40 } +
+                            fadeOut(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
                         ) using SizeTransform(clip = false) { _, _ -> tween(1) }
                 }
             },
@@ -181,13 +182,13 @@ private fun ToastPill(toast: TopToast) {
                     onDragEnd = {
                         held = false
                         if (lift.value < -28.dp.toPx()) TopToaster.dismiss(toast.id)
-                        else scope.launch { lift.animateTo(0f, spring(dampingRatio = 0.7f)) }
+                        else scope.launch { lift.animateTo(0f, spring(dampingRatio = 0.76f, stiffness = 420f)) }
                     },
                     onDragCancel = {
                         held = false
-                        scope.launch { lift.animateTo(0f, spring(dampingRatio = 0.7f)) }
+                        scope.launch { lift.animateTo(0f, spring(dampingRatio = 0.76f, stiffness = 420f)) }
                     },
-                ) { _, amount -> scope.launch { lift.snapTo((lift.value + amount).coerceAtMost(0f)) } }
+                ) { _, amount -> scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { lift.snapTo((lift.value + amount).coerceAtMost(0f)) } }
             }
             .defaultMinSize(minHeight = 68.dp)
             .padding(start = 12.dp, end = 18.dp, top = 11.dp, bottom = 11.dp),

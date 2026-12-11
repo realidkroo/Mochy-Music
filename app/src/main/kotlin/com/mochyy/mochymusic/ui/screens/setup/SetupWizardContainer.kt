@@ -15,26 +15,26 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
-import com.mochyy.mochymusic.utils.dataStore
-import com.mochyy.mochymusic.constants.SetupCompletedKey
 import com.mochyy.mochymusic.ui.launch.LaunchGate
+import com.mochyy.mochymusic.ui.utils.MochyMotion
 import com.mochyy.mochymusic.ui.utils.stableSystemBars
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 import com.mochyy.mochymusic.ui.component.backdropClick
+
+private val SetupBackdropShapes = Array(33) { RoundedCornerShape(it.dp) }
 
 // a beat with the bones settled before the sheet slides over them
 private const val SheetAfterIntroMillis = 120L
@@ -50,12 +50,10 @@ fun SetupWizardContainer(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val overlayProgress = remember { Animatable(0f) }
-    var dragOffsetY by remember { mutableStateOf(0f) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
     var isFirstLaunch by remember { mutableStateOf(true) }
     // the shown bar's height: this wraps the whole app, and the live one recomposed all of it each time the player hid the bars
     val topInset = WindowInsets.stableSystemBars.asPaddingValues().calculateTopPadding()
-
-    val smoothMotion = tween<Float>(durationMillis = 450, easing = FastOutSlowInEasing)
 
     LaunchedEffect(isVisible) {
         if (isVisible) {
@@ -65,57 +63,63 @@ fun SetupWizardContainer(
                 kotlinx.coroutines.delay(SheetAfterIntroMillis)
                 isFirstLaunch = false
             }
-            overlayProgress.animateTo(1f, smoothMotion)
+            overlayProgress.animateTo(1f, MochyMotion.Sheet)
         } else {
             isFirstLaunch = false
-            overlayProgress.animateTo(0f, smoothMotion)
+            overlayProgress.animateTo(0f, MochyMotion.Sheet)
         }
     }
 
-    val dragProgress = (1f - (dragOffsetY / 1200f)).coerceIn(0f, 1f)
-    val effectiveProgress = overlayProgress.value * dragProgress
+    val showOverlay by remember { derivedStateOf { overlayProgress.value > 0f } }
+    fun effectiveProgress(): Float {
+        val dragProgress = (1f - (dragOffsetY / 1200f)).coerceIn(0f, 1f)
+        return overlayProgress.value * dragProgress
+    }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val screenHeight = maxHeight
+    Box(modifier = Modifier.fillMaxSize()) {
         val backgroundTopEdge = topInset + 8.dp
-
         val foregroundTopEdge = if (isStacked) 0.dp else backgroundTopEdge + 12.dp
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val scale = 1f - 0.08f * effectiveProgress
-                    scaleX = scale
-                    scaleY = scale
+                    val p = effectiveProgress()
+                    if (p > 0.001f) {
+                        val scale = 1f - 0.08f * p
+                        scaleX = scale
+                        scaleY = scale
 
-                    val targetTranslationY = topInset.toPx() + 8.dp.toPx() - (size.height * 0.04f)
-                    translationY = targetTranslationY * effectiveProgress
+                        val targetTranslationY = topInset.toPx() + 8.dp.toPx() - (size.height * 0.04f)
+                        translationY = targetTranslationY * p
 
-                    clip = true
-                    val radius = (32f * effectiveProgress).coerceAtLeast(0f)
-                    shape = RoundedCornerShape(radius.dp.toPx())
+                        clip = true
+                        shape = SetupBackdropShapes[(32f * p).toInt().coerceIn(0, 32)]
+                    } else {
+                        clip = false
+                    }
                 }
         ) {
             content()
         }
 
-        if (overlayProgress.value > 0f) {
+        if (showOverlay) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = effectiveProgress.coerceIn(0f, 1f) }
-                    .background(Color.Black.copy(alpha = 0.7f * effectiveProgress))
+                    .drawBehind {
+                        val p = effectiveProgress().coerceIn(0f, 1f)
+                        if (p > 0.001f) drawRect(Color.Black.copy(alpha = 0.7f * p))
+                    }
                     .backdropClick()
             )
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = foregroundTopEdge * effectiveProgress)
+                    .padding(top = foregroundTopEdge)
                     .graphicsLayer {
                         val inverseProgress = 1f - overlayProgress.value
-
                         translationY = inverseProgress * (size.height * 1.15f) + dragOffsetY
                     }
             ) {
@@ -135,7 +139,7 @@ fun SetupWizardContainer(
                             androidx.compose.animation.core.animate(
                                 initialValue = dragOffsetY,
                                 targetValue = 0f,
-                                animationSpec = spring(dampingRatio = 0.8f, stiffness = 300f)
+                                animationSpec = MochyMotion.Sheet
                             ) { value, _ ->
                                 dragOffsetY = value
                             }

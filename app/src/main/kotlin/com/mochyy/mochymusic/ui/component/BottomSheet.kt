@@ -89,10 +89,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.pow
 
-private val PlayerSheetAnimationSpec = spring<Dp>(
-    dampingRatio = 0.96f,
-    stiffness = 80f
-)
+private val PlayerSheetAnimationSpec = com.mochyy.mochymusic.ui.utils.MochyMotion.PlayerSheetDp
 
 // how far past the touch slop a drag has to go, summed over the whole drag, before the sheet opens or closes for it
 private val SheetSwipeCommit = 8.dp
@@ -110,16 +107,16 @@ private val SheetCloseTravel = 36.dp
 // the mini player let go of slowly opens once it was pulled this far up; less drops back into the mini player
 private val SheetOpenTravel = 36.dp
 
-// how quickly a sheet let go of still settles (the soft spring's own pace); a faster finger raises it
-private const val SettleOmega = 8.94f
+// how quickly a sheet let go of still settles (matched to PlayerSheetDp sqrt(240) ≈ 15.5); a faster finger raises it
+private const val SettleOmega = 15.5f
 private const val MaxSettleOmega = 42f
 
 // how far the mini player has to be pulled down over the drag before it's dismissed, which stops playback and clears the queue
 private val MiniPlayerDismissCommit = 48.dp
 
 private val PlayerSheetHorizontalAnimationSpec = spring<Float>(
-    dampingRatio = 0.92f,
-    stiffness = 90f
+    dampingRatio = 0.90f,
+    stiffness = 320f
 )
 
 /** How far the mini player tilts and shrinks under a press. */
@@ -847,6 +844,7 @@ class BottomSheetState(
     val expandedBound: Dp,
     /** How far a list pulled past its top drags the sheet closed, px (see the nested scroll). */
     private val collapsePullPx: Float = 24f,
+    private val densityPx: Float = 3f,
     // where the sheet was last sent, kept across the new states made when the bounds change so it holds through a resize while the value catches up
     private val anchor: () -> Int = { -1 },
 ) : DraggableState by draggableState {
@@ -883,10 +881,11 @@ class BottomSheetState(
     var horizontalOffset by androidx.compose.runtime.mutableFloatStateOf(0f)
         internal set
 
-    suspend fun animateHorizontalOffsetTo(targetValue: Float) {
+    suspend fun animateHorizontalOffsetTo(targetValue: Float, initialVelocity: Float = 0f) {
         androidx.compose.animation.core.animate(
             initialValue = horizontalOffset,
             targetValue = targetValue,
+            initialVelocity = initialVelocity,
             animationSpec = PlayerSheetHorizontalAnimationSpec
         ) { value, _ ->
             horizontalOffset = value
@@ -952,7 +951,7 @@ class BottomSheetState(
     fun hold() {
         heldAt = animatable.value
         isHeld = true
-        coroutineScope.launch { animatable.stop() }
+        coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) { animatable.stop() }
     }
 
     // moves the held sheet with the finger (px, down positive), never past open or the mini player
@@ -961,7 +960,7 @@ class BottomSheetState(
         val high = maxOf(collapsedBound, expandedBound)
         heldAt = (heldAt - (deltaPx / density).dp).coerceIn(low, high)
         val target = heldAt
-        coroutineScope.launch { animatable.snapTo(target) }
+        coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) { animatable.snapTo(target) }
     }
 
     // lets the sheet go at the finger's speed (px/s, down positive): a fast flick lands fast, a slow one eases in slowly, never past the end
@@ -983,14 +982,15 @@ class BottomSheetState(
     }
 
     fun performFling(velocity: Float, onDismiss: (() -> Unit)?) {
+        val velPx = -velocity
         if (velocity > 250) {
-            expand()
+            release(velPx, densityPx, collapse = false)
         } else if (velocity < -250) {
             if (value < collapsedBound && onDismiss != null) {
                 dismiss()
                 onDismiss.invoke()
             } else {
-                collapse()
+                release(velPx, densityPx, collapse = true)
             }
         } else {
             val l0 = dismissedBound
@@ -1004,12 +1004,12 @@ class BottomSheetState(
                         dismiss()
                         onDismiss.invoke()
                     } else {
-                        collapse()
+                        release(velPx, densityPx, collapse = true)
                     }
                 }
 
-                in l1..l2 -> collapse()
-                in l2..l3 -> expand()
+                in l1..l2 -> release(velPx, densityPx, collapse = true)
+                in l2..l3 -> release(velPx, densityPx, collapse = false)
                 else -> Unit
             }
         }
@@ -1058,7 +1058,7 @@ class BottomSheetState(
 
             override suspend fun onPreFling(available: Velocity): Velocity {
                 return if (collapseOnNestedOverscroll && isTopReached && available.y > 100f) {
-                    collapseSoft()
+                    release(available.y, densityPx, collapse = true)
                     available
                 } else {
                     Velocity.Zero
@@ -1112,6 +1112,7 @@ fun rememberBottomSheetState(
             collapsedBound = safeCollapsed,
             expandedBound = safeExpanded,
             collapsePullPx = with(density) { SheetSwipeCommit.toPx() },
+            densityPx = density.density.coerceAtLeast(1f),
             anchor = { previousAnchor },
         )
     }

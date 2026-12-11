@@ -506,7 +506,9 @@ private fun TickerLine(
             .fillMaxSize()
             .onSizeChanged { viewport.floatValue = it.width.toFloat() }
             .clipToBounds()
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .graphicsLayer {
+                compositingStrategy = if (probe.textWidth > size.width) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+            }
             .drawWithContent {
                 drawContent()
                 // Fade only the edge the line actually runs past, and only as far as it does.

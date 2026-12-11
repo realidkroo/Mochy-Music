@@ -739,7 +739,7 @@ internal fun ArtistTopBar(
         if (showChrome) {
             ProgressiveGlassBackground(
                 state = glassState,
-                maxBlurRadius = { 34f * morph().coerceIn(0f, 1f) },
+                maxBlurRadius = { 34f },
                 tint = background.value.copy(alpha = 0.4f),
                 foundationColor = background.value,
                 direction = BlurDirection.BottomToTop,

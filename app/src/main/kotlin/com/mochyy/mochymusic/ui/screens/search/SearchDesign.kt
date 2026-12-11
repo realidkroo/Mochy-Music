@@ -143,10 +143,7 @@ fun rememberScrollCollapseProgress(
     }
     return animateFloatAsState(
         targetValue = if (collapsed) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = SearchCollapseDurationMs,
-            easing = SearchCollapseEasing,
-        ),
+        animationSpec = com.mochyy.mochymusic.ui.utils.MochyMotion.Header,
         label = "scrollCollapse",
     )
 }
@@ -172,10 +169,7 @@ fun rememberCollapseProgress(listState: LazyListState): State<Float> {
     }
     return animateFloatAsState(
         targetValue = if (collapsed) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = SearchCollapseDurationMs,
-            easing = SearchCollapseEasing,
-        ),
+        animationSpec = com.mochyy.mochymusic.ui.utils.MochyMotion.Header,
         label = "searchCollapse",
     )
 }
@@ -225,8 +219,6 @@ fun SearchGlassTopBar(
     val avatarReservePx = with(density) { (AvatarSize + 12.dp).toPx() }
     val avatarDropPx = with(density) { (SearchFieldHeight / 2 - titleBlockHeight / 2).toPx() }
 
-    val blurCache = remember { mutableMapOf<Int, androidx.compose.ui.graphics.RenderEffect>() }
-
     Box(modifier = modifier.fillMaxWidth()) {
 
         val showGlass by remember { derivedStateOf { progressProvider() > 0.01f } }
@@ -238,7 +230,7 @@ fun SearchGlassTopBar(
             ) {
                 ProgressiveGlassBackground(
                     state = glassState,
-                    maxBlurRadius = { 42f * progressProvider().coerceIn(0f, 1f) },
+                    maxBlurRadius = { 42f },
                     foundationColor = pageColor,
                     direction = BlurDirection.BottomToTop,
 
@@ -293,16 +285,10 @@ fun SearchGlassTopBar(
                             scaleY = scale
                             transformOrigin = TransformOrigin(0f, 0.5f)
                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                                val quantised = ((p * 14f) / 3f).toInt() * 3
+                                val quantised = ((p * 14f) / 3f).toInt() * 3f
                                 // drop the blur once alpha reaches zero so scrolled lists never hold an idle render target
-                                renderEffect = if (a > 0.001f && quantised > 0 && com.mochyy.mochymusic.ui.utils.AppMotion.elementBlur) {
-                                    blurCache.getOrPut(quantised) {
-                                        android.graphics.RenderEffect.createBlurEffect(
-                                            quantised.toFloat(),
-                                            quantised.toFloat(),
-                                            android.graphics.Shader.TileMode.CLAMP,
-                                        ).asComposeRenderEffect()
-                                    }
+                                renderEffect = if (a > 0.001f && quantised > 0.5f) {
+                                    com.mochyy.mochymusic.ui.component.BlurEffectCache.element(quantised)
                                 } else {
                                     null
                                 }
@@ -900,7 +886,7 @@ fun SearchLoadingDots(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(3) { index ->
-            val phase by transition.animateFloat(
+            val phaseState = transition.animateFloat(
                 initialValue = 0f,
                 targetValue = 1f,
                 animationSpec = androidx.compose.animation.core.infiniteRepeatable(
@@ -917,8 +903,9 @@ fun SearchLoadingDots(modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .size(7.dp)
                     .graphicsLayer {
-                        alpha = 0.3f + 0.7f * phase
-                        val s = 0.75f + 0.25f * phase
+                        val p = phaseState.value
+                        alpha = 0.3f + 0.7f * p
+                        val s = 0.75f + 0.25f * p
                         scaleX = s
                         scaleY = s
                     }

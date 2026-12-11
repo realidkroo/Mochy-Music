@@ -121,6 +121,7 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -311,7 +312,7 @@ fun ProfileScreen(navController: NavController) {
     val tiltX = remember { Animatable(0f) }
     val tiltY = remember { Animatable(0f) }
     var tiltTarget by remember { mutableStateOf(Offset.Zero) }
-    val deviceTilt = rememberDeviceTilt()
+    var headerCovered by remember { mutableStateOf(false) }
     var scratchKey by remember { mutableIntStateOf(0) }
     val scratch = remember(scratchKey) { ScratchState() }
     val scan = remember { Animatable(0f) }
@@ -320,13 +321,17 @@ fun ProfileScreen(navController: NavController) {
     var recap by remember { mutableStateOf<RecapAvailability?>(null) }
     var story by remember { mutableStateOf<Pair<RecapStoryData, RecapAnchors>?>(null) }
     var storyCovering by remember { mutableStateOf(false) }
+    val tiltActive by remember {
+        derivedStateOf { !headerCovered && !profile.holdsPage && !profileSheet.isOpen && !obscured.value && !storyCovering }
+    }
+    val deviceTilt = rememberDeviceTilt(active = tiltActive)
     var cardHidden by remember { mutableStateOf(false) }
     val contentIn = remember { Animatable(1f) }
     var rootOnScreen by remember { mutableStateOf(Offset.Zero) }
     var cardOnScreen by remember { mutableStateOf(Rect.Zero) }
 
-    // the player covering the page is a hold, not a stop, so opening it doesn't recompose the whole page
-    val time = rememberRecapTime(running = !storyCovering, held = { profile.holdsPage || obscured.value })
+    // hold the clock whenever the header isn't visible (scrolled away, profile/switcher open, or player covering) so zero frames burn idle
+    val time = rememberRecapTime(running = !storyCovering, held = { headerCovered || profile.holdsPage || profileSheet.isOpen || obscured.value })
     val measurer = rememberTextMeasurer()
     val giant = remember {
         GiantTextState("MOCHY", filledRows = 0..0).apply { color = { lerp(HeaderSurfaceText, StoryTextDark, expand) } }
@@ -348,11 +353,11 @@ fun ProfileScreen(navController: NavController) {
         }
         while (true) {
             delay(3600)
-            // nobody sees it under the profile page
-            snapshotFlow { profile.isActive }.first { !it }
-            hintWords.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+            // wait until the header is actually visible before running the blur/text morph
+            snapshotFlow { !profile.isActive && !obscured.value && !headerCovered && !profileSheet.isOpen }.first { it }
+            hintWords.animateTo(1f, spring(dampingRatio = 0.92f, stiffness = 280f))
             delay(2400)
-            hintWords.animateTo(0f, tween(520, easing = FastOutSlowInEasing))
+            hintWords.animateTo(0f, spring(dampingRatio = 0.92f, stiffness = 280f))
         }
     }
 
@@ -371,35 +376,42 @@ fun ProfileScreen(navController: NavController) {
         }
     }
 
-    fun animateExpand(target: Float, ms: Int) {
+    fun animateExpand(target: Float, initialVelocity: Float = 0f) {
         expandJob?.cancel()
         val from = expand
-        expandJob = scope.launch { animate(from, target, animationSpec = tween(ms, easing = Emphasized)) { v, _ -> expand = v } }
+        expandJob = scope.launch {
+            animate(
+                initialValue = from,
+                targetValue = target,
+                initialVelocity = initialVelocity,
+                animationSpec = spring(dampingRatio = 0.88f, stiffness = 260f, visibilityThreshold = 0.0005f),
+            ) { v, _ -> expand = v }
+        }
     }
 
-    fun collapse() {
+    fun collapse(initialVelocity: Float = 0f) {
         stage = HeaderStage.Collapsed
         pullPx = 0f
-        animateExpand(0f, 650)
-        scope.launch { flip.animateTo(0f, tween(650, easing = FastOutSlowInEasing)) }
+        animateExpand(0f, initialVelocity)
+        scope.launch { flip.animateTo(0f, spring(dampingRatio = 0.88f, stiffness = 260f, visibilityThreshold = 0.0005f)) }
         scope.launch {
-            delay(650)
+            delay(500)
             scratchKey++
             scan.snapTo(0f)
             verdict = null
         }
     }
 
-    fun expandFully() {
+    fun expandFully(initialVelocity: Float = 0f) {
         stage = HeaderStage.Expanding
         pullPx = 0f
         tiltTarget = Offset.Zero
         recapKey++
         haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-        animateExpand(1f, 760)
+        animateExpand(1f, initialVelocity)
         scope.launch {
-            delay(140)
-            flip.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
+            delay(110)
+            flip.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 230f, visibilityThreshold = 0.0005f))
             stage = HeaderStage.Expanded
         }
     }
@@ -504,7 +516,24 @@ fun ProfileScreen(navController: NavController) {
             }
             val cardTopExpanded = viewportH * 0.49f - cardH / 2f
             val pullRange = (viewportH - collapsedH).coerceAtLeast(1f)
-            val collapseProgress by remember { derivedStateOf { (scrollState.value / with(density) { 120.dp.toPx() }).coerceIn(0f, 1f) } }
+            val headerCoverRange = if (landscape) {
+                with(density) { 120.dp.toPx() }
+            } else {
+                (collapsedH - topPx - with(density) { 64.dp.toPx() }).coerceAtLeast(with(density) { 120.dp.toPx() })
+            }
+            val collapseProgress by remember(landscape, headerCoverRange) {
+                derivedStateOf {
+                    if (landscape) {
+                        (scrollState.value / headerCoverRange).coerceIn(0f, 1f)
+                    } else {
+                        ((scrollState.value - headerCoverRange * 0.42f) / (headerCoverRange * 0.58f)).coerceIn(0f, 1f)
+                    }
+                }
+            }
+            val headerFullyCovered by remember(landscape, collapsedH, sheetCornerPx) {
+                derivedStateOf { !landscape && expand == 0f && scrollState.value.toFloat() > collapsedH + sheetCornerPx }
+            }
+            LaunchedEffect(headerFullyCovered) { headerCovered = headerFullyCovered }
 
             val pullConnection = remember(pullRange) {
                 object : NestedScrollConnection {
@@ -528,7 +557,8 @@ fun ProfileScreen(navController: NavController) {
 
                     override suspend fun onPreFling(available: Velocity): Velocity {
                         if (stage != HeaderStage.Pulling) return Velocity.Zero
-                        if (expand > 0.16f || available.y > 1600f) expandFully() else collapse()
+                        val vel = (available.y * 0.62f / pullRange).coerceIn(-6f, 6f)
+                        if (expand > 0.16f || available.y > 1600f) expandFully(vel) else collapse(vel)
                         return available
                     }
                 }
@@ -547,8 +577,9 @@ fun ProfileScreen(navController: NavController) {
                         .nestedScroll(pullConnection),
                     scroll = Modifier.verticalScroll(scrollState, enabled = stage == HeaderStage.Collapsed || stage == HeaderStage.Pulling),
                     sheetOverlapPx = { if (landscape) 0 else (sheetCornerPx * (1f - expand)).roundToInt() },
+                    sheetOnTop = !landscape && stage == HeaderStage.Collapsed,
                     header = {
-                    // header: grows to the viewport as it's pulled
+                    // header: stays pinned behind the rising black sheet as you scroll, and grows to the viewport when pulled down
                     Box(
                         modifier = Modifier
                             .then(if (landscape) Modifier.width(with(density) { paneW.toDp() }) else Modifier.fillMaxWidth())
@@ -557,6 +588,12 @@ fun ProfileScreen(navController: NavController) {
                                 val h = lerpF(baseH, viewportH, expand).roundToInt()
                                 val p = measurable.measure(Constraints.fixed(constraints.maxWidth, h))
                                 layout(constraints.maxWidth, h) { p.place(0, 0) }
+                            }
+                            .graphicsLayer {
+                                if (!landscape) {
+                                    translationY = scrollState.value.toFloat() * (1f - expand)
+                                    alpha = if (headerFullyCovered) 0f else 1f
+                                }
                             }
                             .pointerInput(Unit) {
                                 // tilt follows the finger; nothing is consumed, so scrolling still works
@@ -585,10 +622,10 @@ fun ProfileScreen(navController: NavController) {
                                 var dy = 0f
                                 detectVerticalDragGestures(
                                     onDragEnd = {
-                                        if (dy < -with(density) { 64.dp.toPx() }) collapse() else animateExpand(1f, 300)
+                                        if (dy < -with(density) { 64.dp.toPx() }) collapse() else animateExpand(1f)
                                         dy = 0f
                                     },
-                                    onDragCancel = { animateExpand(1f, 300) },
+                                    onDragCancel = { animateExpand(1f) },
                                 ) { change, amount ->
                                     change.consume()
                                     dy += amount
@@ -603,7 +640,7 @@ fun ProfileScreen(navController: NavController) {
                         // the card: tilts with the finger, drifts a little on its own, flips to the barcode
                         val showBack by remember { derivedStateOf { flip.value >= 0.5f } }
                         val coatingGone by remember(scratch) { derivedStateOf { scratch.dissolve.value >= 1f } }
-                        val cardPressScale by animateFloatAsState(
+                        val cardPressScaleState = animateFloatAsState(
                             targetValue = if (cardPressed && stage == HeaderStage.Collapsed && !profileSheet.isOpen && !profile.isActive) 0.965f else 1f,
                             animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
                             label = "idCardPressScale",
@@ -648,14 +685,17 @@ fun ProfileScreen(navController: NavController) {
                                     }
                                     rotationX = leanX
                                     rotationY = leanY
-                                    scaleX = cardPressScale
-                                    scaleY = cardPressScale
+                                    val cover = if (landscape) 0f else (scrollState.value / collapsedH.coerceAtLeast(1f)).coerceIn(0f, 1f) * (1f - expand)
+                                    val depthScale = 1f - cover * 0.045f
+                                    val pressScale = cardPressScaleState.value
+                                    scaleX = pressScale * depthScale
+                                    scaleY = pressScale * depthScale
                                     // the profile page's flying copies lean the same way when they take off or land
                                     profile.cardTiltX = leanX
                                     profile.cardTiltY = leanY
                                     cameraDistance = 14f * this.density
                                     // while the profile sheet is up its copy of the card is the one on screen
-                                    alpha = if (cardHidden || profileSheet.isOpen) 0f else 1f
+                                    alpha = if (cardHidden || profileSheet.isOpen) 0f else (1f - cover * 0.45f)
                                 }
                                 .combinedClickable(
                                     enabled = stage == HeaderStage.Collapsed,
@@ -673,7 +713,7 @@ fun ProfileScreen(navController: NavController) {
                                             look = CardLook(accountName, photo, cardNumber, cardJoinedText),
                                             tiltX = profile.cardTiltX,
                                             tiltY = profile.cardTiltY,
-                                            pressScale = cardPressScale,
+                                            pressScale = cardPressScaleState.value,
                                             anchors = profile.card,
                                         )
                                     },
@@ -692,7 +732,7 @@ fun ProfileScreen(navController: NavController) {
                                     showIdCardOf = false,
                                     anchors = profile.card,
                                     partsAlpha = { if (profile.coversCard) 0f else 1f },
-                                    marqueeRunning = { !profile.holdsPage && !profileSheet.isOpen && !obscured.value },
+                                    marqueeRunning = { !headerFullyCovered && !profile.holdsPage && !profileSheet.isOpen && !obscured.value },
                                     showEditHint = false,
                                     pressed = { cardPressed && stage == HeaderStage.Collapsed && !profileSheet.isOpen },
                                 )
@@ -731,7 +771,8 @@ fun ProfileScreen(navController: NavController) {
                                     } else Modifier
                                 )
                                 .graphicsLayer {
-                                    alpha = (1f - expand * 4f).coerceIn(0f, 1f) * contentIn.value
+                                    val cover = if (landscape) 0f else (scrollState.value / collapsedH.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                    alpha = (1f - expand * 4f).coerceIn(0f, 1f) * (1f - cover * 3f).coerceIn(0f, 1f) * contentIn.value
                                     translationY = ((sin(time.sway * 2.4f) + 1f) / 2f) * 4.dp.toPx()
                                 },
                         ) {
@@ -917,7 +958,7 @@ fun ProfileScreen(navController: NavController) {
                 ) {
                     ProgressiveGlassBackground(
                         state = glassState,
-                        maxBlurRadius = { 55f * collapseProgress },
+                        maxBlurRadius = { 55f },
                         foundationColor = Color.Black.copy(alpha = 0.55f),
                         direction = BlurDirection.BottomToTop,
                         steps = 3,
@@ -1051,13 +1092,14 @@ private const val LandscapePaneShare = 0.46f
 private val LandscapeCardTop = 92.dp
 private val LandscapeHintRoom = 50.dp
 
-// upright the header and the cards scroll as one column with the black sheet overlapping the header's bottom corners; on its side the header stands still at the left and the cards scroll beside it
+// upright the header stays pinned behind while the black sheet scrolls smoothly over it; on its side the header stands still at the left and the cards scroll beside it
 @Composable
 private fun ProfilePageLayout(
     landscape: Boolean,
     pageModifier: Modifier,
     scroll: Modifier,
     sheetOverlapPx: () -> Int,
+    sheetOnTop: Boolean,
     header: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -1072,6 +1114,7 @@ private fun ProfilePageLayout(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .zIndex(if (sheetOnTop) 1f else 0f)
                     .layout { measurable, constraints ->
                         val p = measurable.measure(constraints)
                         val overlap = sheetOverlapPx().coerceIn(0, p.height)
@@ -1123,14 +1166,15 @@ private fun widthScale(cardWidthDp: Float): Float = (cardWidthDp / 320f).coerceI
 @Composable
 private fun Modifier.tactilePressScale(interactionSource: MutableInteractionSource): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (pressed) 0.972f else 1f,
         animationSpec = spring(dampingRatio = 0.65f, stiffness = 620f),
         label = "cardPressScale",
     )
     return graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        val s = scaleState.value
+        scaleX = s
+        scaleY = s
     }
 }
 
@@ -1434,7 +1478,7 @@ private fun UpdatePill(onClick: () -> Unit) {
 private fun DeveloperCard(onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val spread by animateFloatAsState(
+    val spreadState = animateFloatAsState(
         targetValue = if (pressed) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
         label = "devCardSpread",
@@ -1457,7 +1501,7 @@ private fun DeveloperCard(onClick: () -> Unit) {
                     person,
                     Modifier
                         .size(face)
-                        .graphicsLayer { translationX = i * face.toPx() * (0.42f + 0.32f * spread) }
+                        .graphicsLayer { translationX = i * face.toPx() * (0.42f + 0.32f * spreadState.value) }
                         .border(1.5.dp, PageCard, CircleShape),
                 )
             }

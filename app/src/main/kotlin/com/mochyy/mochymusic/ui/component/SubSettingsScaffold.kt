@@ -173,7 +173,7 @@ fun SubSettingsScaffold(
                 ) {
                     ProgressiveGlassBackground(
                         state = glassState,
-                        maxBlurRadius = { 40f * collapseProgress },
+                        maxBlurRadius = { 40f },
                         foundationColor = headerFoundationColor.copy(alpha = 0.55f),
                         direction = BlurDirection.BottomToTop,
                         steps = 2,

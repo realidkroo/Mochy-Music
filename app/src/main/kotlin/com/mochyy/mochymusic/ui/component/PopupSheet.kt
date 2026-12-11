@@ -276,12 +276,8 @@ private val TabletBreakpoint = 600.dp
 /** Leaves this much of the screen visible above the sheet - status bar, zoomed-out app behind. */
 private const val MaxSheetHeightFraction = 0.86f
 
-// one spring for every transition in this file, smooth with no overshoot, and its visibility threshold is tiny because the default snapped the last 1% and hitched as the sheet settled
-private val PopupSpring = spring(
-    dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = Spring.StiffnessLow,
-    visibilityThreshold = 0.0005f,
-)
+// one iOS-calibrated spring for every transition in this file: crisp settle, zero overshoot, preserves drag velocity, and tiny visibility threshold so the tail never hitches
+private val PopupSpring = com.mochyy.mochymusic.ui.utils.MochyMotion.Sheet
 
 /** How much the app behind every sheet zooms out. */
 private const val BackdropRecede = 0.08f

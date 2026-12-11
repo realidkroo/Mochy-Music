@@ -45,12 +45,20 @@ class DeviceTilt internal constructor() {
 
 // listens to the game rotation vector, gyro and accelerometer with no compass so it doesn't jump near metal, while the screen is resumed and only then, phones without one get a card that just doesn't lean and the tilt stays at zero
 @Composable
-fun rememberDeviceTilt(maxDegrees: Float = 14f): DeviceTilt {
+fun rememberDeviceTilt(
+    maxDegrees: Float = 14f,
+    active: Boolean = true,
+): DeviceTilt {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val tilt = remember { DeviceTilt() }
 
-    DisposableEffect(context, lifecycleOwner) {
+    DisposableEffect(context, lifecycleOwner, active) {
+        if (!active) {
+            tilt.rotationX = 0f
+            tilt.rotationY = 0f
+            return@DisposableEffect onDispose { }
+        }
         val sensors = context.getSystemService(SensorManager::class.java)
         val sensor = sensors?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
             ?: sensors?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)

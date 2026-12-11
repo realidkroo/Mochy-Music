@@ -159,13 +159,17 @@ internal class ProfileMorphState(private val scope: CoroutineScope, startOpen: B
             heldTiltY = cardTiltY
             cardFollow.snapTo(0f)
             phase = ProfilePhase.Opening
-            launch { content.animateTo(1f, tween(900, delayMillis = 320, easing = LinearEasing)) }
+            val flightSpring = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.88f, stiffness = 300f, visibilityThreshold = 0.0005f)
+            val nameSpring = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.88f, stiffness = 270f, visibilityThreshold = 0.0005f)
+            val tagSpring = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.88f, stiffness = 240f, visibilityThreshold = 0.0005f)
+            val backdropSpring = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.96f, stiffness = 360f, visibilityThreshold = 0.001f)
+            launch { content.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.96f, stiffness = 210f, visibilityThreshold = 0.001f)) }
             coroutineScope {
-                launch { pageOut.animateTo(1f, tween(600, easing = FastOutSlowInEasing)) }
-                launch { backdrop.animateTo(1f, tween(460, easing = LinearOutSlowInEasing)) }
-                launch { photo.animateTo(1f, tween(720, easing = Emphasized)) }
-                launch { name.animateTo(1f, tween(780, delayMillis = 40, easing = Emphasized)) }
-                launch { number.animateTo(1f, tween(760, delayMillis = 110, easing = Emphasized)) }
+                launch { pageOut.animateTo(1f, backdropSpring) }
+                launch { backdrop.animateTo(1f, backdropSpring) }
+                launch { photo.animateTo(1f, flightSpring) }
+                launch { name.animateTo(1f, nameSpring) }
+                launch { number.animateTo(1f, tagSpring) }
             }
             phase = ProfilePhase.Open
         }
@@ -184,14 +188,17 @@ internal class ProfileMorphState(private val scope: CoroutineScope, startOpen: B
         job?.cancel()
         phase = ProfilePhase.Closing
         job = scope.launch {
-            launch { cardFollow.animateTo(1f, tween(600, easing = FastOutSlowInEasing)) }
+            val closeFast = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.94f, stiffness = 360f, visibilityThreshold = 0.0005f)
+            val closeMid = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.92f, stiffness = 310f, visibilityThreshold = 0.0005f)
+            val closeTrail = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.92f, stiffness = 280f, visibilityThreshold = 0.0005f)
+            launch { cardFollow.animateTo(1f, closeMid) }
             coroutineScope {
-                launch { content.animateTo(0f, tween(240, easing = FastOutLinearInEasing)) }
-                launch { number.animateTo(0f, tween(600, delayMillis = 40, easing = Emphasized)) }
-                launch { name.animateTo(0f, tween(640, delayMillis = 70, easing = Emphasized)) }
-                launch { photo.animateTo(0f, tween(640, delayMillis = 90, easing = Emphasized)) }
-                launch { pageOut.animateTo(0f, tween(640, delayMillis = 110, easing = Emphasized)) }
-                launch { backdrop.animateTo(0f, tween(480, delayMillis = 170, easing = FastOutSlowInEasing)) }
+                launch { content.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 520f, visibilityThreshold = 0.001f)) }
+                launch { number.animateTo(0f, closeFast) }
+                launch { name.animateTo(0f, closeMid) }
+                launch { photo.animateTo(0f, closeMid) }
+                launch { pageOut.animateTo(0f, closeTrail) }
+                launch { backdrop.animateTo(0f, closeTrail) }
             }
             phase = ProfilePhase.Closed
         }
@@ -261,8 +268,8 @@ internal fun Modifier.zoomsAwayFor(state: ProfileMorphState): Modifier = graphic
     scaleY = scale
     state.zoomPivot()?.let { transformOrigin = TransformOrigin(it.x / size.width, it.y / size.height) }
     alpha = (1f - out * 1.15f).coerceIn(0f, 1f)
-    // the page holds still meanwhile, so one cached picture zooms instead of the page redrawing each frame
-    compositingStrategy = CompositingStrategy.Offscreen
+    // keep the offscreen cache only while zooming in/out; release the full-screen FBO once fully settled at out >= 1f
+    compositingStrategy = if (out < 0.999f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
 }.onPlaced { state.pageRoot = it }
 
 /** Fades a row of the profile page in and lifts it into place as [ProfileMorphState.content] runs. */
