@@ -99,6 +99,7 @@ import com.mochyy.mochymusic.constants.ThumbnailCornerRadius
 import com.mochyy.mochymusic.extensions.togglePlayPause
 import com.mochyy.mochymusic.ui.component.lookCover
 import com.mochyy.mochymusic.ui.player.models.TrackInfo
+import com.mochyy.mochymusic.ui.utils.pointerInputSharedWithSiblings
 import com.mochyy.mochymusic.ui.utils.resize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -1119,32 +1120,37 @@ fun MorphingCover(
                 if (onLongPressCover != null || onDoubleTapCover != null || onTapCover != null) {
                     com.mochyy.mochymusic.ui.utils.OwnScope {
                         if (longPressEnabled) {
+                            val likeAt: (Offset) -> Unit = { position ->
+                                val coordinates = artCoordinates[0]
+                                val onDoubleTap = currentOnDoubleTap
+                                if (coordinates != null && coordinates.isAttached && onDoubleTap != null) {
+                                    onDoubleTap(coordinates.localToRoot(position))
+                                }
+                            }
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .pointerInput(isDiscStyle) {
-                                        val likeAt: (Offset) -> Unit = { position ->
-                                            val coordinates = artCoordinates[0]
-                                            val onDoubleTap = currentOnDoubleTap
-                                            if (coordinates != null && coordinates.isAttached && onDoubleTap != null) {
-                                                onDoubleTap(coordinates.localToRoot(position))
+                                    .then(
+                                        if (isDiscStyle) {
+                                            // shared with the record under it, or this layer swallowed every touch and the turntable's arm could never be grabbed
+                                            Modifier.pointerInputSharedWithSiblings(isDiscStyle) {
+                                                // a record isn't the background so holding it opens nothing, and a touch beside it is left for the player's own hold
+                                                detectDiscDoubleTap(
+                                                    onDisc = { p -> com.mochyy.mochymusic.ui.player.customize.isOnDisc(currentCoverStyle, androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()), p) },
+                                                    onDoubleTap = likeAt,
+                                                )
+                                            }
+                                        } else {
+                                            Modifier.pointerInput(isDiscStyle) {
+                                                detectTapGestures(
+                                                    // the cover opens the song's details, like its title does
+                                                    onTap = { currentOnTap?.invoke() },
+                                                    onLongPress = { currentOnLongPress?.invoke() },
+                                                    onDoubleTap = likeAt,
+                                                )
                                             }
                                         }
-                                        if (isDiscStyle) {
-                                            // a record isn't the background so holding it opens nothing, and a touch beside it is left for the player's own hold
-                                            detectDiscDoubleTap(
-                                                onDisc = { p -> com.mochyy.mochymusic.ui.player.customize.isOnDisc(currentCoverStyle, androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()), p) },
-                                                onDoubleTap = likeAt,
-                                            )
-                                        } else {
-                                            detectTapGestures(
-                                                // the cover opens the song's details, like its title does
-                                                onTap = { currentOnTap?.invoke() },
-                                                onLongPress = { currentOnLongPress?.invoke() },
-                                                onDoubleTap = likeAt,
-                                            )
-                                        }
-                                    }
+                                    )
                                     .onGloballyPositioned { artCoordinates[0] = it }
                             )
                         }
@@ -1184,7 +1190,7 @@ fun MorphingCover(
                         alpha = (1f - (p / 0.5f)).coerceIn(0f, 1f)
                     }
             ) {
-                MiniPlayerButton(onClick = { playerConnection?.togglePlayPause() }) {
+                MiniPlayerButton(progressProvider = progressProvider, onClick = { playerConnection?.togglePlayPause() }) {
                     val tint = MaterialTheme.colorScheme.onSurface
                     // replay pops in for a finished song; play and pause swap with the flagship's squash
                     AnimatedContent(
@@ -1223,6 +1229,7 @@ fun MorphingCover(
                 val skipScope = rememberCoroutineScope()
                 val skipCycle = remember { SkipCycleState() }
                 MiniPlayerButton(
+                    progressProvider = progressProvider,
                     onClick = {
                         skipScope.launch { skipCycle.step() }
                         playerConnection?.let { connection ->
@@ -1267,6 +1274,7 @@ private fun MiniPreviousButton(progressProvider: () -> Float, endpointsPx: Morph
             }
     ) {
         MiniPlayerButton(
+            progressProvider = progressProvider,
             onClick = {
                 scope.launch { cycle.step() }
                 playerConnection?.seekToPrevious()
@@ -1296,10 +1304,13 @@ private val MiniIconSwap = (fadeIn(tween(160)) + scaleIn(tween(220, easing = Fas
 // one of the mini player's buttons: a round highlight comes up under the finger and the button squishes with it
 @Composable
 private fun MiniPlayerButton(
+    progressProvider: () -> Float,
     onClick: () -> Unit,
     icon: @Composable () -> Unit,
 ) {
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    // gone by half open, but still tappable it sat invisible in the open player and a tap on that empty spot paused or skipped the song
+    val tappable by remember(progressProvider) { derivedStateOf { progressProvider() < 0.5f } }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1307,6 +1318,7 @@ private fun MiniPlayerButton(
             .clickable(
                 interactionSource = interactionSource,
                 indication = MiniButtonHighlight,
+                enabled = tappable,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
