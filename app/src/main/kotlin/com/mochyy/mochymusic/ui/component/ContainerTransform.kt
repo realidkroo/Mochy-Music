@@ -17,13 +17,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -43,6 +46,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.mochyy.mochymusic.ui.theme.LocalDetailAccentEntry
+import com.mochyy.mochymusic.ui.theme.LocalDetailAccentState
+import kotlin.math.abs
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavBackStackEntry
 
@@ -105,6 +111,7 @@ private class MorphingCornerClip(
     private val key: String,
     private val startRadius: Dp,
     private val endRadiusPx: () -> Float,
+    private val onBounds: ((Rect, Float) -> Unit)? = null,
 ) : SharedTransitionScope.OverlayClip {
     private val path = Path()
 
@@ -126,6 +133,7 @@ private class MorphingCornerClip(
             dw > 1f && fromW != null -> ((bounds.width - fromW) / dw).coerceIn(0f, 1f)
             else -> 1f
         }
+        onBounds?.invoke(bounds, t)
         val start = ContainerTransformRegistry.sourceRadii[key] ?: startRadius
         val radius = lerp(with(density) { start.toPx() }, endRadiusPx(), t)
         path.rewind()
@@ -135,10 +143,14 @@ private class MorphingCornerClip(
 }
 
 @Composable
-private fun rememberMorphingCornerClip(key: String, startRadius: Dp): MorphingCornerClip {
+private fun rememberMorphingCornerClip(
+    key: String,
+    startRadius: Dp,
+    onBounds: ((Rect, Float) -> Unit)? = null,
+): MorphingCornerClip {
     val view = LocalView.current
-    return remember(key, startRadius, view) {
-        MorphingCornerClip(key, startRadius) { screenCornerRadiusPx(view) }
+    return remember(key, startRadius, view, onBounds) {
+        MorphingCornerClip(key, startRadius, { screenCornerRadiusPx(view) }, onBounds)
     }
 }
 
@@ -262,16 +274,60 @@ fun Modifier.containerTransformTarget(
     val hostId = savedHost.takeUnless { it == NO_HOST_SENTINEL }
     if (requireSource && hostId == null) return this
     val scoped = remember(key, hostId) { screenKey(key, hostId) }
-    val clip = rememberMorphingCornerClip(scoped, sourceCornerRadius)
+    val detailAccent = LocalDetailAccentState.current
+    val accentEntry = LocalDetailAccentEntry.current
+    val morphCoverage = remember(scoped) { mutableFloatStateOf(Float.NaN) }
+    // kept out of snapshot state so getClipPath never subscribes SharedTransitionLayout's own draw scope to morphCoverage
+    val lastCoverage = remember(scoped) { FloatArray(1) { Float.NaN } }
+    val onBounds: ((Rect, Float) -> Unit)? = remember(detailAccent, accentEntry, morphCoverage, lastCoverage) {
+        if (accentEntry == null) {
+            null
+        } else {
+            { bounds, axisProgress ->
+                val toH = ContainerTransformRegistry.targetHeight
+                val scrimH = detailAccent.scrimHeightPx
+                val bottomCover = if (toH > 1f && scrimH > 1f) {
+                    ((bounds.bottom - (toH - scrimH)) / scrimH).coerceIn(0f, 1f)
+                } else {
+                    1f
+                }
+                val coverage = (axisProgress * bottomCover).coerceIn(0f, 1f)
+                val prev = lastCoverage[0]
+                if (prev.isNaN() || abs(prev - coverage) > 0.0005f) {
+                    lastCoverage[0] = coverage
+                    morphCoverage.floatValue = coverage
+                }
+            }
+        }
+    }
+    val clip = rememberMorphingCornerClip(scoped, sourceCornerRadius, onBounds)
 
     return with(sharedScope) {
+        val sharedContentState = rememberSharedContentState(scoped)
+        if (accentEntry != null) {
+            DisposableEffect(accentEntry, sharedScope, sharedContentState, morphCoverage) {
+                accentEntry.bindMorph(
+                    active = { sharedScope.isTransitionActive && sharedContentState.isMatchFound },
+                    coverage = morphCoverage,
+                )
+                onDispose { accentEntry.unbindMorph(morphCoverage) }
+            }
+            LaunchedEffect(sharedScope, morphCoverage, lastCoverage) {
+                snapshotFlow { sharedScope.isTransitionActive }.collect { active ->
+                    if (!active) {
+                        lastCoverage[0] = Float.NaN
+                        morphCoverage.floatValue = Float.NaN
+                    }
+                }
+            }
+        }
         this@containerTransformTarget
             .onSizeChanged {
                 ContainerTransformRegistry.targetWidth = it.width.toFloat()
                 ContainerTransformRegistry.targetHeight = it.height.toFloat()
             }
             .sharedBounds(
-                sharedContentState = rememberSharedContentState(scoped),
+                sharedContentState = sharedContentState,
                 animatedVisibilityScope = visibilityScope,
                 // on the way back it stays solid for the first stretch of the shrink so it doesn't ghost over home while nearly full screen, and is gone by about 320ms when the card is almost home and its own cover takes over
                 enter = fadeIn(tween(280)),
