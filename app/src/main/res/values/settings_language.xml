@@ -49,6 +49,8 @@
     <string name="appearance_animation">Animation</string>
     <string name="appearance_animation_desc">Smooth UI transitions and element blurs</string>
     <string name="playback_keep_playing">Keep playing even when closed</string>
+    <string name="playback_run_in_background">Let Mochy run in the background</string>
+    <string name="playback_run_in_background_desc">Some phones stop the music when you swipe Mochy away. Tap to allow it</string>
     <string name="playback_mix_other_apps">Play alongside other apps</string>
     <string name="playback_resume_bluetooth">Resume on Bluetooth connection</string>
     <string name="playback_save_state">Save Player\'s last state</string>
