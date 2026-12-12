@@ -1,7 +1,7 @@
 ---
 name: Feature request
 about: I have a great idea bro
-title: Feature
+title: Feature Request, ( Write your idea here )
 labels: enhancement
 assignees: ''
 type: Feature

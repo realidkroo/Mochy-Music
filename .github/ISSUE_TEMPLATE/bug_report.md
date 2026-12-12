@@ -1,7 +1,8 @@
 ---
 name: Bug report
 about: Anything buggy?
-title: bugs help pls
+title: "[BUG] I have the bug, please replace this title with the name of the bug OR
+  it will getting deleted. )"
 labels: bug
 assignees: ''
 type: Bug
