@@ -112,12 +112,12 @@ constructor(
                     "uploaded" -> database.uploadedSongs(sortType, descending)
                         .map { AutoPlaylistSongs(visible(it)) }
 
-                    // Local is everything on this device: downloads and imported files together
-                    "local" -> database.onDeviceSongs(sortType, descending)
+                    // local is the user's own files, downloads are on the downloaded page
+                    "local" -> database.localFilesShown(context, sortType, descending)
                         .map { AutoPlaylistSongs(visible(it)) }
 
-                    // the local page's liked songs, only the liked songs that are on this device, sorted like any song list since the page shows the song sort for it and not liked's
-                    "local_liked" -> database.onDeviceSongs(sortType, descending)
+                    // the local page's liked songs, only the liked ones among the user's own files, sorted like any song list since the page shows the song sort for it and not liked's
+                    "local_liked" -> database.localFilesShown(context, sortType, descending)
                         .map { songs -> AutoPlaylistSongs(visible(songs.filter { it.song.liked })) }
 
                     // the cached page and its liked songs, what the player kept whole from streaming, most recently played first which is the cache's own date added
