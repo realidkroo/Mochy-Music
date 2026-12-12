@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="platform_generated_empty">Здесь ничего не найдено по запросу «%1$s»</string>
+    <string name="platform_duration_hours_minutes">%1$d ч %2$d мин</string>
+    <string name="platform_duration_minutes">%1$d мин</string>
+    <string name="platform_stats_pair">%1$s · %2$s</string>
+    <string name="platform_artist_subscribers">%1$s подписчиков</string>
+    <string name="platform_artist_monthly_listeners">%1$s слушателей в месяц</string>
+    <string name="platform_artist_see_all">Показать все</string>
+    <string name="platform_stats_ruler_description">Показано: %1$s. Потяните, чтобы выбрать другое.</string>
+    <string name="platform_volume_level">Уровень громкости</string>
+    <string name="platform_audio_available">Доступно</string>
+    <string name="platform_device_connected">Подключено</string>
+    <string name="platform_external_speaker">Внешний динамик</string>
+    <string name="platform_audio_load_failed">Не удалось загрузить устройства: %1$s</string>
+    <string name="platform_cast_play_first">Сначала включите трек для трансляции</string>
+    <string name="platform_cast_stop">Остановить трансляцию</string>
+    <string name="platform_cast_active">Идёт трансляция</string>
+    <string name="platform_cast_target">Транслировать на</string>
+    <string name="platform_cast_none">Устройства Cast не найдены</string>
+    <string name="platform_cast_same_wifi">Убедитесь, что устройство подключено к той же сети Wi-Fi</string>
+</resources>

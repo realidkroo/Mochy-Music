@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- "hey google, play … on mochy" -->
+    <string name="voice_nothing_found">Ничего не найдено по запросу «%1$s». Попробуйте сказать иначе.</string>
+    <string name="voice_nothing_to_play">Пока нечего воспроизводить. Назовите трек, исполнителя или плейлист.</string>
+    <string name="voice_offline">Не удалось подключиться к YouTube Music. Проверьте подключение и попробуйте снова.</string>
+</resources>

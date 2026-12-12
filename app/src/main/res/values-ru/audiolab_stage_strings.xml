@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stage_title_first">3D</string>
+    <string name="stage_title_second">Сцена</string>
+
+    <string name="stage_card_title">3D-сцена</string>
+    <string name="stage_open">Открыть комнату</string>
+    <string name="stage_room_hint">Перетащите точку для перемещения, двумя пальцами — по высоте, тяните комнату, чтобы повернуть её</string>
+    <string name="stage_reset_view">Сбросить вид</string>
+
+    <string name="stage_source_vocal">Вокал</string>
+    <string name="stage_source_center">Центр</string>
+    <string name="stage_source_left">Левый</string>
+    <string name="stage_source_right">Правый</string>
+    <string name="stage_source_ambience">Окружение</string>
+    <string name="stage_source_sub">Сабвуфер</string>
+    <string name="stage_source_numbered">%1$s %2$d</string>
+    <string name="stage_you">Вы</string>
+    <string name="stage_add">Добавить источник</string>
+    <string name="stage_add_title">Добавить в комнату</string>
+    <string name="stage_add_count">%1$d из %2$d в комнате</string>
+    <string name="stage_add_full">Все %1$d уже в комнате</string>
+    <string name="stage_remove">Удалить</string>
+    <string name="stage_mute">Заглушить</string>
+    <string name="stage_solo">Соло</string>
+
+    <string name="stage_axis_side">Слева направо</string>
+    <string name="stage_axis_height">Высота</string>
+    <string name="stage_axis_depth">Сзади вперёд</string>
+    <string name="stage_level">Уровень</string>
+    <string name="stage_width">Ширина</string>
+    <string name="stage_facing">Направление</string>
+    <string name="stage_middle">Посередине</string>
+    <string name="stage_meters_left">%1$s м влево</string>
+    <string name="stage_meters_right">%1$s м вправо</string>
+    <string name="stage_meters_up">%1$s м вверх</string>
+    <string name="stage_meters_front">%1$s м вперёд</string>
+    <string name="stage_meters_back">%1$s м назад</string>
+    <string name="stage_facing_ahead">Прямо вперёд</string>
+    <string name="stage_facing_left">%1$d° влево</string>
+    <string name="stage_facing_right">%1$d° вправо</string>
+
+    <string name="stage_presets">Комнаты</string>
+    <string name="stage_preset_studio">Студия</string>
+    <string name="stage_preset_living">Гостиная</string>
+    <string name="stage_preset_front_row">Первый ряд</string>
+    <string name="stage_preset_on_stage">На сцене</string>
+    <string name="stage_preset_around">Вокруг вас</string>
+    <string name="stage_preset_hall">Зал</string>
+
+    <string name="stage_room">Комната</string>
+    <string name="stage_room_size">Размер</string>
+    <string name="stage_room_size_value">%1$s × %2$s м</string>
+    <string name="stage_walls_soft">Мягкие</string>
+    <string name="stage_walls_wood">Дерево</string>
+    <string name="stage_walls_concrete">Бетон</string>
+    <string name="stage_room_amount">Звук комнаты</string>
+    <string name="stage_output_level">Уровень выхода</string>
+
+    <string name="stage_output">Вывод звука</string>
+    <string name="stage_output_phone">Динамик телефона</string>
+    <string name="stage_output_wired">Проводные наушники</string>
+    <string name="stage_output_usb">USB-аудио</string>
+    <string name="stage_output_bluetooth">Bluetooth</string>
+    <string name="stage_output_hdmi">ТВ или HDMI</string>
+    <string name="stage_kind_headphones">Наушники</string>
+    <string name="stage_kind_speaker">Динамик</string>
+    <string name="stage_output_guessed">Mochy определил устройство автоматически. Неверно? Выберите нужный вариант.</string>
+    <string name="stage_output_set">Вы выбрали это для данного устройства.</string>
+    <string name="stage_output_reset">Определить автоматически</string>
+    <string name="stage_on_speakers">На динамиках</string>
+    <string name="stage_speakers_off">Выкл.</string>
+    <string name="stage_speakers_stereo">Обычное стерео</string>
+    <string name="stage_speakers_3d">Оставить 3D</string>
+    <string name="stage_speakers_note">3D-звук рассчитан на два уха в наушниках. На динамике обычное стерео сохраняет вашу расстановку слева и справа, а акустика комнаты остаётся.</string>
+
+    <string name="stage_surround_note">Композиции в форматах Surround и Atmos будут использовать свои каналы как отдельные источники звука начиная со следующего трека.</string>
+    <string name="stage_credit">Измерения ушных раковин взяты из набора KEMAR лаборатории MIT Media Lab (Билл Гарднер и Кит Мартин).</string>
+    <string name="stage_spatial_note">Включена 3D-сцена, поэтому звук позиционируется ею.</string>
+</resources>

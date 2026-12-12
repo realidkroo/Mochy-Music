@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the song edit sheet, the add to library first sheet, and select video -->
+<resources>
+    <!-- the edit sheet -->
+    <string name="song_edit_menu">Изменить информацию о треке</string>
+    <string name="song_edit_cover_custom">Своя</string>
+    <string name="song_edit_cover_current">Текущая</string>
+    <string name="song_edit_cover_looking">Поиск других обложек…</string>
+    <string name="song_edit_cover_pick">Выбрать изображение</string>
+    <string name="song_edit_name">Название трека</string>
+    <string name="song_edit_name_hint">Как называется этот трек?</string>
+    <string name="song_edit_lyrics">Свой текст песни</string>
+    <string name="song_edit_lyrics_add">Добавить текст</string>
+    <string name="song_edit_lyrics_add_hint">Файл .lrc, .ttml или .txt</string>
+    <plurals name="song_edit_lyrics_lines">
+        <item quantity="one">%1$s · %2$d строка</item>
+        <item quantity="few">%1$s · %2$d строки</item>
+        <item quantity="many">%1$s · %2$d строк</item>
+        <item quantity="other">%1$s · %2$d строк</item>
+    </plurals>
+    <string name="song_edit_lyrics_remove">Удалить этот текст</string>
+    <string name="lyrics_file_added">Теперь используется ваш файл с текстом</string>
+    <string name="song_edit_lyrics_unreadable">Не удалось прочитать файл. Попробуйте .lrc или .txt.</string>
+    <string name="song_edit_lyrics_keep">Оставить текущий текст</string>
+    <string name="song_edit_lyrics_source">%1$s · %2$s</string>
+    <string name="song_edit_lyrics_word">пословная синхр.</string>
+    <string name="song_edit_lyrics_line">построчная синхр.</string>
+    <string name="song_edit_lyrics_plain">обычный</string>
+    <string name="song_edit_lyrics_source_desc">Откуда взят текст песни</string>
+    <string name="song_edit_offset">Смещение текста песни</string>
+    <string name="song_edit_offset_value">%1$s с</string>
+    <string name="song_edit_offset_reset">Сбросить смещение текста к нулю</string>
+    <string name="song_edit_offset_min">-2 минуты</string>
+    <string name="song_edit_offset_max">+3 минуты</string>
+    <string name="song_edit_speed">Скорость воспроизведения</string>
+    <string name="song_edit_speed_value">%1$s×</string>
+    <string name="song_edit_speed_min">0.25×</string>
+    <string name="song_edit_speed_max">5×</string>
+    <string name="song_edit_speed_hint">Сохраняется для этого трека, чтобы он всегда играл с такой скоростью.</string>
+    <string name="song_edit_eq">Пресет эквалайзера</string>
+    <string name="song_edit_eq_none">Как для всех остальных треков</string>
+    <string name="song_edit_eq_desc">Пресет эквалайзера для этого трека</string>
+    <string name="song_edit_artist">Указать исполнителя</string>
+    <string name="song_edit_artist_search">Поиск исполнителей</string>
+    <string name="song_edit_artist_new">Добавить «%1$s»</string>
+    <string name="song_edit_artist_pick_one">Выберите хотя бы одного исполнителя.</string>
+    <string name="song_edit_more">Дополнительно</string>
+    <string name="song_edit_album">Альбом</string>
+    <string name="song_edit_album_hint">Название альбома</string>
+    <string name="song_edit_year">Год</string>
+    <string name="song_edit_year_hint">Год выпуска</string>
+    <string name="song_edit_video">Видео</string>
+    <string name="song_edit_video_auto">Найдено Mochy</string>
+    <string name="song_edit_video_picked">Выбрано вами</string>
+    <string name="song_edit_video_none">Без видео</string>
+    <string name="song_edit_saving">Сохранение…</string>
+    <string name="song_edit_failed">Не удалось сохранить изменения. Попробуйте снова.</string>
+
+    <!-- shown first when the song isn't in the library yet -->
+    <string name="song_edit_need_library">Чтобы редактировать этот трек, сначала добавьте его в библиотеку.</string>
+    <string name="song_edit_add_to_library">Добавить в библиотеку</string>
+    <string name="song_edit_not_now">Не сейчас</string>
+
+    <!-- select video -->
+    <string name="video_pick_title">Выбрать видео</string>
+    <string name="video_pick_subtitle">Не то видео? Или его нет?</string>
+    <string name="video_pick_search">Поиск видео на YouTube</string>
+    <string name="video_pick_auto">Пусть найдёт Mochy</string>
+    <string name="video_pick_auto_desc">Официальный клип, если он есть</string>
+    <string name="video_pick_none">Без видео</string>
+    <string name="video_pick_none_desc">Для этого трека показывается только обложка</string>
+    <string name="video_pick_nothing">Ничего не найдено. Попробуйте другой запрос.</string>
+    <string name="video_pick_next">Далее</string>
+    <string name="video_wrong">Не то видео?</string>
+    <string name="video_find">Найти видео</string>
+</resources>

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Greetings -->
+    <string name="profile_greeting_hello_again">Снова привет</string>
+    <string name="profile_greeting_hey">Привет</string>
+    <string name="profile_greeting_welcome_back">С возвращением</string>
+    <string name="profile_greeting_good_to_see_you">Рады вас видеть</string>
+    <string name="profile_greeting_fallback">друг</string>
+    <string name="profile_greeting_format">%1$s, %2$s!</string>
+
+    <!-- Profile Header & ID Card -->
+    <string name="profile_joined_at">с нами с %1$s</string>
+    <string name="profile_pull_down_cd">Потянуть вниз</string>
+    <string name="profile_swipe_down_hint">потяни вниз!!</string>
+    <string name="profile_scratch_hint">потри!</string>
+    <string name="profile_come_back_later">загляни попозже</string>
+    <string name="profile_swipe_up_to_close">смахните вверх, чтобы закрыть</string>
+
+    <!-- Listening Time Card & Stats -->
+    <string name="profile_total_listening_time">"Общее время\nпрослушивания"</string>
+    <string name="profile_view_stats">"Статистика  &gt;"</string>
+    <string name="profile_unit_hour_short">ч</string>
+    <string name="profile_unit_minute_short">м</string>
+
+    <!-- Version & About Card -->
+    <string name="profile_version_about_app">Версия и о приложении</string>
+    <string name="profile_capsule_about">О приложении</string>
+    <string name="profile_capsule_update">Обновление</string>
+
+    <!-- Community & Settings -->
+    <string name="profile_meet_dev_contributors">познакомься с разрабом и контрибьюторами :3</string>
+    <string name="profile_join_discord">Заходи на Discord-сервер mochy!</string>
+    <string name="profile_discord_cd">Discord</string>
+    <string name="profile_settings_title">Настройки</string>
+    <string name="profile_open_settings">Открыть настройки</string>
+
+    <!-- Edit Profile Sheet -->
+    <string name="profile_edit_title">Редактировать профиль</string>
+    <string name="profile_data_privacy_hint">Mochy никогда не хранит ваши данные в сети!</string>
+    <string name="profile_done">Готово</string>
+    <string name="profile_username_label">имя пользователя</string>
+    <string name="profile_username_placeholder">имя пользователя</string>
+    <string name="profile_picture_label">фото профиля</string>
+    <string name="profile_picture_cd">Фото профиля</string>
+    <string name="profile_picture_add_cd">Добавить фото профиля</string>
+
+    <!-- User Profile Page -->
+    <string name="profile_tag">ПРОФИЛЬ USR#%1$s</string>
+    <string name="profile_edit_button">Редактировать профиль</string>
+    <string name="profile_total_listens">Всего прослушиваний</string>
+    <plurals name="profile_unit_songs">
+        <item quantity="one">Трек</item>
+        <item quantity="few">Трека</item>
+        <item quantity="many">Треков</item>
+        <item quantity="other">Треков</item>
+    </plurals>
+    <plurals name="profile_unit_minutes">
+        <item quantity="one">Мин</item>
+        <item quantity="few">Мин</item>
+        <item quantity="many">Мин</item>
+        <item quantity="other">Мин</item>
+    </plurals>
+    <plurals name="profile_unit_hours">
+        <item quantity="one">Час</item>
+        <item quantity="few">Часа</item>
+        <item quantity="many">Часов</item>
+        <item quantity="other">Часов</item>
+    </plurals>
+    <string name="profile_listening_to">Вы слушаете</string>
+    <string name="profile_recent_empty">Треки, которые вы включаете, появятся здесь.</string>
+    <string name="profile_your_playlists">Ваши плейлисты</string>
+    <string name="profile_top_artists">Топ-исполнители</string>
+    <string name="profile_top_artists_empty">Исполнители, которых вы слушаете чаще всего, появятся здесь.</string>
+</resources>

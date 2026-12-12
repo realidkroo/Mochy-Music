@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- song share sheet: the row and the streaming app picker -->
+    <string name="streaming_share_tile">Стриминг-сервис</string>
+    <string name="streaming_share_tile_hint">Spotify, Apple Music и другие</string>
+    <string name="streaming_share_title">Поделиться в стриминг-сервис</string>
+    <string name="streaming_share_subtitle">Найти этот трек в другом музыкальном сервисе</string>
+    <string name="streaming_share_local_file">Ссылки для стриминга недоступны для локальных файлов. Выберите трек из онлайн-источника.</string>
+    <string name="streaming_share_finding">Поиск трека…</string>
+    <string name="streaming_share_copy">Скопировать ссылку</string>
+    <string name="streaming_share_open">Открыть</string>
+    <string name="streaming_share_share">Поделиться</string>
+    <string name="streaming_share_chooser">Поделиться ссылкой</string>
+    <string name="streaming_share_another">Выбрать другой сервис</string>
+    <string name="streaming_share_try_again">Попробовать снова</string>
+    <string name="streaming_share_copied">Ссылка %1$s скопирована</string>
+    <string name="streaming_share_found_by">Найдено через %1$s</string>
+    <string name="streaming_share_approximate">Приблизительно: откроется поиск в %1$s, а не точный трек</string>
+    <string name="streaming_share_no_resolver">Ни один обработчик ссылок не включён. Включите его в Настройках в разделе «Поделиться в стриминг-сервисы».</string>
+    <string name="streaming_share_offline">Не удаётся подключиться к обработчикам ссылок. Проверьте интернет и повторите попытку.</string>
+    <string name="streaming_share_not_found">Не удалось найти этот трек в %1$s.</string>
+
+    <!-- settings -->
+    <string name="settings_share_streaming_title">Поделиться в стриминг-сервисы</string>
+    <string name="settings_share_streaming_desc">Добавляет пункт в меню «Поделиться». Отправляет ссылку на трек в выбранные ниже обработчики.</string>
+    <string name="settings_link_resolvers_title">Обработчики ссылок</string>
+    <string name="settings_link_resolvers_desc">Включено %1$d из %2$d, проверяются сверху вниз</string>
+    <string name="link_resolvers_sheet_title">Обработчики ссылок</string>
+    <string name="link_resolvers_sheet_hint">Проверяются сверху вниз, пока один из них не найдёт трек. Удерживайте и перетащите, чтобы изменить порядок.</string>
+    <string name="link_resolvers_add">Добавить обработчик</string>
+    <string name="link_resolvers_restore">Сбросить по умолчанию</string>
+    <string name="link_resolvers_done">Готово</string>
+    <string name="link_resolvers_remove">Удалить</string>
+    <string name="link_resolvers_test">Проверить</string>
+    <string name="link_resolvers_testing">Проверка…</string>
+    <string name="link_resolvers_works">Работает</string>
+    <string name="link_resolvers_failed">Ошибка, проверить снова</string>
+    <string name="link_resolvers_kurl_public">Публичный сервер Kurl</string>
+    <string name="link_resolvers_self_host">Развернуть свой Kurl (GitHub)</string>
+    <string name="link_resolvers_custom_title">Kurl-совместимый обработчик</string>
+    <string name="link_resolvers_custom_endpoint">Адрес, например https://kurl.example.workers.dev</string>
+</resources>

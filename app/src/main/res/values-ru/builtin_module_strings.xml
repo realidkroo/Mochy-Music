@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="builtin_module_apple_description">Воспроизводит вашу подписку Apple Music в AAC 256 со всеми эффектами Audio Lab и интегрирует ваши плейлисты, альбомы, историю и ссылки</string>
+    <string name="builtin_module_spotify_description">Подключает ваш аккаунт Spotify для плейлистов, сохранённых альбомов, истории прослушивания, копирования ссылок и Canvas</string>
+    <string name="builtin_module_monochrome_description">FLAC без потерь для каждого трека в Monochrome, аккаунт не требуется, со всеми эффектами Audio Lab</string>
+    <string name="builtin_module_jiosaavn_description">Каталог JioSaavn в AAC до 320 кбит/с, аккаунт не требуется. Лучше всего подходит для индийской музыки</string>
+    <string name="builtin_module_stream">Поток</string>
+    <string name="builtin_module_apple_aac_description">Стандартный стереопоток Apple Music</string>
+    <string name="builtin_module_apple_he_description">В четыре раза меньше трафика, для медленных или лимитных сетей</string>
+    <string name="builtin_module_saavn_320_description">Лучшее качество JioSaavn, 160 кбит/с для треков без 320</string>
+    <string name="builtin_module_saavn_160_description">Вдвое меньше трафика, звук всё ещё чистый</string>
+    <string name="builtin_module_saavn_96_description">Для медленных или лимитных сетей</string>
+    <string name="builtin_module_region">Регион</string>
+    <string name="builtin_module_account_region">Регион вашего аккаунта</string>
+    <string name="builtin_module_account_region_description">Ищет в каталоге страны вашего аккаунта Apple</string>
+    <string name="builtin_module_region_description">Ищет в каталоге: %1$s. Треки без лицензии для страны вашего аккаунта могут быть недоступны</string>
+</resources>
