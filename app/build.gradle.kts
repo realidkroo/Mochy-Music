@@ -479,7 +479,6 @@ dependencies {
     implementation(libs.room.ktx)
 
     implementation(libs.hilt)
-    implementation(libs.jsoup)
     ksp(libs.hilt.compiler)
 
     implementation(project(":providers:lastfm"))
