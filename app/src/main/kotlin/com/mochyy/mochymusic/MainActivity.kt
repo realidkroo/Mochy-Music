@@ -92,6 +92,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -732,6 +733,15 @@ class MainActivity : ComponentActivity() {
                     derivedStateOf { navBackStackEntry?.destination?.route }
                 }
 
+                // full-screen canvas and standalone flows hide the bottom nav bar and miniplayer
+                val hideBottomChrome by remember {
+                    derivedStateOf {
+                        currentRoute == "wrapped" ||
+                            currentRoute == "update" ||
+                            currentRoute?.startsWith(com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoute) == true
+                    }
+                }
+
                 // the tab lit in the bar is read off the back stack every time and never remembered, since a page belongs to the tab page under it however it was reached
                 val backStack by navController.currentBackStack.collectAsState()
                 val selectedTabRoute by remember(navigationItems) {
@@ -1126,10 +1136,6 @@ class MainActivity : ComponentActivity() {
 
                                 val navBarTotalHeight = bottomInset + navRowHeight
 
-                                // full-screen canvas and standalone flows hide the bottom nav bar and miniplayer
-                                val hideBottomChrome = currentRoute == "wrapped" ||
-                                    currentRoute == "update" ||
-                                    currentRoute?.startsWith(com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoute) == true
                                 if (!hideBottomChrome) {
 
                                     Box {
@@ -1167,6 +1173,7 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                     .graphicsLayer {
                                                         val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
+                                                        alpha = (1f - progress / 0.6f).coerceIn(0f, 1f)
                                                         translationY = navBarTotalHeight.toPx() * progress
                                                     }
                                             )
@@ -1295,12 +1302,27 @@ class MainActivity : ComponentActivity() {
                                     val settingsPane = isWideLayout() && rootMaxWidth >= 600.dp &&
                                         com.mochyy.mochymusic.ui.screens.settings.showsSettingsPane(backStack, currentRoute)
                                     // one glass capture for both panes so the bar frosts what's under it (including any app-wide module background)
+                                    LaunchedEffect(glassState) {
+                                        snapshotFlow {
+                                            com.mochyy.mochymusic.ui.theme.LookTheme.noBlur || hideAppChrome.value || hideBottomChrome
+                                        }.distinctUntilChanged().collect { hidden ->
+                                            if (hidden) glassState.discard()
+                                        }
+                                    }
                                     Box(
                                         Modifier
                                             .fillMaxSize()
                                             .windowInsetsPadding(WindowInsets.stableSystemBars.only(WindowInsetsSides.Horizontal))
-                                            // freeze the captured glass RenderNode as soon as the player starts moving so the Offscreen app layer stays cached instead of redrawing the entire viewport every frame
-                                            .glassRoot(glassState, isActive = { playerBottomSheetState.progress <= 0.001f })
+                                            // freeze the captured glass RenderNode as soon as the player starts moving, and skip recording when blur or chrome is hidden
+                                            .glassRoot(
+                                                glassState,
+                                                isActive = {
+                                                    !com.mochyy.mochymusic.ui.theme.LookTheme.noBlur &&
+                                                        !hideAppChrome.value &&
+                                                        !hideBottomChrome &&
+                                                        playerBottomSheetState.progress <= 0.001f
+                                                },
+                                            )
                                     ) {
                                     com.mochyy.mochymusic.ui.screens.settings.modules.ModuleAppBackground(
                                         currentRoute = currentRoute,
@@ -1509,9 +1531,6 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalLayoutApi::class)
     @Composable
     private fun PlayerSystemBarsSync(state: BottomSheetState) {
-        // the open player hides the navigation bar once the sheet sits at the top and brings it back as soon as it heads down, not whenever it stops exactly at the top which brought the bar back over the open player
-        val playerOpen = state.isExpanded
-        val playerHeadingDown = !state.isExpandedOrExpanding
         // the status bar goes too when customize's top bar is off, on every player style
         val (statusBarShown) = rememberPreference(com.mochyy.mochymusic.constants.PlayerStatusBarKey, defaultValue = com.mochyy.mochymusic.constants.PlayerStatusBarDefault)
         // the full video mode fills the screen sideways, a status bar down one side of it would cut into the picture
@@ -1531,27 +1550,35 @@ class MainActivity : ComponentActivity() {
         val hideNavBar = !navBarShown || playerStyle == com.mochyy.mochymusic.constants.PlayerStyle.VIDEO || playerStyle.isBedside || surfaceFullscreen
         // back in the app from home, recents or a dialog it's hidden again, with gesture navigation a swipe from the bottom brings it back for good
         val windowFocused = LocalWindowInfo.current.isWindowFocused
-        LaunchedEffect(playerOpen, playerHeadingDown, windowFocused, hideNavBar) {
-            val controller = WindowCompat.getInsetsController(window, window.decorView.rootView)
-            // one behaviour for both bars, set only here: the ipod used to set its own and broke the back swipe on gesture navigation
-            if (playerOpen && hideNavBar) {
-                controller.systemBarsBehavior = window.playerNavBarBehavior()
-                controller.hide(WindowInsetsCompat.Type.navigationBars())
-            } else if (playerHeadingDown || !hideNavBar) {
-                controller.show(WindowInsetsCompat.Type.navigationBars())
+        // the open player hides the navigation bar once the sheet sits at the top and brings it back as soon as it heads down, not whenever it stops exactly at the top which brought the bar back over the open player
+        LaunchedEffect(state, windowFocused, hideNavBar) {
+            snapshotFlow {
+                (if (state.isExpanded) 1 else 0) or (if (!state.isExpandedOrExpanding) 2 else 0)
+            }.distinctUntilChanged().collect { flags ->
+                val playerOpen = (flags and 1) != 0
+                val playerHeadingDown = (flags and 2) != 0
+                val controller = WindowCompat.getInsetsController(window, window.decorView.rootView)
+                // one behaviour for both bars, set only here: the ipod used to set its own and broke the back swipe on gesture navigation
+                if (playerOpen && hideNavBar) {
+                    controller.systemBarsBehavior = window.playerNavBarBehavior()
+                    controller.hide(WindowInsetsCompat.Type.navigationBars())
+                } else if (playerHeadingDown || !hideNavBar) {
+                    controller.show(WindowInsetsCompat.Type.navigationBars())
+                }
             }
         }
         // the status bar leaves during the last stretch of the open, so its slide runs with the player's instead of after it lands
-        val statusBarAway by remember(state) {
-            derivedStateOf { state.isExpanded || (state.isExpandedOrExpanding && state.progress > StatusBarLeavesAt) }
-        }
-        LaunchedEffect(statusBarAway, hideStatusBar, windowFocused) {
-            val controller = WindowCompat.getInsetsController(window, window.decorView.rootView)
-            if (statusBarAway && hideStatusBar) {
-                controller.systemBarsBehavior = window.playerNavBarBehavior()
-                controller.hide(WindowInsetsCompat.Type.statusBars())
-            } else {
-                controller.show(WindowInsetsCompat.Type.statusBars())
+        LaunchedEffect(state, hideStatusBar, windowFocused) {
+            snapshotFlow {
+                state.isExpanded || (state.isExpandedOrExpanding && state.progress > StatusBarLeavesAt)
+            }.distinctUntilChanged().collect { statusBarAway ->
+                val controller = WindowCompat.getInsetsController(window, window.decorView.rootView)
+                if (statusBarAway && hideStatusBar) {
+                    controller.systemBarsBehavior = window.playerNavBarBehavior()
+                    controller.hide(WindowInsetsCompat.Type.statusBars())
+                } else {
+                    controller.show(WindowInsetsCompat.Type.statusBars())
+                }
             }
         }
         // set before the bar ever hides and left alone after so hiding it never moves the window off the camera strip, and a fullscreen surface coming and going doesn't count or the window would shift each time
@@ -1560,19 +1587,25 @@ class MainActivity : ComponentActivity() {
         }
         // a bar a swipe brought back while the player stays open goes away again after a moment like the transient one does
         val navBarsShown = WindowInsets.areNavigationBarsVisible
-        LaunchedEffect(playerOpen, navBarsShown, hideNavBar) {
-            if (!playerOpen || !navBarsShown || !hideNavBar) return@LaunchedEffect
-            delay(2_500)
-            WindowCompat.getInsetsController(window, window.decorView.rootView)
-                .hide(WindowInsetsCompat.Type.navigationBars())
+        LaunchedEffect(state, navBarsShown, hideNavBar) {
+            if (!navBarsShown || !hideNavBar) return@LaunchedEffect
+            snapshotFlow { state.isExpanded }.distinctUntilChanged().collectLatest { playerOpen ->
+                if (!playerOpen) return@collectLatest
+                delay(2_500)
+                WindowCompat.getInsetsController(window, window.decorView.rootView)
+                    .hide(WindowInsetsCompat.Type.navigationBars())
+            }
         }
         // same for a status bar pulled down over a player that hides it
         val statusBarsShown = WindowInsets.areStatusBarsVisible
-        LaunchedEffect(playerOpen, statusBarsShown, hideStatusBar) {
-            if (!playerOpen || !statusBarsShown || !hideStatusBar) return@LaunchedEffect
-            delay(2_500)
-            WindowCompat.getInsetsController(window, window.decorView.rootView)
-                .hide(WindowInsetsCompat.Type.statusBars())
+        LaunchedEffect(state, statusBarsShown, hideStatusBar) {
+            if (!statusBarsShown || !hideStatusBar) return@LaunchedEffect
+            snapshotFlow { state.isExpanded }.distinctUntilChanged().collectLatest { playerOpen ->
+                if (!playerOpen) return@collectLatest
+                delay(2_500)
+                WindowCompat.getInsetsController(window, window.decorView.rootView)
+                    .hide(WindowInsetsCompat.Type.statusBars())
+            }
         }
     }
 
@@ -1605,8 +1638,8 @@ class MainActivity : ComponentActivity() {
 
     // people who had the old lyrics shader switch off land on the matching shaderless lyric style, once
     private fun moveOffOldLyricsShaderSwitch() {
-        if (dataStore[com.mochyy.mochymusic.constants.LyricsWaveAnimationKey] != false) return
         lifecycleScope.launch(Dispatchers.IO) {
+            if (dataStore[com.mochyy.mochymusic.constants.LyricsWaveAnimationKey] != false) return@launch
             dataStore.edit { prefs ->
                 if (prefs[com.mochyy.mochymusic.constants.LyricsWaveAnimationKey] != false) return@edit
                 val stored = prefs[com.mochyy.mochymusic.constants.LyricsMotionStyleKey]

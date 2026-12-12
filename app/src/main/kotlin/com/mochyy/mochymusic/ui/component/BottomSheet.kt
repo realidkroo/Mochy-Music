@@ -751,11 +751,11 @@ fun BottomSheet(
         }
     }
 
-// its own function, so the shadow showing or hiding at 8% open recomposes only this
+// its own function, so showing or hiding when dismissed recomposes only this while keeping the shadow node mounted across drags
 @Composable
 private fun BoxScope.PillShadow(state: BottomSheetState, pillPress: PillPress, pillFrame: MiniPillFrame) {
     val showPillShadow by remember(state) {
-        derivedStateOf { !state.isDismissed && state.progress < PillEdgeFadeEnd }
+        derivedStateOf { !state.isDismissed }
     }
     if (showPillShadow) {
         Box(
@@ -764,8 +764,11 @@ private fun BoxScope.PillShadow(state: BottomSheetState, pillPress: PillPress, p
                 .fillMaxWidth()
                 .height(state.expandedBound)
                 .graphicsLayer {
-                    placeSheet(state, pillPress, pillFrame.height)
-                    alpha = (1f - state.progress / PillEdgeFadeEnd).coerceIn(0f, 1f)
+                    val a = (1f - state.progress / PillEdgeFadeEnd).coerceIn(0f, 1f)
+                    alpha = a
+                    if (a > 0f) {
+                        placeSheet(state, pillPress, pillFrame.height)
+                    }
                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                 }
         ) {
