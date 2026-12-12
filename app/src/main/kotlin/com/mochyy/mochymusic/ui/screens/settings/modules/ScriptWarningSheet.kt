@@ -211,6 +211,8 @@ internal fun BlockedModuleContent(
     creator: String? = null,
     detailsTitle: String? = null,
     detailsBody: String? = null,
+    note: String? = null,
+    showHelp: Boolean = true,
     onGoBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -220,43 +222,7 @@ internal fun BlockedModuleContent(
             .verticalScroll(rememberScrollState())
             .padding(top = sheetHandleRoom() + 18.dp, bottom = 12.dp),
     ) {
-        // Coral-red rotated diamond with exclamation mark
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(64.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .rotate(45f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(BlockDiamond),
-                )
-                Text(
-                    text = "!",
-                    color = Color(0xFF18181A),
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 30.sp,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-        Text(
-            text = stringResource(R.string.modules_blocked_title),
-            color = Color.White,
-            fontFamily = InterFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 28.sp,
-            letterSpacing = (-0.03).em,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        WarningHeader(stringResource(R.string.modules_blocked_title))
 
         Spacer(Modifier.height(22.dp))
         Text(
@@ -266,6 +232,16 @@ internal fun BlockedModuleContent(
             fontSize = 14.sp,
             lineHeight = 20.sp,
         )
+        if (note != null) {
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = note,
+                color = Color.White.copy(alpha = 0.88f),
+                fontFamily = InterFontFamily,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+            )
+        }
 
         if (!detailsTitle.isNullOrBlank() && !detailsBody.isNullOrBlank()) {
             Spacer(Modifier.height(14.dp))
@@ -277,6 +253,17 @@ internal fun BlockedModuleContent(
             )
         }
 
+        if (showHelp) BlockedHelp(creator, onOpenDevUrl = { context.openDevUrl(MochyDevUrl) })
+
+        Spacer(Modifier.height(32.dp))
+        ModuleGoBackButton(onClick = onGoBack)
+    }
+}
+
+// what a person or the module's maker can do about a block
+@Composable
+private fun BlockedHelp(creator: String?, onOpenDevUrl: () -> Unit) {
+    Column {
         Spacer(Modifier.height(24.dp))
         Text(
             text = stringResource(R.string.modules_blocked_what_you_can_do),
@@ -332,12 +319,43 @@ internal fun BlockedModuleContent(
             modifier = Modifier
                 .padding(top = 2.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .clickable { context.openDevUrl(MochyDevUrl) }
+                .clickable(onClick = onOpenDevUrl)
                 .padding(vertical = 2.dp),
         )
+    }
+}
 
-        Spacer(Modifier.height(32.dp))
-        ModuleGoBackButton(onClick = onGoBack)
+/** the coral diamond with its exclamation mark over a big centred title, the top of every warning sheet */
+@Composable
+internal fun WarningHeader(title: String) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(64.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .rotate(45f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(BlockDiamond),
+            )
+            Text(
+                text = "!",
+                color = Color(0xFF18181A),
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Black,
+                fontSize = 30.sp,
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = title,
+            color = Color.White,
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 28.sp,
+            letterSpacing = (-0.03).em,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
