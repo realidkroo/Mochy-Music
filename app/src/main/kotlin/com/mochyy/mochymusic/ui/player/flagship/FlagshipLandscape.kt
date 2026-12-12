@@ -266,6 +266,8 @@ internal fun FlagshipLandscape(
 ) {
     val connection = LocalPlayerConnection.current ?: return
     val track by connection.uiState.trackInfo.collectAsState()
+    // the morphing cover that feeds the backdrop sits out sideways, so this follows each song's picture itself or the backdrop kept the last song's colours
+    if (ambient != null) FollowPicture(ambient, track.thumbnailUrl)
     val transportState by connection.uiState.transportState.collectAsState()
     val carousel = LocalSongCarousel.current
     val onTv = com.mochyy.mochymusic.ui.utils.isTvLayout()
