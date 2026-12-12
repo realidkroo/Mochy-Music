@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- common -->
+    <string name="onb_next">Далее</string>
+    <string name="onb_next_lower">далее</string>
+    <string name="onb_done">Готово</string>
+    <string name="onb_close">Закрыть</string>
+    <string name="onb_go_back">да ну, назад</string>
+    <string name="onb_yes">Да!</string>
+    <string name="onb_skip">Пропустить</string>
+    <string name="onb_stop">Стоп</string>
+    <string name="onb_selected">Выбрано</string>
+
+    <!-- welcome -->
+    <string name="onb_welcome_title">Добро пожаловать в\nmochy!</string>
+    <string name="onb_welcome_subtitle">Слушайте музыку и владейте ею\nпо-новому.</string>
+
+    <!-- photo cropper -->
+    <string name="onb_adjust_photo">Настройте фото профиля</string>
+    <string name="onb_select_new_image">Выбрать новое изображение</string>
+
+    <!-- import -->
+    <string name="onb_import_title">Импорт музыки</string>
+    <string name="onb_import_ask_subtitle">Хотите импортировать музыку с других платформ, таких как Spotify, Apple Music, Tidal или SoundCloud, либо синхронизировать данные с YouTube Music?</string>
+    <string name="onb_import_mode_subtitle">что вы хотите?</string>
+    <string name="onb_import_previous_title">Импорт прежних данных</string>
+    <string name="onb_import_previous_desc">.zip-архив из вашего старого приложения с библиотекой, историей, загрузками и настройками</string>
+    <string name="onb_import">Импорт</string>
+    <string name="onb_import_desc">импорт музыки, плейлистов и альбомов из поддерживаемых сервисов, таких как Apple Music, Spotify, Tidal и YouTube Music</string>
+    <string name="onb_import_backup_title">Импорт из резервной копии</string>
+    <string name="onb_import_backup_desc">если у вас вдруг есть резервная копия Mochy</string>
+
+    <!-- restoring previous data -->
+    <string name="onb_all_set">Всё готово!</string>
+    <string name="onb_bringing_over">Переносим вашу музыку</string>
+    <string name="onb_restart_once">Mochy один раз перезапустится для завершения. Увидимся через секунду!</string>
+    <string name="onb_restore_counts">%1$s, %2$s и %3$s из вашего старого приложения.</string>
+    <string name="onb_reading_export">Чтение экспорта…</string>
+    <string name="onb_restarting">Перезапуск…</string>
+    <string name="onb_restore_progress">%1$d%% · не закрывайте Mochy, он перезапустится сам по завершении</string>
+    <plurals name="onb_songs">
+        <item quantity="one">%1$,d песня</item>
+        <item quantity="few">%1$,d песни</item>
+        <item quantity="many">%1$,d песен</item>
+        <item quantity="other">%1$,d песен</item>
+    </plurals>
+    <plurals name="onb_playlists">
+        <item quantity="one">%1$,d плейлист</item>
+        <item quantity="few">%1$,d плейлиста</item>
+        <item quantity="many">%1$,d плейлистов</item>
+        <item quantity="other">%1$,d плейлистов</item>
+    </plurals>
+    <plurals name="onb_plays">
+        <item quantity="one">%1$,d прослушивание</item>
+        <item quantity="few">%1$,d прослушивания</item>
+        <item quantity="many">%1$,d прослушиваний</item>
+        <item quantity="other">%1$,d прослушиваний</item>
+    </plurals>
+
+    <!-- provider -->
+    <string name="onb_select_provider">Выберите сервис</string>
+    <string name="onb_provider_spotify_desc">Любимые треки и плейлисты</string>
+    <string name="onb_provider_apple_desc">Плейлисты из медиатеки и избранные песни</string>
+    <string name="onb_provider_youtube_desc">Понравившаяся музыка и плейлисты · также поддерживается синхронизация</string>
+    <string name="onb_provider_tidal_desc">«Мои треки» и ваши плейлисты</string>
+    <string name="onb_or">или</string>
+    <string name="onb_import_from_link">Импорт по ссылке на плейлист</string>
+    <string name="onb_import_from_link_desc">Spotify, Apple Music, YouTube, Deezer или SoundCloud. Вход не требуется.</string>
+    <string name="onb_link_title">Вставьте ссылку</string>
+    <string name="onb_link_subtitle">Любой общедоступный плейлист или альбом из Spotify, Apple Music, YouTube Music, Deezer или SoundCloud.</string>
+    <string name="onb_link_hint">Ссылка на плейлист или альбом</string>
+    <string name="onb_link_paste">Вставить</string>
+    <string name="onb_link_clear">Очистить</string>
+    <string name="onb_link_read">Прочитать плейлист</string>
+    <string name="onb_link_reading">Чтение…</string>
+    <string name="onb_link_reading_body">Чтение плейлиста…</string>
+    <string name="onb_link_unknown">Ссылка ведёт на сервис, который мы пока не поддерживаем.</string>
+    <string name="onb_link_source_songs">%1$s · %2$s</string>
+    <string name="onb_link_by">от %1$s</string>
+    <plurals name="onb_link_import_songs">
+        <item quantity="one">Импортировать %d песню</item>
+        <item quantity="few">Импортировать %d песни</item>
+        <item quantity="many">Импортировать %d песен</item>
+        <item quantity="other">Импортировать %d песен</item>
+    </plurals>
+    <string name="onb_provider_setup_title">Настройка %1$s</string>
+    <string name="onb_provider_setup_subtitle">Вы войдёте в свой аккаунт. Мы никогда не видим ваш пароль. Откроется веб-страница.</string>
+    <string name="onb_sign_in_again">Войти снова</string>
+    <string name="onb_try_again">Попробовать снова</string>
+    <string name="onb_open_sign_in">Открыть вход</string>
+    <string name="onb_provider_setup_body">Войдите на официальной странице %1$s. Как только вы выполните вход, страница закроется, а ваши плейлисты появятся здесь.</string>
+    <string name="onb_sign_in_to">Войти в %1$s</string>
+
+    <!-- what to import -->
+    <string name="onb_what_to_import">Что импортировать</string>
+    <string name="onb_signed_in_as">Вход выполнен как %1$s</string>
+    <string name="onb_choose_what_to_import">Выберите, что импортировать</string>
+    <string name="onb_import_count">Импортировать (%1$d)</string>
+    <string name="onb_reading_progress">%1$s (%2$d из %3$d)</string>
+    <string name="onb_select_none">Снять выделение</string>
+    <string name="onb_select_all">Выбрать всё</string>
+    <string name="onb_nothing_in_account">В этом аккаунте пока ничего нет.</string>
+
+    <!-- sync options -->
+    <string name="onb_sync_title">Синхронизировать также?</string>
+    <string name="onb_sync_subtitle">YouTube Music может оставаться синхронизированным с Mochy: ваши плейлисты, лайки и история в обе стороны.</string>
+    <string name="onb_import_and_sync">Импорт и синхронизация</string>
+    <string name="onb_just_import">Только импорт</string>
+    <string name="onb_sync_launch_title">Синхронизировать библиотеку при запуске</string>
+    <string name="onb_sync_launch_desc">Лайки, библиотека и выбранные плейлисты при каждом открытии Mochy</string>
+    <string name="onb_sync_new_playlists_title">Отправлять новые плейлисты на YouTube</string>
+    <string name="onb_sync_new_playlists_desc">Плейлисты, созданные здесь, также создаются на YouTube</string>
+    <string name="onb_sync_push_plays_title">Передавать прослушивания в историю YouTube</string>
+    <string name="onb_sync_push_plays_desc">То, что вы слушаете здесь, появляется в вашей истории YouTube</string>
+    <string name="onb_sync_bring_history_title">Загружать историю YouTube сюда</string>
+    <string name="onb_sync_bring_history_desc">Прослушивания с других ваших устройств добавляются в историю Mochy</string>
+
+    <!-- profile -->
+    <string name="onb_profile_title">Давайте создадим ваш профиль!</string>
+    <string name="onb_never_store">Mochy никогда не хранит ваши данные в сети!</string>
+    <string name="onb_username_prompt">какое у вас имя пользователя?</string>
+    <string name="onb_username_hint">имя пользователя</string>
+    <string name="onb_set_photo">Установите фото профиля здесь!</string>
+    <string name="onb_profile_picture">Фото профиля</string>
+    <string name="onb_add_profile_picture">Добавить фото профиля</string>
+    <string name="onb_card_profile_usr">ПРОФИЛЬ USR#%1$s</string>
+    <string name="onb_card_id_of">КАРТА ПРОФИЛЯ</string>
+    <string name="onb_card_of_name">КАРТА: %1$s</string>
+
+    <!-- hello / done -->
+    <string name="onb_hello">Привет!</string>
+    <string name="onb_welcome_to_mochy">добро пожаловать в mochy!</string>
+    <string name="onb_all_good">Всё готово к работе</string>
+
+    <!-- blur warning -->
+    <string name="onb_warning">Предупреждение</string>
+    <string name="onb_blur_warning_body">Ваш телефон может быть недостаточно мощным для эффектов размытия. Хотите отключить размытие? Вы всегда можете изменить это в Настройках.</string>
+    <string name="onb_disable_blur">Отключить размытие</string>
+    <string name="onb_measured">Измерено: %1$s</string>
+    <string name="onb_continue">продолжить</string>
+    <string name="onb_no_continue">нет, продолжить</string>
+    <string name="onb_blur_needs_android_12">Для размытия нужен Android 12</string>
+    <string name="onb_blur_slow_frames">%1$d%% медленных кадров при %2$d Гц</string>
+    <string name="onb_blur_low_memory">%1$s · устройство с малым объёмом памяти</string>
+
+    <!-- last one -->
+    <string name="onb_last_one">Последний шаг</string>
+    <string name="onb_last_one_subtitle">Отключите всё, что вам не нужно</string>
+    <string name="onb_auto_crossfade_title">Автокроссфейд</string>
+    <string name="onb_auto_crossfade_desc">Автоматический плавный переход с анализом тональности, темпа и других параметров для выбора идеального момента</string>
+    <string name="onb_ai_filter_title">Фильтр ИИ-исполнителей</string>
+    <string name="onb_ai_filter_desc">Если отключить, в рекомендациях может попадаться низкопробный ИИ-контент</string>
+
+    <!-- terms of use -->
+    <string name="onb_terms_updated">Обновлено %1$s</string>
+    <string name="onb_terms_read_first">Сначала дочитайте до конца</string>
+    <string name="onb_terms_agree">Я всё прочитал(а) и соглашаюсь</string>
+    <string name="onb_continue_button">Продолжить</string>
+
+    <!-- new or returning -->
+    <string name="onb_before_title">Перед началом…</string>
+    <string name="onb_new_title">Я новичок в Mochy</string>
+    <string name="onb_new_desc">Мы поможем вам всё настроить и покажем полезные функции.</string>
+    <string name="onb_old_title">Я уже пользовался Mochy</string>
+    <string name="onb_old_desc">Войдите в облако с резервной копией или восстановите данные из файла на этом телефоне.</string>
+
+    <!-- welcome back -->
+    <string name="onb_welcome_back_title">С возвращением</string>
+    <string name="onb_welcome_back_subtitle">Восстановите доступ через</string>
+    <string name="onb_log_in_to">Войти в</string>
+    <string name="onb_import_local_title">Импорт из файла</string>
+    <string name="onb_import_local_desc">Экспорт или резервная копия Mochy (.zip), либо плейлист .csv</string>
+    <string name="onb_cloud_in_browser">Завершите вход в %1$s в браузере, а затем вернитесь сюда.</string>
+    <string name="onb_cloud_unavailable">В этой сборке нельзя войти в %1$s.</string>
+    <string name="onb_not_a_backup">Этот файл не является резервной копией Mochy или плейлистом .csv.</string>
+
+    <!-- importing music, for someone new -->
+    <string name="onb_import_music_subtitle">с других платформ</string>
+    <string name="onb_import_csv_title">Импорт из .csv</string>
+    <string name="onb_import_csv_desc">Файл плейлиста из TuneMyMusic, Exportify или Mochy</string>
+
+    <!-- essential modulepack -->
+    <string name="onb_pack_title">Выберите основной пакет модулей</string>
+    <string name="onb_pack_body">Допустим, вы хотите слушать музыку онлайн. Пакет модулей может включать собственный движок стриминга, поиск и ряд дополнительных функций. Далее мы покажем только пакеты модулей, необходимые для онлайн-стриминга. Вы можете пропустить этот шаг и установить пакет позже в магазине модулей. Пока основной пакет не установлен, Mochy полноценно работает как локальный офлайн-плеер.</string>
+    <string name="onb_pack_note">Пакеты модулей создаются сторонними разработчиками, поэтому запросы на удаление направляйте их владельцам. Mochy лишь предоставляет среду для их работы.</string>
+    <string name="onb_pack_skip">не, пропустить. Останусь офлайн</string>
+    <string name="essentials_title">Основные</string>
+    <string name="essentials_subtitle">Пока можно выбрать только один</string>
+    <string name="essentials_by">от %1$s</string>
+    <string name="essentials_by_version">от %1$s · %2$s</string>
+    <string name="essentials_loading">Поиск основных пакетов…</string>
+    <string name="essentials_unavailable">Не удалось загрузить список. Проверьте подключение и повторите попытку.</string>
+    <string name="essentials_empty">Основных пакетов пока нет. Пропустите этот шаг и добавьте пакет позже из магазина модулей.</string>
+    <string name="essentials_installing">Установка…</string>
+    <string name="essentials_installed">Установлено</string>
+    <string name="essentials_preinstalled">Предустановлено</string>
+    <string name="essentials_preinstalled_note">Входит в состав Mochy. Вы можете отключить его в любое время в Настройках → Модули.</string>
+    <string name="essentials_install_changed">Файл этого пакета изменился после одобрения, поэтому установка отменена.</string>
+    <string name="essentials_install_broken">Не удалось установить этот пакет. Попробуйте чуть позже.</string>
+    <string name="essentials_install_offline">Не удалось скачать этот пакет. Проверьте подключение и повторите попытку.</string>
+    <string name="essentials_install_not_signed">Этот пакет не подписан для данной версии Mochy.</string>
+    <string name="essentials_install_no_release">У этого пакета пока нет выпуска для установки.</string>
+
+    <!-- tutorial -->
+    <string name="tutorial_title">Обучение</string>
+    <string name="tutorial_subtitle">Основы работы с Mochy</string>
+    <string name="tutorial_step">%1$d/%2$d · %3$s</string>
+    <string name="tutorial_editor_label">редактор плеера</string>
+    <string name="tutorial_gesture_label">жесты плеера</string>
+    <string name="tutorial_menu_label">меню плеера</string>
+    <string name="tutorial_sheet_label">панели</string>
+    <string name="tutorial_hold_cover">Удерживайте обложку в плеере</string>
+    <string name="tutorial_hold_done">Так открывается редактор. Выберите стиль, настройте расположение элементов под себя.</string>
+    <string name="tutorial_swipe_cover">Смахните обложку влево или вправо</string>
+    <string name="tutorial_swipe_card">Теперь смахните нижнюю карточку</string>
+    <string name="tutorial_gestures_done">Свайп по обложке переключает треки, а карточка переключает между текстом песни и очередью.</string>
+    <string name="tutorial_open_pill">Нажмите на мини-плеер внизу</string>
+    <string name="tutorial_swipe_down">Это всплывающая панель. Смахните её вниз, чтобы закрыть</string>
+    <string name="tutorial_sheet_done">Всё, что выезжает снизу в Mochy — это панель, и закрывается она точно так же.</string>
+    <string name="tutorial_finish">Завершить</string>
+    <string name="tutorial_skip">Пропустить обучение</string>
+    <string name="tutorial_song_one">Синий полдень</string>
+    <string name="tutorial_song_two">Забег за кофе</string>
+    <string name="tutorial_artist">Mochy</string>
+    <string name="tutorial_lyric">и весь город напевает в такт</string>
+    <string name="tutorial_slide_card">Потяните нижнюю карточку вверх или вниз, чтобы переключить её</string>
+    <string name="tutorial_swipe_up_lyrics">Смахните вверх по элементам управления, чтобы открыть текст песни</string>
+    <string name="tutorial_tap_cover_close">Нажмите на обложку или смахните вниз по области плеера, чтобы закрыть его</string>
+    <string name="tutorial_lyrics_done">Так открывается и закрывается текст песни. Вы можете нажать на обложку или смахнуть вниз по области плеера в любой момент.</string>
+    <string name="tutorial_tap_chevron">Нажмите на стрелку, чтобы открыть быстрые действия</string>
+    <string name="tutorial_tap_other_menu">Нажмите «Другое меню», чтобы открыть панель настроек</string>
+    <string name="tutorial_menu_done">В этой панели собраны дополнительные параметры трека и настройки плеера. Смахните вниз, чтобы закрыть любую панель.</string>
+</resources>

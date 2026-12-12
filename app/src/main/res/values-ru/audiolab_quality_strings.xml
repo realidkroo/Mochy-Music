@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aq_title_first">Качество</string>
+    <string name="aq_title_second">звука</string>
+    <string name="aq_nothing_on">Ничего не включено</string>
+    <string name="aq_turn_provider_on">Включите источник</string>
+    <string name="aq_youtube_tier">YouTube · %1$s</string>
+    <string name="aq_section_streaming">Стриминг</string>
+    <string name="aq_section_download">Скачивание</string>
+    <string name="aq_section_provider">Источник</string>
+    <string name="aq_youtube_status_on">Воспроизводит то, чего нет в других источниках</string>
+    <string name="aq_youtube_status_off_none">Выключено, а другие источники не выбраны — треки не будут играть</string>
+    <string name="aq_youtube_status_off">Выключено: треки, которых нет в других источниках, пропускаются</string>
+    <string name="aq_quality_auto">Авто</string>
+    <string name="aq_quality_high">Высокое</string>
+    <string name="aq_quality_medium">Среднее</string>
+    <string name="aq_quality_low">Низкое</string>
+    <string name="aq_quality_lossless">Без потерь (Lossless)</string>
+    <string name="aq_desc_auto">Высокое по Wi-Fi, среднее по мобильной сети</string>
+    <string name="aq_desc_high">Максимум качества потока: меньше сжатия, больше трафика</string>
+    <string name="aq_desc_medium">Около 128 кбит/с, экономит трафик</string>
+    <string name="aq_desc_low">Минимальный поток для медленного интернета</string>
+    <string name="aq_fmt_adaptive">Адаптивное</string>
+    <string name="aq_fmt_high">~160 кбит/с · Opus</string>
+    <string name="aq_fmt_medium">~128 кбит/с · AAC</string>
+    <string name="aq_fmt_low">~50–70 кбит/с · Opus</string>
+    <string name="aq_desc_monochrome_lossless">FLAC из Monochrome: качество CD или выше</string>
+    <string name="aq_module_settings">Настройки %1$s</string>
+    <string name="aq_dl_desc_high">Лучшее качество YouTube: ~160 кбит/с Opus</string>
+    <string name="aq_dl_desc_medium">Около 128 кбит/с, вдвое меньше места</string>
+    <string name="aq_dl_desc_low">Самые лёгкие файлы, ~50–70 кбит/с</string>
+    <string name="aq_status_sign_in">Войдите, чтобы воспроизводить</string>
+    <string name="aq_status_sign_in_again">Войдите снова</string>
+    <string name="aq_status_on">Вкл.</string>
+    <string name="aq_status_off_tap">Выкл., нажмите чтобы включить</string>
+</resources>

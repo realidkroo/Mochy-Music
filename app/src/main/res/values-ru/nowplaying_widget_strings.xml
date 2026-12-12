@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_np_2x2">Сейчас играет 2×2</string>
+    <string name="widget_np_4x1">Сейчас играет 4×1</string>
+    <string name="widget_np_4x2">Сейчас играет 4×2</string>
+    <string name="widget_np_description">Карточка «Сейчас играет» с кнопками назад, воспроизведение и вперёд</string>
+    <string name="widget_np_pill_description">Компактная полоса «Сейчас играет» с кнопками лайка, воспроизведения и повтора</string>
+    <string name="widget_np_preview_title">Название трека</string>
+    <string name="widget_np_preview_artist">Исполнитель</string>
+    <string name="widget_np_preview_title_artist">Название трека — Исполнитель</string>
+    <string name="widget_np_previous">Предыдущий</string>
+    <string name="widget_np_next">Следующий</string>
+    <string name="widget_np_repeat">Повтор</string>
+    <string name="widget_np_lyrics_unavailable">Текст недоступен</string>
+    <string name="widget_np_lyrics_loading">Поиск текста…</string>
+    <string name="widget_np_lyrics_not_synced">Текст не синхронизирован для этого трека</string>
+    <string name="widget_np_time_zero">00:00</string>
+</resources>

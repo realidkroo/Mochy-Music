@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- settings, security & privacy: the passcode lock, hiding from screenshots, blocking audio recording, servers on this phone -->
+<resources>
+    <string name="security_settings">Безопасность и конфиденциальность</string>
+    <string name="security_section_lock">Блокировка</string>
+    <string name="security_passcode_lock">Код-пароль</string>
+    <string name="security_passcode_lock_desc">Запрашивает код-пароль вашего профиля при каждом запуске Mochy. Музыка продолжает играть из уведомления.</string>
+    <string name="security_section_privacy">Конфиденциальность</string>
+    <string name="security_block_audio">Блокировать запись звука</string>
+    <string name="security_block_audio_desc">Приложения для записи экрана и другие программы будут получать тишину вместо вашей музыки. Живые субтитры продолжат работать.</string>
+    <string name="security_section_network">Сеть</string>
+    <string name="security_allow_http">Разрешить HTTP</string>
+    <string name="security_allow_http_desc">Позволяет модулям обращаться по обычному http к серверу на этом телефоне (например, в Termux), в домашней сети или Tailscale. Выход в интернет всегда остаётся по https, а модуль на этом телефоне имеет доступ только к тому порту, с которым был добавлен.</string>
+</resources>
