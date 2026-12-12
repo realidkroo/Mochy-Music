@@ -178,7 +178,7 @@ private fun outputStage(c: Context, r: SignalRead): SignalStage {
     val playing = r.playing
     if (playing != null) {
         val badge = when {
-            r.androidScales -> SignalBadge(c.t(R.string.signal_badge_exclusive), SignalTone.WARN)
+            r.androidScales || r.mochyScales -> SignalBadge(c.t(R.string.signal_badge_exclusive), SignalTone.WARN)
             r.lossless && playing.exact && !r.reshaped && playing.resampledFrom == null -> SignalBadge(c.t(R.string.signal_badge_bitperfect), SignalTone.GOOD)
             else -> SignalBadge(c.t(R.string.signal_badge_exclusive), SignalTone.GOOD)
         }
