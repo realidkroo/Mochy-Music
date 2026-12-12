@@ -1868,6 +1868,10 @@ interface DatabaseDao {
     @Query("SELECT DISTINCT songId FROM imported_song WHERE source != :source")
     fun importedSongIdsExcept(source: String): List<String>
 
+    // the services a song was imported from, none when it came in some other way
+    @Query("SELECT source FROM imported_song WHERE songId = :songId")
+    fun importSourcesOf(songId: String): List<String>
+
     @Query("DELETE FROM imported_song WHERE songId = :songId AND source = :source")
     fun deleteImportedSong(songId: String, source: String)
 

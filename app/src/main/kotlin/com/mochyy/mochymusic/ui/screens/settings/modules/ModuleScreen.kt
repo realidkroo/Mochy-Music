@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
 import com.mochyy.mochymusic.modules.ModuleFlairs
+import com.mochyy.mochymusic.ui.screens.settings.integrations.rememberImportSyncGuard
 import com.mochyy.mochymusic.ui.screens.settings.appmanager.title
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
@@ -82,15 +83,19 @@ fun ModuleScreen(navController: NavController, id: String, viewModel: ModulesVie
     val bottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
     val scope = rememberCoroutineScope()
 
+    val guardImports = rememberImportSyncGuard()
+
     fun signIn() {
         val module = entry?.module ?: return
-        overlay.showModuleSignInSheet(module, viewModel) { state ->
-            val message = when (state) {
-                is AccountState.SignedIn -> context.getString(R.string.module_signed_in, module.info.name)
-                is AccountState.Expired -> context.getString(R.string.module_sign_in_refused, module.info.name, state.reason)
-                AccountState.SignedOut -> context.getString(R.string.module_sign_in_refused, module.info.name, "")
+        guardImports(id, module.info.name) {
+            overlay.showModuleSignInSheet(module, viewModel) { state ->
+                val message = when (state) {
+                    is AccountState.SignedIn -> context.getString(R.string.module_signed_in, module.info.name)
+                    is AccountState.Expired -> context.getString(R.string.module_sign_in_refused, module.info.name, state.reason)
+                    AccountState.SignedOut -> context.getString(R.string.module_sign_in_refused, module.info.name, "")
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -114,21 +119,25 @@ fun ModuleScreen(navController: NavController, id: String, viewModel: ModulesVie
                 Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(1.dp).background(Color.White.copy(alpha = 0.3f)))
                 Spacer(Modifier.height(20.dp))
                 EnableCard(entry) { turningOn ->
-                    val needsWarn = turningOn &&
-                        (entry.origin is com.mochyy.mochymusic.modules.ModuleOrigin.Code || entry.module is ItemListModule) &&
-                        !viewModel.hasAcknowledgedScriptWarning(id)
-                    if (needsWarn) {
-                        overlay.showScriptWarningSheet(
-                            targetName = entry.module.info.name,
-                            isCodeModule = entry.origin is com.mochyy.mochymusic.modules.ModuleOrigin.Code,
-                            onContinue = {
-                                viewModel.acknowledgeScriptWarning(id)
-                                viewModel.setEnabled(id, true)
-                            },
-                        )
-                    } else {
-                        viewModel.setEnabled(id, turningOn)
+                    fun switch() {
+                        val needsWarn = turningOn &&
+                            (entry.origin is com.mochyy.mochymusic.modules.ModuleOrigin.Code || entry.module is ItemListModule) &&
+                            !viewModel.hasAcknowledgedScriptWarning(id)
+                        if (needsWarn) {
+                            overlay.showScriptWarningSheet(
+                                targetName = entry.module.info.name,
+                                isCodeModule = entry.origin is com.mochyy.mochymusic.modules.ModuleOrigin.Code,
+                                onContinue = {
+                                    viewModel.acknowledgeScriptWarning(id)
+                                    viewModel.setEnabled(id, true)
+                                },
+                            )
+                        } else {
+                            viewModel.setEnabled(id, turningOn)
+                        }
                     }
+                    // a service that syncs the library asks about other platforms' imports before it's switched on
+                    if (turningOn) guardImports(id, entry.module.info.name, ::switch) else switch()
                 }
                 Spacer(Modifier.height(10.dp))
                 UsedInCard(id) { slot -> navController.navigate(com.mochyy.mochymusic.ui.screens.settings.appmanager.appManagerRoute(slot)) }

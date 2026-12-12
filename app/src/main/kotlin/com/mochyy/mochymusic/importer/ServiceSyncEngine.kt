@@ -16,6 +16,7 @@ import com.mochyy.mochymusic.constants.LastNavidromeSyncKey
 import com.mochyy.mochymusic.constants.NavidromeSyncHistoryKey
 import com.mochyy.mochymusic.constants.NavidromeSyncLikesKey
 import com.mochyy.mochymusic.constants.NavidromeSyncPlaylistsKey
+import com.mochyy.mochymusic.constants.keepOtherImportsOutKey
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.entities.Event
 import com.mochyy.mochymusic.db.entities.PlaylistSongMap
@@ -55,6 +56,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.time.Instant
 import java.time.LocalDateTime
@@ -212,7 +214,7 @@ class ServiceSyncEngine @Inject constructor(
             val artists = full?.artists?.map { it.name }.orEmpty()
             val album = full?.album?.title ?: song.albumName
             val durationMs = song.duration.takeIf { it > 0 }?.times(1000L)
-            pushLikeIfEnabled(song.title, artists, album, durationMs, song.liked)
+            pushLikeIfEnabled(song.title, artists, album, durationMs, song.liked, importedFrom = database.importSourcesOf(song.id).toSet())
         }
     }
 
@@ -223,12 +225,14 @@ class ServiceSyncEngine @Inject constructor(
         album: String?,
         durationMs: Long?,
         liked: Boolean,
+        importedFrom: Set<String> = emptySet(),
     ) {
         if (!context.isInternetConnected()) return
         scope.launch {
             SupportedServices.forEach { serviceId ->
                 if (!ServiceIntegrationBackend.isSignedIn(serviceId) || !AppRoutes.syncsTo(serviceId)) return@forEach
                 if (!context.dataStore.get(keysFor(serviceId).syncLikes, true)) return@forEach
+                if (keptOut(serviceId, importedFrom)) return@forEach
                 val mod = ServiceIntegrationBackend.module(serviceId) ?: return@forEach
                 val link = runCatching { mod.matchTrackLink(title, artists, album, durationMs, null) }.getOrNull() ?: return@forEach
                 val trackId = extractIdFromShareUrl(link) ?: return@forEach
@@ -262,7 +266,8 @@ class ServiceSyncEngine @Inject constructor(
             if (!ServiceIntegrationBackend.isSignedIn(serviceId) || !AppRoutes.syncsTo(serviceId)) return@launch
             if (!context.dataStore.get(keysFor(serviceId).syncPlaylists, true)) return@launch
             val mod = ServiceIntegrationBackend.module(serviceId) ?: return@launch
-            val remoteTrackIds = songs.mapNotNull { song ->
+            val sending = songs.filterNot { keptOut(serviceId, database.importSourcesOf(it.id).toSet()) }
+            val remoteTrackIds = sending.mapNotNull { song ->
                 val link = runCatching {
                     mod.matchTrackLink(
                         title = song.title,
@@ -277,6 +282,28 @@ class ServiceSyncEngine @Inject constructor(
                 runCatching { mod.addTracksToPlaylist(remoteId, remoteTrackIds) }
             }
         }
+    }
+
+    /** whether the first sign in to [serviceId] should ask about imports first: it syncs the library, nobody answered yet, and other platforms brought music in */
+    suspend fun needsImportChoice(serviceId: String): Boolean = withContext(Dispatchers.IO) {
+        if (serviceId !in SupportedServices) return@withContext false
+        if (context.dataStore.data.first().contains(keepOtherImportsOutKey(serviceId))) return@withContext false
+        // youtube music is mochy's own library already, and the service's own imports are what it syncs anyway
+        val notOthers = setOf(importSourceOf(serviceId).key, ImportSource.YOUTUBE_MUSIC.key)
+        database.importedSourceCounts().first().any { it.source !in notOthers && it.songCount > 0 } ||
+            database.importedPlaylists().first().any { it.source !in notOthers }
+    }
+
+    /** the person's answer: [keepOut] keeps songs other platforms brought in from going to [serviceId] */
+    suspend fun setImportChoice(serviceId: String, keepOut: Boolean) {
+        context.dataStore.edit { it[keepOtherImportsOutKey(serviceId)] = keepOut }
+    }
+
+    // a song only other platforms brought in stays away from a service whose first sign in chose to keep those out
+    private fun keptOut(serviceId: String, importedFrom: Set<String>): Boolean {
+        val others = importedFrom - ImportSource.YOUTUBE_MUSIC.key
+        if (others.isEmpty() || importSourceOf(serviceId).key in importedFrom) return false
+        return context.dataStore.get(keepOtherImportsOutKey(serviceId), false)
     }
 
     private suspend fun runSync(serviceId: String, manual: Boolean) {

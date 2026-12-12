@@ -125,4 +125,14 @@
     <string name="integration_used_in">Used in</string>
     <string name="integration_what_syncs">What syncs</string>
     <string name="integration_module_subtitle">Account, library and sync</string>
+    <string name="import_sync_warn_title">Warning</string>
+    <string name="import_sync_warn_body">You imported music from other platforms. Once you sign in, your whole existing library, those imports included, will sync with %1$s too!</string>
+    <string name="import_sync_accept">Accept the risk</string>
+    <string name="import_sync_keep_out">Keep other imports out</string>
+    <string name="import_sync_keep_out_note">Keeping them out will make your library more confusing, since some of your songs and likes will only be in Mochy.</string>
+    <string name="import_sync_sure_title">Are you sure?</string>
+    <string name="import_sync_accept_body">Songs, likes and playlists from your other imports will sync with %1$s.</string>
+    <string name="import_sync_keep_out_body">Songs, likes and playlists from your other imports stay in Mochy only, so your library will get more confusing.</string>
+    <string name="import_sync_accept_phrase">i agree and i will accept the imports</string>
+    <string name="import_sync_keep_out_phrase">i agree and i will accept the confusion</string>
 </resources>
