@@ -14,6 +14,11 @@ dependencyResolutionManagement {
 rootProject.name = "mochy"
 includeBuild("modules/google-drive-backup")
 include(":app")
+include(":tv")
+// The standalone TV app still uses these providers directly.
+include(":providers:innertube")
+include(":providers:lrclib")
+include(":providers:youlyplus")
 include(":providers:lastfm")
 include(":providers:shazamkit")
 

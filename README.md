@@ -1,5 +1,9 @@
 <img width="1799" height="927" alt="Frame 420" src="https://github.com/user-attachments/assets/27c15815-ac02-4785-99b8-9dc9d7ffd4a2" />
 
+**Mochy TV** brings [realidkroo's Mochy Music](https://github.com/realidkroo/mochy-music) to Android TV in a lightweight standalone edition.
+
+[Android TV development and verification guide](docs/android-tv.md)
+
 <div align="center">
 
   <sub>What is Mochy Music? its a sleek modern cool music player for android, open source, packed with features and doesn’t collect ur data >_< !! oh and, still in beta! so please expect some bug :)</sub>
@@ -244,6 +248,7 @@ Forks are welcome, that's what open source is for! Just two asks:
 
 ## These incredible project helped mochy a lot! check them out too :3
 
+- **Mochy Music** by [realidkroo](https://github.com/realidkroo/mochy-music) — The original app and play mark behind Mochy TV.
 - **ViviMusic** by [vivizzz007Z](https://github.com/vivizzz007Z) )[Their repo](https://github.com/vivizzz007/vivi-music)) -- For the base app. This app is a fork from this project.
 - **Metrolist** by [Mostafa Alagamy](https://github.com/mostafaalagamy) ([Repository](https://github.com/mostafaalagamy/Metrolist)) -- For the base framework.
 - **SimpMusic** by [maxrave-dev](https://github.com/maxrave-dev) ([Repository](https://github.com/maxrave-dev/SimpMusic)) -- For the lyrics API provider.

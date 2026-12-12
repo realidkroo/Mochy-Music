@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import playlist · Mochy TV</title>
+<style>
+  :root { color-scheme: dark; font: 100% system-ui, sans-serif; background: #121212; color: #fff; }
+  body { margin: 0; }
+  main { max-width: 30rem; margin-inline: auto; padding: 2rem 1.25rem; }
+  input, button { box-sizing: border-box; width: 100%; padding: .8rem; font: inherit; border-radius: .65rem; }
+  input { margin-block: .4rem 1rem; border: 1px solid #aaa; }
+  button { border: 0; color: #121212; background: #fff; font-weight: 650; }
+  :focus-visible { outline: 3px solid #c8bbff; outline-offset: 3px; }
+</style>
+<main>
+  <h1>Import to Mochy TV</h1>
+  <p id="hint">Copy the link from a public or unlisted YouTube playlist. It will appear in Library on your TV.</p>
+  <!--status-->
+  <form action="./" method="post">
+    <label for="playlist">YouTube playlist link (required)</label>
+    <input id="playlist" name="playlist" type="url" required maxlength="500"
+           aria-describedby="hint" autocapitalize="none" spellcheck="false">
+    <button type="submit">Save to TV</button>
+  </form>
+</main>
+</html>
