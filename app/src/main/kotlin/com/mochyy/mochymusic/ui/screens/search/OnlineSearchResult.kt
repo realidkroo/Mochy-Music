@@ -98,6 +98,8 @@ import com.mochyy.mochymusic.extensions.togglePlayPause
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.component.GlassState
+import com.mochyy.mochymusic.ui.component.rememberRevealSeenState
+import com.mochyy.mochymusic.ui.component.revealOnAppear
 import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.screens.profiles.rememberProfilePopupAnchor
 import com.mochyy.mochymusic.ui.component.RoundedHighlight
@@ -289,6 +291,8 @@ fun OnlineSearchResult(
         ) {
             // wide screens show the results two to a row, so the rows aren't mostly empty space
             val columns = if (maxWidth >= 600.dp) 2 else 1
+            // results rise in once each as they land, the same way home's cards do
+            val revealSeen = rememberRevealSeenState()
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -525,18 +529,24 @@ fun OnlineSearchResult(
                     } else {
                         if (top != null) {
                             item(key = "top_header") {
-                                SearchSectionHeader(title = stringResource(R.string.search_top_results), ruleAbove = false)
+                                SearchSectionHeader(
+                                    title = stringResource(R.string.search_top_results),
+                                    ruleAbove = false,
+                                    modifier = Modifier.revealOnAppear("top_header_${top.id}", revealSeen, cascade = true),
+                                )
                             }
                             item(key = "top_card") {
                                 val active = mediaMetadata?.id == top.id
-                                TopResultCard(
-                                    item = top,
-                                    isActive = active,
-                                    isPlaying = active && isPlaying,
-                                    onClick = { onItemClick(top) },
-                                    onLongClick = { onItemLongClick(top) },
-                                )
-                                Spacer(modifier = Modifier.height(22.dp))
+                                Column(Modifier.revealOnAppear("top_card_${top.id}", revealSeen, cascade = true)) {
+                                    TopResultCard(
+                                        item = top,
+                                        isActive = active,
+                                        isPlaying = active && isPlaying,
+                                        onClick = { onItemClick(top) },
+                                        onLongClick = { onItemLongClick(top) },
+                                    )
+                                    Spacer(modifier = Modifier.height(22.dp))
+                                }
                             }
                         }
 
@@ -551,6 +561,7 @@ fun OnlineSearchResult(
                                     SearchSectionHeader(
                                         title = if (index == 0) stringResource(R.string.search_exact_matches) else section.title,
                                         ruleAbove = ruleAbove,
+                                        modifier = Modifier.revealOnAppear("summary_header_${index}_${rows.first().id}", revealSeen, cascade = true),
                                     )
                                 }
                                 val chunked = rows.chunked(columns)
@@ -559,13 +570,15 @@ fun OnlineSearchResult(
                                     key = { chunk -> "c${columns}_summary_${index}_${chunk.first().id}" },
                                     contentType = { "resultRow" },
                                 ) { rowItems ->
-                                    ResultRowChunk(
-                                        items = rowItems,
-                                        columns = columns,
-                                        mediaMetadataId = mediaMetadata?.id,
-                                        onItemClick = onItemClick,
-                                        onItemLongClick = onItemLongClick,
-                                    )
+                                    Box(Modifier.revealOnAppear("summary_${index}_${rowItems.first().id}", revealSeen, cascade = true)) {
+                                        ResultRowChunk(
+                                            items = rowItems,
+                                            columns = columns,
+                                            mediaMetadataId = mediaMetadata?.id,
+                                            onItemClick = onItemClick,
+                                            onItemLongClick = onItemLongClick,
+                                        )
+                                    }
                                 }
                                 item(key = "summary_gap_$index") {
                                     Spacer(modifier = Modifier.height(18.dp))
@@ -610,13 +623,15 @@ fun OnlineSearchResult(
                             key = { chunk -> "c${columns}_${chunk.first().id}" },
                             contentType = { "resultRow" },
                         ) { rowItems ->
-                            ResultRowChunk(
-                                items = rowItems,
-                                columns = columns,
-                                mediaMetadataId = mediaMetadata?.id,
-                                onItemClick = onItemClick,
-                                onItemLongClick = onItemLongClick,
-                            )
+                            Box(Modifier.revealOnAppear("filtered_${rowItems.first().id}", revealSeen, cascade = true)) {
+                                ResultRowChunk(
+                                    items = rowItems,
+                                    columns = columns,
+                                    mediaMetadataId = mediaMetadata?.id,
+                                    onItemClick = onItemClick,
+                                    onItemLongClick = onItemLongClick,
+                                )
+                            }
                         }
                     }
                 }
