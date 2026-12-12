@@ -1,0 +1,11 @@
+package com.mochy.mochymusic.module.dynamic_theme
+
+import com.mochy.mochymusic.module.*
+
+class DynamicThemeModule : IntegrationsModule() {
+    override val info = Info(
+        id = "dynamic-theme",
+        name = "Dynamic Theme",
+        version = "1.0.0"
+    )
+}
