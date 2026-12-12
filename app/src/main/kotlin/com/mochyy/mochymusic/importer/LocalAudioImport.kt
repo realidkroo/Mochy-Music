@@ -56,6 +56,8 @@ suspend fun importLocalAudio(
         (metadata.embeddedArtwork ?: coverFile?.let { LocalSidecars.readCover(context, it) })
             ?.let { LocalArtwork.save(context, it) }
     }
+    // the folder the file sits in, so the local tab can show it there right away
+    val folder = localFolderOf(context, uri.toString())
     val albumTitle = metadata.album?.trim()?.takeIf { it.isNotEmpty() }
     val albumArtist = metadata.albumArtist?.trim()?.takeIf { it.isNotEmpty() } ?: metadata.artist
 
@@ -72,6 +74,7 @@ suspend fun importLocalAudio(
                     inLibrary = LocalDateTime.now(),
                     localUri = uri.toString(),
                     genre = metadata.genre.orEmpty(),
+                    localFolder = folder,
                 ),
             )
 

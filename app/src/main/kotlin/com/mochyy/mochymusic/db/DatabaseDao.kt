@@ -1157,6 +1157,17 @@ interface DatabaseDao {
     @Query("UPDATE song SET genre = :genre WHERE id = :songId")
     fun setSongGenre(songId: String, genre: String)
 
+    // local files whose folder hasn't been worked out yet
+    @Query("SELECT * FROM song WHERE isLocal AND localFolder IS NULL AND localUri IS NOT NULL")
+    suspend fun localSongsWithoutFolder(): List<SongEntity>
+
+    @Query("UPDATE song SET localFolder = :folder WHERE id = :songId")
+    fun setLocalFolder(songId: String, folder: String)
+
+    // where each song sits on its album, so a folder holding one album plays in track order
+    @Query("SELECT * FROM song_album_map WHERE songId IN (:songIds)")
+    suspend fun songAlbumMaps(songIds: List<String>): List<SongAlbumMap>
+
     // songs the genres tab can sort: tagged files, plus anything saved, liked or played for a minute, which goes by its artist's genre
     @Transaction
     @Query(
