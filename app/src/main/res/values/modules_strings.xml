@@ -593,4 +593,6 @@
     <string name="module_chart_must_have_blurb">The ones the mods think everyone should try.</string>
     <string name="module_chart_hi_res_blurb">Sources that play lossless and hi-res sound.</string>
     <string name="module_chart_minigames_blurb">Little games that run right inside Mochy.</string>
+    <string name="web_check_title">Quick check for %1$s</string>
+    <string name="web_check_body">Tap the box so %1$s can play</string>
 </resources>

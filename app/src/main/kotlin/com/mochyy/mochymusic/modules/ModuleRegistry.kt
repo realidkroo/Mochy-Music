@@ -25,6 +25,7 @@ import com.mochyy.mochymusic.module.ModuleField
 import com.mochyy.mochymusic.module.ModuleFields
 import com.mochyy.mochymusic.module.ModuleHost
 import com.mochyy.mochymusic.module.ModuleStorage
+import com.mochyy.mochymusic.module.WebCheck
 import com.mochyy.mochymusic.module.bridge.BridgedModule
 import com.mochyy.mochymusic.module.jiosaavn.JioSaavnModule
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
@@ -990,6 +991,10 @@ class ModuleRegistry @Inject constructor(
                 }
             }
         }
+
+        // only mochy's own modules get a page opened in mochy's browser, a community one could use it to follow people around the web
+        override fun webCheck(check: WebCheck): String? =
+            if (builtIn) com.mochyy.mochymusic.modules.browser.WebCheckRunner.run(context, check) else null
 
         // read on every call, so turning local network access off takes effect straight away
         override fun http(request: HttpRequest): HttpResponse {

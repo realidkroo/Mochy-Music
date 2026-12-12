@@ -82,7 +82,13 @@ interface ModuleHost {
 
     /** optional android application context handed to user-trusted .mochypck code modules (for webview/potoken/cookies); null for untrusted/jvm hosts */
     val platformContext: Any? get() = null
+
+    /** runs a site's own bot check in mochy's browser, out of sight unless it wants a tap, blocking; its token, or null when it failed, nobody passed it or the module isn't mochy's own (a default, so modules built for this version before it still load) */
+    fun webCheck(check: WebCheck): String? = null
 }
+
+/** a site's own check page, like cloudflare's turnstile, and the hidden field it fills with its token once passed; [site] is the name people see on the check */
+data class WebCheck(val url: String, val tokenField: String, val site: String)
 
 interface ModuleStorage {
     fun get(key: String): String?

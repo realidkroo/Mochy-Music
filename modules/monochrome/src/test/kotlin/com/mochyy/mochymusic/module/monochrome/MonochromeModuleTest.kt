@@ -10,6 +10,7 @@ import com.mochyy.mochymusic.module.ResolveResult
 import com.mochyy.mochymusic.module.ServerProblem
 import com.mochyy.mochymusic.module.StreamFormat
 import com.mochyy.mochymusic.module.TrackQuery
+import com.mochyy.mochymusic.module.WebCheck
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -39,12 +40,25 @@ class MonochromeModuleTest {
         }
         override fun log(message: String) = Unit
         override val folder: File = createTempDirectory("monochrome").toFile()
+
+        // what cloudflare's check gives back, null when nobody passed it
+        var checkToken: String? = "turnstile-token"
+        var checks = 0
+        override fun webCheck(check: WebCheck): String? {
+            checks++
+            return checkToken
+        }
     }
+
+    // monochrome's api trading a passed check for a session good for an hour
+    private fun session(value: String) =
+        HttpResponse(200, "{\"session\":\"$value\",\"expires\":${System.currentTimeMillis() / 1000 + 3600}}".toByteArray())
 
     private fun module(routes: (HttpRequest) -> HttpResponse? = { null }): Pair<MonochromeModule, FakeHost> {
         val host = FakeHost { request ->
             routes(request) ?: when {
                 "/search/tracks?" in request.url -> HttpResponse(200, resource("search_eastside.json").toByteArray())
+                "/session" in request.url -> session("abc")
                 "/track/" in request.url -> HttpResponse(206, eastsideHead)
                 else -> HttpResponse(404, ByteArray(0))
             }
@@ -66,7 +80,7 @@ class MonochromeModuleTest {
     fun `finds the song and streams its FLAC`() = runBlocking {
         val (module, host) = module()
         val stream = (module.resolve(eastside, emptyMap()) as ResolveResult.Found).stream
-        assertEquals("https://tracks.monochrome.st/track/157948484734181376", stream.url)
+        assertEquals("https://tracks.monochrome.st/track/157948484734181376?s=abc", stream.url)
         assertEquals(StreamFormat.Progressive, stream.format)
         assertNull(stream.drm)
         assertEquals("FLAC", stream.qualityLabel)
@@ -190,8 +204,30 @@ class MonochromeModuleTest {
         assertNull(module.addServer("audio-relay.example.dev"))
         relayUp = false
         val stream = (module.resolve(eastside, emptyMap()) as ResolveResult.Found).stream
-        assertEquals("https://tracks.monochrome.st/track/157948484734181376", stream.url)
+        assertEquals("https://tracks.monochrome.st/track/157948484734181376?s=abc", stream.url)
         assertTrue(module.accountState() is AccountState.SignedIn)
+    }
+
+    @Test
+    fun `a session the server turns down is swapped for a new check's`() = runBlocking {
+        var handedOut = 0
+        val (module, host) = module { request ->
+            when {
+                "/session" in request.url -> session(if (++handedOut == 1) "stale" else "fresh")
+                "/track/" in request.url && "s=fresh" !in request.url -> HttpResponse(401, ByteArray(0))
+                else -> null
+            }
+        }
+        val stream = (module.resolve(eastside, emptyMap()) as ResolveResult.Found).stream
+        assertEquals("https://tracks.monochrome.st/track/157948484734181376?s=fresh", stream.url)
+        assertEquals(2, host.checks)
+    }
+
+    @Test
+    fun `a check nobody passed leaves the song to the next source and says why`() = runBlocking {
+        val (module, host) = module()
+        host.checkToken = null
+        assertEquals(ResolveResult.Unavailable("Monochrome's quick check hasn't passed yet"), module.resolve(eastside, emptyMap()))
     }
 
     @Test
