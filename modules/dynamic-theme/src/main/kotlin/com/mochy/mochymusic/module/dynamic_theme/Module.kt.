@@ -1,5 +1,7 @@
 package com.mochy.mochymusic.module.dynamic_theme
 
+import android.graphics.Bitmap
+import androidx.palette.graphics.Palette
 import com.mochy.mochymusic.module.*
 
 class DynamicThemeModule : IntegrationsModule() {
@@ -8,4 +10,25 @@ class DynamicThemeModule : IntegrationsModule() {
         name = "Dynamic Theme",
         version = "1.0.0"
     )
+
+    override fun onEnable() {
+        super.onEnable()
+        player.addTrackChangeListener { track ->
+            track.artworkBitmap?.let { bitmap ->
+                extractAndApplyTheme(bitmap)
+            }
+        }
+    }
+
+    private fun extractAndApplyTheme(bitmap: Bitmap) {
+        Palette.from(bitmap).generate { palette ->
+            val dominantColor = palette?.getDominantColor(0xFF121212.toInt()) ?: 0xFF121212.toInt()
+            val vibrantColor = palette?.getVibrantColor(dominantColor) ?: dominantColor
+            
+            themeManager.updateColors(
+                primary = vibrantColor,
+                background = dominantColor
+            )
+        }
+    }
 }
