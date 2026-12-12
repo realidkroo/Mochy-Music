@@ -303,14 +303,21 @@ suspend fun downloadApk(
     }
 }
 
+// every release names its apk the same, so the tag goes in front or an older download passes for the new one
 fun apkFileFor(context: Context, release: GithubRelease): File =
-    ApkVerifier.safeApkFile(context, release.apkName)
+    ApkVerifier.safeApkFile(context, listOf(release.tag, release.apkName.orEmpty()).filter { it.isNotBlank() }.joinToString("-"))
 
 fun isDownloaded(context: Context, release: GithubRelease): Boolean {
     val f = apkFileFor(context, release)
     if (!f.exists() || f.length() <= 0L) return false
     val sizeMatches = release.apkSizeBytes <= 0L || f.length() == release.apkSizeBytes
-    return sizeMatches && ApkVerifier.verifyUpdateApk(context, f)
+    return sizeMatches && ApkVerifier.verifyUpdateApk(context, f) && isApkOf(context, f, release)
+}
+
+// the apk has to say it's this release itself, or the installer says it's already installed and nothing changes
+private fun isApkOf(context: Context, apk: File, release: GithubRelease): Boolean {
+    val inside = ApkVerifier.archiveVersionName(context, apk) ?: return false
+    return parseFullVersion(inside).copy(buildNumber = 0) == parseFullVersion("${release.title} ${release.tag}").copy(buildNumber = 0)
 }
 
 fun canInstallPackages(context: Context): Boolean =

@@ -155,6 +155,10 @@ object ApkVerifier {
         return true
     }
 
+    /** the version name written inside a downloaded apk, null when it can't be read */
+    fun archiveVersionName(context: Context, apk: File): String? =
+        readArchivePackageInfo(context.packageManager, apk.absolutePath)?.versionName
+
     @Suppress("DEPRECATION")
     private fun installedSigningDigests(pm: PackageManager, packageName: String): Set<String> = runCatching {
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
