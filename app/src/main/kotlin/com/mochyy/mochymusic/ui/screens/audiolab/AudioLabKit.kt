@@ -576,8 +576,11 @@ fun LabSelect(
     modifier: Modifier = Modifier,
     mutedIndex: Int = 0,
     maxListHeight: Dp = 264.dp,
+    // a rounder, outline-free field for headers, fully round while closed
+    pill: Boolean = false,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
+    val pillCorner = animateDpAsState(if (open) 16.dp else 20.dp, tween(LabSelectUnrollMs), label = "selectCorner")
     val chevron by animateFloatAsState(if (open) 180f else 0f, spring(dampingRatio = 0.8f, stiffness = 420f), label = "chevron")
     val edge by animateColorAsState(if (open) LabSelectEdgeOpen else LabSelectEdge, tween(180), label = "selectEdge")
     val listScroll = rememberScrollState()
@@ -594,20 +597,32 @@ fun LabSelect(
         bringIntoView.bringIntoView()
     }
 
+    val frame = if (pill) {
+        // the corner is read in the layer, so its ease doesn't recompose the field every frame
+        Modifier
+            .graphicsLayer {
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(pillCorner.value)
+                clip = true
+            }
+            .background(LabSelectColor)
+    } else {
+        Modifier
+            .clip(LabSelectShape)
+            .background(LabSelectColor)
+            .border(1.dp, edge, LabSelectShape)
+    }
     Column(
         modifier
             .fillMaxWidth()
             .bringIntoViewRequester(bringIntoView)
-            .clip(LabSelectShape)
-            .background(LabSelectColor)
-            .border(1.dp, edge, LabSelectShape),
+            .then(frame),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(if (pill) 40.dp else 50.dp)
                 .clickable { open = !open }
-                .padding(start = 16.dp, end = 12.dp),
+                .padding(start = if (pill) 14.dp else 16.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
