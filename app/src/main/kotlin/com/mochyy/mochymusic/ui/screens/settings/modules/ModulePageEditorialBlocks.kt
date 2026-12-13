@@ -501,7 +501,7 @@ internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
             }
         }
 
-        // 1) "Top Picks for You" — follows personalized recommendations (dailyDiscover + similarRecommendations + lead catalog picks)
+        // the picks row follows the listener: daily discover, similar picks, then the feed's lead items
         // the words read here, so the list below is built from plain strings and rebuilt only when they change
         val madeForYou = pageLabel(block.labels, "madeForYou", R.string.page_label_made_for_you)
         val mixedFromListening = stringResource(R.string.page_label_mixed_from_listening)
