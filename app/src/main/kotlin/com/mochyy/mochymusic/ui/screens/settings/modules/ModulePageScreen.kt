@@ -294,7 +294,7 @@ internal fun ModulePage(
                     .fillMaxSize()
                     .verticalScroll(scrollState)
                     .windowInsetsPadding(appliedInsets)
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = 16.dp),
             ) {
                 ScaledContent(scale) { Column { PageBlocks(page.blocks, blocks, glass) } }
                 Spacer(Modifier.height(24.dp))
