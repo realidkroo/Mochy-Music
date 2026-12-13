@@ -415,6 +415,24 @@ fun NavGraphBuilder.navigationBuilder(
         }
     }
 
+    // one folder of the local tab, the path rides as a query so the folder of files with no known place opens too
+    coverSourceComposable(
+        route = com.mochyy.mochymusic.ui.screens.library.LocalFolderRoutePattern,
+        arguments = listOf(
+            navArgument("path") {
+                type = NavType.StringType
+                defaultValue = ""
+            },
+        ),
+    ) {
+        com.mochyy.mochymusic.ui.screens.library.LocalFolderScreen(navController = navController)
+    }
+
+    // manage folders on the local tab, built from the settings rows
+    settingsGridComposable(com.mochyy.mochymusic.ui.screens.library.MusicFoldersRoute) {
+        com.mochyy.mochymusic.ui.screens.library.MusicFoldersScreen(navController = navController)
+    }
+
     // Everything one service brought in, whatever playlist it went into: Imported from Spotify.
     coverSourceComposable(
         route = "library/imported/{source}",
