@@ -82,6 +82,7 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
+import com.mochyy.mochymusic.importer.LocalSongRemoval
 import com.mochyy.mochymusic.utils.followAppProxy
 import com.mochyy.mochymusic.utils.hasOriginIsland
 import com.mochyy.mochymusic.backend.CatalogBackend
@@ -3305,6 +3306,11 @@ class MusicService :
             val songToToggle = currentSong.first()
             songToToggle?.let {
                 val isInLibrary = it.song.inLibrary != null
+                // a file from the phone stays in the local list while its row is there, so taking it out of the library removes it the way the song menu's remove from list does
+                if (isInLibrary && LocalSongRemoval.isPhoneFile(it.id)) {
+                    LocalSongRemoval.remove(this@MusicService, listOf(it.id))
+                    return@let
+                }
                 val token = if (isInLibrary) it.song.libraryRemoveToken else it.song.libraryAddToken
 
                 token?.let { feedbackToken ->
