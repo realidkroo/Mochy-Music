@@ -2,6 +2,9 @@
 
 package com.mochyy.mochymusic.playback
 
+import android.content.Intent
+import androidx.media3.exoplayer.offline.DownloadService
+import com.mochyy.mochymusic.importer.LocalFolderPaths
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -55,14 +58,14 @@ data class ExportChoice(val layout: ExportLayout, val covers: Boolean, val lyric
 sealed interface ExportStep {
     data object Idle : ExportStep
     data class Working(val done: Int, val total: Int) : ExportStep
-    data class Done(val songs: Int, val skipped: Int) : ExportStep
+    data class Done(val songs: Int, val skipped: Int, val moved: Boolean = false) : ExportStep
     data class Failed(val message: String) : ExportStep
 }
 
 // abstracts writing exported songs to either a SAF DocumentTree (any user-picked folder) or a direct File folder (e.g. SD card)
 private interface ExportSink {
     fun folder(path: List<String>): String
-    fun write(folderKey: String, name: String, block: (OutputStream) -> Unit)
+    fun write(folderKey: String, name: String, block: (OutputStream) -> Unit): Uri
 }
 
 private class TreeExportSink(private val documents: DocumentTree) : ExportSink {
@@ -73,7 +76,7 @@ private class TreeExportSink(private val documents: DocumentTree) : ExportSink {
         path.fold(root) { parent, name -> documents.folder(parent, name) }
     }
 
-    override fun write(folderKey: String, name: String, block: (OutputStream) -> Unit) =
+    override fun write(folderKey: String, name: String, block: (OutputStream) -> Unit): Uri =
         documents.write(folderKey, name, block)
 }
 
@@ -90,7 +93,7 @@ private class FileExportSink(baseDir: File) : ExportSink {
         return dir.path
     }
 
-    override fun write(folderKey: String, name: String, block: (OutputStream) -> Unit) {
+    override fun write(folderKey: String, name: String, block: (OutputStream) -> Unit): Uri {
         val dir = folders[folderKey] ?: File(folderKey)
         val target = File(dir, name)
         val tmp = File(dir, ".$name.tmp")
@@ -111,6 +114,7 @@ private class FileExportSink(baseDir: File) : ExportSink {
             tmp.delete()
             throw error
         }
+        return Uri.fromFile(target)
     }
 }
 
@@ -129,16 +133,23 @@ class DownloadExporter @Inject constructor(
     private val _step = MutableStateFlow<ExportStep>(ExportStep.Idle)
     val step: StateFlow<ExportStep> = _step.asStateFlow()
 
-    fun start(tree: Uri, choice: ExportChoice) = launchExport(choice) { TreeExportSink(DocumentTree(context.contentResolver, tree)) }
+    fun start(tree: Uri, choice: ExportChoice) = launchExport(choice, move = false) { TreeExportSink(DocumentTree(context.contentResolver, tree)) }
+
+    /** move to local: the same export into a picked folder, then each song plays from its new file and its download is removed */
+    fun startMove(tree: Uri, choice: ExportChoice) = launchExport(choice, move = true) {
+        // the songs will play from this folder for good, so access to it has to outlive the app restarting
+        context.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        TreeExportSink(DocumentTree(context.contentResolver, tree))
+    }
 
     /** exports directly into [root]/mochy-preserve using plain file I/O (used for one-tap SD card export) */
-    fun startToFolder(root: File, choice: ExportChoice) = launchExport(choice) { FileExportSink(root) }
+    fun startToFolder(root: File, choice: ExportChoice) = launchExport(choice, move = false) { FileExportSink(root) }
 
-    private fun launchExport(choice: ExportChoice, makeSink: () -> ExportSink) {
+    private fun launchExport(choice: ExportChoice, move: Boolean, makeSink: () -> ExportSink) {
         if (_step.value is ExportStep.Working) return
         _step.value = ExportStep.Working(0, 0)
         scope.launch {
-            runCatching { export(makeSink(), choice) }
+            runCatching { export(makeSink(), choice, move) }
                 .onSuccess { _step.value = it }
                 .onFailure {
                     Log.e("DownloadExporter", "Export stopped", it)
@@ -151,13 +162,16 @@ class DownloadExporter @Inject constructor(
         if (_step.value !is ExportStep.Working) _step.value = ExportStep.Idle
     }
 
-    private suspend fun export(sink: ExportSink, choice: ExportChoice): ExportStep.Done {
+    private suspend fun export(sink: ExportSink, choice: ExportChoice, move: Boolean): ExportStep.Done {
         val ids = downloadUtil.downloads.value.values.filter { it.state == Download.STATE_COMPLETED }.map { it.request.id }
         val songs = if (ids.isEmpty()) emptyList() else database.getSongsByIds(ids)
-        val entries = when (choice.layout) {
+        val laidOut = when (choice.layout) {
             ExportLayout.Playlists -> byPlaylist(songs)
             ExportLayout.Albums -> byAlbum(songs)
         }
+        // a moved song becomes one file, in the first folder it would have gone to, so it never shows up twice in local
+        val entries = if (move) laidOut.distinctBy { it.song.id } else laidOut
+        val moved = HashMap<String, Uri>()
         val usedNames = HashMap<List<String>, MutableSet<String>>()
         val coveredFolders = HashSet<List<String>>()
         val covers = CoverMemo()
@@ -175,7 +189,8 @@ class DownloadExporter @Inject constructor(
             val base = uniqueName(usedNames.getOrPut(entry.path) { HashSet() }, baseName(entry.song))
             val lyrics = if (choice.lyrics) lyricsOf(entry.song.id) else null
             val cover = if (choice.covers) (entry.folderCover ?: entry.song.song.thumbnailUrl)?.let { covers.get(it) } else null
-            writeAudio(sink, folder, base, audio, tagsOf(entry.song, lyrics?.first, cover), copyBuffer)
+            val written = writeAudio(sink, folder, base, audio, tagsOf(entry.song, lyrics?.first, cover), copyBuffer)
+            if (move) moved[entry.song.id] = written
 
             lyrics?.let { (text, ext) ->
                 sink.write(folder, "$base.$ext") { it.write(text.toByteArray()) }
@@ -186,7 +201,22 @@ class DownloadExporter @Inject constructor(
                 if (name != null) runCatching { sink.write(folder, name) { it.write(cover.jpeg) } }
             }
         }
-        return ExportStep.Done(songs = entries.size - skipped, skipped = skipped)
+        if (move) makeLocal(moved)
+        return ExportStep.Done(songs = entries.size - skipped, skipped = skipped, moved = move)
+    }
+
+    // each moved song keeps its id, likes, history and playlists, plays from its new file on the local tab, and its download goes
+    private suspend fun makeLocal(moved: Map<String, Uri>) {
+        if (moved.isEmpty()) return
+        val folders = LocalFolderPaths.resolve(context, moved.values.map { it.toString() })
+        val songs = database.getSongsByIds(moved.keys.toList())
+        database.transaction {
+            songs.forEach { song ->
+                val uri = moved[song.id]?.toString() ?: return@forEach
+                update(song.song.copy(isLocal = true, localUri = uri, localFolder = folders[uri].orEmpty()))
+            }
+        }
+        moved.keys.forEach { DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, it, false) }
     }
 
     // liked songs and each playlist get a folder under Playlist, everything in neither goes in Music
@@ -255,13 +285,12 @@ class DownloadExporter @Inject constructor(
     }
 
     // the song's own audio, only youtube's webm opus moves into an .opus file since players skip .webm; opus and flac carry the song's tags
-    private fun writeAudio(sink: ExportSink, folder: String, base: String, audio: CachedAudio, tags: ExportTags, buffer: ByteArray) {
+    private fun writeAudio(sink: ExportSink, folder: String, base: String, audio: CachedAudio, tags: ExportTags, buffer: ByteArray): Uri {
         if (audio.extension == "webm" && Build.VERSION.SDK_INT >= 29) {
             val temp = File.createTempFile("export", ".opus", context.cacheDir)
             try {
                 if (OggOpusRemux.remux(audio.spans, temp)) {
-                    sink.write(folder, "$base.opus") { out -> temp.inputStream().buffered(256 * 1024).use { ExportTagWriter.copyOpus(it, out, tags) } }
-                    return
+                    return sink.write(folder, "$base.opus") { out -> temp.inputStream().buffered(256 * 1024).use { ExportTagWriter.copyOpus(it, out, tags) } }
                 }
             } finally {
                 temp.delete()
@@ -271,11 +300,10 @@ class DownloadExporter @Inject constructor(
         if (audio.extension == "m4a") {
             Mp4FlacRemux.flacHeader(audio.spans)?.let { header ->
                 val tagged = ExportTagWriter.retagFlacHeader(header, tags) ?: header
-                sink.write(folder, "$base.flac") { out -> Mp4FlacRemux.write(audio.spans, tagged, out) }
-                return
+                return sink.write(folder, "$base.flac") { out -> Mp4FlacRemux.write(audio.spans, tagged, out) }
             }
         }
-        sink.write(folder, "$base.${audio.extension}") { out ->
+        return sink.write(folder, "$base.${audio.extension}") { out ->
             when (audio.extension) {
                 "opus" -> audio.open().use { ExportTagWriter.copyOpus(it, out, tags) }
                 "flac" -> audio.open().use { ExportTagWriter.copyFlac(it, out, tags) }
@@ -309,6 +337,7 @@ class DownloadExporter @Inject constructor(
         year = song.song.year ?: song.album?.year,
         lyrics = lyrics?.let { LyricsFileReader.parse(it.toByteArray()) ?: it },
         cover = cover,
+        mochyId = song.id,
     )
 
     // null when the download isn't whole, so a broken song is skipped rather than written out short

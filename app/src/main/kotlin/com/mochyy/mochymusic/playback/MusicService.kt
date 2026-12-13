@@ -5964,7 +5964,8 @@ class MusicService :
             uri?.scheme == "content" || uri?.scheme == "file" -> uri.toString()
             // an imported file queued by id only would otherwise be looked up on youtube
             mediaId.startsWith("LOCAL_") -> database.song(mediaId).first()?.song?.localUri
-            else -> null
+            // a download moved to local keeps its youtube id, so its file is looked up the same way
+            else -> database.song(mediaId).first()?.song?.takeIf { it.isLocal }?.localUri
         }
         if (file != null) {
             forgetModuleFacts(mediaId)
