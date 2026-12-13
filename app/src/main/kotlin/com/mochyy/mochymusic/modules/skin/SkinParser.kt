@@ -55,6 +55,10 @@ internal object SkinParser {
         val parsedGlass = (glass as? JsonObject)?.let(::glass)?.takeIf { fromZip }
         val parsedBar = (bar as? JsonObject)?.let { SkinBarParser.bar(it, fromZip = fromZip) }
         val parsedMini = (mini as? JsonObject)?.let { SkinPlayerParser.mini(it, moduleName, fromZip = fromZip) }
+        // a slimmer or wider pill, like the 50dp one apple's mini player sits in; mochy's 64dp and 24dp sides otherwise
+        val parsedMiniPill = (mini as? JsonObject)?.takeIf { it["height"] != null || it["side"] != null }?.let {
+            SkinMiniPill(height = (it.float("height") ?: 64f).coerceIn(44f, 72f).dp, side = (it.float("side") ?: 24f).coerceIn(8f, 40f).dp)
+        }
         val parsedFloating = SkinExtrasParser.floating(floating)
         val parsedSheet = SkinExtrasParser.sheetStyle(sheet)
         val parsedAppBg = SkinExtrasParser.appBackground(appBackground ?: background, fromZip, ::pageBackground)
@@ -83,6 +87,7 @@ internal object SkinParser {
             glass = parsedGlass,
             bar = parsedBar,
             mini = parsedMini,
+            miniPill = parsedMiniPill,
             surface = surface,
             floating = parsedFloating,
             sheet = parsedSheet,

@@ -31,6 +31,8 @@ class ModuleSkin(
     val bar: SkinBar? = null,
     /** the look's own mini player: its blocks in a row beside mochy's cover, over the pill */
     val mini: SkinPlayer? = null,
+    /** how tall the phone's mini player pill is and how far in from the screen's sides, when the look wants its own */
+    val miniPill: SkinMiniPill? = null,
     /** optional live framebuffer bridge when this skin comes from a signed code module */
     val surface: SurfaceBridge? = null,
     /** optional styling for mochy's floating lyrics bubble overlay */
@@ -133,6 +135,10 @@ data class SkinGlassFallback(
     val rim: SkinColor? = null,
     val sheen: Float = 0.08f,
 )
+
+/** the phone's mini player pill: its height and its gap from each side of the screen */
+@Immutable
+data class SkinMiniPill(val height: Dp, val side: Dp)
 
 /** a glass of the module's own for the nav bar and mini player: its agsl file, the blur it reads through, how far past the bar it may read, its own uniforms, and whether mochy still draws its hairline and shadow round the bars */
 @Immutable

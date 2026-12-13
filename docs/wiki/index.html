@@ -2499,6 +2499,7 @@ half4 main(float2 p) {
 <tr><td><code>blocks</code></td><td>what's in the row</td><td></td></tr>
 <tr><td><code>background</code></td><td>a player background, drawn inside the pill over mochy's glass. left out, the glass shows as it is</td><td></td></tr>
 <tr><td><code>padding</code></td><td>room at the row's ends, 0–32</td><td>0</td></tr>
+<tr><td><code>height</code>, <code>side</code></td><td>the pill's own height (44–72) and its gap from each side of the screen (8–40), for a slimmer pill like apple's; the cover and everything that leaves room for the mini player follow it</td><td>64, 24</td></tr>
 <tr><td><code>align</code></td><td>how its words line up</td><td>center</td></tr>
 </table></div>
 <div class="note">it shows on phones; a tablet or a phone on its side keeps mochy's wide bar and its mini player. a tap on the pill outside your buttons opens the player, as always. keep it small: the pill is 64 dp tall, so 36 dp buttons and 14 sp words fit best. anything that moves (a visualizer, a loop) runs while the mini player shows, so use them gently.</div>
