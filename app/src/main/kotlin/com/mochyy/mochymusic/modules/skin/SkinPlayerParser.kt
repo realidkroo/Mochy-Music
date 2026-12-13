@@ -433,6 +433,7 @@ internal object SkinPlayerParser {
                 style = when (o.string("style")?.lowercase()) {
                     "thick" -> ProgressStyle.Thick
                     "pill" -> ProgressStyle.Pill
+                    "thin", "capsule", "interactive" -> ProgressStyle.Thin
                     else -> ProgressStyle.Line
                 },
                 color = skinColor(o.string("color")) ?: SkinColor.Ink,
@@ -614,6 +615,7 @@ internal object SkinPlayerParser {
             style = when (o.string("style")?.lowercase()) {
                 "thick" -> ProgressStyle.Thick
                 "pill" -> ProgressStyle.Pill
+                "thin", "capsule", "interactive" -> ProgressStyle.Thin
                 else -> ProgressStyle.Line
             },
             color = skinColor(o.string("color")) ?: SkinColor.Ink,

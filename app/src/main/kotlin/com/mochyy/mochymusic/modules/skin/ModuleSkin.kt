@@ -427,7 +427,7 @@ data class SkinCondition(val key: String, val value: String?, val negate: Boolea
 
 enum class CoverShape { Square, Rounded, Circle }
 
-enum class ProgressStyle { Line, Thick, Pill }
+enum class ProgressStyle { Line, Thick, Pill, Thin }
 
 enum class VisualizerStyle { Bars, Mirror, Wave, Dots, Ring }
 

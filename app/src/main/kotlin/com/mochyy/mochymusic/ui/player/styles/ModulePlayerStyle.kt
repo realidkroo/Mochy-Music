@@ -705,20 +705,32 @@ private fun SkinProgress(block: SkinBlock.Progress, context: SkinContext, modifi
     val interactive = LocalStyleInteractive.current
     val played = context.color(block.color)
     val rest = context.color(block.track)
-    val thickness = when (block.style) {
+    // where a drag holds the bar, so it follows the finger instead of the song until it's let go
+    val held = remember { mutableFloatStateOf(-1f) }
+    val dragging = held.floatValue >= 0f
+    val dynamicThickness by androidx.compose.animation.core.animateDpAsState(
+        targetValue = when (block.style) {
+            ProgressStyle.Line -> 3.dp
+            ProgressStyle.Thick -> 7.dp
+            ProgressStyle.Pill -> 14.dp
+            ProgressStyle.Thin -> if (dragging) 12.dp else 7.dp
+        },
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 420f),
+        label = "skinProgressThickness",
+    )
+    val baseHeight = when (block.style) {
         ProgressStyle.Line -> 3.dp
         ProgressStyle.Thick -> 7.dp
         ProgressStyle.Pill -> 14.dp
+        ProgressStyle.Thin -> 12.dp
     }
-    // where a drag holds the bar, so it follows the finger instead of the song until it's let go
-    val held = remember { mutableFloatStateOf(-1f) }
     val duration = context.duration
     val seekable = block.seek && !context.preview && connection != null
     Column(modifier.fillMaxWidth()) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(thickness + 20.dp)
+                .height(baseHeight + 20.dp)
                 .then(
                     if (!seekable) Modifier else Modifier
                         .pointerInput(duration) {
@@ -747,7 +759,7 @@ private fun SkinProgress(block: SkinBlock.Progress, context: SkinContext, modifi
                 .drawBehind {
                     val fraction = held.floatValue.takeIf { it >= 0f }
                         ?: (context.position.positionMs().toFloat() / duration).coerceIn(0f, 1f)
-                    val stroke = thickness.toPx()
+                    val stroke = dynamicThickness.toPx()
                     val y = size.height / 2f
                     val start = stroke / 2f
                     val end = size.width - stroke / 2f
