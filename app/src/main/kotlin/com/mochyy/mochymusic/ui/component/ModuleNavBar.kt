@@ -192,7 +192,8 @@ internal fun ModuleNavBar(
                     bar = bar,
                     cfg = collapseCfg,
                     activeSlot = slots.getOrNull(selectedIndex) ?: slots.firstOrNull(),
-                    standaloneSlot = slots.getOrNull(standaloneIdx),
+                    // on the standalone tab itself the left orb already shows it, so a second one would only repeat it
+                    standaloneSlot = slots.getOrNull(standaloneIdx)?.takeIf { selectedIndex != standaloneIdx },
                     standaloneSelected = standaloneIdx >= 0 && selectedIndex == standaloneIdx,
                     glassState = glassState,
                     accentWash = accentWash,
