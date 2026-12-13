@@ -2279,6 +2279,9 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                 height = 450.dp,
                 scrollProgress = { 0f },
                 background = bgState,
+                // the photo stays sharp up top and only frosts into the page under the name and buttons
+                topBlur = false,
+                bottomBlurFraction = 0.42f,
             )
             Box(
                 Modifier
