@@ -2,15 +2,9 @@
 
 package com.mochyy.mochymusic.ui.component
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -172,22 +167,28 @@ internal fun ModuleNavBar(
         mainSlots.getOrNull(index)?.let { onSlot(it, index == mainSelectedIndex) }
     }
 
+    // one spring folds the bar into its current tab's orb, lets the standalone tab pinch off to the right and drops the mini player in between
+    val collapse = animateFloatAsState(
+        targetValue = if (isCollapsed) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.76f, stiffness = 340f),
+        label = "moduleNavBarCollapse",
+    )
+    // both rows are there only while it moves, read through derived flags so the spring's frames don't recompose the bar
+    val showFull by remember { derivedStateOf { collapse.value < 0.999f } }
+    val showFolded by remember { derivedStateOf { collapse.value > 0.001f } }
+    val foldedHeightPx = with(density) { (collapseCfg?.collapsedHeight ?: height).toPx() }
+
     Box(modifier = modifier) {
-        AnimatedContent(
-            targetState = isCollapsed,
-            transitionSpec = {
-                (fadeIn(tween(180)) + scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f)))
-                    .togetherWith(fadeOut(tween(140)) + scaleOut(targetScale = 0.94f, animationSpec = tween(140)))
-            },
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
                 .padding(horizontal = bar.side, vertical = 8.dp)
                 .align(Alignment.TopCenter),
-            label = "moduleNavBarCollapse",
-        ) { collapsed ->
-            if (collapsed && collapseCfg != null) {
+        ) {
+            if (showFolded && collapseCfg != null) {
                 CollapsedInlineBar(
+                    progress = { collapse.value },
                     active = active,
                     bar = bar,
                     cfg = collapseCfg,
@@ -204,9 +205,22 @@ internal fun ModuleNavBar(
                     onStandaloneTap = { slot -> onSlot(slot, standaloneIdx == selectedIndex) },
                     onSearchDoubleTap = onSearchDoubleTap,
                 )
-            } else {
+            }
+            if (showFull) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        // folding: the whole bar shrinks into the orb at its left end and fades as the orb takes over
+                        .graphicsLayer {
+                            val c = collapse.value
+                            if (c <= 0f) return@graphicsLayer
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                            val fold = c * c * (3f - 2f * c)
+                            scaleX = 1f + (foldedHeightPx / size.width.coerceAtLeast(1f) - 1f) * fold
+                            scaleY = 1f + (foldedHeightPx / size.height.coerceAtLeast(1f) - 1f) * fold
+                            alpha = (1f - c / 0.55f).coerceIn(0f, 1f)
+                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                        },
                     horizontalArrangement = Arrangement.spacedBy(collapseCfg?.gap ?: 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -286,6 +300,8 @@ internal fun ModuleNavBar(
 /** compact scroll-collapsed row: active-tab orb + inline mini-player glass pill + optional detached standalone tab orb */
 @Composable
 private fun CollapsedInlineBar(
+    // 0 open to 1 folded, read only in layers
+    progress: () -> Float,
     active: ActiveBar,
     bar: SkinBar,
     cfg: BarCollapseConfig,
@@ -317,6 +333,15 @@ private fun CollapsedInlineBar(
     ) {
         if (activeSlot != null) {
             StandaloneGlassOrb(
+                // the current tab's orb is where the bar folds into, it settles out of a slightly bigger blob
+                modifier = Modifier.graphicsLayer {
+                    val c = progress()
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                    alpha = ((c - 0.2f) / 0.45f).coerceIn(0f, 1f)
+                    val s = 1f + 0.22f * (1f - c)
+                    scaleX = s
+                    scaleY = s
+                },
                 slot = activeSlot,
                 bar = bar,
                 active = active,
@@ -340,6 +365,14 @@ private fun CollapsedInlineBar(
                 modifier = Modifier
                     .weight(1f)
                     .height(pillHeight)
+                    // the mini player drops down out of its own pill into the gap the fold leaves
+                    .graphicsLayer {
+                        val c = progress()
+                        alpha = ((c - 0.3f) / 0.5f).coerceIn(0f, 1f)
+                        translationY = -(1f - c) * (pillHeight + cfg.gap).toPx()
+                        val s = 1f + 0.08f * (1f - c)
+                        scaleX = s
+                    }
                     .press3D(maxTilt = 3f, pressedScale = 0.985f)
                     .then(if (bar.shadow) Modifier.dropShadow(shape, ChromeShadow) else Modifier)
                     .clip(shape)
@@ -433,6 +466,15 @@ private fun CollapsedInlineBar(
         }
         if (standaloneSlot != null) {
             StandaloneGlassOrb(
+                // the standalone tab pinches off the bar's right end like a drop: stretched toward the bar, then round
+                modifier = Modifier.graphicsLayer {
+                    val c = progress()
+                    transformOrigin = TransformOrigin(1f, 0.5f)
+                    alpha = (c / 0.3f).coerceIn(0f, 1f)
+                    val pinch = (1f - c) * (1f - c)
+                    scaleX = 1f + 0.45f * pinch
+                    scaleY = 1f - 0.18f * pinch
+                },
                 slot = standaloneSlot,
                 bar = bar,
                 active = active,
@@ -465,6 +507,7 @@ private fun StandaloneGlassOrb(
     obscured: () -> Boolean,
     onTap: () -> Unit,
     onDoubleTap: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     val viewConfiguration = LocalViewConfiguration.current
     val interaction = remember { MutableInteractionSource() }
@@ -475,7 +518,7 @@ private fun StandaloneGlassOrb(
     val label = slot.tab.label ?: slot.screen?.let { stringResource(it.titleId) }
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier
+        modifier = modifier
             .size(size)
             .press3D(maxTilt = 4f, pressedScale = 0.94f)
             .then(if (bar.shadow) Modifier.dropShadow(CircleShape, ChromeShadow) else Modifier)
