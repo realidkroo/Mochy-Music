@@ -39,7 +39,9 @@ import kotlin.io.path.createTempDirectory
 // a module behind the bridge in a class loader of its own, the way mochy loads one from a zip: if anything but the shared package crossed, these would throw
 class BridgeTest {
 
-    private class FakeHost : ModuleHost {
+    private class FakeHost : ModuleHost, com.mochyy.mochymusic.module.LibExpose.Host {
+        override fun playlists(request: String): String = "reply:$request"
+
         val saved = HashMap<String, String>()
         val logs = ArrayList<String>()
         val requests = ArrayList<HttpRequest>()
@@ -68,7 +70,7 @@ class BridgeTest {
     // the module's own copy of everything it runs on, mochy's classes only reachable through the shared package
     private fun isolated(): URLClassLoader {
         val homes = listOf(
-            ModuleSide::class.java, FakeModule::class.java, MochyModule::class.java, KotlinVersion::class.java,
+            com.mochyy.mochymusic.module.LibExpose::class.java, ModuleSide::class.java, FakeModule::class.java, MochyModule::class.java, KotlinVersion::class.java,
             Job::class.java, Json::class.java, SerializationException::class.java,
         ).map { it.protectionDomain.codeSource.location }.distinct()
         return URLClassLoader(homes.toTypedArray(), BridgeOnlyParent(javaClass.classLoader))
@@ -80,6 +82,15 @@ class BridgeTest {
         val host = FakeHost()
         module.attach(host)
         return module to host
+    }
+
+    @Test
+    fun startupCanReadThroughTheIsolatedPlaylistBridge() = runBlocking {
+        val (module, host) = open(PlaylistPack::class.java.name)
+        assertTrue(module.supportsLibExpose)
+        module.startPlaylistSync()
+        assertEquals(listOf("reply:list"), host.logs)
+        assertFalse(open().first.supportsLibExpose)
     }
 
     @Test

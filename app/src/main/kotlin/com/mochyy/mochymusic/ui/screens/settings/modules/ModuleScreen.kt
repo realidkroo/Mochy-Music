@@ -161,6 +161,7 @@ fun ModuleScreen(navController: NavController, id: String, viewModel: ModulesVie
                     OpenIntegrationCard(onClick = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.integrations.integrationManageRoute(id)) })
                 }
                 if (entry.adds(ModuleFeature.AudioSource)) DataSaverCard(entry)
+                PlaylistPermissions(entry)
                 ModuleOptions(
                     entry = entry,
                     onPick = { choice, option -> viewModel.setPick(id, choice, option) },

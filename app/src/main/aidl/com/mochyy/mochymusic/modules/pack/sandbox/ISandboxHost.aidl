@@ -11,4 +11,6 @@ interface ISandboxHost {
     Blob http(in Blob head, in Blob body);
 
     void log(String message);
+
+    Blob playlists(in Blob request);
 }

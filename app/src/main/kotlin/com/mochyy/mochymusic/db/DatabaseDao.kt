@@ -236,6 +236,10 @@ interface DatabaseDao {
     @Query("SELECT * FROM playlist_song_map WHERE playlistId = :playlistId ORDER BY position")
     fun playlistSongs(playlistId: String): Flow<List<PlaylistSong>>
 
+    @Transaction
+    @Query("SELECT * FROM playlist_song_map WHERE playlistId = :playlistId ORDER BY position, id")
+    fun playlistSongsBlocking(playlistId: String): List<PlaylistSong>
+
     @Query("SELECT DISTINCT playlistId FROM playlist_song_map WHERE songId IN (:songIds)")
     suspend fun playlistIdsContainingSongs(songIds: List<String>): List<String>
 
