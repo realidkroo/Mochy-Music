@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="customise_font">Шрифт</string>
+    <string name="customise_font_open_customizer">Открыть настройку шрифтов</string>
+    <string name="customise_font_default">По умолчанию</string>
+    <string name="customise_font_system">Системный</string>
+    <string name="customise_font_custom">Свой</string>
+    <string name="customise_font_sample">Сейчас играет · АБВ 123</string>
+    <string name="customise_font_import">Импортировать шрифт</string>
+    <string name="customise_font_replace">Заменить</string>
+    <string name="customise_font_remove">Удалить</string>
+    <string name="customise_font_file_help">Выберите файл .ttf или .otf размером до 32 МБ.</string>
+    <string name="customise_font_missing">Импортированный шрифт недоступен на этом устройстве. Импортируйте его снова, чтобы использовать.</string>
+    <string name="customise_font_invalid">Этот файл не является поддерживаемым шрифтом. Выберите файл .ttf или .otf.</string>
+    <string name="customise_font_too_large">Размер шрифта превышает ограничение в 32 МБ.</string>
+    <string name="customise_font_storage_error">Не удалось открыть выбор файла или сохранить настройку шрифта.</string>
+
+    <string name="customise_font_role_heading">Заголовок</string>
+    <string name="customise_font_role_subheading">Подзаголовок</string>
+    <string name="customise_font_role_global">Общий</string>
+    <string name="customise_font_follow_global">Как общий</string>
+    <string name="customise_font_following_value">%1$s · Общий</string>
+    <string name="customise_font_picker_title">Шрифт: %1$s</string>
+    <string name="customise_font_reset_role">Сбросить шрифт (%1$s)</string>
+    <string name="customise_font_style_bold">Жирный</string>
+    <string name="customise_font_style_italic">Курсив</string>
+    <string name="customise_font_style_light">Тонкий</string>
+    <string name="customise_font_kind_builtin">Встроенный</string>
+    <string name="customise_font_kind_variable">Вариативный</string>
+    <string name="customise_font_kind_custom">Свой</string>
+    <string name="customise_font_single_style">Только обычный</string>
+    <string name="customise_font_meta_pair">%1$s · %2$s</string>
+    <string name="customise_font_summary_custom">%1$s · особые стили</string>
+    <string name="customise_font_preview_heading">Привет</string>
+    <string name="customise_font_preview_subheading">Недавно прослушано</string>
+    <string name="customise_font_preview_track_1">Полуночное эхо</string>
+    <string name="customise_font_preview_artist_1">Mochy Mix</string>
+    <string name="customise_font_preview_track_2">Бархатный горизонт</string>
+    <string name="customise_font_preview_artist_2">Ночной драйв</string>
+    <string name="customise_font_preview_track_3">Тихий шум</string>
+    <string name="customise_font_preview_artist_3">Lo-Fi Sessions</string>
+</resources>

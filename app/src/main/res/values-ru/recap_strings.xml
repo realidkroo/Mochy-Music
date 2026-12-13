@@ -1,0 +1,305 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Stats screen -->
+    <string name="rc_stats_done">Готово</string>
+    <string name="rc_stats_title">Статистика</string>
+    <string name="rc_stats_year_recap_link">"Re\'cap %1$d  &gt;"</string>
+    <string name="rc_stats_year_recap">Re\'cap %1$d</string>
+    <string name="rc_stats_collapse_all">Свернуть всё</string>
+    <string name="rc_stats_expand_all">Развернуть всё</string>
+    <string name="rc_stats_empty_title">За %1$s пока ничего не прослушано.</string>
+    <string name="rc_stats_empty_hint">Послушайте пару треков, и статистика заполнится сама.</string>
+    <string name="rc_stats_often">Посмотрим, как часто вы любите слушать музыку</string>
+    <string name="rc_stats_privacy">Всё здесь собирается локально на основе вашего использования приложения и НИКОГДА НЕ ОТПРАВЛЯЕТСЯ на сторонние серверы! (Жанры определяются только по имени исполнителя.)</string>
+    <string name="rc_stats_cd_profile">Профиль</string>
+    <string name="rc_stats_cd_collapse">Свернуть</string>
+    <string name="rc_stats_cd_expand">Развернуть</string>
+
+    <string name="rc_stats_total_month">В этом месяце вы слушали музыку</string>
+    <string name="rc_stats_total_year">В этом году вы слушали музыку</string>
+    <string name="rc_stats_every_day">Каждый день · %1$s</string>
+    <string name="rc_stats_every_month">Каждый месяц %1$d года</string>
+    <plurals name="rc_stats_fact_songs">
+        <item quantity="one">%1$d трек</item>
+        <item quantity="few">%1$d трека</item>
+        <item quantity="many">%1$d треков</item>
+        <item quantity="other">%1$d треков</item>
+    </plurals>
+    <plurals name="rc_stats_fact_artists">
+        <item quantity="one">%1$d исполнитель</item>
+        <item quantity="few">%1$d исполнителя</item>
+        <item quantity="many">%1$d исполнителей</item>
+        <item quantity="other">%1$d исполнителей</item>
+    </plurals>
+    <plurals name="rc_stats_fact_albums">
+        <item quantity="one">%1$d альбом</item>
+        <item quantity="few">%1$d альбома</item>
+        <item quantity="many">%1$d альбомов</item>
+        <item quantity="other">%1$d альбомов</item>
+    </plurals>
+    <plurals name="rc_stats_fact_plays">
+        <item quantity="one">%1$d прослушивание</item>
+        <item quantity="few">%1$d прослушивания</item>
+        <item quantity="many">%1$d прослушиваний</item>
+        <item quantity="other">%1$d прослушиваний</item>
+    </plurals>
+
+    <string name="rc_stats_dominant_genre">Главный жанр</string>
+    <string name="rc_stats_genre_loading">Определяем ваши жанры…</string>
+    <string name="rc_stats_genre_unavailable">Пока не удалось определить жанры — для первого раза нужно подключение к сети.</string>
+
+    <string name="rc_stats_artist_love">Вы действительно любите слушать этого исполнителя</string>
+    <plurals name="rc_stats_artist_row">
+        <item quantity="one">%1$s · %2$d прослушивание</item>
+        <item quantity="few">%1$s · %2$d прослушивания</item>
+        <item quantity="many">%1$s · %2$d прослушиваний</item>
+        <item quantity="other">%1$s · %2$d прослушиваний</item>
+    </plurals>
+    <plurals name="rc_stats_artist_summary">
+        <item quantity="one">%1$s воспроизведения и %2$d прослушивание · %3$s</item>
+        <item quantity="few">%1$s воспроизведения и %2$d прослушивания · %3$s</item>
+        <item quantity="many">%1$s воспроизведения и %2$d прослушиваний · %3$s</item>
+        <item quantity="other">%1$s воспроизведения и %2$d прослушиваний · %3$s</item>
+    </plurals>
+
+    <string name="rc_stats_song_number_one">И сами того не заметив, вы сделали этот трек № 1</string>
+    <plurals name="rc_stats_song_row">
+        <item quantity="one">%1$s · %2$d прослушивание · %3$s</item>
+        <item quantity="few">%1$s · %2$d прослушивания · %3$s</item>
+        <item quantity="many">%1$s · %2$d прослушиваний · %3$s</item>
+        <item quantity="other">%1$s · %2$d прослушиваний · %3$s</item>
+    </plurals>
+    <string name="rc_stats_song_from">%1$s — %2$s</string>
+    <plurals name="rc_stats_song_summary">
+        <item quantity="one">%1$s воспроизведения и %2$d прослушивание</item>
+        <item quantity="few">%1$s воспроизведения и %2$d прослушивания</item>
+        <item quantity="many">%1$s воспроизведения и %2$d прослушиваний</item>
+        <item quantity="other">%1$s воспроизведения и %2$d прослушиваний</item>
+    </plurals>
+
+    <string name="rc_stats_weekday_month">В этом месяце ваш день для музыки —</string>
+    <string name="rc_stats_weekday_year">В этом году ваш день для музыки —</string>
+    <string name="rc_stats_totaling_hours">всего %1$s ч.</string>
+    <string name="rc_stats_hour_morning">А по утрам вы любите слушать музыку примерно в</string>
+    <string name="rc_stats_hour_afternoon">А днём вы любите слушать музыку примерно в</string>
+    <string name="rc_stats_hour_evening">А по вечерам вы любите слушать музыку примерно в</string>
+    <string name="rc_stats_hour_night">А по ночам вы любите слушать музыку примерно в</string>
+    <string name="rc_stats_totaling_hours_time">всего %1$s ч. в это время!</string>
+
+    <string name="rc_stats_vs_more">↑ На %1$d%% больше, чем за %2$s</string>
+    <string name="rc_stats_vs_less">↓ На %1$d%% меньше, чем за %2$s</string>
+    <string name="rc_stats_vs_same">Примерно столько же, сколько за %1$s</string>
+    <string name="rc_stats_vs_more_so_far">↑ На %1$d%% больше, чем за %2$s к этому моменту</string>
+    <string name="rc_stats_vs_less_so_far">↓ На %1$d%% меньше, чем за %2$s к этому моменту</string>
+    <string name="rc_stats_vs_same_so_far">Примерно столько же, сколько за %1$s к этому моменту</string>
+
+    <string name="rc_stats_repeat_title">Вы не могли остановиться и слушали этот трек снова и снова</string>
+    <plurals name="rc_stats_repeat_times">
+        <item quantity="one">%1$d раз (%2$s)</item>
+        <item quantity="few">%1$d раза (%2$s)</item>
+        <item quantity="many">%1$d раз (%2$s)</item>
+        <item quantity="other">%1$d раз (%2$s)</item>
+    </plurals>
+
+    <string name="rc_stats_new_title">По пути вы открывали для себя новую музыку</string>
+    <plurals name="rc_stats_new_songs">
+        <item quantity="one">%1$d новый трек</item>
+        <item quantity="few">%1$d новых трека</item>
+        <item quantity="many">%1$d новых треков</item>
+        <item quantity="other">%1$d новых треков</item>
+    </plurals>
+    <string name="rc_stats_new_share">%1$d%% прослушиваний составила музыка, которую вы раньше не включали</string>
+    <string name="rc_stats_new_best">Лучшая находка</string>
+
+    <string name="rc_stats_habits_title">Ваши привычки прослушивания</string>
+    <string name="rc_stats_habit_days">Дней с музыкой</string>
+    <string name="rc_stats_habit_days_value">%1$d из %2$d</string>
+    <string name="rc_stats_habit_days_average">Около %1$s в день</string>
+    <string name="rc_stats_habit_streak">Самая длинная серия</string>
+    <plurals name="rc_stats_habit_streak_value">
+        <item quantity="one">%1$d день</item>
+        <item quantity="few">%1$d дня</item>
+        <item quantity="many">%1$d дней</item>
+        <item quantity="other">%1$d дней</item>
+    </plurals>
+    <string name="rc_stats_habit_streak_hint">Дней подряд с музыкой</string>
+    <string name="rc_stats_habit_session">Самая долгая сессия</string>
+    <string name="rc_stats_habit_biggest">Самый активный день</string>
+    <string name="rc_stats_date_at_time">%1$s в %2$s</string>
+
+    <string name="rc_stats_show_by">Показать за</string>
+    <string name="rc_stats_kind_month">Месяц</string>
+    <string name="rc_stats_kind_year">Год</string>
+    <string name="rc_stats_selected">Выбрано</string>
+    <string name="rc_stats_what_year">Какой год?</string>
+    <string name="rc_stats_what_month">Какой месяц?</string>
+    <string name="rc_stats_this_month_tag">(этот месяц)</string>
+
+    <!-- Recap availability (why the recap is locked) -->
+
+    <!-- Recap story -->
+    <string name="rc_story_hey">привет, %1$s!</string>
+    <string name="rc_story_journey_started">%1$s, вы начали свой путь в Mochy</string>
+    <string name="rc_story_journey_listening">и в общей сложности прослушали музыку</string>
+    <string name="rc_story_journey_bye">до встречи, друзья!</string>
+    <string name="rc_story_month_is">%1$s — это</string>
+    <string name="rc_story_out_of_100" formatted="false">из 100%</string>
+    <string name="rc_story_weekday_at_this_time">и в это время</string>
+    <string name="rc_story_weekday_favourite">— ваш любимый день для музыки</string>
+    <plurals name="rc_story_hours">
+        <item quantity="one">час</item>
+        <item quantity="few">часа</item>
+        <item quantity="many">часов</item>
+        <item quantity="other">часов</item>
+    </plurals>
+    <plurals name="rc_story_minutes">
+        <item quantity="one">минута</item>
+        <item quantity="few">минуты</item>
+        <item quantity="many">минут</item>
+        <item quantity="other">минут</item>
+    </plurals>
+    <string name="rc_story_more_than_second">больше, чем у 2-го места!</string>
+    <string name="rc_story_nothing_close">рядом даже близко никого нет!</string>
+    <string name="rc_story_receipt_recap">итоги: %1$s</string>
+    <string name="rc_story_receipt_printed">напечатано %1$s/%2$s</string>
+    <string name="rc_story_receipt_top_artist">Топ-исполнитель</string>
+    <string name="rc_story_receipt_top_music">Топ-трек</string>
+    <string name="rc_story_receipt_total">Итого: %1$s</string>
+    <string name="rc_story_receipt_counts">%1$d прослуш. · %2$d треков · %3$d исполн.</string>
+    <string name="rc_story_receipt_end">КОНЕЦ ЧЕКА</string>
+    <string name="rc_story_there_you_go">Вот и всё</string>
+    <string name="rc_story_thats_your">Вот ваши\nитоги за %1$s!</string>
+    <string name="rc_story_tap_finish">НАЖМИТЕ, ЧТОБЫ ЗАВЕРШИТЬ</string>
+
+    <!-- Stamps -->
+    <string name="recap_stamp_verified">ПОДТВЕРЖДЕНО</string>
+    <string name="recap_stamp_invalid">НЕДЕЙСТВИТЕЛЬНО</string>
+
+    <!-- Recap Not Yet -->
+    <string name="recap_not_yet_single">когда послушаете хотя бы один трек</string>
+    <string name="recap_not_yet_date">%1$s %2$d, когда послушаете %3$d треков</string>
+    <string name="recap_not_yet_missing">когда послушаете ещё %1$d %2$s в этом месяце</string>
+    <string name="recap_song_singular">трек</string>
+    <string name="recap_song_plural">треков</string>
+
+    <!-- Monthly recap story: the colour pages and sharing -->
+    <string name="rc_new_this">За</string>
+    <string name="rc_new_minutes_unit">минут</string>
+    <string name="rc_new_you_listened_for">вы слушали музыку</string>
+    <string name="rc_new_minutes_value">%1$s минут</string>
+    <string name="rc_new_again_line1">Снова</string>
+    <string name="rc_new_again_line2">И снова.</string>
+    <string name="rc_new_your">Ваш</string>
+    <string name="rc_new_artist_label">исполнитель</string>
+    <string name="rc_new_first_play">Первое прослушивание</string>
+    <string name="rc_new_your_fav_from">Ваш фаворит за %1$s</string>
+    <plurals name="rc_new_plays_word">
+        <item quantity="one">Прослушивание</item>
+        <item quantity="few">Прослушивания</item>
+        <item quantity="many">Прослушиваний</item>
+        <item quantity="other">Прослушиваний</item>
+    </plurals>
+    <string name="rc_new_top">Топ</string>
+    <string name="rc_new_which_one">Какой же…</string>
+    <string name="rc_new_your_top_song">ваш главный трек</string>
+    <string name="rc_new_your_top_genre_line1">Ваш главный</string>
+    <string name="rc_new_your_top_genre_line2">жанр</string>
+    <string name="rc_new_genre_label">Жанр</string>
+    <string name="rc_new_receipt_title">Ваш чек</string>
+    <string name="rc_new_receipt_subtitle">листайте для просмотра · удерживайте, чтобы поделиться</string>
+    <string name="rc_new_receipt_top_genres">Топ жанров</string>
+    <string name="rc_new_hint_double_tap">2× нажатие — пауза</string>
+    <string name="rc_new_hint_tap_next">Нажмите — далее</string>
+    <string name="rc_new_hint_hold_share">удерживайте, чтобы поделиться</string>
+    <string name="rc_new_paused">Пауза</string>
+    <string name="rc_new_share_title">Поделиться</string>
+    <string name="rc_new_share_photo">Фото</string>
+    <string name="rc_new_share_photo_sub">Чёткое статичное изображение</string>
+    <string name="rc_new_share_video">Видео</string>
+    <string name="rc_new_share_video_sub">Анимированный клип 9:16</string>
+    <string name="rc_new_share_receipt">Сохранить чек</string>
+    <string name="rc_new_share_receipt_sub">Полный чек на изображении с фоном</string>
+    <string name="rc_new_exporting_photo">Сохранение фото…</string>
+    <string name="rc_new_exporting_video">Рендеринг видео… %1$d%%</string>
+    <string name="rc_new_exporting_receipt">Сохранение чека…</string>
+    <string name="rc_new_export_saved">Сохранено в галерею</string>
+    <string name="rc_new_export_failed">Не удалось создать файл. Попробуйте чуть позже.</string>
+    <string name="rc_new_export_cancel">Отмена</string>
+    <string name="rc_new_share_chooser">Поделиться своим Mochy Recap</string>
+
+    <!-- Yearly Rewrap story -->
+    <string name="rw_brand_name">Rewrap</string>
+    <string name="rw_empty_history">Сначала послушайте несколько треков, чтобы открыть ваш Rewrap.</string>
+    <string name="rw_year_stories">В одном году может быть\nмножество историй</string>
+    <string name="rw_small_part_eyebrow">и вот</string>
+    <string name="rw_small_part_title">небольшая часть\nиз них</string>
+    <string name="rw_minutes_giant">МИНУТ</string>
+    <string name="rw_my_minutes">Мои минуты</string>
+    <string name="rw_biggest_day">мой самый музыкальный\nдень</string>
+    <string name="rw_again_and_again">Снова и снова\n\nВы слушали этого\nисполнителя</string>
+    <plurals name="rw_plays_this_year">
+        <item quantity="one">%1$s раз в этом году</item>
+        <item quantity="few">%1$s раза в этом году</item>
+        <item quantity="many">%1$s раз в этом году</item>
+        <item quantity="other">%1$s раз в этом году</item>
+    </plurals>
+    <plurals name="rw_minutes_count">
+        <item quantity="one">%1$s минута</item>
+        <item quantity="few">%1$s минуты</item>
+        <item quantity="many">%1$s минут</item>
+        <item quantity="other">%1$s минут</item>
+    </plurals>
+    <string name="rw_top_artists">мои топ-исполнители</string>
+    <string name="rw_streak_in_a_row">%1$d подряд</string>
+    <string name="rw_streak_fav_in">ваш фаворит за %1$s</string>
+    <string name="rw_songs_total_lead">Всего вы послушали</string>
+    <plurals name="rw_songs_this_year">
+        <item quantity="one">трек в этом году</item>
+        <item quantity="few">трека в этом году</item>
+        <item quantity="many">треков в этом году</item>
+        <item quantity="other">треков в этом году</item>
+    </plurals>
+    <string name="rw_became_fav">стал вашим любимым</string>
+    <string name="rw_top_song">Главный трек</string>
+    <plurals name="rw_song_plays">
+        <item quantity="one">%1$s прослушивание</item>
+        <item quantity="few">%1$s прослушивания</item>
+        <item quantity="many">%1$s прослушиваний</item>
+        <item quantity="other">%1$s прослушиваний</item>
+    </plurals>
+    <string name="rw_by_artist">от %1$s</string>
+    <string name="rw_album_made_year">Этот альбом\nсделал ваш год</string>
+    <string name="rw_top_album">Главный альбом</string>
+    <plurals name="rw_album_plays">
+        <item quantity="one">%1$s прослушивание</item>
+        <item quantity="few">%1$s прослушивания</item>
+        <item quantity="many">%1$s прослушиваний</item>
+        <item quantity="other">%1$s прослушиваний</item>
+    </plurals>
+    <string name="rw_first_play">первое прослушивание: %1$s</string>
+    <string name="rw_fav_genre">ваш любимый жанр</string>
+    <string name="rw_card_title">Ваша карточка года</string>
+    <string name="rw_card_sub">Лучшие треки, исполнители и альбомы на одной картинке</string>
+    <string name="rw_card_user_yearly">%1$s | Итоги года</string>
+    <string name="rw_card_yearly">Итоги года</string>
+    <string name="rw_card_minutes_listened">минут прослушано</string>
+    <string name="rw_card_times_listened">прослушиваний</string>
+    <string name="rw_card_greeting">привет, это я, %1$s!</string>
+    <string name="rw_card_greeting_anon">привет, это я!</string>
+    <string name="rw_card_minutes_sentence">минут %1$s слушал(а)\nмузыку в этом году!</string>
+    <string name="rw_card_minutes_sentence_anon">минут музыки прослушано\nв этом году!</string>
+    <string name="rw_card_times_sentence">раз %1$s слушал(а)\nмузыку в этом году!</string>
+    <string name="rw_card_times_sentence_anon">раз была включена музыка\nв этом году!</string>
+    <string name="rw_card_top_songs">МОИ ТОП-ТРЕКИ</string>
+    <string name="rw_card_and_also">а также</string>
+    <string name="rw_card_top_artists">МОИ ЛЮБИМЫЕ ИСПОЛНИТЕЛИ</string>
+    <string name="rw_card_top_albums">МОИ ТОП-АЛЬБОМЫ</string>
+    <string name="rw_card_brand">rewrap</string>
+    <string name="rw_card_share">экспорт и отправка</string>
+    <string name="rw_card_sharing">экспорт…</string>
+    <string name="rw_rotate_prompt">Поверните телефон, чтобы посмотреть Rewrap</string>
+    <string name="rw_hero_title">Ваш годовой\nrewrap уже здесь</string>
+    <string name="rw_hero_share">Поделиться</string>
+    <string name="rw_outro_title">Увидимся в\nследующем году</string>
+    <string name="rw_outro_hint">удерживайте для отправки\nи сюрпризов!</string>
+</resources>

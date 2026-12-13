@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- profiles on one phone: who's listening, the profile sheet, passcodes and the backup question (ui/screens/profiles) -->
+<resources>
+    <string name="profiles_whos_listening">Кто слушает?</string>
+    <string name="profiles_or">или</string>
+    <string name="profiles_create_new">Создать новый профиль</string>
+    <string name="profiles_unnamed">Пока без имени</string>
+    <string name="profiles_locked_cd">Защищено код-паролем</string>
+
+    <string name="profiles_enter_passcode">Введите код-пароль</string>
+    <plurals name="profiles_wrong_passcode">
+        <item quantity="one">Неверно. Осталась %1$d попытка до небольшой паузы.</item>
+        <item quantity="few">Неверно. Осталось %1$d попытки до небольшой паузы.</item>
+        <item quantity="many">Неверно. Осталось %1$d попыток до небольшой паузы.</item>
+        <item quantity="other">Неверно. Осталось %1$d попыток до небольшой паузы.</item>
+    </plurals>
+    <string name="profiles_wait">Слишком много попыток. Повторите через %1$s.</string>
+    <plurals name="profiles_seconds">
+        <item quantity="one">%1$d секунду</item>
+        <item quantity="few">%1$d секунды</item>
+        <item quantity="many">%1$d секунд</item>
+        <item quantity="other">%1$d секунд</item>
+    </plurals>
+
+    <string name="profiles_forgot">Забыли код-пароль?</string>
+    <string name="profiles_answer_hint">Ваш ответ</string>
+    <string name="profiles_answer_wrong">Ответ не совпадает.</string>
+    <string name="profiles_answer_wait">Слишком много попыток. Подождите немного и попробуйте снова.</string>
+    <string name="profiles_continue">Продолжить</string>
+    <string name="profiles_passcode_removed">Код-пароль удалён. Вы можете задать новый в редактировании профиля.</string>
+
+    <string name="profiles_create_title">Создать новый профиль</string>
+    <string name="profiles_username">Имя пользователя</string>
+    <string name="profiles_username_hint">Как вас называть?</string>
+    <string name="profiles_passcode">Код-пароль</string>
+    <string name="profiles_passcode_optional">Необязательно, 6 цифр. Оставьте пустым, если код-пароль не нужен.</string>
+    <string name="profiles_create_button">Создать профиль</string>
+
+    <string name="profiles_sheet_title">Профиль</string>
+    <string name="profiles_mochy_page">Страница Mochy</string>
+    <string name="profiles_edit_home">Настроить главную</string>
+    <string name="profiles_switch_to">переключиться на</string>
+    <string name="edit_home_subtitle">Перетаскивайте для сортировки, смахните влево для удаления</string>
+    <string name="edit_home_hidden">Добавить обратно</string>
+    <string name="edit_home_reset">Сбросить</string>
+    <string name="edit_home_remove_cd">Удалить категорию</string>
+    <string name="edit_home_add_cd">Вернуть категорию</string>
+    <string name="edit_home_reorder_cd">Перетащить для изменения порядка</string>
+    <string name="home_section_recommendations">Подобрано для вас</string>
+    <string name="home_section_discover_feed">Лента открытий</string>
+    <string name="profiles_edit_cd">Редактировать профиль</string>
+    <string name="profiles_delete_cd">Удалить профиль</string>
+    <string name="profiles_export_cd">Экспортировать профиль</string>
+    <string name="profiles_exported">Профиль экспортирован</string>
+    <string name="profiles_cancel">Отмена</string>
+
+    <string name="profiles_delete_title">Удалить профиль %1$s?</string>
+    <string name="profiles_delete_body">Его библиотека, история, настройки, входы в аккаунты и загрузки будут удалены с этого телефона. Это действие нельзя отменить.</string>
+    <string name="profiles_delete_last_body">Это последний профиль. Всё будет удалено, и Mochy начнёт работу заново с первоначальной настройки. Это действие нельзя отменить.</string>
+    <string name="profiles_delete_passcode">Введите код-пароль этого профиля для удаления</string>
+    <string name="profiles_delete_confirm">Удалить</string>
+
+    <string name="profiles_set_passcode">Задать код-пароль</string>
+    <string name="profiles_change_passcode">Изменить код-пароль</string>
+    <string name="profiles_remove_passcode">Удалить код-пароль</string>
+    <string name="profiles_add_backup_question">Добавить контрольный вопрос</string>
+    <string name="profiles_change_backup_question">Изменить контрольный вопрос</string>
+    <string name="profiles_passcode_current">Введите текущий код-пароль</string>
+    <string name="profiles_passcode_new">Придумайте 6-значный код-пароль</string>
+    <string name="profiles_passcode_repeat">Введите ещё раз</string>
+    <string name="profiles_passcode_mismatch">Код-пароли не совпадают. Попробуйте снова.</string>
+    <string name="profiles_passcode_saved">Код-пароль сохранён</string>
+    <string name="profiles_passcode_removed_plain">Код-пароль удалён</string>
+
+    <string name="profiles_backup_title">Контрольный вопрос</string>
+    <string name="profiles_backup_body">Если вы забудете код-пароль, правильный ответ поможет вернуть доступ.</string>
+    <string name="profiles_backup_question_hint">Вопрос, на который знаете ответ только вы</string>
+    <string name="profiles_backup_saved">Контрольный вопрос сохранён</string>
+    <string name="profiles_save">Сохранить</string>
+</resources>

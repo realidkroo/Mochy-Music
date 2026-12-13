@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- audio pass: audio lab's page for usb dacs, bluetooth codecs and bit-perfect output -->
+    <string name="audiopass_hub_title">Audio Pass</string>
+    <string name="audiopass_title_first">Всё про</string>
+    <string name="audiopass_title_second">ЦАП</string>
+    <string name="audiopass_joined">%1$s · %2$s</string>
+
+    <string name="audiopass_status_label">статус</string>
+    <string name="audiopass_status_connected">Подключено</string>
+    <string name="audiopass_status_driven">Управляется Mochy</string>
+    <string name="audiopass_status_bluetooth">Bluetooth</string>
+    <string name="audiopass_status_wired">Наушники</string>
+    <string name="audiopass_status_none">Не подключено</string>
+    <string name="audiopass_status_none_hint">Подключите USB-ЦАП или наушники.</string>
+    <string name="audiopass_kind_usb">USB-ЦАП</string>
+    <string name="audiopass_kind_speaker">Динамик телефона</string>
+
+    <string name="audiopass_info_dac">ЦАП</string>
+    <string name="audiopass_info_maker">Производитель</string>
+    <string name="audiopass_info_usb">USB-аудио</string>
+    <string name="audiopass_info_takes">Принимает</string>
+    <string name="audiopass_info_bitperfect">Bit-perfect</string>
+    <string name="audiopass_info_mixer">Микшер Android</string>
+    <string name="audiopass_info_id">ID</string>
+    <string name="audiopass_info_power">Питание</string>
+    <string name="audiopass_info_mic">Микрофон</string>
+    <string name="audiopass_info_headphones">Наушники</string>
+    <string name="audiopass_info_codec">Кодек</string>
+    <string name="audiopass_info_quality">Качество</string>
+    <string name="audiopass_info_also">Также принимает</string>
+    <string name="audiopass_info_output">Вывод</string>
+    <string name="audiopass_info_playing">Воспроизведение</string>
+
+    <string name="audiopass_value_uac">UAC %1$d</string>
+    <string name="audiopass_value_uac_async">UAC %1$d · собственный тактовый генератор</string>
+    <string name="audiopass_value_any_rate">Любая частота</string>
+    <string name="audiopass_value_khz">%1$s кГц</string>
+    <string name="audiopass_value_bits">%1$s бит</string>
+    <string name="audiopass_value_needs_14">Нужен Android 14</string>
+    <string name="audiopass_value_not_offered">Не поддерживается этим ЦАП</string>
+    <string name="audiopass_value_power">Запрашивает до %1$d мА</string>
+    <string name="audiopass_value_firmware">%1$s · прошивка %2$s</string>
+    <string name="audiopass_value_yes">Да</string>
+    <string name="audiopass_value_no">Нет</string>
+    <string name="audiopass_value_kbps">%1$d кбит/с</string>
+    <string name="audiopass_value_adaptive">Адаптивное</string>
+    <string name="audiopass_value_jack">Разъём для наушников</string>
+    <string name="audiopass_value_le_audio">LE Audio</string>
+    <string name="audiopass_value_unknown">Телефон пока не сообщает</string>
+
+    <string name="audiopass_bt_reencoded">Bluetooth всегда перекодирует музыку, поэтому вывод никогда не бывает bit-perfect. Более качественный кодек просто теряет меньше деталей.</string>
+    <string name="audiopass_bt_lossless">aptX Lossless сохраняет качество CD, пока сигнал остаётся сильным.</string>
+    <string name="audiopass_bt_better">Ваши наушники поддерживают %1$s, но сейчас используется %2$s. Переключить кодек можно в параметрах разработчика.</string>
+    <string name="audiopass_bt_ldac_low">Для LDAC выбрано %1$s. 990 кбит/с звучит лучше всего, когда телефон рядом.</string>
+    <string name="audiopass_bt_open_developer">Открыть параметры разработчика</string>
+    <string name="audiopass_bt_developer_off">Сначала включите параметры разработчика: нажмите 7 раз на «Номер сборки» в разделе «О телефоне».</string>
+    <string name="audiopass_bt_permission">Показать кодек</string>
+    <string name="audiopass_bt_permission_hint">Чтобы видеть кодек ваших наушников, Mochy требуется разрешение «Устройства поблизости».</string>
+    <string name="audiopass_bt_unknown_hint">Этот телефон не сообщает приложениям текущий кодек сразу. Он появится здесь, как только переключится.</string>
+
+    <string name="audiopass_options">Параметры</string>
+    <string name="audiopass_prefer_usb">Использовать ЦАП при подключении</string>
+    <string name="audiopass_hires">Вывод Hi-Res (32 бита)</string>
+    <string name="audiopass_exclusive">Эксклюзивный режим</string>
+    <string name="audiopass_resampler">Собственный Hi-Fi ресемплер Mochy</string>
+    <string name="audiopass_passthrough">Прямой вывод (bit-perfect)</string>
+    <string name="audiopass_modes">Режимы</string>
+    <string name="audiopass_mode_native">Нативный</string>
+    <string name="audiopass_mode_native_desc">Mochy сам декодирует FLAC с помощью libFLAC и передаёт каждую песню на ЦАП с её родной частотой — лучшим способом, доступным вашему телефону. Собственный фильтр Mochy преобразует частоту только тогда, когда ЦАП её не принимает.</string>
+    <string name="audiopass_mode_song_rate">Частота трека</string>
+    <string name="audiopass_mode_song_rate_desc">Android переключает ЦАП на частоту каждой композиции. Эффекты продолжают работать.</string>
+    <string name="audiopass_mode_bit_perfect">Bit-perfect</string>
+    <string name="audiopass_mode_bit_perfect_desc">Android передаёт каждую lossless-композицию на ЦАП без каких-либо изменений.</string>
+    <string name="audiopass_mode_direct_usb">Прямой USB</string>
+    <string name="audiopass_mode_direct_usb_desc">Mochy сам управляет ЦАП на любой версии Android и регулирует громкость на самом ЦАП. Запрашивает доступ к USB.</string>
+    <string name="audiopass_mode_exclusive_usb">Эксклюзивный USB</string>
+    <string name="audiopass_mode_exclusive_usb_desc">ЦАП открывается только для Mochy с частотой трека. Поддерживается не на каждом телефоне.</string>
+    <string name="audiopass_mode_exclusive_dac">Встроенный ЦАП</string>
+    <string name="audiopass_mode_exclusive_dac_desc">Для плееров со встроенным ЦАП: выход на наушники открывается эксклюзивно для Mochy.</string>
+    <string name="audiopass_mode_needs">Нужен Android %1$s</string>
+
+    <string name="audiopass_blockers_title">Bit-perfect ждёт, пока вы не отключите это</string>
+    <string name="audiopass_blockers_clear_title">Ничего не мешает</string>
+    <string name="audiopass_blockers_button">Отключить всё это</string>
+    <string name="audiopass_blocker_equalizer">Эквалайзер</string>
+    <string name="audiopass_blocker_fx">Аудиоэффекты</string>
+    <string name="audiopass_blocker_volume">Громкость ниже 100%</string>
+    <string name="audiopass_blocker_normalization">Выравнивание треков (нормализация)</string>
+    <string name="audiopass_blocker_speed">Изменена скорость или высота тона</string>
+    <string name="audiopass_blocker_transitions">Кроссфейд или эффект затухания</string>
+    <string name="audiopass_blocker_mix_it">«Mix it» в текущем плейлисте (отключите в настройках этого плейлиста)</string>
+    <string name="audiopass_blocker_silence">Пропуск тишины или тактильный отклик</string>
+    <string name="audiopass_blocker_lossy">Треки с потерями (YouTube, Apple Music) всегда воспроизводятся обычным способом.</string>
+    <string name="audiopass_now_bitperfect">Bit-perfect на %1$s · %2$s кГц · %3$s бит</string>
+    <string name="audiopass_now_untouched">Без изменений на %1$s · %2$s кГц · %3$s бит. Сама композиция была сжата ещё до попадания сюда.</string>
+    <string name="audiopass_now_inexact">Доходит до %1$s без изменений, но сэмплы этого трека были округлены ещё до попадания в Mochy.</string>
+    <string name="audiopass_now_converted">Эксклюзивно на %1$s · %2$s → %3$s кГц · %4$s бит. ЦАП не принимает родную частоту трека, поэтому её преобразует собственный фильтр Mochy.</string>
+    <string name="audiopass_now_scaled">Эксклюзивно на %1$s · %2$s кГц · %3$s бит, но при громкости телефона ниже максимума Android может масштабировать сэмплы. Для bit-perfect убавьте громкость на усилителе и выкрутите её на телефоне до конца.</string>
+    <string name="audiopass_now_waiting">Всё готово. Следующая подходящая композиция пойдёт напрямую в ЦАП.</string>
+    <string name="audiopass_now_fell">Композиция %1$s кГц %2$s бит не смогла открыть ЦАП в этом режиме, поэтому играет обычным способом.</string>
+    <string name="audiopass_usb_title">Прямой USB</string>
+    <string name="audiopass_usb_permission">Разрешить доступ к USB</string>
+    <string name="audiopass_usb_permission_hint">Android спрашивает разрешение при каждом подключении ЦАП. Пока вы не разрешите доступ, треки играют обычным способом.</string>
+    <string name="audiopass_usb_no_dac">Подключите USB-ЦАП — дальше Mochy всё сделает сам.</string>
+    <string name="audiopass_fixed_volume">Для ЦАП без собственной регулировки громкости</string>
+    <string name="audiopass_usb_driver">USB-драйвер</string>
+    <string name="audiopass_usb_driver_mochy">Собственный Mochy</string>
+    <string name="audiopass_usb_driver_libusb">libusb</string>
+    <string name="audiopass_usb_driver_desc">Собственный драйвер Mochy обращается к ЦАП напрямую. libusb — открытая библиотека, которую используют многие USB-аудиоплееры; попробуйте её, если ЦАП щёлкает, молчит или не запускается, и вернитесь обратно, если лучше не станет.</string>
+    <string name="audiopass_every_rate">Все частоты, даже не указанные ЦАП</string>
+    <string name="audiopass_every_rate_desc">Отправляет трек с его родной частотой, даже если ЦАП заявляет, что не поддерживает её. Одни ЦАПы играют её идеально, другие трещат. Попробуйте и отключите, если на какой-то частоте звук станет хуже.</string>
+    <string name="audiopass_dac_volume">Громкость ЦАП</string>
+    <string name="audiopass_dac_volume_desc">Регулируется на самом ЦАП, чтобы не масштабировать сигнал. Кнопки громкости тоже управляют ею.</string>
+    <string name="audiopass_value_db">%1$s дБ</string>
+    <string name="audiopass_blocker_lossy_direct">Треки с потерями тоже идут на ЦАП без изменений. Они были сжаты лишь до того, как попали сюда.</string>
+    <string name="audiopass_blockers_restore">Включить обратно</string>
+    <string name="audiopass_beta">БЕТА</string>
+
+    <!-- the stats sheet's line on whether this song went straight to the DAC, and why not -->
+    <string name="audiopass_stat_label">Прямой вывод</string>
+    <string name="audiopass_stat_off">Выкл., звук проходит через микшер Android</string>
+    <string name="audiopass_stat_song_rate">Частота трека: Android всё ещё микширует звук</string>
+    <string name="audiopass_stat_old_android">Для этого режима нужен Android %1$s</string>
+    <string name="audiopass_stat_blocked">Ожидает отключения: %1$s</string>
+    <string name="audiopass_stat_skip_busy">Сейчас ЦАП занят другим треком в кроссфейде</string>
+    <string name="audiopass_stat_skip_format">Формат этого трека нельзя отправить напрямую в ЦАП</string>
+    <string name="audiopass_stat_skip_lossy">В этом режиме треки с потерями играют обычным способом</string>
+    <string name="audiopass_stat_skip_decoded_16">Этот трек начался до включения прямого вывода, поэтому уже был урезан до 16 бит. Следующий пойдёт напрямую в ЦАП</string>
+    <string name="audiopass_stat_skip_fell">С этой частотой и разрядностью ранее не удалось открыть ЦАП, поэтому трек играет обычным способом</string>
+    <string name="audiopass_stat_skip_no_dac">ЦАП для этого режима не найден. Подключите его или выберите другой режим</string>
+    <string name="audiopass_stat_skip_no_access">У Mochy пока нет доступа к ЦАП. Нажмите «Разрешить доступ к USB» на странице Audio Pass</string>
+    <string name="audiopass_stat_skip_dac_cant">У вашего ЦАП нет режима для частоты и разрядности этого трека</string>
+    <string name="audiopass_stat_unknown">Вкл., но этот трек играл обычным способом</string>
+
+    <!-- asked when passthrough is switched on while something still changes the sound -->
+    <string name="audiopass_offer_title">Кое-что мешает</string>
+    <string name="audiopass_offer_body">Прямой вывод работает только тогда, когда ничто не меняет звук. Сейчас включены:</string>
+    <string name="audiopass_offer_keep">Оставить включёнными</string>
+</resources>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="car_tab_home">Главная</string>
+    <string name="car_tab_remote">Пульт</string>
+    <string name="car_tab_recent">Недавние</string>
+    <string name="car_tab_library">Библиотека</string>
+
+    <string name="car_quick_picks">Быстрый выбор</string>
+    <string name="car_categories">Категории</string>
+    <string name="car_home_empty">Послушайте несколько треков на телефоне, и здесь появится подборка!</string>
+
+    <string name="car_recent_songs">Композиции</string>
+    <string name="car_recent_lists">Альбомы и плейлисты</string>
+    <string name="car_recent_empty">Здесь будут появляться прослушанные треки.</string>
+
+    <string name="car_liked">Любимые треки</string>
+    <string name="car_downloaded">Загруженные</string>
+    <string name="car_playlists">Плейлисты</string>
+    <string name="car_albums">Альбомы</string>
+    <string name="car_artists">Исполнители</string>
+    <string name="car_list_empty">Здесь пока пусто.</string>
+    <string name="car_couldnt_load">Не удалось загрузить. Проверьте подключение и повторите попытку.</string>
+    <string name="car_shuffle">Перемешать</string>
+
+    <string name="car_lyrics">Текст</string>
+    <string name="car_lyrics_on_player">На экране плеера</string>
+    <string name="car_lyrics_none">Для этого трека нет текста.</string>
+    <string name="car_lyrics_player_on">текст песни теперь может отображаться в плеере во время поездки — пока в бете!</string>
+    <string name="car_lyrics_player_off">Отображение текста в плеере выключено.</string>
+
+    <string name="car_pair_code">Код сопряжения</string>
+    <string name="car_pair_status">Статус</string>
+    <string name="car_pair_how">Как подключиться</string>
+    <string name="car_pair_steps">На другом телефоне откройте Mochy, перейдите в «Настройки › Интеграция устройств › Добавить устройство» и введите этот код. Оба телефона должны быть в одной сети Wi-Fi.</string>
+    <string name="car_pair_waiting">Не подключено. Ожидание сопряжения с телефоном.</string>
+    <string name="car_pair_connected">Подключено к %1$s</string>
+    <plurals name="car_pair_connected_more">
+        <item quantity="one">Подключено к %1$s и ещё %2$d телефону</item>
+        <item quantity="few">Подключено к %1$s и ещё %2$d телефонам</item>
+        <item quantity="many">Подключено к %1$s и ещё %2$d телефонам</item>
+        <item quantity="other">Подключено к %1$s и ещё %2$d телефонам</item>
+    </plurals>
+    <string name="car_pair_getting_code">Подготовка кода…</string>
+</resources>

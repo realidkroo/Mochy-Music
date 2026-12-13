@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- About Sheet -->
+    <string name="about_app">О приложении</string>
+    <string name="about_mochy_music_version">Mochy Music | %1$s</string>
+    <string name="about_app_description">Mochy Music — музыкальное приложение,\nи довольно классное.</string>
+    <string name="about_actions">Действия</string>
+    <string name="about_support_me">Поддержите меня, пожалуйста :3 \u2192</string>
+    <string name="about_github">Mochy Music на GitHub \u2192</string>
+    <string name="about_meet_lead_dev">Главный разработчик</string>
+    <string name="about_we_wont_exist">Без этих ребят нас бы не было</string>
+    <string name="about_and_more">И другие \u2192</string>
+    <string name="about_license">Лицензия</string>
+    <string name="about_more_license">Подробнее о лицензии</string>
+    <string name="about_license_offline_title">GNU General Public License v3.0</string>
+    <string name="about_license_offline_subtitle">Читать полный текст лицензии GPL-3.0 офлайн</string>
+    <string name="about_license_loading">Загрузка текста лицензии…</string>
+    <string name="about_license_open_online">Открыть на GitHub \u2192</string>
+    <string name="about_license_failed">Не удалось прочитать встроенный файл лицензии.</string>
+    <string name="about_cool_contributors">Классные участники</string>
+    <string name="about_credits">Благодарности</string>
+
+    <!-- Update Sheet -->
+    <string name="update_actions">Действия</string>
+    <string name="update_checking">Проверка…</string>
+    <string name="update_check_for_update">Проверить обновления</string>
+    <string name="update_downgrade_to">Откатиться до %1$s</string>
+    <string name="update_switch_nightly">Перейти на ночную сборку</string>
+    <string name="update_not_out_yet">Ещё не вышла</string>
+    <string name="update_help_us">Помогите нам!</string>
+    <string name="update_status_new_update">Доступно обновление!</string>
+    <string name="update_action_update_now">ОБНОВИТЬ СЕЙЧАС</string>
+    <string name="update_status_looking">Поиск обновлений</string>
+    <string name="update_status_latest">У вас последняя версия</string>
+    <string name="update_status_all_good">Всё в порядке</string>
+    <string name="update_status_failed">Не удалось проверить обновления</string>
+    <string name="update_status_offline">Нет сети?</string>
+    <string name="update_action_try_again">ПОВТОРИТЬ</string>
+    <string name="update_install_permission_error">Разрешите «Установку неизвестных приложений» для mochy, затем снова нажмите «Установить здесь».</string>
+    <string name="update_back_desc">Назад</string>
+    <string name="update_changelog">Список изменений</string>
+    <string name="update_to_be_installed">Будет установлено —</string>
+    <string name="update_download_failed">Ошибка скачивания</string>
+    <string name="update_downloading_progress">Скачивание… %1$d%%</string>
+    <string name="update_no_apk">В этом выпуске нет APK</string>
+    <string name="update_install_here">Установить здесь</string>
+    <string name="update_open_web">Открыть в браузере</string>
+
+    <!-- Artist Screen -->
+    <string name="artist_menu_shuffle">Перемешать</string>
+    <string name="artist_menu_start_radio">Запустить радио</string>
+    <string name="artist_menu_copy_link">Скопировать ссылку</string>
+    <string name="artist_link_label">Ссылка на исполнителя</string>
+    <string name="artist_top_songs">Популярные треки</string>
+    <string name="artist_albums">Альбомы</string>
+    <string name="artist_singles_eps">Синглы и EP</string>
+    <string name="artist_videos">Видео</string>
+    <string name="artist_concert">Концерты</string>
+    <string name="artist_featured_on">С участием исполнителя</string>
+    <string name="artist_similar">Похожие исполнители</string>
+    <string name="artist_in_your_library">В вашей библиотеке</string>
+    <string name="artist_saved_albums_of">Сохранённые альбомы %1$s</string>
+    <string name="artist_about">Об исполнителе %1$s</string>
+    <string name="artist_load_failed">Не удалось загрузить страницу исполнителя. Нажмите, чтобы повторить</string>
+
+    <!-- Playlist Screens -->
+    <string name="playlist_removed_song_from">«%1$s» удалена из «%2$s»</string>
+    <string name="playlist_fallback_name">плейлист</string>
+    <string name="playlist_drag_to_move">Перетащите для перемещения</string>
+    <string name="playlist_related">Похожие плейлисты</string>
+    <string name="playlist_sort_order">Порядок сортировки</string>
+    <string name="playlist_sort_desc"> (По убыванию)</string>
+    <string name="playlist_sort_asc"> (По возрастанию)</string>
+
+    <!-- Search & Genre Screens -->
+    <string name="genre_nothing_here">Здесь пока ничего нет</string>
+    <string name="genre_featured">Избранное</string>
+    <string name="genre_from_the_community">От сообщества</string>
+    <string name="item_kind_album">Альбом</string>
+    <string name="item_kind_artist">Исполнитель</string>
+    <string name="item_kind_playlist">Плейлист</string>
+    <string name="item_kind_video">Видео</string>
+    <string name="item_kind_song">Трек</string>
+    <string name="search_category_all">Все</string>
+    <string name="search_category_music">Музыка</string>
+    <string name="search_category_artist">Исполнитель</string>
+    <string name="search_category_video">Видео</string>
+    <string name="search_category_album">Альбом</string>
+    <string name="search_category_playlist">Плейлист</string>
+    <string name="search_category_featured">Избранное</string>
+    <string name="search_top_results">Лучшие результаты</string>
+    <string name="search_exact_matches">Точные совпадения</string>
+    <string name="search_no_results">Ничего не найдено</string>
+    <string name="search_placeholder_tracks_albums">Ищите треки, альбомы, тексты песен…</string>
+    <string name="search_by_artist">от %1$s</string>
+
+    <!-- Suggestion Region Sheet -->
+    <string name="suggestion_choose_region">Выберите регион рекомендаций</string>
+    <string name="suggestion_search_regions">Поиск регионов…</string>
+    <string name="suggestion_search_desc">Поиск</string>
+    <string name="suggestion_system">Система</string>
+    <string name="suggestion_system_default">По умолчанию системы</string>
+    <string name="suggestion_countries_regions">Страны и регионы</string>
+    <string name="suggestion_selected_desc">Выбрано</string>
+
+    <!-- Donate Sheet -->
+    <string name="donate_dismiss_button">ой нет, я не хочу</string>
+    <string name="donate_thank_you_title">Аригато! :3</string>
+    <string name="donate_subtitle">Вот как можно поддержать нас и отправить донат!</string>
+    <string name="donate_kofi">Поддержать на Ko-fi</string>
+    <string name="donate_sociabuzz">Поддержать на SociaBuzz</string>
+    <string name="donate_sociabuzz_desc">Рекомендуется для некоторых стран ЮВА и Латинской Америки</string>
+    <string name="donate_buymeacoffee">Поддержать на Buy Me a Coffee</string>
+    <string name="donate_note">ваш донат, каким бы небольшим он ни был, всегда очень-очень нам поможет :3</string>
+
+    <!-- Album Screen -->
+    <string name="album_more_by_artist">Другие релизы %1$s</string>
+    <string name="album_more_by_this_artist">Другие релизы этого исполнителя</string>
+    <string name="album_other_versions">Другие версии</string>
+    <string name="album_releases_for_you">Релизы для вас</string>
+    <string name="album_explicit_tag">Explicit</string>
+    <string name="album_load_failed">Не удалось загрузить этот альбом. Нажмите, чтобы повторить</string>
+    <string name="playlist_menu_duplicates">Удалить дубликаты</string>
+    <string name="playlist_menu_duplicates_desc">Проверить треки, которые встречаются здесь больше одного раза</string>
+    <string name="duplicates_title">Дубликаты</string>
+    <string name="duplicates_looking">Поиск повторяющихся треков…</string>
+    <string name="duplicates_none">Каждый трек в этом плейлисте встречается только один раз.</string>
+    <string name="duplicates_hint">Отмеченные копии будут удалены. Повторы того же трека уже отмечены за вас, а другие версии, например клипы, останутся, если вы не отметите их сами.</string>
+    <string name="duplicates_group">%1$s · %2$s</string>
+    <string name="duplicates_row_first">Первый в плейлисте · #%1$d</string>
+    <string name="duplicates_row_same">Тот же трек снова · #%1$d</string>
+    <string name="duplicates_row_video">Музыкальный клип · #%1$d</string>
+    <string name="duplicates_row_version">Другая версия · #%1$d</string>
+    <string name="duplicates_nothing_ticked">Отметьте копию, чтобы удалить её</string>
+    <string name="duplicates_removing">Удаление…</string>
+    <plurals name="duplicates_remove">
+        <item quantity="one">Удалить %d трек</item>
+        <item quantity="few">Удалить %d трека</item>
+        <item quantity="many">Удалить %d треков</item>
+        <item quantity="other">Удалить %d треков</item>
+    </plurals>
+    <plurals name="duplicates_removed">
+        <item quantity="one">Удалён %1$d дубликат из «%2$s»</item>
+        <item quantity="few">Удалено %1$d дубликата из «%2$s»</item>
+        <item quantity="many">Удалено %1$d дубликатов из «%2$s»</item>
+        <item quantity="other">Удалено %1$d дубликатов из «%2$s»</item>
+    </plurals>
+</resources>

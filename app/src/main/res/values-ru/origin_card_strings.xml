@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- vivo's music card (OriginOS lock screen and Atomic Island): what its lists say when there's nothing in them -->
+    <string name="origin_card_queue_empty">В очереди пусто</string>
+    <string name="origin_card_queue_empty_hint">Включите что-нибудь в Mochy</string>
+    <string name="origin_card_liked_empty">Пока нет любимых треков</string>
+    <string name="origin_card_liked_empty_hint">Треки, которым вы поставили «Нравится» в Mochy, появятся здесь</string>
+    <string name="origin_card_local_empty">Пока нет скачанного</string>
+    <string name="origin_card_local_empty_hint">Треки, которые вы скачаете в Mochy, появятся здесь</string>
+</resources>

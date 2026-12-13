@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="module_adds_catalog">Каталог и поиск</string>
+    <string name="module_adds_cover">Обложки</string>
+    <string name="module_adds_canvas">Canvas</string>
+
+    <string name="byos_offline_badge">Локальный офлайн-режим</string>
+    <string name="byos_no_pack_title">Пакет источников не установлен</string>
+    <string name="byos_no_pack_body">Mochy работает локально в офлайн-режиме, пока вы не добавите пакет источников .mochypck для стриминга, поиска, обложек или текстов песен.</string>
+    <string name="byos_import_pack">Импортировать .mochypck</string>
+    <string name="byos_open_modules">Управление модулями и пакетами</string>
+
+    <string name="modules_pack_verified">Проверенный официальный пакет</string>
+    <string name="modules_pack_community">Пакет сообщества</string>
+    <string name="modules_pack_preinstalled">Предустановлено</string>
+    <string name="modules_pack_trust_title">Установить пакет сообщества?</string>
+    <string name="modules_pack_trust_body">Этот файл .mochypck не подписан ключом Mochy. Его код выполняется в изолированной песочнице без доступа к вашим файлам, логинам и ключам, но он всё равно видит запросы от Mochy, например, какие треки вы ищете. Добавляйте пакеты только от тех, кому доверяете.</string>
+    <string name="modules_pack_fingerprint">SHA-256: %1$s</string>
+    <string name="modules_pack_providers_count">Провайдеров в комплекте: %1$d</string>
+    <string name="modules_pack_invalid">Не удалось проверить файл .mochypck: %1$s</string>
+    <string name="modules_choose_pack_or_zip">Выберите файлы .mochypck или .zip</string>
+
+    <plurals name="modules_pack_brings">
+        <item quantity="one">Также добавит %d модуль</item>
+        <item quantity="few">Также добавит %d модуля</item>
+        <item quantity="many">Также добавит %d модулей</item>
+        <item quantity="other">Также добавит %d модулей</item>
+    </plurals>
+    <string name="modules_pack_module_in_pack">Входит в пакет</string>
+    <string name="modules_pack_module_from_store">Из магазина модулей</string>
+    <plurals name="modules_pack_remove_modules">
+        <item quantity="one">Также удалить %d добавленный модуль</item>
+        <item quantity="few">Также удалить %d добавленных модуля</item>
+        <item quantity="many">Также удалить %d добавленных модулей</item>
+        <item quantity="other">Также удалить %d добавленных модулей</item>
+    </plurals>
+    <string name="modules_pack_skipped">%1$s не удалось добавить: %2$s</string>
+
+    <string name="pack_module_broken">Что-то пошло не так при добавлении</string>
+    <string name="pack_module_store_failed">Не удалось получить из магазина модулей</string>
+    <string name="pack_module_store_signed_out">Войдите в магазин модулей, чтобы добавить</string>
+    <string name="pack_module_not_a_module">Этот элемент нельзя добавить через пакет</string>
+    <string name="pack_module_have_it">У вас уже есть этот модуль</string>
+
+    <string name="cipher_byos_status_pack">Управляется пакетом источников</string>
+    <string name="cipher_byos_status_none">Пакет потоков не установлен</string>
+    <string name="cipher_byos_desc">Расшифровка потоков и скрипты плеера находятся внутри установленного пакета .mochypck, а не в ядре Mochy.</string>
+    <string name="cipher_byos_refresh_done">Запрошен повторный прогрев движка потоков в активном пакете.</string>
+    <string name="cipher_byos_cleared">Кэш движка потоков в активном пакете очищен.</string>
+</resources>
