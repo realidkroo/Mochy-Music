@@ -297,7 +297,16 @@ fun OnlineSearchResult(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    top = if (landscape) statusTop + SearchTopClearance + 34.dp + 18.dp else searchTopBarHeight(withTitle = true, extra = 46.dp),
+                    // with more than one source the header has a second 34dp chip row over the result kinds, plus the 8dp between them
+                    top = if (landscape) {
+                        statusTop + SearchTopClearance + 34.dp + 18.dp +
+                            if (viewModel.sources.size > 1) 42.dp else 0.dp
+                    } else {
+                        searchTopBarHeight(
+                            withTitle = true,
+                            extra = if (viewModel.sources.size > 1) 88.dp else 46.dp,
+                        )
+                    },
                     bottom = bottomInset + 24.dp,
                 ),
             ) {
