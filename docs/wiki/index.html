@@ -2355,10 +2355,10 @@ half4 main(float2 p) {
 <pre><code class="json">"glass": {
   "shader": "shaders/glass.agsl",
   "blurRange": [18, 4],
-  "blurBy": "$liquidness",
+  "blurBy": "$clarity",
   "margin": 20,
   "uniforms": {
-    "liquidness": "$liquidness"
+    "clarity": "$clarity"
   }
 }</code></pre>
 <p>the full real one, liquid glass, is on <a href="#modules-interface-example">example: liquid glass</a>.</p>
@@ -2499,6 +2499,7 @@ half4 main(float2 p) {
 <tr><td><code>blocks</code></td><td>what's in the row</td><td></td></tr>
 <tr><td><code>background</code></td><td>a player background, drawn inside the pill over mochy's glass. left out, the glass shows as it is</td><td></td></tr>
 <tr><td><code>padding</code></td><td>room at the row's ends, 0–32</td><td>0</td></tr>
+<tr><td><code>height</code>, <code>side</code></td><td>the pill's own height (44–72) and its gap from each side of the screen (8–40), for a slimmer or roomier pill; the cover and everything that leaves room for the mini player follow it</td><td>64, 24</td></tr>
 <tr><td><code>align</code></td><td>how its words line up</td><td>center</td></tr>
 </table></div>
 <div class="note">it shows on phones; a tablet or a phone on its side keeps mochy's wide bar and its mini player. a tap on the pill outside your buttons opens the player, as always. keep it small: the pill is 64 dp tall, so 36 dp buttons and 14 sp words fit best. anything that moves (a visualizer, a loop) runs while the mini player shows, so use them gently.</div>
@@ -2702,6 +2703,8 @@ half4 main(float2 p) {
 <tr><td><code>libraryLinks</code> (<code>libraryMenu</code>)</td><td>clean grouped Library navigation rows (<code>playlists</code>, <code>artists</code>, <code>albums</code>, <code>songs</code>, <code>downloaded</code>, <code>liked</code>, <code>history</code>) with icons, chevrons &amp; inset hairlines</td><td><code>items</code> array (up to 10)</td></tr>
 <tr><td><code>setting</code></td><td>embeds one of your module's own settings inline; supports segmented pill style buttons and grouped toggle rows</td><td><code>key</code> · <code>style</code>: <code>default</code>, <code>segmented</code> (2–5 select options), <code>grouped</code> (clean inline switch row)</td></tr>
 </table></div>
+<p>each of these blocks also takes <code>labels</code>, your own words for its headings, so your look can name its shelves its own way: <code>homeFeed</code> <code>topPicks</code>, <code>madeForYou</code>, <code>recentlyPlayed</code>, <code>quickPicks</code>, <code>moods</code> · <code>exploreGrid</code> <code>newReleases</code> · <code>searchLive</code> <code>recent</code> · <code>artistShowcase</code> <code>latestRelease</code> · <code>libraryLinks</code> <code>playlists</code>, <code>artists</code>, <code>albums</code>, <code>songs</code>, <code>downloaded</code>, <code>liked</code>, <code>history</code>. plain text up to 60 characters; anything left out shows mochy's own words.</p>
+<pre><code class="json">{ "type": "homeFeed", "labels": { "topPicks": "Picked for tonight", "recentlyPlayed": "Back again" } }</code></pre>
 
 <h2>Multi-tab pages with <code>tabs</code> + <code>when</code></h2>
 <p>bind a <code>tabs</code> (or <code>segmented</code>) block to one of your module's settings, then show or hide sections below it with <code>when</code>:</p>
@@ -2818,7 +2821,7 @@ half4 main(float2 p) {
 <tr><td><code>search</code></td><td>family shorthand for search results and <code>search_input</code></td><td>the query as <code>{query}</code> on results</td></tr>
 <tr><td><code>mochy_settings</code> (or <code>settings_hub</code>)</td><td>mochy's main Settings hub (<a href="#modules-custom-settings">custom settings pages</a>)</td><td>interactive settings search, categories, safe toggles/sliders — always pinned under an un-hideable native safety bar (<b>Modules</b> + <b>Original</b>)</td></tr>
 <tr><td><code>home</code>, <code>library</code>, <code>library/songs</code>, <code>history</code>, <code>stats</code></td><td>core tabs &amp; activity screens</td><td><code>library</code>, <code>library/songs</code> and <code>history</code> carry live songs/title/count; pair with <a href="#modules-page-blocks">media &amp; live blocks</a></td></tr>
-<tr><td><code>explore</code>, <code>mood_and_genres</code>, <code>new_release</code>, <code>library/playlists</code>, <code>library/added</code>, <code>library/local/*</code>, <code>library/cached/*</code>, <code>library/imported/*</code>, <code>local_genre</code>, <code>section_detail</code></td><td>browse &amp; library sub-pages</td><td>route arguments as placeholders + all live blocks</td></tr>
+<tr><td><code>explore</code>, <code>mood_and_genres</code>, <code>new_release</code>, <code>library/playlists</code>, <code>library/added</code>, <code>library/albums</code>, <code>library/artists</code>, <code>library/local/*</code>, <code>library/cached/*</code>, <code>library/imported/*</code>, <code>local_genre</code>, <code>section_detail</code></td><td>browse &amp; library sub-pages</td><td>route arguments as placeholders + all live blocks</td></tr>
 </table></div>
 <div class="note">sensitive pages can <b>never</b> be taken over: <code>modules</code>, <code>module/{id}</code>, <code>module_browser</code>, login, YouTube sync, backup, proxy, cipher, Discord, scrobble, experimental &amp; setup. and taking over <code>mochy_settings</code> always pins a native safety strip above your page so nobody can ever be locked out of Modules.</div>
 <h2>The page's fields</h2>
@@ -2887,7 +2890,7 @@ half4 main(float2 p) {
 <p>jump straight to any non-sensitive screen in Mochy (also works in custom <code>bar</code> tabs):</p>
 <div class="tbl"><table>
 <tr><th>group</th><th>allowed routes</th></tr>
-<tr><td><b>Browse &amp; library</b></td><td><code>home</code>, <code>search_input</code> (<code>search</code>), <code>library</code>, <code>library/songs</code> (<code>songs</code>), <code>library/playlists</code> (<code>playlists</code>), <code>library/added</code>, <code>library/local/added</code>, <code>library/local/albums</code>, <code>library/local/artists</code>, <code>library/local/playlists</code>, <code>library/cached/added</code>, <code>library/cached/albums</code>, <code>library/cached/artists</code>, <code>library/cached/playlists</code>, <code>library/imported</code>, <code>history</code>, <code>stats</code>, <code>explore</code>, <code>mood_and_genres</code>, <code>new_release</code></td></tr>
+<tr><td><b>Browse &amp; library</b></td><td><code>home</code>, <code>search_input</code> (<code>search</code>), <code>library</code>, <code>library/songs</code> (<code>songs</code>), <code>library/playlists</code> (<code>playlists</code>), <code>library/added</code>, <code>library/albums</code>, <code>library/artists</code>, <code>library/local/added</code>, <code>library/local/albums</code>, <code>library/local/artists</code>, <code>library/local/playlists</code>, <code>library/cached/added</code>, <code>library/cached/albums</code>, <code>library/cached/artists</code>, <code>library/cached/playlists</code>, <code>library/imported</code>, <code>history</code>, <code>stats</code>, <code>explore</code>, <code>mood_and_genres</code>, <code>new_release</code></td></tr>
 <tr><td><b>Smart playlists</b></td><td><code>auto_playlist/liked</code> (<code>liked</code>), <code>auto_playlist/downloaded</code> (<code>downloaded</code>), <code>auto_playlist/uploaded</code>, <code>top_playlist/50</code> (10–500), <code>cache_playlist/cached</code></td></tr>
 <tr><td><b>Entities</b></td><td><code>album/{id}</code>, <code>artist/{id}</code>, <code>local_playlist/{id}</code>, <code>online_playlist/{id}</code></td></tr>
 <tr><td><b>Safe settings</b></td><td><code>mochy_settings</code> (<code>settings</code>), <code>audio_lab</code>, <code>equalizer</code>, <code>audio_fx</code>, <code>audio_stage</code>, <code>audio_quality</code>, <code>audio_pass</code>, <code>crossmix_settings</code>, <code>playback_settings</code>, <code>now_playing_settings</code>, <code>general_settings</code>, <code>customisation_settings</code>, <code>gesture_settings</code>, <code>storage_settings</code>, <code>integrations</code>, <code>modules</code>, <code>module_browser</code></td></tr>

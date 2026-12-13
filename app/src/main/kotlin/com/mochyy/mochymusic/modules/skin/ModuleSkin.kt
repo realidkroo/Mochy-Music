@@ -31,6 +31,8 @@ class ModuleSkin(
     val bar: SkinBar? = null,
     /** the look's own mini player: its blocks in a row beside mochy's cover, over the pill */
     val mini: SkinPlayer? = null,
+    /** how tall the phone's mini player pill is and how far in from the screen's sides, when the look wants its own */
+    val miniPill: SkinMiniPill? = null,
     /** optional live framebuffer bridge when this skin comes from a signed code module */
     val surface: SurfaceBridge? = null,
     /** optional styling for mochy's floating lyrics bubble overlay */
@@ -133,6 +135,10 @@ data class SkinGlassFallback(
     val rim: SkinColor? = null,
     val sheen: Float = 0.08f,
 )
+
+/** the phone's mini player pill: its height and its gap from each side of the screen */
+@Immutable
+data class SkinMiniPill(val height: Dp, val side: Dp)
 
 /** a glass of the module's own for the nav bar and mini player: its agsl file, the blur it reads through, how far past the bar it may read, its own uniforms, and whether mochy still draws its hairline and shadow round the bars */
 @Immutable
@@ -1068,6 +1074,7 @@ sealed interface PageBlock {
         val glass: Float? = null,
         val corner: Dp = 20.dp,
     ) : PageBlock
+    // the editorial blocks below take "labels", the module's own words for their headings, so a look's wording lives in the look and not in mochy
     /** live online home feed (hero top-picks carousel, multi-row quick picks, mood row, catalog shelves) */
     data class HomeFeed(
         val heroFirst: Boolean = true,
@@ -1080,6 +1087,7 @@ sealed interface PageBlock {
         val hideRecentsKey: String? = null,
         val hideMoodsKey: String? = null,
         val hideVideosKey: String? = null,
+        val labels: Map<String, String> = emptyMap(),
     ) : PageBlock
     /** live mood/genre grid and new-release shelf from the active catalog provider */
     data class ExploreGrid(
@@ -1088,6 +1096,7 @@ sealed interface PageBlock {
         val aspect: Float = 1.72f,
         val showNewReleases: Boolean = true,
         val cardWidth: Dp = 150.dp,
+        val labels: Map<String, String> = emptyMap(),
     ) : PageBlock
     /** unified live search experience: floating search pill, online/library switcher, filter pills, history, suggestions & results */
     data class SearchLive(
@@ -1097,6 +1106,7 @@ sealed interface PageBlock {
         val showSourceSwitcher: Boolean = true,
         val showFilters: Boolean = true,
         val showHistory: Boolean = true,
+        val labels: Map<String, String> = emptyMap(),
     ) : PageBlock
     /** transparent floating top chrome bar with optional back circle, title, and right glass action pill */
     data class FloatingBar(
@@ -1111,6 +1121,7 @@ sealed interface PageBlock {
         val showBookmark: Boolean = true,
         val showDownload: Boolean = true,
         val showSearchFilter: Boolean = true,
+        val labels: Map<String, String> = emptyMap(),
     ) : PageBlock
     /** full editorial artist showcase: full-bleed hero, action row, latest release card, paged top songs, catalog sections & bio */
     data class ArtistShowcase(
@@ -1118,10 +1129,12 @@ sealed interface PageBlock {
         val showLatestRelease: Boolean = true,
         val showBio: Boolean = true,
         val showStats: Boolean = true,
+        val labels: Map<String, String> = emptyMap(),
     ) : PageBlock
     /** clean grouped library navigation rows (Playlists, Artists, Albums, Songs, Downloaded) with icons & chevrons */
     data class LibraryLinks(
         val items: List<String> = listOf("playlists", "artists", "albums", "songs", "downloaded"),
+        val labels: Map<String, String> = emptyMap(),
     ) : PageBlock
 
     fun walk(): List<PageBlock> = listOf(this) + when (this) {

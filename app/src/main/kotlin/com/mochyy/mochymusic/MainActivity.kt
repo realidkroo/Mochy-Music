@@ -759,7 +759,15 @@ class MainActivity : ComponentActivity() {
                 val wideBar = if (isWideLayout() && maxWidth >= 600.dp) {
                     com.mochyy.mochymusic.ui.component.rememberWideBar(maxWidth, maxHeight, navigationItems.size)
                 } else null
-                val miniPill = wideBar?.miniFrame ?: com.mochyy.mochymusic.ui.component.PhoneMiniPill
+                // a look can bring its own pill, slimmer or wider than mochy's, and everything that leaves room for the mini player follows it
+                val moduleMiniPill = com.mochyy.mochymusic.modules.skin.ActiveSkin.mini?.skin?.miniPill
+                val phoneMiniPill = remember(moduleMiniPill) {
+                    moduleMiniPill?.let {
+                        com.mochyy.mochymusic.ui.component.MiniPillFrame(start = it.side, end = it.side, merged = false, withPrevious = false, height = it.height)
+                    } ?: com.mochyy.mochymusic.ui.component.PhoneMiniPill
+                }
+                val miniPill = wideBar?.miniFrame ?: phoneMiniPill
+                val phoneMiniHeight = moduleMiniPill?.height ?: MiniPlayerHeight
 
                 // the row the tabs take along the bottom: the wide bar's shrinks with a short screen
                 val navRowHeight = wideBar?.rowHeight ?: NavigationBarHeight
@@ -771,7 +779,7 @@ class MainActivity : ComponentActivity() {
                         // level with the tabs, in the same pill
                         bottomInset + navPadding - wideBar.pillGap
                     } else {
-                        bottomInset + navPadding + MiniPlayerHeight
+                        bottomInset + navPadding + phoneMiniHeight
                     },
                     expandedBound = maxHeight,
                 )
@@ -784,10 +792,11 @@ class MainActivity : ComponentActivity() {
                     navRowHeight,
                     playerBottomSheetState.isDismissed,
                     sharedBarRow,
+                    phoneMiniHeight,
                 ) {
                     var bottom = bottomInset + navRowHeight
                     // in the wide bar the mini player shares the tabs' row, so it takes no room of its own
-                    if (!playerBottomSheetState.isDismissed && !sharedBarRow) bottom += MiniPlayerHeight
+                    if (!playerBottomSheetState.isDismissed && !sharedBarRow) bottom += phoneMiniHeight
                     windowsInsets
                         .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
                         .add(WindowInsets(top = AppBarHeight, bottom = bottom))
@@ -1439,7 +1448,7 @@ class MainActivity : ComponentActivity() {
                             targetValue = 8.dp + when {
                                 wideBar != null -> bottomInset + navRowHeight
                                 playerBottomSheetState.isDismissed -> bottomInset + navPadding
-                                else -> bottomInset + navPadding + MiniPlayerHeight
+                                else -> bottomInset + navPadding + phoneMiniHeight
                             },
                             label = "steerPillLift",
                         )

@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -87,6 +89,7 @@ import com.mochyy.mochymusic.modules.skin.StackAlign
 import com.mochyy.mochymusic.playback.ExoDownloadService
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.component.BlurDirection
+import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.ui.component.CreatePlaylistDialog
 import com.mochyy.mochymusic.ui.component.GlassPillBackground
 import com.mochyy.mochymusic.ui.component.GlassState
@@ -301,10 +304,11 @@ internal fun ModulePage(
             }
         } else {
             val insets = LocalPlayerAwareWindowInsets.current
+            // a page without mochy's header draws its own top, so it starts under the status bar, not under the room kept for the title bar
+            val statusTop = WindowInsets.stableStatusBars
             val appliedInsets = when {
-                page.edgeToEdge -> insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-                insetTop -> insets
-                else -> insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                page.edgeToEdge || !insetTop -> insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                else -> insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).add(statusTop)
             }
             val listState = rememberLazyListState()
             val scrollCollapse = com.mochyy.mochymusic.ui.component.LocalChromeScrollCollapse.current
@@ -340,9 +344,10 @@ internal fun ModulePage(
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         itemsIndexed(bodyBlocks, key = { i, b -> "$i:${b::class.simpleName}" }) { _, block ->
+                            // these pad themselves, so their carousels run to the screen's edges instead of stopping 16dp short
                             val isFullBleedBlock = block is PageBlock.DetailHeader || block is PageBlock.ArtistShowcase ||
-                                block is PageBlock.HomeFeed || block is PageBlock.ExploreGrid
-                            val sidePad = if (page.edgeToEdge && isFullBleedBlock) 0.dp else 16.dp
+                                block is PageBlock.HomeFeed || block is PageBlock.ExploreGrid || block is PageBlock.SearchLive
+                            val sidePad = if (isFullBleedBlock) 0.dp else 16.dp
                             Box(Modifier.fillMaxWidth().padding(horizontal = sidePad)) {
                                 PageSingleBlock(block, blocks, glass)
                             }
@@ -355,7 +360,7 @@ internal fun ModulePage(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                            .windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                            .windowInsetsPadding(statusTop.union(insets.only(WindowInsetsSides.Horizontal)))
                             .padding(horizontal = 16.dp),
                     ) {
                         PageFloatingBarBlock(floatingOverlay, blocks)
@@ -857,7 +862,7 @@ private fun PageBlockView(block: PageBlock, page: PageContext) {
     when (block) {
         is PageBlock.Heading -> Text(
             page.subject.fill(block.text, page.entry.values, playing), fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Color.White,
-            modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+            modifier = Modifier.padding(top = 8.dp),
         )
         is PageBlock.Paragraph -> Text(
             page.subject.fill(block.text, page.entry.values, playing), fontFamily = InterFontFamily, fontSize = 14.sp, lineHeight = 20.sp, color = LabColors.Secondary,

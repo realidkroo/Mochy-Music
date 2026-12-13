@@ -156,7 +156,7 @@ internal object SafeModuleRoutes {
 
     private val PlainRoutes = setOf(
         // browsing & library
-        "home", "search_input", "library", "library/songs", "library/playlists", "library/added",
+        "home", "search_input", "library", "library/songs", "library/playlists", "library/added", "library/albums", "library/artists",
         "library/local/added", "library/local/albums", "library/local/artists", "library/local/playlists",
         "library/cached/added", "library/cached/albums", "library/cached/artists", "library/cached/playlists",
         "library/imported", "library/imported/playlists", "library/imported/albums",
