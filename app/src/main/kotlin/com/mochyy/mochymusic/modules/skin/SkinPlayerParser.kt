@@ -406,6 +406,7 @@ internal object SkinPlayerParser {
                 fit = o.string("fit")?.lowercase() == "fit",
                 media = coverMedia(o["media"]),
                 effect = (o["effect"] as? JsonObject)?.let(::shader),
+                bleed = o.bool("bleed") ?: o.bool("fadeBottom") ?: false,
             )
             "title" -> SkinBlock.Title(textOf(o, 24f, FontWeight.Bold, SkinColor.Ink))
             "artist" -> SkinBlock.Artist(textOf(o, 16f, FontWeight.Medium, SkinColor.InkSoft))

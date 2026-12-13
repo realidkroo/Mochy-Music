@@ -545,6 +545,7 @@ sealed interface SkinBlock {
         val fit: Boolean = false,
         val media: List<CoverMedia> = emptyList(),
         val effect: SkinShaderSource? = null,
+        val bleed: Boolean = false,
     ) : SkinBlock
     data class Title(val text: SkinText) : SkinBlock
     data class Artist(val text: SkinText) : SkinBlock

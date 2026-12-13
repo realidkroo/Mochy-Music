@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -561,6 +562,22 @@ private fun SkinCover(block: SkinBlock.Cover, context: SkinContext, modifier: Mo
                         ink = theme?.color { ink } ?: context.color(SkinColor.Ink),
                         paper = theme?.color { background } ?: Color.Black,
                     )
+                } else Modifier,
+            )
+            .then(
+                if (block.bleed) {
+                    Modifier
+                        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    0.58f to Color.Black,
+                                    1f to Color.Transparent,
+                                ),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                            )
+                        }
                 } else Modifier,
             ),
     ) {
