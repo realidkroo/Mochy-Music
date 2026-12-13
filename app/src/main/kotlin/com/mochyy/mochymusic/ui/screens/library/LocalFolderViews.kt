@@ -53,22 +53,23 @@ enum class LocalFolderView(val key: String, val labelRes: Int) {
 private val TreeIndent = 20.dp
 private val TreeChevronBox = 40.dp
 
-// your folders on the left, the view pick on the right, unrolling under itself like every other pick in mochy
+// your folders on the left, the view pick on the right as a pill with no outline, unrolling under itself like every other pick in mochy
 @Composable
 internal fun LocalFoldersHeader(view: LocalFolderView, onViewChange: (LocalFolderView) -> Unit) {
     val labels = LocalFolderView.entries.map { stringResource(it.labelRes) }
     Row(modifier = Modifier.fillMaxWidth().padding(end = SearchHorizontalPadding)) {
         LibrarySectionTitle(
             text = stringResource(R.string.lib_local_your_folders),
-            modifier = Modifier.weight(1f).padding(top = 12.dp),
+            modifier = Modifier.weight(1f).padding(top = 7.dp),
         )
         LabSelect(
             options = labels,
             selectedIndex = view.ordinal,
             onSelect = { onViewChange(LocalFolderView.entries[it]) },
             contentDescription = stringResource(R.string.lib_local_view_label),
-            modifier = Modifier.width(168.dp),
+            modifier = Modifier.width(160.dp),
             mutedIndex = -1,
+            pill = true,
         )
     }
 }
