@@ -144,6 +144,10 @@ data class SkinGlass(
     val outline: Boolean = true,
     val shadow: Boolean = true,
     val fallback: SkinGlassFallback? = null,
+    /** uniform names bound to "$settingKey" so sliders and toggles drive the glass live */
+    val bindings: Map<String, String> = emptyMap(),
+    /** optional "$settingKey" driving blurDp dynamically */
+    val blurKey: String? = null,
 ) {
     fun with(change: GlassChange): SkinGlass =
         copy(blurDp = change.blurDp ?: blurDp, marginDp = change.marginDp ?: marginDp, uniforms = uniforms + change.uniforms)

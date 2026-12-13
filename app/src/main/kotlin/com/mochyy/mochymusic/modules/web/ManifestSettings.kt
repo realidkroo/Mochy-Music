@@ -28,11 +28,21 @@ internal class ManifestSettings(manifest: WebModuleManifest, skip: Set<String> =
         return settings.fold(base) { look, setting -> look + setting.lookAt(now[setting.key]) }
     }
 
-    /** the module's glass with whatever the picked options and switched-on toggles change about it, in the manifest's order */
+    /** the module's glass with whatever the picked options, toggles and "$key" bindings change about it */
     fun glass(base: SkinGlass?): SkinGlass? {
         base ?: return null
         val now = current()
-        return settings.fold(base) { glass, setting -> setting.glassAt(now[setting.key])?.let(glass::with) ?: glass }
+        val boundUniforms = if (base.bindings.isEmpty()) base.uniforms else buildMap {
+            putAll(base.uniforms)
+            base.bindings.forEach { (uniform, key) ->
+                com.mochyy.mochymusic.modules.skin.settingAsFloat(now[key])?.let {
+                    put(uniform, it.coerceIn(-1000f, 1000f))
+                }
+            }
+        }
+        val boundBlur = base.blurKey?.let { com.mochyy.mochymusic.modules.skin.settingAsFloat(now[it])?.coerceIn(0f, 40f) } ?: base.blurDp
+        val resolved = base.copy(blurDp = boundBlur, uniforms = boundUniforms)
+        return settings.fold(resolved) { glass, setting -> setting.glassAt(now[setting.key])?.let(glass::with) ?: glass }
     }
 }
 
