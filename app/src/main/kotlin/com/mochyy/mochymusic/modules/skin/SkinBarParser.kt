@@ -15,8 +15,9 @@ internal object SkinBarParser {
     fun bar(o: JsonObject, fromZip: Boolean): SkinBar {
         val library = SkinAnimationParser.library(o["keyframes"])
         fun oneShot(name: String) = (o[name] as? JsonObject)?.let { SkinAnimationParser.timeline(it, library, SkinRepeat.Once, DefaultTapMs) }?.copy(clock = SkinClock.Time)
+        val settingsInHeader = o.bool("settingsInHeader") ?: false
         return SkinBar(
-            tabs = tabs(o["tabs"]),
+            tabs = tabs(o["tabs"], settingsInHeader),
             height = (o.float("height") ?: 64f).coerceIn(40f, 72f).dp,
             side = (o.float("side") ?: o.float("margin") ?: 24f).coerceIn(0f, 48f).dp,
             corner = o.float("corner")?.coerceIn(0f, 40f)?.dp,
@@ -46,6 +47,8 @@ internal object SkinBarParser {
             shadow = o.bool("shadow") ?: true,
             size = SkinSize.of(o),
             collapse = collapse(o["collapse"]),
+            pillOverflow = o.bool("pillOverflow") ?: false,
+            settingsInHeader = settingsInHeader,
         )
     }
 
@@ -70,10 +73,11 @@ internal object SkinBarParser {
         )
     }
 
-    // "home", "search", { "page": "mine", "icon": "icons/mine.png", "label": "Mine" }; settings always stays, or a broken bar could hide the way to turn its module off
-    private fun tabs(element: JsonElement?): List<SkinBarTab> {
+    // "home", "search", { "page": "mine", "icon": "icons/mine.png", "label": "Mine" }; settings stays reachable either as a tab or via header + Home long-press
+    private fun tabs(element: JsonElement?, settingsInHeader: Boolean): List<SkinBarTab> {
         val list = (element as? JsonArray).orEmpty().mapNotNull(::tab).distinctBy { it.target }.take(MaxTabs)
         if (list.isEmpty()) return emptyList()
+        if (settingsInHeader) return list
         val keepsSettings = list.any { (it.target as? BarTarget.Tab)?.route == SettingsTab }
         return if (keepsSettings) list else list.take(MaxTabs - 1) + SkinBarTab(BarTarget.Tab(SettingsTab), null, null, null)
     }

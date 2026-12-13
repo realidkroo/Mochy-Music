@@ -39,6 +39,10 @@ data class SkinBar(
     val size: SkinSize,
     /** optional scroll-reactive collapse & detached standalone pill configuration */
     val collapse: BarCollapseConfig? = null,
+    /** when true, lets a glass shader's lifted selection lens bulge outside the bar's pill clip */
+    val pillOverflow: Boolean = false,
+    /** when true, omits forcing a dedicated Settings tab in the bar (Settings stays reachable via header profile & Home long-press) */
+    val settingsInHeader: Boolean = false,
 )
 
 /** scroll-reactive compact bottom bar behavior: folds tabs into an active-tab circle + inline mini player + optional detached tab pill */
