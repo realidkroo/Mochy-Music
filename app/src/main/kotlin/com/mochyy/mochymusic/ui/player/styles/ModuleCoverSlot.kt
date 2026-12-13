@@ -29,12 +29,8 @@ internal object ModuleCoverSlot {
         corner = cornerDp
     }
 
-    fun clear() {
-        rect = null
-    }
-
-    // the flying cover hands over to the module's own over the last tenth of the open
-    fun handoff(progress: Float): Float = ((progress - 0.9f) / 0.1f).coerceIn(0f, 1f)
+    // the flying cover hands over to the module's own only at the very end, when the two are the same size in the same place
+    fun handoff(progress: Float): Float = ((progress - 0.97f) / 0.03f).coerceIn(0f, 1f)
 }
 
 // the big cover of an open module player tells the slot where it is, and stays hidden while the mini player's cover is still flying in

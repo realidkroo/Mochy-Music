@@ -288,8 +288,10 @@ private fun discWeight(
 // where the cover's box is (x, y, width, height) at sheet progress p and lyrics progress lp
 private fun MorphEndpointsPx.artRect(p: Float, hOffset: Float, lp: Float): FloatArray {
     val (fullX, fullY, fullW, fullH) = fullArt()
-    val grow = coverGrowth(p, growLate)
-    val travel = coverTravel(p, growLate)
+    // flying into a module's cover it zooms the whole way, the way the sheet rises, instead of growing only at the end
+    val late = growLate && targetArt() == null
+    val grow = coverGrowth(p, late)
+    val travel = coverTravel(p, late)
     val artW = lerpF(miniArtWidthPx, fullW, grow)
     val artH = lerpF(miniArtHeightPx, fullH, grow)
     // the middle travels and the size grows round it; with both on p that's the same straight line edge-to-edge always had

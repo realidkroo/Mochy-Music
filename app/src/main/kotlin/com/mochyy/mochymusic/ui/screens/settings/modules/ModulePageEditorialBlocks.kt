@@ -206,16 +206,11 @@ internal fun rememberSubjectPaletteColor(coverUrl: String?): Color {
 @Composable
 internal fun PagePaletteBackdrop(coverUrl: String?, wash: Float) {
     val color = rememberSubjectPaletteColor(coverUrl)
+    // one flat colour, the same one a banner or a header art dissolves into, so there's no step where the picture ends
     Box(
         Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    0f to color.copy(alpha = wash),
-                    0.55f to color.copy(alpha = (wash * 0.92f).coerceIn(0.35f, 1f)),
-                    1f to color.copy(alpha = (wash * 0.68f).coerceIn(0.25f, 0.9f)),
-                ),
-            ),
+            .background(color.copy(alpha = wash)),
     )
 }
 

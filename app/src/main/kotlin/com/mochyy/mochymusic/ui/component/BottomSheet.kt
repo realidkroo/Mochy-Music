@@ -190,6 +190,9 @@ fun BottomSheet(
     // false while what's on the open sheet handles every swipe itself; the sheet then leaves them all alone
     dragsWhenOpen: () -> Boolean = { true },
     sharedContent: @Composable (BoxScope.() -> Unit)? = null,
+    // where in the open the content starts showing and how long it takes; a player that rides up with the sheet shows almost at once
+    contentRevealFrom: Float = 0.15f,
+    contentRevealOver: Float = 0.25f,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -279,7 +282,7 @@ fun BottomSheet(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                val p = ((state.progress - 0.15f) * 4).coerceIn(0f, 1f)
+                                val p = ((state.progress - contentRevealFrom) / contentRevealOver).coerceIn(0f, 1f)
                                 alpha = lookFade(p)
                                 if (LookTheme.glitchMotion && p > 0f && p < 1f) {
                                     translationX = glitchJitterDp(stepProgress(p, 260)).dp.toPx()
