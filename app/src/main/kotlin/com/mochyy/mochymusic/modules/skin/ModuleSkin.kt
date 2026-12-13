@@ -148,6 +148,9 @@ data class SkinGlass(
     val bindings: Map<String, String> = emptyMap(),
     /** optional "$settingKey" driving blurDp dynamically */
     val blurKey: String? = null,
+    /** optional [blurAt0, blurAt1] range interpolated by [blurBy] (0..1) for liquid-to-blur sliders */
+    val blurRange: Pair<Float, Float>? = null,
+    val blurBy: String? = null,
 ) {
     fun with(change: GlassChange): SkinGlass =
         copy(blurDp = change.blurDp ?: blurDp, marginDp = change.marginDp ?: marginDp, uniforms = uniforms + change.uniforms)

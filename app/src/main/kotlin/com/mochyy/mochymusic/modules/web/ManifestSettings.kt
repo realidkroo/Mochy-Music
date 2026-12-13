@@ -40,7 +40,15 @@ internal class ManifestSettings(manifest: WebModuleManifest, skip: Set<String> =
                 }
             }
         }
-        val boundBlur = base.blurKey?.let { com.mochyy.mochymusic.modules.skin.settingAsFloat(now[it])?.coerceIn(0f, 40f) } ?: base.blurDp
+        val boundBlur = when {
+            base.blurRange != null && base.blurBy != null -> {
+                val t = (com.mochyy.mochymusic.modules.skin.settingAsFloat(now[base.blurBy]) ?: 1f).coerceIn(0f, 1f)
+                val (b0, b1) = base.blurRange
+                (b0 + (b1 - b0) * t).coerceIn(0f, 40f)
+            }
+            base.blurKey != null -> com.mochyy.mochymusic.modules.skin.settingAsFloat(now[base.blurKey])?.coerceIn(0f, 40f) ?: base.blurDp
+            else -> base.blurDp
+        }
         val resolved = base.copy(blurDp = boundBlur, uniforms = boundUniforms)
         return settings.fold(resolved) { glass, setting -> setting.glassAt(now[setting.key])?.let(glass::with) ?: glass }
     }

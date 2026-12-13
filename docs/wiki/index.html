@@ -2351,15 +2351,14 @@ half4 main(float2 p) {
 }</code></pre>
 <div class="note warn">keep it light! it runs for every pixel of every bar, every frame what's under the bar moves, on phones with weak gpus. no loops over the picture, a few reads of <code>content</code> per pixel at most. android 13+ runs native agsl; <b>android 10–12 (including android 11)</b> automatically transpiles your agsl to opengl es 3.0 with a built-in gpu dual-kawase pre-blur and zero-copy hardware buffers, doing zero work while idle. android 7–9 uses your optional <code>fallback</code> tint/rim/sheen (or mochy's frost). keep blur switched on, and stick to standard agsl syntax (<code>float2..4</code>, <code>half..half4</code>, <code>content.eval(...)</code>, <code>layout(color)</code>) so the android 10–12 fallback compiles cleanly too. a shader that doesn't compile leaves the frost in place and your module's page says why. there's no <code>time</code> here on purpose: a glass that animated on its own would redraw the whole bottom of the app every frame, all day. a bar that moves by itself is a <a href="#modules-navbar">nav bar shader</a>, which repaints only itself.</div>
 <h2>Binding glass uniforms to settings</h2>
-<p>both <code>blur</code> and any entry inside <code>uniforms</code> can point at a module setting with <code>"$settingKey"</code>. toggles resolve to <code>1.0</code> / <code>0.0</code>, and sliders pass their numeric value straight into the shader live (clamped to <code>0–40</code> dp for blur):</p>
+<p>both <code>blur</code> and any entry inside <code>uniforms</code> can point at a module setting with <code>"$settingKey"</code>. toggles resolve to <code>1.0</code> / <code>0.0</code>, and sliders pass their numeric value straight into the shader live (clamped to <code>0–40</code> dp for blur). to smoothly morph between frosted blur and crystal-clear liquid glass with a single <code>0–1</code> slider, pair <code>blurRange: [blurAt0, blurAt1]</code> with <code>blurBy: "$settingKey"</code>:</p>
 <pre><code class="json">"glass": {
   "shader": "shaders/glass.agsl",
-  "blur": "$glassBlur",
+  "blurRange": [18, 4],
+  "blurBy": "$liquidness",
   "margin": 20,
   "uniforms": {
-    "refraction": "$refraction",
-    "dispersion": "$dispersion",
-    "frostMode": "$glassPerformance"
+    "liquidness": "$liquidness"
   }
 }</code></pre>
 <p>the full real one, liquid glass, is on <a href="#modules-interface-example">example: liquid glass</a>.</p>

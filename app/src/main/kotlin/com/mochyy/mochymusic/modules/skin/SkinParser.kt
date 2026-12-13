@@ -99,6 +99,13 @@ internal object SkinParser {
         val shader = o.string("shader")?.takeIf { name -> ShaderKinds.any { name.endsWith(it, ignoreCase = true) } } ?: return null
         val change = glassChange(o)
         val blurKey = o.string("blur")?.trim()?.takeIf { it.startsWith("$") }?.removePrefix("$")?.takeIf { it.isNotBlank() }?.take(60)
+        val blurBy = o.string("blurBy")?.trim()?.removePrefix("$")?.takeIf { it.isNotBlank() }?.take(60)
+        val blurRangeArr = o["blurRange"] as? JsonArray
+        val blurRange = if (blurRangeArr != null && blurRangeArr.size >= 2) {
+            val a = (blurRangeArr[0] as? JsonPrimitive)?.contentOrNull?.toFloatOrNull()?.coerceIn(0f, 40f)
+            val b = (blurRangeArr[1] as? JsonPrimitive)?.contentOrNull?.toFloatOrNull()?.coerceIn(0f, 40f)
+            if (a != null && b != null) a to b else null
+        } else null
         // a glass that draws its own edge can turn off mochy's hairline and shadow, or the bars get two edges
         return SkinGlass(
             shader = shader,
@@ -110,6 +117,8 @@ internal object SkinParser {
             fallback = glassFallback(o["fallback"]),
             bindings = shaderUniformBindings(o["uniforms"], MochyUniforms),
             blurKey = blurKey,
+            blurRange = blurRange,
+            blurBy = blurBy,
         )
     }
 
