@@ -878,6 +878,8 @@ internal fun PageAlbumsBlock(block: PageBlock.Albums, page: PageContext) {
     }
 
     if (items.isEmpty()) {
+        // "empty": "" means the module would rather show nothing than a note
+        if (block.empty?.isEmpty() == true) return
         Text(
             block.empty?.takeIf { it.isNotBlank() } ?: stringResource(R.string.module_page_empty_albums),
             fontFamily = InterFontFamily, fontSize = 13.sp, color = LabColors.Secondary,
@@ -1264,6 +1266,7 @@ internal fun PageSpeedDialBlock(block: PageBlock.SpeedDial, page: PageContext) {
     val items by remember(database) { database.speedDialDao.getAll() }.collectAsState(initial = emptyList())
     val visible = remember(items, block.limit) { items.take(block.limit) }
     if (visible.isEmpty()) {
+        if (block.empty?.isEmpty() == true) return
         Text(
             block.empty?.takeIf { it.isNotBlank() } ?: stringResource(R.string.module_page_empty_speed_dial),
             fontFamily = InterFontFamily, fontSize = 13.sp, color = LabColors.Secondary,
