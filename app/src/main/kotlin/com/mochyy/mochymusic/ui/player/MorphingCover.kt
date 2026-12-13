@@ -227,9 +227,12 @@ private class MorphEndpointsPx(
     val dpPx: Float,
     /** how far the controls under the cover were moved, px down; read while laying out */
     val coverOffset: () -> Float,
+    /** a module player's own cover box once it's been seen open, the cover flies there instead */
+    val targetArt: () -> FloatArray? = { null },
 ) {
     /** the full-size cover's box (x, y, width, height), its region moved with the controls under it */
     fun fullArt(): FloatArray {
+        targetArt()?.let { return it }
         val offset = coverOffset()
         if (offset == 0f) return floatArrayOf(fullArtXPx, fullArtYPx, fullArtWidthPx, fullArtHeightPx)
         val box = coverArtBoxF(boxedStage, fullWidthPx, fullHeightPx, statusTopPx, dpPx, offset)
@@ -433,6 +436,8 @@ fun MorphingCover(
     ambient: AmbientColors? = null,
     // the new flagship's cover frosts into the backdrop by itself, so nothing is mirrored under it
     frostedCover: Boolean = false,
+    // a module player draws its own cover, and the mini player's flies into it once that cover was seen in an open player
+    moduleCover: Boolean = false,
 ) {
     val playerConnection = LocalPlayerConnection.current
     val density = LocalDensity.current
@@ -548,7 +553,7 @@ fun MorphingCover(
     }
 
     val currentCoverOffset by androidx.compose.runtime.rememberUpdatedState(coverOffsetProvider)
-    val endpointsPx = remember(endpoints, density) {
+    val endpointsPx = remember(endpoints, density, moduleCover) {
         with(density) {
             MorphEndpointsPx(
                 miniArtWidthPx = endpoints.miniArtWidth.toPx(),
@@ -582,6 +587,7 @@ fun MorphingCover(
                 statusTopPx = statusBarTop.toPx(),
                 dpPx = density.density,
                 coverOffset = { currentCoverOffset() },
+                targetArt = if (moduleCover) ({ com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.rect }) else ({ null }),
             )
         }
     }
@@ -827,10 +833,15 @@ fun MorphingCover(
                     .then(studioArtModifier)
                     .graphicsLayer {
                         val p = progressProvider()
-                        if (alternateStyle) alpha = (1f - p / 0.4f).coerceIn(0f, 1f)
+                        // flying into a module's own cover it stays whole until that cover takes over, otherwise it fades out by 40% open
+                        val intoModule = moduleCover && com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.rect != null
+                        if (alternateStyle) {
+                            alpha = if (intoModule) 1f - com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.handoff(p) else (1f - p / 0.4f).coerceIn(0f, 1f)
+                        }
 
-                        scaleX = animatedPauseScale
-                        scaleY = animatedPauseScale
+                        // the module's cover already shrinks itself when paused, and the box it flies to is that shrunk one
+                        scaleX = if (intoModule) 1f else animatedPauseScale
+                        scaleY = if (intoModule) 1f else animatedPauseScale
                         // a colour filter on a resizing layer allocates a unique exact-size offscreen fbo every frame of the spring, so apply it here only when settled and fold it into coverMorphFade's bucketed saveLayer while flying
                         val settled = p <= 0.001f || p >= 0.999f
                         val clipped = !isDiscStyle ||
@@ -846,10 +857,10 @@ fun MorphingCover(
                         val cardsLeaveFrame = squaredCards && p > 0.98f && lyricsProgressProvider() < 0.02f
                         clip = clipped && !cardsLeaveFrame
 
-                        val expandedRadius = if (coverStyle == PlayerCoverStyle.SQUARED) {
-                            SquaredCoverCornerRadius
-                        } else {
-                            0.dp
+                        val expandedRadius = when {
+                            intoModule -> com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.corner
+                            coverStyle == PlayerCoverStyle.SQUARED -> SquaredCoverCornerRadius
+                            else -> 0.dp
                         }
                         // the corners round with the size, so a cover still travelling small keeps its thumbnail corners
                         val base = lerp(ThumbnailCornerRadius, expandedRadius, coverGrowth(p, endpointsPx.growLate))

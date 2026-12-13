@@ -549,9 +549,17 @@ private fun SkinCover(block: SkinBlock.Cover, context: SkinContext, modifier: Mo
     // the module's shader runs over the picture, its video and its frame together, in the theme's colours while one is on
     val effect = block.effect?.let { source -> ActiveSkin.shader(context.skin.moduleId, source.file)?.let { it to source.uniforms } }
     val theme = ActiveSkin.theme
+    // the open player's cover is where the mini player's flies to; previews, the mini row and the lock screen sit out
+    val slotCorner = when (block.shape) {
+        CoverShape.Circle -> 1000.dp
+        CoverShape.Square -> 0.dp
+        CoverShape.Rounded -> block.corner
+    }
+    val outOfSlot = context.preview || context.lockScreen || context.landscape || context.layout.id == "mini"
     Box(
         modifier = modifier
             .coverSize(block)
+            .moduleCoverSlot(slotCorner, outOfSlot)
             // a turning cover redraws every frame, so it's kept to its own box and nothing else repaints with it
             .then(if (turn != null) Modifier.damageBoundary() else Modifier)
             .then(

@@ -988,6 +988,7 @@ private fun PlayerSheet(
                     glassActiveInEdit = { studio.stage >= StudioStage.EDIT && studio.selector.value < 0.01f },
                     // another style draws the open player itself: none of the flagship runs behind it
                     alternateStyle = !playerStyle.flagshipFamily || landscapeFlagship,
+                    moduleCover = playerStyle == PlayerStyle.MODULE && !landscapeFlagship,
                     miniVideo = playerStyle == PlayerStyle.VIDEO,
                     coverOffsetProvider = layoutTweaks::controlsOffset,
                     onLongPressCover = holdToStudio,
