@@ -12,10 +12,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +27,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -276,6 +281,7 @@ internal fun ModulePage(
                 SubjectSort.Artist -> SubjectSort.Default
             }
         },
+        edgeToEdge = page.edgeToEdge,
     )
     val connection = LocalPlayerConnection.current
     val needsTitleMeta = page.header && '{' in page.title
@@ -295,27 +301,66 @@ internal fun ModulePage(
             }
         } else {
             val insets = LocalPlayerAwareWindowInsets.current
-            val appliedInsets = if (insetTop) insets else insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-            val scrollState = rememberScrollState()
-            val scrollCollapse = com.mochyy.mochymusic.ui.component.LocalChromeScrollCollapse.current
-            androidx.compose.runtime.LaunchedEffect(scrollState, scrollCollapse) {
-                if (scrollCollapse == null) return@LaunchedEffect
-                var last = scrollState.value
-                androidx.compose.runtime.snapshotFlow { scrollState.value }.collect { now ->
-                    val delta = (last - now).toFloat()
-                    last = now
-                    if (now <= 4) scrollCollapse.expand() else if (delta != 0f) scrollCollapse.onVerticalDelta(delta)
-                }
+            val appliedInsets = when {
+                page.edgeToEdge -> insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                insetTop -> insets
+                else -> insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
             }
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .windowInsetsPadding(appliedInsets)
-                    .padding(horizontal = 16.dp),
-            ) {
-                ScaledContent(scale) { Column { PageBlocks(page.blocks, blocks, glass) } }
-                Spacer(Modifier.height(24.dp))
+            val listState = rememberLazyListState()
+            val scrollCollapse = com.mochyy.mochymusic.ui.component.LocalChromeScrollCollapse.current
+            androidx.compose.runtime.LaunchedEffect(listState, scrollCollapse) {
+                if (scrollCollapse == null) return@LaunchedEffect
+                var lastIdx = listState.firstVisibleItemIndex
+                var lastOff = listState.firstVisibleItemScrollOffset
+                androidx.compose.runtime.snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+                    .collect { (idx, off) ->
+                        if (idx == 0 && off <= 6) {
+                            scrollCollapse.expand()
+                        } else {
+                            val delta = if (idx == lastIdx) (lastOff - off).toFloat() else if (idx > lastIdx) -64f else 64f
+                            if (delta != 0f) scrollCollapse.onVerticalDelta(delta)
+                        }
+                        lastIdx = idx
+                        lastOff = off
+                    }
+            }
+            val floatingOverlay = if (page.edgeToEdge) page.blocks.firstOrNull() as? PageBlock.FloatingBar else null
+            val bodyBlocks = remember(page.blocks, floatingOverlay) {
+                if (floatingOverlay != null) page.blocks.drop(1) else page.blocks
+            }
+            val padValues = appliedInsets.asPaddingValues()
+            Box(Modifier.fillMaxSize()) {
+                ScaledContent(scale) {
+                    LazyColumn(
+                        state = listState,
+                        contentPadding = PaddingValues(
+                            top = padValues.calculateTopPadding(),
+                            bottom = padValues.calculateBottomPadding() + 28.dp,
+                        ),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        itemsIndexed(bodyBlocks, key = { i, b -> "$i:${b::class.simpleName}" }) { _, block ->
+                            val isFullBleedBlock = block is PageBlock.DetailHeader || block is PageBlock.ArtistShowcase ||
+                                block is PageBlock.HomeFeed || block is PageBlock.ExploreGrid
+                            val sidePad = if (page.edgeToEdge && isFullBleedBlock) 0.dp else 16.dp
+                            Box(Modifier.fillMaxWidth().padding(horizontal = sidePad)) {
+                                PageSingleBlock(block, blocks, glass)
+                            }
+                            Spacer(Modifier.height(if (isFullBleedBlock) 4.dp else 10.dp))
+                        }
+                    }
+                }
+                if (floatingOverlay != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        PageFloatingBarBlock(floatingOverlay, blocks)
+                    }
+                }
             }
         }
         activeSheet?.let { kind ->
@@ -343,6 +388,7 @@ internal class PageContext(
     val onToggleSubjectSearch: () -> Unit = {},
     val onSubjectQueryChange: (String) -> Unit = {},
     val onCycleSubjectSort: () -> Unit = {},
+    val edgeToEdge: Boolean = false,
 )
 
 // the blocks one after another; containers and cards recurse through the same renderer
@@ -414,6 +460,7 @@ private fun PageSingleBlock(block: PageBlock, page: PageContext, glass: GlassSta
         is PageBlock.FloatingBar -> PageFloatingBarBlock(block, page)
         is PageBlock.DetailHeader -> PageDetailHeaderBlock(block, page)
         is PageBlock.ArtistShowcase -> PageArtistShowcaseBlock(block, page)
+        is PageBlock.LibraryLinks -> PageLibraryLinksBlock(block, page)
         is PageBlock.Cover, is PageBlock.Control, is PageBlock.Player, PageBlock.Styles -> PageLiveBlock(block, page)
         else -> PageBlockView(block, page)
     }

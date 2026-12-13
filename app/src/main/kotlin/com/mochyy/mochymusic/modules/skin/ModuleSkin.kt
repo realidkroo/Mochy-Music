@@ -820,6 +820,8 @@ data class SkinPage(
     val header: Boolean = true,
     /** extra background layers stacked over [background] */
     val layers: List<PageBgLayer> = emptyList(),
+    /** true removes outer top/side padding and floats a leading FloatingBar over full-bleed hero artwork */
+    val edgeToEdge: Boolean = false,
 ) {
     /** any block on the page asks for frosted glass or blur, so the page's background is captured for it */
     val frosted: Boolean get() = allBlocks.any { block ->
@@ -1116,6 +1118,10 @@ sealed interface PageBlock {
         val showLatestRelease: Boolean = true,
         val showBio: Boolean = true,
         val showStats: Boolean = true,
+    ) : PageBlock
+    /** clean grouped library navigation rows (Playlists, Artists, Albums, Songs, Downloaded) with icons & chevrons */
+    data class LibraryLinks(
+        val items: List<String> = listOf("playlists", "artists", "albums", "songs", "downloaded"),
     ) : PageBlock
 
     fun walk(): List<PageBlock> = listOf(this) + when (this) {

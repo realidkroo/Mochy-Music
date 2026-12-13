@@ -1,10 +1,10 @@
-// live feed, explore grid, unified live search, floating top bar, editorial album/playlist/artist headers, cover-palette backdrops, and segmented/grouped setting blocks for module pages
+// virtualized 120fps live feed, explore grid, unified live search, floating top bar, editorial album/playlist/artist headers (animated & static), cover-palette backdrops, library links, and segmented/grouped setting blocks for module pages
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
+import android.util.LruCache
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -36,7 +39,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,19 +52,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -80,22 +76,32 @@ import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import androidx.palette.graphics.Palette
-import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
+import coil3.request.crossfade
 import coil3.toBitmap
 import com.mochyy.mochymusic.LocalAppContentObscured
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.backend.CanvasBackend
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.constants.DisableBlurKey
+import com.mochyy.mochymusic.constants.ProfilePicUriKey
+import com.mochyy.mochymusic.db.entities.Album as LocalAlbumEntity
+import com.mochyy.mochymusic.db.entities.Artist as LocalArtistEntity
+import com.mochyy.mochymusic.db.entities.LocalItem
+import com.mochyy.mochymusic.db.entities.Playlist as LocalPlaylistEntity
 import com.mochyy.mochymusic.db.entities.SearchHistory
+import com.mochyy.mochymusic.db.entities.Song as LocalSongEntity
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.module.FieldKind
+import com.mochyy.mochymusic.module.TrackQuery
 import com.mochyy.mochymusic.module.catalog.AlbumItem
 import com.mochyy.mochymusic.module.catalog.ArtistItem
 import com.mochyy.mochymusic.module.catalog.CatalogItem
@@ -106,6 +112,7 @@ import com.mochyy.mochymusic.module.catalog.SearchSummaryPage
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.module.catalog.WatchEndpoint
 import com.mochyy.mochymusic.modules.skin.PageBlock
+import com.mochyy.mochymusic.modules.skin.SheetKind
 import com.mochyy.mochymusic.playback.ExoDownloadService
 import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
@@ -122,7 +129,6 @@ import com.mochyy.mochymusic.ui.menu.YouTubePlaylistMenu
 import com.mochyy.mochymusic.ui.menu.YouTubeSongMenu
 import com.mochyy.mochymusic.ui.screens.artist.ArtistBanner
 import com.mochyy.mochymusic.ui.screens.artist.ArtistName
-import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -142,50 +148,85 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 
-// ---- cover-derived palette backdrop -------------------------------------------------------------
+// ---- shared fast LRU caches (zero repeat decodes / network lookups) -----------------------------
+
+private val PaletteColorCache = LruCache<String, Color>(128)
+private val AlbumMotionUrlCache = LruCache<String, String>(64)
+private val DefaultPaletteWash = Color(0xFF1A181C)
+private const val NoMotionSentinel = "__NONE__"
+
+@Composable
+internal fun rememberSubjectPaletteColor(coverUrl: String?): Color {
+    val context = LocalContext.current
+    val initial = remember(coverUrl) {
+        if (coverUrl.isNullOrBlank()) DefaultPaletteWash else PaletteColorCache.get(coverUrl) ?: DefaultPaletteWash
+    }
+    val extracted by produceState(initialValue = initial, coverUrl) {
+        if (coverUrl.isNullOrBlank()) {
+            value = DefaultPaletteWash
+            return@produceState
+        }
+        PaletteColorCache.get(coverUrl)?.let {
+            value = it
+            return@produceState
+        }
+        val resolved = withContext(Dispatchers.IO) {
+            runCatching {
+                val loader = SingletonImageLoader.get(context)
+                val req = ImageRequest.Builder(context)
+                    .data(coverUrl)
+                    .size(96)
+                    .allowHardware(false)
+                    .build()
+                val bmp = loader.execute(req).image?.toBitmap() ?: return@runCatching DefaultPaletteWash
+                val pal = Palette.from(bmp).maximumColorCount(10).generate()
+                val swatch = pal.darkVibrantSwatch ?: pal.vibrantSwatch ?: pal.darkMutedSwatch ?: pal.mutedSwatch ?: pal.dominantSwatch
+                val base = swatch?.rgb?.let { Color(it) } ?: DefaultPaletteWash
+                // keep warm rich tone (Apple Music palette wash) while staying legible behind white ink
+                Color(
+                    red = (base.red * 0.44f + 0.04f).coerceIn(0.05f, 0.42f),
+                    green = (base.green * 0.44f + 0.03f).coerceIn(0.04f, 0.38f),
+                    blue = (base.blue * 0.44f + 0.04f).coerceIn(0.05f, 0.44f),
+                    alpha = 1f,
+                )
+            }.getOrDefault(DefaultPaletteWash)
+        }
+        PaletteColorCache.put(coverUrl, resolved)
+        value = resolved
+    }
+    val animated by animateColorAsState(extracted, tween(300), label = "subjectPaletteWash")
+    return animated
+}
 
 @Composable
 internal fun PagePaletteBackdrop(coverUrl: String?, wash: Float) {
-    val context = LocalContext.current
-    val extracted by produceState<Color>(initialValue = Color(0xFF141418), coverUrl) {
-        if (coverUrl.isNullOrBlank()) {
-            value = Color(0xFF141418)
-            return@produceState
-        }
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val loader = ImageLoader(context)
-                val req = ImageRequest.Builder(context)
-                    .data(coverUrl)
-                    .size(128)
-                    .allowHardware(false)
-                    .build()
-                val bmp = loader.execute(req).image?.toBitmap() ?: return@runCatching Color(0xFF141418)
-                val pal = Palette.from(bmp).maximumColorCount(12).generate()
-                val swatch = pal.darkVibrantSwatch ?: pal.darkMutedSwatch ?: pal.vibrantSwatch ?: pal.mutedSwatch ?: pal.dominantSwatch
-                val base = swatch?.rgb?.let { Color(it) } ?: Color(0xFF141418)
-                Color(
-                    red = (base.red * 0.58f).coerceIn(0.03f, 0.42f),
-                    green = (base.green * 0.58f).coerceIn(0.03f, 0.42f),
-                    blue = (base.blue * 0.58f).coerceIn(0.04f, 0.46f),
-                    alpha = 1f,
-                )
-            }.getOrDefault(Color(0xFF141418))
-        }
-    }
-    val animated by animateColorAsState(extracted, tween(360), label = "pagePaletteWash")
+    val color = rememberSubjectPaletteColor(coverUrl)
     Box(
         Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    0f to animated.copy(alpha = wash),
-                    0.46f to animated.copy(alpha = wash * 0.55f),
-                    0.82f to Color(0xFF0A0A0C),
-                    1f to Color.Black,
+                    0f to color.copy(alpha = wash),
+                    0.55f to color.copy(alpha = (wash * 0.92f).coerceIn(0.35f, 1f)),
+                    1f to color.copy(alpha = (wash * 0.68f).coerceIn(0.25f, 0.9f)),
                 ),
             ),
     )
+}
+
+@Composable
+private fun rememberBoundedImageRequest(url: String?, maxPx: Int): Any? {
+    val context = LocalContext.current
+    return remember(context, url, maxPx) {
+        url?.takeIf { it.isNotBlank() }?.let {
+            ImageRequest.Builder(context)
+                .data(it)
+                .size(maxPx)
+                .crossfade(180)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .build()
+        }
+    }
 }
 
 // ---- floating top chrome bar --------------------------------------------------------------------
@@ -198,10 +239,13 @@ internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContex
     val scope = rememberCoroutineScope()
     val title = block.title?.let { page.subject.fill(it, page.entry.values) }?.takeIf { it.isNotBlank() }
 
+    val wantsProfile = "profile" in block.actions
+    val pillActions = remember(block.actions) { block.actions.filterNot { it == "profile" } }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 6.dp),
+            .padding(top = 6.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -215,8 +259,8 @@ internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContex
                 text = title,
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 30.sp,
-                letterSpacing = (-0.5).sp,
+                fontSize = 33.sp,
+                letterSpacing = (-0.6).sp,
                 color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -225,19 +269,19 @@ internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContex
         } else {
             Spacer(Modifier.weight(1f))
         }
-        if (block.actions.isNotEmpty()) {
+        if (pillActions.isNotEmpty()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier
-                    .height(42.dp)
+                    .height(40.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.10f))
-                    .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.14f))
+                    .border(0.6.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(50))
                     .padding(horizontal = 6.dp)
                     .animateContentSize(),
             ) {
-                block.actions.forEach { action ->
+                pillActions.forEach { action ->
                     val icon = when (action) {
                         "settings" -> R.drawable.settings
                         "history" -> R.drawable.music_history
@@ -245,6 +289,7 @@ internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContex
                         "sort" -> R.drawable.tune
                         "share" -> R.drawable.share
                         "more" -> R.drawable.more_vert
+                        "createplaylist" -> R.drawable.add
                         else -> null
                     }
                     if (icon != null) {
@@ -254,11 +299,12 @@ internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContex
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
-                                .background(if (active) Color.White.copy(alpha = 0.18f) else Color.Transparent)
+                                .background(if (active) Color.White.copy(alpha = 0.22f) else Color.Transparent)
                                 .clickable {
                                     when (action) {
                                         "settings" -> page.navController.navigate("mochy_settings")
                                         "history" -> page.navController.navigate("history")
+                                        "createplaylist" -> page.onRequestSheet(SheetKind.CreatePlaylist)
                                         "search" -> {
                                             if (page.subject.songs.isNotEmpty() || page.subject.albumEntity != null || page.subject.playlistEntity != null || page.subject.onlinePlaylist != null) {
                                                 page.onToggleSubjectSearch()
@@ -278,6 +324,40 @@ internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContex
                 }
             }
         }
+        if (wantsProfile) {
+            ProfileAvatarButton(onClick = { page.navController.navigate("mochy_settings") })
+        }
+    }
+}
+
+@Composable
+private fun ProfileAvatarButton(onClick: () -> Unit) {
+    val homeVm: HomeViewModel = hiltViewModel()
+    val accountImg by homeVm.accountImageUrl.collectAsState()
+    val profilePicUri by rememberPreference(ProfilePicUriKey, "")
+    val url = remember(profilePicUri, accountImg) {
+        profilePicUri.takeIf { it.isNotBlank() }?.let { if (it.contains("://")) it else "file://$it" } ?: accountImg
+    }
+    val req = rememberBoundedImageRequest(url, 128)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.14f))
+            .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+            .clickable(onClick = onClick),
+    ) {
+        if (req != null) {
+            AsyncImage(
+                model = req,
+                contentDescription = "Profile & Settings",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Icon(painterResource(R.drawable.person), contentDescription = "Profile & Settings", tint = Color.White, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -286,10 +366,10 @@ private fun FloatingGlassCircle(icon: Int, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(42.dp)
+            .size(40.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.10f))
-            .border(0.75.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+            .background(Color.White.copy(alpha = 0.14f))
+            .border(0.6.dp, Color.White.copy(alpha = 0.20f), CircleShape)
             .clickable(onClick = onClick),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
@@ -340,13 +420,25 @@ private fun openSubjectMoreMenu(
     }
 }
 
-// ---- live home feed block -----------------------------------------------------------------------
+// ---- live home feed block (1:1 Apple Music Home + 120fps LazyRows) ------------------------------
+
+private data class HeroPickEntry(
+    val key: String,
+    val eyebrow: String,
+    val title: String,
+    val subtitle: String,
+    val item: CatalogItem,
+    val isMadeForYouMesh: Boolean = false,
+)
 
 @Composable
 internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
     val viewModel: HomeViewModel = hiltViewModel()
     val homePage by viewModel.homePage.collectAsState()
     val explorePage by viewModel.explorePage.collectAsState()
+    val dailyDiscover by viewModel.dailyDiscover.collectAsState()
+    val similarRecs by viewModel.similarRecommendations.collectAsState()
+    val recentlyPlayed by viewModel.recentlyPlayed.collectAsState()
     val selectedChip by viewModel.selectedChip.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
@@ -361,26 +453,24 @@ internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
     val hideRecents = flagOff(block.hideRecentsKey)
     val hideMoods = flagOff(block.hideMoodsKey)
     val hideVideos = flagOff(block.hideVideosKey)
+    val edgePad = if (page.edgeToEdge) 16.dp else 0.dp
 
     Column(verticalArrangement = Arrangement.spacedBy(22.dp), modifier = Modifier.fillMaxWidth()) {
-        // filter chips row
         val chips = homePage?.chips.orEmpty()
         if (block.showChips && chips.isNotEmpty()) {
-            Row(
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = edgePad),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                chips.forEach { chip ->
+                items(chips, key = { it.title }) { chip ->
                     val picked = chip == selectedChip
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(if (picked) Color.White else Color.White.copy(alpha = 0.10f))
-                            .border(0.5.dp, Color.White.copy(alpha = if (picked) 0f else 0.14f), RoundedCornerShape(50))
                             .clickable { viewModel.toggleChip(chip) }
-                            .padding(horizontal = 15.dp, vertical = 8.dp),
+                            .padding(horizontal = 15.dp, vertical = 7.dp),
                     ) {
                         Text(
                             text = chip.title,
@@ -395,53 +485,156 @@ internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
             }
         }
 
-        if (isLoading && homePage == null && quickPicks.isNullOrEmpty()) {
+        if (isLoading && homePage == null && quickPicks.isNullOrEmpty() && dailyDiscover.isNullOrEmpty()) {
             Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
             }
             return@Column
         }
 
-        val sections = homePage?.sections.orEmpty().filter { sec ->
-            if (!hideVideos) true else sec.items.none { (it as? SongItem)?.isVideoSong == true }
+        val sections = remember(homePage, hideVideos) {
+            homePage?.sections.orEmpty().filter { sec ->
+                if (!hideVideos) true else sec.items.none { (it as? SongItem)?.isVideoSong == true }
+            }
         }
 
-        // 1) Hero Top Picks 3:4 portrait carousel from first rich shelf
-        val heroSection = sections.firstOrNull { sec -> sec.items.size >= 2 }
-        if (block.heroFirst && !hideTopPicks && heroSection != null) {
+        // 1) "Top Picks for You" — follows personalized recommendations (dailyDiscover + similarRecommendations + lead catalog picks)
+        val heroPicks = remember(dailyDiscover, similarRecs, sections) {
+            buildList {
+                val seen = HashSet<String>()
+                // First card: Made-for-You mix / top playlist with Apple Music vibrant mesh card treatment
+                val firstMix = sections.firstOrNull { sec -> sec.items.any { it is PlaylistItem } }
+                    ?.items?.firstOrNull { it is PlaylistItem }
+                if (firstMix != null && seen.add(firstMix.id)) {
+                    val pl = firstMix as PlaylistItem
+                    add(
+                        HeroPickEntry(
+                            key = "mix:${pl.id}",
+                            eyebrow = "Made for You",
+                            title = pl.title,
+                            subtitle = pl.author?.name ?: pl.songCountText ?: "Updated for your listening",
+                            item = pl,
+                            isMadeForYouMesh = true,
+                        ),
+                    )
+                }
+                // Next: Daily Discover personalized recommendations
+                dailyDiscover.orEmpty().forEach { dd ->
+                    val rec = dd.recommendation
+                    if (seen.add(rec.id)) {
+                        val seedArtist = dd.seed.artists.firstOrNull()?.name ?: dd.seed.song.title
+                        add(
+                            HeroPickEntry(
+                                key = "dd:${rec.id}",
+                                eyebrow = "More from $seedArtist",
+                                title = rec.title,
+                                subtitle = catalogSubtitle(rec),
+                                item = rec,
+                            ),
+                        )
+                    }
+                }
+                // Next: Similar recommendations
+                similarRecs.orEmpty().forEach { sim ->
+                    sim.items.take(3).forEach { rec ->
+                        if (seen.add(rec.id)) {
+                            add(
+                                HeroPickEntry(
+                                    key = "sim:${rec.id}",
+                                    eyebrow = "Similar to ${sim.title.title}",
+                                    title = rec.title,
+                                    subtitle = catalogSubtitle(rec),
+                                    item = rec,
+                                ),
+                            )
+                        }
+                    }
+                }
+                // Fill with lead online home section picks
+                sections.firstOrNull()?.items.orEmpty().forEach { item ->
+                    if (seen.add(item.id) && size < 14) {
+                        add(
+                            HeroPickEntry(
+                                key = "lead:${item.id}",
+                                eyebrow = when (item) {
+                                    is AlbumItem -> item.year?.toString() ?: "Recommended Album"
+                                    is PlaylistItem -> "Featured Playlist"
+                                    is ArtistItem -> "Recommended Artist"
+                                    is SongItem -> "Top Pick"
+                                },
+                                title = item.title,
+                                subtitle = catalogSubtitle(item),
+                                item = item,
+                            ),
+                        )
+                    }
+                }
+            }.take(14)
+        }
+
+        if (block.heroFirst && !hideTopPicks && heroPicks.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ShelfHeader(title = heroSection.title)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                Box(Modifier.padding(horizontal = edgePad)) {
+                    ShelfHeader(title = "Top Picks for You")
+                }
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = edgePad),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    heroSection.items.take(12).forEach { item ->
+                    items(heroPicks, key = { it.key }) { pick ->
                         HeroPortraitCard(
-                            item = item,
-                            corner = block.cardCorner,
-                            onClick = { openCatalogItem(item, page.navController, connection) },
-                            onMenu = { openCatalogMenu(item, page.navController, menuState, scope) },
+                            pick = pick,
+                            corner = 16.dp,
+                            onClick = { openCatalogItem(pick.item, page.navController, connection) },
+                            onMenu = { openCatalogMenu(pick.item, page.navController, menuState, scope) },
                         )
                     }
                 }
             }
         }
 
-        // 2) Lead 4-row horizontal paged Quick Picks / Recents track columns
-        val songLead = sections.firstOrNull { sec ->
-            sec != heroSection && sec.items.count { it is SongItem } >= block.quickPicksRows
+        // 2) "Recently Played >" square shelf (matches IMG_9721 1:1!)
+        val recents = recentlyPlayed.orEmpty()
+        if (!hideRecents && recents.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.padding(horizontal = edgePad)) {
+                    ShelfHeader(title = "Recently Played", onChevronClick = { page.navController.navigate("history") })
+                }
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = edgePad),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    items(recents.take(16), key = { "${it::class.simpleName}:${it.id}" }) { item ->
+                        LocalItemShelfCard(
+                            item = item,
+                            width = block.cardWidth,
+                            corner = 10.dp,
+                            navController = page.navController,
+                            connection = connection,
+                            menuState = menuState,
+                            scope = scope,
+                        )
+                    }
+                }
+            }
         }
-        val leadSongs = remember(songLead, quickPicks) {
-            songLead?.items?.filterIsInstance<SongItem>().orEmpty()
+
+        // 3) Quick Picks 4-row horizontal paged track columns
+        val songLead = remember(sections, block.quickPicksRows) {
+            sections.firstOrNull { sec -> sec.items.count { it is SongItem } >= block.quickPicksRows }
         }
+        val leadSongs = remember(songLead) { songLead?.items?.filterIsInstance<SongItem>().orEmpty() }
         if (!hideRecents && leadSongs.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ShelfHeader(title = songLead?.title ?: "Quick picks")
+                Box(Modifier.padding(horizontal = edgePad)) {
+                    ShelfHeader(title = songLead?.title ?: "Quick Picks")
+                }
                 PagedSongsRow(
                     songs = leadSongs,
                     rowsPerCol = block.quickPicksRows,
+                    edgePad = edgePad,
                     navController = page.navController,
                     connection = connection,
                     menuState = menuState,
@@ -449,25 +642,23 @@ internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
             }
         }
 
-        // 3) Moods horizontal shelf
+        // 4) Moods horizontal shelf
         val moods = explorePage?.moodAndGenres.orEmpty()
         if (block.showMoods && !hideMoods && moods.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ShelfHeader(
-                    title = "Find your mood",
-                    seeAll = { page.navController.navigate("mood_and_genres") },
-                )
-                Row(
+                Box(Modifier.padding(horizontal = edgePad)) {
+                    ShelfHeader(title = "Find Your Mood", onChevronClick = { page.navController.navigate("mood_and_genres") })
+                }
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = edgePad),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    moods.take(12).forEach { mood ->
+                    items(moods.take(12), key = { "${it.endpoint.browseId}:${it.title}" }) { mood ->
                         MoodTileCard(
                             item = mood,
                             width = 136.dp,
-                            corner = block.cardCorner,
+                            corner = 12.dp,
                             onClick = { openMoodItem(mood, page.navController) },
                         )
                     }
@@ -475,32 +666,43 @@ internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
             }
         }
 
-        // 4) Remaining catalog shelves
-        sections.forEach { section ->
-            if ((block.heroFirst && !hideTopPicks && section == heroSection) || (!hideRecents && section == songLead)) return@forEach
+        // 5) Remaining catalog shelves (all LazyRow = 120fps)
+        sections.forEachIndexed { secIdx, section ->
+            if (!hideRecents && section == songLead) return@forEachIndexed
+            if (secIdx == 0 && block.heroFirst && !hideTopPicks && dailyDiscover.isNullOrEmpty() && similarRecs.isNullOrEmpty()) return@forEachIndexed
             val songs = section.items.filterIsInstance<SongItem>()
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ShelfHeader(title = section.title)
+                Box(Modifier.padding(horizontal = edgePad)) {
+                    ShelfHeader(
+                        title = section.title,
+                        onChevronClick = section.endpoint?.let { ep ->
+                            {
+                                val params = ep.params?.let { "?params=${Uri.encode(it)}" }.orEmpty()
+                                page.navController.navigate("youtube_browse/${Uri.encode(ep.browseId)}$params")
+                            }
+                        },
+                    )
+                }
                 if (songs.size >= block.quickPicksRows * 2 && songs.size == section.items.size) {
                     PagedSongsRow(
                         songs = songs,
                         rowsPerCol = block.quickPicksRows,
+                        edgePad = edgePad,
                         navController = page.navController,
                         connection = connection,
                         menuState = menuState,
                     )
                 } else {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = edgePad),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        section.items.take(18).forEach { item ->
+                        items(section.items.take(18), key = { "${secIdx}:${it.id}" }) { item ->
                             StandardShelfCard(
                                 item = item,
                                 width = block.cardWidth,
-                                corner = block.cardCorner,
+                                corner = 10.dp,
                                 onClick = { openCatalogItem(item, page.navController, connection) },
                                 onMenu = { openCatalogMenu(item, page.navController, menuState, scope) },
                             )
@@ -513,7 +715,7 @@ internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
         // Load more / Refresh footer
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = edgePad, vertical = 4.dp),
         ) {
             val continuation = homePage?.continuation
             if (!continuation.isNullOrBlank()) {
@@ -537,106 +739,206 @@ internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HeroPortraitCard(
-    item: CatalogItem,
+    pick: HeroPickEntry,
     corner: Dp,
     onClick: () -> Unit,
     onMenu: () -> Unit,
 ) {
-    val eyebrow = when (item) {
-        is AlbumItem -> item.year?.toString() ?: "Album"
-        is PlaylistItem -> "Featured Playlist"
-        is ArtistItem -> "Featured Artist"
-        is SongItem -> "Top Pick"
-    }
-    val subtitle = when (item) {
-        is AlbumItem -> item.artists?.joinToString(", ") { it.name }.orEmpty()
-        is PlaylistItem -> item.author?.name ?: item.songCountText.orEmpty()
-        is SongItem -> item.artists.joinToString(", ") { it.name }
-        is ArtistItem -> "Artist"
-    }
+    val req = rememberBoundedImageRequest(pick.item.thumbnail, 540)
     Box(
         modifier = Modifier
-            .width(228.dp)
-            .aspectRatio(0.75f)
+            .width(238.dp)
+            .aspectRatio(0.73f)
             .clip(RoundedCornerShape(corner))
             .background(Color(0xFF1A1A1E))
-            .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(corner))
+            .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(corner))
             .combinedClickable(onClick = onClick, onLongClick = onMenu),
     ) {
-        // blurred full-card backdrop for bottom dissolved caption
-        AsyncImage(
-            model = item.thumbnail,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(24.dp, BlurredEdgeTreatment.Unbounded) else Modifier),
-        )
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
-        // crisp square artwork on top dissolving seamlessly into the blurred base
-        AsyncImage(
-            model = item.thumbnail,
-            contentDescription = item.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .align(Alignment.TopCenter)
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            0.62f to Color.Black,
-                            1f to Color.Transparent,
+        if (pick.isMadeForYouMesh) {
+            // Vibrant Apple Music "Made for You" mesh card (1:1 to IMG_9721 "Chill" card!)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.linearGradient(
+                            0f to Color(0xFF1C4E80),
+                            0.45f to Color(0xFF4CA855),
+                            0.78f to Color(0xFF3FA8BD),
+                            1f to Color(0xFF53B8CA),
                         ),
-                        blendMode = BlendMode.DstIn,
-                    )
-                },
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(130.dp)
-                .align(Alignment.BottomCenter)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)))),
-        )
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = eyebrow.uppercase(),
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 11.sp,
-                letterSpacing = 0.6.sp,
-                color = Color.White.copy(alpha = 0.72f),
-                maxLines = 1,
+                    ),
             )
             Text(
-                text = item.title,
+                text = pick.title,
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 17.sp,
-                lineHeight = 20.sp,
+                fontSize = 32.sp,
+                letterSpacing = (-0.6).sp,
                 color = Color.White,
+                textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 18.dp),
             )
-            if (subtitle.isNotBlank()) {
+            Column(
+                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
-                    text = subtitle,
+                    text = pick.eyebrow,
                     fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    color = Color.White.copy(alpha = 0.78f),
+                    maxLines = 1,
+                )
+                if (pick.subtitle.isNotBlank()) {
+                    Text(
+                        text = pick.subtitle,
+                        fontFamily = InterFontFamily,
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
+                        color = Color.White.copy(alpha = 0.92f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        } else {
+            // Fast single-image full-bleed hero card (zero runtime blur, 120fps, 1:1 to IMG_9721 Late Registration card!)
+            AsyncImage(
+                model = req,
+                contentDescription = pick.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(148.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.45f to Color.Black.copy(alpha = 0.52f),
+                            1f to Color.Black.copy(alpha = 0.88f),
+                        ),
+                    ),
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = pick.eyebrow,
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Normal,
                     fontSize = 13.sp,
                     color = Color.White.copy(alpha = 0.72f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Text(
+                    text = pick.title,
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    lineHeight = 20.sp,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (pick.subtitle.isNotBlank()) {
+                    Text(
+                        text = pick.subtitle,
+                        fontFamily = InterFontFamily,
+                        fontSize = 13.sp,
+                        color = Color.White.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LocalItemShelfCard(
+    item: LocalItem,
+    width: Dp,
+    corner: Dp,
+    navController: NavController,
+    connection: com.mochyy.mochymusic.playback.PlayerConnection?,
+    menuState: MenuState,
+    scope: CoroutineScope,
+) {
+    val isArtist = item is LocalArtistEntity
+    val sub = when (item) {
+        is LocalSongEntity -> item.artists.joinToString(", ") { it.name }
+        is LocalAlbumEntity -> item.artists.joinToString(", ") { it.name }
+        is LocalPlaylistEntity -> "${item.songCount} songs"
+        is LocalArtistEntity -> ""
+    }
+    val req = rememberBoundedImageRequest(item.thumbnailUrl, 360)
+    Column(
+        horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
+        modifier = Modifier
+            .width(width)
+            .combinedClickable(
+                onClick = {
+                    when (item) {
+                        is LocalSongEntity -> connection?.playQueue(ListQueue(title = item.title, items = listOf(item.toMediaMetadata().toMediaItem())))
+                        is LocalAlbumEntity -> navController.navigate("album/${item.id}")
+                        is LocalArtistEntity -> navController.navigate("artist/${item.id}")
+                        is LocalPlaylistEntity -> navController.navigate("local_playlist/${item.id}")
+                    }
+                },
+                onLongClick = {
+                    menuState.show {
+                        when (item) {
+                            is LocalSongEntity -> SongMenu(originalSong = item, navController = navController, onDismiss = menuState::dismiss)
+                            is LocalAlbumEntity -> AlbumMenu(originalAlbum = item, navController = navController, onDismiss = menuState::dismiss)
+                            is LocalArtistEntity -> ArtistMenu(originalArtist = item, coroutineScope = scope, onDismiss = menuState::dismiss)
+                            is LocalPlaylistEntity -> PlaylistMenu(playlist = item, coroutineScope = scope, onDismiss = menuState::dismiss, navController = navController)
+                        }
+                    }
+                },
+            ),
+    ) {
+        AsyncImage(
+            model = req,
+            contentDescription = item.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(if (isArtist) CircleShape else RoundedCornerShape(corner))
+                .background(Color.White.copy(alpha = 0.06f)),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = item.title,
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (sub.isNotBlank()) {
+            Text(
+                text = sub,
+                fontFamily = InterFontFamily,
+                fontSize = 12.sp,
+                color = Color.White.copy(alpha = 0.56f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -654,12 +956,8 @@ private fun StandardShelfCard(
     val isArtist = item is ArtistItem
     val cardW = if (isVideo) 220.dp else width
     val artShape = if (isArtist) CircleShape else RoundedCornerShape(corner)
-    val subtitle = when (item) {
-        is SongItem -> item.artists.joinToString(", ") { it.name }
-        is AlbumItem -> listOfNotNull(item.artists?.joinToString(", ") { it.name }?.ifBlank { null }, item.year?.toString()).joinToString(" · ")
-        is PlaylistItem -> item.author?.name ?: item.songCountText.orEmpty()
-        is ArtistItem -> ""
-    }
+    val subtitle = catalogSubtitle(item)
+    val req = rememberBoundedImageRequest(item.thumbnail, if (isVideo) 480 else 360)
     Column(
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
         modifier = Modifier
@@ -667,7 +965,7 @@ private fun StandardShelfCard(
             .combinedClickable(onClick = onClick, onLongClick = onMenu),
     ) {
         AsyncImage(
-            model = item.thumbnail,
+            model = req,
             contentDescription = item.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -676,7 +974,7 @@ private fun StandardShelfCard(
                 .clip(artShape)
                 .background(Color.White.copy(alpha = 0.06f)),
         )
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = item.title,
             fontFamily = InterFontFamily,
@@ -705,23 +1003,24 @@ private fun StandardShelfCard(
 private fun PagedSongsRow(
     songs: List<SongItem>,
     rowsPerCol: Int,
+    edgePad: Dp = 0.dp,
     navController: NavController,
     connection: com.mochyy.mochymusic.playback.PlayerConnection?,
     menuState: MenuState,
 ) {
     val cols = remember(songs, rowsPerCol) { songs.chunked(rowsPerCol.coerceAtLeast(1)) }
-    Row(
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = edgePad),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        cols.forEach { col ->
+        itemsIndexed(cols, key = { i, c -> "${i}:${c.firstOrNull()?.id.orEmpty()}" }) { _, col ->
             Column(
                 modifier = Modifier.width(304.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 col.forEachIndexed { idx, song ->
+                    val req = rememberBoundedImageRequest(song.thumbnail, 160)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -739,7 +1038,7 @@ private fun PagedSongsRow(
                             .padding(vertical = 6.dp),
                     ) {
                         AsyncImage(
-                            model = song.thumbnail,
+                            model = req,
                             contentDescription = song.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
@@ -787,7 +1086,7 @@ private fun PagedSongsRow(
     }
 }
 
-// ---- live explore / mood & genres grid ----------------------------------------------------------
+// ---- live explore / "New" screen (1:1 IMG_9725 & IMG_9726) --------------------------------------
 
 @Composable
 internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContext) {
@@ -795,25 +1094,46 @@ internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContex
     val exploreVm: ExploreViewModel = hiltViewModel()
     val groups by moodVm.moodAndGenres.collectAsState()
     val explorePage by exploreVm.explorePage.collectAsState()
-    val connection = LocalPlayerConnection.current
     val menuState = LocalMenuState.current
     val scope = rememberCoroutineScope()
+    val edgePad = if (page.edgeToEdge) 16.dp else 0.dp
 
     Column(verticalArrangement = Arrangement.spacedBy(22.dp), modifier = Modifier.fillMaxWidth()) {
-        // New releases horizontal shelf
         val newReleases = explorePage?.newReleaseAlbums.orEmpty()
-        if (block.showNewReleases && newReleases.isNotEmpty()) {
+
+        // 1) Wide Apple Music "New" Editorial Feature Carousel (eyebrow + title + subtitle ABOVE 16:10 art card)
+        if (newReleases.isNotEmpty()) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = edgePad),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                items(newReleases.take(8), key = { "feat:${it.browseId}" }) { album ->
+                    EditorialNewFeatureCard(
+                        album = album,
+                        onClick = { page.navController.navigate("album/${album.browseId}") },
+                        onMenu = { openCatalogMenu(album, page.navController, menuState, scope) },
+                    )
+                }
+            }
+        }
+
+        // 2) New Releases square shelf
+        if (block.showNewReleases && newReleases.size > 1) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ShelfHeader(title = "New Releases", seeAll = { page.navController.navigate("new_release") })
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                Box(Modifier.padding(horizontal = edgePad)) {
+                    ShelfHeader(title = "New Releases", onChevronClick = { page.navController.navigate("new_release") })
+                }
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = edgePad),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    newReleases.take(16).forEach { album ->
+                    items(newReleases.drop(1).take(16), key = { "nr:${it.browseId}" }) { album ->
                         StandardShelfCard(
                             item = album,
                             width = block.cardWidth,
-                            corner = 12.dp,
+                            corner = 10.dp,
                             onClick = { page.navController.navigate("album/${album.browseId}") },
                             onMenu = { openCatalogMenu(album, page.navController, menuState, scope) },
                         )
@@ -831,9 +1151,12 @@ internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContex
         }
 
         allGroups.forEach { group ->
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(horizontal = edgePad),
+            ) {
                 ShelfHeader(title = group.title)
-                val rows = group.items.chunked(block.columns)
+                val rows = remember(group.items, block.columns) { group.items.chunked(block.columns) }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     rows.forEach { rowItems ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
@@ -860,6 +1183,74 @@ internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContex
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun EditorialNewFeatureCard(
+    album: AlbumItem,
+    onClick: () -> Unit,
+    onMenu: () -> Unit,
+) {
+    val artist = album.artists?.joinToString(", ") { it.name }.orEmpty()
+    val req = rememberBoundedImageRequest(album.thumbnail, 560)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = Modifier
+            .width(308.dp)
+            .combinedClickable(onClick = onClick, onLongClick = onMenu),
+    ) {
+        Text(
+            text = (album.year?.let { "NEW RELEASE · $it" } ?: "NEW RELEASE"),
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.sp,
+            letterSpacing = 0.5.sp,
+            color = Color.White.copy(alpha = 0.52f),
+            maxLines = 1,
+        )
+        Text(
+            text = album.title,
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 20.sp,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (artist.isNotBlank()) {
+            Text(
+                text = artist,
+                fontFamily = InterFontFamily,
+                fontSize = 18.sp,
+                color = Color.White.copy(alpha = 0.54f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.height(5.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1.48f)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF1C1C20)),
+        ) {
+            AsyncImage(
+                model = req,
+                contentDescription = album.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(74.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)))),
+            )
+        }
+    }
+}
+
 @Composable
 private fun MoodSleeveCard(
     item: MoodAndGenres.Item,
@@ -882,6 +1273,7 @@ private fun MoodSleeveCard(
             ),
         )
     }
+    val req = rememberBoundedImageRequest(coverUrl, 280)
     Box(
         modifier = modifier
             .aspectRatio(aspect)
@@ -889,9 +1281,9 @@ private fun MoodSleeveCard(
             .background(stripe)
             .clickable(onClick = onClick),
     ) {
-        if (!coverUrl.isNullOrBlank()) {
+        if (req != null) {
             AsyncImage(
-                model = coverUrl,
+                model = req,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 colorFilter = duotone,
@@ -947,6 +1339,49 @@ private fun MoodTileCard(item: MoodAndGenres.Item, width: Dp, corner: Dp, onClic
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart),
         )
+    }
+}
+
+// ---- Library grouped navigation list (1:1 IMG_9723) ---------------------------------------------
+
+@Composable
+internal fun PageLibraryLinksBlock(block: PageBlock.LibraryLinks, page: PageContext) {
+    Column(Modifier.fillMaxWidth()) {
+        block.items.forEachIndexed { idx, key ->
+            val meta = when (key) {
+                "playlists" -> Triple("Playlists", R.drawable.queue_music, "library/playlists")
+                "artists" -> Triple("Artists", R.drawable.artist, "library/artists")
+                "albums" -> Triple("Albums", R.drawable.album, "library/albums")
+                "songs" -> Triple("Songs", R.drawable.music_note, "library/songs")
+                "downloaded" -> Triple("Downloaded", R.drawable.download, "auto_playlist/downloaded")
+                "liked" -> Triple("Favourite Songs", R.drawable.favorite, "auto_playlist/liked")
+                "history" -> Triple("Listening History", R.drawable.music_history, "history")
+                else -> null
+            } ?: return@forEachIndexed
+            val (label, iconRes, route) = meta
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { page.navController.navigate(route) }
+                    .padding(vertical = 13.dp, horizontal = 2.dp),
+            ) {
+                Icon(painterResource(iconRes), contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                Text(
+                    text = label,
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 18.sp,
+                    color = Color.White,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(painterResource(R.drawable.navigate_next), contentDescription = null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(18.dp))
+            }
+            if (idx < block.items.lastIndex) {
+                HorizontalDivider(color = Color.White.copy(alpha = 0.12f), thickness = 0.5.dp, modifier = Modifier.padding(start = 38.dp))
+            }
+        }
     }
 }
 
@@ -1031,17 +1466,16 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
     }.collectAsState(initial = emptyList())
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
-        // Floating squircle search bar
         val shape = RoundedCornerShape(block.corner)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(46.dp)
+                .height(44.dp)
                 .clip(shape)
                 .background(if (block.glass) Color.White.copy(alpha = 0.11f) else Color(0xFF1C1C1E))
-                .border(0.75.dp, Color.White.copy(alpha = 0.14f), shape)
+                .border(0.6.dp, Color.White.copy(alpha = 0.14f), shape)
                 .padding(horizontal = 14.dp),
         ) {
             Icon(
@@ -1078,9 +1512,9 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(24.dp)
+                        .size(22.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.16f))
+                        .background(Color.White.copy(alpha = 0.18f))
                         .clickable {
                             query = ""
                             submittedQuery = ""
@@ -1091,7 +1525,6 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
             }
         }
 
-        // Source segmented switcher (Online | Library)
         if (block.showSourceSwitcher) {
             SegmentedPillBar(
                 items = LiveSearchSource.entries.map { it.name to it.label },
@@ -1100,7 +1533,6 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
             )
         }
 
-        // Library search mode
         if (source == LiveSearchSource.Library) {
             if (query.isBlank()) {
                 Text(
@@ -1168,7 +1600,6 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
             return@Column
         }
 
-        // Online mode:
         val showingResults = submittedQuery.isNotBlank() && submittedQuery.equals(query.trim(), ignoreCase = true)
 
         if (showingResults) {
@@ -1184,7 +1615,7 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
                                 .clip(RoundedCornerShape(50))
                                 .background(if (lit) Color.White else Color.White.copy(alpha = 0.10f))
                                 .clickable { activeTab = tab }
-                                .padding(horizontal = 15.dp, vertical = 8.dp),
+                                .padding(horizontal = 15.dp, vertical = 7.dp),
                         ) {
                             Text(tab.label, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = if (lit) Color.Black else Color.White)
                         }
@@ -1201,7 +1632,6 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
                 if (summaries.isEmpty()) {
                     Text("No results for \"$submittedQuery\"", fontFamily = InterFontFamily, fontSize = 14.sp, color = Color.White.copy(alpha = 0.55f), modifier = Modifier.padding(vertical = 24.dp))
                 } else {
-                    // Promoted Top Result card
                     val top = summaries.firstOrNull()?.items?.firstOrNull()
                     if (top != null) {
                         TopResultCard(
@@ -1257,7 +1687,6 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
                 }
             }
         } else if (query.isNotBlank()) {
-            // Live typing state: text suggestions + playable typeahead matches
             suggestionState.suggestions.take(4).forEach { sug ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1292,7 +1721,6 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
                 }
             }
         } else if (block.showHistory && history.isNotEmpty()) {
-            // Empty state: Recent searches
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text("Recently Searched", fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White, modifier = Modifier.weight(1f))
                 Text(
@@ -1340,6 +1768,7 @@ private fun TopResultCard(item: CatalogItem, onClick: () -> Unit, onMenu: () -> 
         is ArtistItem -> "Artist"
         is PlaylistItem -> "Playlist · ${item.author?.name.orEmpty()}"
     }
+    val req = rememberBoundedImageRequest(item.thumbnail, 220)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1352,7 +1781,7 @@ private fun TopResultCard(item: CatalogItem, onClick: () -> Unit, onMenu: () -> 
             .padding(14.dp),
     ) {
         AsyncImage(
-            model = item.thumbnail,
+            model = req,
             contentDescription = item.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -1402,6 +1831,7 @@ private fun SearchResultSongRow(
     onClick: () -> Unit,
     onMenu: () -> Unit,
 ) {
+    val req = rememberBoundedImageRequest(cover, 160)
     Column(Modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1413,7 +1843,7 @@ private fun SearchResultSongRow(
                 .padding(vertical = 7.dp),
         ) {
             AsyncImage(
-                model = cover,
+                model = req,
                 contentDescription = title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -1438,20 +1868,66 @@ private fun SearchResultSongRow(
     }
 }
 
-// ---- editorial album / playlist detail header ---------------------------------------------------
+// ---- editorial album / playlist detail header (Animated & Static, 1:1 IMG_9727/9728/9729) -------
 
 @Composable
 internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageContext) {
     val context = LocalContext.current
     val connection = LocalPlayerConnection.current
     val database = LocalDatabase.current
+    val obscured = LocalAppContentObscured.current
+    val disableBlur by rememberPreference(DisableBlurKey, false)
     val scope = rememberCoroutineScope()
     val subject = page.subject
-    val fullBleed = block.fullBleedKey != null && page.entry.values[block.fullBleedKey].equals("true", ignoreCase = true)
+    val forceFullBleed = block.fullBleedKey != null && page.entry.values[block.fullBleedKey].equals("true", ignoreCase = true)
 
     val albumEntity = subject.albumEntity
     val isBookmarked = albumEntity?.album?.bookmarkedAt != null
     val primaryArtist = albumEntity?.artists?.firstOrNull()
+    val artistDisplay = albumEntity?.artists?.joinToString(", ") { it.name }?.takeIf { it.isNotBlank() }
+        ?: subject.onlinePlaylist?.author?.name
+    val paletteColor = rememberSubjectPaletteColor(subject.cover)
+    val bgState = remember { mutableStateOf(paletteColor) }
+    bgState.value = paletteColor
+
+    // Resolve live Apple Music animated album cover when available (LRU cached, zero repeat hits!)
+    val motionCacheKey = remember(subject.title, artistDisplay) {
+        if (subject.title.isBlank()) null else "${subject.title}|${artistDisplay.orEmpty()}"
+    }
+    val motionUrl by produceState<String?>(
+        initialValue = motionCacheKey?.let { AlbumMotionUrlCache.get(it)?.takeUnless { v -> v == NoMotionSentinel } },
+        motionCacheKey,
+        subject.songs.firstOrNull()?.id,
+    ) {
+        if (motionCacheKey == null) {
+            value = null
+            return@produceState
+        }
+        val cached = AlbumMotionUrlCache.get(motionCacheKey)
+        if (cached != null) {
+            value = cached.takeUnless { it == NoMotionSentinel }
+            return@produceState
+        }
+        val seed = subject.songs.firstOrNull()
+        val artists = seed?.artists?.map { it.name }?.filter { it.isNotBlank() }
+            ?: listOfNotNull(artistDisplay)
+        val found = withContext(Dispatchers.IO) {
+            runCatching {
+                CanvasBackend.canvasForTrack(
+                    TrackQuery(
+                        title = seed?.title ?: subject.title,
+                        artists = artists,
+                        album = subject.title,
+                        videoId = seed?.id,
+                    ),
+                )?.preferredAnimationUrl
+            }.getOrNull()
+        }
+        AlbumMotionUrlCache.put(motionCacheKey, found ?: NoMotionSentinel)
+        value = found
+    }
+
+    val useFullBleed = !motionUrl.isNullOrBlank() || forceFullBleed
     val totalSec = remember(subject.songs) { subject.songs.sumOf { it.duration.coerceAtLeast(0) } }
     val metaLine = remember(subject, totalSec) {
         buildList {
@@ -1460,102 +1936,101 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
             if (totalSec > 0) add(makeTimeString(totalSec * 1000L))
         }.joinToString(" · ").ifBlank { subject.subtitle }
     }
+    val sidePad = if (page.edgeToEdge) 16.dp else 0.dp
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        if (fullBleed && !subject.cover.isNullOrBlank()) {
+        if (useFullBleed && !subject.cover.isNullOrBlank()) {
+            // 1:1 IMG_9728 / IMG_9729: Full-bleed edge-to-edge animated or static art starting at y = 0, dissolving straight into palette color behind title/artist/buttons
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            brush = Brush.verticalGradient(0.55f to Color.Black, 1f to Color.Transparent),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    },
+                    .height(470.dp),
             ) {
-                AsyncImage(
-                    model = subject.cover,
-                    contentDescription = subject.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),
+                ArtistBanner(
+                    photoUrl = subject.cover,
+                    stillUrl = subject.cover,
+                    motionUrl = motionUrl,
+                    playMotion = { !motionUrl.isNullOrBlank() && !obscured.value },
+                    edgeBlur = !disableBlur,
+                    height = 470.dp,
+                    scrollProgress = { 0f },
+                    background = bgState,
                 )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(230.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.45f to paletteColor.copy(alpha = 0.72f),
+                                0.85f to paletteColor.copy(alpha = 0.96f),
+                                1f to paletteColor,
+                            ),
+                        ),
+                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                ) {
+                    DetailTitleMeta(
+                        title = subject.title,
+                        artistDisplay = artistDisplay,
+                        primaryArtistId = primaryArtist?.id,
+                        metaLine = metaLine,
+                        navController = page.navController,
+                    )
+                }
             }
-            Spacer(Modifier.height(4.dp))
         } else {
-            Spacer(Modifier.height(6.dp))
+            // 1:1 IMG_9727: Framed square sleeve centered cleanly below floating < and [Share | •••] buttons
+            Spacer(Modifier.height(if (page.edgeToEdge) 104.dp else 8.dp))
             BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                val side = (maxWidth * 0.74f).coerceIn(190.dp, 280.dp)
+                val side = (maxWidth * 0.70f).coerceIn(190.dp, 268.dp)
+                val req = rememberBoundedImageRequest(subject.cover, 640)
                 AsyncImage(
-                    model = subject.cover,
+                    model = req,
                     contentDescription = subject.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(side)
-                        .shadow(18.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black, spotColor = Color.Black)
-                        .clip(RoundedCornerShape(12.dp))
+                        .shadow(20.dp, RoundedCornerShape(10.dp), ambientColor = Color.Black, spotColor = Color.Black)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(Color.White.copy(alpha = 0.08f)),
                 )
             }
             Spacer(Modifier.height(18.dp))
+            Box(Modifier.padding(horizontal = 20.dp)) {
+                DetailTitleMeta(
+                    title = subject.title,
+                    artistDisplay = artistDisplay,
+                    primaryArtistId = primaryArtist?.id,
+                    metaLine = metaLine,
+                    navController = page.navController,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
         }
 
-        // Centered title + clickable artist + metadata
-        Text(
-            text = subject.title,
-            fontFamily = InterFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 22.sp,
-            lineHeight = 26.sp,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        val artistDisplay = albumEntity?.artists?.joinToString(", ") { it.name }?.takeIf { it.isNotBlank() }
-            ?: subject.onlinePlaylist?.author?.name
-        if (!artistDisplay.isNullOrBlank()) {
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = artistDisplay,
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Normal,
-                fontSize = 18.sp,
-                color = Color.White.copy(alpha = 0.85f),
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = if (primaryArtist != null) Modifier.clickable { page.navController.navigate("artist/${primaryArtist.id}") } else Modifier,
-            )
-        }
-        if (metaLine.isNotBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = metaLine,
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Medium,
-                fontSize = 12.sp,
-                color = Color.White.copy(alpha = 0.56f),
-                textAlign = TextAlign.Center,
-            )
-        }
-
-        Spacer(Modifier.height(18.dp))
-
-        // Apple Music 3-button action row: [Shuffle 50dp glass] • [Play 50dp white pill] • [Bookmark/Download 50dp glass]
+        // Apple Music 3-button action row: [Shuffle 48dp glass] • [Play white pill] • [Bookmark/Download 48dp glass]
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = sidePad + 12.dp),
         ) {
             DetailGlassCircleButton(
                 icon = R.drawable.shuffle,
                 active = false,
+                size = 48.dp,
                 onClick = {
                     val items = subject.songs.shuffled().map(MediaMetadata::toMediaItem)
                     if (items.isNotEmpty()) connection?.playQueue(ListQueue(title = subject.title, items = items))
@@ -1564,8 +2039,8 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .weight(1f)
-                    .height(50.dp)
+                    .width(172.dp)
+                    .height(48.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Color.White)
                     .clickable {
@@ -1574,7 +2049,7 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
                     },
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Icon(painterResource(R.drawable.play), contentDescription = "Play", tint = Color.Black, modifier = Modifier.size(19.dp))
+                    Icon(painterResource(R.drawable.play), contentDescription = "Play", tint = Color.Black, modifier = Modifier.size(18.dp))
                     Text("Play", fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Color.Black)
                 }
             }
@@ -1582,6 +2057,7 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
                 DetailGlassCircleButton(
                     icon = if (isBookmarked) R.drawable.check else R.drawable.add,
                     active = isBookmarked,
+                    size = 48.dp,
                     onClick = {
                         scope.launch(Dispatchers.IO) {
                             database.query {
@@ -1594,6 +2070,7 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
                 DetailGlassCircleButton(
                     icon = R.drawable.download,
                     active = false,
+                    size = 48.dp,
                     onClick = {
                         subject.songs.forEach { song ->
                             val req = DownloadRequest.Builder(song.id, song.id.toUri())
@@ -1614,11 +2091,11 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 14.dp)
+                    .padding(start = sidePad, end = sidePad, top = 14.dp)
                     .height(42.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.10f))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
                     .padding(horizontal = 14.dp),
             ) {
                 Icon(painterResource(R.drawable.search_filled), contentDescription = null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(16.dp))
@@ -1646,18 +2123,15 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
             }
         }
 
-        // Collapsible editorial About blurb (albums)
+        // Clean inline editorial About blurb directly over palette wash (1:1 IMG_9728/9729, NO gray box!)
         val about = subject.description?.takeIf { it.isNotBlank() }
         if (block.showAbout && about != null) {
             var expanded by rememberSaveable(about) { mutableStateOf(false) }
-            Spacer(Modifier.height(14.dp))
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.06f))
                     .clickable { expanded = !expanded }
-                    .padding(14.dp),
+                    .padding(start = sidePad + 2.dp, end = sidePad + 2.dp, top = 16.dp, bottom = 6.dp),
             ) {
                 Text(
                     text = about,
@@ -1667,36 +2141,88 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
                     color = Color.White.copy(alpha = 0.78f),
                     maxLines = if (expanded) 40 else 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(end = if (expanded) 0.dp else 46.dp),
                 )
-                Text(
-                    text = if (expanded) "Less" else "More",
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                    color = Color.White,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+                if (!expanded) {
+                    Text(
+                        text = "MORE",
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = Color.White,
+                        modifier = Modifier.align(Alignment.BottomEnd),
+                    )
+                }
             }
+        }
+        Spacer(Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun DetailTitleMeta(
+    title: String,
+    artistDisplay: String?,
+    primaryArtistId: String?,
+    metaLine: String,
+    navController: NavController,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 21.sp,
+            lineHeight = 25.sp,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (!artistDisplay.isNullOrBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = artistDisplay,
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 18.sp,
+                color = Color.White.copy(alpha = 0.88f),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (primaryArtistId != null) Modifier.clickable { navController.navigate("artist/$primaryArtistId") } else Modifier,
+            )
+        }
+        if (metaLine.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = metaLine,
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 12.sp,
+                color = Color.White.copy(alpha = 0.62f),
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
 
 @Composable
-private fun DetailGlassCircleButton(icon: Int, active: Boolean, size: Dp = 50.dp, onClick: () -> Unit) {
+private fun DetailGlassCircleButton(icon: Int, active: Boolean, size: Dp = 48.dp, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (active) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.09f))
-            .border(0.75.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+            .background(if (active) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.13f))
+            .border(0.6.dp, Color.White.copy(alpha = 0.18f), CircleShape)
             .clickable(onClick = onClick),
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
+        Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
     }
 }
 
-// ---- editorial artist showcase block ------------------------------------------------------------
+// ---- editorial artist showcase (Full-bleed Animated & Static, 120fps LazyRows) ------------------
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -1707,41 +2233,44 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
     val obscured = LocalAppContentObscured.current
     val disableBlur by rememberPreference(DisableBlurKey, false)
     val scope = rememberCoroutineScope()
-    val bgState = remember { mutableStateOf(Color.Black) }
 
     val header = artist.header
     val stillUrl = header?.bannerUrl ?: header?.avatarUrl ?: page.subject.cover
     val motionUrl = if (block.motion) header?.motionUrl else null
     val latestRelease = remember(artist.albums) { artist.albums.firstOrNull() }
+    val paletteColor = rememberSubjectPaletteColor(stillUrl)
+    val bgState = remember { mutableStateOf(paletteColor) }
+    bgState.value = paletteColor
+    val edgePad = if (page.edgeToEdge) 16.dp else 0.dp
 
     Column(verticalArrangement = Arrangement.spacedBy(22.dp), modifier = Modifier.fillMaxWidth()) {
-        // Hero banner + centered title/logo + centered Shuffle / Play / Subscribe row
+        // True full-bleed edge-to-edge hero starting at y = 0 (animated motion OR static HD photo dissolving cleanly into palette wash)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(370.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF101014)),
+                .height(450.dp),
         ) {
             ArtistBanner(
                 photoUrl = header?.avatarUrl ?: stillUrl,
                 stillUrl = stillUrl,
                 motionUrl = motionUrl,
-                playMotion = { block.motion && !obscured.value },
+                playMotion = { block.motion && !motionUrl.isNullOrBlank() && !obscured.value },
                 edgeBlur = !disableBlur,
-                height = 370.dp,
+                height = 450.dp,
                 scrollProgress = { 0f },
                 background = bgState,
             )
             Box(
                 Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .height(220.dp)
+                    .align(Alignment.BottomCenter)
                     .background(
                         Brush.verticalGradient(
                             0f to Color.Transparent,
-                            0.45f to Color.Black.copy(alpha = 0.22f),
-                            0.78f to Color.Black.copy(alpha = 0.72f),
-                            1f to Color.Black.copy(alpha = 0.94f),
+                            0.48f to paletteColor.copy(alpha = 0.72f),
+                            0.86f to paletteColor.copy(alpha = 0.96f),
+                            1f to paletteColor,
                         ),
                     ),
             )
@@ -1750,7 +2279,7 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 20.dp),
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
             ) {
                 ArtistName(
                     name = artist.name,
@@ -1758,15 +2287,14 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                     logoAspect = header?.logoAspect,
                 )
                 Spacer(Modifier.height(18.dp))
-                // Centered Apple Music Action Row: [Shuffle 52dp] • [Play 68dp] • [Star/Subscribe 52dp]
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(22.dp),
                 ) {
                     DetailGlassCircleButton(
                         icon = R.drawable.shuffle,
                         active = false,
-                        size = 52.dp,
+                        size = 50.dp,
                         onClick = {
                             val items = page.subject.songs.shuffled().map(MediaMetadata::toMediaItem)
                             if (items.isNotEmpty()) connection?.playQueue(ListQueue(title = artist.name, items = items))
@@ -1775,7 +2303,7 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(68.dp)
+                            .size(66.dp)
                             .clip(CircleShape)
                             .background(Color.White)
                             .clickable {
@@ -1783,12 +2311,12 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                                 if (items.isNotEmpty()) connection?.playQueue(ListQueue(title = artist.name, items = items))
                             },
                     ) {
-                        Icon(painterResource(R.drawable.play), contentDescription = "Play", tint = Color.Black, modifier = Modifier.size(30.dp))
+                        Icon(painterResource(R.drawable.play), contentDescription = "Play", tint = Color.Black, modifier = Modifier.size(28.dp))
                     }
                     DetailGlassCircleButton(
                         icon = if (artist.liked || artist.subscribed == true) R.drawable.favorite else R.drawable.favorite_border,
                         active = artist.liked || artist.subscribed == true,
-                        size = 52.dp,
+                        size = 50.dp,
                         onClick = {
                             if (artist.showSubscribe) artist.onToggleSubscribe() else artist.onToggleLike()
                         },
@@ -1799,14 +2327,16 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
 
         // Latest Release squircle glass card
         if (block.showLatestRelease && latestRelease != null) {
+            val req = rememberBoundedImageRequest(latestRelease.thumbnail, 260)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = edgePad)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(0.75.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(22.dp))
+                    .background(Color.White.copy(alpha = 0.09f))
+                    .border(0.6.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
                     .combinedClickable(
                         onClick = { page.navController.navigate("album/${latestRelease.browseId}") },
                         onLongClick = { openCatalogMenu(latestRelease, page.navController, menuState, scope) },
@@ -1814,7 +2344,7 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                     .padding(12.dp),
             ) {
                 AsyncImage(
-                    model = latestRelease.thumbnail,
+                    model = req,
                     contentDescription = latestRelease.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(92.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f)),
@@ -1826,7 +2356,7 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.sp,
                         letterSpacing = 0.6.sp,
-                        color = Color.White.copy(alpha = 0.56f),
+                        color = Color.White.copy(alpha = 0.58f),
                     )
                     Text(
                         text = latestRelease.title,
@@ -1841,7 +2371,7 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                         text = "Recent Release",
                         fontFamily = InterFontFamily,
                         fontSize = 13.sp,
-                        color = Color.White.copy(alpha = 0.62f),
+                        color = Color.White.copy(alpha = 0.65f),
                     )
                 }
                 Box(
@@ -1857,9 +2387,9 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
             }
         }
 
-        // All separated catalog sections (Top Songs as 4-row horizontal pager; Albums, Singles, Videos, Playlists, Similar Artists as shelves)
-        artist.sections.forEach { section ->
-            if (section.items.isEmpty()) return@forEach
+        // All separated catalog sections (all LazyRow = 120fps)
+        artist.sections.forEachIndexed { sIdx, section ->
+            if (section.items.isEmpty()) return@forEachIndexed
             val songs = section.items.filterIsInstance<SongItem>()
             val seeAllAction: (() -> Unit)? = section.moreEndpoint?.let { ep ->
                 {
@@ -1868,25 +2398,29 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ShelfHeader(title = section.title, seeAll = seeAllAction)
+                Box(Modifier.padding(horizontal = edgePad)) {
+                    ShelfHeader(title = section.title, onChevronClick = seeAllAction)
+                }
                 if (songs.size == section.items.size && songs.size >= 4) {
                     PagedSongsRow(
                         songs = songs.take(20),
                         rowsPerCol = 4,
+                        edgePad = edgePad,
                         navController = page.navController,
                         connection = connection,
                         menuState = menuState,
                     )
                 } else {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = edgePad),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        section.items.take(16).forEach { item ->
+                        items(section.items.take(16), key = { "${sIdx}:${it.id}" }) { item ->
                             StandardShelfCard(
                                 item = item,
-                                width = 150.dp,
-                                corner = 12.dp,
+                                width = 148.dp,
+                                corner = 10.dp,
                                 onClick = { openCatalogItem(item, page.navController, connection) },
                                 onMenu = { openCatalogMenu(item, page.navController, menuState, scope) },
                             )
@@ -1899,7 +2433,10 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
         // About Artist + Glass Stat Chips
         val bio = artist.bio?.takeIf { it.isNotBlank() }
         if ((block.showBio && bio != null) || (block.showStats && (!artist.monthlyListeners.isNullOrBlank() || !artist.subscribers.isNullOrBlank()))) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(horizontal = edgePad),
+            ) {
                 ShelfHeader(title = "About ${artist.name}")
                 if (block.showStats && (!artist.monthlyListeners.isNullOrBlank() || !artist.subscribers.isNullOrBlank())) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1917,7 +2454,7 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White.copy(alpha = 0.06f))
+                            .background(Color.White.copy(alpha = 0.08f))
                             .clickable { expanded = !expanded }
                             .padding(14.dp),
                     ) {
@@ -1926,7 +2463,7 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                             fontFamily = InterFontFamily,
                             fontSize = 14.sp,
                             lineHeight = 20.sp,
-                            color = Color.White.copy(alpha = 0.8f),
+                            color = Color.White.copy(alpha = 0.82f),
                             maxLines = if (expanded) 50 else 3,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1950,12 +2487,12 @@ private fun StatGlassChip(label: String, value: String, modifier: Modifier) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.08f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.09f))
+            .border(0.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Text(value, fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(label, fontFamily = InterFontFamily, fontSize = 11.sp, color = Color.White.copy(alpha = 0.56f), maxLines = 1)
+        Text(label, fontFamily = InterFontFamily, fontSize = 11.sp, color = Color.White.copy(alpha = 0.6f), maxLines = 1)
     }
 }
 
@@ -1969,8 +2506,8 @@ internal fun PageStyledSettingBlock(block: PageBlock.Setting, page: PageContext)
         block.style == "segmented" && field.kind == FieldKind.Select && field.options.size in 2..5 -> {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Text(field.label, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color.White)
-                if (!field.description.isNullOrBlank()) {
-                    Text(field.description!!, fontFamily = InterFontFamily, fontSize = 12.sp, color = Color.White.copy(alpha = 0.56f))
+                if (field.description.isNotBlank()) {
+                    Text(field.description, fontFamily = InterFontFamily, fontSize = 12.sp, color = Color.White.copy(alpha = 0.56f))
                 }
                 SegmentedPillBar(
                     items = field.options.map { it.id to it.label },
@@ -1991,8 +2528,8 @@ internal fun PageStyledSettingBlock(block: PageBlock.Setting, page: PageContext)
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(field.label, fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Color.White)
-                    if (!field.description.isNullOrBlank()) {
-                        Text(field.description!!, fontFamily = InterFontFamily, fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f), maxLines = 2)
+                    if (field.description.isNotBlank()) {
+                        Text(field.description, fontFamily = InterFontFamily, fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f), maxLines = 2)
                     }
                 }
                 AppSwitch(
@@ -2051,10 +2588,12 @@ internal fun SegmentedPillBar(
 // ---- shared helpers -----------------------------------------------------------------------------
 
 @Composable
-private fun ShelfHeader(title: String, seeAll: (() -> Unit)? = null) {
+private fun ShelfHeader(title: String, onChevronClick: (() -> Unit)? = null) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onChevronClick != null) Modifier.clickable(onClick = onChevronClick) else Modifier),
     ) {
         Text(
             text = title,
@@ -2065,19 +2604,15 @@ private fun ShelfHeader(title: String, seeAll: (() -> Unit)? = null) {
             color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
         )
-        if (seeAll != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .clickable(onClick = seeAll)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-            ) {
-                Text("See all", fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f))
-                Icon(painterResource(R.drawable.navigate_next), contentDescription = null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
-            }
+        if (onChevronClick != null) {
+            Spacer(Modifier.width(2.dp))
+            Icon(
+                painterResource(R.drawable.navigate_next),
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.55f),
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
@@ -2096,6 +2631,13 @@ private fun GlassActionPill(label: String, filled: Boolean, modifier: Modifier =
     ) {
         Text(label, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = if (filled) Color.Black else Color.White)
     }
+}
+
+private fun catalogSubtitle(item: CatalogItem): String = when (item) {
+    is SongItem -> item.artists.joinToString(", ") { it.name }
+    is AlbumItem -> listOfNotNull(item.artists?.joinToString(", ") { it.name }?.ifBlank { null }, item.year?.toString()).joinToString(" · ")
+    is PlaylistItem -> item.author?.name ?: item.songCountText.orEmpty()
+    is ArtistItem -> ""
 }
 
 private fun openCatalogItem(

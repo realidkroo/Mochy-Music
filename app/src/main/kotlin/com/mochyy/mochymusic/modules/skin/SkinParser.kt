@@ -182,6 +182,7 @@ internal object SkinParser {
             size = SkinSize.of(o),
             header = o.bool("header") ?: true,
             layers = extraLayers.take(MaxPageLayers),
+            edgeToEdge = o.bool("edgeToEdge") ?: o.bool("fullBleed") ?: false,
         )
     }
 
@@ -534,6 +535,13 @@ internal object SkinParser {
             showBio = o.bool("showBio") ?: true,
             showStats = o.bool("showStats") ?: true,
         )
+        "librarylinks", "librarymenu" -> {
+            val items = (o["items"] as? JsonArray).orEmpty()
+                .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase()?.take(24) }
+                .distinct()
+                .take(10)
+            PageBlock.LibraryLinks(items.ifEmpty { listOf("playlists", "artists", "albums", "songs", "downloaded") })
+        }
         "play", "shuffle", "original", "use" -> control(o, type)
         "control" -> o.string("action")?.lowercase()?.let { control(o, it) }
         "player", "preview" -> PageBlock.Player(
