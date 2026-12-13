@@ -286,7 +286,7 @@ internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContex
                     val icon = when (action) {
                         "settings" -> R.drawable.settings
                         "history" -> R.drawable.music_history
-                        "search" -> R.drawable.search_filled
+                        "search" -> R.drawable.search_outline
                         "sort" -> R.drawable.tune
                         "share" -> R.drawable.share
                         "more" -> R.drawable.more_vert
@@ -1480,7 +1480,7 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
                 .padding(horizontal = 14.dp),
         ) {
             Icon(
-                painterResource(R.drawable.search_filled),
+                painterResource(R.drawable.search_outline),
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.65f),
                 modifier = Modifier
@@ -1701,7 +1701,7 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
                         }
                         .padding(vertical = 9.dp, horizontal = 4.dp),
                 ) {
-                    Icon(painterResource(R.drawable.search_filled), contentDescription = null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
+                    Icon(painterResource(R.drawable.search_outline), contentDescription = null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
                     Text(sug, fontFamily = InterFontFamily, fontSize = 15.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Icon(
                         painterResource(R.drawable.arrow_top_left),
@@ -2099,7 +2099,7 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
                     .border(0.5.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
                     .padding(horizontal = 14.dp),
             ) {
-                Icon(painterResource(R.drawable.search_filled), contentDescription = null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(16.dp))
+                Icon(painterResource(R.drawable.search_outline), contentDescription = null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(16.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (page.subjectQuery.isEmpty()) {
                         Text("Filter tracks", fontFamily = InterFontFamily, fontSize = 14.sp, color = Color.White.copy(alpha = 0.45f))
