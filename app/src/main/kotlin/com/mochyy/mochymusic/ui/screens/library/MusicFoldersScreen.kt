@@ -1,15 +1,19 @@
-// the music folders page behind manage folders on the local tab, built from the settings rows so it looks like the rest of settings: which folders show in local, and the ways to scan, add and take songs out
+// the music folders page behind manage folders on the local tab: the library's summary card and scan progress on top, then settings rows for which folders show in local and the ways to scan, add and take songs out
 
 package com.mochyy.mochymusic.ui.screens.library
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.R
@@ -29,11 +33,29 @@ fun MusicFoldersScreen(navController: NavController) {
     val folders by viewModel.folders.collectAsState()
     val hidden by viewModel.hidden.collectAsState()
     val files by viewModel.files.collectAsState()
+    val localImports by importViewModel.localImports.collectAsState()
     val actions = rememberLocalImportActions(importViewModel)
     val menuState = LocalMenuState.current
     val context = LocalContext.current
 
     SubSettingsScaffold(title = stringResource(R.string.music_folders_title), onBack = { navController.navigateUp() }) {
+        // the library's own cards on top: everything these folders hold with a few covers tucked in the corner, and the scan while one runs
+        if (files.isNotEmpty()) {
+            LibraryWideCard(
+                title = stringResource(R.string.queue_all_songs),
+                count = files.size,
+                covers = folders.flatMap { it.covers }.take(4),
+                onClick = { navController.navigate("auto_playlist/local") },
+            )
+            Spacer(Modifier.height(12.dp))
+        }
+        LibraryProgressCard(
+            title = stringResource(TransferKind.LocalImport.title),
+            batch = localImports,
+            onClick = { menuState.showTransferSheet(TransferKind.LocalImport, importViewModel) },
+        )
+        Spacer(Modifier.height(18.dp))
+
         val folderRows = folders.map { folder ->
             switchItem(
                 key = folder.path,
