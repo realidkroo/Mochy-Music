@@ -34,6 +34,10 @@ import com.mochyy.mochymusic.LocalPlayerAwareWindowInsets
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.constants.HideLibraryImportBannerKey
+import com.mochyy.mochymusic.constants.LocalFolderViewKey
+import com.mochyy.mochymusic.viewmodels.LocalFolders
+import com.mochyy.mochymusic.viewmodels.StorageViewModel
+import com.mochyy.mochymusic.ui.screens.settings.storage.showExportDownloadsSheet
 import com.mochyy.mochymusic.constants.ProfilePicUriKey
 import com.mochyy.mochymusic.db.entities.Song
 import com.mochyy.mochymusic.extensions.toMediaItem
@@ -106,6 +110,19 @@ fun LibraryHomeScreen(
     } else {
         null
     }
+    // the folder cards and the downloads are only worked out while their tab is open
+    val localFolders = if (tab == LibraryTab.Local) viewModel.localFolders.collectAsState().value else LocalFolders.Empty
+    val (folderViewKey, onFolderViewKeyChange) = rememberPreference(LocalFolderViewKey, LocalFolderView.Folders.key)
+    val folderView = LocalFolderView.fromKey(folderViewKey)
+    // the tree's folders opened or closed by hand, a drive starts open and every other folder closed
+    var toggledFolders by remember { mutableStateOf(emptySet<String>()) }
+    val treeRows = remember(localFolders, toggledFolders, folderView) {
+        if (folderView == LocalFolderView.Tree) localFolders.tree?.treeRows(toggledFolders).orEmpty() else emptyList()
+    }
+    val offlineDownloads = if (tab == LibraryTab.Offline) viewModel.downloads.collectAsState().value else emptyList()
+    val downloadedTitle = stringResource(R.string.downloaded)
+    // move to local reuses the storage page's export, only looked up while the offline tab is open
+    val storageViewModel = if (tab == LibraryTab.Offline) hiltViewModel<StorageViewModel>() else null
 
     val profilePicStr by rememberPreference(ProfilePicUriKey, defaultValue = "")
     val (hideImportBanner, onHideImportBannerChange) = rememberPreference(HideLibraryImportBannerKey, defaultValue = false)
@@ -155,7 +172,7 @@ fun LibraryHomeScreen(
             subtitle = null,
             searchPlaceholder = when (tab) {
                 LibraryTab.Local -> stringResource(R.string.library_local_search)
-                LibraryTab.Cached -> stringResource(R.string.library_cached_search)
+                LibraryTab.Offline -> stringResource(R.string.library_offline_search)
                 else -> stringResource(R.string.library_all_search)
             },
             query = query,
@@ -240,40 +257,50 @@ fun LibraryHomeScreen(
                     libraryProgressCards(downloads, localImports, openTransfer)
                     libraryLocalTab(
                         data = local,
+                        folders = localFolders,
+                        view = folderView,
+                        onViewChange = { onFolderViewKeyChange(it.key) },
+                        treeRows = treeRows,
+                        onToggleFolder = { path -> toggledFolders = if (path in toggledFolders) toggledFolders - path else toggledFolders + path },
                         hasStorageAccess = localActions.hasStorageAccess,
                         onImport = localActions::importFromPhone,
                         onScan = localActions::scanPhone,
-                        onManage = {
-                            menuState.showManageLocalSheet(
-                                viewModel = importViewModel,
-                                onRescan = localActions::rescan,
-                                onAddFolder = localActions::pickFolder,
-                                onRemoveFromList = { menuState.showRemoveLocalSheet(local.files, importViewModel) },
-                            )
-                        },
+                        onAddFolder = localActions::pickFolder,
+                        onManage = { navController.navigate(MusicFoldersRoute) },
                         navController = navController,
                     )
                 }
 
-                LibraryTab.Cached -> {
+                LibraryTab.Offline -> {
                     val cached = shelfData ?: return@LibraryScaffold
-                    libraryCachedTab(
-                        data = cached,
+                    libraryOfflineTab(
+                        cached = cached,
+                        downloads = offlineDownloads,
                         nowPlayingId = { nowPlaying?.value?.id },
                         isPlaying = { isPlaying?.value == true },
-                        onPlay = { song -> playShelf(cached, cached.songs.indexOf(song), playerConnection) },
+                        onPlayDownload = { song ->
+                            playerConnection?.playQueue(
+                                ListQueue(
+                                    title = downloadedTitle,
+                                    items = offlineDownloads.map { it.toMediaItem() },
+                                    startIndex = offlineDownloads.indexOf(song).coerceAtLeast(0),
+                                ),
+                            )
+                        },
+                        onPlayCached = { song -> playShelf(cached, cached.songs.indexOf(song), playerConnection) },
                         onMenu = { song ->
                             menuState.show {
                                 SongMenu(originalSong = song, navController = navController, onDismiss = menuState::dismiss)
                             }
                         },
-                        onManage = {
+                        onManageCache = {
                             menuState.showManageCachedSheet(
                                 cachedSongs = cached.songs,
                                 onClearCache = viewModel::clearCache,
                                 onRemove = viewModel::removeFromCache,
                             )
                         },
+                        onMoveToLocal = { storageViewModel?.let { menuState.showExportDownloadsSheet(it, move = true) } },
                         navController = navController,
                     )
                 }
