@@ -83,7 +83,7 @@ internal fun TvLibraryScreen(viewModel: LibraryHomeViewModel = hiltViewModel()) 
     val imported by viewModel.importedSources.collectAsState()
     val onDevice by viewModel.local.songs.collectAsState(initial = emptyList())
     // downloads left the local list for the offline tab, so they're read on their own here
-    val downloads by viewModel.downloads.collectAsState(initial = emptyList())
+    val downloads by viewModel.downloaded.songs.collectAsState(initial = emptyList())
     val cached by viewModel.cached.songs.collectAsState(initial = emptyList())
     val phoneFiles by PhoneFiles.files.collectAsState()
 

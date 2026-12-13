@@ -114,6 +114,7 @@ private fun ShelfAlbumsScreen(
             when (shelf) {
                 LibraryShelfKind.Local -> R.string.lib_albums_local_subtitle
                 LibraryShelfKind.Cached -> R.string.lib_albums_cached_subtitle
+                LibraryShelfKind.Downloaded -> R.string.lib_albums_downloaded_subtitle
             },
         ),
         searchPlaceholder = stringResource(R.string.library_albums_search),

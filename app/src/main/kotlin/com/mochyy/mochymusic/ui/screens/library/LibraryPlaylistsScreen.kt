@@ -49,6 +49,7 @@ fun LibraryPlaylistsScreen(
             source != null -> stringResource(R.string.lib_playlists_imported_subtitle, source.label)
             shelf == LibraryShelfKind.Local -> stringResource(R.string.lib_playlists_local_subtitle)
             shelf == LibraryShelfKind.Cached -> stringResource(R.string.lib_playlists_cached_subtitle)
+            shelf == LibraryShelfKind.Downloaded -> stringResource(R.string.lib_playlists_downloaded_subtitle)
             else -> stringResource(R.string.lib_playlists_all_subtitle)
         },
         searchPlaceholder = stringResource(R.string.lib_playlists_search),

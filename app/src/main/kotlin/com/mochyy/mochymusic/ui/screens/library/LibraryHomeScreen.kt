@@ -35,6 +35,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.constants.HideLibraryImportBannerKey
 import com.mochyy.mochymusic.constants.LocalFolderViewKey
+import com.mochyy.mochymusic.viewmodels.LibraryShelfKind
 import com.mochyy.mochymusic.viewmodels.LocalFolders
 import com.mochyy.mochymusic.viewmodels.StorageViewModel
 import com.mochyy.mochymusic.ui.screens.settings.storage.showExportDownloadsSheet
@@ -93,6 +94,8 @@ fun LibraryHomeScreen(
     var tab by rememberSaveable { mutableStateOf(LibraryTab.All) }
     // only the open tab's shelf is collected; null while it is first read
     val shelfData = tab.shelf?.let { collectShelfTabData(viewModel, it) }
+    // the offline tab is two shelves, the downloads above the cache
+    val downloadedData = if (tab == LibraryTab.Offline) collectShelfTabData(viewModel, LibraryShelfKind.Downloaded) else null
     val localActions = rememberLocalImportActions(importViewModel)
 
     // read inside the Cached and History tabs' rows only, so playback changes don't recompose this screen
@@ -119,8 +122,6 @@ fun LibraryHomeScreen(
     val treeRows = remember(localFolders, toggledFolders, folderView) {
         if (folderView == LocalFolderView.Tree) localFolders.tree?.treeRows(toggledFolders).orEmpty() else emptyList()
     }
-    val offlineDownloads = if (tab == LibraryTab.Offline) viewModel.downloads.collectAsState().value else emptyList()
-    val downloadedTitle = stringResource(R.string.downloaded)
     // move to local reuses the storage page's export, only looked up while the offline tab is open
     val storageViewModel = if (tab == LibraryTab.Offline) hiltViewModel<StorageViewModel>() else null
 
@@ -138,6 +139,7 @@ fun LibraryHomeScreen(
         playlists,
         tab,
         shelfData,
+        downloadedData,
     ) {
         val q = query.text.trim()
         if (q.isBlank()) {
@@ -146,7 +148,15 @@ fun LibraryHomeScreen(
         }
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             if (tab.shelf != null) {
-                shelfData?.let { searchShelf(q, it.songs, it.artists, it.albums, it.playlists) }.orEmpty()
+                // offline looks through its downloads and its cache together
+                val shelves = listOfNotNull(downloadedData, shelfData)
+                searchShelf(
+                    q,
+                    shelves.flatMap { it.songs }.distinctBy { it.id },
+                    shelves.flatMap { it.artists }.distinctBy { it.id },
+                    shelves.flatMap { it.albums }.distinctBy { it.key },
+                    shelves.flatMap { it.playlists }.distinctBy { it.id },
+                )
             } else {
                 searchLibrary(q, songs, artists, albums, playlists)
             }
@@ -254,7 +264,7 @@ fun LibraryHomeScreen(
 
                 LibraryTab.Local -> {
                     val local = shelfData ?: return@LibraryScaffold
-                    libraryProgressCards(downloads, localImports, openTransfer)
+                    libraryProgressCards(null, localImports, openTransfer)
                     libraryLocalTab(
                         data = local,
                         folders = localFolders,
@@ -273,20 +283,13 @@ fun LibraryHomeScreen(
 
                 LibraryTab.Offline -> {
                     val cached = shelfData ?: return@LibraryScaffold
+                    val downloaded = downloadedData ?: return@LibraryScaffold
+                    libraryProgressCards(downloads, null, openTransfer)
                     libraryOfflineTab(
+                        downloaded = downloaded,
                         cached = cached,
-                        downloads = offlineDownloads,
                         nowPlayingId = { nowPlaying?.value?.id },
                         isPlaying = { isPlaying?.value == true },
-                        onPlayDownload = { song ->
-                            playerConnection?.playQueue(
-                                ListQueue(
-                                    title = downloadedTitle,
-                                    items = offlineDownloads.map { it.toMediaItem() },
-                                    startIndex = offlineDownloads.indexOf(song).coerceAtLeast(0),
-                                ),
-                            )
-                        },
                         onPlayCached = { song -> playShelf(cached, cached.songs.indexOf(song), playerConnection) },
                         onMenu = { song ->
                             menuState.show {
@@ -330,16 +333,20 @@ fun LibraryHomeScreen(
     }
 }
 
-/** The download and local import cards; each only shows while its job runs. */
+/** The download and local import cards; each only shows while its job runs, and a tab passes only the ones that belong on it. */
 private fun LazyListScope.libraryProgressCards(
-    downloads: TransferBatch,
-    localImports: TransferBatch,
+    downloads: TransferBatch?,
+    localImports: TransferBatch?,
     onOpen: (TransferKind) -> Unit,
 ) {
     item(key = "progress_cards") {
         Column(modifier = Modifier.padding(horizontal = SearchHorizontalPadding)) {
-            LibraryProgressCard(stringResource(TransferKind.Downloads.title), downloads, onClick = { onOpen(TransferKind.Downloads) })
-            LibraryProgressCard(stringResource(TransferKind.LocalImport.title), localImports, onClick = { onOpen(TransferKind.LocalImport) })
+            if (downloads != null) {
+                LibraryProgressCard(stringResource(TransferKind.Downloads.title), downloads, onClick = { onOpen(TransferKind.Downloads) })
+            }
+            if (localImports != null) {
+                LibraryProgressCard(stringResource(TransferKind.LocalImport.title), localImports, onClick = { onOpen(TransferKind.LocalImport) })
+            }
         }
     }
 }

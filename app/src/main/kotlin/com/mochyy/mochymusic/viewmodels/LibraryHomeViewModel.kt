@@ -156,13 +156,18 @@ constructor(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LocalFolders.Empty)
 
-    /** Songs downloaded for offline, newest first, for the offline tab. */
-    val downloads: StateFlow<List<Song>> = database.downloadedSongs(SongSortType.CREATE_DATE, true)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    // songs downloaded for offline, newest first, split into the same cards the local tab used to give them on the offline tab
+    val downloaded = LibraryShelf(
+        source = database.downloadedSongs(SongSortType.CREATE_DATE, true),
+        libraryPlaylists = playlists,
+        database = database,
+        scope = viewModelScope,
+    )
 
     fun shelf(kind: LibraryShelfKind): LibraryShelf = when (kind) {
         LibraryShelfKind.Local -> local
         LibraryShelfKind.Cached -> cached
+        LibraryShelfKind.Downloaded -> downloaded
     }
 
     init {

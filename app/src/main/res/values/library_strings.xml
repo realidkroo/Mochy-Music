@@ -12,17 +12,22 @@
     </plurals>
     <string name="lib_count_on_device">%1$s on this device</string>
     <string name="lib_count_cached">%1$s cached</string>
+    <string name="lib_count_downloaded">%1$s downloaded</string>
+    <string name="lib_downloaded_liked">Downloaded liked songs</string>
 
     <!-- Albums / artists / playlists / songs screens -->
     <string name="lib_albums_local_subtitle">Albums with music on this device.</string>
     <string name="lib_albums_cached_subtitle">Albums with songs in your cache.</string>
+    <string name="lib_albums_downloaded_subtitle">Albums with songs you downloaded.</string>
     <string name="lib_artists_local_subtitle">Artists with music on this device.</string>
     <string name="lib_artists_cached_subtitle">Artists with songs in your cache.</string>
+    <string name="lib_artists_downloaded_subtitle">Artists with songs you downloaded.</string>
     <string name="lib_artists_all_subtitle">All the artists in your library are listed here.</string>
     <string name="lib_artists_search">Find an artist by name</string>
     <string name="lib_playlists_imported_subtitle">Playlists imported from %1$s.</string>
     <string name="lib_playlists_local_subtitle">Playlists with music on this device.</string>
     <string name="lib_playlists_cached_subtitle">Playlists with songs in your cache.</string>
+    <string name="lib_playlists_downloaded_subtitle">Playlists with songs you downloaded.</string>
     <string name="lib_playlists_all_subtitle">All the playlists in your library are listed here.</string>
     <string name="lib_playlists_search">Find a playlist by its name</string>
     <string name="lib_songs_subtitle">All the songs in your library are listed here.</string>

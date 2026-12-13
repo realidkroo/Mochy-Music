@@ -33,6 +33,9 @@ enum class LibraryShelfKind(val key: String, val label: String) {
 
     /** Songs the player kept whole in its cache while streaming them. */
     Cached("cached", "Cached"),
+
+    /** Songs downloaded for offline. */
+    Downloaded("downloaded", "Downloaded"),
 }
 
 // one slice of the library and everything that comes from its songs, refreshartists runs while the artists are watched for artists nothing else fetches pictures for

@@ -1,4 +1,4 @@
-// the library's offline tab, everything that plays without a connection: songs downloaded for offline and songs the player kept whole while streaming, a card for each, then the newest downloads and every cached song
+// the library's offline tab, everything that plays without a connection: downloads split into their songs, playlists, albums and artists with move to local beside them, then the cache the same way and every cached song
 
 package com.mochyy.mochymusic.ui.screens.library
 
@@ -38,94 +38,87 @@ import com.mochyy.mochymusic.ui.component.SongSwipeBox
 import com.mochyy.mochymusic.ui.component.librarySwipeAction
 import com.mochyy.mochymusic.ui.component.queueSwipeAction
 
-// how many of the newest downloads show under the cards, the downloaded card opens the rest
-private const val JustDownloadedRows = 8
-
 // now playing id and is playing are read inside each row so a song starting or pausing only redraws the rows and not the whole tab
 internal fun LazyListScope.libraryOfflineTab(
+    downloaded: ShelfTabData,
     cached: ShelfTabData,
-    downloads: List<Song>,
     nowPlayingId: () -> String?,
     isPlaying: () -> Boolean,
-    onPlayDownload: (Song) -> Unit,
     onPlayCached: (Song) -> Unit,
     onMenu: (Song) -> Unit,
     onManageCache: () -> Unit,
     onMoveToLocal: () -> Unit,
     navController: NavController,
 ) {
-    if (downloads.isEmpty() && cached.songs.isEmpty()) {
+    if (downloaded.songs.isEmpty() && cached.songs.isEmpty()) {
         item(key = "offline_empty") {
             LibraryEmptyState(text = stringResource(R.string.lib_offline_empty))
         }
         return
     }
 
-    item(key = "offline_cards") {
-        LibraryCardGrid(
-            listOf(
-                LibraryCardEntry(stringResource(R.string.downloaded), downloads.size, downloads.take(2).map { it.song.thumbnailUrl }, {
-                    navController.navigate("auto_playlist/downloaded")
-                }),
-                LibraryCardEntry(stringResource(R.string.cached), cached.songs.size, cached.songs.take(2).map { it.song.thumbnailUrl }, {
-                    navController.navigate("auto_playlist/cached")
-                }),
-            ),
-        )
-    }
-
-    // above the lists rather than under them: with hundreds of songs cached it would be a long way down
-    item(key = "offline_manage") {
-        Spacer(modifier = Modifier.height(12.dp))
-        LibraryManagePill(text = stringResource(R.string.lib_manage_cache_pill), onClick = onManageCache)
-    }
-
-    if (downloads.isNotEmpty()) {
-        item(key = "offline_downloads_header") {
-            Spacer(modifier = Modifier.height(24.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(end = SearchHorizontalPadding),
-            ) {
-                LibraryCapsLabel(stringResource(R.string.lib_offline_just_downloaded), modifier = Modifier.weight(1f))
-                MoveToLocalPill(onClick = onMoveToLocal)
+    // downloads split into songs, playlists, albums, artists, recently added and liked, as the local tab once showed them
+    if (downloaded.songs.isNotEmpty()) {
+        item(key = "offline_downloaded_header") {
+            OfflineSectionHeader(stringResource(R.string.downloaded)) {
+                OfflineHeaderPill(R.drawable.folder, stringResource(R.string.lib_move_to_local), onMoveToLocal)
             }
-            Spacer(modifier = Modifier.height(8.dp))
         }
-        offlineRows(downloads.take(JustDownloadedRows), "offline_download", nowPlayingId, isPlaying, onPlayDownload, onMenu)
+        libraryShelfCards(downloaded, navController, spaceAbove = 0.dp)
     }
 
-    if (cached.songs.isNotEmpty()) {
-        item(key = "offline_cached_header") {
-            Spacer(modifier = Modifier.height(24.dp))
-            LibraryCapsLabel(stringResource(R.string.lib_cached_all_music))
-            Spacer(modifier = Modifier.height(8.dp))
+    if (cached.songs.isEmpty()) return
+
+    item(key = "offline_cached_header") {
+        Spacer(modifier = Modifier.height(if (downloaded.songs.isEmpty()) 0.dp else 16.dp))
+        OfflineSectionHeader(stringResource(R.string.cached)) {
+            OfflineHeaderPill(R.drawable.clear_all, stringResource(R.string.lib_manage_cache_pill), onManageCache)
         }
-        offlineRows(cached.songs, "offline_cached", nowPlayingId, isPlaying, onPlayCached, onMenu)
     }
+    libraryShelfCards(cached, navController, spaceAbove = 0.dp)
+
+    item(key = "offline_cached_songs_header") {
+        Spacer(modifier = Modifier.height(14.dp))
+        LibraryCapsLabel(stringResource(R.string.lib_cached_all_music))
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+    offlineRows(cached.songs, "offline_cached", nowPlayingId, isPlaying, onPlayCached, onMenu)
 }
 
-// turns the downloads into real files in a folder of the user's own, where they move to the local tab
+// a section's name in the library's caps label, with its one action as a small pill at the other end
 @Composable
-private fun MoveToLocalPill(onClick: () -> Unit) {
+private fun OfflineSectionHeader(title: String, action: @Composable () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(end = SearchHorizontalPadding),
+    ) {
+        LibraryCapsLabel(title, modifier = Modifier.weight(1f))
+        action()
+    }
+    Spacer(modifier = Modifier.height(10.dp))
+}
+
+// a small pill beside a section's name: move to local for downloads, manage for the cache
+@Composable
+private fun OfflineHeaderPill(icon: Int, text: String, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(RoundedCornerShape(percent = 50))
-            .background(MoveToLocalFill)
+            .background(OfflinePillFill)
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 32.dp)
             .padding(start = 10.dp, end = 14.dp),
     ) {
         Icon(
-            painter = painterResource(R.drawable.folder),
+            painter = painterResource(icon),
             contentDescription = null,
             tint = SearchColors.Primary,
             modifier = Modifier.size(15.dp),
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
-            text = stringResource(R.string.lib_move_to_local),
+            text = text,
             color = SearchColors.Primary,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
@@ -133,7 +126,7 @@ private fun MoveToLocalPill(onClick: () -> Unit) {
     }
 }
 
-private val MoveToLocalFill = Color(0xFF2E2E31)
+private val OfflinePillFill = Color(0xFF2E2E31)
 
 // left queues the song, right adds it to the library or takes it out, as on Songs
 private fun LazyListScope.offlineRows(
