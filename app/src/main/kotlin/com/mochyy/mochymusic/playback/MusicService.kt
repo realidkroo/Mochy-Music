@@ -2480,8 +2480,9 @@ class MusicService :
     // a queue's songs, with the ones the listener hides already taken out unless that would leave the queue empty
     private suspend fun readQueue(queue: Queue): Queue.Status =
         withContext(Dispatchers.IO) {
-            val raw = queue.getInitialStatus()
-                .filterExplicit(dataStore.get(HideExplicitKey, false))
+            val status = queue.getInitialStatus()
+            if ((queue as? ListQueue)?.exactHandoff == true) return@withContext status
+            val raw = status.filterExplicit(dataStore.get(HideExplicitKey, false))
             val filtered = raw.filterVideoSongs(dataStore.get(HideVideoSongsKey, false))
             if (filtered.items.isEmpty() && raw.items.isNotEmpty()) raw else filtered
         }
@@ -2508,7 +2509,7 @@ class MusicService :
         initialQueueLoading = true
         // shuffle stays on for a new playlist like spotify, except a mix it playlist played in order so track pairs stay together
         val persistShuffleAcrossQueues = dataStore.get(PersistentShuffleAcrossQueuesKey, true)
-        if (!persistShuffleAcrossQueues || listQueue?.disableShuffle == true) {
+        if (!persistShuffleAcrossQueues || listQueue?.disableShuffle == true || listQueue?.exactHandoff == true) {
             player.shuffleModeEnabled = false
         }
 
@@ -2521,7 +2522,7 @@ class MusicService :
         }
         scope.launch(SilentHandler) {
             try {
-                loadInitialQueue(queue, generation, playWhenReady, blend, read, manual)
+                loadInitialQueue(queue, generation, playWhenReady, blend, read, if (listQueue?.exactHandoff == true) emptyList() else manual)
             } finally {
                 if (generation == queueGeneration) {
                     initialQueueLoading = false
@@ -2755,6 +2756,7 @@ class MusicService :
         if (!playerInitialized.value) return
         if (initialQueueLoading || runwayJob?.isActive == true) return
         if (player.mediaItemCount == 0) return
+        if ((currentQueue as? ListQueue)?.exactHandoff == true && player.playbackState != Player.STATE_ENDED) return
         if (dataStore.get(DisableLoadMoreWhenRepeatAllKey, false) && player.repeatMode == REPEAT_MODE_ALL) return
         val lowOnSongs = upcomingItemCount(QUEUE_RUNWAY_SIZE + 1) <= QUEUE_RUNWAY_SIZE
         val previewOnly = !lowOnSongs && wantsAutoplayPreview()

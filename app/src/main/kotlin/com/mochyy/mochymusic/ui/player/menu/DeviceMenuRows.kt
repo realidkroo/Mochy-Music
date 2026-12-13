@@ -43,8 +43,7 @@ internal fun DeviceMenuRows(onDismiss: () -> Unit) {
             icon = R.drawable.cast_connected,
             title = stringResource(R.string.tv_menu_play_on, device.name),
             onClick = {
-                link.remote.start(paired, handOver = false)
-                link.remote.handOver()
+                link.remote.start(paired, handOver = true)
                 onDismiss()
             },
         )
