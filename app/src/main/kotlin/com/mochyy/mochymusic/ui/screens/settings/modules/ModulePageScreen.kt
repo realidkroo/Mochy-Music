@@ -250,6 +250,9 @@ internal fun ModulePage(
     val glass = remember(page) { if (page.frosted) GlassState() else null }
     val scale = page.size.factor(LocalConfiguration.current.screenWidthDp.toFloat(), entry.values)
     var activeSheet by remember { mutableStateOf<SheetKind?>(null) }
+    var subjectSearchOpen by remember { mutableStateOf(false) }
+    var subjectQuery by remember { mutableStateOf("") }
+    var subjectSort by remember { mutableStateOf(SubjectSort.Default) }
     val blocks = PageContext(
         entry = entry,
         skin = skin,
@@ -258,6 +261,21 @@ internal fun ModulePage(
         subject = subject,
         onOriginal = onOriginal,
         onRequestSheet = { kind -> activeSheet = kind },
+        subjectSearchOpen = subjectSearchOpen,
+        subjectQuery = subjectQuery,
+        subjectSort = subjectSort,
+        onToggleSubjectSearch = {
+            subjectSearchOpen = !subjectSearchOpen
+            if (!subjectSearchOpen) subjectQuery = ""
+        },
+        onSubjectQueryChange = { subjectQuery = it },
+        onCycleSubjectSort = {
+            subjectSort = when (subjectSort) {
+                SubjectSort.Default -> SubjectSort.Title
+                SubjectSort.Title -> SubjectSort.Artist
+                SubjectSort.Artist -> SubjectSort.Default
+            }
+        },
     )
     val connection = LocalPlayerConnection.current
     val needsTitleMeta = page.header && '{' in page.title
@@ -319,6 +337,12 @@ internal class PageContext(
     val onDismissSheet: (() -> Unit)? = null,
     val onOpenRouteOverride: ((String) -> Unit)? = null,
     val onRequestSheet: (SheetKind) -> Unit = {},
+    val subjectSearchOpen: Boolean = false,
+    val subjectQuery: String = "",
+    val subjectSort: SubjectSort = SubjectSort.Default,
+    val onToggleSubjectSearch: () -> Unit = {},
+    val onSubjectQueryChange: (String) -> Unit = {},
+    val onCycleSubjectSort: () -> Unit = {},
 )
 
 // the blocks one after another; containers and cards recurse through the same renderer
@@ -339,12 +363,7 @@ private fun PageSingleBlock(block: PageBlock, page: PageContext, glass: GlassSta
             }
         }
         // the module's own setting, changed right here the same way as on its page
-        is PageBlock.Setting -> {
-            val one = page.entry.copy(fields = page.entry.fields.filter { it.id == block.key })
-            if (one.fields.isNotEmpty()) {
-                ModuleOptions(entry = one, onPick = { _, _ -> }, onField = { field, value -> page.onField(page.entry.id, field, value) }, titled = false)
-            }
-        }
+        is PageBlock.Setting -> PageStyledSettingBlock(block, page)
         is PageBlock.Card -> PageCardBlock(block, glass, page) { PageBlocks(block.blocks, page, glass = null) }
         is PageBlock.Shader -> PageShaderBlock(block, page.skin, page.entry.values)
         is PageBlock.Blur -> PageBlurBlock(block, page, glass)
@@ -389,6 +408,12 @@ private fun PageSingleBlock(block: PageBlock, page: PageContext, glass: GlassSta
         is PageBlock.SpeedDial -> PageSpeedDialBlock(block, page)
         is PageBlock.Stats -> PageStatsBlock(block, glass)
         is PageBlock.Tabs -> PageTabsBlock(block, page, glass)
+        is PageBlock.HomeFeed -> PageHomeFeedBlock(block, page)
+        is PageBlock.ExploreGrid -> PageExploreGridBlock(block, page)
+        is PageBlock.SearchLive -> PageSearchLiveBlock(block, page)
+        is PageBlock.FloatingBar -> PageFloatingBarBlock(block, page)
+        is PageBlock.DetailHeader -> PageDetailHeaderBlock(block, page)
+        is PageBlock.ArtistShowcase -> PageArtistShowcaseBlock(block, page)
         is PageBlock.Cover, is PageBlock.Control, is PageBlock.Player, PageBlock.Styles -> PageLiveBlock(block, page)
         else -> PageBlockView(block, page)
     }

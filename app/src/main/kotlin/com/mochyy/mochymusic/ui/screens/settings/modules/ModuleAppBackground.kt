@@ -143,6 +143,9 @@ internal fun PageBackgroundLayer(
             Box(Modifier.fillMaxSize().background(brush))
             if (background.dim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = background.dim)))
         }
+        is PageBackground.SubjectPalette -> {
+            PagePaletteBackdrop(coverUrl = subjectCover, wash = background.wash)
+        }
         is PageBackground.Shader -> {
             val fallbackBrush = remember(background.fallback, accent, values) {
                 pageBackgroundBrush(background.fallback.map { it.onChrome(accent, values) }, GradientKind.Vertical)

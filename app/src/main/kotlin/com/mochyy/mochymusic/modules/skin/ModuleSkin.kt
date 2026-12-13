@@ -853,6 +853,8 @@ sealed interface PageBackground {
     data class PlayingCover(val blur: Float = 36f, val dim: Float = 0.45f) : PageBackground
     /** drifting ambient colours following the current artwork */
     data class Ambient(val dim: Float = 0.3f) : PageBackground
+    /** cover-derived palette wash following the page subject's artwork */
+    data class SubjectPalette(val wash: Float = 0.85f) : PageBackground
     /** the module's own agsl, android 13+; [fallback] colours everywhere else */
     data class Shader(val program: SkinShaderSource, val fallback: List<SkinColor>) : PageBackground
 }
@@ -870,8 +872,8 @@ sealed interface PageBlock {
     data class Album(val id: String, val title: String, val subtitle: String?) : PageBlock
     data class Artist(val id: String, val title: String) : PageBlock
     data class Search(val query: String, val title: String) : PageBlock
-    /** one of the module's own settings, changed right there on the page */
-    data class Setting(val key: String) : PageBlock
+    /** one of the module's own settings, changed right there on the page ("default", "segmented", or "grouped") */
+    data class Setting(val key: String, val style: String = "default") : PageBlock
     /** blocks grouped on a card: frosted glass of [glass] dp over the page's background, or a fill */
     data class Card(
         val blocks: List<PageBlock>,
@@ -900,6 +902,7 @@ sealed interface PageBlock {
         val showMenu: Boolean = true,
         val empty: String? = null,
         val glass: Float? = null,
+        val cleanDividers: Boolean = false,
     ) : PageBlock
     /** a button that does something here: play or shuffle what the page took over, mochy's own page, or the player's editor bits */
     data class Control(val text: String, val kind: PageControl, val filled: Boolean) : PageBlock
@@ -1059,6 +1062,57 @@ sealed interface PageBlock {
         val items: List<Pair<String, String>>,
         val glass: Float? = null,
         val corner: Dp = 20.dp,
+    ) : PageBlock
+    /** live online home feed (hero top-picks carousel, multi-row quick picks, mood row, catalog shelves) */
+    data class HomeFeed(
+        val heroFirst: Boolean = true,
+        val quickPicksRows: Int = 4,
+        val showChips: Boolean = true,
+        val showMoods: Boolean = true,
+        val cardWidth: Dp = 150.dp,
+        val cardCorner: Dp = 12.dp,
+        val hideTopPicksKey: String? = null,
+        val hideRecentsKey: String? = null,
+        val hideMoodsKey: String? = null,
+        val hideVideosKey: String? = null,
+    ) : PageBlock
+    /** live mood/genre grid and new-release shelf from the active catalog provider */
+    data class ExploreGrid(
+        val columns: Int = 2,
+        val corner: Dp = 18.dp,
+        val aspect: Float = 1.72f,
+        val showNewReleases: Boolean = true,
+        val cardWidth: Dp = 150.dp,
+    ) : PageBlock
+    /** unified live search experience: floating search pill, online/library switcher, filter pills, history, suggestions & results */
+    data class SearchLive(
+        val placeholder: String? = null,
+        val corner: Dp = 22.dp,
+        val glass: Boolean = true,
+        val showSourceSwitcher: Boolean = true,
+        val showFilters: Boolean = true,
+        val showHistory: Boolean = true,
+    ) : PageBlock
+    /** transparent floating top chrome bar with optional back circle, title, and right glass action pill */
+    data class FloatingBar(
+        val title: String? = null,
+        val showBack: Boolean = false,
+        val actions: List<String> = emptyList(),
+    ) : PageBlock
+    /** editorial album/playlist detail header with framed or full-bleed cover, metadata, action bar, filter & about blurb */
+    data class DetailHeader(
+        val fullBleedKey: String? = null,
+        val showAbout: Boolean = true,
+        val showBookmark: Boolean = true,
+        val showDownload: Boolean = true,
+        val showSearchFilter: Boolean = true,
+    ) : PageBlock
+    /** full editorial artist showcase: full-bleed hero, action row, latest release card, paged top songs, catalog sections & bio */
+    data class ArtistShowcase(
+        val motion: Boolean = true,
+        val showLatestRelease: Boolean = true,
+        val showBio: Boolean = true,
+        val showStats: Boolean = true,
     ) : PageBlock
 
     fun walk(): List<PageBlock> = listOf(this) + when (this) {

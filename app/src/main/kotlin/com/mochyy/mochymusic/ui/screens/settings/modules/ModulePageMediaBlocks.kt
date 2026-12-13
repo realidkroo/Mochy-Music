@@ -356,11 +356,19 @@ internal fun PageSongsBlock(block: PageBlock.Songs, page: PageContext, glass: Gl
     }.take(block.limit)
 
     var filter by remember { mutableStateOf("") }
-    val filtered = remember(sourceSongs, filter) {
-        val q = filter.trim()
-        if (q.isEmpty()) sourceSongs else sourceSongs.filter { s ->
+    val activeQuery = if (block.source == SongSource.Subject && page.subjectQuery.isNotBlank()) page.subjectQuery else filter
+    val filtered = remember(sourceSongs, activeQuery, page.subjectSort, block.source) {
+        val q = activeQuery.trim()
+        val matching = if (q.isEmpty()) sourceSongs else sourceSongs.filter { s ->
             s.title.contains(q, ignoreCase = true) || s.artists.any { it.name.contains(q, ignoreCase = true) }
         }
+        if (block.source == SongSource.Subject) {
+            when (page.subjectSort) {
+                SubjectSort.Default -> matching
+                SubjectSort.Title -> matching.sortedBy { it.title.lowercase() }
+                SubjectSort.Artist -> matching.sortedBy { it.artists.firstOrNull()?.name?.lowercase().orEmpty() }
+            }
+        } else matching
     }
 
     var shown by rememberSaveable(block.source) { mutableIntStateOf(FirstSongRows) }
@@ -499,6 +507,64 @@ private fun SongListRow(
     onMenu: (() -> Unit)?,
 ) {
     val accent = MaterialTheme.colorScheme.primary
+    if (block.cleanDividers) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .combinedClickable(onClick = onClick, onLongClick = onMenu)
+                    .padding(horizontal = 4.dp, vertical = if (compact) 7.dp else 10.dp),
+            ) {
+                if (block.numbers) {
+                    Text(
+                        (index + 1).toString(), fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp,
+                        color = if (active) accent else Color.White.copy(alpha = 0.48f), modifier = Modifier.width(28.dp),
+                    )
+                }
+                if (block.covers) {
+                    AsyncImage(
+                        model = song.thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(if (compact) 40.dp else 48.dp).clip(RoundedCornerShape(block.corner)).background(Color.White.copy(alpha = 0.08f)),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        song.title, fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = if (compact) 14.sp else 16.sp,
+                        color = if (active) accent else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    val artistsText = song.artists.joinToString(", ") { it.name }
+                    if (artistsText.isNotBlank() && (!block.numbers || block.covers)) {
+                        Text(
+                            artistsText, fontFamily = InterFontFamily, fontSize = 13.sp,
+                            color = Color.White.copy(alpha = 0.56f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (song.duration > 0) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(makeTimeString(song.duration * 1000L), fontFamily = InterFontFamily, fontSize = 12.sp, color = Color.White.copy(alpha = 0.45f))
+                }
+                if (onMenu != null) {
+                    Spacer(Modifier.width(4.dp))
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onMenu),
+                    ) {
+                        Icon(painterResource(R.drawable.more_vert), null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+            androidx.compose.material3.HorizontalDivider(
+                color = Color.White.copy(alpha = 0.09f),
+                thickness = 0.5.dp,
+                modifier = Modifier.padding(start = if (block.covers) 64.dp else if (block.numbers) 32.dp else 4.dp),
+            )
+        }
+        return
+    }
     SettingsBlockSurface(
         corner = if (compact) 14.dp else 16.dp,
         glass = glass,

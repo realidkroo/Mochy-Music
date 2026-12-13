@@ -31,6 +31,7 @@ import com.mochyy.mochymusic.viewmodels.OnlinePlaylistViewModel
 import com.mochyy.mochymusic.viewmodels.TopPlaylistViewModel
 import com.mochyy.mochymusic.module.catalog.AlbumItem
 import com.mochyy.mochymusic.module.catalog.ArtistItem
+import com.mochyy.mochymusic.module.catalog.ArtistSection
 import com.mochyy.mochymusic.module.catalog.PlaylistItem
 import com.mochyy.mochymusic.module.catalog.SongItem
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,7 @@ class ArtistSubject(
     val albums: List<AlbumItem>,
     val playlists: List<PlaylistItem>,
     val similarArtists: List<ArtistItem>,
+    val sections: List<ArtistSection> = emptyList(),
     val liked: Boolean,
     val subscribed: Boolean?,
     val showSubscribe: Boolean,
@@ -66,6 +68,9 @@ class PageSubject(
     val artist: ArtistSubject? = null,
     val playlistEntity: Playlist? = null,
     val albumEntity: Album? = null,
+    val onlinePlaylist: PlaylistItem? = null,
+    val moreByArtist: List<AlbumItem> = emptyList(),
+    val description: String? = null,
 ) {
     /** fills subject placeholders ({title}, {subtitle}, {count}, {bio}, {listeners}, {subscribers}), now-playing fields, route args and safe module settings ({$key}) */
     fun fill(
@@ -145,8 +150,9 @@ private fun localPlaylist(args: Map<String, String>): PageSubject {
 private fun album(args: Map<String, String>): PageSubject {
     val viewModel: AlbumViewModel = hiltViewModel()
     val album by viewModel.albumWithSongs.collectAsState()
+    val moreByArtist by viewModel.moreByArtist.collectAsState()
     val songs = rememberMetadata(album?.songs.orEmpty()) { list -> list.map { it.toMediaMetadata() } }
-    return remember(album, songs, args) {
+    return remember(album, moreByArtist, songs, args) {
         val artists = album?.artists?.joinToString(", ") { it.name }.orEmpty()
         val year = album?.album?.year?.toString()
         val entity = album?.let { Album(it.album, it.artists) }
@@ -157,6 +163,8 @@ private fun album(args: Map<String, String>): PageSubject {
             songs = songs,
             args = args,
             albumEntity = entity,
+            moreByArtist = moreByArtist,
+            description = album?.album?.description,
         )
     }
 }
@@ -169,7 +177,14 @@ private fun onlinePlaylist(args: Map<String, String>): PageSubject {
     val songs = rememberMetadata(items) { list -> list.map(SongItem::toMediaMetadata) }
     return remember(playlist, songs, args) {
         val subtitle = listOfNotNull(playlist?.author?.name, playlist?.songCountText).joinToString(" · ")
-        PageSubject(playlist?.title.orEmpty(), subtitle, playlist?.thumbnail, songs, args)
+        PageSubject(
+            title = playlist?.title.orEmpty(),
+            subtitle = subtitle,
+            cover = playlist?.thumbnail,
+            songs = songs,
+            args = args,
+            onlinePlaylist = playlist,
+        )
     }
 }
 
@@ -205,6 +220,7 @@ private fun artist(args: Map<String, String>): PageSubject {
             albums = albums,
             playlists = playlists,
             similarArtists = similar,
+            sections = page?.sections.orEmpty(),
             liked = libraryArtist?.artist?.bookmarkedAt != null,
             subscribed = subscribed,
             showSubscribe = page?.artist?.channelId != null && subscribed != null,

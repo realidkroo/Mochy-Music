@@ -208,6 +208,7 @@ internal object SkinParser {
                 dim = (o.float("dim") ?: 0.45f).coerceIn(0f, 0.9f),
             )
             "ambient" -> PageBackground.Ambient(dim = (o.float("dim") ?: 0.3f).coerceIn(0f, 0.9f))
+            "palette", "subjectpalette", "artworkpalette" -> PageBackground.SubjectPalette(wash = (o.float("wash") ?: 0.85f).coerceIn(0.2f, 1f))
             "shader" -> pageShader(o, fromZip)?.let { PageBackground.Shader(it, colors.ifEmpty { listOf(SkinColor.Fixed(Color.Black)) }) }
                 ?: colors.takeIf { it.isNotEmpty() }?.let { PageBackground.Fill(it, gradient) }
             else -> colors.takeIf { it.isNotEmpty() }?.let { PageBackground.Fill(it, gradient) }
@@ -271,7 +272,10 @@ internal object SkinParser {
         "album" -> ModuleSanitizer.safeNavArg(o.string("id"))?.let { PageBlock.Album(it, o.string("title")?.take(80) ?: it, o.string("subtitle")?.take(80)) }
         "artist" -> ModuleSanitizer.safeNavArg(o.string("id"))?.let { PageBlock.Artist(it, o.string("title")?.take(80) ?: it) }
         "search" -> o.string("query")?.take(120)?.let { PageBlock.Search(it, o.string("title")?.take(80) ?: it) }
-        "setting" -> o.string("key")?.take(60)?.let(PageBlock::Setting)
+        "setting" -> o.string("key")?.take(60)?.let { key ->
+            val style = o.string("style")?.lowercase()?.takeIf { it in setOf("default", "segmented", "grouped") } ?: "default"
+            PageBlock.Setting(key, style)
+        }
         // container blocks enforce a strict depth cap, and cards cannot hold nested cards
         "card", "box", "panel" -> if (inCard || depth >= MaxPageDepth) null else pageBlocks(o["blocks"], fromZip, depth + 1, inCard = true).takeIf { it.isNotEmpty() }?.let { inside ->
             PageBlock.Card(
@@ -345,6 +349,7 @@ internal object SkinParser {
             showMenu = o.bool("showMenu") ?: o.bool("menu") ?: true,
             empty = o.string("empty")?.take(80),
             glass = pageGlass(o),
+            cleanDividers = o.bool("cleanDividers") ?: o.bool("clean") ?: false,
         )
         "playlists" -> PageBlock.Playlists(
             source = SkinExtrasParser.playlistSource(o.string("source")),
@@ -472,6 +477,54 @@ internal object SkinParser {
                 PageBlock.Tabs(key, items, glass = pageGlass(o), corner = (o.float("corner") ?: 20f).coerceIn(0f, 40f).dp)
             } else null
         }
+        "homefeed", "feed" -> PageBlock.HomeFeed(
+            heroFirst = o.bool("heroFirst") ?: o.bool("hero") ?: true,
+            quickPicksRows = (o.float("quickPicksRows")?.toInt() ?: 4).coerceIn(2, 6),
+            showChips = o.bool("showChips") ?: true,
+            showMoods = o.bool("showMoods") ?: true,
+            cardWidth = (o.float("cardWidth") ?: 150f).coerceIn(110f, 220f).dp,
+            cardCorner = (o.float("cardCorner") ?: 12f).coerceIn(0f, 32f).dp,
+            hideTopPicksKey = o.string("hideTopPicks")?.removePrefix("$")?.take(60),
+            hideRecentsKey = o.string("hideRecents")?.removePrefix("$")?.take(60),
+            hideMoodsKey = o.string("hideMoods")?.removePrefix("$")?.take(60),
+            hideVideosKey = o.string("hideVideos")?.removePrefix("$")?.take(60),
+        )
+        "exploregrid", "moodgrid", "explore" -> PageBlock.ExploreGrid(
+            columns = (o.float("columns")?.toInt() ?: 2).coerceIn(2, 4),
+            corner = (o.float("corner") ?: 18f).coerceIn(0f, 32f).dp,
+            aspect = (o.float("aspect") ?: 1.72f).coerceIn(1f, 2.5f),
+            showNewReleases = o.bool("showNewReleases") ?: true,
+            cardWidth = (o.float("cardWidth") ?: 150f).coerceIn(110f, 220f).dp,
+        )
+        "searchlive", "livesearch" -> PageBlock.SearchLive(
+            placeholder = o.string("placeholder")?.take(60),
+            corner = (o.float("corner") ?: 22f).coerceIn(8f, 32f).dp,
+            glass = o.bool("glass") ?: true,
+            showSourceSwitcher = o.bool("showSourceSwitcher") ?: true,
+            showFilters = o.bool("showFilters") ?: true,
+            showHistory = o.bool("showHistory") ?: true,
+        )
+        "floatingbar", "topbar" -> PageBlock.FloatingBar(
+            title = o.string("title")?.take(60),
+            showBack = o.bool("showBack") ?: o.bool("back") ?: false,
+            actions = (o["actions"] as? JsonArray).orEmpty()
+                .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase()?.take(20) }
+                .distinct()
+                .take(5),
+        )
+        "detailheader", "releaseheader" -> PageBlock.DetailHeader(
+            fullBleedKey = o.string("fullBleed")?.removePrefix("$")?.take(60),
+            showAbout = o.bool("showAbout") ?: true,
+            showBookmark = o.bool("showBookmark") ?: true,
+            showDownload = o.bool("showDownload") ?: true,
+            showSearchFilter = o.bool("showSearchFilter") ?: true,
+        )
+        "artistshowcase", "artistdetail" -> PageBlock.ArtistShowcase(
+            motion = o.bool("motion") ?: true,
+            showLatestRelease = o.bool("showLatestRelease") ?: true,
+            showBio = o.bool("showBio") ?: true,
+            showStats = o.bool("showStats") ?: true,
+        )
         "play", "shuffle", "original", "use" -> control(o, type)
         "control" -> o.string("action")?.lowercase()?.let { control(o, it) }
         "player", "preview" -> PageBlock.Player(
