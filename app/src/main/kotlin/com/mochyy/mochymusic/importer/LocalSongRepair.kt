@@ -28,14 +28,40 @@ object LocalSongRepair {
     private const val FolderPass = 1
     private val FolderPassKey = intPreferencesKey("localSongFolderPass")
 
+    // raised when an update needs every imported file's date added read again from the phone
+    private const val DatePass = 1
+    private val DatePassKey = intPreferencesKey("localSongDatePass")
+
     // when the library opens: link titles are fixed every time, and once per FolderPass the saved folders are read so songs already in get what sits beside them
     suspend fun repairOnOpen(context: Context, database: MusicDatabase): Int {
         val due = (context.dataStore.data.first()[FolderPassKey] ?: 0) < FolderPass
         val beside = if (due) withContext(Dispatchers.IO) { LocalFolders.scanSaved(context).files } else emptyList()
         val fixed = repair(context, database, beside)
         if (due) context.dataStore.edit { it[FolderPassKey] = FolderPass }
+        // tried again next time when no file could be read, like before the storage permission is given
+        if ((context.dataStore.data.first()[DatePassKey] ?: 0) < DatePass && redate(context, database)) {
+            context.dataStore.edit { it[DatePassKey] = DatePass }
+        }
         return fixed
     }
+
+    // older versions dated a file by the moment it was imported, and the phone-wide scan imports newest first, so date added came out upside down; this gives songs imported from files the date they landed on the phone. songs that came from downloads keep their date, and a song whose file says nothing keeps its own. false when there were songs but no file could be read
+    suspend fun redate(context: Context, database: MusicDatabase): Boolean =
+        withContext(Dispatchers.IO) {
+            val songs = database.localSongsByCreateDateAsc().first().filter { it.id.startsWith("LOCAL_") }
+            val dated = songs.mapNotNull { song ->
+                val uri = song.song.localUri?.toUri() ?: return@mapNotNull null
+                LocalFileDates.addedAt(context, uri)?.let { song to it }
+            }
+            // songs sharing a second swap places, so flipping the sort to newest first shows them in the order they sat before
+            val updates = dated.groupBy({ it.second }, { it.first }).flatMap { (addedAt, same) ->
+                same.mapIndexed { index, song ->
+                    song.song.copy(inLibrary = addedAt.plusNanos((same.size - 1 - index).coerceAtMost(999) * 1_000_000L))
+                }
+            }
+            if (updates.isNotEmpty()) database.transaction { updates.forEach { update(it) } }
+            songs.isEmpty() || updates.isNotEmpty()
+        }
 
     // returns how many songs got something back; beside is a folder scan, so songs from it can pick up their lyrics and covers
     suspend fun repair(context: Context, database: MusicDatabase, beside: List<LocalFile> = emptyList()): Int =
