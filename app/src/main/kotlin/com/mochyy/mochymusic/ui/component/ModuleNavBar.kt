@@ -303,8 +303,8 @@ private fun CollapsedInlineBar(
     val pillHeight = cfg.collapsedHeight
     val connection = LocalPlayerConnection.current
     val sheetState = LocalPlayerBottomSheetState.current
-    val media by (connection?.mediaMetadata ?: remember { kotlinx.coroutines.flow.MutableStateFlow(null) }).collectAsState()
-    val playing by (connection?.isPlaying ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsState()
+    val media by (connection?.mediaMetadata ?: EmptyNavMetaFlow).collectAsState()
+    val playing by (connection?.isPlaying ?: EmptyNavBoolFlow).collectAsState()
     val showInlineMini = cfg.mergeMini && media != null
 
     Row(
@@ -725,3 +725,5 @@ private fun routeFallbackIcon(target: BarTarget): Int = when (target) {
 // the tallest a bar can be and still fit the room mochy keeps for it
 private val MaxBarHeight: Dp = 64.dp
 private const val UnlitAlpha = 0.7f
+private val EmptyNavMetaFlow = kotlinx.coroutines.flow.MutableStateFlow<com.mochyy.mochymusic.models.MediaMetadata?>(null)
+private val EmptyNavBoolFlow = kotlinx.coroutines.flow.MutableStateFlow(false)
