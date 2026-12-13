@@ -1,4 +1,4 @@
-// the all, local, cached and imported switch at the top of the library and the small pieces the tabs share, the two wide card grid, the caps section label and the manage pill of a tab
+// the all, local, offline and imported switch at the top of the library and the small pieces the tabs share, the two wide card grid, the caps section label and the manage pill of a tab
 
 package com.mochyy.mochymusic.ui.screens.library
 
@@ -39,19 +39,19 @@ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.viewmodels.LibraryShelfKind
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 
-// what the library shows, everything, what plays from the phone, what the player has cached or what was imported, and the shelf is the slice of the library a tab is built from if it is one
+// what the library shows, everything, the user's own files, what plays without a connection or what was imported, and the shelf is the slice of the library a tab is built from if it is one
 enum class LibraryTab(val labelRes: Int, val shelf: LibraryShelfKind? = null) {
     All(R.string.library_tab_all),
     Local(R.string.library_tab_local, LibraryShelfKind.Local),
-    Cached(R.string.cached, LibraryShelfKind.Cached),
+    Offline(R.string.library_tab_offline, LibraryShelfKind.Cached),
     History(R.string.history),
     Genres(R.string.library_tab_genres),
     Imported(R.string.library_tab_imported),
 }
 
-private val ChipTrack = Color(0xFF161618)
-private val Chip = Color(0xFF232326)
-private val ChipSelected = Color(0xFF3D3D41)
+internal val ChipTrack = Color(0xFF161618)
+internal val Chip = Color(0xFF232326)
+internal val ChipSelected = Color(0xFF3D3D41)
 
 private val ChipTrackPadding = 3.dp
 private val ChipGap = 4.dp
