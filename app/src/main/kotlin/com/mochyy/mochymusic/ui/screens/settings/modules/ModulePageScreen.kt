@@ -340,9 +340,10 @@ internal fun ModulePage(
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         itemsIndexed(bodyBlocks, key = { i, b -> "$i:${b::class.simpleName}" }) { _, block ->
+                            // these pad themselves, so their carousels run to the screen's edges instead of stopping 16dp short
                             val isFullBleedBlock = block is PageBlock.DetailHeader || block is PageBlock.ArtistShowcase ||
-                                block is PageBlock.HomeFeed || block is PageBlock.ExploreGrid
-                            val sidePad = if (page.edgeToEdge && isFullBleedBlock) 0.dp else 16.dp
+                                block is PageBlock.HomeFeed || block is PageBlock.ExploreGrid || block is PageBlock.SearchLive
+                            val sidePad = if (isFullBleedBlock) 0.dp else 16.dp
                             Box(Modifier.fillMaxWidth().padding(horizontal = sidePad)) {
                                 PageSingleBlock(block, blocks, glass)
                             }

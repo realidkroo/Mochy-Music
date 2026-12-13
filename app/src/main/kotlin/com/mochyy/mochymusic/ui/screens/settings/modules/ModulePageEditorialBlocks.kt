@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -453,7 +454,7 @@ internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
     val hideRecents = flagOff(block.hideRecentsKey)
     val hideMoods = flagOff(block.hideMoodsKey)
     val hideVideos = flagOff(block.hideVideosKey)
-    val edgePad = if (page.edgeToEdge) 16.dp else 0.dp
+    val edgePad = 16.dp
 
     Column(verticalArrangement = Arrangement.spacedBy(22.dp), modifier = Modifier.fillMaxWidth()) {
         val chips = homePage?.chips.orEmpty()
@@ -1096,7 +1097,7 @@ internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContex
     val explorePage by exploreVm.explorePage.collectAsState()
     val menuState = LocalMenuState.current
     val scope = rememberCoroutineScope()
-    val edgePad = if (page.edgeToEdge) 16.dp else 0.dp
+    val edgePad = 16.dp
 
     Column(verticalArrangement = Arrangement.spacedBy(22.dp), modifier = Modifier.fillMaxWidth()) {
         val newReleases = explorePage?.newReleaseAlbums.orEmpty()
@@ -1465,7 +1466,7 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
         if (source == LiveSearchSource.Library && query.isNotBlank()) database.searchPlaylists(query, 16) else kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsState(initial = emptyList())
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         val shape = RoundedCornerShape(block.corner)
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1606,7 +1607,7 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
             if (block.showFilters) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.bleedHorizontally(16.dp).fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 ) {
                     LiveSearchTab.entries.forEach { tab ->
                         val lit = tab == activeTab
@@ -1936,7 +1937,7 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
             if (totalSec > 0) add(makeTimeString(totalSec * 1000L))
         }.joinToString(" · ").ifBlank { subject.subtitle }
     }
-    val sidePad = if (page.edgeToEdge) 16.dp else 0.dp
+    val sidePad = 16.dp
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -2241,7 +2242,7 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
     val paletteColor = rememberSubjectPaletteColor(stillUrl)
     val bgState = remember { mutableStateOf(paletteColor) }
     bgState.value = paletteColor
-    val edgePad = if (page.edgeToEdge) 16.dp else 0.dp
+    val edgePad = 16.dp
 
     Column(verticalArrangement = Arrangement.spacedBy(22.dp), modifier = Modifier.fillMaxWidth()) {
         // True full-bleed edge-to-edge hero starting at y = 0 (animated motion OR static HD photo dissolving cleanly into palette wash)
@@ -2681,3 +2682,14 @@ private fun openMoodItem(item: MoodAndGenres.Item, navController: NavController)
 }
 
 internal enum class SubjectSort { Default, Title, Artist }
+
+// lets a scrolling row run out under its parent's side padding to the screen's edges, so its chips aren't cut 16dp short
+private fun Modifier.bleedHorizontally(by: Dp): Modifier = layout { measurable, constraints ->
+    if (!constraints.hasBoundedWidth) {
+        val placeable = measurable.measure(constraints)
+        return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+    val extra = by.roundToPx() * 2
+    val placeable = measurable.measure(constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra))
+    layout(placeable.width - extra, placeable.height) { placeable.place(-extra / 2, 0) }
+}
