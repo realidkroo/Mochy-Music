@@ -2445,6 +2445,32 @@ half4 main(float2 p) {
     return half4(half3(accent.rgb) * glow * 0.35, glow * 0.35);
 }</code></pre>
 <div class="note warn">the bar's shader runs for every pixel of the bar, every frame, while it shows and your shader declares <code>time</code>. mochy keeps the repaint to the bar's own rectangle so the app under it isn't redrawn, but keep it light. it needs a zip; android 13+ runs native agsl and android 7–12 runs it through the opengl es 3.0 fallback (without a zip or if it doesn't compile, the bar draws without it). on a tablet or a phone on its side, mochy's wide bar stays as it is.</div>
+<h2>Scroll-reactive collapse &amp; detached pill</h2>
+<p>add <code>collapse</code> to <code>bar</code> so scrolling down folds the tab bar into a compact inline glass row: a circular active-tab orb on the left (tap to expand), an inline mini-player capsule in the middle (tap to open the player, swipe to skip), and an optional detached circular tab button (such as <code>search</code>) on the right. scrolling back up or switching tabs smoothly expands the bar again.</p>
+<pre><code class="json">"bar": {
+  "tabs": ["home", { "route": "explore", "label": "Explore" }, "library", "settings", "search"],
+  "collapse": {
+    "onScroll": true,
+    "when": "collapseBar",
+    "threshold": 50,
+    "standalone": "search",
+    "mergeWhenExpanded": false,
+    "mergeMini": true,
+    "height": 48,
+    "gap": 12
+  }
+}</code></pre>
+<div class="tbl"><table>
+<tr><th>field</th><th>what it does</th><th>default</th></tr>
+<tr><td><code>onScroll</code></td><td>fold the bar when scrolling down and expand on scroll up</td><td>true</td></tr>
+<tr><td><code>when</code></td><td>optional setting condition guarding collapse behavior</td><td></td></tr>
+<tr><td><code>threshold</code></td><td>scroll distance in dp before folding (16–160)</td><td>50</td></tr>
+<tr><td><code>standalone</code></td><td>tab target separated into its own circular glass orb (e.g. <code>"search"</code>)</td><td></td></tr>
+<tr><td><code>mergeWhenExpanded</code></td><td><code>true</code> folds the standalone tab back into the main pill while expanded; <code>false</code> keeps it detached as a circular orb at all times</td><td>true</td></tr>
+<tr><td><code>mergeMini</code></td><td>folds a compact inline mini-player capsule into the collapsed row while hiding the stacked mini-player</td><td>true</td></tr>
+<tr><td><code>height</code></td><td>collapsed orb &amp; inline mini-player height in dp (40–58)</td><td>48</td></tr>
+<tr><td><code>gap</code></td><td>spacing between collapsed orbs and capsule in dp (6–24)</td><td>12</td></tr>
+</table></div>
 </article>
 
 <article class="page" id="modules-mini" data-group="Interfaces" data-title="Your own mini player">

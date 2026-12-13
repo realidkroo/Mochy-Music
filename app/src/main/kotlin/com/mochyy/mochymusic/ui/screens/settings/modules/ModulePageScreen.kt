@@ -278,10 +278,21 @@ internal fun ModulePage(
         } else {
             val insets = LocalPlayerAwareWindowInsets.current
             val appliedInsets = if (insetTop) insets else insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+            val scrollState = rememberScrollState()
+            val scrollCollapse = com.mochyy.mochymusic.ui.component.LocalChromeScrollCollapse.current
+            androidx.compose.runtime.LaunchedEffect(scrollState, scrollCollapse) {
+                if (scrollCollapse == null) return@LaunchedEffect
+                var last = scrollState.value
+                androidx.compose.runtime.snapshotFlow { scrollState.value }.collect { now ->
+                    val delta = (last - now).toFloat()
+                    last = now
+                    if (now <= 4) scrollCollapse.expand() else if (delta != 0f) scrollCollapse.onVerticalDelta(delta)
+                }
+            }
             Column(
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .windowInsetsPadding(appliedInsets)
                     .padding(horizontal = 20.dp),
             ) {

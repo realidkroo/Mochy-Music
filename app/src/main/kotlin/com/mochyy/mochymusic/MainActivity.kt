@@ -965,11 +965,26 @@ class MainActivity : ComponentActivity() {
                 }
 
 
+                val chromeScrollCollapse = remember { com.mochyy.mochymusic.ui.component.ChromeScrollCollapseState() }
+                val activeModuleBar = com.mochyy.mochymusic.modules.skin.ActiveSkin.bar
+                val collapseDensity = LocalDensity.current
+                LaunchedEffect(activeModuleBar, collapseDensity) {
+                    val cfg = activeModuleBar?.bar?.collapse?.takeIf { it.onScroll && it.condition?.holdsFor(activeModuleBar.values) != false }
+                    chromeScrollCollapse.enabled = cfg != null
+                    chromeScrollCollapse.mergesMini = cfg?.mergeMini == true
+                    chromeScrollCollapse.thresholdPx = with(collapseDensity) { (cfg?.thresholdDp ?: 50.dp).toPx() }
+                    if (cfg == null) chromeScrollCollapse.expand()
+                }
+                LaunchedEffect(currentRoute) {
+                    chromeScrollCollapse.expand()
+                }
+
                 CompositionLocalProvider(
                     LocalDatabase provides database,
                     LocalContentColor provides (com.mochyy.mochymusic.modules.skin.ActiveSkin.theme?.color { ink }
                         ?: if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface)),
                     com.mochyy.mochymusic.ui.component.LocalPlayerBottomSheetState provides playerBottomSheetState,
+                    com.mochyy.mochymusic.ui.component.LocalChromeScrollCollapse provides chromeScrollCollapse,
 
                     LocalPlayerConnection provides playerConnection,
                     LocalGlassState provides glassState,
@@ -1205,12 +1220,23 @@ class MainActivity : ComponentActivity() {
                                             )
                                         }
 
+                                        val inlineMiniHide = animateFloatAsState(
+                                            targetValue = if (wideBar == null && chromeScrollCollapse.collapsed && chromeScrollCollapse.mergesMini) 1f else 0f,
+                                            animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
+                                            label = "inlineMiniHide",
+                                        )
                                         CompositionLocalProvider(com.mochyy.mochymusic.ui.component.LocalMiniPillFrame provides miniPill) {
                                             BottomSheetPlayer(
                                                 state = playerBottomSheetState,
                                                 navController = navController,
                                                 pureBlack = pureBlack,
-                                                modifier = Modifier.launchRise(order = 3),
+                                                modifier = Modifier
+                                                    .launchRise(order = 3)
+                                                    .graphicsLayer {
+                                                        val hide = inlineMiniHide.value * (1f - (playerBottomSheetState.progress / 0.04f).coerceIn(0f, 1f))
+                                                        alpha = (1f - hide).coerceIn(0f, 1f)
+                                                        translationY = hide * 28.dp.toPx()
+                                                    },
                                             )
                                         }
 
@@ -1254,6 +1280,7 @@ class MainActivity : ComponentActivity() {
                             },
                             modifier = Modifier
                                 .fillMaxSize()
+                                .nestedScroll(chromeScrollCollapse.nestedScrollConnection)
                                 .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
                         ) {
                             Row(Modifier.fillMaxSize()) {

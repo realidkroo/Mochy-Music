@@ -45,6 +45,28 @@ internal object SkinBarParser {
             outline = o.bool("outline") ?: true,
             shadow = o.bool("shadow") ?: true,
             size = SkinSize.of(o),
+            collapse = collapse(o["collapse"]),
+        )
+    }
+
+    private fun collapse(element: JsonElement?): BarCollapseConfig? {
+        if (element == null) return null
+        if (element is JsonPrimitive) {
+            return if (element.contentOrNull?.trim()?.lowercase() in setOf("true", "scroll", "inline")) BarCollapseConfig() else null
+        }
+        val o = element as? JsonObject ?: return null
+        val onScroll = o.bool("onScroll") ?: o.bool("enabled") ?: true
+        val standaloneRaw = o["standalone"] ?: o["detached"]
+        val standalone = standaloneRaw?.let(::tab)?.target
+        return BarCollapseConfig(
+            onScroll = onScroll,
+            condition = o.string("when")?.let(SkinAnimationParser::condition),
+            thresholdDp = (o.float("threshold") ?: 50f).coerceIn(16f, 160f).dp,
+            standalone = standalone,
+            mergeWhenExpanded = o.bool("mergeWhenExpanded") ?: o.bool("mergeExpanded") ?: true,
+            mergeMini = o.bool("mergeMini") ?: o.bool("inlineMini") ?: true,
+            collapsedHeight = (o.float("height") ?: o.float("collapsedHeight") ?: 48f).coerceIn(40f, 58f).dp,
+            gap = (o.float("gap") ?: 12f).coerceIn(6f, 24f).dp,
         )
     }
 
