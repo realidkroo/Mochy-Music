@@ -79,6 +79,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
+import com.mochyy.mochymusic.importer.LocalSongRemoval
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.LocalDownloadUtil
 import com.mochyy.mochymusic.LocalPlayerConnection
@@ -636,6 +637,21 @@ fun detailsSwipeAction(mediaItem: (() -> MediaItem)?): SwipeAction {
 fun librarySwipeAction(song: SongEntity): SwipeAction {
     val context = LocalContext.current
     val database = LocalDatabase.current
+    // a file from the phone leaves the local list only when its row goes, so it slides out the way the song menu's remove from list takes it
+    if (LocalSongRemoval.isPhoneFile(song.id)) {
+        return SwipeAction(
+            icon = R.drawable.delete,
+            color = SwipeRemoveColor,
+            label = stringResource(R.string.lib_picker_remove_from_list),
+        ) {
+            LocalSongRemoval.remove(context, listOf(song.id))
+            TopToaster.show(
+                text = context.getString(R.string.removed_from_library),
+                thumbnail = song.thumbnailUrl,
+                iconRes = R.drawable.delete,
+            )
+        }
+    }
     val inLibrary = song.inLibrary != null
     return SwipeAction(
         icon = if (inLibrary) R.drawable.library_add_check else R.drawable.library_add,

@@ -43,6 +43,7 @@ import com.mochyy.mochymusic.LocalDownloadUtil
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.LocalSyncUtils
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.importer.LocalSongRemoval
 import com.mochyy.mochymusic.db.entities.PlaylistSongMap
 import com.mochyy.mochymusic.db.entities.Song
 import com.mochyy.mochymusic.extensions.toMediaItem
@@ -75,8 +76,9 @@ fun SelectionSongMenu(
 
     val allInLibrary by remember {
         mutableStateOf(
+            // a file from the phone counts as in the library while it's in the local list, so it can always be taken out
             songSelection.all {
-                it.song.inLibrary != null
+                it.song.inLibrary != null || LocalSongRemoval.isPhoneFile(it.id)
             },
         )
     }
@@ -303,14 +305,17 @@ fun SelectionSongMenu(
                             },
                             onClick = {
                                 if (allInLibrary) {
+                                    // phone files leave the local list as the song menu's remove from list does, the rest only leave the library
+                                    val (files, others) = songSelection.partition { LocalSongRemoval.isPhoneFile(it.id) }
+                                    LocalSongRemoval.remove(context, files.map { it.id })
                                     database.query {
-                                        songSelection.forEach { song ->
+                                        others.forEach { song ->
                                             inLibrary(song.id, null)
                                         }
                                     }
                                     coroutineScope.launch {
 
-                                        songSelection.forEach { song ->
+                                        others.forEach { song ->
                                             CatalogBackend.toggleSongLibrary(song.id, false)
                                         }
                                     }
