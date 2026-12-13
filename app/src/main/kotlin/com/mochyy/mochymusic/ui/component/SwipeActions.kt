@@ -199,6 +199,34 @@ internal fun DrawScope.drawSwipeWash(color: Color, fromStart: Boolean, spread: F
     )
 }
 
+// shared ViewConfiguration cache so every swipeable row reuses the same wrapper for a given base config
+private val LongHoldConfigCache = java.util.WeakHashMap<ViewConfiguration, ViewConfiguration>()
+
+private fun longHoldViewConfiguration(base: ViewConfiguration): ViewConfiguration =
+    synchronized(LongHoldConfigCache) {
+        LongHoldConfigCache.getOrPut(base) {
+            object : ViewConfiguration by base {
+                override val longPressTimeoutMillis: Long
+                    get() = maxOf(base.longPressTimeoutMillis, SwipeHoldMillis)
+            }
+        }
+    }
+
+@Stable
+private class SwipeRowState {
+    var rowSize by mutableStateOf(IntSize.Zero)
+    var offset by mutableFloatStateOf(0f)
+    var travel: Float = 0f
+    var armed by mutableIntStateOf(0)
+    var fired by mutableIntStateOf(0)
+    var settleJob: Job? = null
+    val wash = SwipeWash()
+    var startAction: SwipeAction? = null
+    var endAction: SwipeAction? = null
+    var startNeed: Float = 0f
+    var endNeed: Float = 0f
+}
+
 // a row you can drag sideways like frame 117, it slides on a dark rounded slab and the action for that side grows out of the edge as a dot, then a circle, then a pill that keeps pace with your finger, past the line it fills with the action's colour with a tick you can feel and letting go does it, both sides only compose while showing, and rows that are a pill already turn the slab off
 @Composable
 fun SwipeActionsBox(
@@ -212,22 +240,10 @@ fun SwipeActionsBox(
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-
-    var rowSize by remember { mutableStateOf(IntSize.Zero) }
-    // what's drawn, and where the finger really is (they part ways past the line)
-    var offset by remember { mutableFloatStateOf(0f) }
-    var travel by remember { mutableFloatStateOf(0f) }
-    // 1 = the start side is armed, -1 = the end side, 0 = neither
-    var armed by remember { mutableIntStateOf(0) }
-    var fired by remember { mutableIntStateOf(0) }
-    val settle = remember { arrayOfNulls<Job>(1) }
-    val wash = remember { SwipeWash() }
-    val startAction = remember { mutableStateOf<SwipeAction?>(null) }
-    val endAction = remember { mutableStateOf<SwipeAction?>(null) }
-
-    // how wide each side's pill is with its label showing; that side's line moves out to fit it
-    var startNeed by remember { mutableFloatStateOf(0f) }
-    var endNeed by remember { mutableFloatStateOf(0f) }
+    val state = remember { SwipeRowState() }
+    val currentStart by rememberUpdatedState(start)
+    val currentEnd by rememberUpdatedState(end)
+    val currentSlab by rememberUpdatedState(slab)
 
     val minThreshold = with(density) { 100.dp.toPx() }
     val maxThreshold = with(density) { 150.dp.toPx() }
@@ -238,10 +254,10 @@ fun SwipeActionsBox(
 
     // worked out while dragging, never in composition: the row's size lands after its first layout and recomposed every new row a second time
     fun thresholdFor(direction: Float): Float =
-        maxOf((rowSize.width * 0.3f).coerceIn(minThreshold, maxThreshold), (if (direction > 0f) startNeed else endNeed) + pillRoom)
+        maxOf((state.rowSize.width * 0.3f).coerceIn(minThreshold, maxThreshold), (if (direction > 0f) state.startNeed else state.endNeed) + pillRoom)
 
     fun resisted(raw: Float): Float {
-        val allowed = if (raw > 0f) start != null else end != null
+        val allowed = if (raw > 0f) currentStart != null else currentEnd != null
         val distance = abs(raw)
         val line = thresholdFor(raw)
         val shown = when {
@@ -261,25 +277,25 @@ fun SwipeActionsBox(
 
     // only while switched off, so the rows of a list don't each start an effect that does nothing
     if (!enabled) {
-        LaunchedEffect(Unit) {
-            offset = 0f
-            travel = 0f
-            armed = 0
+        LaunchedEffect(state) {
+            state.offset = 0f
+            state.travel = 0f
+            state.armed = 0
         }
     }
 
     val dragState = rememberDraggableState { delta ->
-        travel += delta
-        offset = resisted(travel)
+        state.travel += delta
+        state.offset = resisted(state.travel)
         val side = when {
-            offset > 0f && start != null && offset >= thresholdFor(1f) -> 1
-            offset < 0f && end != null && -offset >= thresholdFor(-1f) -> -1
+            state.offset > 0f && currentStart != null && state.offset >= thresholdFor(1f) -> 1
+            state.offset < 0f && currentEnd != null && -state.offset >= thresholdFor(-1f) -> -1
             // a few dp of hysteresis so hovering right on the line doesn't buzz, small enough that the pill never gets narrower than its label while the label is out
-            armed != 0 && sign(offset) == armed.toFloat() && abs(offset) >= thresholdFor(offset) - hysteresis -> armed
+            state.armed != 0 && sign(state.offset) == state.armed.toFloat() && abs(state.offset) >= thresholdFor(state.offset) - hysteresis -> state.armed
             else -> 0
         }
-        if (side != armed) {
-            armed = side
+        if (side != state.armed) {
+            state.armed = side
             haptic.performHapticFeedback(
                 if (side != 0) HapticFeedbackType.GestureThresholdActivate else HapticFeedbackType.SegmentTick
             )
@@ -287,94 +303,89 @@ fun SwipeActionsBox(
     }
 
     val baseConfiguration = LocalViewConfiguration.current
-    val longHold = remember(baseConfiguration) {
-        object : ViewConfiguration by baseConfiguration {
-            override val longPressTimeoutMillis: Long
-                get() = maxOf(baseConfiguration.longPressTimeoutMillis, SwipeHoldMillis)
-        }
-    }
+    val longHold = remember(baseConfiguration) { longHoldViewConfiguration(baseConfiguration) }
 
-    val showStart by remember { derivedStateOf { offset > 0.5f } }
-    val showEnd by remember { derivedStateOf { offset < -0.5f } }
+    val showStart by remember(state) { derivedStateOf { state.offset > 0.5f } }
+    val showEnd by remember(state) { derivedStateOf { state.offset < -0.5f } }
 
     // provided around the whole row so a click handler passed in through the modifier waits the longer hold too and not just the ones inside the content
     CompositionLocalProvider(LocalViewConfiguration provides longHold) {
         Box(
             modifier = modifier
-                .onSizeChanged { rowSize = it }
+                .onSizeChanged { state.rowSize = it }
                 .draggable(
                     state = dragState,
                     orientation = Orientation.Horizontal,
                     enabled = enabled,
                     onDragStarted = {
-                        settle[0]?.cancel()
-                        wash.stop()
-                        fired = 0
-                        travel = unresisted(offset)
+                        state.settleJob?.cancel()
+                        state.wash.stop()
+                        state.fired = 0
+                        state.travel = unresisted(state.offset)
                     },
                     onDragStopped = { velocity ->
-                        val side = armed
+                        val side = state.armed
                         val action = when (side) {
-                            1 -> startAction.value
-                            -1 -> endAction.value
+                            1 -> state.startAction
+                            -1 -> state.endAction
                             else -> null
                         }
                         if (action != null) {
-                            fired = side
+                            state.fired = side
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                             // a row that's its own card would hide the colour under itself, so only slab rows get it
-                            if (slab) wash.play(scope, action.color, fromStart = side == 1)
+                            if (currentSlab) state.wash.play(scope, action.color, fromStart = side == 1)
                             action.onTrigger()
                         }
-                        armed = 0
-                        settle[0] = scope.launch {
+                        state.armed = 0
+                        state.settleJob = scope.launch {
                             animate(
-                                initialValue = offset,
+                                initialValue = state.offset,
                                 targetValue = 0f,
                                 initialVelocity = velocity.coerceIn(-3000f, 3000f) * 0.35f,
                                 animationSpec = spring(dampingRatio = 0.62f, stiffness = 380f),
                             ) { value, _ ->
-                                offset = value
-                                travel = value
+                                state.offset = value
+                                state.travel = value
                             }
-                            fired = 0
+                            state.fired = 0
                         }
                     },
                 ),
         ) {
             if (showStart && start != null) {
                 val action = start()
-                SideEffect { startAction.value = action }
+                SideEffect { state.startAction = action }
                 SwipePill(
                     action = action,
                     atStart = true,
-                    room = { (offset - pillRoom).coerceAtLeast(0f) },
-                    rowHeight = rowSize.height,
-                    armed = armed == 1,
-                    fired = fired == 1,
-                    onNeed = { startNeed = it },
+                    room = { (state.offset - pillRoom).coerceAtLeast(0f) },
+                    rowHeight = state.rowSize.height,
+                    armed = state.armed == 1,
+                    fired = state.fired == 1,
+                    onNeed = { state.startNeed = it },
                 )
             }
             if (showEnd && end != null) {
                 val action = end()
-                SideEffect { endAction.value = action }
+                SideEffect { state.endAction = action }
                 SwipePill(
                     action = action,
                     atStart = false,
-                    room = { (-offset - pillRoom).coerceAtLeast(0f) },
-                    rowHeight = rowSize.height,
-                    armed = armed == -1,
-                    fired = fired == -1,
-                    onNeed = { endNeed = it },
+                    room = { (-state.offset - pillRoom).coerceAtLeast(0f) },
+                    rowHeight = state.rowSize.height,
+                    armed = state.armed == -1,
+                    fired = state.fired == -1,
+                    onNeed = { state.endNeed = it },
                 )
             }
 
             Box(
                 modifier = Modifier
-                    .graphicsLayer { translationX = offset }
+                    .graphicsLayer { translationX = state.offset }
                     .drawBehind {
                         // the row rides on its own rounded slab while it's moving, side to side
-                        val strength = if (slab) (abs(offset) / 20.dp.toPx()).coerceIn(0f, 1f) else 0f
+                        val strength = if (currentSlab) (abs(state.offset) / 20.dp.toPx()).coerceIn(0f, 1f) else 0f
                         if (strength > 0f) {
                             val inset = SlabInset.toPx()
                             drawRoundRect(
@@ -384,7 +395,7 @@ fun SwipeActionsBox(
                                 cornerRadius = CornerRadius(size.height / 2f),
                             )
                         }
-                        drawSwipeWash(wash.color, wash.fromStart, wash.spread, wash.alpha)
+                        drawSwipeWash(state.wash.color, state.wash.fromStart, state.wash.spread, state.wash.alpha)
                     },
             ) {
                 content()
@@ -531,10 +542,13 @@ fun downloadSwipeAction(mediaItem: (() -> MediaItem)?): SwipeAction {
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
     val item = remember(mediaItem) { mediaItem?.invoke() }
-    val download by remember(downloadUtil, item?.mediaId) {
-        if (item != null) downloadUtil.getDownload(item.mediaId) else kotlinx.coroutines.flow.flowOf(null)
-    }.collectAsState(initial = null)
-    val isDownloaded = download?.state == Download.STATE_COMPLETED || download?.state == Download.STATE_DOWNLOADING
+    val mediaId = item?.mediaId
+    val isDownloaded by remember(mediaId, downloadUtil) {
+        derivedStateOf {
+            val state = mediaId?.let { downloadUtil.downloadStates[it] }
+            state == Download.STATE_COMPLETED || state == Download.STATE_DOWNLOADING
+        }
+    }
     return SwipeAction(
         icon = if (isDownloaded) R.drawable.offline else SongSwipeAction.Download.icon,
         color = SongSwipeAction.Download.color,
