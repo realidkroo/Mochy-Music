@@ -395,7 +395,8 @@ internal object SkinParser {
             columns = (o.float("columns")?.toInt() ?: 2).coerceIn(2, 4),
             corner = (o.float("corner") ?: 14f).coerceIn(0f, 32f).dp,
             showMenu = o.bool("showMenu") ?: o.bool("menu") ?: true,
-            empty = o.string("empty")?.take(80),
+            empty = emptyNote(o),
+            cards = o.bool("cards") ?: true,
         )
         "artists" -> PageBlock.Artists(
             source = SkinExtrasParser.mediaSource(o.string("source")),

@@ -90,6 +90,8 @@ import com.mochyy.mochymusic.LocalAppContentObscured
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.component.coverTransitionKey
+import com.mochyy.mochymusic.ui.component.homeSharedElement
 import com.mochyy.mochymusic.backend.CanvasBackend
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.constants.DisableBlurKey
@@ -761,6 +763,7 @@ private fun HeroPortraitCard(
         modifier = Modifier
             .width(238.dp)
             .aspectRatio(0.73f)
+            .homeSharedElement(coverTransitionKey(pick.item), corner, pick.item.thumbnail)
             .clip(RoundedCornerShape(corner))
             .background(Color(0xFF1A1A1E))
             .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(corner))
@@ -929,6 +932,7 @@ private fun LocalItemShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
+                .homeSharedElement(localTransitionKey(item), corner, item.thumbnailUrl)
                 .clip(if (isArtist) CircleShape else RoundedCornerShape(corner))
                 .background(Color.White.copy(alpha = 0.06f)),
         )
@@ -983,6 +987,7 @@ private fun StandardShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (isVideo) Modifier.aspectRatio(16f / 9f) else Modifier.aspectRatio(1f))
+                .homeSharedElement(coverTransitionKey(item), corner, item.thumbnail)
                 .clip(artShape)
                 .background(Color.White.copy(alpha = 0.06f)),
         )
@@ -1243,6 +1248,7 @@ private fun EditorialNewFeatureCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1.48f)
+                .homeSharedElement("album-${album.id}", 14.dp, album.thumbnail)
                 .clip(RoundedCornerShape(14.dp))
                 .background(Color(0xFF1C1C20)),
         ) {
@@ -2711,3 +2717,10 @@ private fun Modifier.bleedHorizontally(by: Dp): Modifier = layout { measurable, 
 @Composable
 private fun pageLabel(labels: Map<String, String>, key: String, @StringRes fallback: Int): String =
     labels[key] ?: stringResource(fallback)
+
+// the key a library album or playlist hands its page over with, the same one mochy's own cards use
+private fun localTransitionKey(item: LocalItem): String? = when (item) {
+    is LocalAlbumEntity -> "album-${item.id}"
+    is LocalPlaylistEntity -> "playlist-${item.id}"
+    else -> null
+}

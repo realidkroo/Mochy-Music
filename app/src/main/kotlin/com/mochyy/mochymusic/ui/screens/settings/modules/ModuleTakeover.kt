@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.component.containerTransformTarget
 import com.mochyy.mochymusic.di.ModulesEntryPoint
 import com.mochyy.mochymusic.modules.skin.ActiveSkin
 import com.mochyy.mochymusic.modules.skin.Takeover
@@ -116,7 +117,22 @@ private fun TakeoverPage(
             }
         }
     } else {
-        ModulePage(takeover.page, module, takeover.skin, registry::setField, navController, subject, onOriginal = onOriginal, backLabel = null)
+        // an album or playlist page grows out of the cover it was opened from, the same as mochy's own pages
+        val transitionKey = remember(name, entry) { takeoverTransitionKey(name, entry) }
+        Box(Modifier.fillMaxSize().containerTransformTarget(transitionKey)) {
+            ModulePage(takeover.page, module, takeover.skin, registry::setField, navController, subject, onOriginal = onOriginal, backLabel = null)
+        }
+    }
+}
+
+// the key mochy's own album and playlist pages grow from, so a module's page matches the cards that open it
+private fun takeoverTransitionKey(name: String, entry: NavBackStackEntry): String? {
+    val args = entry.arguments ?: return null
+    return when (name) {
+        "album" -> args.getString("albumId")?.let { "album-$it" }
+        "online_playlist", "local_playlist" -> args.getString("playlistId")?.let { "playlist-$it" }
+        "auto_playlist" -> args.getString("playlist")?.let { "playlist-$it" }
+        else -> null
     }
 }
 

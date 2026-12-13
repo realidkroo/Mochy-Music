@@ -63,6 +63,7 @@ import com.mochyy.mochymusic.LocalAppContentObscured
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.component.homeSharedElement
 import com.mochyy.mochymusic.backend.CanvasBackend
 import com.mochyy.mochymusic.ui.player.appleArtworkUrl
 import com.mochyy.mochymusic.constants.AlbumSortType
@@ -905,6 +906,8 @@ internal fun PageAlbumsBlock(block: PageBlock.Albums, page: PageContext) {
                                 title = item.title, subtitle = item.subtitle, cover = item.cover,
                                 fallbackIcon = R.drawable.album, corner = block.corner, circle = false,
                                 modifier = Modifier.weight(1f),
+                                card = block.cards,
+                                transitionKey = "album-${item.id}",
                                 onClick = { page.navController.navigate("album/${Uri.encode(item.id)}") },
                                 onLongClick = if (block.showMenu && item.entity != null) { { openMenu(item.entity) } } else null,
                             )
@@ -1470,21 +1473,33 @@ private fun MediaCardTile(
     modifier: Modifier,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
+    // without a card the cover sits flat on the page with its words under it
+    card: Boolean = true,
+    // the page this cover opens grows out of it when the key matches the page's own
+    transitionKey: String? = null,
 ) {
     Column(
         horizontalAlignment = if (circle) Alignment.CenterHorizontally else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(if (card) 6.dp else 4.dp),
         modifier = modifier
-            .clip(RoundedCornerShape(corner))
-            .background(LabColors.Card)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(10.dp),
+            .then(
+                if (card) {
+                    Modifier
+                        .clip(RoundedCornerShape(corner))
+                        .background(LabColors.Card)
+                        .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                        .padding(10.dp)
+                } else {
+                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                },
+            ),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
+                .homeSharedElement(transitionKey, corner, cover)
                 .clip(if (circle) CircleShape else RoundedCornerShape(corner))
                 .background(LabColors.Row),
         ) {
@@ -1494,9 +1509,13 @@ private fun MediaCardTile(
                 Icon(painterResource(fallbackIcon), null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(28.dp))
             }
         }
-        Text(title, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (!card) Spacer(Modifier.height(2.dp))
+        Text(
+            title, fontFamily = InterFontFamily, fontWeight = if (card) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = if (card) 13.sp else 15.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
         if (!subtitle.isNullOrBlank()) {
-            Text(subtitle, fontFamily = InterFontFamily, fontSize = 11.sp, color = LabColors.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, fontFamily = InterFontFamily, fontSize = if (card) 11.sp else 14.sp, color = LabColors.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
