@@ -145,6 +145,7 @@ fun AutoPlaylistScreen(
         "local_liked" -> "Local liked songs"
         "cached" -> "Cached"
         "cached_liked" -> "Cached liked songs"
+        "downloaded_liked" -> stringResource(R.string.lib_downloaded_liked)
         "songs" -> "All Songs"
         "recently_added" -> "Recently Added"
         else -> viewModel.playlist
@@ -304,7 +305,7 @@ fun AutoPlaylistScreen(
 
     val isLiked = viewModel.playlist == "liked"
     // the Local and Cached pages' liked songs wear the same cover as Liked songs, the one their cards show
-    val hasLikedCover = isLiked || viewModel.playlist == "local_liked" || viewModel.playlist == "cached_liked"
+    val hasLikedCover = isLiked || viewModel.playlist in setOf("local_liked", "cached_liked", "downloaded_liked")
     val likedCoverColors = if (hasLikedCover) rememberLikedCoverColors() else null
 
     PlaylistDetailScaffold(

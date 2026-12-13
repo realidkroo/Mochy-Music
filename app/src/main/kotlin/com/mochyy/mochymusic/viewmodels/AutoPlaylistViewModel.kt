@@ -109,6 +109,10 @@ constructor(
                     "downloaded" -> database.downloadedSongs(sortType, descending)
                         .map { AutoPlaylistSongs(visible(it)) }
 
+                    // the offline tab's liked card, only the liked songs among the downloads
+                    "downloaded_liked" -> database.downloadedSongs(sortType, descending)
+                        .map { songs -> AutoPlaylistSongs(visible(songs.filter { it.song.liked })) }
+
                     "uploaded" -> database.uploadedSongs(sortType, descending)
                         .map { AutoPlaylistSongs(visible(it)) }
 
