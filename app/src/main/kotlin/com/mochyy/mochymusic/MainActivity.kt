@@ -1229,11 +1229,8 @@ class MainActivity : ComponentActivity() {
                                             )
                                         }
 
-                                        val inlineMiniHide = animateFloatAsState(
-                                            targetValue = if (wideBar == null && chromeScrollCollapse.collapsed && chromeScrollCollapse.mergesMini) 1f else 0f,
-                                            animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
-                                            label = "inlineMiniHide",
-                                        )
+                                        // folding into a module bar, the bar's capsule takes this pill's exact place on the fold's first frame and reshapes from there, so this one steps aside instead of fading
+                                        val foldsMini = wideBar == null && chromeScrollCollapse.mergesMini
                                         CompositionLocalProvider(com.mochyy.mochymusic.ui.component.LocalMiniPillFrame provides miniPill) {
                                             BottomSheetPlayer(
                                                 state = playerBottomSheetState,
@@ -1242,9 +1239,9 @@ class MainActivity : ComponentActivity() {
                                                 modifier = Modifier
                                                     .launchRise(order = 3)
                                                     .graphicsLayer {
-                                                        val hide = inlineMiniHide.value * (1f - (playerBottomSheetState.progress / 0.04f).coerceIn(0f, 1f))
-                                                        alpha = (1f - hide).coerceIn(0f, 1f)
-                                                        translationY = hide * 28.dp.toPx()
+                                                        val folded = if (foldsMini && chromeScrollCollapse.fold.value > 0.001f) 1f else 0f
+                                                        val opening = (playerBottomSheetState.progress / 0.04f).coerceIn(0f, 1f)
+                                                        alpha = 1f - folded * (1f - opening)
                                                     },
                                             )
                                         }

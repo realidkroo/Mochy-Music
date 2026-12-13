@@ -38,6 +38,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.LaunchedEffect
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.Layout
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -167,16 +172,31 @@ internal fun ModuleNavBar(
         mainSlots.getOrNull(index)?.let { onSlot(it, index == mainSelectedIndex) }
     }
 
-    // one spring folds the bar into its current tab's orb, lets the standalone tab pinch off to the right and drops the mini player in between
-    val collapse = animateFloatAsState(
-        targetValue = if (isCollapsed) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.76f, stiffness = 340f),
-        label = "moduleNavBarCollapse",
-    )
+    // one spring folds the bar into its current tab's orb, buds the standalone tab off its right end and reshapes the mini player into the gap; it's the scroll state's own, so the real mini player folds on the same frames
+    val foldState = scrollCollapse?.fold
+    LaunchedEffect(foldState, isCollapsed) {
+        foldState?.animateTo(if (isCollapsed) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 300f))
+    }
+    val foldProgress: () -> Float = remember(foldState) { { foldState?.value ?: 0f } }
     // both rows are there only while it moves, read through derived flags so the spring's frames don't recompose the bar
-    val showFull by remember { derivedStateOf { collapse.value < 0.999f } }
-    val showFolded by remember { derivedStateOf { collapse.value > 0.001f } }
+    val showFull by remember(foldState) { derivedStateOf { foldProgress() < 0.999f } }
+    val showFolded by remember(foldState) { derivedStateOf { foldProgress() > 0.001f } }
     val foldedHeightPx = with(density) { (collapseCfg?.collapsedHeight ?: height).toPx() }
+    // the bar's width before it folds, so the tabs inside keep their places while it narrows round them
+    val fullBarWidth = remember { IntArray(1) }
+    val rowPaddingPx = with(density) { NavRowPadding.toPx() }
+    // the lens has no place on a bar that's folding, so the glass draws it only while open
+    val foldingPill = remember(glassPill, foldState) { { size: Size -> if (foldProgress() > 0.01f) null else glassPill(size) } }
+    // where mochy's own mini player pill sits, in this row's pixels, so the folded capsule grows out of exactly that
+    val miniFrame = LocalMiniPillFrame.current
+    val miniFrom = with(density) {
+        MiniFrom(
+            left = (miniFrame.start - bar.side).toPx(),
+            right = (miniFrame.end - bar.side).toPx(),
+            top = -(8.dp + miniFrame.height).toPx(),
+            height = miniFrame.height.toPx(),
+        )
+    }
 
     Box(modifier = modifier) {
         Box(
@@ -184,11 +204,20 @@ internal fun ModuleNavBar(
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
                 .padding(horizontal = bar.side, vertical = 8.dp)
-                .align(Alignment.TopCenter),
+                .align(Alignment.TopCenter)
+                // a scroll heading for the fold squeezes the bar a little first, and the squeeze gives way as it folds
+                .graphicsLayer {
+                    val squeeze = (scrollCollapse?.squeeze ?: 0f) * (1f - foldProgress())
+                    val s = 1f - ChromeSqueezeAmount * squeeze
+                    scaleX = s
+                    scaleY = s
+                },
         ) {
             if (showFolded && collapseCfg != null) {
                 CollapsedInlineBar(
-                    progress = { collapse.value },
+                    progress = foldProgress,
+                    rowHeight = height,
+                    miniFrom = miniFrom,
                     active = active,
                     bar = bar,
                     cfg = collapseCfg,
@@ -208,19 +237,10 @@ internal fun ModuleNavBar(
             }
             if (showFull) {
                 Row(
+                    // held at the bar's height so the glass narrows and shortens round its own middle while it folds
                     modifier = Modifier
                         .fillMaxWidth()
-                        // folding: the whole bar shrinks into the orb at its left end and fades as the orb takes over
-                        .graphicsLayer {
-                            val c = collapse.value
-                            if (c <= 0f) return@graphicsLayer
-                            transformOrigin = TransformOrigin(0f, 0.5f)
-                            val fold = c * c * (3f - 2f * c)
-                            scaleX = 1f + (foldedHeightPx / size.width.coerceAtLeast(1f) - 1f) * fold
-                            scaleY = 1f + (foldedHeightPx / size.height.coerceAtLeast(1f) - 1f) * fold
-                            alpha = (1f - c / 0.55f).coerceIn(0f, 1f)
-                            compositingStrategy = CompositingStrategy.ModulateAlpha
-                        },
+                        .height(height),
                     horizontalArrangement = Arrangement.spacedBy(collapseCfg?.gap ?: 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -231,15 +251,26 @@ internal fun ModuleNavBar(
                         modifier = Modifier
                             .weight(1f)
                             .height(height)
+                            .foldInto(foldProgress, foldedHeightPx, fullBarWidth)
                             .press3D(maxTilt = 4f, pressedScale = 0.985f)
                             .then(if (bar.shadow) Modifier.dropShadow(shape, ChromeShadow) else Modifier)
-                            .then(if (overflowGlass) Modifier else Modifier.clip(shape))
+                            // a lens may bulge past the bar while it's open, but a folding bar keeps its tabs inside
+                            .then(
+                                if (overflowGlass) {
+                                    Modifier.graphicsLayer {
+                                        clip = foldProgress() > 0f
+                                        this.shape = shape
+                                    }
+                                } else {
+                                    Modifier.clip(shape)
+                                },
+                            )
                             .drawWithContent {
                                 drawContent()
                                 if (bar.outline && !overflowGlass) drawChromeOutline(Offset.Zero, size, cornerRadius = bar.corner?.toPx()?.times(factor) ?: (size.height / 2f))
                             },
                     ) {
-                        if (bar.glass) FrostedChromeGlass(state = glassState, pureBlack = pureBlack, accentWash = accentWash, modifier = Modifier.fillMaxSize(), pill = glassPill, fallbackBlur = true, obscured = obscured)
+                        if (bar.glass) FrostedChromeGlass(state = glassState, pureBlack = pureBlack, accentWash = accentWash, modifier = Modifier.fillMaxSize(), pill = foldingPill, fallbackBlur = true, obscured = obscured)
                         if (bar.fill.isNotEmpty()) Box(Modifier.fillMaxSize().clip(shape).background(barBrush(bar, accent, active.values)))
                         if (active.program != null) {
                             Box(Modifier.fillMaxSize().clip(shape)) {
@@ -249,6 +280,7 @@ internal fun ModuleNavBar(
                         ScaledContent(factor) {
                             Row(
                                 modifier = Modifier
+                                    .keepTabsWhileFolding(foldProgress, fullBarWidth, mainSelectedIndex, mainSlots.size, rowPaddingPx)
                                     .fillMaxSize()
                                     .padding(horizontal = NavRowPadding)
                                     .then(if (hideFlatIndicator) Modifier else Modifier.barIndicator(bar, pill, mainSlots.size, accent, active.values))
@@ -262,6 +294,9 @@ internal fun ModuleNavBar(
                                         bar = bar,
                                         active = active,
                                         lit = index == mainSelectedIndex,
+                                        // the tab under the lifted lens lights up live as the lens slides over it
+                                        hover = { pill.hoverOver(index) },
+                                        fold = foldProgress,
                                         accent = accent,
                                         obscured = obscured,
                                         onTap = { onMainTab(index) },
@@ -297,11 +332,15 @@ internal fun ModuleNavBar(
     }
 }
 
-/** compact scroll-collapsed row: active-tab orb + inline mini-player glass pill + optional detached standalone tab orb */
+/** compact scroll-collapsed row: the current tab's orb, the mini player as a capsule and the standalone tab's orb, each placed by the fold's progress */
 @Composable
 private fun CollapsedInlineBar(
-    // 0 open to 1 folded, read only in layers
+    // 0 open to 1 folded, read only while laying out and drawing
     progress: () -> Float,
+    // the open bar's height, so this row's middle is the bar's middle
+    rowHeight: Dp,
+    // where mochy's own mini player pill sits, the capsule grows out of it
+    miniFrom: MiniFrom,
     active: ActiveBar,
     bar: SkinBar,
     cfg: BarCollapseConfig,
@@ -323,174 +362,237 @@ private fun CollapsedInlineBar(
     val media by (connection?.mediaMetadata ?: EmptyNavMetaFlow).collectAsState()
     val playing by (connection?.isPlaying ?: EmptyNavBoolFlow).collectAsState()
     val showInlineMini = cfg.mergeMini && media != null
+    val density = LocalDensity.current
+    val capsuleFinalWidth = remember { IntArray(1) }
 
-    Row(
+    Layout(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(cfg.gap),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (activeSlot != null) {
-            StandaloneGlassOrb(
-                // the current tab's orb is where the bar folds into, it settles out of a slightly bigger blob
-                modifier = Modifier.graphicsLayer {
-                    val c = progress()
-                    transformOrigin = TransformOrigin(0f, 0.5f)
-                    alpha = ((c - 0.2f) / 0.45f).coerceIn(0f, 1f)
-                    val s = 1f + 0.22f * (1f - c)
-                    scaleX = s
-                    scaleY = s
-                },
-                slot = activeSlot,
-                bar = bar,
-                active = active,
-                size = pillHeight,
-                lit = true,
-                glassState = glassState,
-                accentWash = accentWash,
-                accent = accent,
-                pureBlack = pureBlack,
-                obscured = obscured,
-                onTap = onExpand,
-                onDoubleTap = null,
-            )
-        }
-        if (showInlineMini && media != null) {
-            val current = media!!
-            val shape = RoundedCornerShape(50)
-            val ink = bar.active?.onChrome(accent, active.values) ?: Color.White
-            val muted = bar.color?.onChrome(accent, active.values) ?: Color.White.copy(alpha = 0.65f)
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(pillHeight)
-                    // the mini player drops down out of its own pill into the gap the fold leaves
-                    .graphicsLayer {
-                        val c = progress()
-                        alpha = ((c - 0.3f) / 0.5f).coerceIn(0f, 1f)
-                        translationY = -(1f - c) * (pillHeight + cfg.gap).toPx()
-                        val s = 1f + 0.08f * (1f - c)
-                        scaleX = s
-                    }
-                    .press3D(maxTilt = 3f, pressedScale = 0.985f)
-                    .then(if (bar.shadow) Modifier.dropShadow(shape, ChromeShadow) else Modifier)
-                    .clip(shape)
-                    .drawWithContent {
-                        drawContent()
-                        if (bar.outline) drawChromeOutline(Offset.Zero, size, cornerRadius = size.height / 2f)
-                    }
-                    .pointerInput(connection) {
-                        var totalDx = 0f
-                        detectHorizontalDragGestures(
-                            onDragStart = { totalDx = 0f },
-                            onHorizontalDrag = { _, dragAmount -> totalDx += dragAmount },
-                            onDragEnd = {
-                                if (totalDx < -56.dp.toPx()) connection?.seekToNext()
-                                else if (totalDx > 56.dp.toPx()) connection?.seekToPrevious()
-                                totalDx = 0f
-                            },
-                        )
-                    }
-                    .clickable {
-                        onExpand()
-                        sheetState?.expandSoft()
-                    },
-            ) {
-                if (bar.glass) {
-                    FrostedChromeGlass(
-                        state = glassState,
-                        pureBlack = pureBlack,
+            .height(rowHeight),
+        content = {
+            // the folding bar becomes this orb on its last frame, so it only shows once the fold has landed
+            Box(Modifier.graphicsLayer { alpha = if (progress() >= 0.999f) 1f else 0f }) {
+                if (activeSlot != null) {
+                    StandaloneGlassOrb(
+                        slot = activeSlot,
+                        bar = bar,
+                        active = active,
+                        size = pillHeight,
+                        lit = true,
+                        glassState = glassState,
                         accentWash = accentWash,
-                        surface = ChromeSurface.MiniPlayer,
-                        modifier = Modifier.fillMaxSize(),
-                        fallbackBlur = true,
+                        accent = accent,
+                        pureBlack = pureBlack,
                         obscured = obscured,
+                        onTap = onExpand,
+                        onDoubleTap = null,
                     )
                 }
-                if (bar.fill.isNotEmpty()) Box(Modifier.fillMaxSize().background(barBrush(bar, accent, active.values)))
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 8.dp, end = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
-                ) {
-                    AsyncImage(
-                        model = current.thumbnailUrl,
-                        contentDescription = current.title,
-                        contentScale = ContentScale.Crop,
+            }
+            Box {
+                if (showInlineMini && media != null) {
+                    val current = media!!
+                    val shape = RoundedCornerShape(50)
+                    val ink = bar.active?.onChrome(accent, active.values) ?: Color.White
+                    val muted = bar.color?.onChrome(accent, active.values) ?: Color.White.copy(alpha = 0.65f)
+                    Box(
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(Color.White.copy(alpha = 0.08f)),
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = current.title,
-                            color = ink,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        val artistLine = current.artists.joinToString(", ") { it.name }
-                        if (artistLine.isNotBlank()) {
-                            Text(
-                                text = artistLine,
-                                color = muted,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                            .press3D(maxTilt = 3f, pressedScale = 0.985f)
+                            .then(if (bar.shadow) Modifier.dropShadow(shape, ChromeShadow) else Modifier)
+                            .clip(shape)
+                            .drawWithContent {
+                                drawContent()
+                                if (bar.outline) drawChromeOutline(Offset.Zero, size, cornerRadius = size.height / 2f)
+                            }
+                            .pointerInput(connection) {
+                                var totalDx = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { totalDx = 0f },
+                                    onHorizontalDrag = { _, dragAmount -> totalDx += dragAmount },
+                                    onDragEnd = {
+                                        if (totalDx < -56.dp.toPx()) connection?.seekToNext()
+                                        else if (totalDx > 56.dp.toPx()) connection?.seekToPrevious()
+                                        totalDx = 0f
+                                    },
+                                )
+                            }
+                            .clickable {
+                                onExpand()
+                                sheetState?.expandSoft()
+                            },
+                    ) {
+                        if (bar.glass) {
+                            FrostedChromeGlass(
+                                state = glassState,
+                                pureBlack = pureBlack,
+                                accentWash = accentWash,
+                                surface = ChromeSurface.MiniPlayer,
+                                modifier = Modifier.fillMaxSize(),
+                                fallbackBlur = true,
+                                obscured = obscured,
                             )
                         }
-                    }
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .clickable { connection?.togglePlayPause() },
-                    ) {
-                        Icon(
-                            painter = painterResource(if (playing) R.drawable.pause else R.drawable.play),
-                            contentDescription = null,
-                            tint = ink,
-                            modifier = Modifier.size(20.dp),
-                        )
+                        if (bar.fill.isNotEmpty()) Box(Modifier.fillMaxSize().background(barBrush(bar, accent, active.values)))
+                        Row(
+                            modifier = Modifier
+                                // laid out at the capsule's final width and pinned to its left, so the words don't squeeze while it reshapes
+                                .atLeastWidth(capsuleFinalWidth)
+                                .fillMaxSize()
+                                .padding(start = 8.dp, end = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        ) {
+                            AsyncImage(
+                                model = current.thumbnailUrl,
+                                contentDescription = current.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(Color.White.copy(alpha = 0.08f)),
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = current.title,
+                                    color = ink,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val artistLine = current.artists.joinToString(", ") { it.name }
+                                if (artistLine.isNotBlank()) {
+                                    Text(
+                                        text = artistLine,
+                                        color = muted,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .clickable { connection?.togglePlayPause() },
+                            ) {
+                                Icon(
+                                    painter = painterResource(if (playing) R.drawable.pause else R.drawable.play),
+                                    contentDescription = null,
+                                    tint = ink,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
-        } else {
-            Spacer(Modifier.weight(1f))
-        }
-        if (standaloneSlot != null) {
-            StandaloneGlassOrb(
-                // the standalone tab pinches off the bar's right end like a drop: stretched toward the bar, then round
-                modifier = Modifier.graphicsLayer {
-                    val c = progress()
-                    transformOrigin = TransformOrigin(1f, 0.5f)
-                    alpha = (c / 0.3f).coerceIn(0f, 1f)
-                    val pinch = (1f - c) * (1f - c)
-                    scaleX = 1f + 0.45f * pinch
-                    scaleY = 1f - 0.18f * pinch
-                },
-                slot = standaloneSlot,
-                bar = bar,
-                active = active,
-                size = pillHeight,
-                lit = standaloneSelected,
-                glassState = glassState,
-                accentWash = accentWash,
-                accent = accent,
-                pureBlack = pureBlack,
-                obscured = obscured,
-                onTap = { onStandaloneTap(standaloneSlot) },
-                onDoubleTap = onSearchDoubleTap.takeIf { standaloneSlot.screen == Screens.Search },
-            )
+            Box {
+                if (standaloneSlot != null) {
+                    StandaloneGlassOrb(
+                        slot = standaloneSlot,
+                        bar = bar,
+                        active = active,
+                        size = pillHeight,
+                        lit = standaloneSelected,
+                        glassState = glassState,
+                        accentWash = accentWash,
+                        accent = accent,
+                        pureBlack = pureBlack,
+                        obscured = obscured,
+                        onTap = { onStandaloneTap(standaloneSlot) },
+                        onDoubleTap = onSearchDoubleTap.takeIf { standaloneSlot.screen == Screens.Search },
+                    )
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val c = progress()
+        val e = c * c * (3f - 2f * c)
+        val width = constraints.maxWidth
+        val height = rowHeight.roundToPx()
+        val orb = pillHeight.toPx()
+        val gap = cfg.gap.toPx()
+        val middle = (height - orb) / 2f
+        // the standalone tab buds off the bar's right end, a sliver at first, a full circle once the bar has pulled away
+        val bud = ((c - 0.05f) / 0.7f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+        val budWidth = orb * bud
+        val rightOrbWidth = if (standaloneSlot != null) budWidth else 0f
+        val rightEdgeAfterOrb = if (standaloneSlot != null) width - orb - gap else width.toFloat()
+        // the capsule reshapes from the mini player's own pill above the bar into the gap between the orbs
+        val capLeft = lerpPx(miniFrom.left, orb + gap, e)
+        val capRight = lerpPx(width - miniFrom.right, rightEdgeAfterOrb, e)
+        val capTop = lerpPx(miniFrom.top, middle, e)
+        val capHeight = lerpPx(miniFrom.height, orb, e)
+        capsuleFinalWidth[0] = (rightEdgeAfterOrb - orb - gap).roundToInt()
+
+        val left = measurables[0].measure(Constraints.fixed(orb.roundToInt(), orb.roundToInt()))
+        val capW = (capRight - capLeft).roundToInt().coerceAtLeast(0)
+        val capsule = if (showInlineMini && capW > 0) {
+            measurables[1].measure(Constraints.fixed(capW, capHeight.roundToInt().coerceAtLeast(1)))
+        } else null
+        val right = if (rightOrbWidth >= 1f) {
+            measurables[2].measure(Constraints.fixed(rightOrbWidth.roundToInt(), orb.roundToInt()))
+        } else null
+        layout(width, height) {
+            left.place(0, middle.roundToInt())
+            capsule?.place(capLeft.roundToInt(), capTop.roundToInt())
+            right?.place((width - rightOrbWidth).roundToInt(), middle.roundToInt())
         }
     }
 }
+
+/** where mochy's own mini player pill sits, in the bar row's pixels: its gap to each end of the row, its top (above the row, so negative) and its height */
+private class MiniFrom(val left: Float, val right: Float, val top: Float, val height: Float)
+
+private fun lerpPx(start: Float, stop: Float, fraction: Float): Float = start + (stop - start) * fraction
+
+// folding, the bar's own box narrows toward its left end into the orb, so the glass reshapes instead of fading
+private fun Modifier.foldInto(progress: () -> Float, foldedPx: Float, fullWidth: IntArray): Modifier = layout { measurable, constraints ->
+    val c = progress()
+    if (constraints.hasBoundedWidth) fullWidth[0] = constraints.maxWidth
+    if (c <= 0f || !constraints.hasBoundedWidth || !constraints.hasBoundedHeight) {
+        val placeable = measurable.measure(constraints)
+        return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+    val e = c * c * (3f - 2f * c)
+    val w = lerpPx(constraints.maxWidth.toFloat(), foldedPx, e).roundToInt().coerceAtLeast(1)
+    val h = lerpPx(constraints.maxHeight.toFloat(), foldedPx, e).roundToInt().coerceAtLeast(1)
+    val placeable = measurable.measure(Constraints.fixed(w, h))
+    layout(w, h) { placeable.place(0, 0) }
+}
+
+// while the bar folds, its tabs keep their full width and slide so the lit one stays in the middle of the narrowing glass
+private fun Modifier.keepTabsWhileFolding(progress: () -> Float, fullWidth: IntArray, litIndex: Int, tabCount: Int, rowPaddingPx: Float): Modifier =
+    layout { measurable, constraints ->
+        val full = fullWidth[0]
+        if (progress() <= 0f || full <= constraints.maxWidth || tabCount == 0 || litIndex < 0) {
+            val placeable = measurable.measure(constraints)
+            return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        }
+        val placeable = measurable.measure(Constraints.fixed(full, constraints.maxHeight))
+        val slot = (full - rowPaddingPx * 2f) / tabCount
+        val litMiddle = rowPaddingPx + (litIndex + 0.5f) * slot
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placeable.place((constraints.maxWidth / 2f - litMiddle).roundToInt(), 0)
+        }
+    }
+
+// the capsule's row is laid out at least this wide and pinned left, so its words keep their size while the capsule grows
+private fun Modifier.atLeastWidth(width: IntArray): Modifier = layout { measurable, constraints ->
+    val wanted = width[0]
+    if (wanted <= constraints.maxWidth || !constraints.hasBoundedHeight) {
+        val placeable = measurable.measure(constraints)
+        return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+    val placeable = measurable.measure(Constraints.fixed(wanted, constraints.maxHeight))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
+}
+
+// how far a tab's picture drops as its word fades on a folding bar, so it lands in the middle like the orb's
+private val FoldLabelShift = 6.dp
 
 /** circular floating glass button for a standalone tab (e.g. Search) or collapsed active tab */
 @Composable
@@ -559,11 +661,15 @@ private fun RowScope.BarTabView(
     onTap: () -> Unit,
     onDoubleTap: (() -> Unit)?,
     onLongPress: (() -> Unit)? = null,
+    hover: () -> Float = { 0f },
+    fold: () -> Float = { 0f },
 ) {
     val viewConfiguration = LocalViewConfiguration.current
     val interaction = remember { MutableInteractionSource() }
     val lastTap = remember { longArrayOf(0L) }
     val litness = animateFloatAsState(if (lit) 1f else 0f, tween(180), label = "module_tab_lit")
+    // lit or under the lens, whichever is more, read only while drawing
+    val glow = { maxOf(litness.value, hover()) }
     val press = rememberOneShot(bar.press, trigger = null)
     val select = rememberOneShot(bar.select, trigger = lit.takeIf { it })
     val idle = rememberLoop(bar.idle, running = lit, obscured = obscured)
@@ -598,7 +704,8 @@ private fun RowScope.BarTabView(
                 select.addTo(pose)
                 idle.addTo(pose)
                 translationX = pose.x.dp.toPx()
-                translationY = pose.y.dp.toPx()
+                // folding, the picture drops into the middle where the orb shows it alone
+                translationY = pose.y.dp.toPx() + (if (showLabel) fold() * FoldLabelShift.toPx() else 0f)
                 scaleX = pose.scaleX
                 scaleY = pose.scaleY
                 rotationZ = pose.rotate
@@ -606,18 +713,32 @@ private fun RowScope.BarTabView(
                 transformOrigin = TransformOrigin.Center
             },
         ) {
-            TabPicture(slot, bar, active, { litness.value }, unlit, shown, label)
+            TabPicture(slot, bar, active, glow, unlit, shown, label)
             if (showLabel) {
                 Spacer(Modifier.height(1.dp))
-                Text(
-                    label,
-                    color = if (lit) shown else unlit,
-                    fontSize = 10.sp,
-                    lineHeight = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                )
+                // the word in both colours, the lit one fading over the other, so it can follow the lens without recomposing
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.graphicsLayer { alpha = (1f - fold() / 0.5f).coerceIn(0f, 1f) }) {
+                    Text(
+                        label,
+                        color = unlit,
+                        fontSize = 10.sp,
+                        lineHeight = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                        modifier = Modifier.fading { 1f - glow() },
+                    )
+                    Text(
+                        label,
+                        color = shown,
+                        fontSize = 10.sp,
+                        lineHeight = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                        modifier = Modifier.fading(glow),
+                    )
+                }
             }
         }
     }
