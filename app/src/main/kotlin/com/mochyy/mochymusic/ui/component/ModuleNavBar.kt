@@ -66,6 +66,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -517,7 +519,7 @@ private fun RowScope.BarTabView(
     val viewConfiguration = LocalViewConfiguration.current
     val interaction = remember { MutableInteractionSource() }
     val lastTap = remember { longArrayOf(0L) }
-    val litness = animateFloatAsState(if (lit) 1f else 0f, tween(200), label = "module_tab_lit")
+    val litness = animateFloatAsState(if (lit) 1f else 0f, tween(180), label = "module_tab_lit")
     val press = rememberOneShot(bar.press, trigger = null)
     val select = rememberOneShot(bar.select, trigger = lit.takeIf { it })
     val idle = rememberLoop(bar.idle, running = lit, obscured = obscured)
@@ -545,6 +547,7 @@ private fun RowScope.BarTabView(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
             modifier = Modifier.graphicsLayer {
                 pose.reset()
                 press.addTo(pose)
@@ -561,13 +564,15 @@ private fun RowScope.BarTabView(
         ) {
             TabPicture(slot, bar, active, { litness.value }, unlit, shown, label)
             if (showLabel) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(1.dp))
                 Text(
                     label,
                     color = if (lit) shown else unlit,
                     fontSize = 10.sp,
+                    lineHeight = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
+                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                 )
             }
         }
