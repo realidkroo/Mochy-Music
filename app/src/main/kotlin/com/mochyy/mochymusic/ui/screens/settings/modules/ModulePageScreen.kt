@@ -561,7 +561,7 @@ private fun PageActionButtonBlock(block: PageBlock.ActionButton, page: PageConte
     val fallbackIcon = when (val t = block.target) {
         is ActionTarget.Control -> iconForButton(t.kind)
         is ActionTarget.Sheet -> iconForSheet(t.kind)
-        is ActionTarget.Search -> R.drawable.search_filled
+        is ActionTarget.Search -> R.drawable.search_outline
         is ActionTarget.Route -> R.drawable.navigate_next
         is ActionTarget.SetField, is ActionTarget.SetAppSetting -> R.drawable.tune
         is ActionTarget.ModuleSheet -> R.drawable.puzzle
@@ -902,7 +902,7 @@ private fun PageBlockView(block: PageBlock, page: PageContext) {
         is PageBlock.Artist -> PageRow(R.drawable.person, block.title, null) {
             navController.navigate("artist/${Uri.encode(block.id)}")
         }
-        is PageBlock.Search -> PageRow(R.drawable.search_filled, block.title, block.query.takeIf { it != block.title }) {
+        is PageBlock.Search -> PageRow(R.drawable.search_outline, block.title, block.query.takeIf { it != block.title }) {
             navController.navigate(searchRoute(block.query))
         }
         else -> Unit

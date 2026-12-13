@@ -386,7 +386,7 @@ internal fun PageSongsBlock(block: PageBlock.Songs, page: PageContext, glass: Gl
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
                 ) {
-                    Icon(painterResource(R.drawable.search_filled), null, tint = Color.White.copy(alpha = 0.65f), modifier = Modifier.size(16.dp))
+                    Icon(painterResource(R.drawable.search_outline), null, tint = Color.White.copy(alpha = 0.65f), modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
                     Box(Modifier.weight(1f)) {
                         if (filter.isEmpty()) {
@@ -1231,7 +1231,7 @@ internal fun PageSearchBarBlock(block: PageBlock.SearchBar, page: PageContext, g
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
-            Icon(painterResource(R.drawable.search_filled), null, tint = Color.White.copy(alpha = 0.72f), modifier = Modifier.size(18.dp))
+            Icon(painterResource(R.drawable.search_outline), null, tint = Color.White.copy(alpha = 0.72f), modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f)) {
                 if (query.isEmpty()) {
