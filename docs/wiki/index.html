@@ -2671,7 +2671,7 @@ half4 main(float2 p) {
 <tr><th>block</th><th><code>source</code> options</th><th>extra fields &amp; defaults</th></tr>
 <tr><td><code>songs</code> (<code>tracks</code>)</td><td><code>subject</code> (default), <code>library</code>, <code>liked</code>, <code>downloaded</code>, <code>recent</code>, <code>queue</code>, <code>top</code></td><td><code>layout</code> (<code>list</code>) · <code>limit</code> 1–500 (500; shows 30 first + "show more") · <code>searchable</code> (false) · <code>showMenu</code> (true) · <code>numbers</code> (false) · <code>covers</code> (true) · <code>corner</code> 0–30 (8) · <code>glass</code> · <code>cleanDividers</code> (false; transparent rows with inset hairlines, linked to <code>floatingBar</code> search &amp; sort) · <code>empty</code></td></tr>
 <tr><td><code>playlists</code></td><td><code>library</code> (default), <code>subject</code> (artist playlists), <code>auto</code> (Liked/Downloaded/Top 50/Cached), <code>all</code> (auto + library)</td><td><code>layout</code> (<code>list</code>) · <code>columns</code> 2–4 (2) · <code>limit</code> 1–100 (30) · <code>covers</code> (true) · <code>corner</code> 0–32 (14) · <code>showCount</code> (true) · <code>showMenu</code> (true) · <code>empty</code></td></tr>
-<tr><td><code>albums</code></td><td><code>subject</code> (default), <code>library</code>, <code>liked</code></td><td><code>layout</code> (<code>row</code>) · <code>columns</code> 2–4 (2) · <code>limit</code> 1–100 (20) · <code>corner</code> 0–32 (14) · <code>showMenu</code> (true) · <code>empty</code></td></tr>
+<tr><td><code>albums</code></td><td><code>subject</code> (default), <code>library</code>, <code>liked</code></td><td><code>layout</code> (<code>row</code>) · <code>columns</code> 2–4 (2) · <code>limit</code> 1–100 (20) · <code>corner</code> 0–32 (14) · <code>showMenu</code> (true) · <code>empty</code> · <code>cards</code> (true; false lays the covers flat with their words under them)</td></tr>
 <tr><td><code>artists</code></td><td><code>subject</code> (default), <code>library</code>, <code>liked</code></td><td><code>layout</code> (<code>row</code>) · <code>columns</code> 2–4 (3) · <code>limit</code> 1–100 (20) · <code>empty</code></td></tr>
 </table></div>
 
@@ -2691,6 +2691,7 @@ half4 main(float2 p) {
 </table></div>
 
 <h2>Live catalog feeds, search &amp; editorial detail blocks</h2>
+<p>album and playlist covers in these blocks open their page by growing it out of the cover, the way mochy's own cards do, and your player's big <code>cover</code> is where the mini player's cover flies to as the player opens.</p>
 <p>build full home, explore, search, album, playlist and artist experiences on custom pages using live viewmodel-backed blocks and dynamic cover-palette backgrounds (<code>"background": { "type": "palette", "wash": 0.85 }</code>):</p>
 <div class="tbl"><table>
 <tr><th>block</th><th>what it shows</th><th>fields &amp; defaults</th></tr>

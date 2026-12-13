@@ -192,6 +192,9 @@ internal object SkinParser {
     }
 
     // "album" or ["local_playlist", "online_playlist"]: the names of mochy's pages this one opens in place of
+    // read raw, since "" is a real answer here: show no note at all when there's nothing
+    private fun emptyNote(o: JsonObject): String? = (o["empty"] as? JsonPrimitive)?.contentOrNull?.take(80)
+
     // "labels": { "topPicks": "Picks for you" }: a block's headings in the module's own words, plain text only, short and few
     private fun pageLabels(o: JsonObject): Map<String, String> =
         (o["labels"] as? JsonObject).orEmpty().entries
@@ -370,7 +373,7 @@ internal object SkinParser {
             layout = SkinExtrasParser.mediaListLayout(o.string("layout")),
             searchable = o.bool("searchable") ?: o.bool("search") ?: false,
             showMenu = o.bool("showMenu") ?: o.bool("menu") ?: true,
-            empty = o.string("empty")?.take(80),
+            empty = emptyNote(o),
             glass = pageGlass(o),
             cleanDividers = o.bool("cleanDividers") ?: o.bool("clean") ?: false,
         )
@@ -383,7 +386,7 @@ internal object SkinParser {
             corner = (o.float("corner") ?: 14f).coerceIn(0f, 32f).dp,
             showCount = o.bool("showCount") ?: true,
             showMenu = o.bool("showMenu") ?: o.bool("menu") ?: true,
-            empty = o.string("empty")?.take(80),
+            empty = emptyNote(o),
         )
         "albums" -> PageBlock.Albums(
             source = SkinExtrasParser.mediaSource(o.string("source")),
@@ -392,14 +395,15 @@ internal object SkinParser {
             columns = (o.float("columns")?.toInt() ?: 2).coerceIn(2, 4),
             corner = (o.float("corner") ?: 14f).coerceIn(0f, 32f).dp,
             showMenu = o.bool("showMenu") ?: o.bool("menu") ?: true,
-            empty = o.string("empty")?.take(80),
+            empty = emptyNote(o),
+            cards = o.bool("cards") ?: true,
         )
         "artists" -> PageBlock.Artists(
             source = SkinExtrasParser.mediaSource(o.string("source")),
             layout = SkinExtrasParser.mediaListLayout(o.string("layout"), default = MediaListLayout.Row),
             limit = (o.float("limit")?.toInt() ?: 20).coerceIn(1, 100),
             columns = (o.float("columns")?.toInt() ?: 3).coerceIn(2, 4),
-            empty = o.string("empty")?.take(80),
+            empty = emptyNote(o),
         )
         "nowplaying" -> PageBlock.NowPlaying(
             glass = pageGlass(o),
@@ -476,7 +480,7 @@ internal object SkinParser {
             columns = (o.float("columns")?.toInt() ?: 3).coerceIn(2, 4),
             limit = (o.float("limit")?.toInt() ?: 9).coerceIn(1, 24),
             corner = (o.float("corner") ?: 14f).coerceIn(0f, 32f).dp,
-            empty = o.string("empty")?.take(80),
+            empty = emptyNote(o),
         )
         "stats", "listeningstats" -> PageBlock.Stats(
             glass = pageGlass(o),

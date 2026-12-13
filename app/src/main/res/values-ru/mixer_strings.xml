@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mixer_card_title">Звуковой микшер</string>
+    <string name="mixer_open">Открыть</string>
+    <plurals name="mixer_effect_count">
+        <item quantity="one">%d эффект</item>
+        <item quantity="few">%d эффекта</item>
+        <item quantity="many">%d эффектов</item>
+        <item quantity="other">%d эффектов</item>
+    </plurals>
+
+    <string name="mixer_back_audio_fx">Аудиоэффекты</string>
+    <string name="mixer_switch">Звуковой микшер</string>
+    <string name="mixer_mixes">Пресеты</string>
+    <string name="mixer_save_mix">Сохранить</string>
+    <string name="mixer_save_mix_hint">Название пресета</string>
+    <string name="mixer_reset_mix">Сбросить</string>
+    <string name="mixer_delete_mix">Удалить</string>
+    <string name="mixer_rename_mix">Переименовать</string>
+    <string name="mixer_buses">Каналы</string>
+    <string name="mixer_add_bus">Новый</string>
+    <string name="mixer_bus_name">Канал %1$d</string>
+    <string name="mixer_master">Мастер</string>
+    <string name="mixer_mute">M</string>
+    <string name="mixer_solo">S</string>
+    <string name="mixer_mute_label">Без звука</string>
+    <string name="mixer_solo_label">Соло</string>
+    <string name="mixer_takes_song">Вход</string>
+    <string name="mixer_strip_fx">FX</string>
+    <string name="mixer_strip_fx_count">%1$d FX</string>
+    <string name="mixer_fader_label">Уровень: %1$s</string>
+    <string name="mixer_pan_label">Панорама: %1$s</string>
+    <string name="mixer_clip">Клип</string>
+    <string name="mixer_db">%1$s дБ</string>
+
+    <string name="mixer_loudness">Громкость</string>
+    <string name="mixer_lufs_momentary">Мгновенная</string>
+    <string name="mixer_lufs_short">Кратковременная</string>
+    <string name="mixer_lufs_integrated">Интегральная</string>
+    <string name="mixer_lufs_range">Диапазон</string>
+    <string name="mixer_true_peak">Истинный пик</string>
+    <string name="mixer_loudness_reset">Сбросить</string>
+
+    <string name="mixer_routing">Посылы</string>
+    <string name="mixer_send_to">На %1$s</string>
+
+    <string name="mixer_bus_title">Эффекты</string>
+    <string name="mixer_bus_settings">Канал</string>
+    <string name="mixer_bus_input">Вход трека</string>
+    <string name="mixer_bus_focus">Фокус</string>
+    <string name="mixer_focus_all">Весь микс</string>
+    <string name="mixer_focus_mid">Центр (Mid)</string>
+    <string name="mixer_focus_side">Бока (Side)</string>
+    <string name="mixer_focus_left">Левый</string>
+    <string name="mixer_focus_right">Правый</string>
+    <string name="mixer_focus_centre">Центральный канал</string>
+    <string name="mixer_focus_lfe">Сабвуфер</string>
+    <string name="mixer_focus_rear">Тыл</string>
+    <string name="mixer_focus_surround">Окружение</string>
+    <string name="mixer_focus_top_front">Верхний фронт</string>
+    <string name="mixer_focus_top_rear">Верхний тыл</string>
+    <string name="mixer_bus_name_hint">Переименовать</string>
+    <string name="mixer_bus_colour">Цвет</string>
+    <string name="mixer_remove_bus">Удалить</string>
+    <string name="mixer_effects">Эффекты</string>
+    <string name="mixer_no_effects">Нет эффектов</string>
+    <string name="mixer_add_effect">Добавить эффект</string>
+    <string name="mixer_effects_full">Достигнут лимит эффектов</string>
+
+    <string name="mixer_move_up">Выше</string>
+    <string name="mixer_move_down">Ниже</string>
+    <string name="mixer_remove_effect">Удалить</string>
+    <string name="mixer_slot_missing">Эффект отсутствует</string>
+    <string name="mixer_slot_missing_body">Модуль отключён или удалён</string>
+    <string name="mixer_decay_whole">Затухание</string>
+    <string name="mixer_decay_bass">Бас</string>
+    <string name="mixer_decay_treble">Высокие</string>
+    <string name="mixer_decay_long">длинное</string>
+    <string name="mixer_problem_compile">Ошибка компиляции: %1$s</string>
+    <string name="mixer_problem_slow">Пауза (лимит ЦП)</string>
+    <string name="mixer_problem_numbers">Заглушён некорректный выход</string>
+    <string name="mixer_problem_no_sample">Отсутствует секция @sample</string>
+    <string name="mixer_problem_memory">Недостаточно памяти</string>
+    <string name="mixer_problem_other">Не удалось запустить эффект</string>
+    <string name="mixer_problem_resume">Возобновить</string>
+    <string name="mixer_edit_script">Редактировать скрипт</string>
+    <string name="mixer_console_show">Консоль</string>
+    <string name="mixer_console_hide">Скрыть консоль</string>
+    <string name="mixer_console_empty">Нет вывода</string>
+
+    <string name="mixer_add_title">Добавить эффект</string>
+    <string name="mixer_add_scripts">Скрипты</string>
+    <string name="mixer_new_script">Новый скрипт</string>
+    <string name="mixer_open_script">Импортировать файл .eel</string>
+    <string name="mixer_from_module">%1$s</string>
+    <string name="mixer_script_unreadable">Не удалось открыть файл .eel</string>
+
+    <string name="liveprog_page_title">Редактор скриптов</string>
+    <string name="liveprog_name_hint">Название скрипта</string>
+    <string name="liveprog_check">Проверить</string>
+    <string name="liveprog_apply">Применить</string>
+    <string name="liveprog_builds">ОК</string>
+    <string name="liveprog_save_file">Экспорт</string>
+    <string name="liveprog_saved">Сохранено</string>
+    <string name="liveprog_no_knobs">Нет регуляторов</string>
+    <plurals name="liveprog_knobs_found">
+        <item quantity="one">%d регулятор</item>
+        <item quantity="few">%d регулятора</item>
+        <item quantity="many">%d регуляторов</item>
+        <item quantity="other">%d регуляторов</item>
+    </plurals>
+    <string name="liveprog_unsaved">Не сохранено</string>
+</resources>

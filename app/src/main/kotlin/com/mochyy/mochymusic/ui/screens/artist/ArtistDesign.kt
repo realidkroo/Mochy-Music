@@ -159,6 +159,9 @@ internal fun ArtistBanner(
     height: Dp,
     scrollProgress: () -> Float,
     background: State<Color>,
+    // a look that keeps the photo sharp up top and frosts only under the name passes false and a shorter bottom band
+    topBlur: Boolean = true,
+    bottomBlurFraction: Float = 0.55f,
 ) {
     val context = LocalContext.current
     val mediaLayer = rememberGraphicsLayer()
@@ -232,8 +235,8 @@ internal fun ArtistBanner(
                 }
             }
             if (edgeBlur) {
-                BannerBlurBand(mediaLayer, atTop = true, heightFraction = 0.4f, radius = 22f)
-                BannerBlurBand(mediaLayer, atTop = false, heightFraction = 0.55f, radius = 30f)
+                if (topBlur) BannerBlurBand(mediaLayer, atTop = true, heightFraction = 0.4f, radius = 22f)
+                BannerBlurBand(mediaLayer, atTop = false, heightFraction = bottomBlurFraction, radius = 30f)
             }
             BannerScrims(background)
         }

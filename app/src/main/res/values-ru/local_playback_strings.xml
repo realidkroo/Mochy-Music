@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Songs imported from the phone -->
+    <string name="local_already_on_phone">Этот трек уже есть на вашем телефоне</string>
+
+    <!-- Why a song imported from the phone couldn't play -->
+    <string name="local_error_file_gone">Файл этого трека больше не найден на телефоне. Возможно, его переместили или удалили.</string>
+    <string name="local_error_access_lost">Mochy больше не может открыть этот файл. Добавьте его папку заново из Библиотеки, чтобы вернуть доступ.</string>
+    <string name="local_error_permission">Mochy нужно разрешение на чтение вашей музыки, чтобы воспроизвести этот трек</string>
+    <string name="local_error_format">Mochy пока не умеет воспроизводить такой тип файлов</string>
+    <string name="local_error_damaged">Похоже, этот файл повреждён, поэтому его не удаётся воспроизвести</string>
+
+    <!-- Local import -->
+    <plurals name="local_import_skipped_formats">
+        <item quantity="one">Пропущен %1$d файл, который Mochy пока не умеет воспроизводить (WMA, AIFF, APE, WavPack или DSD)</item>
+        <item quantity="few">Пропущено %1$d файла, которые Mochy пока не умеет воспроизводить (WMA, AIFF, APE, WavPack или DSD)</item>
+        <item quantity="many">Пропущено %1$d файлов, которые Mochy пока не умеет воспроизводить (WMA, AIFF, APE, WavPack или DSD)</item>
+        <item quantity="other">Пропущено %1$d файла, которые Mochy пока не умеет воспроизводить (WMA, AIFF, APE, WavPack или DSD)</item>
+    </plurals>
+    <string name="local_import_folder_cap">В этой папке больше %1$d треков, поэтому добавились только первые %1$d. Чтобы добавить остальные, выбирайте вложенные папки по одной.</string>
+    <string name="local_import_pick_folder_hint">При таком количестве треков лучше добавить папку целиком. Android сохраняет доступ примерно к 500 отдельным файлам, после чего самые старые перестают воспроизводиться.</string>
+    <plurals name="local_missing_files">
+        <item quantity="one">Файл %1$d трека больше не найден на телефоне</item>
+        <item quantity="few">Файлы %1$d треков больше не найдены на телефоне</item>
+        <item quantity="many">Файлы %1$d треков больше не найдены на телефоне</item>
+        <item quantity="other">Файлы %1$d треков больше не найдены на телефоне</item>
+    </plurals>
+    <string name="local_missing_remove">Удалить</string>
+</resources>

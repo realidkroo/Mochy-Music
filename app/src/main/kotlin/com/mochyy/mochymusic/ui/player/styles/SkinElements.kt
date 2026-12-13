@@ -584,7 +584,7 @@ internal fun iconForButton(kind: ButtonKind, on: Boolean = false): Int = when (k
     ButtonKind.OpenPlayer -> R.drawable.expand_less
     ButtonKind.Rotate -> R.drawable.screen_rotation
     ButtonKind.Settings -> R.drawable.settings
-    ButtonKind.Search -> R.drawable.search_filled
+    ButtonKind.Search -> R.drawable.search_outline
     ButtonKind.Home -> R.drawable.home_filled
     ButtonKind.Back -> R.drawable.arrow_back
     ButtonKind.Unlock -> R.drawable.lock_open
@@ -596,7 +596,7 @@ private fun iconFor(target: SkinTarget, on: Boolean): Int = when (target) {
     is SkinTarget.Action -> when (val a = target.target) {
         is ActionTarget.Control -> iconForButton(a.kind, on)
         is ActionTarget.Sheet -> iconForSheet(a.kind)
-        is ActionTarget.Search -> R.drawable.search_filled
+        is ActionTarget.Search -> R.drawable.search_outline
         is ActionTarget.Route -> R.drawable.navigate_next
         is ActionTarget.SetField, is ActionTarget.SetAppSetting -> R.drawable.tune
         is ActionTarget.Link, is ActionTarget.Page, is ActionTarget.ModuleSheet -> R.drawable.puzzle

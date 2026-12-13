@@ -265,7 +265,10 @@ private fun NavGraphBuilder.composable(
     content = { entry ->
         val scope = this
         com.mochyy.mochymusic.ui.theme.DetailAccentHost(entry, scope) {
-            com.mochyy.mochymusic.ui.screens.settings.modules.ModuleTakeover(route, entry) { scope.content(entry) }
+            // a module's page standing in here skips the route's own content, so it gets the page's animation scope from here and its covers can grow into pages
+            CompositionLocalProvider(com.mochyy.mochymusic.ui.component.LocalNavAnimatedContentScope provides scope) {
+                com.mochyy.mochymusic.ui.screens.settings.modules.ModuleTakeover(route, entry) { scope.content(entry) }
+            }
         }
     },
 )

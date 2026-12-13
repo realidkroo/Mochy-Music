@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="supplemental_support_enjoying">Нравится Mochy Music?</string>
+    <string name="supplemental_support_title">Поддержите разработку Mochy!</string>
+    <string name="supplemental_support_body">спасибо, что решили попробовать! Кстати, Mochy Music всегда будет бесплатным, навсегда ваш! &lt;3\n\nНам очень поможет любая поддержка разработчика, даже самая небольшая!! &lt;3\nДостаточно даже просто поставить звёздочку репозиторию Mochy. И ещё раз спасибо!</string>
+    <string name="supplemental_support_donate">Поддержать донатом!</string>
+    <string name="supplemental_support_star">Поставить звезду!</string>
+    <string name="supplemental_support_dismiss">уберите этих попрошаек, нет!</string>
+    <string name="supplemental_coming_soon">Скоро появится</string>
+    <string name="supplemental_coming_soon_detail">Раздел «%1$s» ещё в разработке.</string>
+    <string name="supplemental_adding">Добавление…</string>
+    <string name="supplemental_search_all_songs">Искать среди всех треков</string>
+    <string name="supplemental_playlist_recommended">Рекомендовано для этого плейлиста</string>
+    <string name="supplemental_in_library">В библиотеке</string>
+    <string name="supplemental_online_search_failed">Не удалось выполнить поиск в сети. Проверьте подключение и повторите попытку.</string>
+    <string name="supplemental_search_nothing">По запросу «%1$s» ничего не найдено.</string>
+    <string name="supplemental_playlist_suggestions_empty">Сначала добавьте несколько треков, и мы подскажем подходящие.</string>
+    <string name="supplemental_playlist_suggestions_failed">Сейчас нет рекомендаций. Проверьте подключение или найдите трек через поиск выше.</string>
+    <string name="supplemental_library_search_empty">Ваша библиотека пуста. Воспользуйтесь поиском выше, чтобы найти трек.</string>
+    <string name="supplemental_add_songs_failed">Не удалось добавить эти треки. Попробуйте снова.</string>
+    <string name="supplemental_update_personal">Доступно обновление, %1$s!</string>
+    <string name="supplemental_update_changes">Что нового в %1$s</string>
+    <string name="supplemental_update_install_target">К установке —</string>
+    <string name="supplemental_update_downloading">Скачивание… %1$d%%</string>
+    <string name="supplemental_update_no_apk">В этом релизе нет APK</string>
+    <string name="supplemental_install_here">Установить здесь</string>
+    <string name="supplemental_update_open_web">Открыть в браузере</string>
+    <string name="supplemental_update_snooze">нет, спасибо, напомнить через 24 часа</string>
+    <string name="supplemental_install_permission">Разрешите «Установку неизвестных приложений» для mochy, затем снова нажмите «Установить здесь».</string>
+    <string name="supplemental_featured_playlist">Избранный плейлист</string>
+    <string name="supplemental_featured_songs">Избранные треки</string>
+    <string name="supplemental_artist_new_releases">Новые релизы</string>
+    <string name="supplemental_nothing_here">Здесь пока нечего показать</string>
+    <string name="supplemental_start_of_line">НАЧАЛО СПИСКА</string>
+    <plurals name="supplemental_add_song_count">
+        <item quantity="one">Добавить %1$d трек</item>
+        <item quantity="few">Добавить %1$d трека</item>
+        <item quantity="many">Добавить %1$d треков</item>
+        <item quantity="other">Добавить %1$d треков</item>
+    </plurals>
+    <string name="supplemental_artist_top_songs">Лучшие треки %1$s</string>
+    <string name="supplemental_artist_category">%2$s %1$s</string>
+    <string name="supplemental_kind_songs">треки</string>
+    <string name="supplemental_kind_albums">альбомы</string>
+    <string name="supplemental_kind_videos">видео</string>
+    <string name="supplemental_kind_playlists">плейлисты</string>
+    <string name="supplemental_kind_artists">исполнители</string>
+    <string name="supplemental_count_songs">Треков: %1$s</string>
+    <string name="supplemental_count_albums">Альбомов: %1$s</string>
+    <string name="supplemental_count_videos">Видео: %1$s</string>
+    <string name="supplemental_count_playlists">Плейлистов: %1$s</string>
+    <string name="supplemental_count_artists">Исполнителей: %1$s</string>
+    <string name="supplemental_items_retry">Не удалось загрузить страницу. Нажмите, чтобы повторить</string>
+    <plurals name="supplemental_song_count">
+        <item quantity="one">%1$d трек</item>
+        <item quantity="few">%1$d трека</item>
+        <item quantity="many">%1$d треков</item>
+        <item quantity="other">%1$d треков</item>
+    </plurals>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- нижняя панель нового флагманского плеера: куда выводится звук -->
+    <string name="flagship_output_speaker">Встроенный динамик</string>
+    <string name="flagship_output_wired">Проводные наушники</string>
+    <string name="flagship_output_usb">USB-аудио</string>
+    <string name="flagship_output_bluetooth">Bluetooth</string>
+    <string name="flagship_output_hdmi">HDMI</string>
+    <string name="flagship_output_change">Изменить устройство вывода звука</string>
+
+    <!-- озвучивание для кнопок, которые показывают только значок -->
+    <string name="flagship_play">Воспроизвести</string>
+    <string name="flagship_pause">Пауза</string>
+    <string name="flagship_next">Следующий трек</string>
+    <string name="flagship_previous">Предыдущий трек</string>
+    <string name="flagship_back_ten">Назад на 10 секунд</string>
+    <string name="flagship_forward_ten">Вперёд на 10 секунд</string>
+    <string name="flagship_lyrics">Текст</string>
+    <string name="flagship_queue">Очередь</string>
+    <string name="flagship_repeat">Повтор</string>
+    <string name="flagship_volume">Громкость</string>
+
+    <!-- панель управления флагманского плеера в редакторе плеера -->
+    <string name="flagship_layout_three">Назад, пауза, вперёд</string>
+    <string name="flagship_layout_three_caption">Три крупные кнопки, ничего лишнего вокруг</string>
+    <string name="flagship_layout_ten">С перемоткой на 10 секунд</string>
+    <string name="flagship_layout_ten_caption">Перемотка на 10 секунд в обе стороны, воспроизведение в круге</string>
+    <string name="flagship_layout_queue_repeat">С очередью и повтором</string>
+    <string name="flagship_layout_queue_repeat_caption">Очередь и повтор по краям, воспроизведение в круге</string>
+</resources>

@@ -190,6 +190,9 @@ fun BottomSheet(
     // false while what's on the open sheet handles every swipe itself; the sheet then leaves them all alone
     dragsWhenOpen: () -> Boolean = { true },
     sharedContent: @Composable (BoxScope.() -> Unit)? = null,
+    // where in the open the content starts showing and how long it takes; a player that rides up with the sheet shows almost at once
+    contentRevealFrom: Float = 0.15f,
+    contentRevealOver: Float = 0.25f,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -279,7 +282,7 @@ fun BottomSheet(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                val p = ((state.progress - 0.15f) * 4).coerceIn(0f, 1f)
+                                val p = ((state.progress - contentRevealFrom) / contentRevealOver).coerceIn(0f, 1f)
                                 alpha = lookFade(p)
                                 if (LookTheme.glitchMotion && p > 0f && p < 1f) {
                                     translationX = glitchJitterDp(stepProgress(p, 260)).dp.toPx()
@@ -751,11 +754,11 @@ fun BottomSheet(
         }
     }
 
-// its own function, so the shadow showing or hiding at 8% open recomposes only this
+// its own function, so showing or hiding when dismissed recomposes only this while keeping the shadow node mounted across drags
 @Composable
 private fun BoxScope.PillShadow(state: BottomSheetState, pillPress: PillPress, pillFrame: MiniPillFrame) {
     val showPillShadow by remember(state) {
-        derivedStateOf { !state.isDismissed && state.progress < PillEdgeFadeEnd }
+        derivedStateOf { !state.isDismissed }
     }
     if (showPillShadow) {
         Box(
@@ -764,8 +767,11 @@ private fun BoxScope.PillShadow(state: BottomSheetState, pillPress: PillPress, p
                 .fillMaxWidth()
                 .height(state.expandedBound)
                 .graphicsLayer {
-                    placeSheet(state, pillPress, pillFrame.height)
-                    alpha = (1f - state.progress / PillEdgeFadeEnd).coerceIn(0f, 1f)
+                    val a = (1f - state.progress / PillEdgeFadeEnd).coerceIn(0f, 1f)
+                    alpha = a
+                    if (a > 0f) {
+                        placeSheet(state, pillPress, pillFrame.height)
+                    }
                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                 }
         ) {

@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- integrations: the backup row and its page -->
+    <string name="integration_backup_name">Резервное копирование</string>
+    <string name="integration_backup_desc">Храните библиотеку и статистику в безопасности в своём облаке</string>
+    <string name="backup_page_subtitle">Ваши плейлисты, лайки, статистика прослушивания, итоги года, профиль и настройки в вашем собственном облаке. Сами треки не включаются, поэтому копии занимают мало места.</string>
+
+    <!-- where backups go -->
+    <string name="backup_group_where">Сохранять в</string>
+    <string name="backup_not_set_up">Не настроено в этой сборке</string>
+    <string name="backup_signed_in_as">Вы вошли как %1$s</string>
+    <string name="backup_webdav_connected">Копирование в %1$s</string>
+    <string name="backup_waiting_browser">Завершите вход в браузере</string>
+    <string name="backup_finishing_sign_in">Вход…</string>
+    <string name="backup_no_browser">На этом телефоне нет браузера для входа.</string>
+    <string name="backup_dropbox_notice">Резервное копирование в Dropbox всё ещё тестируется. Подключиться могут только первые 500 человек, а Dropbox может закрыть новые входы раньше, пока не одобрит Mochy. Если Dropbox не пускает, у WebDAV нет ограничений.</string>
+    <string name="backup_disconnect">Отключить</string>
+    <string name="backup_connected_toast">Подключено. Теперь ваши копии сохраняются в %1$s.</string>
+
+    <!-- backing up and restoring -->
+    <string name="backup_group_backups">Резервные копии</string>
+    <string name="backup_now">Создать копию сейчас</string>
+    <string name="backup_last">Последняя копия: %1$s · %2$s</string>
+    <string name="backup_never">Копий пока нет</string>
+    <string name="backup_connect_first">Сначала подключите облако выше</string>
+    <string name="backup_packing">Упаковка… %1$d%%</string>
+    <string name="backup_uploading">Выгрузка… %1$d%%</string>
+    <string name="backup_downloading">Скачивание… %1$d%%</string>
+    <string name="backup_unpacking">Распаковка… %1$d%%</string>
+    <string name="backup_restored">Восстановлено. Mochy перезапускается…</string>
+    <string name="backup_done_toast">Сохранено в %1$s</string>
+    <string name="backup_last_failed">Последнее автокопирование не удалось. %1$s</string>
+    <string name="backup_restore_title">Восстановить из копии</string>
+
+    <!-- the schedule -->
+    <string name="backup_auto_title">Автоматическое копирование</string>
+    <string name="backup_auto_desc">Работает в фоне при наличии сети и пропускает запуск, если ничего не изменилось</string>
+    <string name="backup_every">Частота</string>
+    <string name="backup_keep">Хранить в облаке</string>
+    <string name="backup_keep_note">После каждого копирования самые старые копии этого телефона удаляются, чтобы оставалось не больше указанного числа. Копии других телефонов не затрагиваются.</string>
+    <plurals name="backup_every_minutes">
+        <item quantity="one">Каждую %d минуту</item>
+        <item quantity="few">Каждые %d минуты</item>
+        <item quantity="many">Каждые %d минут</item>
+        <item quantity="other">Каждые %d минут</item>
+    </plurals>
+    <plurals name="backup_every_hours">
+        <item quantity="one">Каждый %d час</item>
+        <item quantity="few">Каждые %d часа</item>
+        <item quantity="many">Каждые %d часов</item>
+        <item quantity="other">Каждые %d часов</item>
+    </plurals>
+    <plurals name="backup_every_days">
+        <item quantity="one">Каждый %d день</item>
+        <item quantity="few">Каждые %d дня</item>
+        <item quantity="many">Каждые %d дней</item>
+        <item quantity="other">Каждые %d дней</item>
+    </plurals>
+    <plurals name="backup_every_weeks">
+        <item quantity="one">Каждую %d неделю</item>
+        <item quantity="few">Каждые %d недели</item>
+        <item quantity="many">Каждые %d недель</item>
+        <item quantity="other">Каждые %d недель</item>
+    </plurals>
+    <plurals name="backup_keep_count">
+        <item quantity="one">%d копия</item>
+        <item quantity="few">%d копии</item>
+        <item quantity="many">%d копий</item>
+        <item quantity="other">%d копий</item>
+    </plurals>
+
+    <!-- the restore sheet -->
+    <string name="backup_restore_body">Выберите копию. Ваши библиотека, статистика и настройки будут заменены данными из неё, затем Mochy перезапустится. Скачанные треки останутся на месте.</string>
+    <string name="backup_restore_loading">Поиск в вашем облаке…</string>
+    <string name="backup_restore_empty">Там пока нет копий.</string>
+    <string name="backup_restore_item">%1$s · %2$s</string>
+    <string name="backup_restore_this">Восстановить и перезапустить</string>
+    <string name="backup_try_again">Попробовать снова</string>
+
+    <!-- the webdav sheet -->
+    <string name="webdav_title">Подключить сервер WebDAV</string>
+    <string name="webdav_body">Копии сохраняются в папку Mochy Backups по этому адресу. Ваш пароль остаётся на этом телефоне и никогда не попадает в резервную копию.</string>
+    <string name="webdav_address">Адрес сервера</string>
+    <string name="webdav_address_hint">https://cloud.example.com/remote.php/dav/files/you/</string>
+    <string name="webdav_username_hint">Имя пользователя</string>
+    <string name="webdav_password_hint">Пароль или пароль приложения</string>
+    <string name="webdav_connect">Подключиться</string>
+    <string name="webdav_connecting">Проверка…</string>
+
+    <!-- what went wrong -->
+    <string name="cloud_problem_offline">Не удалось подключиться к облаку. Проверьте соединение и попробуйте снова.</string>
+    <string name="cloud_problem_signed_out">Вы больше не авторизованы там в Mochy. Войдите снова, чтобы продолжить резервное копирование.</string>
+    <string name="cloud_problem_wrong_login">Сервер отклонил это имя пользователя или пароль.</string>
+    <string name="cloud_problem_bad_address">Это не похоже на адрес сервера.</string>
+    <string name="cloud_problem_not_found">Не удалось найти эту папку на сервере. Проверьте адрес.</string>
+    <string name="cloud_problem_not_webdav">Этот адрес не отвечает как сервер WebDAV. Проверьте его и попробуйте снова.</string>
+    <string name="cloud_problem_full">Ваше облако переполнено. Освободите место и попробуйте снова.</string>
+    <string name="cloud_problem_no_room">Не удалось упаковать резервную копию. Убедитесь, что на телефоне есть свободное место, и попробуйте снова.</string>
+    <string name="cloud_problem_busy">Облако временно перегружено. Попробуйте чуть позже.</string>
+    <string name="cloud_problem_denied">Вы отказали на странице входа, поэтому ничего не подключено.</string>
+    <string name="cloud_problem_expired">Срок действия ссылки для входа истёк. Попробуйте войти снова.</string>
+</resources>

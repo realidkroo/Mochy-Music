@@ -973,6 +973,8 @@ sealed interface PageBlock {
         val corner: Dp = 14.dp,
         val showMenu: Boolean = true,
         val empty: String? = null,
+        /** false lays the covers out flat with their words under them, no card behind each */
+        val cards: Boolean = true,
     ) : PageBlock
     /** live artist list/grid/carousel */
     data class Artists(

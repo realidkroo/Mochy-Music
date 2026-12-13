@@ -80,6 +80,12 @@ internal class NavPillState(initial: Int) {
         return ChromePill(rect.translate(rowPadding, 0f), shown.value, lift.value)
     }
 
+    /** how much the lifted lens sits over tab [index], 0 to 1, for a tab that lights up under it; read while drawing */
+    fun hoverOver(index: Int): Float {
+        val middle = (start.value + end.value) / 2f
+        return (1f - kotlin.math.abs(middle - index)).coerceIn(0f, 1f) * lift.value
+    }
+
     // the new tab's page is built on the frame the pill is moving, so its springs run on capped frames and glide through that instead of jumping
     suspend fun moveTo(target: Float) = smoothFrames {
         val movingRight = target > (start.value + end.value) / 2f

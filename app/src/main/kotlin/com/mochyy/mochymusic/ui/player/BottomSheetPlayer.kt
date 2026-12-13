@@ -988,6 +988,7 @@ private fun PlayerSheet(
                     glassActiveInEdit = { studio.stage >= StudioStage.EDIT && studio.selector.value < 0.01f },
                     // another style draws the open player itself: none of the flagship runs behind it
                     alternateStyle = !playerStyle.flagshipFamily || landscapeFlagship,
+                    moduleCover = playerStyle == PlayerStyle.MODULE && !landscapeFlagship,
                     miniVideo = playerStyle == PlayerStyle.VIDEO,
                     coverOffsetProvider = layoutTweaks::controlsOffset,
                     onLongPressCover = holdToStudio,
@@ -1017,6 +1018,9 @@ private fun PlayerSheet(
                 playerConnection.player.clearMediaItems()
             },
             collapsedContent = {},
+            // a module player rides up with the sheet from its first frames instead of fading in once it's half open
+            contentRevealFrom = if (playerStyle == PlayerStyle.MODULE) 0f else 0.15f,
+            contentRevealOver = if (playerStyle == PlayerStyle.MODULE) 0.05f else 0.25f,
         ) {
 
             // alternate styles replace the player outright, so none of the default blur, morphing cover or controls runs while one is active
@@ -1034,7 +1038,8 @@ private fun PlayerSheet(
                         .layout { measurable, constraints ->
                             val placeable = measurable.measure(constraints)
                             layout(placeable.width, placeable.height) {
-                                if (state.progress > StyleHiddenBelow) placeable.place(0, 0)
+                                // a module player is there almost from the start so it rides up with the sheet
+                                if (state.progress > if (playerStyle == PlayerStyle.MODULE) 0.01f else StyleHiddenBelow) placeable.place(0, 0)
                             }
                         }
                         // the full video mode is turned sideways with its own pull to close, so a sideways swipe on it mustn't close the player and the bedside closes itself
