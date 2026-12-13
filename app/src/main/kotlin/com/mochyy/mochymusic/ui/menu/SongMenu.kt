@@ -654,6 +654,25 @@ fun SongMenu(
                             )
                         )
                     }
+                    // a local file opens the folder it sits in, on the local tab
+                    val folder = song.song.localFolder?.takeIf { song.song.isLocal }
+                    if (folder != null) {
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(text = stringResource(R.string.menu_go_to_folder)) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.folder),
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    onDismiss()
+                                    navController.navigate(com.mochyy.mochymusic.ui.screens.library.localFolderRoute(folder))
+                                }
+                            )
+                        )
+                    }
                     add(
                         Material3MenuItemData(
                             title = { Text(text = stringResource(R.string.refetch)) },
