@@ -380,9 +380,11 @@ fun HomeTrackRow(
     coverModifier: Modifier = Modifier,
     /** A song's id: marks the row when the song is downloaded or an imported file. */
     songId: String? = null,
+    /** something small at the end of the row, like a local file's format */
+    trailing: (@Composable () -> Unit)? = null,
 ) = HomeTrackRow(
     thumbnailUrl, title, subtitle, isActive, { isPlaying }, onClick, onLongClick, onMoreClick, modifier,
-    rank, coverShape, coverModifier, songId,
+    rank, coverShape, coverModifier, songId, trailing,
 )
 
 // isPlaying is read only inside the cover's indicator, so a play or pause doesn't recompose every row
@@ -402,6 +404,7 @@ fun HomeTrackRow(
     coverShape: Shape = RoundedCornerShape((HomeCardCornerRadius * 0.56f).coerceIn(0.dp, 20.dp)),
     coverModifier: Modifier = Modifier,
     songId: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -458,6 +461,7 @@ fun HomeTrackRow(
                 )
             }
         }
+        trailing?.invoke()
         if (onMoreClick != null) Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier

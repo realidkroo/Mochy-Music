@@ -376,6 +376,8 @@ fun LibraryListRow(
     sharedElementKey: String? = null,
     /** A song's id: marks the row when the song is downloaded or an imported file. */
     songId: String? = null,
+    /** something small at the end of the row, like a local file's format */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     HomeTrackRow(
         thumbnailUrl = thumbnailUrl,
@@ -388,6 +390,7 @@ fun LibraryListRow(
         onMoreClick = null,
         coverShape = if (round) CircleShape else LibraryRowCoverShape,
         songId = songId,
+        trailing = trailing,
         coverModifier = Modifier.containerTransformSource(
             key = sharedElementKey,
             cornerRadius = if (round) LibraryRowCoverSize / 2 else LibraryRowCoverCorner,
