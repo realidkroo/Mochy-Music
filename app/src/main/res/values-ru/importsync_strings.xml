@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Import & Sync Screen -->
+    <string name="import_sync_title">Импорт и синхронизация</string>
+    <string name="import_sync_progress_resyncing">Повторная синхронизация «%1$s»…</string>
+    <string name="import_sync_progress_importing_count">Импорт… %1$d из %2$d</string>
+    <string name="import_sync_progress_stopped">Импорт остановлен</string>
+    <string name="import_sync_progress_resynced_single">«%1$s» синхронизирован заново: %2$s</string>
+    <string name="import_sync_progress_resynced_multiple">Синхронизировано заново плейлистов (%1$d): %2$s</string>
+    <string name="import_sync_progress_new_songs_single">1 новый трек</string>
+    <string name="import_sync_progress_new_songs_multiple">новых треков: %1$d</string>
+    <string name="import_sync_progress_failed">Ошибка импорта</string>
+    <string name="import_sync_progress_finished_count">Импорт завершён: %1$d из %2$d треков</string>
+    <string name="import_sync_see_progress">Ход работы</string>
+    <string name="import_sync_see_results">Результаты</string>
+    <string name="import_sync_import_title">Импорт</string>
+    <string name="import_sync_sync_title">Синхронизация</string>
+    <string name="import_sync_sync_desc_connected">Аккаунт YouTube подключён: плейлисты, лайки и история</string>
+    <string name="import_sync_tunemymusic_title">TuneMyMusic CSV</string>
+    <string name="import_sync_backup_title">Резервная копия</string>
+    <string name="import_sync_export_csv_title">Экспорт в Mochy CSV</string>
+    <string name="import_sync_exporting">Экспорт…</string>
+    <string name="import_sync_btn_ok">ОК</string>
+
+    <!-- YouTube Sync Screen -->
+    <string name="yt_sync_account_header">Аккаунт YouTube</string>
+    <string name="yt_sync_signed_in">Вход выполнен</string>
+    <string name="yt_sync_sign_out">Выйти</string>
+    <string name="yt_sync_sign_in_title">Войти в YouTube</string>
+    <string name="yt_sync_keep_in_sync_header">Синхронизировать</string>
+    <string name="yt_sync_auto_sync_title">Синхронизировать библиотеку при запуске</string>
+    <string name="yt_sync_new_playlists_title">Новые плейлисты попадают в YouTube</string>
+    <string name="yt_sync_report_plays_title">Отправлять прослушивания в историю YouTube</string>
+    <string name="yt_sync_pull_history_title">Копировать историю YouTube сюда</string>
+    <string name="yt_sync_other_apps_header">Другие приложения</string>
+    <string name="yt_sync_now_header">Сейчас</string>
+    <string name="yt_sync_now_title">Синхронизировать сейчас</string>
+    <string name="yt_sync_pull_history_now_title">Скопировать историю YouTube сейчас</string>
+    <string name="yt_sync_upload_playlists_title">Загрузить локальные плейлисты в YouTube</string>
+    <string name="yt_sync_no_account_hint">Для импорта по ссылке на плейлист YouTube аккаунт не нужен. Используйте «Импорт → YouTube Music».</string>
+    <string name="yt_sync_dialog_sign_out_title">Выйти из YouTube?</string>
+    <string name="yt_sync_dialog_sign_out_body">Всё, что уже есть в вашей библиотеке, останется. Синхронизация остановится, пока вы не войдёте снова.</string>
+    <string name="yt_sync_dialog_upload_title">Загрузить локальные плейлисты в YouTube?</string>
+    <string name="yt_sync_dialog_upload_create">Создать</string>
+    <string name="yt_sync_dialog_upload_body">Каждый плейлист, который есть только в Mochy, получит приватную копию в вашем аккаунте YouTube. После этого изменения будут применяться с обеих сторон.</string>
+    <string name="yt_sync_cancel">Отмена</string>
+
+    <!-- YouTube Login Screen -->
+    <string name="yt_login_title">Войти в YouTube</string>
+    <string name="yt_login_signed_in_as">Вы вошли как %1$s</string>
+    <string name="yt_login_signed_in_general">Вы вошли в YouTube</string>
+    <string name="yt_login_failed">Не удалось завершить вход. Попробуйте ещё раз.</string>
+
+    <!-- TuneMyMusic Import Screen -->
+    <string name="tunemymusic_info_intro">Работает с любым сервисом, который поддерживает TuneMyMusic, включая приватные плейлисты и понравившиеся треки.</string>
+    <string name="tunemymusic_step_1">Откройте TuneMyMusic и выберите исходный сервис (Spotify, Apple Music, Tidal, Amazon Music…).</string>
+    <string name="tunemymusic_step_2">Войдите там в аккаунт и выберите плейлисты и понравившиеся треки для переноса.</string>
+    <string name="tunemymusic_step_3">В качестве назначения выберите «Export to file» (Экспорт в файл), затем CSV.</string>
+    <string name="tunemymusic_step_4">Вернитесь сюда и выберите скачанный файл .csv.</string>
+    <string name="tunemymusic_open_site">Открыть TuneMyMusic</string>
+    <string name="tunemymusic_no_browser">Браузер не найден</string>
+    <string name="tunemymusic_choose_file">Выбрать файл CSV</string>
+
+    <!-- Import Providers Screen -->
+    <string name="import_providers_signin_header">Войти и выбрать</string>
+    <string name="import_providers_link_header">Или вставьте публичную ссылку</string>
+    <string name="import_providers_file_header">Из файла</string>
+    <string name="import_mochy_backup_title">Резервная копия Mochy</string>
+    <string name="import_providers_other_header">Другие сервисы</string>
+    <string name="import_other_services_title">Amazon Music, SoundCloud, Pandora…</string>
+
+    <!-- Account Import Screen -->
+    <string name="account_resync_looking">Поиск новых треков в %1$s…</string>
+    <string name="account_resync_missing">Не удалось найти %1$s там.</string>
+    <string name="account_import_signin_title">Войти в %1$s</string>
+    <string name="account_import_resync_subtitle">На официальной странице %1$s. Mochy читает только тот плейлист, который вы синхронизируете заново</string>
+    <string name="account_import_signin_subtitle">На официальной странице %1$s. Mochy читает только ваши плейлисты</string>
+    <string name="account_import_ytm_needs_signin">Для импорта из YouTube Music используется аккаунт YouTube в приложении. Войдите и выберите плейлисты.</string>
+    <string name="account_import_reading_count">(%1$d из %2$d)</string>
+    <string name="account_import_stop">Остановить</string>
+    <string name="account_import_try_again">Попробовать снова</string>
+    <string name="account_import_signin_again">Войти снова</string>
+    <string name="account_import_pick_resync_prompt">Не удалось найти «%1$s» в вашей библиотеке %2$s по названию. Какой это плейлист?</string>
+    <string name="account_import_not_in_account">Его нет в этом аккаунте</string>
+    <string name="account_import_in_library_count">%1$d в вашей библиотеке</string>
+    <string name="account_import_song_single">1 трек</string>
+    <string name="account_import_songs_multiple">%1$d треков</string>
+    <string name="account_import_signed_in_service">Вы вошли в %1$s</string>
+    <string name="account_import_choose_what">Выберите, что импортировать</string>
+    <string name="account_import_btn_single">Импортировать 1 выбранный</string>
+    <string name="account_import_btn_multiple">Импортировать выбранные (%1$d)</string>
+    <string name="account_import_select_all">Выбрать все</string>
+    <string name="account_import_select_none">Снять выбор</string>
+    <string name="account_import_ytm_sync_on_notice">Синхронизация библиотеки включена, поэтому сохранённые плейлисты YouTube уже есть в вашей библиотеке. Импорт создаст отдельные локальные копии.</string>
+    <string name="account_import_no_playlists">В этом аккаунте нет плейлистов.</string>
+
+    <!-- Import Progress Screen -->
+    <string name="import_progress_title_resync">Синхронизация</string>
+    <string name="import_progress_title_importing">Импорт</string>
+    <string name="import_progress_songs_count">%1$d из %2$d треков</string>
+    <string name="import_progress_status_stopped">Остановлено</string>
+    <string name="import_progress_status_resync_failed">Ошибка синхронизации</string>
+    <string name="import_progress_status_done">Готово</string>
+    <string name="import_progress_status_no_import">Импорт не выполняется</string>
+    <string name="import_progress_starting">Запуск…</string>
+    <string name="import_progress_background_hint">Вы можете покинуть эту страницу — импорт продолжится в фоне и отправит уведомление по завершении.</string>
+    <string name="import_progress_found_ytm">Найдено в YouTube Music</string>
+    <string name="import_progress_fraction">%1$d из %2$d</string>
+    <string name="import_progress_added_to">Добавлено в «%1$s»</string>
+    <string name="import_progress_new_playlists">Новые плейлисты</string>
+    <string name="import_progress_songs_liked">Понравившиеся треки</string>
+    <string name="import_progress_not_found">Не найдено</string>
+    <string name="import_progress_youtube_failures">Импортировано сюда, но не полностью на YouTube: %1$s</string>
+    <string name="import_progress_stop_import">Остановить импорт</string>
+    <string name="import_progress_done_btn">Готово</string>
+    <string name="import_progress_copy_not_found">Скопировать ненайденные треки</string>
+    <string name="import_progress_copied_toast">Скопировано треков: %1$d</string>
+    <string name="import_progress_liked_songs_fallback">Любимые треки</string>
+    <string name="import_progress_unmatched_more">и ещё %1$d. Скопируйте список, чтобы увидеть все.</string>
+
+    <!-- Import Sync Components -->
+    <string name="import_component_from_source">Импорт из %1$s</string>
+    <string name="import_component_paste">Вставить</string>
+    <string name="import_component_continue">Продолжить</string>
+    <string name="import_component_link_prompt">Вставьте ссылку на публичный плейлист или альбом. Поделитесь ею из %1$s через «Копировать ссылку».</string>
+    <string name="import_component_failed_title">Не удалось импортировать</string>
+    <string name="import_component_already_running">Импорт уже выполняется</string>
+    <string name="import_component_liked_songs_count">любимых треков: %1$d</string>
+    <string name="import_component_playlists_summary_single">1 плейлист · %1$d треков</string>
+    <string name="import_component_playlists_summary_multiple">плейлистов: %1$d · треков: %2$d</string>
+    <string name="import_component_and_more"> и ещё %1$d</string>
+    <string name="import_component_search_notice">Каждый трек ищется в YouTube Music. Для больших библиотек это займёт несколько минут — вы можете закрыть эту страницу, пока идёт поиск.</string>
+    <string name="import_component_mirror_yt_title">Также создать в YouTube</string>
+    <string name="import_component_mirror_yt_desc">Плейлисты и лайки также будут добавлены в ваш аккаунт YouTube.</string>
+    <string name="import_component_mirror_yt_sync_likes">Синхронизация с YouTube поддерживает одинаковые лайки с обеих сторон, поэтому эти лайки всё равно добавятся в YouTube при следующей синхронизации.</string>
+</resources>

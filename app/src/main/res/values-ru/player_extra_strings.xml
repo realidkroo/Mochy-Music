@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Логи воспроизведения -->
+    <string name="playback_logs_clip_label">Логи воспроизведения</string>
+
+    <!-- Панель управления загрузками -->
+    <string name="storage_manage_sort_by">Сортировка — </string>
+    <string name="storage_manage_sort_size">размер</string>
+    <string name="storage_manage_sort_name">название</string>
+    <string name="storage_manage_sort_recent">недавно скачанные</string>
+    <string name="storage_manage_sort_most_played">чаще слушали</string>
+    <string name="storage_manage_sort_least_played">реже слушали</string>
+    <string name="storage_manage_done">Готово</string>
+    <string name="storage_manage_remove_one">Удалить 1 трек · %1$s</string>
+    <string name="storage_manage_remove_many">Удалить %1$d треков · %2$s</string>
+    <string name="storage_manage_confirm_remove_one">Удалить эту загрузку?</string>
+    <string name="storage_manage_confirm_remove_many">Удалить %1$d загрузок?</string>
+    <string name="storage_manage_confirm_message">Они удалятся с телефона, но останутся в вашей библиотеке и будут воспроизводиться по сети.</string>
+    <string name="storage_manage_confirm_action">Удалить</string>
+    <string name="storage_manage_search_placeholder">Поиск по загрузкам</string>
+    <string name="storage_manage_song_single">трек</string>
+    <string name="storage_manage_song_plural">треков</string>
+    <string name="storage_manage_empty_note">Пока ничего не скачано. Скачанные треки появятся здесь.</string>
+    <string name="storage_manage_no_match">Нет загрузок, соответствующих «%1$s».</string>
+    <string name="storage_manage_shelf_biggest">Самые большие</string>
+    <string name="storage_manage_shelf_less_listened">Редко слушаете</string>
+    <string name="storage_manage_shelf_less_listened_sub">Скачаны давно и почти не включались</string>
+    <string name="storage_manage_all">Все</string>
+    <string name="storage_manage_unpick">Снять выбор</string>
+    <string name="storage_manage_pick_all">Выбрать все</string>
+
+    <!-- Меню и панели плейлиста -->
+    <string name="sheet_label_recents">недавние</string>
+    <string name="sheet_label_results">результаты</string>
+    <string name="sheet_label_all">все</string>
+
+    <!-- Устройство вывода -->
+    <string name="ps_device_usb_audio">USB-аудио</string>
+    <string name="ps_device_usb_dac">USB-ЦАП</string>
+</resources>

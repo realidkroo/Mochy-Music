@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- stream info's banner and the sheet around the report -->
+    <string name="aa_banner_title">Информация об аудиофайле</string>
+    <string name="aa_banner_desc">Спектрограмма, громкость, истинный пик и проверка на lossless по всей композиции</string>
+    <string name="aa_title">Анализ аудио</string>
+    <string name="aa_reading">Чтение всей композиции</string>
+    <string name="aa_reading_progress">%1$s из %2$s</string>
+    <string name="aa_reading_speed">в %1$s× быстрее воспроизведения</string>
+    <string name="aa_reading_hint">Анализ идёт только пока открыта эта страница. Результат сохраняется, поэтому в следующий раз откроется сразу.</string>
+    <string name="aa_failed">Не удалось прочитать композицию. Проверьте подключение и попробуйте снова.</string>
+    <string name="aa_try_again">Попробовать снова</string>
+    <string name="aa_read_again">Прочитать заново</string>
+    <string name="aa_read_in">Прочитано за %1$s с</string>
+    <string name="aa_unknown">Неизвестно</string>
+
+    <!-- units, with the number in front -->
+    <string name="aa_db">%1$s дБ</string>
+    <string name="aa_dbfs">%1$s dBFS</string>
+    <string name="aa_dbtp">%1$s dBTP</string>
+    <string name="aa_lufs">%1$s LUFS</string>
+    <string name="aa_lufs_unit">LUFS</string>
+    <string name="aa_lu">%1$s LU</string>
+    <string name="aa_khz">%1$s кГц</string>
+    <string name="aa_hz">%1$s Гц</string>
+    <string name="aa_bpm">%1$s BPM</string>
+    <string name="aa_kbps">%1$s кбит/с</string>
+    <string name="aa_mb">%1$s МБ</string>
+    <string name="aa_seconds">%1$s с</string>
+    <string name="aa_percent">%1$s%%</string>
+    <string name="aa_at">на %1$s</string>
+
+    <!-- the lossless check -->
+    <string name="aa_check_title">Проверка lossless</string>
+    <string name="aa_expected">Ожидается: %1$s</string>
+    <string name="aa_expected_lossless">%1$s · %2$s / %3$d бит</string>
+    <string name="aa_expected_lossy">%1$s · %2$s</string>
+    <string name="aa_codec_unknown">Неизвестный формат</string>
+    <string name="aa_chip_genuine">Подлинный · %1$d%%</string>
+    <string name="aa_chip_flagged">Под вопросом · %1$d%%</string>
+    <string name="aa_chip_expected">Как ожидалось</string>
+    <string name="aa_chip_unclear">Неясно</string>
+    <string name="aa_verdict_lossless">Настоящий lossless</string>
+    <string name="aa_verdict_lossless_detail">Среза кодека нет нигде. Звук доходит до %1$s — как в настоящем мастере без потерь.</string>
+    <string name="aa_verdict_transcode">Источник с потерями в lossless-файле</string>
+    <string name="aa_verdict_transcode_detail">Резкий фильтр нижних частот кодека обрезает всё выше %1$s. До сохранения в lossless этот файл был сжат с потерями, поэтому звучать лучше оригинала он не будет.</string>
+    <string name="aa_verdict_upsampled">Апсемплинг, не настоящий Hi-Res</string>
+    <string name="aa_verdict_upsampled_detail">Звук обрывается на %1$s — значит, этот Hi-Res файл сделан из мастера 44,1 или 48 кГц.</string>
+    <string name="aa_verdict_stream">Поток с потерями (lossy)</string>
+    <string name="aa_verdict_stream_detail">%1$s по своей природе сжимает звук с потерями, и его кодировщик срезает верх на %2$s. Для этого формата это нормально.</string>
+    <string name="aa_verdict_stream_detail_full">%1$s по своей природе сжимает звук с потерями, но в этом файле спектр сохраняется вплоть до %2$s.</string>
+    <string name="aa_verdict_unclear">Нельзя определить</string>
+    <string name="aa_verdict_unclear_detail">Звук доходит только до %1$s — наверху слишком мало сигнала, чтобы судить о файле.</string>
+    <string name="aa_bit_depth">Разрядность</string>
+    <string name="aa_bits">%1$d бит</string>
+    <string name="aa_bits_used">Каждый бит несёт звук</string>
+    <string name="aa_bits_padded">%1$d-битный звук в %2$d-битном файле</string>
+    <string name="aa_bits_lossy">Нет, сжатие с потерями</string>
+    <string name="aa_bits_lossy_sub">У аудио с потерями нет фиксированной разрядности</string>
+    <string name="aa_bits_float">С плавающей точкой</string>
+    <string name="aa_bits_decoder16">Декодер этого телефона выдаёт только 16 бит, поэтому младшие биты файла прочитать не удалось.</string>
+    <string name="aa_bandwidth">Полоса частот</string>
+    <string name="aa_bandwidth_sub">Где заканчивается звук</string>
+    <string name="aa_bandwidth_cut">Срез на %1$s</string>
+    <string name="aa_stereo">Стерео</string>
+    <string name="aa_stereo_sub">Фазовая корреляция</string>
+    <string name="aa_mono">Моно</string>
+
+    <!-- spectrogram and spectrum -->
+    <string name="aa_spectrogram">Спектрограмма</string>
+    <string name="aa_scale_log">Лог.</string>
+    <string name="aa_scale_linear">Линейная</string>
+    <string name="aa_channel_all">Все</string>
+    <string name="aa_channel_left">Л</string>
+    <string name="aa_channel_right">П</string>
+    <string name="aa_inspect_hint">Нажмите на график или проведите пальцем, чтобы посмотреть любую точку</string>
+    <string name="aa_probe">%1$s · %2$s · %3$s</string>
+    <string name="aa_spectrum">Спектр</string>
+    <string name="aa_spectrum_peak">Пиковые значения</string>
+    <string name="aa_spectrum_average">Среднее</string>
+    <string name="aa_floor_16">Порог 16 бит</string>
+    <string name="aa_floor_24">Порог 24 бит</string>
+    <string name="aa_inspect_spectrum_hint">Нажмите на график или проведите пальцем, чтобы посмотреть частоту</string>
+    <string name="aa_probe_spectrum">%1$s · среднее %2$s · пик %3$s</string>
+    <string name="aa_tone">Тональный баланс</string>
+    <string name="aa_tone_sub">Саб-бас</string>
+    <string name="aa_tone_sub_range">Ниже 20 Гц</string>
+    <string name="aa_tone_bass">Бас</string>
+    <string name="aa_tone_bass_range">От 20 до 250 Гц</string>
+    <string name="aa_tone_mid">Середина</string>
+    <string name="aa_tone_mid_range">От 250 Гц до 4 кГц</string>
+    <string name="aa_tone_treble">Высокие</string>
+    <string name="aa_tone_treble_range">От 4 до 12 кГц</string>
+    <string name="aa_tone_air">Воздух</string>
+    <string name="aa_tone_air_range">Выше 12 кГц</string>
+
+    <!-- loudness, dynamics and stereo -->
+    <string name="aa_loudness">Громкость</string>
+    <string name="aa_integrated">Интегральная, EBU R128</string>
+    <string name="aa_range">Диапазон</string>
+    <string name="aa_max_momentary">Макс. мгновенная</string>
+    <string name="aa_max_short">Макс. кратковременная</string>
+    <string name="aa_true_peak">Истинный пик</string>
+    <string name="aa_plr">Пик к громкости (PLR)</string>
+    <string name="aa_suggested_gain">Рекомендованное усиление</string>
+    <string name="aa_suggested_gain_sub">До -18 LUFS</string>
+    <string name="aa_hot_master">Перегруженный мастер: межсэмпловые пики выходят за 0 dBFS, поэтому они могут клипповать в ЦАП или после регулировки громкости и эффектов.</string>
+    <string name="aa_dynamics">Динамика</string>
+    <string name="aa_dr">DR%1$d</string>
+    <string name="aa_dr_great">Очень динамично</string>
+    <string name="aa_dr_good">Хорошая динамика</string>
+    <string name="aa_dr_fair">Немного сжато</string>
+    <string name="aa_dr_compressed">Сильно сжато</string>
+    <string name="aa_dr_crushed">Пережато</string>
+    <string name="aa_per_channel">Л %1$s · П %2$s</string>
+    <string name="aa_peak">Пик</string>
+    <string name="aa_rms">RMS</string>
+    <string name="aa_crest">Крест-фактор</string>
+    <string name="aa_clipping">Клиппинг</string>
+    <string name="aa_clipping_none">Нет</string>
+    <plurals name="aa_clipped_runs">
+        <item quantity="one">%1$s участок с клиппингом</item>
+        <item quantity="few">%1$s участка с клиппингом</item>
+        <item quantity="many">%1$s участков с клиппингом</item>
+        <item quantity="other">%1$s участков с клиппингом</item>
+    </plurals>
+    <plurals name="aa_decoder_overs">
+        <item quantity="one">%1$s сэмпл выше полной шкалы</item>
+        <item quantity="few">%1$s сэмпла выше полной шкалы</item>
+        <item quantity="many">%1$s сэмплов выше полной шкалы</item>
+        <item quantity="other">%1$s сэмплов выше полной шкалы</item>
+    </plurals>
+    <string name="aa_overs">Межсэмпловые перегрузки</string>
+    <string name="aa_dc">Постоянное смещение (DC)</string>
+    <string name="aa_channel_line_left">Левый: пик %1$s dBFS, RMS %2$s dBFS, крест-фактор %3$s дБ, DR %4$s</string>
+    <string name="aa_channel_line_right">Правый: пик %1$s dBFS, RMS %2$s dBFS, крест-фактор %3$s дБ, DR %4$s</string>
+    <string name="aa_stereo_image">Стереопанорама</string>
+    <string name="aa_corr_mono">Почти моно</string>
+    <string name="aa_corr_safe">Широко и безопасно для одного динамика</string>
+    <string name="aa_corr_wide">Очень широко, часть звука теряется на одном динамике</string>
+    <string name="aa_corr_phase">В противофазе, звук пропадает на одном динамике</string>
+    <string name="aa_balance">Баланс</string>
+    <string name="aa_balance_centre">По центру</string>
+    <string name="aa_balance_left">Л +%1$s дБ</string>
+    <string name="aa_balance_right">П +%1$s дБ</string>
+    <string name="aa_side_mid">Side к Mid</string>
+    <string name="aa_out_of_phase">Противофаза</string>
+
+    <!-- mastering score -->
+    <string name="aa_mastering">Оценка мастеринга</string>
+    <string name="aa_out_of_100">из 100</string>
+    <string name="aa_grade_excellent">Отлично</string>
+    <string name="aa_grade_good">Хорошо</string>
+    <string name="aa_grade_average">Средне</string>
+    <string name="aa_grade_loud">Громко</string>
+    <string name="aa_grade_crushed">Пережато</string>
+    <string name="aa_score_dynamics">Динамика</string>
+    <string name="aa_score_peaks">Пики</string>
+    <string name="aa_score_clipping">Клиппинг</string>
+    <string name="aa_score_part">%1$d/%2$d</string>
+    <string name="aa_mastering_note">Эта оценка отражает качество мастеринга композиции, а не качество самого файла.</string>
+
+    <!-- the file -->
+    <string name="aa_file">Файл</string>
+    <string name="aa_codec">Кодек</string>
+    <string name="aa_codec_lossless">%1$s, без потерь</string>
+    <string name="aa_codec_lossy">%1$s, с потерями</string>
+    <string name="aa_sample_rate">Частота дискретизации</string>
+    <string name="aa_nyquist">Частота Найквиста</string>
+    <string name="aa_file_bits">Разрядность файла</string>
+    <string name="aa_decoded_as">Декодировано как</string>
+    <string name="aa_decoded_8">8-бит целое</string>
+    <string name="aa_decoded_16">16-бит целое</string>
+    <string name="aa_decoded_24">24-бит целое</string>
+    <string name="aa_decoded_32">32-бит целое</string>
+    <string name="aa_decoded_float">32-бит float</string>
+    <string name="aa_bitrate">Битрейт</string>
+    <string name="aa_channels">Каналы</string>
+    <string name="aa_channels_stereo">Стерео</string>
+    <string name="aa_channels_n">Каналов: %1$d</string>
+    <string name="aa_duration">Длительность</string>
+    <string name="aa_size">Размер</string>
+    <string name="aa_samples">Сэмплы</string>
+    <string name="aa_leading">Тишина в начале</string>
+    <string name="aa_trailing">Тишина в конце</string>
+    <string name="aa_gaps">Разрывы</string>
+    <string name="aa_gaps_none">Нет</string>
+    <plurals name="aa_gaps_count">
+        <item quantity="one">%1$d разрыв, %2$s с</item>
+        <item quantity="few">%1$d разрыва, %2$s с</item>
+        <item quantity="many">%1$d разрывов, %2$s с</item>
+        <item quantity="other">%1$d разрывов, %2$s с</item>
+    </plurals>
+    <string name="aa_tempo">Темп</string>
+    <string name="aa_key">Тональность</string>
+
+    <string name="aa_how_title">Как это измеряется</string>
+    <string name="aa_how_body">Каждый сэмпл композиции декодируется на этом телефоне и считывается за один проход в полном разрешении декодера. Спектрограмма строится через STFT с окном Блэкмана — Харриса и отдельным БПФ для каждого канала, откалиброванным так, чтобы синусоида полной амплитуды давала 0 дБ. Громкость измеряется по стандарту ITU-R BS.1770-4 с гейтированием EBU R128, диапазон громкости — по EBU Tech 3342, а истинный пик — стандартным фильтром с 4× передискретизацией. DR — измеритель динамического диапазона Pleasurize Music Foundation. Проверка lossless ищет в долговременном спектре резкий фильтр нижних частот, характерный для кодека, а разрядность определяется по младшему значащему биту, который используется хотя бы одним сэмплом.</string>
+</resources>

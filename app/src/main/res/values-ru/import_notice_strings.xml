@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_notice_channel">Импорт музыки</string>
+    <string name="import_notice_finished">Импорт завершён</string>
+    <string name="import_notice_matched">Найдено %1$d из %2$d треков</string>
+    <string name="import_notice_resync_failed">Не удалось заново синхронизировать «%1$s». %2$s</string>
+    <plurals name="import_notice_added_missing">
+        <item quantity="one">В «%2$s» добавлен %1$d новый трек. Ещё %3$d не удалось найти в YouTube Music</item>
+        <item quantity="few">В «%2$s» добавлено %1$d новых трека. Ещё %3$d не удалось найти в YouTube Music</item>
+        <item quantity="many">В «%2$s» добавлено %1$d новых треков. Ещё %3$d не удалось найти в YouTube Music</item>
+        <item quantity="other">В «%2$s» добавлено %1$d новых треков. Ещё %3$d не удалось найти в YouTube Music</item>
+    </plurals>
+    <plurals name="import_notice_added">
+        <item quantity="one">В «%2$s» добавлен %1$d новый трек</item>
+        <item quantity="few">В «%2$s» добавлено %1$d новых трека</item>
+        <item quantity="many">В «%2$s» добавлено %1$d новых треков</item>
+        <item quantity="other">В «%2$s» добавлено %1$d новых треков</item>
+    </plurals>
+    <plurals name="import_notice_missing">
+        <item quantity="one">Не удалось найти %1$d новый трек в YouTube Music</item>
+        <item quantity="few">Не удалось найти %1$d новых трека в YouTube Music</item>
+        <item quantity="many">Не удалось найти %1$d новых треков в YouTube Music</item>
+        <item quantity="other">Не удалось найти %1$d новых треков в YouTube Music</item>
+    </plurals>
+    <string name="import_notice_up_to_date">Плейлист «%1$s» актуален</string>
+    <string name="import_notice_many_added">Добавлено новых треков: %1$d; обновлено плейлистов: %2$d</string>
+    <plurals name="import_notice_many_current">
+        <item quantity="one">Ваш %1$d импортированный плейлист актуален</item>
+        <item quantity="few">Ваши %1$d импортированных плейлиста актуальны</item>
+        <item quantity="many">Ваши %1$d импортированных плейлистов актуальны</item>
+        <item quantity="other">Ваши %1$d импортированных плейлистов актуальны</item>
+    </plurals>
+    <string name="import_notice_many_failed">Не удалось синхронизировать заново %1$s</string>
+    <string name="import_notice_preview_failed">Не удалось открыть предпросмотр CSV-файла</string>
+    <string name="media_info_copied">%1$s скопировано</string>
+    <string name="update_notice_available">Вышел Mochy %1$s</string>
+    <string name="update_notice_details">Нажмите, чтобы узнать, что нового.</string>
+</resources>

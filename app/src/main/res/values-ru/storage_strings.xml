@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- usage at the top of the page -->
+    <string name="storage_overall">Всего</string>
+    <string name="storage_legend_mochy">Mochy</string>
+    <string name="storage_legend_yours">Ваше хранилище</string>
+    <string name="storage_free">Свободно %1$s</string>
+    <string name="storage_measuring">Подсчитываем, сколько места занимает Mochy…</string>
+    <string name="storage_uses">Mochy занимает %1$s вашего хранилища (%2$s), из них:</string>
+    <string name="storage_uses_drives">Mochy занимает %1$s на %2$d накопителях, из них:</string>
+    <string name="storage_breakdown_title">Использование памяти приложением Mochy</string>
+    <string name="storage_legend_cache">Кэш</string>
+    <string name="storage_legend_downloads">Скачанная музыка и локальные файлы</string>
+    <string name="storage_legend_database">База данных</string>
+    <string name="storage_legend_local_covers">Обложки локальных треков</string>
+    <string name="storage_legend_app_data">Данные приложения</string>
+
+    <!-- cutting the junk -->
+    <string name="storage_junk_title">Вот список того, что можно сделать, чтобы освободить место</string>
+    <string name="storage_hint_full">Память телефона почти заполнена.</string>
+    <string name="storage_hint_cache">Проще всего очистить кэш. Это освободит %1$s, а треки просто будут снова загружаться из сети.</string>
+    <string name="storage_hint_downloads">Больше всего места занимают скачанные треки. В разделе «Управление загрузками» показаны самые тяжёлые и те, которые вы почти не слушаете.</string>
+    <string name="storage_cache_limit">Лимит кэша музыки</string>
+    <string name="storage_cache_none">Без кэша</string>
+    <string name="storage_cache_unlimited">Неограниченно</string>
+    <string name="storage_cache_off">Выкл.</string>
+    <string name="storage_cache_mb">%1$d МБ</string>
+    <string name="storage_cache_gb">%1$d ГБ</string>
+    <string name="storage_cache_applies_later">Новый лимит вступит в силу при следующем запуске Mochy.</string>
+    <string name="storage_remove_downloads">Удалить все загрузки</string>
+    <string name="storage_remove_downloads_title">Удалить все загрузки?</string>
+    <string name="storage_remove_downloads_message">Все скачанные треки будут удалены с этого телефона. Они останутся в вашей библиотеке и снова будут воспроизводиться из сети, поэтому понадобится интернет.</string>
+    <string name="storage_clear_cache">Удалить весь кэш музыки и обложек</string>
+    <string name="storage_clear_cache_title">Очистить кэш?</string>
+    <string name="storage_clear_cache_message">Треки, сохранённые при прослушивании, и обложки будут удалены. Они снова загрузятся по мере прослушивания и просмотра. Библиотека и загрузки останутся на месте.</string>
+    <string name="storage_clear_cache_action">Очистить кэш</string>
+    <string name="storage_clear_local_covers">Очистить обложки локальных треков</string>
+    <string name="storage_local_covers_detail">%1$s изображений, сохранённых из ваших музыкальных файлов</string>
+    <string name="storage_clear_local_covers_title">Очистить обложки локальных треков?</string>
+    <string name="storage_clear_local_covers_message">Изображения, которые Mochy сохранил из ваших музыкальных файлов, будут удалены. Сами треки и исходные файлы останутся нетронутыми. Обложка трека вернётся при его воспроизведении, а «Библиотека → Локальные → Пересканировать» вернёт их все сразу.</string>
+    <string name="storage_clear_local_covers_action">Очистить обложки</string>
+    <string name="storage_manage_downloads">Управление загрузками</string>
+
+    <!-- where things are saved, and exporting songs -->
+    <string name="storage_or">Или</string>
+    <string name="storage_downloads_place">Выберите, куда сохраняются загрузки</string>
+    <string name="storage_cache_place">Выберите, куда сохраняется кэш</string>
+    <string name="storage_export_downloads">Экспортировать скачанные треки в папку</string>
+    <string name="storage_moving">Перемещение… %1$d%%</string>
+    <string name="storage_move_failed">Не удалось переместить всё, поэтому ничего не изменилось. Попробуйте снова.</string>
+    <string name="storage_place_phone">Этот телефон</string>
+    <string name="storage_place_card">Карта памяти</string>
+    <string name="storage_place_sheet_downloads">Куда сохраняются загрузки</string>
+    <string name="storage_place_sheet_cache">Куда сохраняется кэш</string>
+    <string name="storage_place_note_downloads">Все скачанные треки переносятся вместе со своими текстами. Для завершения Mochy один раз перезапустится.</string>
+    <string name="storage_place_note_cache">Кэш начнёт накапливаться заново на новом месте. Для завершения Mochy один раз перезапустится.</string>
+    <string name="storage_place_card_note">На карте памяти Mochy сохраняет файлы в собственную папку, которую Android очистит при удалении Mochy.</string>
+    <string name="storage_place_choose_folder">Выбрать папку</string>
+    <string name="storage_place_folder_note">Mochy сохраняет данные в папку Mochy внутри выбранной вами, так что всё остальное в ней останется нетронутым.</string>
+    <string name="storage_place_access_needed">Для сохранения в %1$s приложению Mochy нужен доступ ко всем файлам. Android запросит его в Настройках.</string>
+    <string name="storage_place_allow_access">Разрешить доступ</string>
+    <string name="storage_place_no_access">Mochy не получил доступ и не может туда сохранять. Разрешите доступ или выберите другую папку.</string>
+    <string name="storage_place_folder_unsupported">Эту папку нельзя использовать. Выберите папку на этом телефоне или на карте памяти.</string>
+    <string name="storage_place_free">Свободно %1$s из %2$s</string>
+    <string name="storage_place_here_now">Сейчас сохраняется сюда</string>
+    <string name="storage_place_no_room">Недостаточно места</string>
+    <string name="storage_place_move">Переместить сюда</string>
+    <string name="storage_place_move_downloads_title">Переместить загрузки в «%1$s»?</string>
+    <string name="storage_place_move_cache_title">Переместить кэш в «%1$s»?</string>
+    <string name="storage_place_move_downloads_message">Загрузки приостановятся на время копирования %1$s. По завершении Mochy перезапустится, а старая копия будет очищена.</string>
+    <string name="storage_place_move_cache_message">Текущий кэш будет очищен, а Mochy перезапустится, после чего прослушиваемые треки будут сохраняться на новом месте.</string>
+    <string name="storage_place_move_action">Переместить и перезапустить</string>
+
+    <string name="storage_export_sheet_title">Экспорт скачанных треков</string>
+    <string name="storage_export_note">Они копируются в папку mochy-preserve в выбранном вами месте. Ваши загрузки останутся там, где были.</string>
+    <string name="storage_export_layout_playlists">Музыка и плейлисты</string>
+    <string name="storage_export_layout_playlists_detail">Отдельная папка для каждого плейлиста и любимых треков, остальное — в папке Music</string>
+    <string name="storage_export_layout_albums">Альбомы</string>
+    <string name="storage_export_layout_albums_detail">Отдельная папка для каждого альбома, треки без альбома — в папке Music</string>
+    <string name="storage_export_covers">Обложки</string>
+    <string name="storage_export_lyrics">Тексты песен</string>
+    <string name="storage_export_pick">Выбрать папку</string>
+    <string name="storage_export_destination">Куда экспортировать</string>
+    <string name="storage_export_to_card">Экспортировать на %1$s</string>
+    <string name="storage_export_card_detail">Сохраняет в папку mochy-preserve на вашей карте памяти</string>
+    <string name="storage_export_pick_folder">Другая папка</string>
+    <string name="storage_export_pick_folder_detail">Выберите любую папку на этом телефоне или карте памяти</string>
+    <string name="storage_export_progress">Экспорт… %1$d из %2$d</string>
+    <string name="storage_export_starting">Подготовка треков…</string>
+    <string name="storage_export_failed">Экспорт прервался на полпути. Проверьте выбранную папку и попробуйте снова.</string>
+    <plurals name="storage_export_done">
+        <item quantity="one">Экспортирован %d трек</item>
+        <item quantity="few">Экспортировано %d трека</item>
+        <item quantity="many">Экспортировано %d треков</item>
+        <item quantity="other">Экспортировано %d треков</item>
+    </plurals>
+    <plurals name="storage_export_skipped">
+        <item quantity="one">%d трек был скачан не полностью и пропущен</item>
+        <item quantity="few">%d трека были скачаны не полностью и пропущены</item>
+        <item quantity="many">%d треков были скачаны не полностью и пропущены</item>
+        <item quantity="other">%d треков были скачаны не полностью и пропущены</item>
+    </plurals>
+
+    <!-- moving to a new phone -->
+    <string name="storage_transfer_title">Переезжаете на новый телефон? Заберите всё с собой</string>
+    <string name="storage_export_user_data">Экспортировать данные пользователя</string>
+    <string name="storage_import_user_data">Импортировать данные пользователя</string>
+    <string name="storage_transfer_exporting">Экспорт…</string>
+    <string name="storage_transfer_exporting_percent">Экспорт… %1$d%%</string>
+    <string name="storage_transfer_exported">Экспортировано! Импортируйте этот .zip в Mochy на другом телефоне</string>
+    <string name="storage_transfer_importing">Импорт…</string>
+    <string name="storage_transfer_importing_percent">Импорт… %1$d%%, по завершении Mochy перезапустится</string>
+    <string name="storage_transfer_restarting">Готово, перезапуск…</string>
+    <string name="storage_import_title">Заменить вашу библиотеку?</string>
+    <string name="storage_import_message">Всё, что сейчас есть в Mochy, включая библиотеку, историю, загрузки и настройки, будет заменено данными из архива. Ваши входы в аккаунты останутся без изменений. Для завершения Mochy один раз перезапустится.</string>
+    <string name="storage_import_action">Выбрать .zip</string>
+</resources>
