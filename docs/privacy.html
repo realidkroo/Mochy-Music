@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mochy Socials Privacy</title>
-<meta name="description" content="What Mochy's Socials and Listen 2gather keep about you, and how to delete it.">
+<title>Mochy Privacy</title>
+<meta name="description" content="What Mochy's Socials, Listen 2gather and module store keep about you, and how to delete it.">
 <link rel="canonical" href="https://mochy.fun/privacy.html">
-<meta property="og:title" content="Mochy Socials Privacy">
-<meta property="og:description" content="What Mochy's Socials and Listen 2gather keep about you, and how to delete it.">
+<meta property="og:title" content="Mochy Privacy">
+<meta property="og:description" content="What Mochy's Socials, Listen 2gather and module store keep about you, and how to delete it.">
 <meta property="og:url" content="https://mochy.fun/privacy.html">
 <meta property="og:image" content="https://mochy.fun/assets/img/og.png">
 <meta property="og:type" content="website">
@@ -60,11 +60,14 @@
 <main>
   <div class="rel-watermark" aria-hidden="true">PRIVACY</div>
   <article class="privacy">
-    <h1>Socials and Listen 2gather</h1>
+    <h1>Privacy</h1>
     <p class="updated">Updated 14 December 2026</p>
 
-    <p>Mochy works without an account. Everything here only applies once you sign in on the <b>Socials</b> page or
-    join a Listen 2gather room. Your music, history and library stay on your phone.</p>
+    <p>Mochy works without an account. Everything here only applies once you sign in on the <b>Socials</b> page, join a
+    Listen 2gather room, or use the <b>module store</b> and its bot in Mochy's Discord server. Your music, history and
+    library stay on your phone.</p>
+
+    <h2>Socials and Listen 2gather</h2>
 
     <h2>What Mochy's server keeps</h2>
     <ul>
@@ -105,6 +108,27 @@
     <p>Open your profile in the app, tap <b>⋯</b> and choose <b>Delete profile</b>. Your profile, your shared playlists,
     your place in other people's playlists, your follows and your sessions are removed straight away. Signing out only
     signs out; it doesn't delete anything.</p>
+
+    <h2>The module store and its Discord bot</h2>
+    <p>The module store in the app lists modules people post in the module forum of Mochy's Discord server. A bot reads
+    that forum and runs the server's commands. Here's what it keeps:</p>
+    <ul>
+      <li><b>Published modules:</b> when a maker runs <b>/publish</b>, the bot keeps the post's title, the message words
+        used as its description, the maker's Discord name and id, and copies of the module file and pictures, so the
+        store keeps working after Discord's own file links run out. <b>/unpublish</b> removes the listing.</li>
+      <li><b>Signing in to the store:</b> the app signs in with Discord through the store's server and only ever holds a
+        random session. The server keeps your Discord login so it can check, about once an hour, that you're still in
+        the server and which roles you have (some modules are for certain roles). Signing out in the store, or 60 days
+        without using it, ends the session.</li>
+      <li><b>Download counts:</b> one count per person per module every six hours, kept only as totals, never who
+        downloaded what.</li>
+      <li><b>Moderation:</b> warnings, mutes, bans and channel locks keep the member's id, the reason, who did it and
+        when, plus a note in a staff-only log channel. Moderators can revoke them.</li>
+      <li><b>Auto replies:</b> the bot reads messages in channels it can see only to match the replies staff set up. It
+        doesn't keep those messages.</li>
+    </ul>
+    <p>The bot never uses message content to train AI or machine learning models, and nothing it keeps is sold or
+    shared.</p>
 
     <h2>Questions</h2>
     <p>Ask in <a href="https://discord.gg/NTmqVphbRY" target="_blank" rel="noopener noreferrer">Mochy's Discord server</a>.</p>
