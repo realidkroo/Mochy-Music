@@ -23,6 +23,7 @@ class AudioFxChainProcessor(
     private val reverb: ReverbAudioProcessor,
     private val loudness: LoudnessAudioProcessor,
     private val eightD: EightDAudioProcessor,
+    private val seatPan: com.mochyy.mochymusic.eq.audio.SeatPanAudioProcessor,
     private val silence: SilenceDetectorAudioProcessor,
     private val haptic: HapticAudioProcessor,
     private val crossmix: CrossmixTransitionAudioProcessor,
@@ -58,6 +59,7 @@ class AudioFxChainProcessor(
         tryConfigure(BitReverb, reverb)
         tryConfigure(BitLoudness, loudness)
         tryConfigure(BitEightD, eightD)
+        tryConfigure(BitSeat, seatPan)
         tryConfigure(BitSilence, silence)
         tryConfigure(BitHaptic, haptic)
         tryConfigure(BitCrossmix, crossmix)
@@ -132,6 +134,11 @@ class AudioFxChainProcessor(
             cur = eightD.getOutput()
             owned = true
         }
+        if ((activeMask and BitSeat) != 0 && !seatPan.canBypass()) {
+            seatPan.queueInput(cur)
+            cur = seatPan.getOutput()
+            owned = true
+        }
         if ((activeMask and BitSilence) != 0 && !silence.canBypass()) {
             silence.inspect(cur)
         }
@@ -173,6 +180,7 @@ class AudioFxChainProcessor(
         if ((activeMask and BitReverb) != 0) reverb.queueEndOfStream()
         if ((activeMask and BitLoudness) != 0) loudness.queueEndOfStream()
         if ((activeMask and BitEightD) != 0) eightD.queueEndOfStream()
+        if ((activeMask and BitSeat) != 0) seatPan.queueEndOfStream()
         if ((activeMask and BitSilence) != 0) silence.queueEndOfStream()
         if ((activeMask and BitHaptic) != 0) haptic.queueEndOfStream()
         if ((activeMask and BitCrossmix) != 0) crossmix.queueEndOfStream()
@@ -199,6 +207,7 @@ class AudioFxChainProcessor(
         if ((activeMask and BitReverb) != 0) reverb.flush()
         if ((activeMask and BitLoudness) != 0) loudness.flush()
         if ((activeMask and BitEightD) != 0) eightD.flush()
+        if ((activeMask and BitSeat) != 0) seatPan.flush()
         if ((activeMask and BitSilence) != 0) silence.flush()
         if ((activeMask and BitHaptic) != 0) haptic.flush()
         if ((activeMask and BitCrossmix) != 0) crossmix.flush()
@@ -217,6 +226,7 @@ class AudioFxChainProcessor(
         reverb.reset()
         loudness.reset()
         eightD.reset()
+        seatPan.reset()
         silence.reset()
         haptic.reset()
         crossmix.reset()
@@ -234,5 +244,6 @@ class AudioFxChainProcessor(
         private const val BitSilence = 1 shl 7
         private const val BitHaptic = 1 shl 8
         private const val BitCrossmix = 1 shl 9
+        private const val BitSeat = 1 shl 10
     }
 }

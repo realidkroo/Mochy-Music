@@ -1,0 +1,21 @@
+{
+  "name": "coming back within 30 seconds keeps your seat; staying away longer gives it up",
+  "room": { "size": 4, "roomBased": true },
+  "steps": [
+    { "open": "host" },
+    { "send": "host", "msg": { "t": "hello", "v": 1, "hostKey": "HOSTKEY", "name": "Roo" } },
+    { "open": "a" },
+    { "send": "a", "msg": { "t": "hello", "v": 1, "name": "Ann" } },
+    { "expect": "a", "msg": { "t": "welcome", "you": { "memberId": "$save:a" } } },
+    { "send": "a", "msg": { "t": "seat", "index": 1 } },
+    { "close": "a" },
+    { "expect": "host", "msg": { "t": "members", "members": [{ "name": "Roo" }, { "name": "Ann", "away": true, "seat": 1 }] } },
+    { "advance": 20000 },
+    { "open": "a2" },
+    { "send": "a2", "msg": { "t": "hello", "v": 1, "name": "Ann", "memberId": "$a" } },
+    { "expect": "a2", "msg": { "t": "welcome", "you": { "memberId": "$a" }, "room": { "seats": [null, "$a", null, null] } } },
+    { "close": "a2" },
+    { "advance": 30001 },
+    { "expect": "host", "msg": { "t": "members", "members": [{ "name": "Roo" }], "seats": [null, null, null, null] } }
+  ]
+}

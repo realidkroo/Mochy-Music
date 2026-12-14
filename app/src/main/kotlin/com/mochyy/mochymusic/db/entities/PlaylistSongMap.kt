@@ -28,4 +28,10 @@ data class PlaylistSongMap(
     @ColumnInfo(index = true) val songId: String,
     val position: Int = 0,
     val setVideoId: String? = null,
+    /** this song's entry in the shared copy on mochy's server; null until it's been sent */
+    val remoteEntryId: String? = null,
+    /** the shared copy's sortable key for where this song sits */
+    val remotePos: String? = null,
+    /** who put it in the shared playlist, by their mochy id */
+    val addedBy: String? = null,
 )

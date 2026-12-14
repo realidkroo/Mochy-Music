@@ -43,6 +43,17 @@ object ProfileStore {
         oldPath?.let { deleteOldPhoto(app, it) }
     }
 
+    /** Drops the local picture, so socials show the discord one again. */
+    suspend fun removePhoto(context: Context) = withContext(NonCancellable + Dispatchers.IO) {
+        val app = context.applicationContext
+        var oldPath: String? = null
+        app.dataStore.edit { prefs ->
+            oldPath = prefs[ProfilePicUriKey]
+            prefs.remove(ProfilePicUriKey)
+        }
+        oldPath?.let { deleteOldPhoto(app, it) }
+    }
+
     /** Removes a picture this class copied earlier; anything else (a content uri, someone else's file) stays. */
     private fun deleteOldPhoto(context: Context, path: String) {
         val file = File(path)

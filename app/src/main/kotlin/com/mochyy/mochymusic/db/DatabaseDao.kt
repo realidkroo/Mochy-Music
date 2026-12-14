@@ -295,6 +295,10 @@ interface DatabaseDao {
     @Query("SELECT COALESCE(SUM(playTime), 0) FROM event")
     fun totalListeningTimeMs(): Flow<Long>
 
+    /** Listening time since a moment, in milliseconds; this year's total on the social profile. */
+    @Query("SELECT COALESCE(SUM(playTime), 0) FROM event WHERE timestamp >= :from")
+    suspend fun listeningTimeSinceMs(from: LocalDateTime): Long
+
     @Query(
         """
         SELECT s.*
@@ -1587,6 +1591,26 @@ interface DatabaseDao {
     @Transaction
     @Query("DELETE FROM playlist_song_map WHERE playlistId = :playlistId")
     fun clearPlaylist(playlistId: String)
+
+    /** Playlists that have a shared copy on mochy's server. */
+    @Query("SELECT * FROM playlist WHERE remoteId IS NOT NULL")
+    fun sharedPlaylists(): Flow<List<PlaylistEntity>>
+
+    @Query("SELECT * FROM playlist WHERE remoteId = :remoteId LIMIT 1")
+    fun playlistByRemoteId(remoteId: String): PlaylistEntity?
+
+    /** A playlist's songs in order, as bare rows, for shared playlist sync to compare against the server. */
+    @Query("SELECT * FROM playlist_song_map WHERE playlistId = :playlistId ORDER BY position")
+    fun songMapsFlow(playlistId: String): Flow<List<PlaylistSongMap>>
+
+    @Query("UPDATE playlist_song_map SET remoteEntryId = :entryId, remotePos = :pos, addedBy = COALESCE(:addedBy, addedBy) WHERE id = :rowId")
+    fun setRemoteEntry(rowId: Int, entryId: String, pos: String?, addedBy: String?)
+
+    @Query("UPDATE playlist_song_map SET position = position + 1 WHERE playlistId = :playlistId AND position >= :from")
+    fun shiftPositionsFrom(playlistId: String, from: Int)
+
+    @Query("UPDATE playlist_song_map SET position = position - 1 WHERE playlistId = :playlistId AND position > :after")
+    fun closePositionGap(playlistId: String, after: Int)
 
     @Transaction
     @Query("SELECT * FROM artist WHERE name = :name")

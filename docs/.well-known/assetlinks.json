@@ -1,0 +1,37 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.mochy.mochymusic",
+      "sha256_cert_fingerprints": [
+        "76:66:0F:E9:AF:DE:54:A5:85:0C:1E:A3:27:53:D3:D4:9E:9F:56:67:DC:7A:F0:9F:EA:A1:FD:82:3D:E7:DA:6A",
+        "A0:ED:96:28:91:98:4C:29:E8:B7:CB:C0:63:49:79:58:41:D5:2A:B2:0C:93:AE:2D:5A:DF:11:83:84:BB:1B:A2"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.mochy.mochymusic.debug",
+      "sha256_cert_fingerprints": ["A0:ED:96:28:91:98:4C:29:E8:B7:CB:C0:63:49:79:58:41:D5:2A:B2:0C:93:AE:2D:5A:DF:11:83:84:BB:1B:A2"]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.mochy.mochymusic.profileable",
+      "sha256_cert_fingerprints": ["A0:ED:96:28:91:98:4C:29:E8:B7:CB:C0:63:49:79:58:41:D5:2A:B2:0C:93:AE:2D:5A:DF:11:83:84:BB:1B:A2"]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.mochy.mochymusic.fast",
+      "sha256_cert_fingerprints": ["A0:ED:96:28:91:98:4C:29:E8:B7:CB:C0:63:49:79:58:41:D5:2A:B2:0C:93:AE:2D:5A:DF:11:83:84:BB:1B:A2"]
+    }
+  }
+]

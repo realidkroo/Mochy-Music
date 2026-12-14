@@ -47,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import com.mochyy.mochymusic.ui.screens.social.showInviteCollaboratorSheet
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalUriHandler
@@ -180,10 +181,11 @@ fun LocalPlaylistScreen(
     val haptic = LocalHapticFeedback.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val syncUtils = com.mochyy.mochymusic.LocalSyncUtils.current
-    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
-    val queueTitle by playerConnection.queueTitle.collectAsState()
-    val activePlaylistId by playerConnection.activePlaylistId.collectAsState()
+    // read playback states only in the header and track rows so playback flips skip recomposing the whole playlist
+    val isPlayingState = playerConnection.isEffectivelyPlaying.collectAsState()
+    val mediaMetadataState = playerConnection.mediaMetadata.collectAsState()
+    val queueTitleState = playerConnection.queueTitle.collectAsState()
+    val activePlaylistIdState = playerConnection.activePlaylistId.collectAsState()
 
     val playlist by viewModel.playlist.collectAsState()
     val imported by viewModel.imported.collectAsState()
@@ -231,20 +233,32 @@ fun LocalPlaylistScreen(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val revealSeen = rememberRevealSeenState()
+    // stage initial track rows by one frame so the cover morph launches without waiting on a full row subcomposition pass
+    var tracksReady by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!tracksReady) {
+            androidx.compose.runtime.withFrameNanos { }
+            tracksReady = true
+        }
+    }
 
     var isSearching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
 
-    val filteredSongs = remember(songs, query) {
-        if (query.text.isEmpty()) {
+    val queryText = query.text
+    val asyncFilteredSongs by produceState(initialValue = songs, songs, queryText) {
+        value = if (queryText.isEmpty()) {
             songs
         } else {
-            songs.filter { song ->
-                song.song.song.title.contains(query.text, ignoreCase = true) ||
-                    song.song.artists.fastAny { it.name.contains(query.text, ignoreCase = true) }
+            withContext(Dispatchers.Default) {
+                songs.filter { song ->
+                    song.song.song.title.contains(queryText, ignoreCase = true) ||
+                        song.song.artists.fastAny { it.name.contains(queryText, ignoreCase = true) }
+                }
             }
         }
     }
+    val filteredSongs = if (queryText.isEmpty()) songs else asyncFilteredSongs
 
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(isSearching) {
@@ -307,7 +321,10 @@ fun LocalPlaylistScreen(
         }
     }
 
-    LaunchedEffect(songs) {
+    // only mirror into mutableSongs when reordering or mix-it needs live drag mutations so normal opens render songs directly on frame zero
+    val needsMutableOrder = isEditingOrder || isMixItMode
+    LaunchedEffect(songs, needsMutableOrder) {
+        if (!needsMutableOrder) return@LaunchedEffect
         mutableSongs.apply {
             clear()
             addAll(songs)
@@ -431,16 +448,31 @@ fun LocalPlaylistScreen(
     val featuredArtists = rememberFeaturedArtists(songs, { songs.flatMap { it.song.artists } }, id = { it.id }, name = { it.name })
     val creatorAvatar = profilePicUri.takeIf { it.isNotBlank() }?.let { if (it.contains("://")) it else "file://$it" }
     val uriHandler = LocalUriHandler.current
-    // a playlist imported from a service credits whoever made it there, the rest are the user's own
-    val creators = remember(imported, accountName, creatorAvatar) {
+    // a shared playlist shows who's in it, one imported from a service credits whoever made it there, the rest are the user's own
+    val members by viewModel.members.collectAsState()
+    val creators = remember(imported, accountName, creatorAvatar, members) {
         val author = imported?.authorName
         when {
+            members.isNotEmpty() -> members.map { CreatorUi(name = it.name, avatarUrl = it.avatar) }
             author != null -> listOf(CreatorUi(name = author, avatarUrl = imported?.authorAvatarUrl))
             accountName.isNotBlank() -> listOf(CreatorUi(name = accountName, avatarUrl = creatorAvatar))
             else -> emptyList()
         }
     }
-    val onCreatorClick: ((CreatorUi) -> Unit)? = imported?.authorUrl?.let { url ->
+    // a shared playlist catches up with everyone else's edits while it's open
+    val remoteId = playlist?.playlist?.remoteId
+    LaunchedEffect(remoteId) {
+        if (remoteId == null) return@LaunchedEffect
+        while (true) {
+            viewModel.syncShared()
+            kotlinx.coroutines.delay(SharedRefreshMs)
+        }
+    }
+    val onCreatorClick: ((CreatorUi) -> Unit)? = if (members.isNotEmpty()) {
+        { creator: CreatorUi ->
+            members.firstOrNull { it.name == creator.name }?.let { navController.navigate(com.mochyy.mochymusic.ui.screens.social.SocialRoutes.profile(it.handle)) }
+        }
+    } else imported?.authorUrl?.let { url ->
         { _: CreatorUi ->
             // a youtube channel opens in the app, anything else on its own site
             val channel = YouTubeChannelRegex.find(url)?.groupValues?.get(1)
@@ -541,6 +573,27 @@ fun LocalPlaylistScreen(
                     mixItFallbackLabel = fallbackLabel,
                     onMixIt = { enterMixItMode() },
                     navController = navController,
+                    // only playlists that live here can be shared: not youtube's, and not a copy that follows someone else's
+                    onCollaborate = if (currentPlaylist.playlist.browseId == null && currentPlaylist.playlist.remoteRole != com.mochyy.mochymusic.social.SharedPlaylists.Follower) {
+                        {
+                            menuState.dismiss()
+                            menuState.showInviteCollaboratorSheet(
+                                makeInvite = { viewModel.invite() },
+                                openSocials = { navController.navigate(com.mochyy.mochymusic.ui.screens.social.SocialRoutes.Socials) },
+                            )
+                        }
+                    } else null,
+                    stopSharingLabel = when (currentPlaylist.playlist.remoteRole) {
+                        com.mochyy.mochymusic.social.SharedPlaylists.Owner -> R.string.playlist_stop_sharing
+                        com.mochyy.mochymusic.social.SharedPlaylists.Editor -> R.string.playlist_leave_shared
+                        com.mochyy.mochymusic.social.SharedPlaylists.Follower -> R.string.playlist_stop_following
+                        else -> null
+                    },
+                    onStopSharing = {
+                        coroutineScope.launch {
+                            if (!viewModel.stopSharing()) com.mochyy.mochymusic.ui.component.TopToaster.error(context.getString(R.string.playlist_stop_failed))
+                        }
+                    },
                 )
             }
         }
@@ -623,13 +676,15 @@ fun LocalPlaylistScreen(
             else -> null
         },
         overlay = {
-            DraggableScrollbar(
-                modifier = Modifier
-                    .padding(LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues())
-                    .align(Alignment.CenterEnd),
-                scrollState = lazyListState,
-                headerItems = headerItems
-            )
+            if (tracksReady) {
+                DraggableScrollbar(
+                    modifier = Modifier
+                        .padding(LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues())
+                        .align(Alignment.CenterEnd),
+                    scrollState = lazyListState,
+                    headerItems = headerItems
+                )
+            }
             SnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
@@ -659,8 +714,8 @@ fun LocalPlaylistScreen(
             }
         } else if (!isSearching) {
             item(key = "playlist_header") {
-                val isThisQueue = queueTitle == currentPlaylist.playlist.name &&
-                    (!mixItEnabled || activePlaylistId == currentPlaylist.id)
+                val isThisQueue = queueTitleState.value == currentPlaylist.playlist.name &&
+                    (!mixItEnabled || activePlaylistIdState.value == currentPlaylist.id)
                 val savedRemote = currentPlaylist.playlist.browseId != null && !currentPlaylist.playlist.isEditable
                 Column(modifier = Modifier.fillMaxWidth()) {
                     PlaylistHeader(
@@ -672,7 +727,7 @@ fun LocalPlaylistScreen(
                             context.resources.getQuantityString(R.plurals.n_song, songs.size, songs.size),
                             playlistLength,
                         ),
-                        isPlaying = isThisQueue && isPlaying,
+                        isPlaying = isThisQueue && isPlayingState.value,
                         onPlayClick = {
                             if (isThisQueue && (!mixItEnabled || queueMatchesPlaylistOrder(playerConnection, songs))) {
                                 playerConnection.togglePlayPause()
@@ -708,7 +763,13 @@ fun LocalPlaylistScreen(
             }
         }
 
-        val displayedSongs = if (isSearching) filteredSongs else mutableSongs
+        if (!tracksReady) return@PlaylistDetailScaffold
+
+        val displayedSongs = when {
+            isSearching -> filteredSongs
+            needsMutableOrder && mutableSongs.isNotEmpty() -> mutableSongs
+            else -> songs
+        }
         itemsIndexed(
             items = displayedSongs,
             key = { _, song -> song.map.id },
@@ -720,13 +781,14 @@ fun LocalPlaylistScreen(
             ) {
                 val currentItem by rememberUpdatedState(song)
                 val nextSong = if (isMixItMode && index < displayedSongs.lastIndex) displayedSongs[index + 1] else null
-                val cachedBpm by produceState<Int?>(initialValue = null, key1 = song.song.id, key2 = isMixItMode) {
-                    value = if (isMixItMode) {
-                        withContext(Dispatchers.IO) {
+                // skip spawning a bpm coroutine per row outside mix-it mode
+                val cachedBpm = if (isMixItMode) {
+                    produceState<Int?>(initialValue = null, key1 = song.song.id) {
+                        value = withContext(Dispatchers.IO) {
                             playerConnection.cachedTrackBpm(song.song.id)
                         }
-                    } else null
-                }
+                    }.value
+                } else null
 
                 fun deleteFromPlaylist() {
                     val browseId = playlist?.playlist?.browseId
@@ -782,7 +844,7 @@ fun LocalPlaylistScreen(
                 }
 
                 val content: @Composable () -> Unit = {
-                    val active = song.song.id == mediaMetadata?.id
+                    val active = song.song.id == mediaMetadataState.value?.id
                     val baseSubtitle = remember(song.song.artists, song.song.song.duration) {
                         "${song.song.artists.joinToString { it.name }} • ${makeTimeString(song.song.song.duration * 1000L)}"
                     }
@@ -793,11 +855,12 @@ fun LocalPlaylistScreen(
                         title = song.song.song.title,
                         subtitle = "$baseSubtitle$bpmSuffix",
                         isActive = active,
-                        isPlaying = active && isPlaying,
+                        isPlaying = active && isPlayingState.value,
                         modifier = Modifier.revealOnAppear(
                             key = "track_${song.map.id}",
                             seenState = revealSeen,
-                            delayMillis = minOf(index, 8) * 28,
+                            delayMillis = if (index < 9) index * 28 else 0,
+                            skipNow = { lazyListState.isScrollInProgress },
                         ),
                         onClick = {
                             if (inSelectMode) {
@@ -812,12 +875,17 @@ fun LocalPlaylistScreen(
                                     existing = existing,
                                 )
                             } else if (
-                                song.song.id == mediaMetadata?.id &&
-                                (!mixItEnabled || (activePlaylistId == currentPlaylist.id && queueMatchesPlaylistOrder(playerConnection, songs)))
+                                song.song.id == mediaMetadataState.value?.id &&
+                                (!mixItEnabled || (activePlaylistIdState.value == currentPlaylist.id && queueMatchesPlaylistOrder(playerConnection, songs)))
                             ) {
                                 playerConnection.togglePlayPause()
                             } else {
-                                play(songs, startIndex = songs.indexOfFirst { it.map.id == song.map.id })
+                                val startAt = if (!isSearching && index < songs.size && songs[index].map.id == song.map.id) {
+                                    index
+                                } else {
+                                    songs.indexOfFirst { it.map.id == song.map.id }.coerceAtLeast(0)
+                                }
+                                play(songs, startIndex = startAt)
                             }
                         },
                         onLongClick = {
@@ -1100,3 +1168,6 @@ private fun playlistSortLabel(type: PlaylistSongSortType): Int = when (type) {
     PlaylistSongSortType.ARTIST -> R.string.sort_by_artist
     PlaylistSongSortType.PLAY_TIME -> R.string.sort_by_play_time
 }
+
+// how often an open shared playlist asks for everyone else's edits
+private const val SharedRefreshMs = 30_000L

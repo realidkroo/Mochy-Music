@@ -935,6 +935,12 @@ class MusicService :
     )
     @Volatile
     private var needsFinePositionWake = true
+
+    /** true while in a listen 2gather room: the position is read finely and silence is never skipped, since either would pull this phone off the room's time */
+    val roomMode = MutableStateFlow(false)
+
+    /** a tiny speed change (0.985 to 1.015) that pulls this phone back in step with the room; 1 outside a room */
+    val roomSpeedNudge = MutableStateFlow(1f)
     // lyrics in the notification rest while nobody can see them
     private val screenOnFlow = MutableStateFlow(true)
     private var screenReceiverRegistered = false
@@ -986,7 +992,7 @@ class MusicService :
 
     // floating, car, island lyrics and lock screen player follow the song after the app hides, so the playback thread reads their flags live
     private fun wantsFinePosition(): Boolean =
-        needsFinePositionWake || floatingLyrics?.isOpen == true || carLyrics?.isActive == true || islandLyrics?.isActive == true ||
+        needsFinePositionWake || roomMode.value || floatingLyrics?.isOpen == true || carLyrics?.isActive == true || islandLyrics?.isActive == true ||
             com.mochyy.mochymusic.ui.player.lockscreen.LockScreenController.isVisible
 
     // the session's new wrapper, with the old one let go so it can't keep a finished player alive
@@ -1241,9 +1247,11 @@ class MusicService :
         // audio fx speed and pitch go on the playing player, the equalizer and effects update live without a reload
         scope.launch {
             // a song with its own speed and pitch plays at those, every other song at audio lab's
-            combine(audioLab.playback, songTuning.all, currentMediaMetadata) { settings, tunings, metadata ->
-                tunings[metadata?.id]?.let { PlaybackParameters(it.speed, it.pitch) }
+            combine(audioLab.playback, songTuning.all, currentMediaMetadata, roomSpeedNudge) { settings, tunings, metadata, nudge ->
+                val base = tunings[metadata?.id]?.let { PlaybackParameters(it.speed, it.pitch) }
                     ?: PlaybackParameters(settings.speed, settings.pitch)
+                // the room's nudge rides on top; pitch stays, so it can't be heard
+                if (nudge == 1f) base else PlaybackParameters(base.speed * nudge, base.pitch)
             }
                 .distinctUntilChanged()
                 // a dragged slider sends dozens of steps a second; the player takes the latest one at most every SpeedApplyGapMs
@@ -1452,8 +1460,7 @@ class MusicService :
                 transport.effect = effect
             }
 
-        dataStore.data
-            .map { (it[SkipSilenceKey] ?: false) to (it[SkipSilenceInstantKey] ?: false) }
+        combine(dataStore.data, roomMode) { prefs, inRoom -> ((prefs[SkipSilenceKey] ?: false) && !inRoom) to (prefs[SkipSilenceInstantKey] ?: false) }
             .distinctUntilChanged()
             .collectLatest(scope) { (skipSilence, instantSkip) ->
                 player.skipSilenceEnabled = skipSilence
@@ -1782,6 +1789,7 @@ class MusicService :
             reverb = reverbProcessor,
             loudness = loudnessProcessor,
             eightD = eightDProcessor,
+            seatPan = com.mochyy.mochymusic.eq.audio.SeatPanAudioProcessor(),
             silence = silenceProcessor,
             haptic = hapticAudioProcessor,
             crossmix = crossmixProcessor,
@@ -5469,9 +5477,9 @@ class MusicService :
     private fun initializeCast() {
         if (dataStore.get(com.mochyy.mochymusic.constants.EnableGoogleCastKey, true)) {
             try {
+                // defer heavy cast sdk setup until the output sheet starts discovery
                 castConnectionHandler = CastConnectionHandler(this, scope, this)
-                castConnectionHandler?.initialize()
-                timber.log.Timber.d("Google Cast initialized")
+                timber.log.Timber.d("Google Cast handler ready")
             } catch (e: Exception) {
                 timber.log.Timber.e(e, "Failed to initialize Google Cast")
             }
@@ -5672,6 +5680,11 @@ class MusicService :
             found += index
         }
         return found
+    }
+
+    /** Listen 2gather's next song, read ahead like the queue's neighbours, so switching to it doesn't wait on the network. */
+    fun warmRoomNext(mediaId: String) {
+        scope.launch(Dispatchers.IO) { runCatching { warmStart(mediaId) } }
     }
 
     // reads a song's first bytes through the player's own data source, which keeps them in the player's cache

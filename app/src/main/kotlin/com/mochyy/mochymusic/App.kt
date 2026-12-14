@@ -18,6 +18,7 @@ import coil3.memory.MemoryCache
 import coil3.svg.SvgDecoder
 import coil3.request.CachePolicy
 import coil3.request.allowHardware
+import coil3.request.allowRgb565
 import coil3.request.crossfade
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.catalog.CatalogLocale
@@ -66,6 +67,12 @@ class App : Application(), SingletonImageLoader.Factory {
     // only built once a tv is paired, it pulls in the downloads
     @Inject
     lateinit var phoneLink: dagger.Lazy<com.mochyy.mochymusic.link.phone.PhoneLinkHost>
+
+    @Inject
+    lateinit var socials: dagger.Lazy<com.mochyy.mochymusic.social.Socials>
+
+    @Inject
+    lateinit var sharedPlaylists: dagger.Lazy<com.mochyy.mochymusic.social.SharedPlaylists>
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
@@ -150,6 +157,22 @@ class App : Application(), SingletonImageLoader.Factory {
             com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
             phoneLink.get().refresh()
             com.mochyy.mochymusic.link.phone.PhoneLinkService.start(this@App)
+        }
+
+        applicationScope.launch(Dispatchers.Main) {
+            // the social profile's listening time follows along whenever mochy comes to the front, after the intro so it never shares the first frames
+            com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
+            // shared playlists catch up at the same moment, and start sending your edits as you make them
+            val push = {
+                applicationScope.launch(Dispatchers.IO) {
+                    socials.get().pushListeningTimeSoon()
+                    sharedPlaylists.get().start()
+                    sharedPlaylists.get().syncAllSoon()
+                }
+            }
+            androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(
+                androidx.lifecycle.LifecycleEventObserver { _, event -> if (event == androidx.lifecycle.Lifecycle.Event.ON_START) push() },
+            )
         }
 
         applicationScope.launch(Dispatchers.IO) {
@@ -335,6 +358,7 @@ class App : Application(), SingletonImageLoader.Factory {
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        if (!isMainProcess(this) || !::applicationScope.isInitialized) return
         com.mochyy.mochymusic.utils.AppMemory.onTrimMemory(this, level, applicationScope)
     }
 
@@ -353,6 +377,7 @@ class App : Application(), SingletonImageLoader.Factory {
             // covers ease in as they arrive; coil skips the fade for ones already in memory, so scrolling back never flickers
             crossfade(300)
             allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+            allowRgb565(true)
 
             memoryCache {
                 // scale coil's bitmap pool by device ram tier so tv boxes, low-ram and mid-tier phones stay well below ram caps

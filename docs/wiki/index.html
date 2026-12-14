@@ -4513,6 +4513,60 @@ unzip -l neon-night.mochyymodule.zip</code></pre>
 <p class="aside">plans may change as development progresses. <a href="https://www.figma.com/board/NWTElXRZ21LaaJotjuOe8D/Untitled?node-id=0-1">open the board in figma</a> to see it full screen.</p>
 </article>
 
+<article class="page" id="l2g-host" data-group="Listen 2gather" data-title="Host your own server">
+<h1>Host your own server</h1>
+<p class="sub">listen 2gather for you and your friends, no accounts</p>
+<p>listening together needs a server to pass little messages between phones. mochy has its own (you sign in with discord for that one), but anyone can run one for their friends. yours only does rooms: no discord, no accounts, just a name and an optional password.</p>
+<div class="note">on the same wi-fi you don't need a server at all, pick <b>local</b> on the socials page and your phone hosts the room itself.</div>
+
+<h2>what your server sees</h2>
+<ul>
+  <li>the <b>name</b> each person goes by in mochy, and what's playing in each room (title, artists, a youtube id when there is one) and where people sit.</li>
+  <li>ip addresses, like any website.</li>
+</ul>
+<p>it never gets anyone's discord login or mochy session, and never the music itself. every phone plays the song from its own sources, the server only says "play this from 0:42 at this moment". rooms live in memory and are gone when they end.</p>
+
+<h2>run it</h2>
+<p>you need node 23.6 or newer (or docker). grab the server, then:</p>
+<pre><code>npm install --omit=dev
+PUBLIC_URL=https://l2g.example.com JOIN_PASSWORD=change-me node src/node/main.ts</code></pre>
+<p>or with docker, edit <code>docker-compose.yml</code> (set <code>PUBLIC_URL</code>, and <code>JOIN_PASSWORD</code> if you don't want strangers making rooms) and run <code>docker compose up -d</code>.</p>
+
+<h2>settings</h2>
+<div class="tbl"><table>
+  <tr><th>setting</th><th>what it does</th><th>default</th></tr>
+  <tr><td><code>NAME</code></td><td>what mochy shows for your server</td><td>Listen 2gather server</td></tr>
+  <tr><td><code>PUBLIC_URL</code></td><td>the address people type into mochy</td><td>http://localhost:8080</td></tr>
+  <tr><td><code>PORT</code></td><td>the port it listens on</td><td>8080</td></tr>
+  <tr><td><code>JOIN_PASSWORD</code></td><td>needed to make or join a room</td><td>none</td></tr>
+  <tr><td><code>MAX_ROOMS</code></td><td>rooms open at once</td><td>200</td></tr>
+  <tr><td><code>MAX_ROOM_SIZE</code></td><td>people per room, 2 to 6</td><td>6</td></tr>
+  <tr><td><code>TRUST_PROXY</code></td><td>set to 1 behind caddy, nginx or a tunnel</td><td>off</td></tr>
+</table></div>
+
+<h2>https and websockets</h2>
+<p>phones on mobile data need <code>https://</code>, and rooms use websockets, so put the server behind something that does both. the easiest is <b>caddy</b>, it gets the certificate by itself:</p>
+<pre><code>l2g.example.com {
+    reverse_proxy 127.0.0.1:8080
+}</code></pre>
+<p>at home with no open ports, a <b>cloudflare tunnel</b> works too: <code>cloudflared tunnel --url http://localhost:8080</code>. with nginx, pass the <code>Upgrade</code> and <code>Connection</code> headers through and set <code>proxy_read_timeout</code> above 60 seconds.</p>
+
+<h2>add it in mochy</h2>
+<ol>
+  <li>open <b>socials</b>, then listen together, and tap the server pill at the top (it says <code>https://mochy.fun/l2g</code> at first).</li>
+  <li>type your address, like <code>l2g.example.com</code>, and tap add.</li>
+  <li>the dot turns <b>green</b> when mochy can reach it, <b>red</b> when it can't. you can check by hand too: <code>https://l2g.example.com/l2g/health</code> should show your server's name.</li>
+  <li>make a room, read the six digit code out loud, and your friends add the same server and join.</li>
+</ol>
+
+<h2>something's wrong?</h2>
+<ul>
+  <li><b>red dot:</b> open <code>/l2g/health</code> in your phone's browser. if that fails it's the address, the certificate or the firewall.</li>
+  <li><b>someone hears nothing:</b> their sources can't find that song. rooms work best when everyone can play from youtube.</li>
+  <li><b>drops every minute:</b> your proxy closes quiet websockets, raise its read timeout above 60 seconds.</li>
+</ul>
+</article>
+
 <article class="page" id="faq" data-group="More" data-title="FAQ &amp; safety">
 <h1>FAQ</h1>
 <p class="sub">the questions i get most</p>

@@ -113,7 +113,7 @@ class MusicDatabase(
 }
 
 // bump this with every schema change and add its migration to AllMigrations, the import checks old exports against it too
-const val MusicDatabaseVersion = 49
+const val MusicDatabaseVersion = 50
 
 @Database(
     entities = [
@@ -208,6 +208,7 @@ val AllMigrations: Array<Migration>
         MIGRATION_46_47,
         MIGRATION_47_48,
         MIGRATION_48_49,
+        MIGRATION_49_50,
     )
 
 val MIGRATION_1_2 =
@@ -988,5 +989,25 @@ val MIGRATION_48_49 =
             if ("localFolder" !in columns) {
                 db.execSQL("ALTER TABLE `song` ADD COLUMN `localFolder` TEXT")
             }
+        }
+    }
+
+val MIGRATION_49_50 =
+    object : Migration(49, 50) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // shared playlists: the copy on mochy's server, the version this phone has, your role and who's in it, plus each song's entry and place there
+            fun columnsOf(table: String) = db.query("PRAGMA table_info(`$table`)").use { cursor ->
+                val name = cursor.getColumnIndex("name")
+                buildSet { while (cursor.moveToNext()) add(cursor.getString(name)) }
+            }
+            val playlist = columnsOf("playlist")
+            if ("remoteId" !in playlist) db.execSQL("ALTER TABLE `playlist` ADD COLUMN `remoteId` TEXT")
+            if ("remoteVersion" !in playlist) db.execSQL("ALTER TABLE `playlist` ADD COLUMN `remoteVersion` INTEGER")
+            if ("remoteRole" !in playlist) db.execSQL("ALTER TABLE `playlist` ADD COLUMN `remoteRole` TEXT")
+            if ("remoteMembers" !in playlist) db.execSQL("ALTER TABLE `playlist` ADD COLUMN `remoteMembers` TEXT")
+            val songs = columnsOf("playlist_song_map")
+            if ("remoteEntryId" !in songs) db.execSQL("ALTER TABLE `playlist_song_map` ADD COLUMN `remoteEntryId` TEXT")
+            if ("remotePos" !in songs) db.execSQL("ALTER TABLE `playlist_song_map` ADD COLUMN `remotePos` TEXT")
+            if ("addedBy" !in songs) db.execSQL("ALTER TABLE `playlist_song_map` ADD COLUMN `addedBy` TEXT")
         }
     }

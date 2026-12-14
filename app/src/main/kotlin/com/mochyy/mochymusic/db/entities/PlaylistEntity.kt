@@ -38,6 +38,14 @@ data class PlaylistEntity(
     val mixItEnabled: Boolean = false,
     /** What unconfigured pairs use when Mix It is on: null follows the app transition setting. */
     val mixItFallback: String? = null,
+    /** the shared copy's id on mochy's server; null for a playlist that only lives on this phone */
+    val remoteId: String? = null,
+    /** the shared copy's version this phone has caught up to */
+    val remoteVersion: Int? = null,
+    /** owner, editor, or follower for a read-only copy of someone else's */
+    val remoteRole: String? = null,
+    /** who's in the shared playlist, as the server's json, for the avatars at the top */
+    val remoteMembers: String? = null,
 ) {
     companion object {
         const val LIKED_PLAYLIST_ID = "LP_LIKED"

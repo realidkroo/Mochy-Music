@@ -1,0 +1,17 @@
+{
+  "name": "a guest that never gets ready doesn't hold the room up for more than six seconds",
+  "room": { "size": 3, "roomBased": false },
+  "steps": [
+    { "open": "host" },
+    { "send": "host", "msg": { "t": "hello", "v": 1, "hostKey": "HOSTKEY", "name": "Roo" } },
+    { "open": "slow" },
+    { "send": "slow", "msg": { "t": "hello", "v": 1, "name": "Slow" } },
+    { "send": "host", "msg": { "t": "play", "track": { "title": "Song", "artists": [] } } },
+    { "send": "host", "msg": { "t": "ready", "rev": 1 } },
+    { "advance": 5900 },
+    { "none": "host", "t": "start" },
+    { "advance": 200 },
+    { "expect": "host", "msg": { "t": "start", "rev": 1 } },
+    { "expect": "slow", "msg": { "t": "start", "rev": 1 } }
+  ]
+}

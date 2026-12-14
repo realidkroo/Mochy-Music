@@ -1,0 +1,16 @@
+{
+  "name": "the room ends a minute after the host disappears",
+  "room": { "size": 3, "roomBased": false },
+  "steps": [
+    { "open": "host" },
+    { "send": "host", "msg": { "t": "hello", "v": 1, "hostKey": "HOSTKEY", "name": "Roo" } },
+    { "open": "a" },
+    { "send": "a", "msg": { "t": "hello", "v": 1, "name": "Ann" } },
+    { "close": "host" },
+    { "advance": 59000 },
+    { "none": "a", "t": "bye" },
+    { "advance": 1001 },
+    { "expect": "a", "msg": { "t": "bye", "reason": "host_left" } },
+    { "closed": "a", "code": 1000 }
+  ]
+}

@@ -26,6 +26,7 @@ object SecretVault {
     const val CloudBackupDomain = "cloud_backup"
     const val ModuleFeedDomain = "module_feed"
     const val LinkDomain = "link"
+    const val SocialDomain = "social"
 
     private const val LegacyAlias = "mochy_secrets"
     private const val AliasPrefix = "mochy_k_"

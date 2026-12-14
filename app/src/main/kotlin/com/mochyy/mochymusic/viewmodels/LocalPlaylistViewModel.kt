@@ -22,6 +22,7 @@ import com.mochyy.mochymusic.utils.dataStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.Collator
@@ -43,6 +45,7 @@ constructor(
     @ApplicationContext context: Context,
     private val database: MusicDatabase,
     private val syncUtils: SyncUtils,
+    private val sharedPlaylists: com.mochyy.mochymusic.social.SharedPlaylists,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     val playlistId = savedStateHandle.get<String>("playlistId")!!
@@ -50,7 +53,24 @@ constructor(
     val playlist =
         database
             .playlist(playlistId)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+            .onEach { if (it != null) putCachedPlaylist(playlistId, it) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), getCachedPlaylist(playlistId))
+
+    /** Who's in the shared copy on mochy's server, owner first; empty for a playlist that only lives here. */
+    val members: StateFlow<List<com.mochyy.mochymusic.social.SharedMember>> =
+        playlist
+            .map { it?.playlist?.let(sharedPlaylists::members).orEmpty() }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** An hour-long invite link; the playlist goes onto mochy's server first if it isn't there yet. */
+    suspend fun invite() = sharedPlaylists.invite(playlistId)
+
+    /** The owner deletes the shared copy, anyone else leaves it; the songs stay here either way. */
+    suspend fun stopSharing(): Boolean = sharedPlaylists.stopSharing(playlistId)
+
+    /** Catches a shared playlist up with everyone else's edits; the page calls it while it's open. */
+    suspend fun syncShared() = sharedPlaylists.sync(playlistId)
 
     // the same two way merge as the automatic sync, so songs added here that youtube doesn't have yet stay instead of being wiped
     suspend fun syncNow(): Boolean {
@@ -125,11 +145,16 @@ constructor(
 
                 PlaylistSongSortType.PLAY_TIME -> filteredSongs.sortedBy { it.song.song.totalPlayTime }
             }.reversed(sortDescending && sortType != PlaylistSongSortType.CUSTOM)
-        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        }
+            .distinctUntilChanged()
+            .onEach { putCachedSongs(playlistId, it) }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), getCachedSongs(playlistId))
 
     init {
         viewModelScope.launch {
-
+            // let the opening cover morph settle before syncing or rewriting positions in room
+            delay(650)
             playlist.first { it != null }?.playlist?.browseId?.let { browseId ->
                 syncUtils.syncPlaylist(browseId, playlistId)
             }
@@ -137,6 +162,7 @@ constructor(
 
         // a generated cover takes its colours from the playlist's top song and carries its title so when either changes it is drawn again, and any other cover like a picture the user chose, a remote playlist's own image or the collage of songs is left exactly as it is
         viewModelScope.launch {
+            delay(650)
             combine(playlist.filterNotNull(), database.playlistSongs(playlistId)) { entity, songs ->
                 val top = songs.minWithOrNull(compareBy({ it.map.position }, { it.map.id }))?.song
                 Triple(entity.playlist, top?.id, top?.song?.thumbnailUrl)
@@ -148,6 +174,7 @@ constructor(
         }
 
         viewModelScope.launch(Dispatchers.IO) {
+            delay(650)
             val sortedSongs =
                 database.playlistSongs(playlistId).first().sortedWith(compareBy({ it.map.position }, { it.map.id }))
             if (sortedSongs.indices.any { sortedSongs[it].map.position != it }) {
@@ -159,6 +186,32 @@ constructor(
                     }
                 }
             }
+        }
+    }
+
+    private companion object {
+        private const val MaxCached = 4
+        private val cachedPlaylists = object : LinkedHashMap<String, com.mochyy.mochymusic.db.entities.Playlist>(MaxCached, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, com.mochyy.mochymusic.db.entities.Playlist>?): Boolean =
+                size > MaxCached
+        }
+        private val cachedSongs = object : LinkedHashMap<String, List<PlaylistSong>>(MaxCached, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<PlaylistSong>>?): Boolean =
+                size > MaxCached
+        }
+
+        fun getCachedPlaylist(id: String): com.mochyy.mochymusic.db.entities.Playlist? =
+            synchronized(cachedPlaylists) { cachedPlaylists[id] }
+
+        fun putCachedPlaylist(id: String, value: com.mochyy.mochymusic.db.entities.Playlist) {
+            synchronized(cachedPlaylists) { cachedPlaylists[id] = value }
+        }
+
+        fun getCachedSongs(id: String): List<PlaylistSong> =
+            synchronized(cachedSongs) { cachedSongs[id].orEmpty() }
+
+        fun putCachedSongs(id: String, value: List<PlaylistSong>) {
+            synchronized(cachedSongs) { cachedSongs[id] = value }
         }
     }
 }

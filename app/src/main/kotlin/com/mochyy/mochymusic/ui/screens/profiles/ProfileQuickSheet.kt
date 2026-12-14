@@ -418,6 +418,16 @@ fun ProfileQuickPopupHost(controller: ProfileQuickPopupController) {
                     )
                 }
 
+                PopupActionRow(
+                    iconRes = R.drawable.connect_people,
+                    label = stringResource(R.string.socials_title),
+                    enabled = switchingId == null && !controller.isClosing,
+                    onClick = {
+                        controller.dismiss()
+                        navController.navigate(com.mochyy.mochymusic.ui.screens.social.SocialRoutes.Socials)
+                    },
+                )
+
                 // Local profile switcher group card matching the concept
                 if (otherProfiles.isNotEmpty()) {
                     Column(

@@ -92,6 +92,7 @@ fun OnlineSearchScreen(
     onDismiss: () -> Unit,
     pureBlack: Boolean,
     viewModel: OnlineSearchSuggestionViewModel = hiltViewModel(),
+    peopleViewModel: com.mochyy.mochymusic.viewmodels.PeopleSearchViewModel = hiltViewModel(),
 ) {
     val database = LocalDatabase.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -106,6 +107,9 @@ fun OnlineSearchScreen(
 
     val coroutineScope = rememberCoroutineScope()
     val viewState by viewModel.viewState.collectAsState()
+    // people on mochy, only once signed in to socials
+    val people by peopleViewModel.people.collectAsState()
+    LaunchedEffect(query) { peopleViewModel.query.value = query }
     val context = androidx.compose.ui.platform.LocalContext.current
     val recentSearches by remember { RecentSearches.items(context) }.collectAsState()
 
@@ -229,6 +233,39 @@ fun OnlineSearchScreen(
 
         if (viewState.suggestions.isNotEmpty()) {
             item(key = "suggestions_bottom_spacer") {
+                Spacer(modifier = Modifier.height(16.dp).animateItem())
+            }
+        }
+
+        if (people.isNotEmpty()) {
+            item(key = "people_header") {
+                Text(
+                    text = stringResource(R.string.social_people),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp).animateItem()
+                )
+            }
+        }
+
+        items(people, key = { "person_${it.id}" }, contentType = { "person" }) { person ->
+            com.mochyy.mochymusic.ui.screens.social.PersonRow(
+                person = person,
+                isMe = false,
+                onOpen = {
+                    onDismiss()
+                    navController.navigate(com.mochyy.mochymusic.ui.screens.social.SocialRoutes.profile(person.handle))
+                },
+                onFollow = { peopleViewModel.toggleFollow(person) },
+                modifier = Modifier.animateItem(),
+                textColor = MaterialTheme.colorScheme.onSurface,
+                softColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (people.isNotEmpty()) {
+            item(key = "people_bottom_spacer") {
                 Spacer(modifier = Modifier.height(16.dp).animateItem())
             }
         }

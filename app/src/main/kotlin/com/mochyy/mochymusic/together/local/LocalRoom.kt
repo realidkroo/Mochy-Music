@@ -1,0 +1,380 @@
+// the room logic for listen 2gather on the same wi-fi, a straight port of mochy-server's room.ts so phones can't tell the two apart; both pass the same protocol fixtures
+
+package com.mochyy.mochymusic.together.local
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import kotlin.math.max
+import kotlin.math.min
+
+interface LocalConn {
+    fun send(message: JsonObject)
+    fun close(code: Int, reason: String)
+}
+
+class LocalRoom(
+    val code: String,
+    private val hostKey: String,
+    private var size: Int,
+    private var roomBased: Boolean,
+    private val maxSize: Int = 6,
+    private val now: () -> Long,
+    private val onEnd: () -> Unit,
+) {
+    private class Member(val id: String, var name: String, var host: Boolean, var seat: Int? = null, var awaySince: Long? = null)
+    private class Peer(var memberId: String? = null, var spectator: Boolean = false, val openedAt: Long, val burst: ArrayDeque<Long> = ArrayDeque())
+    private class Suggestion(val id: String, val track: JsonObject, val by: String, val byName: String)
+
+    private val members = mutableListOf<Member>()
+    private val peers = LinkedHashMap<LocalConn, Peer>()
+    private val suggestions = mutableListOf<Suggestion>()
+    private var state = PlayState(at = now())
+    private var barrier: Barrier? = null
+    private var next: JsonElement = JsonNull
+    private var emptySince: Long? = now()
+    var ended = false
+        private set
+
+    private data class PlayState(val rev: Int = 0, val track: JsonElement = JsonNull, val positionMs: Long = 0, val at: Long, val playing: Boolean = false, val speed: Double = 1.0, val waiting: Boolean = false)
+    private class Barrier(val rev: Int, val since: Long, val ready: MutableSet<String> = mutableSetOf())
+
+    @Synchronized
+    fun open(conn: LocalConn) {
+        peers[conn] = Peer(openedAt = now())
+    }
+
+    @Synchronized
+    fun closed(conn: LocalConn) {
+        val peer = peers.remove(conn) ?: return
+        val id = peer.memberId ?: return
+        if (ended) return
+        val member = members.firstOrNull { it.id == id } ?: return
+        if (connOf(id) != null) return
+        member.awaySince = now()
+        markEmpty()
+        broadcast(membersMessage())
+    }
+
+    @Synchronized
+    fun receive(conn: LocalConn, raw: String) {
+        val peer = peers[conn] ?: return
+        if (ended) return
+        val t = now()
+        while (peer.burst.isNotEmpty() && t - peer.burst.first() >= 5_000) peer.burst.removeFirst()
+        peer.burst.addLast(t)
+        if (peer.burst.size > BurstLimit || raw.length > MaxMessage) return kickConn(conn, 4008, "too_fast")
+        val msg = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(raw).jsonObject }.getOrNull() ?: return error(conn, "bad_message")
+        val type = msg.str("t") ?: return error(conn, "bad_message")
+        if (type == "ping") return conn.send(obj("t" to "pong", "t0" to (msg.lng("t0") ?: 0), "ts" to t))
+        if (peer.memberId == null && !peer.spectator) return if (type == "hello") hello(conn, peer, msg) else error(conn, "say_hello_first")
+        if (peer.spectator) return error(conn, "spectator", type)
+        val member = members.firstOrNull { it.id == peer.memberId } ?: return kickConn(conn, 4004, "gone")
+        when (type) {
+            "seat" -> return seat(conn, member, msg["seat"] ?: msg["index"])
+            "ready" -> return ready(member, msg["rev"]?.jsonPrimitive?.intOrNull)
+            "suggest" -> return suggest(conn, member, msg["track"])
+            "leave" -> return leave(member)
+        }
+        if (!member.host) return error(conn, "not_host", type)
+        when (type) {
+            "play" -> play(conn, msg)
+            "state" -> playState(conn, msg)
+            "next" -> nextUp(msg["track"])
+            "settings" -> settings(conn, msg)
+            "kick" -> kick(msg.str("memberId"))
+            "unsuggest" -> unsuggest(msg.str("id"))
+            "end" -> end("ended")
+            else -> error(conn, "unknown", type)
+        }
+    }
+
+    /** The soonest moment something times out, so the host knows when to call [tick]. */
+    @Synchronized
+    fun nextDeadline(): Long? {
+        if (ended) return null
+        val times = mutableListOf<Long>()
+        for (peer in peers.values) if (peer.memberId == null && !peer.spectator) times += peer.openedAt + HelloTimeoutMs
+        for (m in members) m.awaySince?.let { times += it + if (m.host) HostGraceMs else GuestGraceMs }
+        barrier?.let { times += it.since + BarrierMs }
+        emptySince?.let { times += it + EmptyRoomMs }
+        return times.minOrNull()
+    }
+
+    @Synchronized
+    fun tick() {
+        if (ended) return
+        val t = now()
+        for ((conn, peer) in peers.entries.toList()) if (peer.memberId == null && !peer.spectator && t - peer.openedAt >= HelloTimeoutMs) kickConn(conn, 4001, "no_hello")
+        var changed = false
+        for (m in members.toList()) {
+            val away = m.awaySince ?: continue
+            if (t - away < if (m.host) HostGraceMs else GuestGraceMs) continue
+            if (m.host) return end("host_left")
+            members.remove(m)
+            changed = true
+        }
+        if (changed) broadcast(membersMessage())
+        barrier?.let { if (t - it.since >= BarrierMs) start() }
+        emptySince?.let { if (t - it >= EmptyRoomMs) end("idle") }
+    }
+
+    @Synchronized
+    fun shutdown(reason: String) = end(reason)
+
+    private fun hello(conn: LocalConn, peer: Peer, msg: JsonObject) {
+        if (msg["v"]?.jsonPrimitive?.intOrNull != ProtocolVersion) return refuse(conn, "old_protocol")
+        if (msg["spectate"]?.jsonPrimitive?.booleanOrNull == true) {
+            peer.spectator = true
+            return conn.send(welcome(null))
+        }
+        val name = msg.str("name")?.trim()?.take(32)?.takeIf { it.isNotEmpty() } ?: "Guest"
+        val isHost = msg.str("hostKey") == hostKey
+        var member = if (isHost) members.firstOrNull { it.host } else members.firstOrNull { it.id == msg.str("memberId") && !it.host }
+        if (member != null) {
+            val old = connOf(member.id)
+            if (old != null && old != conn) {
+                peers.remove(old)
+                old.send(obj("t" to "bye", "reason" to "replaced"))
+                old.close(1000, "replaced")
+            }
+            member.name = name
+            member.awaySince = null
+        } else {
+            if (members.size >= size) return refuse(conn, "room_full")
+            member = Member(id = randomId(), name = name, host = isHost)
+            members += member
+        }
+        peer.memberId = member.id
+        emptySince = null
+        conn.send(welcome(member))
+        broadcast(membersMessage(), except = conn)
+    }
+
+    private fun welcome(member: Member?) = buildJsonObject {
+        put("t", "welcome")
+        put("v", ProtocolVersion)
+        put("you", if (member != null) obj("memberId" to member.id, "host" to member.host) else obj("memberId" to null, "host" to false, "spectator" to true))
+        put("serverNow", now())
+        put("room", buildJsonObject {
+            put("code", code)
+            put("size", size)
+            put("roomBased", roomBased)
+            put("official", false)
+            put("members", memberViews())
+            put("seats", seatsArray())
+            put("state", stateObject())
+            put("next", next)
+            put("suggestions", suggestionsArray())
+        })
+    }
+
+    private fun seat(conn: LocalConn, member: Member, raw: JsonElement?) {
+        if (!roomBased) return error(conn, "not_room_based", "seat")
+        if (raw == null || raw is JsonNull) {
+            member.seat = null
+        } else {
+            val index = raw.jsonPrimitive.intOrNull
+            if (index == null || index < 0 || index >= size) return error(conn, "bad_seat", "seat")
+            if (members.any { it.id != member.id && it.seat == index }) return conn.send(obj("t" to "error", "code" to "seat_taken", "about" to "seat", "index" to index))
+            member.seat = index
+        }
+        broadcast(membersMessage())
+    }
+
+    private fun play(conn: LocalConn, msg: JsonObject) {
+        val track = cleanTrack(msg["track"]) ?: return error(conn, "bad_track", "play")
+        val position = max(0L, msg.lng("positionMs") ?: 0)
+        val rev = state.rev + 1
+        state = PlayState(rev = rev, track = track, positionMs = position, at = now(), waiting = true)
+        barrier = Barrier(rev, now())
+        broadcast(obj("t" to "load", "rev" to rev, "track" to track, "positionMs" to position))
+    }
+
+    private fun ready(member: Member, rev: Int?) {
+        val b = barrier ?: return
+        if (rev != b.rev) return
+        b.ready += member.id
+        if (members.filter { it.awaySince == null }.all { it.id in b.ready }) start()
+    }
+
+    private fun start() {
+        val b = barrier ?: return
+        barrier = null
+        val at = now() + StartLeadMs
+        state = state.copy(at = at, playing = true, waiting = false)
+        broadcast(obj("t" to "start", "rev" to b.rev, "atServerMs" to at, "positionMs" to state.positionMs))
+    }
+
+    private fun playState(conn: LocalConn, msg: JsonObject) {
+        if (msg["rev"]?.jsonPrimitive?.intOrNull != state.rev) return error(conn, "old_rev", "state")
+        if (state.waiting) return
+        val speed = msg["speed"]?.jsonPrimitive?.doubleOrNull ?: state.speed
+        state = state.copy(
+            positionMs = max(0L, msg.lng("positionMs") ?: 0),
+            playing = msg["playing"]?.jsonPrimitive?.booleanOrNull == true,
+            speed = min(4.0, max(0.25, speed)),
+            at = now(),
+        )
+        broadcast(obj("t" to "state", "state" to stateObject()))
+    }
+
+    private fun nextUp(raw: JsonElement?) {
+        next = if (raw == null || raw is JsonNull) JsonNull else cleanTrack(raw) ?: JsonNull
+        broadcast(obj("t" to "next", "track" to next))
+    }
+
+    private fun settings(conn: LocalConn, msg: JsonObject) {
+        msg["size"]?.jsonPrimitive?.intOrNull?.let { wanted ->
+            if (wanted < max(2, members.size) || wanted > maxSize) return error(conn, "bad_size", "settings")
+            size = wanted
+        }
+        msg["roomBased"]?.jsonPrimitive?.booleanOrNull?.let { roomBased = it }
+        for (m in members) if (!roomBased || (m.seat != null && m.seat!! >= size)) m.seat = null
+        broadcast(buildJsonObject {
+            put("t", "settings")
+            put("size", size)
+            put("roomBased", roomBased)
+            put("members", memberViews())
+            put("seats", seatsArray())
+        })
+    }
+
+    private fun suggest(conn: LocalConn, member: Member, raw: JsonElement?) {
+        val track = cleanTrack(raw) ?: return error(conn, "bad_track", "suggest")
+        if (suggestions.size >= MaxSuggestions) return error(conn, "suggestions_full", "suggest")
+        suggestions += Suggestion(randomId(), track, member.id, member.name)
+        broadcast(obj("t" to "suggestions", "items" to suggestionsArray()))
+    }
+
+    private fun unsuggest(id: String?) {
+        if (suggestions.removeAll { it.id == id }) broadcast(obj("t" to "suggestions", "items" to suggestionsArray()))
+    }
+
+    private fun kick(memberId: String?) {
+        val target = members.firstOrNull { it.id == memberId && !it.host } ?: return
+        members.remove(target)
+        connOf(target.id)?.let { kickConn(it, 4003, "kicked") }
+        markEmpty()
+        broadcast(membersMessage())
+    }
+
+    private fun leave(member: Member) {
+        if (member.host) return end("host_left")
+        members.remove(member)
+        connOf(member.id)?.let { kickConn(it, 1000, "left") }
+        markEmpty()
+        broadcast(membersMessage())
+    }
+
+    private fun end(reason: String) {
+        if (ended) return
+        ended = true
+        for (conn in peers.keys.toList()) kickConn(conn, 1000, reason)
+        onEnd()
+    }
+
+    private fun markEmpty() {
+        if (emptySince == null && members.all { it.awaySince != null }) emptySince = now()
+    }
+
+    private fun connOf(memberId: String): LocalConn? = peers.entries.firstOrNull { it.value.memberId == memberId }?.key
+
+    private fun memberViews() = buildJsonArray {
+        for (m in members) add(obj("id" to m.id, "name" to m.name, "avatar" to null, "host" to m.host, "seat" to m.seat, "away" to (m.awaySince != null)))
+    }
+
+    private fun seatsArray(): JsonArray = buildJsonArray {
+        if (roomBased) repeat(size) { i -> add(members.firstOrNull { it.seat == i }?.id?.let(::JsonPrimitive) ?: JsonNull) }
+    }
+
+    private fun stateObject() = obj(
+        "rev" to state.rev, "track" to state.track, "positionMs" to state.positionMs, "at" to state.at,
+        "playing" to state.playing, "speed" to state.speed, "waiting" to state.waiting,
+    )
+
+    private fun suggestionsArray() = buildJsonArray {
+        for (s in suggestions) add(obj("id" to s.id, "track" to s.track, "by" to s.by, "byName" to s.byName))
+    }
+
+    private fun membersMessage() = obj("t" to "members", "members" to memberViews(), "seats" to seatsArray())
+
+    private fun broadcast(message: JsonObject, except: LocalConn? = null) {
+        for (conn in peers.keys.toList()) if (conn != except) conn.send(message)
+    }
+
+    private fun error(conn: LocalConn, code: String, about: String? = null) = conn.send(obj("t" to "error", "code" to code, "about" to about))
+
+    private fun refuse(conn: LocalConn, code: String) {
+        conn.send(obj("t" to "error", "code" to code, "about" to "hello"))
+        kickConn(conn, 4003, code)
+    }
+
+    private fun kickConn(conn: LocalConn, code: Int, reason: String) {
+        peers.remove(conn)
+        conn.send(obj("t" to "bye", "reason" to reason))
+        conn.close(code, reason)
+    }
+
+    companion object {
+        const val ProtocolVersion = 1
+        const val HelloTimeoutMs = 10_000L
+        const val GuestGraceMs = 30_000L
+        const val HostGraceMs = 60_000L
+        const val EmptyRoomMs = 120_000L
+        const val BarrierMs = 6_000L
+        const val StartLeadMs = 700L
+        private const val MaxSuggestions = 20
+        private const val MaxMessage = 16_384
+        private const val BurstLimit = 40
+        private val YouTubeId = Regex("^[A-Za-z0-9_-]{11}$")
+
+        private fun randomId(): String {
+            val bytes = ByteArray(8).also(java.security.SecureRandom()::nextBytes)
+            return bytes.joinToString("") { "%02x".format(it) }
+        }
+
+        // the same cleaning the server does: a title is required, text is cut, odd fields dropped
+        fun cleanTrack(raw: JsonElement?): JsonObject? {
+            val r = raw as? JsonObject ?: return null
+            val title = r.str("title")?.trim()?.take(300)?.takeIf { it.isNotEmpty() } ?: return null
+            return buildJsonObject {
+                r.str("yt")?.takeIf(YouTubeId::matches)?.let { put("yt", it) }
+                put("title", title)
+                put("artists", buildJsonArray { (r["artists"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.take(200)?.takeIf(String::isNotEmpty) }?.take(10)?.forEach { add(JsonPrimitive(it)) } })
+                r.str("album")?.trim()?.take(300)?.takeIf(String::isNotEmpty)?.let { put("album", it) }
+                r.lng("durationMs")?.takeIf { it in 1 until 86_400_000 }?.let { put("durationMs", it) }
+                r.str("isrc")?.uppercase()?.takeIf { Regex("^[A-Z]{2}[A-Z0-9]{3}\\d{7}$").matches(it) }?.let { put("isrc", it) }
+                r.str("thumb")?.takeIf { it.startsWith("https://") && it.length <= 1000 }?.let { put("thumb", it) }
+            }
+        }
+
+        private fun JsonObject.str(key: String) = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        private fun JsonObject.lng(key: String) = (this[key] as? JsonPrimitive)?.longOrNull ?: (this[key] as? JsonPrimitive)?.doubleOrNull?.toLong()
+
+        internal fun obj(vararg pairs: Pair<String, Any?>): JsonObject = buildJsonObject {
+            for ((key, value) in pairs) put(key, value.toJson())
+        }
+
+        private fun Any?.toJson(): JsonElement = when (this) {
+            null -> JsonNull
+            is JsonElement -> this
+            is String -> JsonPrimitive(this)
+            is Number -> JsonPrimitive(this)
+            is Boolean -> JsonPrimitive(this)
+            else -> JsonPrimitive(toString())
+        }
+    }
+}

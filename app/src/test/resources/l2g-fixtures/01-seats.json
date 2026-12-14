@@ -1,0 +1,26 @@
+{
+  "name": "seats: a taken seat can't be picked, standing up frees it",
+  "room": { "size": 4, "roomBased": true },
+  "steps": [
+    { "open": "host" },
+    { "send": "host", "msg": { "t": "hello", "v": 1, "hostKey": "HOSTKEY", "name": "Roo" } },
+    { "expect": "host", "msg": { "t": "welcome", "you": { "host": true, "memberId": "$save:host" }, "room": { "size": 4, "roomBased": true, "seats": [null, null, null, null] } } },
+    { "open": "a" },
+    { "send": "a", "msg": { "t": "hello", "v": 1, "name": "Ann" } },
+    { "expect": "a", "msg": { "t": "welcome", "you": { "host": false, "memberId": "$save:a" } } },
+    { "expect": "host", "msg": { "t": "members", "members": [{ "name": "Roo" }, { "name": "Ann", "seat": null }] } },
+    { "open": "b" },
+    { "send": "b", "msg": { "t": "hello", "v": 1, "name": "Ben" } },
+    { "expect": "b", "msg": { "t": "welcome", "you": { "memberId": "$save:b" } } },
+    { "send": "a", "msg": { "t": "seat", "index": 0 } },
+    { "expect": "b", "msg": { "t": "members", "seats": ["$a", null, null, null] } },
+    { "send": "b", "msg": { "t": "seat", "index": 0 } },
+    { "expect": "b", "msg": { "t": "error", "code": "seat_taken", "index": 0 } },
+    { "send": "b", "msg": { "t": "seat", "index": 3 } },
+    { "expect": "host", "msg": { "t": "members", "seats": ["$a", null, null, "$b"] } },
+    { "send": "a", "msg": { "t": "seat", "index": null } },
+    { "expect": "host", "msg": { "t": "members", "seats": [null, null, null, "$b"] } },
+    { "send": "b", "msg": { "t": "seat", "index": 0 } },
+    { "expect": "a", "msg": { "t": "members", "seats": ["$b", null, null, null] } }
+  ]
+}
