@@ -88,6 +88,8 @@ internal class SandboxBridge(
 
     // what the sandbox may ask of mochy; anything it sends back is treated as untrusted
     private class HostServer(private val host: HostBridge) : ISandboxHost.Stub() {
+        override fun playlists(request: Blob): Blob = guard { Blob.of(host.playlists(request.text())) }
+
         override fun get(key: String): Blob? = guard { host.get(key)?.let(Blob::of) }
 
         override fun set(key: String, value: Blob?) = guard { host.set(key, value?.text()) }

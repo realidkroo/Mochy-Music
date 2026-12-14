@@ -24,6 +24,9 @@ interface ModuleBridge {
 
 /** mochy's end, everything the module can reach */
 interface HostBridge {
+    /** Optional LibExpose RPC. Only the host decides which local playlists are visible. */
+    fun playlists(request: String): String = com.mochyy.mochymusic.module.LibExpose.UNAVAILABLE
+
     fun get(key: String): String?
 
     fun set(key: String, value: String?)

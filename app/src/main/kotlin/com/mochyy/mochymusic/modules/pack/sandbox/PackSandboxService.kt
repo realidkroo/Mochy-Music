@@ -80,6 +80,8 @@ class PackSandboxService : Service() {
 
     // the provider's whole view of mochy, all of it over the binder
     private class RemoteHost(private val host: ISandboxHost) : HostBridge {
+        override fun playlists(request: String): String = remote { host.playlists(Blob.of(request)).text() }
+
         override fun get(key: String): String? = remote { host.get(key)?.text() }
 
         override fun set(key: String, value: String?) = remote { host.set(key, value?.let(Blob::of)) }

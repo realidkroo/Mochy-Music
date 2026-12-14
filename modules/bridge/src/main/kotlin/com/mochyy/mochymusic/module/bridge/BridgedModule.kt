@@ -125,6 +125,12 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     val itemsLabel: String = about.itemsLabel
     val itemsAbout: String = about.itemsAbout
 
+    val supportsLibExpose = about.libExpose
+
+    suspend fun startPlaylistSync() {
+        if (supportsLibExpose) call("libExpose.start")
+    }
+
     val supportsCatalog: Boolean = about.isCatalog
     val supportsMultiLyrics: Boolean = about.isMultiLyrics
     val supportsCover: Boolean = about.isCover
@@ -674,6 +680,9 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     }
 
     private class HostEnd(private val host: ModuleHost) : HostBridge {
+        override fun playlists(request: String): String =
+            (host as? com.mochyy.mochymusic.module.LibExpose.Host)?.playlists(request) ?: com.mochyy.mochymusic.module.LibExpose.UNAVAILABLE
+
         override fun get(key: String): String? = host.storage.get(key)
 
         override fun set(key: String, value: String?) = host.storage.set(key, value)

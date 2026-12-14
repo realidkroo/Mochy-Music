@@ -23,7 +23,10 @@ import com.mochyy.mochymusic.module.ModuleArt
 import com.mochyy.mochymusic.module.ModuleFeature
 import com.mochyy.mochymusic.module.ModuleField
 import com.mochyy.mochymusic.module.ModuleFields
+import com.mochyy.mochymusic.db.MusicDatabase
+import com.mochyy.mochymusic.module.LibExpose
 import com.mochyy.mochymusic.module.ModuleHost
+import com.mochyy.mochymusic.modules.libexpose.PlaylistGrants
 import com.mochyy.mochymusic.module.ModuleStorage
 import com.mochyy.mochymusic.module.WebCheck
 import com.mochyy.mochymusic.module.bridge.BridgedModule
@@ -166,6 +169,7 @@ class ModuleRegistry @Inject constructor(
     @ApplicationContext private val context: Context,
     /** where the mixer finds the effects modules bring */
     private val processors: ModuleProcessors,
+    private val library: dagger.Lazy<MusicDatabase>,
     /** which slot each module serves, from the app manager's graph */
     private val graphStore: AppGraphStore,
 ) {
@@ -282,6 +286,22 @@ class ModuleRegistry @Inject constructor(
             // after the first load, so its tidy-up can't sweep away the folder the install is writing
             preinstall()
             firstGraph()
+            // Only the singleton's initial load schedules these jobs. Opening settings also calls refresh().
+            for (entry in entries.value) {
+                val pack = entry.origin as? ModuleOrigin.Pack ?: continue
+                val provider = entry.module as? BridgedModule ?: continue
+                if (!entry.active || !provider.supportsLibExpose) continue
+                val grants = PlaylistGrants(context, pack, entry.id)
+                if (!grants.startup) continue
+                scope.launch sync@{
+                    if (module(entry.id) !== provider || !isEnabled(entry.id) || !grants.startup) return@sync
+                    try {
+                        kotlinx.coroutines.withTimeout(60_000L) { provider.startPlaylistSync() }
+                    } catch (_: Exception) {
+                        Timber.w("Playlist startup sync failed for %s", entry.id)
+                    }
+                }
+            }
         }
         // a graph edit hands every backend its new providers without loading anything again
         scope.launch { graphStore.graph.drop(1).collect { refresh() } }
@@ -784,7 +804,12 @@ class ModuleRegistry @Inject constructor(
         synchronized(this) {
             modules.filter { (m, o) ->
                 (o as? ModuleOrigin.Pack)?.packId == installed.info.packId || m.info.id in newIds
-            }.forEach { (m, _) -> closeCodeModule(m) }
+            }.forEach { (m, previous) ->
+                if (previous is ModuleOrigin.Pack && previous.packSha256 != packOrigin.packSha256) {
+                    PlaylistGrants(context, previous, m.info.id).clear()
+                }
+                closeCodeModule(m)
+            }
 
             val pairs = installed.providers.map { p ->
                 p.module.attach(hostFor(p.module, packOrigin))
@@ -818,7 +843,8 @@ class ModuleRegistry @Inject constructor(
     /** removes an installed .mochypck pack and every provider bundled inside it */
     fun removePack(packId: String) {
         val victims = modules.filter { (_, o) -> (o as? ModuleOrigin.Pack)?.packId == packId }
-        victims.forEach { (m, _) ->
+        victims.forEach { (m, origin) ->
+            PlaylistGrants(context, origin as ModuleOrigin.Pack, m.info.id).clear()
             runCatching { m.signOut() }
             closeCodeModule(m)
             val id = m.info.id
@@ -1037,7 +1063,17 @@ class ModuleRegistry @Inject constructor(
         }
     }
 
-    private fun hostFor(module: MochyModule, origin: ModuleOrigin) = object : ModuleHost {
+    private fun hostFor(module: MochyModule, origin: ModuleOrigin) = object : ModuleHost, LibExpose.Host {
+        override fun playlists(request: String): String {
+            if (origin !is ModuleOrigin.Pack || module !is BridgedModule || !module.supportsLibExpose) {
+                return LibExpose.UNAVAILABLE
+            }
+            // Never resolve a provider by a name supplied in an RPC.
+            return PlaylistGrants(context, origin, id).request(library, request) {
+                isEnabled(id) && loaded?.any { it.first === module && it.second == origin } == true
+            }
+        }
+
         private val id = module.info.id
         private val safeId = ModuleSanitizer.safeSegment(id)
         private val domain = "module:$safeId"

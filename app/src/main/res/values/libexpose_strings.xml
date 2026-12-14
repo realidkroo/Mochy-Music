@@ -1,0 +1,9 @@
+<resources>
+    <string name="libexpose_title">Playlist access</string>
+    <string name="libexpose_explain">%1$s can send selected playlist names, track IDs, titles and artists to its service. Edit access also lets it rename a playlist and change or remove tracks. Changes take effect immediately.</string>
+    <string name="libexpose_startup">Sync on app start</string>
+    <string name="libexpose_empty">No editable local playlists yet.</string>
+    <string name="libexpose_read">Read</string>
+    <string name="libexpose_edit">Edit</string>
+    <string name="libexpose_revoke">Revoke all</string>
+</resources>

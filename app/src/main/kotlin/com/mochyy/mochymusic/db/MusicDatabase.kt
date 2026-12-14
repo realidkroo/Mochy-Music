@@ -109,6 +109,9 @@ class MusicDatabase(
             }
         }
 
+    internal fun <T> playlistTransaction(block: () -> T): T =
+        delegate.runInTransaction(java.util.concurrent.Callable { block() })
+
     fun close() = delegate.close()
 }
 
