@@ -64,6 +64,7 @@ import com.mochyy.mochymusic.LocalDownloadUtil
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.LocalSyncUtils
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.importer.LocalSongRemoval
 import com.mochyy.mochymusic.constants.ListItemHeight
 import com.mochyy.mochymusic.constants.ListThumbnailSize
 import com.mochyy.mochymusic.db.entities.ArtistEntity
@@ -531,7 +532,23 @@ fun SongMenu(
                             }
                         )
                     )
-                    add(
+                    // a file from the phone is in the local list as long as its row is there, so it gets the list's own remove instead of the library toggle
+                    if (LocalSongRemoval.isPhoneFile(song.id)) add(
+                        Material3MenuItemData(
+                            title = { Text(text = stringResource(R.string.lib_picker_remove_from_list)) },
+                            description = { Text(text = stringResource(R.string.lib_picker_files_stay)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.delete),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                LocalSongRemoval.remove(context, listOf(song.id))
+                                onDismiss()
+                            }
+                        )
+                    ) else add(
                         Material3MenuItemData(
                             title = {
                                 Text(
