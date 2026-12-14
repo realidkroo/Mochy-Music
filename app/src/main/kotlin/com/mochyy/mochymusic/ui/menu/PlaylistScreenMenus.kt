@@ -110,9 +110,10 @@ fun LocalPlaylistMenu(
         }
     }
     val resync = rememberPlaylistResync(playlist.id, playlist.playlist.browseId, navController, onDismiss)
-    val profileShare = com.mochyy.mochymusic.ui.screens.social.rememberProfileShare(
-        kind = "playlist",
-        ref = playlist.playlist.remoteId.takeIf { playlist.playlist.remoteRole == com.mochyy.mochymusic.social.SharedPlaylists.Owner || playlist.playlist.remoteRole == com.mochyy.mochymusic.social.SharedPlaylists.Editor },
+    val profileShare = com.mochyy.mochymusic.ui.screens.social.rememberLocalPlaylistProfileShare(
+        playlistId = playlist.id,
+        browseId = playlist.playlist.browseId,
+        remoteId = playlist.playlist.remoteId,
         title = playlist.playlist.name,
         cover = playlist.playlist.thumbnailUrl ?: songs.firstOrNull()?.song?.song?.thumbnailUrl,
     )

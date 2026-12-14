@@ -1,4 +1,4 @@
-// "show on profile" for any menu: whether something is on your social profile, and flipping it
+// show in my profile and hide from profile for any playlist, album, or artist menu when connected
 
 package com.mochyy.mochymusic.ui.screens.social
 
@@ -21,7 +21,9 @@ import dagger.hilt.android.EntryPointAccessors
 
 class ProfileShare(val isOn: Boolean, val toggle: () -> Unit)
 
-/** Null when nobody's signed in to socials or there's nothing to point at, so the menu leaves the row out. */
+val YouTubePlaylistRef = Regex("^(VL|PL|OLAK5uy_|RDCLAK)[A-Za-z0-9_-]{8,}$")
+
+// null when signed out or when there is no public ref to link, so menus omit the row completely
 @Composable
 fun rememberProfileShare(kind: String, ref: String?, title: String, subtitle: String? = null, cover: String? = null): ProfileShare? {
     val context = LocalContext.current
@@ -35,19 +37,51 @@ fun rememberProfileShare(kind: String, ref: String?, title: String, subtitle: St
         else -> me.shares.artists
     }
     val on = shelf.any { it.ref == ref }
-    // the request runs on socials' own scope, since the menu closes as soon as the row is tapped
+    val safeCover = cover?.takeIf { it.startsWith("https://") }
+    // runs on socials' own scope since the menu sheet closes right when the row is tapped
     return ProfileShare(on) {
-        socials.setSharedSoon(SocialShare(kind, ref, title, subtitle, cover?.takeIf { it.startsWith("https://") }), !on) { ok ->
+        socials.setSharedSoon(SocialShare(kind, ref, title, subtitle, safeCover), !on) { ok ->
             if (ok) TopToaster.show(context.getString(if (on) R.string.social_removed_from_profile else R.string.social_added_to_profile), iconRes = R.drawable.person)
             else TopToaster.error(context.getString(R.string.social_save_failed))
         }
     }
 }
 
-/** The menu row for it: "Show on profile", or "Remove from profile" when it's already there. */
+// works for any local or saved playlist when signed in, uploading unshared playlists automatically on tap
+@Composable
+fun rememberLocalPlaylistProfileShare(
+    playlistId: String,
+    browseId: String?,
+    remoteId: String?,
+    title: String,
+    cover: String? = null,
+): ProfileShare? {
+    if (playlistId.isBlank() || playlistId == "liked") return null
+    val context = LocalContext.current
+    val entry = remember { EntryPointAccessors.fromApplication(context.applicationContext, SocialsEntryPoint::class.java) }
+    val socials = entry.socials()
+    val sharedPlaylists = entry.sharedPlaylists()
+    val account by socials.account.collectAsState()
+    val me = (account as? SocialAccount.SignedIn)?.me ?: return null
+    val existingRef = remoteId ?: browseId?.takeIf { YouTubePlaylistRef.matches(it) }
+    val on = existingRef != null && me.shares.playlists.any { it.ref == existingRef }
+    val safeCover = cover?.takeIf { it.startsWith("https://") }
+    return ProfileShare(on) {
+        val finish: (Boolean) -> Unit = { ok ->
+            if (ok) TopToaster.show(context.getString(if (on) R.string.social_removed_from_profile else R.string.social_added_to_profile), iconRes = R.drawable.person)
+            else TopToaster.error(context.getString(R.string.social_save_failed))
+        }
+        when {
+            existingRef != null -> socials.setSharedSoon(SocialShare("playlist", existingRef, title, null, safeCover), !on, finish)
+            else -> sharedPlaylists.shareAndPinSoon(playlistId, title, safeCover, finish)
+        }
+    }
+}
+
+// clean menu row with no description text: show in my profile, or hide from profile when already shown
 fun profileShareItem(share: ProfileShare, onDismiss: () -> Unit) = Material3MenuItemData(
     title = { Text(stringResource(if (share.isOn) R.string.social_remove_from_profile else R.string.social_show_on_profile)) },
-    icon = { Icon(painterResource(R.drawable.person), contentDescription = null) },
+    icon = { Icon(painterResource(if (share.isOn) R.drawable.remove else R.drawable.person), contentDescription = null) },
     onClick = {
         onDismiss()
         share.toggle()

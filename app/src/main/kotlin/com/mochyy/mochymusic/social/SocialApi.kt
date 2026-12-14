@@ -64,11 +64,12 @@ class SocialApi @Inject constructor() {
 
     suspend fun deleteMe(session: String): SocialReply<Unit> = call("DELETE", "/me", session).map { }
 
-    suspend fun setListeningTime(session: String, allMs: Long, yearMs: Long, year: Int): SocialReply<Unit> =
+    suspend fun setListeningTime(session: String, allMs: Long, yearMs: Long, year: Int, hideAvatar: Boolean? = null): SocialReply<Unit> =
         call("PUT", "/me/time", session, buildJsonObject {
             put("allMs", allMs)
             put("yearMs", yearMs)
             put("year", year)
+            if (hideAvatar != null) put("hideAvatar", hideAvatar)
         }).map { }
 
     suspend fun user(session: String?, handle: String): SocialReply<SocialProfile> =
@@ -98,8 +99,35 @@ class SocialApi @Inject constructor() {
     suspend fun playlist(session: String?, id: String): SocialReply<SharedPlaylist> =
         call("GET", "/playlists/${id.encoded()}", session).map { json.decodeFromString<SharedPlaylist>(it) }
 
+    suspend fun myPlaylists(session: String): SocialReply<List<SharedPlaylistSummary>> =
+        call("GET", "/me/playlists", session).map { json.decodeFromString<MyPlaylistsReply>(it).playlists }
+
     suspend fun changes(session: String?, id: String, since: Int): SocialReply<ChangesReply> =
         call("GET", "/playlists/${id.encoded()}/changes", session, query = mapOf("since" to since.toString())).map { json.decodeFromString<ChangesReply>(it) }
+
+    // checks playlist changes using etag so unchanged polls return an empty 304 from cloudflare
+    suspend fun changesConditional(session: String?, id: String, since: Int, etag: String?): SocialReply<ChangesCheck> = withContext(Dispatchers.IO) {
+        val url = "${SocialServer.Official}${SocialServer.Base}/playlists/${id.encoded()}/changes".toHttpUrl().newBuilder()
+            .addQueryParameter("since", since.toString())
+            .build()
+        val request = Request.Builder().url(url).get()
+            .apply {
+                if (session != null) header("Authorization", "Bearer $session")
+                if (etag != null) header("If-None-Match", etag)
+            }
+            .build()
+        try {
+            client.newCall(request).execute().use { response ->
+                val nextTag = response.header("ETag") ?: etag
+                if (response.code == 304) return@use SocialReply.Ok(ChangesCheck(etag = nextTag, notModified = true))
+                val text = response.body.string()
+                if (response.isSuccessful) SocialReply.Ok(ChangesCheck(reply = json.decodeFromString<ChangesReply>(text), etag = nextTag))
+                else SocialReply.Refused(response.code, runCatching { json.decodeFromString<ServerError>(text).error }.getOrDefault("server"))
+            }
+        } catch (e: IOException) {
+            SocialReply.Offline
+        }
+    }
 
     suspend fun pushChanges(session: String, id: String, ops: JsonArray): SocialReply<ChangesReply> =
         call("POST", "/playlists/${id.encoded()}/changes", session, buildJsonObject { put("ops", ops) }).map { json.decodeFromString<ChangesReply>(it) }
@@ -119,6 +147,19 @@ class SocialApi @Inject constructor() {
 
     suspend fun setShares(session: String, items: JsonArray): SocialReply<SocialProfile> =
         call("PUT", "/me/shares", session, buildJsonObject { put("items", items) }).map { json.decodeFromString<SocialProfile>(it) }
+
+    // single-item share endpoints avoid rewriting the entire shelf in cloudflare d1 on every toggle
+    suspend fun upsertShare(session: String, item: SocialShare): SocialReply<Unit> =
+        call("POST", "/me/shares/item", session, buildJsonObject {
+            put("kind", item.kind)
+            put("ref", item.ref)
+            put("title", item.title)
+            if (item.subtitle != null) put("subtitle", item.subtitle)
+            if (item.cover != null) put("cover", item.cover)
+        }).map { }
+
+    suspend fun removeShare(session: String, kind: String, ref: String): SocialReply<Unit> =
+        call("DELETE", "/me/shares/item", session, query = mapOf("kind" to kind, "ref" to ref)).map { }
 
     // one request, run off the main thread; the body text comes back on success
     suspend fun call(

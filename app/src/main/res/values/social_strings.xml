@@ -51,6 +51,9 @@
     <!-- edit profile -->
     <string name="social_banner_hint">link only, support png, jpg, gif</string>
     <string name="social_banner_title">Banner link</string>
+    <string name="social_banner_placeholder">https://…</string>
+    <string name="social_banner_paste">Paste</string>
+    <string name="social_banner_save">Save</string>
     <string name="social_banner_remove">Remove banner</string>
     <string name="social_profile_name">Profile Name</string>
     <string name="social_local_pic_note">This only changes your picture in the app. To change your public picture, change it on Discord. </string>
@@ -80,10 +83,11 @@
     <string name="social_following_short">Following</string>
     <string name="social_handle">\@%1$s</string>
 
-    <string name="social_show_on_profile">Show on profile</string>
-    <string name="social_remove_from_profile">Remove from profile</string>
-    <string name="social_added_to_profile">It\'s on your profile now</string>
-    <string name="social_removed_from_profile">Taken off your profile</string>
+    <string name="social_show_on_profile">Show in my profile</string>
+    <string name="social_remove_from_profile">Hide from profile</string>
+    <string name="social_hide">Hide</string>
+    <string name="social_added_to_profile">Shown in your profile</string>
+    <string name="social_removed_from_profile">Hidden from your profile</string>
 
     <!-- shared playlists -->
     <string name="playlist_collaborate">Collaborate</string>
@@ -139,6 +143,9 @@
     <string name="together_leave">Leave</string>
     <string name="together_end">End room</string>
     <string name="together_use_3d">Use 3D Sims</string>
+    <string name="together_code_copied">Room code copied</string>
+    <string name="together_reset_view">Reset view</string>
+    <string name="together_kick">Remove from room</string>
     <string name="together_nothing">Nothing playing yet</string>
     <string name="together_nothing_sub">The host picks the first song</string>
     <string name="together_reconnecting">Reconnecting…</string>

@@ -509,6 +509,20 @@ fun ArtistScreen(
                                         Toast.makeText(context, R.string.link_copied, Toast.LENGTH_SHORT).show()
                                     }
                                 }
+                                com.mochyy.mochymusic.ui.screens.social.rememberProfileShare(
+                                    kind = "artist",
+                                    ref = viewModel.artistId.takeIf { it.startsWith("UC") },
+                                    title = name,
+                                    cover = page?.artist?.thumbnail,
+                                )?.let { share ->
+                                    ArtistMenuItem(
+                                        text = stringResource(if (share.isOn) R.string.social_remove_from_profile else R.string.social_show_on_profile),
+                                        icon = if (share.isOn) R.drawable.remove else R.drawable.person,
+                                    ) {
+                                        dismiss()
+                                        share.toggle()
+                                    }
+                                }
                             },
                         )
                     }

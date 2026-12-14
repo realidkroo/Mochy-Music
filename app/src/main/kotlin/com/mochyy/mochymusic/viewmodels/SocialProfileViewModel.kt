@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.mochyy.mochymusic.social.SocialAccount
 import com.mochyy.mochymusic.social.SocialProfile
 import com.mochyy.mochymusic.social.SocialReply
+import com.mochyy.mochymusic.social.SocialShare
 import com.mochyy.mochymusic.social.Socials
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -98,6 +99,10 @@ class SocialProfileViewModel @Inject constructor(
         viewModelScope.launch {
             _events.tryEmit(if (socials.deleteProfile()) ProfileEvent.Deleted else ProfileEvent.DeleteFailed)
         }
+    }
+
+    fun hideShare(share: SocialShare, done: (Boolean) -> Unit) {
+        socials.setSharedSoon(share, on = false, done = done)
     }
 
     private fun isMine(me: SocialProfile) = handle == MeHandle || handle.equals(me.handle, ignoreCase = true)

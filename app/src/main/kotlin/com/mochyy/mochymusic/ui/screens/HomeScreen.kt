@@ -183,6 +183,7 @@ import com.mochyy.mochymusic.ui.menu.ArtistMenu
 import com.mochyy.mochymusic.ui.menu.SongMenu
 import com.mochyy.mochymusic.ui.menu.YouTubeAlbumMenu
 import com.mochyy.mochymusic.ui.menu.YouTubeArtistMenu
+import com.mochyy.mochymusic.ui.menu.PlaylistMenu
 import com.mochyy.mochymusic.ui.menu.YouTubePlaylistMenu
 import com.mochyy.mochymusic.ui.menu.YouTubeSongMenu
 import com.mochyy.mochymusic.ui.utils.SnapLayoutInfoProvider
@@ -904,7 +905,14 @@ fun HomeScreen(
             )
             is Playlist -> Pair<() -> Unit, () -> Unit>(
                 { openLocalPlaylist(localItem.id) },
-                { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (localItem.id != "liked") {
+                        menuState.show {
+                            PlaylistMenu(playlist = localItem, coroutineScope = scope, onDismiss = menuState::dismiss, navController = navController)
+                        }
+                    }
+                }
             )
         }
         val playlist = localItem as? Playlist
@@ -1297,7 +1305,14 @@ fun HomeScreen(
                     )
                     is Playlist -> Pair<() -> Unit, () -> Unit>(
                         { openLocalPlaylist(localItem.id) },
-                        { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                        {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (localItem.id != "liked") {
+                                menuState.show {
+                                    PlaylistMenu(playlist = localItem, coroutineScope = scope, onDismiss = menuState::dismiss, navController = navController)
+                                }
+                            }
+                        }
                     )
                 }
                 val playlist = localItem as? Playlist

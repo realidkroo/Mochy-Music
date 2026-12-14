@@ -10,6 +10,7 @@ import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.discord.DiscordAuth
 import com.mochyy.mochymusic.discord.DiscordLogin
 import com.mochyy.mochymusic.modules.security.SecretGuard
+import com.mochyy.mochymusic.ui.screens.profile.ProfileStore
 import com.mochyy.mochymusic.utils.SecretVault
 import com.mochyy.mochymusic.utils.dataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -67,6 +68,7 @@ class Socials @Inject constructor(
 
     // set while discord's page is open for the socials page, so finishing there carries straight on to mochy's server
     @Volatile private var connectAfterDiscord = false
+    @Volatile private var lastMeRefreshAt = 0L
 
     init {
         scope.launch {
@@ -119,7 +121,18 @@ class Socials @Inject constructor(
         when (reply) {
             is SocialReply.Ok -> {
                 reply.value.session?.let(::saveSession)
-                remember(reply.value.me, reply.value.member, reply.value.memberScope)
+                var me = reply.value.me
+                // logging into discord replaces any old local picture across the whole app with the discord avatar
+                if (me.settings?.hideAvatar == true) {
+                    val unhidden = api.editMe(session ?: reply.value.session.orEmpty(), buildJsonObject { put("hideAvatar", false) })
+                    if (unhidden is SocialReply.Ok) me = unhidden.value
+                }
+                val discordAvatar = me.avatar ?: discord.profile.first()?.avatarUrl
+                if (!discordAvatar.isNullOrBlank()) {
+                    ProfileStore.setRemotePhoto(context, discordAvatar)
+                }
+                lastMeRefreshAt = System.currentTimeMillis()
+                remember(me, reply.value.member, reply.value.memberScope)
                 scope.launch { pushListeningTime(force = true) }
             }
             is SocialReply.Refused -> _account.value = SocialAccount.Failed(if (reply.status in 401..403) SocialProblem.Discord else SocialProblem.Server)
@@ -128,13 +141,17 @@ class Socials @Inject constructor(
         return true
     }
 
-    /** The newest copy of your own profile; a session the server forgot signs out here too. */
-    suspend fun refreshMe() {
+    // refreshes your own profile with a short cooldown so reopening the screen doesn't repeat d1 queries
+    suspend fun refreshMe(force: Boolean = false) {
         val current = session ?: return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastMeRefreshAt < RefreshCooldownMs && _account.value is SocialAccount.SignedIn) return
         when (val reply = api.me(current)) {
             is SocialReply.Ok -> {
+                lastMeRefreshAt = now
                 val signedIn = _account.value as? SocialAccount.SignedIn
                 remember(reply.value, signedIn?.member ?: false, signedIn?.memberScope ?: true)
+                syncAppAvatarFromDiscord(reply.value.avatar)
             }
             is SocialReply.Refused -> if (reply.status == 401) forgetSession()
             SocialReply.Offline -> Unit
@@ -172,23 +189,45 @@ class Socials @Inject constructor(
 
     suspend fun follows(handle: String, list: PeopleKind, before: Long?): SocialReply<PeoplePage> = api.follows(session, handle, list, before)
 
-    /** Puts a playlist, album or artist on your profile (first in its row) or takes it off; [done] hears whether it stuck. */
+    // toggles a single item on your profile with one small request and updates cached shares locally
     fun setSharedSoon(item: SocialShare, on: Boolean, done: (Boolean) -> Unit) {
         val current = session ?: return done(false)
-        val me = (_account.value as? SocialAccount.SignedIn)?.me ?: return done(false)
+        val signedIn = _account.value as? SocialAccount.SignedIn ?: return done(false)
         scope.launch {
-            val all = me.shares.playlists + me.shares.albums + me.shares.artists
-            val others = all.filterNot { it.kind == item.kind && it.ref == item.ref }
-            val items = buildJsonArray {
-                (if (on) listOf(item) + others else others).forEach { add(api.json.encodeToJsonElement(SocialShare.serializer(), it)) }
-            }
-            val reply = api.setShares(current, items)
+            val reply = if (on) api.upsertShare(current, item) else api.removeShare(current, item.kind, item.ref)
             if (reply is SocialReply.Ok) {
-                val signedIn = _account.value as? SocialAccount.SignedIn
-                remember(reply.value, signedIn?.member ?: false, signedIn?.memberScope ?: true)
+                val latest = (_account.value as? SocialAccount.SignedIn) ?: signedIn
+                val updated = updateLocalShares(latest.me, item, on)
+                remember(updated, latest.member, latest.memberScope)
             }
             done(reply is SocialReply.Ok)
         }
+    }
+
+    // suspend variant for workflows that first upload a local playlist and then pin it to the profile
+    suspend fun setShared(item: SocialShare, on: Boolean): Boolean {
+        val current = session ?: return false
+        val signedIn = _account.value as? SocialAccount.SignedIn ?: return false
+        val reply = if (on) api.upsertShare(current, item) else api.removeShare(current, item.kind, item.ref)
+        if (reply is SocialReply.Ok) {
+            val latest = (_account.value as? SocialAccount.SignedIn) ?: signedIn
+            remember(updateLocalShares(latest.me, item, on), latest.member, latest.memberScope)
+            return true
+        }
+        return false
+    }
+
+    private fun updateLocalShares(me: SocialProfile, item: SocialShare, on: Boolean): SocialProfile {
+        fun editList(list: List<SocialShare>): List<SocialShare> {
+            val without = list.filterNot { it.ref == item.ref }
+            return if (on) (listOf(item) + without).take(30) else without
+        }
+        val shares = when (item.kind) {
+            "playlist" -> me.shares.copy(playlists = editList(me.shares.playlists))
+            "album" -> me.shares.copy(albums = editList(me.shares.albums))
+            else -> me.shares.copy(artists = editList(me.shares.artists))
+        }
+        return me.copy(shares = shares)
     }
 
     /** Sends the listening time when it changed, at most once an hour; safe to call whenever mochy comes to the front. */
@@ -196,27 +235,49 @@ class Socials @Inject constructor(
         if (session != null) scope.launch { pushListeningTime(force = false) }
     }
 
-    // all time and this year, worked out from the play history on the phone; the server never sees what was played
+    // rounds to whole minutes and bundles hideAvatar so cloudflare d1 only writes when displayed time or choice changes
     private suspend fun pushListeningTime(force: Boolean) = pushing.withLock {
         val current = session ?: return@withLock
         val now = System.currentTimeMillis()
         if (!force && now - prefs.getLong(TimeCheckedAtKey, 0) < HourMs) return@withLock
         prefs.edit { putLong(TimeCheckedAtKey, now) }
-        val allMs = database.totalListeningTimeMs().first()
+        val allMs = (database.totalListeningTimeMs().first() / 60_000L) * 60_000L
         val year = LocalDate.now(ZoneOffset.UTC).year
-        val yearMs = database.listeningTimeSinceMs(LocalDateTime.of(year, 1, 1, 0, 0))
-        val stamp = "$allMs|$yearMs|$year"
-        if (stamp != prefs.getString(TimeSentKey, null) && api.setListeningTime(current, allMs, yearMs, year) is SocialReply.Ok) {
+        val yearMs = (database.listeningTimeSinceMs(LocalDateTime.of(year, 1, 1, 0, 0)) / 60_000L) * 60_000L
+        val hasLocal = ProfileStore.isLocalPhoto(context.dataStore.data.first()[ProfilePicUriKey])
+        val stamp = "$allMs|$yearMs|$year|$hasLocal"
+        if (stamp != prefs.getString(TimeSentKey, null) && api.setListeningTime(current, allMs, yearMs, year, hasLocal) is SocialReply.Ok) {
             prefs.edit { putString(TimeSentKey, stamp) }
+            val signedIn = _account.value as? SocialAccount.SignedIn
+            if (signedIn != null && signedIn.me.settings != null && signedIn.me.settings.hideAvatar != hasLocal) {
+                remember(signedIn.me.copy(settings = signedIn.me.settings.copy(hideAvatar = hasLocal)), signedIn.member, signedIn.memberScope)
+            }
         }
-        syncAvatarChoice()
     }
 
-    /** A local picture in the app means no picture on socials, so the discord one never shows up somewhere unexpected. */
+    // a local file override hides the public discord avatar; a synced discord url shows it publicly
     suspend fun syncAvatarChoice() {
         val me = (_account.value as? SocialAccount.SignedIn)?.me ?: return
-        val hasLocal = context.dataStore.data.first()[ProfilePicUriKey] != null
+        val hasLocal = ProfileStore.isLocalPhoto(context.dataStore.data.first()[ProfilePicUriKey])
         if (me.settings != null && me.settings.hideAvatar != hasLocal) edit(buildJsonObject { put("hideAvatar", hasLocal) })
+    }
+
+    // restores the discord picture publicly and across the app after removing a local picture override
+    suspend fun restoreDiscordAvatar() {
+        val reply = edit(buildJsonObject { put("hideAvatar", false) })
+        val avatar = (reply as? SocialReply.Ok)?.value?.avatar
+            ?: (_account.value as? SocialAccount.SignedIn)?.me?.avatar
+            ?: discord.profile.first()?.avatarUrl
+        if (!avatar.isNullOrBlank()) ProfileStore.setRemotePhoto(context, avatar)
+    }
+
+    // keeps the app-wide picture in sync with discord whenever the user has not chosen a local override
+    private suspend fun syncAppAvatarFromDiscord(discordAvatar: String?) {
+        if (discordAvatar.isNullOrBlank()) return
+        val current = context.dataStore.data.first()[ProfilePicUriKey]
+        if (!ProfileStore.isLocalPhoto(current) && current != discordAvatar) {
+            ProfileStore.setRemotePhoto(context, discordAvatar)
+        }
     }
 
     private fun remember(me: SocialProfile, member: Boolean, memberScope: Boolean) {
@@ -241,8 +302,10 @@ class Socials @Inject constructor(
             remove(TimeSentKey)
         }
         SecretGuard.clear(GuardSlot)
+        lastMeRefreshAt = 0L
         _session.value = null
         _account.value = SocialAccount.SignedOut
+        scope.launch { ProfileStore.clearRemotePhoto(context) }
     }
 
     private fun readSession(): String? {
@@ -270,6 +333,7 @@ class Socials @Inject constructor(
         const val TimeCheckedAtKey = "time_checked_at"
         const val GuardSlot = "socials"
         const val HourMs = 60 * 60 * 1000L
+        const val RefreshCooldownMs = 30_000L
         val SignedOutReply = SocialReply.Refused(401, "signed_out")
     }
 }

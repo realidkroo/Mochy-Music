@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
@@ -35,8 +36,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 sealed interface SharedResult {
-    /** [playlistId] is the playlist on this phone */
-    data class Ready(val playlistId: String) : SharedResult
+    // playlistId is the local id on this phone, and remoteId is its shared id on mochy's server when known
+    data class Ready(val playlistId: String, val remoteId: String? = null) : SharedResult
     data class Refused(val code: String) : SharedResult
     data object Offline : SharedResult
 }
@@ -52,6 +53,7 @@ class SharedPlaylists @Inject constructor(
     private val store = SharedPlaylistStore(context)
     private val locks = ConcurrentHashMap<String, Mutex>()
     private val pulledAt = ConcurrentHashMap<String, Long>()
+    private val etags = ConcurrentHashMap<String, String>()
     private val started = AtomicBoolean(false)
     private var allSyncedAt = 0L
 
@@ -71,19 +73,31 @@ class SharedPlaylists @Inject constructor(
         }
     }
 
-    /** Catches every shared playlist up, at most every five minutes; mochy calls it when it comes to the front. */
+    // checks all shared playlist versions in one request before pulling only the ones that actually changed
     fun syncAllSoon() {
         val now = System.currentTimeMillis()
-        if (socials.session == null || now - allSyncedAt < 5 * 60_000) return
+        val session = socials.session ?: return
+        if (now - allSyncedAt < 5 * 60_000) return
         allSyncedAt = now
-        scope.launch { database.sharedPlaylists().first().forEach { sync(it.id) } }
+        scope.launch {
+            val local = database.sharedPlaylists().first()
+            if (local.isEmpty()) return@launch
+            val remoteVersions = (api.myPlaylists(session) as? SocialReply.Ok)?.value?.associate { it.id to it.version }
+            for (playlist in local) {
+                val remoteId = playlist.remoteId ?: continue
+                val remoteVersion = remoteVersions?.get(remoteId)
+                val needsPull = remoteVersion == null || remoteVersion > (playlist.remoteVersion ?: 0)
+                val hasEdits = (playlist.remoteRole == Owner || playlist.remoteRole == Editor) && pendingOps(playlist.id).isNotEmpty()
+                if (needsPull || hasEdits) sync(playlist.id)
+            }
+        }
     }
 
     /** Puts a playlist on mochy's server with the songs it has now; anyone with the link can see it. */
     suspend fun share(playlistId: String): SharedResult {
         val session = socials.session ?: return SharedResult.Refused("signed_out")
         val playlist = database.playlistEntity(playlistId) ?: return SharedResult.Refused("no_such_playlist")
-        if (playlist.remoteId != null) return SharedResult.Ready(playlistId)
+        if (playlist.remoteId != null) return SharedResult.Ready(playlistId, playlist.remoteId)
         val rows = database.playlistSongMaps(playlistId, 0)
         val ids = rows.map { newEntryId() }
         val found = rows.map { trackOf(it.songId) }
@@ -104,7 +118,7 @@ class SharedPlaylists @Inject constructor(
                     rows.forEachIndexed { i, row -> pos[ids[i]]?.let { setRemoteEntry(row.id, it.entryId, it.pos, it.addedBy) } }
                 }
                 store.write(playlistId, SharedSnapshot(entries = remote.tracks.mapTo(HashSet()) { it.entryId }))
-                SharedResult.Ready(playlistId)
+                SharedResult.Ready(playlistId, remote.id)
             }
             is SocialReply.Refused -> SharedResult.Refused(reply.code)
             SocialReply.Offline -> SharedResult.Offline
@@ -125,7 +139,7 @@ class SharedPlaylists @Inject constructor(
         database.playlistByRemoteId(remoteId)?.let { known ->
             if (invite == null || known.remoteRole == Owner || known.remoteRole == Editor) {
                 sync(known.id)
-                return SharedResult.Ready(known.id)
+                return SharedResult.Ready(known.id, remoteId)
             }
         }
         val session = socials.session
@@ -137,7 +151,28 @@ class SharedPlaylists @Inject constructor(
         }
         val local = database.playlistByRemoteId(remoteId) ?: PlaylistEntity(name = remote.name, isEditable = remote.role != null).also { database.withTransaction { insert(it) } }
         applyWhole(local, remote)
-        return SharedResult.Ready(local.id)
+        return SharedResult.Ready(local.id, remoteId)
+    }
+
+    // uploads an unshared local playlist if needed and shows it on your social profile in one background step
+    fun shareAndPinSoon(playlistId: String, title: String, cover: String?, done: (Boolean) -> Unit) {
+        scope.launch {
+            val shared = share(playlistId)
+            val remoteId = (shared as? SharedResult.Ready)?.remoteId ?: database.playlistEntity(playlistId)?.remoteId
+            val ok = remoteId != null && socials.setShared(
+                SocialShare("playlist", remoteId, title, null, cover?.takeIf { it.startsWith("https://") }),
+                on = true,
+            )
+            withContext(Dispatchers.Main) { done(ok) }
+        }
+    }
+
+    // opens a shared playlist in the background and calls back on main so ui taps can jump straight into the app
+    fun openSoon(remoteId: String, done: (SharedResult) -> Unit) {
+        scope.launch {
+            val result = open(remoteId, invite = null)
+            withContext(Dispatchers.Main) { done(result) }
+        }
     }
 
     /** Owners delete the shared copy, collaborators leave it, anyone else just stops following; the songs stay on this phone. */
@@ -163,11 +198,11 @@ class SharedPlaylists @Inject constructor(
         scope.launch { sync(playlistId) }
     }
 
-    /** Pulls what others changed, sends what changed here, then pulls once more for anything that landed in between. */
+    // pulls deltas, sends local edits, and applies the server's push reply directly without a redundant third request
     suspend fun sync(playlistId: String) = lockOf(playlistId).withLock {
         runCatching {
             if (!pull(playlistId)) return@runCatching
-            if (push(playlistId)) pull(playlistId)
+            push(playlistId)
         }.onFailure { Timber.tag(LogTag).w(it, "syncing shared playlist $playlistId failed") }
         Unit
     }
@@ -178,7 +213,7 @@ class SharedPlaylists @Inject constructor(
             val playlist = database.playlistEntity(playlistId) ?: return@runCatching
             if (playlist.remoteId == null || pendingOps(playlistId).isEmpty()) return@runCatching
             if (!pull(playlistId)) return@runCatching
-            if (push(playlistId)) pull(playlistId)
+            push(playlistId)
         }.onFailure { Timber.tag(LogTag).w(it, "sending shared playlist edits failed") }
         Unit
     }
@@ -188,7 +223,7 @@ class SharedPlaylists @Inject constructor(
         val playlist = database.playlistEntity(playlistId) ?: return false
         val remoteId = playlist.remoteId ?: return false
         val since = playlist.remoteVersion ?: 0
-        val reply = when (val answer = api.changes(socials.session, remoteId, since)) {
+        val check = when (val answer = api.changesConditional(socials.session, remoteId, since, etags[playlistId])) {
             is SocialReply.Ok -> answer.value
             is SocialReply.Refused -> {
                 // the owner deleted it, or made it private and you're not in it: keep the songs as an ordinary playlist
@@ -198,6 +233,9 @@ class SharedPlaylists @Inject constructor(
             SocialReply.Offline -> return false
         }
         pulledAt[playlistId] = System.currentTimeMillis()
+        check.etag?.let { etags[playlistId] = it }
+        if (check.notModified) return true
+        val reply = check.reply ?: return true
         if (reply.reset && reply.playlist != null) {
             applyWhole(playlist, reply.playlist)
             return true
@@ -234,7 +272,17 @@ class SharedPlaylists @Inject constructor(
             }
         }
         if (body.isEmpty()) return false
-        return api.pushChanges(session, playlist.remoteId!!, body) is SocialReply.Ok
+        val pushed = api.pushChanges(session, playlist.remoteId!!, body) as? SocialReply.Ok ?: return false
+        val reply = pushed.value
+        val expectedVersion = (playlist.remoteVersion ?: 0) + 1
+        if (reply.version == expectedVersion && reply.changes.isNotEmpty()) {
+            applyChanges(playlist, reply)
+            etags.remove(playlistId)
+        } else if (reply.version > expectedVersion) {
+            etags.remove(playlistId)
+            pull(playlistId)
+        }
+        return true
     }
 
     private suspend fun pendingOps(playlistId: String): List<SharedOp> {
@@ -372,6 +420,7 @@ class SharedPlaylists @Inject constructor(
     private suspend fun unlink(playlist: PlaylistEntity) {
         database.withTransaction { update(playlist.copy(remoteId = null, remoteVersion = null, remoteRole = null, remoteMembers = null, isEditable = true)) }
         store.forget(playlist.id)
+        etags.remove(playlist.id)
     }
 
     private fun lockOf(playlistId: String) = locks.getOrPut(playlistId) { Mutex() }

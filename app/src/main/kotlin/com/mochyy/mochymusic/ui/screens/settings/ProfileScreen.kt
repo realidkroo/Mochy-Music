@@ -180,6 +180,7 @@ import com.mochyy.mochymusic.ui.screens.settings.devspace.openDevUrl
 import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.IdCardAspect
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProfileIdCard
+import com.mochyy.mochymusic.ui.screens.social.SocialRoutes
 import com.mochyy.mochymusic.ui.screens.update.rememberUpdateState
 import com.mochyy.mochymusic.ui.screens.update.showAboutSheet
 import com.mochyy.mochymusic.ui.screens.update.showUpdateSheet
@@ -271,7 +272,6 @@ fun ProfileScreen(navController: NavController) {
     val profileSheet = LocalProfileSheet.current
     val cardPress = remember { MutableInteractionSource() }
     val cardPressed by cardPress.collectIsPressedAsState()
-    val profileViewModel: UserProfileViewModel = hiltViewModel()
 
     var liveAccountName by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(innerTubeCookie) {
@@ -928,14 +928,6 @@ fun ProfileScreen(navController: NavController) {
                             onCardClick = { zoomOutState.showUpdateSheet(updateState, onOpenDevSpace = openDevSpace) },
                         )
                         Spacer(Modifier.height(12.dp))
-                        MascotBannerCard(
-                            mascotRes = R.drawable.mochy_discord,
-                            eyebrow = stringResource(R.string.profile_join_bar_eyebrow),
-                            title = stringResource(R.string.profile_join_bar_title),
-                            contentDescription = stringResource(R.string.profile_discord_cd),
-                            onClick = { context.openDevUrl(DiscordUrl) },
-                        )
-                        Spacer(Modifier.height(12.dp))
                         DeveloperCard(onClick = { zoomOutState.showAboutSheet(onOpenDevSpace = openDevSpace) })
                         Spacer(Modifier.height(12.dp))
                         Row(
@@ -951,6 +943,16 @@ fun ProfileScreen(navController: NavController) {
                                 modifier = Modifier.weight(1f),
                             )
                         }
+                        Spacer(Modifier.height(12.dp))
+                        MascotBannerCard(
+                            mascotRes = R.drawable.mochy_discord,
+                            eyebrow = stringResource(R.string.profile_join_bar_eyebrow),
+                            title = stringResource(R.string.profile_join_bar_title),
+                            contentDescription = stringResource(R.string.profile_discord_cd),
+                            onClick = { context.openDevUrl(DiscordUrl) },
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        SocialsTile(onClick = { navController.navigate(SocialRoutes.Socials) })
                         Spacer(Modifier.height(180.dp))
                     }
                     },
@@ -1052,7 +1054,6 @@ fun ProfileScreen(navController: NavController) {
             photo = photo,
             cardNumber = cardNumber,
             navController = navController,
-            viewModel = profileViewModel,
         )
     }
 
@@ -1533,6 +1534,68 @@ private fun DeveloperCard(onClick: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+@Composable
+private fun SocialsTile(onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(94.dp)
+            .tactilePressScale(interaction)
+            .clip(ProfileCardShape)
+            .background(PageCard)
+            .drawWithCache {
+                val topStar = buildRoundedStarPath(
+                    center = Offset(size.width * 0.67f, size.height * 0.14f),
+                    outerRadius = size.height * 0.56f,
+                    innerRadius = size.height * 0.27f,
+                    rotationDeg = -18f,
+                )
+                val bottomStar = buildRoundedStarPath(
+                    center = Offset(size.width * 0.90f, size.height * 0.88f),
+                    outerRadius = size.height * 0.62f,
+                    innerRadius = size.height * 0.30f,
+                    rotationDeg = 18f,
+                )
+                onDrawBehind {
+                    drawPath(topStar, color = Color(0xFF3A3522))
+                    drawPath(bottomStar, color = Color(0xFF3A3522))
+                }
+            }
+            .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 18.dp),
+    ) {
+        Column(modifier = Modifier.align(Alignment.CenterStart)) {
+            Text(
+                text = stringResource(R.string.profile_socials_eyebrow),
+                style = TextStyle(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
+                    letterSpacing = (-0.2).sp,
+                    color = Color(0xFF9A9A9A),
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = stringResource(R.string.profile_socials_title),
+                style = TextStyle(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                    lineHeight = 27.sp,
+                    letterSpacing = (-0.6).sp,
+                    color = Color.White,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

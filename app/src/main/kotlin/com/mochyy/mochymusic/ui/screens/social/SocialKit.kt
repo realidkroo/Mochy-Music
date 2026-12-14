@@ -3,8 +3,10 @@
 package com.mochyy.mochymusic.ui.screens.social
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -26,9 +28,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -57,14 +62,19 @@ internal object SocialColors {
     val Line = Color(0xFF4A4A4F)
 }
 
-/** The dotted black page the profile and socials sit on; one tiled shader, drawn once. */
+// the dotted black page the profile and socials sit on; transparent lets the id card morph backdrop shine through
 @Composable
-internal fun SocialPage(modifier: Modifier = Modifier, dots: Boolean = true, content: @Composable BoxScope.() -> Unit) {
+internal fun SocialPage(
+    modifier: Modifier = Modifier,
+    dots: Boolean = true,
+    transparent: Boolean = false,
+    content: @Composable BoxScope.() -> Unit,
+) {
     Box(
         modifier
             .fillMaxSize()
-            .background(SocialColors.Page)
-            .then(if (dots) Modifier.recapDots(color = { SocialColors.Dots }, spacing = 22.dp, radius = 1.4.dp) else Modifier),
+            .then(if (transparent) Modifier else Modifier.background(SocialColors.Page))
+            .then(if (dots && !transparent) Modifier.recapDots(color = { SocialColors.Dots }, spacing = 22.dp, radius = 1.4.dp) else Modifier),
     ) { content() }
 }
 
@@ -77,6 +87,7 @@ internal fun SocialText(
     weight: FontWeight = FontWeight.SemiBold,
     maxLines: Int = 1,
     tracking: Float = -0.02f,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
     Text(
         text = text,
@@ -88,6 +99,7 @@ internal fun SocialText(
         lineHeight = size * 1.12f,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
+        onTextLayout = onTextLayout,
         modifier = modifier,
     )
 }
@@ -156,13 +168,12 @@ internal fun StatCard(label: String, value: String, modifier: Modifier = Modifie
     }
 }
 
-/** A round picture, or a grey circle while there isn't one. */
+// a round picture with no outline, or a soft grey circle while there isn't one
 @Composable
-internal fun SocialAvatar(url: String?, size: Dp, modifier: Modifier = Modifier, border: Color? = null) {
+internal fun SocialAvatar(url: Any?, size: Dp, modifier: Modifier = Modifier) {
     Box(
         modifier
             .size(size)
-            .then(if (border != null) Modifier.background(border, CircleShape).padding(3.dp) else Modifier)
             .clip(CircleShape)
             .background(SocialColors.Blank),
     ) {
@@ -172,14 +183,34 @@ internal fun SocialAvatar(url: String?, size: Dp, modifier: Modifier = Modifier,
     }
 }
 
-/** "shared playlist" and a row of covers under it; artists sit in circles. */
+// a horizontal row of shared covers; holding an item on your own profile opens the hide sheet
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun ShareShelf(title: String, items: List<SocialShare>, onOpen: (SocialShare) -> Unit, round: Boolean = false, edge: Dp = 16.dp) {
+internal fun ShareShelf(
+    title: String,
+    items: List<SocialShare>,
+    onOpen: (SocialShare) -> Unit,
+    onLongClick: ((SocialShare) -> Unit)? = null,
+    round: Boolean = false,
+    edge: Dp = 16.dp,
+) {
     if (items.isEmpty()) return
+    val haptic = LocalHapticFeedback.current
     SocialText(title, 15.sp, color = Color(0xFFDADADF), modifier = Modifier.padding(start = edge, top = 26.dp, bottom = 12.dp))
     LazyRow(contentPadding = PaddingValues(horizontal = edge), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         items(items, key = { "${it.kind}:${it.ref}" }, contentType = { "share" }) { item ->
-            Column(Modifier.width(126.dp).clickable { onOpen(item) }) {
+            val pressModifier = if (onLongClick != null) {
+                Modifier.combinedClickable(
+                    onClick = { onOpen(item) },
+                    onLongClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongClick(item)
+                    },
+                )
+            } else {
+                Modifier.clickable { onOpen(item) }
+            }
+            Column(Modifier.width(126.dp).then(pressModifier)) {
                 Box(
                     Modifier
                         .size(126.dp)

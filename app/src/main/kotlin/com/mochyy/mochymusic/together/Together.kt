@@ -97,6 +97,9 @@ class Together @Inject constructor(
     private var reconnects = 0
     private var pingJob: Job? = null
     private var reconnectJob: Job? = null
+    private var pendingPosJob: Job? = null
+    private var lastPosSendAt = 0L
+    private var lastSentPos: RoomPos? = null
 
     /** Makes a room on [server] and joins it as the host; null when it worked. */
     suspend fun create(server: String, size: Int, roomBased: Boolean, roomPassword: String?): RoomProblem? {
@@ -176,10 +179,60 @@ class Together @Inject constructor(
         close()
     }
 
-    fun pickSeat(index: Int?) = send(buildJsonObject {
-        put("t", "seat")
-        if (index == null) put("index", kotlinx.serialization.json.JsonNull) else put("index", index)
-    })
+    fun pickSeat(index: Int?) {
+        lastSentPos = null
+        pendingPosJob?.cancel()
+        send(buildJsonObject {
+            put("t", "seat")
+            if (index == null) put("index", kotlinx.serialization.json.JsonNull) else put("index", index)
+        })
+    }
+
+    // updates local spatial audio right away and throttles network position packets to keep cloudflare light
+    fun movePosition(x: Float, z: Float, yaw: Float? = null, immediate: Boolean = false) {
+        val current = _room.value ?: return
+        if (!current.roomBased) return
+        val myId = current.memberId ?: return
+        val clamped = RoomPos(
+            x = x.coerceIn(-1f, 1f),
+            z = z.coerceIn(-1f, 1f),
+            yaw = yaw?.coerceIn(-180f, 180f),
+        )
+        val updatedMembers = current.members.map { if (it.id == myId) it.copy(pos = clamped) else it }
+        _room.value = current.copy(members = updatedMembers)
+        updateSeatSound()
+
+        val prev = lastSentPos
+        val movedEnough = prev == null ||
+            kotlin.math.abs(clamped.x - prev.x) >= 0.015f ||
+            kotlin.math.abs(clamped.z - prev.z) >= 0.015f ||
+            kotlin.math.abs((clamped.yaw ?: 0f) - (prev.yaw ?: 0f)) >= 3f
+        if (!movedEnough && !immediate) return
+
+        val now = SystemClock.elapsedRealtime()
+        val elapsed = now - lastPosSendAt
+        if (immediate || elapsed >= PosSendIntervalMs) {
+            pendingPosJob?.cancel()
+            if (movedEnough) sendPos(clamped)
+        } else {
+            pendingPosJob?.cancel()
+            pendingPosJob = scope.launch {
+                delay(PosSendIntervalMs - elapsed)
+                sendPos(clamped)
+            }
+        }
+    }
+
+    private fun sendPos(pos: RoomPos) {
+        lastPosSendAt = SystemClock.elapsedRealtime()
+        lastSentPos = pos
+        send(buildJsonObject {
+            put("t", "pos")
+            put("x", kotlin.math.round(pos.x * 1000.0) / 1000.0)
+            put("z", kotlin.math.round(pos.z * 1000.0) / 1000.0)
+            pos.yaw?.let { put("yaw", kotlin.math.round(it * 10.0) / 10.0) }
+        })
+    }
 
     fun suggest(track: SharedTrack) = send(buildJsonObject {
         put("t", "suggest")
@@ -278,6 +331,13 @@ class Together @Inject constructor(
                 _room.value = current.copy(members = decodeMembers(message["members"]), seats = decodeSeats(message["seats"]))
                 updateSeatSound()
             }
+            "pos" -> {
+                val memberId = message.string("memberId") ?: return
+                val posEl = message["pos"] ?: return
+                val pos = runCatching { json.decodeFromJsonElement(RoomPos.serializer(), posEl) }.getOrNull() ?: return
+                _room.value = current.copy(members = current.members.map { if (it.id == memberId) it.copy(pos = pos) else it })
+                if (memberId == current.memberId) updateSeatSound()
+            }
             "settings" -> {
                 _room.value = current.copy(
                     size = message["size"]?.jsonPrimitive?.intOrNull ?: current.size,
@@ -339,12 +399,15 @@ class Together @Inject constructor(
     private fun close() {
         reconnectJob?.cancel()
         pingJob?.cancel()
+        pendingPosJob?.cancel()
+        lastSentPos = null
         socket?.close()
         socket = null
         playback.detach()
         _room.value = null
         localTarget = null
         SeatSound.enabled = false
+        SeatSound.depth = 0f
         restoreStage()
         stopHosting()
     }
@@ -374,21 +437,32 @@ class Together @Inject constructor(
         }
     }
 
-    // your seat sets where the sound comes from: a simple pan, or audio fx's 3d sims with you sitting at the seat
+    // your spot in the room drives either smooth seat pan+depth or audiolab's full 3d sims hrtf engine
     private fun updateSeatSound() {
         val current = _room.value
-        val seat = current?.me?.seat
-        val seated = current != null && current.roomBased && seat != null
-        SeatSound.enabled = seated && current?.use3d == false
-        if (current != null && seat != null) SeatSound.seat = seatPosition(seat, current.size)
-        if (!seated || current?.use3d != true) return restoreStage()
+        val me = current?.me
+        val pos = if (current != null && current.roomBased && me != null) {
+            me.pos ?: me.seat?.let { RoomPos(seatPosition(it, current.size), -0.35f, 0f) }
+        } else null
+        if (current == null || !current.roomBased || pos == null) {
+            SeatSound.enabled = false
+            return restoreStage()
+        }
+        SeatSound.enabled = !current.use3d
+        SeatSound.seat = pos.x
+        SeatSound.depth = pos.z
+        if (!current.use3d) return restoreStage()
         if (savedStage == null) {
             savedStage = audioLab.stage.value
             prefs.edit().putString(StageBeforeRoomKey, json.encodeToString(com.mochyy.mochymusic.eq.stage.StageSettings.serializer(), audioLab.stage.value)).apply()
         }
-        val x = seatPosition(seat!!, current.size) * StageHalfWidth
+        val x = pos.x * StageHalfWidth
+        val z = pos.z * StageHalfDepth
+        val yaw = pos.yaw ?: 0f
         val stage = audioLab.stage.value
-        if (!stage.enabled || stage.listener.x != x) audioLab.updateStage { it.copy(enabled = true, listener = it.listener.copy(x = x)) }
+        if (!stage.enabled || stage.listener.x != x || stage.listener.z != z || stage.listener.yaw != yaw) {
+            audioLab.updateStage { it.copy(enabled = true, listener = it.listener.copy(x = x, z = z, yaw = yaw)) }
+        }
     }
 
     private fun restoreStage() {
@@ -425,8 +499,10 @@ class Together @Inject constructor(
 
     companion object {
         private const val StageBeforeRoomKey = "stage_before_room"
-        // how far from the middle the outermost seats sit in 3d sims' room
-        private const val StageHalfWidth = 0.8f
+        // how far from center listeners can roam inside 3d sims' room
+        private const val StageHalfWidth = 0.85f
+        private const val StageHalfDepth = 0.85f
+        private const val PosSendIntervalMs = 125L
 
         /** A seat's place from far left (-1) to far right (1). */
         fun seatPosition(seat: Int, size: Int): Float = if (size <= 1) 0f else seat.toFloat() / (size - 1) * 2f - 1f

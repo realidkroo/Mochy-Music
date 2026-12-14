@@ -37,8 +37,8 @@ class EditSocialProfileViewModel @Inject constructor(
 
     val account: StateFlow<SocialAccount> = socials.account
 
-    /** the picture that only lives in the app, or null */
-    val localPhoto: StateFlow<String?> = context.dataStore.data.map { it[ProfilePicUriKey] }
+    // only shows a custom local picture override; synced discord urls leave this empty
+    val localPhoto: StateFlow<String?> = context.dataStore.data.map { it[ProfilePicUriKey]?.takeIf(ProfileStore::isLocalPhoto) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _problems = MutableSharedFlow<Int>(extraBufferCapacity = 4)
@@ -71,7 +71,7 @@ class EditSocialProfileViewModel @Inject constructor(
     fun removeLocalPhoto() {
         viewModelScope.launch {
             ProfileStore.removePhoto(context)
-            socials.syncAvatarChoice()
+            socials.restoreDiscordAvatar()
         }
     }
 

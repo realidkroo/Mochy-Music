@@ -5,6 +5,14 @@ package com.mochyy.mochymusic.together
 import com.mochyy.mochymusic.social.SharedTrack
 import kotlinx.serialization.Serializable
 
+// listener spot inside a room-based stage: x left-to-right (-1..1), z back-to-front (-1..1), yaw degrees
+@Serializable
+data class RoomPos(
+    val x: Float,
+    val z: Float,
+    val yaw: Float? = null,
+)
+
 @Serializable
 data class RoomMember(
     val id: String,
@@ -12,9 +20,18 @@ data class RoomMember(
     val avatar: String? = null,
     val host: Boolean = false,
     val seat: Int? = null,
-    /** dropped off for a moment; their seat waits for them */
+    val pos: RoomPos? = null,
+    // dropped off for a moment; their seat waits for them
     val away: Boolean = false,
 )
+
+// turns a member's dragged spot or seat slot into coordinates on the stage
+fun RoomMember.resolvedPos(size: Int, fallbackIndex: Int = 0): RoomPos {
+    pos?.let { return it }
+    val slot = seat ?: fallbackIndex.coerceIn(0, (size - 1).coerceAtLeast(0))
+    val x = if (size <= 1) 0f else (slot.toFloat() / (size - 1)) * 1.56f - 0.78f
+    return RoomPos(x = x, z = -0.35f, yaw = 0f)
+}
 
 /** What's playing: true at server time [at] it was [positionMs] in, moving on at [speed] while [playing]. */
 @Serializable

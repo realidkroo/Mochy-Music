@@ -78,7 +78,7 @@ internal fun ProfileCircle(
     photo: Any? = null,
     showAddHint: Boolean = false,
 ) {
-    val picture = photo ?: profile?.avatarPath?.let { "file://$it" }
+    val picture = photo ?: profile?.avatarPath?.let { if (it.contains("://")) it else "file://$it" }
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier

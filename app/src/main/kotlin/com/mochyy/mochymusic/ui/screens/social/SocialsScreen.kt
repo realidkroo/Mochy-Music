@@ -1,4 +1,4 @@
-// the socials page: signed out it offers discord and the listen together ways in; signed in it's your own profile
+// the socials page: signed out it offers discord and listen together; signed in it's your own social profile
 
 package com.mochyy.mochymusic.ui.screens.social
 
@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -48,6 +50,8 @@ import com.mochyy.mochymusic.social.SocialAccount
 import com.mochyy.mochymusic.social.SocialProblem
 import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.screens.audiolab.LabBackButton
+import com.mochyy.mochymusic.ui.screens.profile.ProfileMorphState
+import com.mochyy.mochymusic.ui.screens.profile.reveal
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.viewmodels.SocialsViewModel
@@ -66,19 +70,38 @@ object SocialRoutes {
     fun people(handle: String, kind: PeopleKind) = "social_people/${Uri.encode(handle)}/${kind.wire}"
 }
 
-/** [onListenTogether] opens listen 2gather, on the same wi-fi when its flag is true; null hides the way in. */
 @Composable
 fun SocialsScreen(
     navController: NavController,
     onListenTogether: ((local: Boolean) -> Unit)? = null,
     viewModel: SocialsViewModel = hiltViewModel(),
+) = SocialsContent(
+    navController = navController,
+    onListenTogether = onListenTogether,
+    onClose = null,
+    morphState = null,
+    viewModel = viewModel,
+)
+
+@Composable
+internal fun SocialsContent(
+    navController: NavController,
+    onListenTogether: ((local: Boolean) -> Unit)? = null,
+    onClose: (() -> Unit)? = null,
+    morphState: ProfileMorphState? = null,
+    viewModel: SocialsViewModel = hiltViewModel(),
 ) {
     val account by viewModel.account.collectAsState()
     Crossfade(targetState = account is SocialAccount.SignedIn, animationSpec = tween(260), label = "socials") { signedIn ->
         if (signedIn) {
-            SocialProfileScreen(navController = navController, onListenTogether = onListenTogether)
+            SocialProfileContent(
+                navController = navController,
+                onListenTogether = onListenTogether,
+                onClose = onClose,
+                morphState = morphState,
+            )
         } else {
-            SocialsLanding(account, navController, viewModel, onListenTogether)
+            SocialsLanding(account, navController, viewModel, onListenTogether, onClose, morphState)
         }
     }
 }
@@ -89,6 +112,8 @@ private fun SocialsLanding(
     navController: NavController,
     viewModel: SocialsViewModel,
     onListenTogether: ((Boolean) -> Unit)?,
+    onClose: (() -> Unit)?,
+    morphState: ProfileMorphState?,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -96,7 +121,7 @@ private fun SocialsLanding(
     LaunchedEffect(problem) {
         if (problem != null) TopToaster.error(context.getString(problemText(problem)))
     }
-    // back from the browser without an answer: give the redirect a moment to land before the card goes back to its button
+    // back from the browser without an answer: give the redirect a moment to land before resetting the button
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         scope.launch {
             delay(1_500)
@@ -117,26 +142,45 @@ private fun SocialsLanding(
     }
 
     val top = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
-    SocialPage(dots = false) {
-        Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = top + 14.dp)) {
-            LabBackButton(onBack = { navController.navigateUp() })
-            Spacer(Modifier.height(30.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SocialText(stringResource(R.string.socials_title), 34.sp, weight = FontWeight.Bold, tracking = -0.04f, modifier = Modifier.weight(1f))
-                SocialPill(
-                    text = stringResource(R.string.socials_privacy),
-                    icon = null,
-                    onClick = { openLink(context, SocialRoutes.PrivacyUrl) },
+    val backAction: () -> Unit = onClose ?: { navController.navigateUp() }
+    SocialPage(dots = false, transparent = morphState != null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 560.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = top + 14.dp),
+            ) {
+                Box(morphState?.let { Modifier.reveal(it, row = 0) } ?: Modifier) {
+                    LabBackButton(onBack = backAction)
+                }
+                Spacer(Modifier.height(30.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = morphState?.let { Modifier.reveal(it, row = 1) } ?: Modifier,
+                ) {
+                    SocialText(stringResource(R.string.socials_title), 34.sp, weight = FontWeight.Bold, tracking = -0.04f, modifier = Modifier.weight(1f))
+                    SocialPill(
+                        text = stringResource(R.string.socials_privacy),
+                        icon = null,
+                        onClick = { openLink(context, SocialRoutes.PrivacyUrl) },
+                    )
+                }
+                Spacer(Modifier.height(22.dp))
+                DiscordCard(
+                    connecting = account is SocialAccount.Connecting,
+                    onClick = ::signIn,
+                    modifier = morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier,
                 )
-            }
-            Spacer(Modifier.height(22.dp))
-            DiscordCard(connecting = account is SocialAccount.Connecting, onClick = ::signIn)
-            if (onListenTogether != null) {
-                Spacer(Modifier.height(16.dp))
-                SocialText(stringResource(R.string.socials_or_listen), 12.sp, modifier = Modifier.padding(bottom = 8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SocialTile(R.drawable.connect_people, stringResource(R.string.socials_third_party), { onListenTogether(false) }, Modifier.weight(1f), height = 70.dp)
-                    SocialTile(R.drawable.connect_people, stringResource(R.string.socials_local), { onListenTogether(true) }, Modifier.weight(1f), height = 70.dp)
+                if (onListenTogether != null) {
+                    Spacer(Modifier.height(16.dp))
+                    Column(morphState?.let { Modifier.reveal(it, row = 3) } ?: Modifier) {
+                        SocialText(stringResource(R.string.socials_or_listen), 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SocialTile(R.drawable.connect_people, stringResource(R.string.socials_third_party), { onListenTogether(false) }, Modifier.weight(1f), height = 70.dp)
+                            SocialTile(R.drawable.connect_people, stringResource(R.string.socials_local), { onListenTogether(true) }, Modifier.weight(1f), height = 70.dp)
+                        }
+                    }
                 }
             }
         }
@@ -144,11 +188,11 @@ private fun SocialsLanding(
 }
 
 @Composable
-private fun DiscordCard(connecting: Boolean, onClick: () -> Unit) {
+private fun DiscordCard(connecting: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(78.dp)
             .clip(RoundedCornerShape(16.dp))

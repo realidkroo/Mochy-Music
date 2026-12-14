@@ -52,11 +52,12 @@ object ProfileIdentity {
         val avatar = when {
             !photoChanged -> active.avatarPath
             photo.isBlank() -> null
+            ProfileStore.isRemotePhoto(photo) -> photo
             else -> ProfileActions.copyAvatar(app, active.id, if (photo.startsWith("/")) Uri.fromFile(File(photo)) else Uri.parse(photo))
         }
         Profiles.update(app, active.id) {
             it.copy(name = name, cardNumber = card, avatarPath = avatar, avatarSource = photo.ifBlank { null })
         }
-        if (photoChanged) Profiles.deleteAvatars(app, active.id, keep = avatar)
+        if (photoChanged) Profiles.deleteAvatars(app, active.id, keep = avatar?.takeUnless(ProfileStore::isRemotePhoto))
     }
 }

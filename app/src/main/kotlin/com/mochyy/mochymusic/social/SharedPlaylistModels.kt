@@ -80,3 +80,24 @@ data class InviteReply(
     val expiresAt: Long,
     val url: String,
 )
+
+@Serializable
+data class SharedPlaylistSummary(
+    val id: String,
+    val name: String,
+    val version: Int,
+    val updated: Long = 0,
+    val visibility: String = "unlisted",
+    val role: String = "editor",
+)
+
+@Serializable
+internal data class MyPlaylistsReply(
+    val playlists: List<SharedPlaylistSummary> = emptyList(),
+)
+
+data class ChangesCheck(
+    val reply: ChangesReply? = null,
+    val etag: String? = null,
+    val notModified: Boolean = false,
+)

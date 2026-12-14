@@ -60,6 +60,8 @@ class TogetherViewModel @Inject constructor(
 
     fun pickSeat(index: Int?) = together.pickSeat(index)
 
+    fun movePosition(x: Float, z: Float, yaw: Float? = null, immediate: Boolean = false) = together.movePosition(x, z, yaw, immediate)
+
     fun setUse3d(on: Boolean) = together.setUse3d(on)
 
     fun kick(memberId: String) = together.kick(memberId)

@@ -182,7 +182,7 @@ fun ProfileQuickPopupHost(controller: ProfileQuickPopupController) {
     val (profilePicUri) = rememberPreference(ProfilePicUriKey, "")
     val activePhoto: Any? = remember(profilePicUri, activeProfile?.avatarPath) {
         profilePicUri.takeIf { it.isNotBlank() }?.let { if (it.contains("://")) it else "file://$it" }
-            ?: activeProfile?.avatarPath?.let { "file://$it" }
+            ?: activeProfile?.avatarPath?.let { if (it.contains("://")) it else "file://$it" }
     }
     val displayName = localUsername.ifBlank { activeProfile?.name.orEmpty() }
         .ifBlank { stringResource(R.string.profiles_unnamed) }

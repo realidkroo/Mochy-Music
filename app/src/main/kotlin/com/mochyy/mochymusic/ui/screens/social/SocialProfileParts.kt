@@ -1,7 +1,8 @@
-// the pieces of a social profile: banner and avatar, name, counts, the main pill, listening time, actions, and the two-pane wide layout
+// social profile building blocks: banner, avatar, name, counts, main pill, stats, actions, and responsive wide layout
 
 package com.mochyy.mochymusic.ui.screens.social
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
@@ -30,9 +32,11 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -43,12 +47,15 @@ import com.mochyy.mochymusic.social.ListeningTime
 import com.mochyy.mochymusic.social.PeopleKind
 import com.mochyy.mochymusic.social.SocialProfile
 import com.mochyy.mochymusic.social.SocialShare
+import com.mochyy.mochymusic.ui.screens.profile.ProfileMorphState
+import com.mochyy.mochymusic.ui.screens.profile.landedOnly
+import com.mochyy.mochymusic.ui.screens.profile.reveal
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 
-/** Everything a profile page can do, handed down as one bundle. */
 internal class ProfileActions(
     val openPeople: (PeopleKind) -> Unit,
     val openShare: (SocialShare) -> Unit,
+    val hideShare: ((SocialShare) -> Unit)? = null,
     val copyLink: () -> Unit,
     val follow: () -> Unit,
     val edit: () -> Unit,
@@ -58,44 +65,73 @@ internal class ProfileActions(
 )
 
 private val BannerFade = Brush.verticalGradient(0.42f to Color.Transparent, 1f to Color.Black)
+private val WideCardFade = Brush.verticalGradient(0.42f to Color.Transparent, 1f to Color(0xFF131314))
 
-/** The banner across the top, fading into the page, with the avatar sitting on its lower edge. */
+// banner across the top fading into the page, with an optional centered overlapping avatar
 @Composable
-internal fun BannerHeader(banner: String?, avatar: String?, height: Dp = 300.dp) {
+internal fun BannerHeader(
+    banner: String?,
+    avatar: Any?,
+    height: Dp = 300.dp,
+    showAvatar: Boolean = true,
+    fade: Brush = BannerFade,
+    bannerModifier: Modifier = Modifier,
+    avatarModifier: Modifier = Modifier,
+) {
     Box(Modifier.fillMaxWidth().height(height)) {
         Box(
-            Modifier
+            bannerModifier
                 .fillMaxWidth()
-                .height(height - 62.dp)
+                .height(if (showAvatar) height - 62.dp else height)
                 .background(Color(0xFF1A1A1C))
                 .drawWithContent {
                     drawContent()
-                    drawRect(BannerFade)
+                    drawRect(fade)
                 },
         ) {
             if (banner != null) AsyncImage(banner, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
-        SocialAvatar(avatar, 124.dp, Modifier.align(Alignment.BottomCenter), border = Color.Black)
+        if (showAvatar) {
+            SocialAvatar(avatar, 124.dp, avatarModifier.align(Alignment.BottomCenter))
+        }
     }
 }
 
 @Composable
-internal fun NameRow(profile: SocialProfile, copyLink: () -> Unit, size: Int = 34) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp, start = 16.dp, end = 16.dp)) {
-        SocialText(profile.name, size.sp, weight = FontWeight.Bold, tracking = -0.045f, modifier = Modifier.weight(1f, fill = false))
+internal fun NameRow(
+    profile: SocialProfile,
+    copyLink: () -> Unit,
+    size: Int = 34,
+    textModifier: Modifier = Modifier,
+    copyModifier: Modifier = Modifier,
+    onNameLayout: ((TextLayoutResult) -> Unit)? = null,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp, start = 16.dp, end = 16.dp),
+    ) {
+        SocialText(
+            text = profile.name,
+            size = size.sp,
+            weight = FontWeight.Bold,
+            tracking = -0.045f,
+            onTextLayout = onNameLayout,
+            modifier = textModifier.weight(1f, fill = false),
+        )
         Icon(
             painterResource(R.drawable.content_copy),
             contentDescription = stringResource(R.string.social_copy_profile_link),
             tint = Color.White,
-            modifier = Modifier.padding(start = 6.dp).size(18.dp).clickable(onClick = copyLink),
+            modifier = copyModifier.padding(start = 6.dp).size(18.dp).clickable(onClick = copyLink),
         )
     }
 }
 
-/** "42 mutuals | 23 followers", each opening its list; a private profile just says so. */
+// "42 mutuals | 23 followers", each opening its list; a private profile just says so
 @Composable
-internal fun Counts(profile: SocialProfile, openPeople: (PeopleKind) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
+internal fun Counts(profile: SocialProfile, openPeople: (PeopleKind) -> Unit, modifier: Modifier = Modifier) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = modifier.fillMaxWidth().padding(top = 2.dp)) {
         if (profile.hidden) {
             SocialText(stringResource(R.string.social_private), 14.sp, color = SocialColors.Soft, weight = FontWeight.Medium)
             return@Row
@@ -112,7 +148,7 @@ internal fun Counts(profile: SocialProfile, openPeople: (PeopleKind) -> Unit) {
     }
 }
 
-/** "+ Edit profile" on your own, "+ follow roo on mochy" on anyone else's. */
+// "+ Edit profile" on your own, "+ follow handle on mochy" on anyone else's
 @Composable
 internal fun MainPill(profile: SocialProfile, actions: ProfileActions, modifier: Modifier = Modifier) {
     val text = when {
@@ -129,10 +165,10 @@ internal fun MainPill(profile: SocialProfile, actions: ProfileActions, modifier:
 }
 
 @Composable
-internal fun StatsRow(time: ListeningTime, edge: Dp = 16.dp) {
+internal fun StatsRow(time: ListeningTime, edge: Dp = 16.dp, modifier: Modifier = Modifier) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = edge),
+        modifier = modifier.horizontalScroll(rememberScrollState()).padding(horizontal = edge),
     ) {
         StatCard(stringResource(R.string.social_all_time), listenedText(time.allMs))
         StatCard(stringResource(R.string.social_this_year), listenedText(time.yearMs))
@@ -148,73 +184,127 @@ internal fun ActionTiles(listenTogether: (Boolean) -> Unit, height: Dp = 72.dp, 
 }
 
 @Composable
-internal fun Shelves(profile: SocialProfile, openShare: (SocialShare) -> Unit, edge: Dp = 16.dp) {
-    Column {
-        ShareShelf(stringResource(R.string.social_shared_playlists), profile.shares.playlists, openShare, edge = edge)
-        ShareShelf(stringResource(R.string.social_shared_albums), profile.shares.albums, openShare, edge = edge)
-        ShareShelf(stringResource(R.string.social_shared_artists), profile.shares.artists, openShare, round = true, edge = edge)
+internal fun Shelves(
+    profile: SocialProfile,
+    openShare: (SocialShare) -> Unit,
+    onHideShare: ((SocialShare) -> Unit)? = null,
+    edge: Dp = 16.dp,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        ShareShelf(stringResource(R.string.social_shared_playlists), profile.shares.playlists, openShare, onHideShare, edge = edge)
+        ShareShelf(stringResource(R.string.social_shared_albums), profile.shares.albums, openShare, onHideShare, edge = edge)
+        ShareShelf(stringResource(R.string.social_shared_artists), profile.shares.artists, openShare, onHideShare, round = true, edge = edge)
     }
 }
 
-/** Tablets and wide windows: the profile on the left, the card with banner, counts and time on the right (mockup open-3). */
+// tablets and wide windows: profile actions and shelves on the left, floating card with banner and stats on the right
 @Composable
-internal fun WideProfile(profile: SocialProfile, actions: ProfileActions, top: Dp, bottom: Dp) {
-    Row(Modifier.fillMaxSize().padding(start = 40.dp, end = 32.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+internal fun WideProfile(
+    profile: SocialProfile,
+    displayAvatar: Any?,
+    actions: ProfileActions,
+    maxWidth: Dp,
+    top: Dp,
+    bottom: Dp,
+    morphState: ProfileMorphState? = null,
+) {
+    val cardWidth = (maxWidth * 0.36f).coerceIn(290.dp, 400.dp)
+    val horizontalPad = if (maxWidth >= 900.dp) 36.dp else 24.dp
+    Row(
+        Modifier.fillMaxSize().padding(start = horizontalPad, end = horizontalPad - 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (maxWidth >= 900.dp) 36.dp else 22.dp),
+    ) {
         LazyColumn(Modifier.weight(1f).fillMaxSize(), contentPadding = PaddingValues(top = top + 64.dp, bottom = bottom + 24.dp)) {
             item(key = "who", contentType = "who") {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                    SocialAvatar(profile.avatar, 96.dp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    SocialAvatar(
+                        url = displayAvatar,
+                        size = 96.dp,
+                        modifier = if (morphState != null) {
+                            Modifier.onPlaced { morphState.target.photo = it }.landedOnly(morphState)
+                        } else Modifier,
+                    )
                     Column {
-                        SocialText(profile.name, 34.sp, weight = FontWeight.Bold, tracking = -0.045f)
+                        SocialText(
+                            text = profile.name,
+                            size = 34.sp,
+                            weight = FontWeight.Bold,
+                            tracking = -0.045f,
+                            onTextLayout = if (morphState != null) { { morphState.target.nameLayout = it } } else null,
+                            modifier = if (morphState != null) {
+                                Modifier.onPlaced { morphState.target.name = it }.landedOnly(morphState)
+                            } else Modifier,
+                        )
                         Spacer(Modifier.height(8.dp))
-                        if (!profile.hidden) MainPill(profile, actions)
+                        if (!profile.hidden) {
+                            MainPill(profile, actions, modifier = morphState?.let { Modifier.reveal(it, row = 1) } ?: Modifier)
+                        }
                     }
                 }
             }
             if (profile.self && actions.listenTogether != null) {
                 item(key = "actions", contentType = "actions") {
-                    ActionTiles(actions.listenTogether, height = 108.dp, modifier = Modifier.padding(top = 34.dp).width(660.dp))
+                    ActionTiles(
+                        listenTogether = actions.listenTogether,
+                        height = 96.dp,
+                        modifier = (morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier)
+                            .padding(top = 30.dp)
+                            .fillMaxWidth()
+                            .widthIn(max = 580.dp),
+                    )
                 }
             }
-            item(key = "shelves", contentType = "shelves") { Shelves(profile, actions.openShare, edge = 0.dp) }
+            item(key = "shelves", contentType = "shelves") {
+                Shelves(
+                    profile = profile,
+                    openShare = actions.openShare,
+                    onHideShare = actions.hideShare,
+                    edge = 0.dp,
+                    modifier = morphState?.let { Modifier.reveal(it, row = 3) } ?: Modifier,
+                )
+            }
         }
         Column(
-            Modifier
-                .width(400.dp)
+            (morphState?.let { Modifier.reveal(it, row = 1, order = 1) } ?: Modifier)
+                .width(cardWidth)
                 .padding(top = top + 20.dp, bottom = bottom + 20.dp)
-                .clip(RoundedCornerShape(34.dp))
+                .clip(RoundedCornerShape(30.dp))
                 .background(Color(0xFF131314)),
         ) {
-            BannerHeader(profile.banner, null, height = 250.dp)
-            NameRow(profile, actions.copyLink)
+            BannerHeader(profile.banner, null, height = 210.dp, showAvatar = false, fade = WideCardFade)
+            NameRow(profile, actions.copyLink, size = 30)
             Counts(profile, actions.openPeople)
-            Spacer(Modifier.height(20.dp))
-            profile.time?.let { StatsRow(it, edge = 22.dp) }
+            Spacer(Modifier.height(18.dp))
+            profile.time?.let { StatsRow(it, edge = 20.dp) }
             if (profile.self) {
-                Box(Modifier.padding(22.dp).fillMaxWidth().height(1.dp).background(SocialColors.Line))
-                CardRow(stringResource(R.string.social_logout), actions.signOut)
-                CardRow(stringResource(R.string.social_delete_profile), actions.delete)
+                Box(Modifier.padding(horizontal = 20.dp, vertical = 18.dp).fillMaxWidth().height(1.dp).background(SocialColors.Line))
+                CardRow(R.drawable.logout, stringResource(R.string.social_logout), Color.White, actions.signOut)
+                CardRow(R.drawable.delete, stringResource(R.string.social_delete_profile), Color(0xFFFF7A7A), actions.delete)
+                Spacer(Modifier.height(14.dp))
+            } else {
+                Spacer(Modifier.height(20.dp))
             }
         }
     }
 }
 
-// a row on the wide card, a dot and a label like the mockup
+// a row on the tablet right-hand card with a crisp icon and label
 @Composable
-private fun CardRow(label: String, onClick: () -> Unit) {
+private fun CardRow(@DrawableRes icon: Int, label: String, tint: Color, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
-            .padding(horizontal = 22.dp, vertical = 5.dp)
+            .padding(horizontal = 20.dp, vertical = 5.dp)
             .fillMaxWidth()
-            .height(38.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .height(42.dp)
+            .clip(RoundedCornerShape(12.dp))
             .background(SocialColors.Card)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
     ) {
-        Box(Modifier.size(20.dp).clip(com.mochyy.mochymusic.ui.theme.CircleShape).background(Color(0xFFD9D9D9)))
-        SocialText(label, 14.sp)
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        SocialText(label, 14.sp, color = tint)
     }
 }

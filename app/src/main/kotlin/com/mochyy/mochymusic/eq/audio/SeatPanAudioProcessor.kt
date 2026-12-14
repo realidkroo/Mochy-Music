@@ -15,13 +15,16 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Where you sit in a listen 2gather room; the room screen writes it, every player's chain reads it. */
+// where you sit in a listen 2gather room; the stage writes it, every player's chain reads it
 object SeatSound {
-    /** on while you're in a room-based room and not using 3d sims instead */
+    // on while you're in a room-based room and not using 3d sims instead
     @Volatile var enabled = false
 
-    /** your seat from far left (-1) to far right (1), with the room's speaker straight ahead */
+    // your spot from far left (-1) to far right (1), with the room's speakers ahead
     @Volatile var seat = 0f
+
+    // how close to the speakers you sit from back (-1) to front (+1)
+    @Volatile var depth = 0f
 }
 
 // places the room's speaker by your seat: the near ear stays full, the far ear drops and loses its highs like the head shading it, gliding when you move seats
@@ -29,6 +32,7 @@ object SeatSound {
 class SeatPanAudioProcessor : BaseAudioProcessor() {
     private var sampleRate = 0
     private var pan = 0f
+    private var depth = 0f
     private var mix = 0f
     private var lowLeft = 0f
     private var lowRight = 0f
@@ -54,8 +58,9 @@ class SeatPanAudioProcessor : BaseAudioProcessor() {
             replaceOutputBuffer(byteCount).put(input).flip()
             return
         }
-        // sitting on the left puts the speaker on your right
+        // sitting on the left puts the sound stage to your right, and moving back softens presence slightly
         val targetPan = (-SeatSound.seat).coerceIn(-1f, 1f) * MaxPan
+        val targetDepth = SeatSound.depth.coerceIn(-1f, 1f)
         val step = 1f / (sampleRate * GlideSeconds)
         val output = replaceOutputBuffer(byteCount).order(ByteOrder.nativeOrder())
         val frames = byteCount / StereoFrameBytes
@@ -70,13 +75,15 @@ class SeatPanAudioProcessor : BaseAudioProcessor() {
             val block = min(BlockFrames, frames - frame)
             // gains and the shadow filter are worked out once a block, which is plenty for a glide this slow
             val theta = (pan + 1f) * PI / 4.0
-            val gainLeft = min(1.0, cos(theta) / Center).toFloat()
-            val gainRight = min(1.0, sin(theta) / Center).toFloat()
-            val shade = abs(pan) / MaxPan
+            val distGain = 0.90f + 0.10f * depth
+            val gainLeft = (min(1.0, cos(theta) / Center) * distGain).toFloat()
+            val gainRight = (min(1.0, sin(theta) / Center) * distGain).toFloat()
+            val shade = max(abs(pan) / MaxPan, max(0f, -depth) * 0.45f)
             val cutoff = 18_000f - shade * (18_000f - 3_000f)
             val keep = exp(-2.0 * PI * cutoff / sampleRate).toFloat()
             for (b in 0 until block) {
                 pan = approach(pan, targetPan, step)
+                depth = approach(depth, targetDepth, step)
                 mix = approach(mix, targetMix, step)
                 val left = pcm[idx].toFloat()
                 val right = pcm[idx + 1].toFloat()
@@ -107,6 +114,7 @@ class SeatPanAudioProcessor : BaseAudioProcessor() {
     override fun onReset() {
         sampleRate = 0
         pan = 0f
+        depth = 0f
         mix = 0f
         lowLeft = 0f
         lowRight = 0f

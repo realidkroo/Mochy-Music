@@ -116,6 +116,16 @@ fun PlaylistMenu(
 
     val isPinned by remember(database, playlist.id) { database.speedDialDao.isPinned(playlist.id) }.collectAsState(initial = false)
     val resync = rememberPlaylistResync(playlist.id, playlist.playlist.browseId, navController, onDismiss)
+    val currentPlaylist = dbPlaylist ?: playlist
+    val profileShare = if (autoPlaylist != true && downloadPlaylist != true) {
+        com.mochyy.mochymusic.ui.screens.social.rememberLocalPlaylistProfileShare(
+            playlistId = currentPlaylist.id,
+            browseId = currentPlaylist.playlist.browseId,
+            remoteId = currentPlaylist.playlist.remoteId,
+            title = currentPlaylist.playlist.name,
+            cover = currentPlaylist.playlist.thumbnailUrl ?: currentPlaylist.thumbnails.firstOrNull(),
+        )
+    } else null
 
     LaunchedEffect(songs) {
         if (songs.isEmpty()) return@LaunchedEffect
@@ -467,6 +477,7 @@ fun PlaylistMenu(
                         )
                     )
                     resync.menuItem()?.let(::add)
+                    profileShare?.let { add(com.mochyy.mochymusic.ui.screens.social.profileShareItem(it, onDismiss)) }
                     if (downloadPlaylist != true) {
                         add(
                             when (downloadState) {

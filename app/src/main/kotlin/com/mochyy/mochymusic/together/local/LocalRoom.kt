@@ -19,6 +19,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.round
 
 interface LocalConn {
     fun send(message: JsonObject)
@@ -34,7 +35,8 @@ class LocalRoom(
     private val now: () -> Long,
     private val onEnd: () -> Unit,
 ) {
-    private class Member(val id: String, var name: String, var host: Boolean, var seat: Int? = null, var awaySince: Long? = null)
+    private data class Pos(val x: Double, val z: Double, val yaw: Double?)
+    private class Member(val id: String, var name: String, var host: Boolean, var seat: Int? = null, var pos: Pos? = null, var awaySince: Long? = null)
     private class Peer(var memberId: String? = null, var spectator: Boolean = false, val openedAt: Long, val burst: ArrayDeque<Long> = ArrayDeque())
     private class Suggestion(val id: String, val track: JsonObject, val by: String, val byName: String)
 
@@ -84,6 +86,7 @@ class LocalRoom(
         val member = members.firstOrNull { it.id == peer.memberId } ?: return kickConn(conn, 4004, "gone")
         when (type) {
             "seat" -> return seat(conn, member, msg["seat"] ?: msg["index"])
+            "pos" -> return movePos(conn, member, msg)
             "ready" -> return ready(member, msg["rev"]?.jsonPrimitive?.intOrNull)
             "suggest" -> return suggest(conn, member, msg["track"])
             "leave" -> return leave(member)
@@ -191,7 +194,23 @@ class LocalRoom(
             if (members.any { it.id != member.id && it.seat == index }) return conn.send(obj("t" to "error", "code" to "seat_taken", "about" to "seat", "index" to index))
             member.seat = index
         }
+        member.pos = null
         broadcast(membersMessage())
+    }
+
+    // moves a listener freely inside a room-based stage and relays only a tiny delta packet
+    private fun movePos(conn: LocalConn, member: Member, msg: JsonObject) {
+        if (!roomBased) return error(conn, "not_room_based", "pos")
+        val rawX = (msg["x"] as? JsonPrimitive)?.doubleOrNull ?: return error(conn, "bad_pos", "pos")
+        val rawZ = (msg["z"] as? JsonPrimitive)?.doubleOrNull ?: return error(conn, "bad_pos", "pos")
+        if (!rawX.isFinite() || !rawZ.isFinite()) return error(conn, "bad_pos", "pos")
+        val x = round(max(-1.0, min(1.0, rawX)) * 1000.0) / 1000.0
+        val z = round(max(-1.0, min(1.0, rawZ)) * 1000.0) / 1000.0
+        val rawYaw = (msg["yaw"] as? JsonPrimitive)?.doubleOrNull
+        val yaw = if (rawYaw != null && rawYaw.isFinite()) round(max(-180.0, min(180.0, rawYaw)) * 10.0) / 10.0 else null
+        val pos = Pos(x, z, yaw)
+        member.pos = pos
+        broadcast(obj("t" to "pos", "memberId" to member.id, "pos" to posObject(pos)), except = conn)
     }
 
     private fun play(conn: LocalConn, msg: JsonObject) {
@@ -242,7 +261,10 @@ class LocalRoom(
             size = wanted
         }
         msg["roomBased"]?.jsonPrimitive?.booleanOrNull?.let { roomBased = it }
-        for (m in members) if (!roomBased || (m.seat != null && m.seat!! >= size)) m.seat = null
+        for (m in members) {
+            if (!roomBased || (m.seat != null && m.seat!! >= size)) m.seat = null
+            if (!roomBased) m.pos = null
+        }
         broadcast(buildJsonObject {
             put("t", "settings")
             put("size", size)
@@ -292,8 +314,22 @@ class LocalRoom(
 
     private fun connOf(memberId: String): LocalConn? = peers.entries.firstOrNull { it.value.memberId == memberId }?.key
 
+    private fun posObject(pos: Pos) = buildJsonObject {
+        put("x", pos.x)
+        put("z", pos.z)
+        pos.yaw?.let { put("yaw", it) }
+    }
+
     private fun memberViews() = buildJsonArray {
-        for (m in members) add(obj("id" to m.id, "name" to m.name, "avatar" to null, "host" to m.host, "seat" to m.seat, "away" to (m.awaySince != null)))
+        for (m in members) add(buildJsonObject {
+            put("id", m.id)
+            put("name", m.name)
+            put("avatar", JsonNull)
+            put("host", m.host)
+            if (m.seat == null) put("seat", JsonNull) else put("seat", m.seat!!)
+            put("away", m.awaySince != null)
+            m.pos?.let { put("pos", posObject(it)) }
+        })
     }
 
     private fun seatsArray(): JsonArray = buildJsonArray {
@@ -338,7 +374,7 @@ class LocalRoom(
         const val StartLeadMs = 700L
         private const val MaxSuggestions = 20
         private const val MaxMessage = 16_384
-        private const val BurstLimit = 40
+        private const val BurstLimit = 80
         private val YouTubeId = Regex("^[A-Za-z0-9_-]{11}$")
 
         private fun randomId(): String {

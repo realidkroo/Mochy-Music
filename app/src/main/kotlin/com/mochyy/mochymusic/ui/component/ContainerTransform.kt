@@ -25,7 +25,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -95,54 +94,24 @@ private object ContainerTransformRegistry {
     val hosts = HashMap<String, MutableList<String>>()
     // every card showing each screen key, in the order they appeared
     val scopedOwners = HashMap<String, MutableList<TransformOwner>>()
-    // per-key refcount of open target pages so returning cards stay armed without a global snapshot map
+    // per-key refcount of open target pages so pop transitions know when a morph target exists
     val activeTargets = HashMap<String, Int>()
-    // the card currently under a finger or tv focus, updated directly on the two affected owners only
-    var touchedOwner: TransformOwner? = null
-    // key armed programmatically (like a settings grid tap without touch coordinates)
-    var armedKey: String? = null
+    // remembers which duplicate card index was tapped so closing returns to the exact same slot
+    val preferredOwnerIndex = HashMap<String, Int>()
+    // pins each opening destination entry to the exact source screen entry that launched it
+    val pendingTargetHosts = HashMap<String, String>()
     var targetWidth = 0f
     var targetHeight = 0f
 
-    fun setTouched(owner: TransformOwner?) {
-        val prev = touchedOwner
-        if (prev === owner) return
-        prev?.touched = false
-        touchedOwner = owner
-        owner?.touched = true
-    }
-
-    fun armUnscopedKey(key: String) {
-        val prevKey = armedKey
-        if (prevKey != null && prevKey != key) {
-            scopedOwners.forEach { (scoped, list) ->
-                if (scoped.startsWith("$prevKey@")) list.forEach { it.keyArmed = false }
-            }
-        }
-        armedKey = key
-        scopedOwners.forEach { (scoped, list) ->
-            if (scoped.startsWith("$key@")) list.forEach { it.keyArmed = true }
-        }
-    }
-
     fun registerTarget(scoped: String) {
-        val count = (activeTargets[scoped] ?: 0) + 1
-        activeTargets[scoped] = count
-        if (count == 1) {
-            scopedOwners[scoped]?.forEach { it.hasActiveTarget = true }
-        }
+        activeTargets[scoped] = (activeTargets[scoped] ?: 0) + 1
     }
 
     fun unregisterTarget(scoped: String) {
         val next = (activeTargets[scoped] ?: 0) - 1
         if (next <= 0) {
             activeTargets.remove(scoped)
-            scopedOwners[scoped]?.forEach { it.hasActiveTarget = false }
-            val key = scoped.substringBefore('@')
-            if (armedKey == key) {
-                armedKey = null
-                scopedOwners[scoped]?.forEach { it.keyArmed = false }
-            }
+            preferredOwnerIndex.remove(scoped)
         } else {
             activeTargets[scoped] = next
         }
@@ -161,17 +130,33 @@ private fun screenKey(key: String, screenId: String?) = "$key@$screenId"
 fun containerTransformCover(key: String?): String? =
     key?.let { ContainerTransformRegistry.sourceCovers[it] }
 
-// true when the given nav entry currently hosts a card matching this shared key
-internal fun hasContainerTransformHost(key: String?, hostEntryId: String?): Boolean =
-    key != null && hostEntryId != null && ContainerTransformRegistry.hosts[key]?.contains(hostEntryId) == true
+// checks if the departing screen hosts this card and pins it as the opening page's host so rapid tab switches never cross-pair
+internal fun prepareContainerTransformEnter(
+    key: String?,
+    fromEntryId: String?,
+    toEntryId: String?,
+): Boolean {
+    if (key == null || fromEntryId == null || toEntryId == null) return false
+    val hasHost = ContainerTransformRegistry.hosts[key]?.contains(fromEntryId) == true
+    if (ContainerTransformRegistry.pendingTargetHosts.size > 16) {
+        ContainerTransformRegistry.pendingTargetHosts.clear()
+    }
+    ContainerTransformRegistry.pendingTargetHosts[toEntryId] = if (hasHost) fromEntryId else NO_HOST_SENTINEL
+    return hasHost
+}
 
 // true when an open cover target was launched from the given returning nav entry, even if that entry was disposed while covered
 internal fun hasContainerTransformTarget(key: String?, hostEntryId: String?): Boolean =
     key != null && hostEntryId != null && (ContainerTransformRegistry.activeTargets[screenKey(key, hostEntryId)] ?: 0) > 0
 
-/** arms a card key before programmatic navigation so its shared bounds attach in time */
+// kept for callers that arm a card ahead of programmatic navigation; primary cards now stay armed automatically
 fun armContainerTransformKey(key: String?) {
-    if (key != null) ContainerTransformRegistry.armUnscopedKey(key)
+    if (key == null) return
+    ContainerTransformRegistry.scopedOwners.forEach { (scoped, list) ->
+        if (scoped.startsWith("$key@") && list.isNotEmpty() && list.none { it.isPrimary }) {
+            list.first().isPrimary = true
+        }
+    }
 }
 
 // the corner radius is worked out from the live bounds instead of its own animation clock so it never drifts from the size spring and a predictive back drag scrubs both at once
@@ -231,7 +216,7 @@ private fun screenCornerRadiusPx(view: View): Float =
 private fun roundedCornerRadiusPx(view: View): Float =
     view.rootWindowInsets?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat() ?: 0f
 
-// home can show liked songs in two or three rows at once; only the touched or returning card attaches sharedBounds so scrolling dozens of cards pays zero lookahead cost
+// home or library can show liked songs in two spots at once, so one primary owner holds the shared bounds per screen and tapping a duplicate hands it over without recomposing any other card
 private class TransformOwner(
     val key: String,
     val screenId: String,
@@ -241,20 +226,24 @@ private class TransformOwner(
     private val hostList = ContainerTransformRegistry.hosts.getOrPut(key) { mutableListOf() }.also { it += screenId }
     var coordinates: LayoutCoordinates? = null
 
-    // per-owner flags so arming one card never recomposes any other card on screen
+    // per-owner flag so claiming a duplicate card only recomposes the two affected owners
     var isPrimary by mutableStateOf(owners.size == 1)
-    var touched by mutableStateOf(false)
-    var hasActiveTarget by mutableStateOf((ContainerTransformRegistry.activeTargets[scoped] ?: 0) > 0)
-    var keyArmed by mutableStateOf(ContainerTransformRegistry.armedKey == key)
 
-    val isArmed: Boolean
-        get() = isPrimary && (touched || hasActiveTarget || keyArmed)
+    init {
+        if ((ContainerTransformRegistry.activeTargets[scoped] ?: 0) > 0) {
+            val preferred = ContainerTransformRegistry.preferredOwnerIndex[scoped]
+            if (preferred != null && preferred == owners.lastIndex && !isPrimary) {
+                owners.forEach { it.isPrimary = (it === this) }
+            }
+        }
+    }
 
     fun claim() {
+        val index = owners.indexOf(this)
+        if (index >= 0) ContainerTransformRegistry.preferredOwnerIndex[scoped] = index
         if (owners.size > 1 && !isPrimary) {
             owners.forEach { it.isPrimary = (it === this) }
         }
-        ContainerTransformRegistry.setTouched(this)
     }
 
     fun contains(point: Offset): Boolean =
@@ -265,9 +254,6 @@ private class TransformOwner(
     override fun onAbandoned() = release()
 
     private fun release() {
-        if (ContainerTransformRegistry.touchedOwner === this) {
-            ContainerTransformRegistry.touchedOwner = null
-        }
         val wasPrimary = isPrimary
         owners.remove(this)
         if (owners.isEmpty()) {
@@ -292,14 +278,14 @@ private class TargetRegistration(private val scoped: String) : RememberObserver 
     override fun onAbandoned() = ContainerTransformRegistry.unregisterTarget(scoped)
 }
 
-/** a finger went down at [point] (window pixels): the card under it claims and arms the page's grow animation before the click fires */
+// a finger went down at point in window pixels so any duplicate card under it takes primary before the tap lands
 fun claimContainerTransformAt(point: Offset) {
     for (owners in ContainerTransformRegistry.scopedOwners.values) {
         for (i in 0 until owners.size) {
             val owner = owners[i]
             if (owner.contains(point)) {
                 owner.claim()
-                return
+                break
             }
         }
     }
@@ -331,7 +317,7 @@ fun Modifier.containerTransformSource(
         // on a tv the remote picks a card by focusing it
         .onFocusChanged { if (it.hasFocus) owner.claim() }
 
-    if (!owner.isArmed) return placed
+    if (!owner.isPrimary) return placed
 
     val clip = rememberMorphingCornerClip(scoped, cornerRadius)
     return with(sharedScope) {
@@ -359,9 +345,13 @@ fun Modifier.containerTransformTarget(
     if (key == null) return this
     val sharedScope = LocalSharedTransitionScope.current ?: return this
     val visibilityScope = LocalNavAnimatedContentScope.current ?: return this
-    // the screen still showing this card as the page comes in is the one it opened from, saved so a tab coming back can't re-pick it
+    // prefer the exact host pinned by nav enterTransition, falling back to the last live host screen
     val own = currentScreenId()
-    val savedHost = rememberSaveable(key) { ContainerTransformRegistry.hosts[key]?.lastOrNull { it != own } ?: NO_HOST_SENTINEL }
+    val savedHost = rememberSaveable(key) {
+        ContainerTransformRegistry.pendingTargetHosts.remove(own)
+            ?: ContainerTransformRegistry.hosts[key]?.lastOrNull { it != own }
+            ?: NO_HOST_SENTINEL
+    }
     val hostId = savedHost.takeUnless { it == NO_HOST_SENTINEL }
     if (requireSource && hostId == null) return this
     val scoped = remember(key, hostId) { screenKey(key, hostId) }

@@ -19,7 +19,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.background
@@ -59,7 +59,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -96,7 +95,9 @@ import com.mochyy.mochymusic.ui.component.ContainerCloseEasing
 import com.mochyy.mochymusic.ui.component.ContainerCloseMillis
 import com.mochyy.mochymusic.ui.component.ContainerOpenDamping
 import com.mochyy.mochymusic.ui.component.ContainerOpenStiffness
+import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.component.LocalNavAnimatedContentScope
+import com.mochyy.mochymusic.ui.screens.together.showListenTogetherSheet
 import com.mochyy.mochymusic.ui.component.NavigationTitle
 import com.mochyy.mochymusic.ui.component.containerTransformTarget
 import com.mochyy.mochymusic.ui.screens.artist.ArtistAlbumsScreen
@@ -147,19 +148,24 @@ private val HomeRecedeSpring = spring(
 )
 private val HomeReturnEase = tween<Float>(ContainerCloseMillis, easing = ContainerCloseEasing)
 
-// tracks entries receding behind a cover morph so they draw a cheap black dim scrim instead of an offscreen alpha layer per scale frame
+// tracks entries receding behind a cover morph with per-entry states so only the dim overlay recomposes
 private object CoverRecedeDimRegistry {
-    private val active = mutableStateMapOf<String, Boolean>()
+    private val states = HashMap<String, androidx.compose.runtime.MutableState<Boolean>>()
+
+    fun stateFor(entryId: String): androidx.compose.runtime.MutableState<Boolean> =
+        states.getOrPut(entryId) { mutableStateOf(false) }
 
     fun mark(entryId: String) {
-        active[entryId] = true
+        stateFor(entryId).value = true
     }
 
     fun clear(entryId: String) {
-        active.remove(entryId)
+        states[entryId]?.value = false
     }
 
-    fun isActive(entryId: String): Boolean = active[entryId] == true
+    fun release(entryId: String, state: androidx.compose.runtime.MutableState<Boolean>) {
+        if (states[entryId] === state) states.remove(entryId)
+    }
 }
 
 // maps a cover destination entry to its shared transform key so we can skip redundant nav fades when a card morphs directly
@@ -298,21 +304,29 @@ private fun libraryReturnFrom(
         fadeIn(tween(150))
     }
 
-// paints the 55 percent dim directly in drawWithContent so receding screens never need a full-screen offscreen alpha layer
+// keeps the screen content in one stable slot while a lightweight sibling draws the dim scrim during cover morphs
 @Composable
 private fun CoverRecedeDimBox(
     entryId: String,
     scope: androidx.compose.animation.AnimatedContentScope,
     content: @Composable () -> Unit,
 ) {
-    DisposableEffect(entryId) {
-        onDispose { CoverRecedeDimRegistry.clear(entryId) }
-    }
-    val active = CoverRecedeDimRegistry.isActive(entryId)
-    if (!active) {
+    Box(modifier = Modifier.fillMaxSize()) {
         content()
-        return
+        CoverRecedeDimOverlay(entryId, scope)
     }
+}
+
+@Composable
+private fun CoverRecedeDimOverlay(
+    entryId: String,
+    scope: androidx.compose.animation.AnimatedContentScope,
+) {
+    val activeState = remember(entryId) { CoverRecedeDimRegistry.stateFor(entryId) }
+    DisposableEffect(entryId, activeState) {
+        onDispose { CoverRecedeDimRegistry.release(entryId, activeState) }
+    }
+    if (!activeState.value) return
     val dimAlpha = scope.transition.animateFloat(
         transitionSpec = {
             if (targetState == EnterExitState.PostExit) HomeRecedeSpring else HomeReturnEase
@@ -325,14 +339,11 @@ private fun CoverRecedeDimBox(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .drawWithContent {
-                drawContent()
+            .drawBehind {
                 val a = dimAlpha.value
                 if (a > 0.001f) drawRect(dimTint.copy(alpha = a))
             },
-    ) {
-        content()
-    }
+    )
 }
 
 private typealias NavEnter =
@@ -669,9 +680,10 @@ fun NavGraphBuilder.navigationBuilder(
     }
 
     composable(com.mochyy.mochymusic.ui.screens.social.SocialRoutes.Socials) {
+        val menuState = LocalMenuState.current
         com.mochyy.mochymusic.ui.screens.social.SocialsScreen(
             navController = navController,
-            onListenTogether = { local -> navController.navigate(com.mochyy.mochymusic.ui.screens.together.TogetherRoutes.hub(local)) },
+            onListenTogether = { local -> menuState.showListenTogetherSheet(local) },
         )
     }
 
@@ -704,9 +716,10 @@ fun NavGraphBuilder.navigationBuilder(
         com.mochyy.mochymusic.ui.screens.social.SocialRoutes.Profile,
         arguments = listOf(navArgument("handle") { type = NavType.StringType }),
     ) {
+        val menuState = LocalMenuState.current
         com.mochyy.mochymusic.ui.screens.social.SocialProfileScreen(
             navController = navController,
-            onListenTogether = { local -> navController.navigate(com.mochyy.mochymusic.ui.screens.together.TogetherRoutes.hub(local)) },
+            onListenTogether = { local -> menuState.showListenTogetherSheet(local) },
         )
     }
 
@@ -990,7 +1003,7 @@ fun NavGraphBuilder.navigationBuilder(
         ),
 
         enterTransition = {
-            if (com.mochyy.mochymusic.ui.component.hasContainerTransformHost(coverEntryTransformKey(targetState), initialState.id)) {
+            if (com.mochyy.mochymusic.ui.component.prepareContainerTransformEnter(coverEntryTransformKey(targetState), initialState.id, targetState.id)) {
                 EnterTransition.None
             } else {
                 fadeIn(tween(300))
@@ -1084,7 +1097,7 @@ fun NavGraphBuilder.navigationBuilder(
             },
         ),
         enterTransition = {
-            if (com.mochyy.mochymusic.ui.component.hasContainerTransformHost(coverEntryTransformKey(targetState), initialState.id)) {
+            if (com.mochyy.mochymusic.ui.component.prepareContainerTransformEnter(coverEntryTransformKey(targetState), initialState.id, targetState.id)) {
                 EnterTransition.None
             } else {
                 fadeIn(tween(300))
@@ -1118,7 +1131,7 @@ fun NavGraphBuilder.navigationBuilder(
             },
         ),
         enterTransition = {
-            if (com.mochyy.mochymusic.ui.component.hasContainerTransformHost(coverEntryTransformKey(targetState), initialState.id)) {
+            if (com.mochyy.mochymusic.ui.component.prepareContainerTransformEnter(coverEntryTransformKey(targetState), initialState.id, targetState.id)) {
                 EnterTransition.None
             } else {
                 fadeIn(tween(300))
@@ -1148,7 +1161,7 @@ fun NavGraphBuilder.navigationBuilder(
             },
         ),
         enterTransition = {
-            if (com.mochyy.mochymusic.ui.component.hasContainerTransformHost(coverEntryTransformKey(targetState), initialState.id)) {
+            if (com.mochyy.mochymusic.ui.component.prepareContainerTransformEnter(coverEntryTransformKey(targetState), initialState.id, targetState.id)) {
                 EnterTransition.None
             } else {
                 fadeIn(tween(300))

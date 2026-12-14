@@ -1059,7 +1059,7 @@ class MainActivity : ComponentActivity() {
                                                         IconButton(onClick = { navController.navigate("history") }) {
                                                             if (profilePicStr.isNotEmpty()) {
                                                                 coil3.compose.AsyncImage(
-                                                                    model = if (profilePicStr.startsWith("file://")) profilePicStr else "file://$profilePicStr",
+                                                                    model = if (profilePicStr.contains("://")) profilePicStr else "file://$profilePicStr",
                                                                     contentDescription = stringResource(R.string.profile_label),
                                                                     modifier = Modifier
                                                                         .size(32.dp)

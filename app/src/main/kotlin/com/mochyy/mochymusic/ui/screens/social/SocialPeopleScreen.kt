@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -70,7 +71,11 @@ fun SocialPeopleScreen(navController: NavController, viewModel: SocialPeopleView
     val myId = viewModel.myId
 
     SocialPage {
-        LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = top + 14.dp, bottom = bottom + 24.dp)) {
+        LazyColumn(
+            state = list,
+            modifier = Modifier.align(Alignment.TopCenter).fillMaxSize().widthIn(max = 640.dp),
+            contentPadding = PaddingValues(top = top + 14.dp, bottom = bottom + 24.dp),
+        ) {
             item(key = "head", contentType = "head") {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     LabBackButton(onBack = { navController.navigateUp() })
