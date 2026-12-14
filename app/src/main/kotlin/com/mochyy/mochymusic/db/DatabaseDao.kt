@@ -303,6 +303,10 @@ interface DatabaseDao {
     @Query("SELECT COALESCE(SUM(playTime), 0) FROM event WHERE timestamp >= :from")
     suspend fun listeningTimeSinceMs(from: LocalDateTime): Long
 
+    // listening time inside a half-open window [from, to) for past year totals on the social profile
+    @Query("SELECT COALESCE(SUM(playTime), 0) FROM event WHERE timestamp >= :from AND timestamp < :to")
+    suspend fun listeningTimeBetweenMs(from: LocalDateTime, to: LocalDateTime): Long
+
     @Query(
         """
         SELECT s.*

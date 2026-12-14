@@ -38,7 +38,10 @@ data class ListeningTime(
     val allMs: Long = 0,
     val yearMs: Long = 0,
     val year: Int = 0,
-    /** false when the person hid it; they still see their own */
+    val weekMs: Long = 0,
+    val monthMs: Long = 0,
+    val years: Map<String, Long> = emptyMap(),
+    // false when the person hid it; they still see their own
     val shown: Boolean = true,
 )
 

@@ -1,7 +1,8 @@
-// interactive 2d and 3d spatial positioning stage for listen 2gather, built on audiolab's 3d room camera
+// listen 2gather spatial stage: full audiolab 3d fx room (vocal, center, left, right, ambience, sub + movable listeners) when 3d is on, or clean flat listener grid with zero panning when 3d is off
 
 package com.mochyy.mochymusic.ui.screens.together
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -9,13 +10,25 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,11 +36,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -36,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -44,7 +61,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -54,7 +70,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -62,7 +82,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.eq.stage.StageBox
+import com.mochyy.mochymusic.eq.stage.StageObject
+import com.mochyy.mochymusic.eq.stage.StagePresets
+import com.mochyy.mochymusic.eq.stage.StageSettings
+import com.mochyy.mochymusic.eq.stage.StageSource
+import com.mochyy.mochymusic.eq.stage.StageWalls
 import com.mochyy.mochymusic.together.RoomMember
 import com.mochyy.mochymusic.together.RoomPos
 import com.mochyy.mochymusic.together.resolvedPos
@@ -72,68 +96,33 @@ import com.mochyy.mochymusic.ui.screens.audiolab.rememberOnScreen
 import com.mochyy.mochymusic.ui.screens.audiolab.rememberPicturesHeld
 import com.mochyy.mochymusic.ui.screens.audiolab.stage.DefaultCameraPitch
 import com.mochyy.mochymusic.ui.screens.audiolab.stage.DefaultCameraYaw
+import com.mochyy.mochymusic.ui.screens.audiolab.stage.ListenerKey
+import com.mochyy.mochymusic.ui.screens.audiolab.stage.StageMark
 import com.mochyy.mochymusic.ui.screens.audiolab.stage.StageView
+import com.mochyy.mochymusic.ui.screens.audiolab.stage.labelsOf
+import com.mochyy.mochymusic.ui.screens.audiolab.stage.marksOf
+import com.mochyy.mochymusic.ui.screens.audiolab.stage.sourceColor
+import com.mochyy.mochymusic.ui.screens.audiolab.stage.sourceName
 import com.mochyy.mochymusic.ui.screens.audiolab.trackOnScreen
 import com.mochyy.mochymusic.ui.screens.social.SocialAvatar
 import com.mochyy.mochymusic.ui.screens.social.SocialText
 import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
-import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private val StageDimensions = StageBox(width = 4.8f, depth = 5.2f, height = 2.8f)
-private val LeftSpeakerColor = Color(0xFF6BBAF2)
-private val RightSpeakerColor = Color(0xFFF28BA8)
 private val RoomEdges = arrayOf(
     intArrayOf(0, 1), intArrayOf(1, 3), intArrayOf(3, 2), intArrayOf(2, 0),
     intArrayOf(4, 5), intArrayOf(5, 7), intArrayOf(7, 6), intArrayOf(6, 4),
     intArrayOf(0, 4), intArrayOf(1, 5), intArrayOf(2, 6), intArrayOf(3, 7),
 )
 
-// mutable geometry snapshot so gestures read the exact transform drawn on the last frame
-private class StageGeom {
-    var view3d: StageView? = null
-    var size: Size = Size.Zero
-}
-
-// projects (x, z) onto screen in either 2d top-down or audiolab 3d perspective
-private fun StageGeom.projectSpot(x: Float, y: Float, z: Float, is3d: Boolean): Triple<Offset, Float, Float> {
-    if (is3d) {
-        val v = view3d
-        if (v != null) {
-            val p = v.project(x, y, z)
-            return Triple(p.point, p.depth, p.scale)
-        }
-    }
-    val padX = size.width * 0.14f
-    val padTop = size.height * 0.18f
-    val padBottom = size.height * 0.22f
-    val usableW = (size.width - padX * 2f).coerceAtLeast(1f)
-    val usableH = (size.height - padTop - padBottom).coerceAtLeast(1f)
-    val px = padX + (x + 1f) * 0.5f * usableW
-    // +z is near the L and R speakers at the top of the card
-    val py = padTop + (1f - (z + 1f) * 0.5f) * usableH
-    return Triple(Offset(px, py), 1f - z * 0.2f, 1f)
-}
-
-// turns a touch point back into (-1..1, -1..1) room coordinates
-private fun StageGeom.unprojectSpot(point: Offset, is3d: Boolean): Pair<Float, Float>? {
-    if (is3d) {
-        val v = view3d ?: return null
-        return v.onLevel(point, 0.32f)
-    }
-    val padX = size.width * 0.14f
-    val padTop = size.height * 0.18f
-    val padBottom = size.height * 0.22f
-    val usableW = (size.width - padX * 2f).coerceAtLeast(1f)
-    val usableH = (size.height - padTop - padBottom).coerceAtLeast(1f)
-    val x = ((point.x - padX) / usableW) * 2f - 1f
-    val z = (1f - (point.y - padTop) / usableH) * 2f - 1f
-    return x to z
+// keeps the last drawn 3d projection so pointer gestures map cleanly back into the room
+private class RoomFrame {
+    var view: StageView? = null
 }
 
 @Composable
@@ -144,409 +133,741 @@ internal fun RoomSpatialStage(
     myId: String?,
     modifier: Modifier = Modifier,
     color: Color = TogetherColors.Seats,
-    height: Dp = 224.dp,
-    use3d: Boolean = false,
+    controlColor: Color = Color(0xFF1C2526),
+    accentColor: Color = Color.White,
+    height: Dp = 272.dp,
+    use3d: Boolean = true,
     playing: Boolean = false,
     interactive: Boolean = true,
     pickingSeat: Boolean = false,
+    stageSettings: StageSettings = StageSettings(),
+    stageLevels: FloatArray = FloatArray(StageSource.entries.size),
     myAvatarFallback: String? = null,
     onPickSeat: ((Int) -> Unit)? = null,
-    onMove: ((x: Float, z: Float, yaw: Float?, immediate: Boolean) -> Unit)? = null,
+    onMoveListener: ((x: Float, z: Float, yaw: Float?, immediate: Boolean) -> Unit)? = null,
+    onMoveListenerY: ((y: Float) -> Unit)? = null,
+    onMoveStageObject: ((id: Int, x: Float, y: Float, z: Float) -> Unit)? = null,
+    onUpdateStageObject: ((id: Int, transform: (StageObject) -> StageObject) -> Unit)? = null,
+    onApplyPreset: ((StagePresets.Preset) -> Unit)? = null,
+    onUpdateWalls: ((StageWalls) -> Unit)? = null,
     onMemberLongPress: ((RoomMember) -> Unit)? = null,
+) {
+    if (!use3d) {
+        FlatListenersCard(
+            size = size,
+            members = members,
+            myId = myId,
+            color = color,
+            myAvatarFallback = myAvatarFallback,
+            onMemberLongPress = onMemberLongPress,
+            modifier = modifier,
+        )
+        return
+    }
+
+    Stage3dRoomBlock(
+        size = size,
+        seats = seats,
+        members = members,
+        myId = myId,
+        color = color,
+        controlColor = controlColor,
+        accentColor = accentColor,
+        height = height,
+        playing = playing,
+        interactive = interactive,
+        pickingSeat = pickingSeat,
+        stageSettings = stageSettings,
+        stageLevels = stageLevels,
+        myAvatarFallback = myAvatarFallback,
+        onPickSeat = onPickSeat,
+        onMoveListener = onMoveListener,
+        onMoveListenerY = onMoveListenerY,
+        onMoveStageObject = onMoveStageObject,
+        onUpdateStageObject = onUpdateStageObject,
+        onApplyPreset = onApplyPreset,
+        onUpdateWalls = onUpdateWalls,
+        onMemberLongPress = onMemberLongPress,
+        modifier = modifier,
+    )
+}
+
+// clean flat listener showcase used whenever 3d room is disabled, with zero left/right audio panning
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+@Composable
+private fun FlatListenersCard(
+    size: Int,
+    members: List<RoomMember>,
+    myId: String?,
+    color: Color,
+    myAvatarFallback: String?,
+    onMemberLongPress: ((RoomMember) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(color)
+            .padding(horizontal = 18.dp, vertical = 24.dp),
+    ) {
+        if (members.isEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
+                repeat(size.coerceIn(1, 4)) {
+                    Box(Modifier.size(48.dp).clip(CircleShape).background(TogetherColors.FreeSeat.copy(alpha = 0.28f)))
+                }
+            }
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                maxItemsInEachRow = 4,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                members.forEach { member ->
+                    val isMe = member.id == myId
+                    val avatarSize = 52.dp
+                    val holdMod = if (!isMe && onMemberLongPress != null) {
+                        Modifier.combinedClickable(
+                            onClick = {},
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onMemberLongPress(member)
+                            },
+                        )
+                    } else Modifier
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .width(66.dp)
+                            .graphicsLayer { alpha = if (member.away) 0.45f else 1f },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (isMe) {
+                                Box(
+                                    Modifier
+                                        .size(avatarSize + 10.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.radialGradient(
+                                                0f to Color.White.copy(alpha = 0.24f),
+                                                1f to Color.Transparent,
+                                            ),
+                                        ),
+                                )
+                            }
+                            SocialAvatar(
+                                url = member.avatar ?: if (isMe) myAvatarFallback else null,
+                                size = avatarSize,
+                                modifier = holdMod,
+                            )
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        SocialText(
+                            text = member.name,
+                            size = 11.sp,
+                            color = if (isMe) Color.White else Color(0xFFCFCFD4),
+                            weight = if (isMe) FontWeight.SemiBold else FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// interactive audiolab 3d stage with movable vocal/center/left/right/ambience/sub stems, listener avatars, and inline mixer pills
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Stage3dRoomBlock(
+    size: Int,
+    seats: List<String?>,
+    members: List<RoomMember>,
+    myId: String?,
+    color: Color,
+    controlColor: Color,
+    accentColor: Color,
+    height: Dp,
+    playing: Boolean,
+    interactive: Boolean,
+    pickingSeat: Boolean,
+    stageSettings: StageSettings,
+    stageLevels: FloatArray,
+    myAvatarFallback: String?,
+    onPickSeat: ((Int) -> Unit)?,
+    onMoveListener: ((x: Float, z: Float, yaw: Float?, immediate: Boolean) -> Unit)?,
+    onMoveListenerY: ((y: Float) -> Unit)?,
+    onMoveStageObject: ((id: Int, x: Float, y: Float, z: Float) -> Unit)?,
+    onUpdateStageObject: ((id: Int, transform: (StageObject) -> StageObject) -> Unit)?,
+    onApplyPreset: ((StagePresets.Preset) -> Unit)?,
+    onUpdateWalls: ((StageWalls) -> Unit)?,
+    onMemberLongPress: ((RoomMember) -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     var camYaw by rememberSaveable { mutableFloatStateOf(DefaultCameraYaw) }
     var camPitch by rememberSaveable { mutableFloatStateOf(DefaultCameraPitch) }
-    val blend3d by animateFloatAsState(if (use3d) 1f else 0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow), label = "stage3d")
-    val active3d = use3d || blend3d > 0.02f
+    var selectedKey by rememberSaveable { mutableIntStateOf(ListenerKey) }
 
     val onScreen = rememberOnScreen()
     val held = rememberPicturesHeld(onScreen)
     val time = rememberLabTime(held, moving = { playing })
 
+    val shownLevels = remember { FloatArray(StageSource.entries.size) }
+    val labels = rememberRoomStageLabels(stageSettings)
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
-    val geom = remember { StageGeom() }
-    var draggingMe by remember { mutableStateOf(false) }
+    val frame = remember { RoomFrame() }
+
+    var draggingKey by remember { mutableStateOf<Int?>(null) }
     var dragPos by remember { mutableStateOf<RoomPos?>(null) }
+    var dragBadge by remember { mutableStateOf<String?>(null) }
 
     val meMember = members.firstOrNull { it.id == myId }
     val resolvedMe = dragPos ?: meMember?.let { it.resolvedPos(size, members.indexOf(it)) }
+    val listenerY = stageSettings.listener.y.coerceIn(0.08f, 0.92f)
 
-    // clears local drag override once server/room catches up after finger release
-    LaunchedEffect(meMember?.pos, meMember?.seat, draggingMe) {
-        if (!draggingMe) dragPos = null
+    // clear local drag preview once room state settles after release
+    LaunchedEffect(meMember?.pos, meMember?.seat, draggingKey) {
+        if (draggingKey != ListenerKey) dragPos = null
+    }
+    // fall back to listener if the picked audio object disappeared after a preset switch
+    LaunchedEffect(stageSettings.objects) {
+        if (selectedKey != ListenerKey && stageSettings.objects.none { it.id == selectedKey }) {
+            selectedKey = ListenerKey
+        }
     }
 
-    val currentUse3d by rememberUpdatedState(use3d)
-    val currentInteractive by rememberUpdatedState(interactive)
-    val currentPicking by rememberUpdatedState(pickingSeat)
-    val currentMembers by rememberUpdatedState(members)
-    val currentSeats by rememberUpdatedState(seats)
-    val currentSize by rememberUpdatedState(size)
-    val currentMyId by rememberUpdatedState(myId)
-    val currentMePos by rememberUpdatedState(resolvedMe)
-    val currentOnPick by rememberUpdatedState(onPickSeat)
-    val currentOnMove by rememberUpdatedState(onMove)
-    val currentOnLongPress by rememberUpdatedState(onMemberLongPress)
+    val curStage by rememberUpdatedState(stageSettings)
+    val curSelected by rememberUpdatedState(selectedKey)
+    val curMembers by rememberUpdatedState(members)
+    val curSeats by rememberUpdatedState(seats)
+    val curSize by rememberUpdatedState(size)
+    val curMePos by rememberUpdatedState(resolvedMe)
+    val curPicking by rememberUpdatedState(pickingSeat)
+    val curOnPick by rememberUpdatedState(onPickSeat)
+    val curOnMoveListener by rememberUpdatedState(onMoveListener)
+    val curOnMoveListenerY by rememberUpdatedState(onMoveListenerY)
+    val curOnMoveObj by rememberUpdatedState(onMoveStageObject)
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(RoundedCornerShape(20.dp))
-            .background(color)
-            .damageBoundary()
-            .onSizeChanged {
-                canvasSize = it
-                geom.size = Size(it.width.toFloat(), it.height.toFloat())
-            },
-    ) {
-        Canvas(
-            Modifier
-                .fillMaxSize()
-                .trackOnScreen(onScreen)
-                .then(
-                    if (interactive) {
-                        Modifier.pointerInput(Unit) {
-                            var lastTapAt = 0L
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                val g = geom
-                                val is3dNow = currentUse3d
-                                val hitRadius = 36.dp.toPx()
+    val youName = stringResource(R.string.stage_you)
+    val sourceNames = StageSource.entries.associateWith { stringResource(sourceName(it)) }
+    val numberedFmt = stringResource(R.string.stage_source_numbered)
+    val labelMap = remember(stageSettings.objects, sourceNames, numberedFmt) {
+        labelsOf(stageSettings.objects.map { it.id to it.source }, sourceNames, numberedFmt)
+    }
+    val curLabelMap by rememberUpdatedState(labelMap)
 
-                                // check if user touched their own avatar to drag it
-                                val meStart = currentMePos
-                                val mePoint = meStart?.let { g.projectSpot(it.x, 0.32f, it.z, is3dNow).first }
-                                val touchedMe = mePoint != null && (mePoint - down.position).getDistance() <= hitRadius
+    Column(modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(height)
+                .clip(RoundedCornerShape(22.dp))
+                .background(color)
+                .damageBoundary()
+                .onSizeChanged { canvasSize = it },
+        ) {
+            Canvas(
+                Modifier
+                    .fillMaxSize()
+                    .trackOnScreen(onScreen)
+                    .then(
+                        if (interactive) {
+                            Modifier.pointerInput(Unit) {
+                                var lastTapAt = 0L
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val view = frame.view ?: return@awaitEachGesture
+                                    val stage = curStage
+                                    val objRadius = 30.dp.toPx()
+                                    val meRadius = 36.dp.toPx()
 
-                                // check if user tapped an open seat slot while picking
-                                var hitOpenSeat: Int? = null
-                                if (!touchedMe && currentOnPick != null) {
-                                    for (i in 0 until currentSize) {
-                                        if (currentSeats.getOrNull(i) != null) continue
-                                        val sx = if (currentSize <= 1) 0f else (i.toFloat() / (currentSize - 1)) * 1.56f - 0.78f
-                                        val pt = g.projectSpot(sx, 0.32f, -0.35f, is3dNow).first
-                                        if ((pt - down.position).getDistance() <= hitRadius) {
-                                            hitOpenSeat = i
-                                            break
+                                    // hit test audio fx sources first so vocal/center/left/right/ambience/sub are effortless to grab
+                                    var hitObj: StageObject? = null
+                                    if (!curPicking && curOnMoveObj != null) {
+                                        var bestDist = objRadius
+                                        for (obj in stage.objects) {
+                                            val pt = view.project(obj.x, obj.y, obj.z).point
+                                            val dist = (pt - down.position).getDistance()
+                                            if (dist < bestDist) {
+                                                bestDist = dist
+                                                hitObj = obj
+                                            }
                                         }
                                     }
-                                }
 
-                                // check if host touched another member for long-press kick
-                                var hitOther: RoomMember? = null
-                                if (!touchedMe && hitOpenSeat == null && currentOnLongPress != null) {
-                                    currentMembers.forEachIndexed { idx, m ->
-                                        if (m.id == currentMyId) return@forEachIndexed
-                                        val p = m.resolvedPos(currentSize, idx)
-                                        val pt = g.projectSpot(p.x, 0.32f, p.z, is3dNow).first
-                                        if ((pt - down.position).getDistance() <= hitRadius) hitOther = m
-                                    }
-                                }
+                                    // check if user grabbed their own listener avatar
+                                    val meStart = curMePos
+                                    val mePt = meStart?.let { view.project(it.x, stage.listener.y, it.z).point }
+                                    val hitMe = hitObj == null && mePt != null && (mePt - down.position).getDistance() <= meRadius
 
-                                // grabbing your avatar or touching anywhere in free-move mode starts positioning
-                                var dragging = false
-                                var grabOffset: Pair<Float, Float>? = null
-                                var lastPos = meStart
-                                var lastAngle: Float? = null
-                                val canMoveMe = currentOnMove != null && (touchedMe || (!is3dNow && hitOpenSeat == null && hitOther == null && !currentPicking))
-
-                                if (touchedMe) {
-                                    draggingMe = true
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val pressed = event.changes.filter { it.pressed }
-                                    if (pressed.isEmpty()) break
-
-                                    // two-finger twist in 3d mode rotates listener head yaw
-                                    if (pressed.size >= 2 && is3dNow && currentOnMove != null && lastPos != null) {
-                                        val a = pressed[0].position
-                                        val b = pressed[1].position
-                                        val angle = Math.toDegrees(atan2((b.y - a.y).toDouble(), (b.x - a.x).toDouble())).toFloat()
-                                        val prev = lastAngle
-                                        lastAngle = angle
-                                        if (prev != null) {
-                                            var delta = angle - prev
-                                            if (delta > 180f) delta -= 360f
-                                            if (delta < -180f) delta += 360f
-                                            val newYaw = ((lastPos.yaw ?: 0f) + delta).coerceIn(-180f, 180f)
-                                            val next = lastPos.copy(yaw = newYaw)
-                                            lastPos = next
-                                            dragPos = next
-                                            draggingMe = true
-                                            currentOnMove?.invoke(next.x, next.z, next.yaw, false)
+                                    // check open seat tap while picking a spot
+                                    var hitOpenSeat: Int? = null
+                                    if (hitObj == null && !hitMe && curPicking && curOnPick != null) {
+                                        for (i in 0 until curSize) {
+                                            if (curSeats.getOrNull(i) != null) continue
+                                            val sx = if (curSize <= 1) 0f else (i.toFloat() / (curSize - 1)) * 1.56f - 0.78f
+                                            val pt = view.project(sx, stage.listener.y, -0.35f).point
+                                            if ((pt - down.position).getDistance() <= meRadius) {
+                                                hitOpenSeat = i
+                                                break
+                                            }
                                         }
-                                        event.changes.forEach { it.consume() }
-                                        continue
                                     }
 
-                                    val change = pressed.first()
-                                    if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                                        dragging = true
-                                        if (canMoveMe) draggingMe = true
+                                    val activeKey: Int? = when {
+                                        hitObj != null -> hitObj.id
+                                        hitMe -> ListenerKey
+                                        else -> null
                                     }
-                                    if (!dragging) continue
+                                    if (activeKey != null) {
+                                        selectedKey = activeKey
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    val liftTarget = activeKey ?: curSelected
 
-                                    if (canMoveMe) {
-                                        val world = g.unprojectSpot(change.position, is3dNow)
-                                        if (world != null) {
-                                            val off = grabOffset ?: if (touchedMe && meStart != null) {
-                                                g.unprojectSpot(down.position, is3dNow)?.let { (meStart.x - it.first) to (meStart.z - it.second) } ?: (0f to 0f)
+                                    var dragging = false
+                                    var lifting = false
+                                    var grabOffset: Pair<Float, Float>? = null
+                                    var lastMePos = meStart
+                                    var lastObjX = hitObj?.x ?: 0f
+                                    var lastObjY = hitObj?.y ?: 0.4f
+                                    var lastObjZ = hitObj?.z ?: 0f
+                                    var lastCentroid = Offset.Zero
+                                    var lastAngle: Float? = null
+                                    var liftY = 0.4f
+
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val pressed = event.changes.filter { it.pressed }
+                                        if (pressed.isEmpty()) break
+
+                                        // two fingers lift height for audio sources, or lift & twist head yaw for listener
+                                        if (pressed.size >= 2 && !curPicking) {
+                                            val a = pressed[0].position
+                                            val b = pressed[1].position
+                                            val centroid = (a + b) / 2f
+                                            val angle = Math.toDegrees(atan2((b.y - a.y).toDouble(), (b.x - a.x).toDouble())).toFloat()
+                                            if (!lifting) {
+                                                lifting = true
+                                                draggingKey = liftTarget
+                                                lastCentroid = centroid
+                                                lastAngle = angle
+                                                liftY = if (liftTarget == ListenerKey) {
+                                                    curStage.listener.y
+                                                } else {
+                                                    curStage.objects.firstOrNull { it.id == liftTarget }?.y ?: 0.4f
+                                                }
+                                            }
+                                            if (liftTarget == ListenerKey && lastMePos != null && curOnMoveListener != null) {
+                                                val prev = lastAngle
+                                                lastAngle = angle
+                                                if (prev != null) {
+                                                    var delta = angle - prev
+                                                    if (delta > 180f) delta -= 360f
+                                                    if (delta < -180f) delta += 360f
+                                                    val newYaw = ((lastMePos.yaw ?: 0f) + delta).coerceIn(-180f, 180f)
+                                                    val next = lastMePos.copy(yaw = newYaw)
+                                                    lastMePos = next
+                                                    dragPos = next
+                                                    dragBadge = "$youName · ${newYaw.roundToInt()}°"
+                                                    curOnMoveListener?.invoke(next.x, next.z, next.yaw, false)
+                                                }
+                                                val dy = centroid.y - lastCentroid.y
+                                                if (kotlin.math.abs(dy) > 1.5f) {
+                                                    liftY = (liftY - dy / view.heightPixels(lastMePos.x, liftY, lastMePos.z)).coerceIn(0.05f, 0.95f)
+                                                    curOnMoveListenerY?.invoke(liftY)
+                                                }
                                             } else {
-                                                0f to 0f
-                                            }.also { grabOffset = it }
-                                            val nx = (world.first + off.first).coerceIn(-0.92f, 0.92f)
-                                            val nz = (world.second + off.second).coerceIn(-0.88f, 0.78f)
-                                            // keep user's current yaw or subtly turn toward front speakers
-                                            val next = RoomPos(nx, nz, lastPos?.yaw ?: 0f)
-                                            lastPos = next
-                                            dragPos = next
-                                            currentOnMove?.invoke(nx, nz, next.yaw, false)
+                                                val obj = curStage.objects.firstOrNull { it.id == liftTarget }
+                                                if (obj != null && curOnMoveObj != null) {
+                                                    liftY = (liftY - (centroid.y - lastCentroid.y) / view.heightPixels(obj.x, liftY, obj.z)).coerceIn(0f, 1f)
+                                                    curOnMoveObj?.invoke(obj.id, obj.x, liftY, obj.z)
+                                                    val name = curLabelMap[obj.id] ?: ""
+                                                    dragBadge = "$name · ${(liftY * 100f).roundToInt()}%"
+                                                }
+                                            }
+                                            lastCentroid = centroid
+                                            event.changes.forEach { it.consume() }
+                                            continue
                                         }
-                                        change.consume()
-                                    } else if (is3dNow) {
-                                        // dragging empty space in 3d mode orbits the camera
-                                        val d = change.positionChange()
-                                        camYaw = (camYaw - d.x * 0.35f).let { if (it > 180f) it - 360f else if (it < -180f) it + 360f else it }
-                                        camPitch = (camPitch + d.y * 0.30f).coerceIn(8f, 84f)
-                                        change.consume()
-                                    }
-                                }
 
-                                if (draggingMe) {
-                                    draggingMe = false
-                                    lastPos?.let { p -> currentOnMove?.invoke(p.x, p.z, p.yaw, true) }
-                                } else if (!dragging) {
-                                    val heldMs = System.currentTimeMillis()
-                                    if (hitOpenSeat != null) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        currentOnPick?.invoke(hitOpenSeat)
-                                    } else if (hitOther != null && currentOnLongPress != null) {
-                                        // quick check if press was held long enough for kick menu
-                                        val duration = down.uptimeMillis
-                                        if (heldMs > 0 && duration >= 0) {
-                                            // handled cleanly on long-press via member pill below
+                                        if (lifting) {
+                                            event.changes.forEach { it.consume() }
+                                            continue
                                         }
-                                    } else if (currentOnMove != null && !is3dNow && !currentPicking) {
-                                        // tap anywhere on 2d floor glides your listener smoothly there
-                                        g.unprojectSpot(down.position, false)?.let { (tx, tz) ->
-                                            val nx = tx.coerceIn(-0.92f, 0.92f)
-                                            val nz = tz.coerceIn(-0.88f, 0.78f)
-                                            val next = RoomPos(nx, nz, lastPos?.yaw ?: 0f)
-                                            dragPos = next
+
+                                        val change = pressed.first()
+                                        if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                            dragging = true
+                                            if (activeKey != null) draggingKey = activeKey
+                                        }
+                                        if (!dragging) continue
+
+                                        if (hitObj != null && curOnMoveObj != null) {
+                                            val plane = view.onLevel(change.position, lastObjY)
+                                            if (plane != null) {
+                                                val off = grabOffset ?: (view.onLevel(down.position, lastObjY)?.let {
+                                                    (lastObjX - it.first) to (lastObjZ - it.second)
+                                                } ?: (0f to 0f)).also { grabOffset = it }
+                                                val nx = (plane.first + off.first).coerceIn(-1f, 1f)
+                                                val nz = (plane.second + off.second).coerceIn(-1f, 1f)
+                                                lastObjX = nx
+                                                lastObjZ = nz
+                                                curOnMoveObj?.invoke(hitObj.id, nx, lastObjY, nz)
+                                                dragBadge = curLabelMap[hitObj.id]
+                                            }
+                                            change.consume()
+                                        } else if (hitMe && curOnMoveListener != null && lastMePos != null) {
+                                            val ly = curStage.listener.y
+                                            val plane = view.onLevel(change.position, ly)
+                                            if (plane != null) {
+                                                val off = grabOffset ?: (view.onLevel(down.position, ly)?.let {
+                                                    (lastMePos.x - it.first) to (lastMePos.z - it.second)
+                                                } ?: (0f to 0f)).also { grabOffset = it }
+                                                val nx = (plane.first + off.first).coerceIn(-0.92f, 0.92f)
+                                                val nz = (plane.second + off.second).coerceIn(-0.92f, 0.92f)
+                                                val next = RoomPos(nx, nz, lastMePos.yaw ?: 0f)
+                                                lastMePos = next
+                                                dragPos = next
+                                                dragBadge = youName
+                                                curOnMoveListener?.invoke(nx, nz, next.yaw, false)
+                                            }
+                                            change.consume()
+                                        } else {
+                                            // dragging empty space orbits the 3d camera smoothly
+                                            val d = change.positionChange()
+                                            camYaw = (camYaw - d.x * 0.35f).let { if (it > 180f) it - 360f else if (it < -180f) it + 360f else it }
+                                            camPitch = (camPitch + d.y * 0.30f).coerceIn(6f, 86f)
+                                            change.consume()
+                                        }
+                                    }
+
+                                    if (draggingKey == ListenerKey) {
+                                        lastMePos?.let { p -> curOnMoveListener?.invoke(p.x, p.z, p.yaw, true) }
+                                    }
+                                    draggingKey = null
+                                    dragBadge = null
+
+                                    if (!dragging && !lifting) {
+                                        if (hitOpenSeat != null) {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            currentOnMove?.invoke(nx, nz, next.yaw, true)
+                                            curOnPick?.invoke(hitOpenSeat)
+                                        } else if (activeKey == null && down.uptimeMillis - lastTapAt < 320L) {
+                                            camYaw = DefaultCameraYaw
+                                            camPitch = DefaultCameraPitch
                                         }
-                                    } else if (is3dNow && down.uptimeMillis - lastTapAt < 320L) {
-                                        camYaw = DefaultCameraYaw
-                                        camPitch = DefaultCameraPitch
+                                        lastTapAt = down.uptimeMillis
                                     }
-                                    lastTapAt = down.uptimeMillis
                                 }
                             }
-                        }
-                    } else Modifier,
-                ),
-        ) {
-            val phase = time.value
-            geom.size = this.size
-            val view3d = if (active3d) StageView(this.size, StageDimensions, camYaw, camPitch).also { geom.view3d = it } else null
-
-            if (active3d && view3d != null) {
-                draw3dRoom(
-                    view = view3d,
-                    me = resolvedMe,
-                    dragging = draggingMe,
-                    playing = playing,
-                    phase = phase,
-                    alphaScale = blend3d.coerceIn(0f, 1f),
-                )
-            }
-            if (blend3d < 0.98f) {
-                draw2dRoom(
-                    geom = geom,
-                    me = resolvedMe,
-                    dragging = draggingMe,
-                    playing = playing,
-                    phase = phase,
-                    alphaScale = (1f - blend3d).coerceIn(0f, 1f),
-                )
-            }
-        }
-
-        // L and R speaker badges in 2d mode
-        if (blend3d < 0.5f) {
-            SpeakerBadge("L", LeftSpeakerColor, playing, Modifier.align(Alignment.TopStart).padding(14.dp).graphicsLayer { alpha = (1f - blend3d * 2f).coerceIn(0f, 1f) })
-            SpeakerBadge("R", RightSpeakerColor, playing, Modifier.align(Alignment.TopEnd).padding(14.dp).graphicsLayer { alpha = (1f - blend3d * 2f).coerceIn(0f, 1f) })
-        }
-
-        // subtle 3d camera reset pill in top-right when 3d mode is active
-        if (use3d && interactive) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(10.dp)
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .clickable {
-                        camYaw = DefaultCameraYaw
-                        camPitch = DefaultCameraPitch
-                    },
+                        } else Modifier,
+                    ),
             ) {
-                Icon(painterResource(R.drawable.refresh), contentDescription = stringResource(R.string.together_reset_view), tint = Color.White, modifier = Modifier.size(15.dp))
+                time.value
+                val view = StageView(this.size, stageSettings.box, camYaw, camPitch)
+                frame.view = view
+                val marks = marksOf(stageSettings, labels.value, stageLevels, shownLevels, playing)
+                draw3dFxStage(
+                    view = view,
+                    marks = marks,
+                    me = resolvedMe,
+                    listenerY = listenerY,
+                    members = members,
+                    myId = myId,
+                    size = size,
+                    selectedKey = selectedKey,
+                    accentColor = accentColor,
+                )
             }
-        }
 
-        // live stereo readout pill while moving your listener, fades out smoothly on release
-        AnimatedVisibility(
-            visible = draggingMe && resolvedMe != null,
-            enter = fadeIn(tween(120)),
-            exit = fadeOut(tween(260)),
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(20f),
-        ) {
-            resolvedMe?.let { p ->
-                val rightPct = (((p.x + 1f) * 0.5f) * 100f).roundToInt().coerceIn(5, 95)
-                val leftPct = 100 - rightPct
+            // camera reset pill in top-right corner
+            if (interactive) {
                 Box(
-                    Modifier
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .size(30.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.52f))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                ) {
-                    SocialText("L $leftPct% · R $rightPct%", 11.sp, color = Color.White, weight = FontWeight.SemiBold)
-                }
-            }
-        }
-
-        // render open seats and member avatars synced cleanly to their 2d or 3d projected points
-        if (canvasSize.width > 0 && canvasSize.height > 0) {
-            val view3d = if (use3d) StageView(Size(canvasSize.width.toFloat(), canvasSize.height.toFloat()), StageDimensions, camYaw, camPitch) else null
-            geom.view3d = view3d
-            geom.size = Size(canvasSize.width.toFloat(), canvasSize.height.toFloat())
-
-            // crisp L and R labels anchored to the floating 3d speakers
-            if (use3d && view3d != null) {
-                val left3d = view3d.project(-0.78f, 0.50f, 0.88f)
-                val right3d = view3d.project(0.78f, 0.50f, 0.88f)
-                val halfBadgePx = with(density) { 11.dp.toPx() }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .offset { IntOffset((left3d.point.x - halfBadgePx).roundToInt(), (left3d.point.y - halfBadgePx).roundToInt()) }
-                        .zIndex(12f - left3d.depth)
-                        .size(22.dp),
-                ) { SocialText("L", 10.sp, color = Color(0xFF0A141A), weight = FontWeight.ExtraBold) }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .offset { IntOffset((right3d.point.x - halfBadgePx).roundToInt(), (right3d.point.y - halfBadgePx).roundToInt()) }
-                        .zIndex(12f - right3d.depth)
-                        .size(22.dp),
-                ) { SocialText("R", 10.sp, color = Color(0xFF1A0A10), weight = FontWeight.ExtraBold) }
-            }
-
-            // open seat slots (create room preview or seat picker)
-            if (!interactive || pickingSeat) {
-                for (i in 0 until size) {
-                    val takenBy = seats.getOrNull(i)
-                    if (takenBy != null) continue
-                    val sx = if (size <= 1) 0f else (i.toFloat() / (size - 1)) * 1.56f - 0.78f
-                    val (pt, depth, scale) = geom.projectSpot(sx, 0.32f, -0.35f, use3d)
-                    val dotSize = 46.dp
-                    val halfPx = with(density) { (dotSize / 2).toPx() }
-                    Box(
-                        Modifier
-                            .offset { IntOffset((pt.x - halfPx).roundToInt(), (pt.y - halfPx).roundToInt()) }
-                            .zIndex(10f - depth)
-                            .size(dotSize)
-                            .graphicsLayer {
-                                val s = (0.92f * scale).coerceIn(0.65f, 1.3f)
-                                scaleX = s
-                                scaleY = s
-                            }
-                            .clip(CircleShape)
-                            .background(TogetherColors.FreeSeat)
-                            .then(
-                                if (onPickSeat != null && pickingSeat) {
-                                    Modifier.clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onPickSeat(i)
-                                    }
-                                } else Modifier,
-                            ),
-                    )
-                }
-            }
-
-            // live member avatars with smooth gliding when friends move around
-            members.forEachIndexed { idx, member ->
-                val isMe = member.id == myId
-                val targetPos = if (isMe && dragPos != null) dragPos!! else member.resolvedPos(size, idx)
-                val ax by animateFloatAsState(
-                    targetValue = targetPos.x,
-                    animationSpec = if (isMe && draggingMe) spring(stiffness = Spring.StiffnessHigh) else spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-                    label = "mx_${member.id}",
-                )
-                val az by animateFloatAsState(
-                    targetValue = targetPos.z,
-                    animationSpec = if (isMe && draggingMe) spring(stiffness = Spring.StiffnessHigh) else spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-                    label = "mz_${member.id}",
-                )
-                val (pt, depth, scale) = geom.projectSpot(ax, 0.32f, az, use3d)
-                val lift by animateFloatAsState(if (isMe && draggingMe) 1.12f else 1f, spring(dampingRatio = 0.65f, stiffness = 460f), label = "lift_${member.id}")
-                val colWidth = 64.dp
-                val avatarSize = 46.dp
-                val halfColPx = with(density) { (colWidth / 2).toPx() }
-                val halfAvPx = with(density) { (avatarSize / 2).toPx() }
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .offset { IntOffset((pt.x - halfColPx).roundToInt(), (pt.y - halfAvPx).roundToInt()) }
-                        .zIndex(if (isMe) 15f else 10f - depth)
-                        .width(colWidth)
-                        .graphicsLayer {
-                            val s = (scale * lift).coerceIn(0.65f, 1.38f)
-                            scaleX = s
-                            scaleY = s
-                            alpha = if (member.away) 0.45f else 1f
+                        .background(Color.White.copy(alpha = 0.09f))
+                        .clickable {
+                            camYaw = DefaultCameraYaw
+                            camPitch = DefaultCameraPitch
                         },
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (isMe) {
-                            // soft halo instead of a hard outline so your avatar always stands out cleanly
-                            Box(
-                                Modifier
-                                    .size(avatarSize + 10.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.radialGradient(
-                                            0f to Color.White.copy(alpha = if (draggingMe) 0.42f else 0.24f),
-                                            1f to Color.Transparent,
-                                        ),
-                                    ),
-                            )
-                        }
-                        SocialAvatar(
-                            url = member.avatar ?: if (isMe) myAvatarFallback else null,
-                            size = avatarSize,
-                            modifier = if (!isMe && onMemberLongPress != null) {
-                                Modifier.clickable { onMemberLongPress(member) }
-                            } else Modifier,
+                    Icon(painterResource(R.drawable.refresh), contentDescription = stringResource(R.string.together_reset_view), tint = Color.White, modifier = Modifier.size(15.dp))
+                }
+            }
+
+            // live badge while positioning an audio fx stem or yourself
+            androidx.compose.animation.AnimatedVisibility(
+                visible = dragBadge != null,
+                enter = fadeIn(tween(120)),
+                exit = fadeOut(tween(240)),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp).zIndex(25f),
+            ) {
+                dragBadge?.let { badge ->
+                    Box(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.56f))
+                            .padding(horizontal = 11.dp, vertical = 4.dp),
+                    ) {
+                        SocialText(badge, 11.sp, color = Color.White, weight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
+            // open seat slots and listener avatars projected into the exact 3d room space
+            if (canvasSize.width > 0 && canvasSize.height > 0) {
+                val view = StageView(Size(canvasSize.width.toFloat(), canvasSize.height.toFloat()), stageSettings.box, camYaw, camPitch)
+                frame.view = view
+
+                if (!interactive || pickingSeat) {
+                    for (i in 0 until size) {
+                        val takenBy = seats.getOrNull(i)
+                        if (takenBy != null) continue
+                        val sx = if (size <= 1) 0f else (i.toFloat() / (size - 1)) * 1.56f - 0.78f
+                        val p = view.project(sx, listenerY, -0.35f)
+                        val dotSize = 44.dp
+                        val halfPx = with(density) { (dotSize / 2).toPx() }
+                        Box(
+                            Modifier
+                                .offset { IntOffset((p.point.x - halfPx).roundToInt(), (p.point.y - halfPx).roundToInt()) }
+                                .zIndex(10f - p.depth)
+                                .size(dotSize)
+                                .graphicsLayer {
+                                    val s = (0.92f * p.scale).coerceIn(0.62f, 1.32f)
+                                    scaleX = s
+                                    scaleY = s
+                                }
+                                .clip(CircleShape)
+                                .background(TogetherColors.FreeSeat)
+                                .then(
+                                    if (onPickSeat != null && pickingSeat) {
+                                        Modifier.clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onPickSeat(i)
+                                        }
+                                    } else Modifier,
+                                ),
                         )
                     }
-                    SocialText(
-                        text = member.name,
-                        size = 10.sp,
-                        color = if (isMe) Color.White else Color(0xFFCFCFD4),
-                        weight = if (isMe) FontWeight.SemiBold else FontWeight.Medium,
+                }
+
+                members.forEachIndexed { idx, member ->
+                    val isMe = member.id == myId
+                    val targetPos = if (isMe && dragPos != null) dragPos!! else member.resolvedPos(size, idx)
+                    val isDraggingMe = isMe && draggingKey == ListenerKey
+                    val ax by animateFloatAsState(
+                        targetValue = targetPos.x,
+                        animationSpec = if (isDraggingMe) spring(stiffness = Spring.StiffnessHigh) else spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                        label = "mx_${member.id}",
                     )
+                    val az by animateFloatAsState(
+                        targetValue = targetPos.z,
+                        animationSpec = if (isDraggingMe) spring(stiffness = Spring.StiffnessHigh) else spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                        label = "mz_${member.id}",
+                    )
+                    val p = view.project(ax, listenerY, az)
+                    val lift by animateFloatAsState(if (isDraggingMe) 1.12f else 1f, spring(dampingRatio = 0.65f, stiffness = 460f), label = "lift_${member.id}")
+                    val colWidth = 64.dp
+                    val avatarSize = 42.dp
+                    val halfColPx = with(density) { (colWidth / 2).toPx() }
+                    val halfAvPx = with(density) { (avatarSize / 2).toPx() }
+                    val holdMod = if (!isMe && onMemberLongPress != null) {
+                        Modifier.combinedClickable(
+                            onClick = {},
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onMemberLongPress(member)
+                            },
+                        )
+                    } else Modifier
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .offset { IntOffset((p.point.x - halfColPx).roundToInt(), (p.point.y - halfAvPx).roundToInt()) }
+                            .zIndex(if (isMe) 16f else 10f - p.depth)
+                            .width(colWidth)
+                            .graphicsLayer {
+                                val s = (p.scale * lift).coerceIn(0.62f, 1.38f)
+                                scaleX = s
+                                scaleY = s
+                                alpha = if (member.away) 0.45f else 1f
+                            },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (isMe) {
+                                Box(
+                                    Modifier
+                                        .size(avatarSize + 10.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.radialGradient(
+                                                0f to Color.White.copy(alpha = if (isDraggingMe || selectedKey == ListenerKey) 0.42f else 0.24f),
+                                                1f to Color.Transparent,
+                                            ),
+                                        ),
+                                )
+                            }
+                            SocialAvatar(
+                                url = member.avatar ?: if (isMe) myAvatarFallback else null,
+                                size = avatarSize,
+                                modifier = holdMod,
+                            )
+                        }
+                        SocialText(
+                            text = member.name,
+                            size = 10.sp,
+                            color = if (isMe) Color.White else Color(0xFFCFCFD4),
+                            weight = if (isMe) FontWeight.SemiBold else FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+        }
+
+        // inline audio fx mixer bar: pick vocal/center/left/right/ambience/sub or yourself, tweak level/mute/solo or room acoustics
+        if (interactive && !pickingSeat) {
+            Spacer(Modifier.height(10.dp))
+            StageFxStrip(
+                stage = stageSettings,
+                labelMap = labelMap,
+                selectedKey = selectedKey,
+                controlColor = controlColor,
+                accentColor = accentColor,
+                onSelect = { selectedKey = it },
+                onUpdateObject = onUpdateStageObject,
+                onApplyPreset = onApplyPreset,
+                onUpdateWalls = onUpdateWalls,
+            )
+        }
+    }
+}
+
+@Composable
+private fun StageFxStrip(
+    stage: StageSettings,
+    labelMap: Map<Int, String>,
+    selectedKey: Int,
+    controlColor: Color,
+    accentColor: Color,
+    onSelect: (Int) -> Unit,
+    onUpdateObject: ((id: Int, transform: (StageObject) -> StageObject) -> Unit)?,
+    onApplyPreset: ((StagePresets.Preset) -> Unit)?,
+    onUpdateWalls: ((StageWalls) -> Unit)?,
+) {
+    val selectedObj = stage.objects.firstOrNull { it.id == selectedKey }
+    val soloing = stage.objects.any { it.solo && !it.muted }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        ) {
+            FxChip(
+                label = stringResource(R.string.stage_you),
+                dot = Color.White,
+                selected = selectedKey == ListenerKey,
+                muted = false,
+                baseColor = controlColor,
+                activeColor = accentColor.copy(alpha = 0.26f),
+                onClick = { onSelect(ListenerKey) },
+            )
+            for (obj in stage.objects) {
+                val dot = sourceColor(obj.source)
+                val quiet = obj.muted || (soloing && !obj.solo)
+                FxChip(
+                    label = labelMap[obj.id] ?: stringResource(sourceName(obj.source)),
+                    dot = dot,
+                    selected = selectedKey == obj.id,
+                    muted = quiet,
+                    baseColor = controlColor,
+                    activeColor = dot.copy(alpha = 0.26f),
+                    onClick = { onSelect(obj.id) },
+                )
+            }
+        }
+
+        AnimatedContent(
+            targetState = selectedObj?.id ?: ListenerKey,
+            transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(120)) },
+            label = "stageFxControls",
+        ) { activeId ->
+            val obj = stage.objects.firstOrNull { it.id == activeId }
+            if (obj != null && onUpdateObject != null) {
+                val tint = sourceColor(obj.source)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(controlColor)
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                ) {
+                    CompactLevelBar(
+                        levelDb = obj.levelDb,
+                        tint = tint,
+                        onChange = { db -> onUpdateObject(obj.id) { it.copy(levelDb = db) } },
+                        modifier = Modifier.weight(1f),
+                    )
+                    MiniTogglePill(
+                        label = stringResource(R.string.stage_mute),
+                        active = obj.muted,
+                        activeColor = Color(0xFFFF6B6B).copy(alpha = 0.30f),
+                        onClick = { onUpdateObject(obj.id) { it.copy(muted = !it.muted) } },
+                    )
+                    MiniTogglePill(
+                        label = stringResource(R.string.stage_solo),
+                        active = obj.solo,
+                        activeColor = tint.copy(alpha = 0.30f),
+                        onClick = { onUpdateObject(obj.id) { it.copy(solo = !it.solo) } },
+                    )
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                ) {
+                    if (onApplyPreset != null) {
+                        for (preset in StagePresets.All) {
+                            val active = stage.presetId == preset.id
+                            MiniTogglePill(
+                                label = stringResource(preset.name),
+                                active = active,
+                                baseColor = controlColor,
+                                activeColor = accentColor.copy(alpha = 0.28f),
+                                onClick = { onApplyPreset(preset) },
+                            )
+                        }
+                    }
+                    if (onUpdateWalls != null) {
+                        Box(Modifier.padding(horizontal = 2.dp).size(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.24f)))
+                        for (wall in StageWalls.entries) {
+                            val label = when (wall) {
+                                StageWalls.Soft -> R.string.stage_walls_soft
+                                StageWalls.Wood -> R.string.stage_walls_wood
+                                StageWalls.Concrete -> R.string.stage_walls_concrete
+                            }
+                            MiniTogglePill(
+                                label = stringResource(label),
+                                active = stage.walls == wall,
+                                baseColor = controlColor,
+                                activeColor = accentColor.copy(alpha = 0.28f),
+                                onClick = { onUpdateWalls(wall) },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -554,99 +875,139 @@ internal fun RoomSpatialStage(
 }
 
 @Composable
-private fun SpeakerBadge(label: String, tint: Color, playing: Boolean, modifier: Modifier) {
+private fun FxChip(
+    label: String,
+    dot: Color,
+    selected: Boolean,
+    muted: Boolean,
+    baseColor: Color,
+    activeColor: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (selected) activeColor else baseColor)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 7.dp),
+    ) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(dot.copy(alpha = if (muted) 0.32f else 1f)))
+        SocialText(
+            text = label,
+            size = 12.sp,
+            color = if (muted) Color.White.copy(alpha = 0.45f) else Color.White,
+            weight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun MiniTogglePill(
+    label: String,
+    active: Boolean,
+    activeColor: Color,
+    baseColor: Color = Color.White.copy(alpha = 0.08f),
+    onClick: () -> Unit,
+) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier
-            .size(26.dp)
+        modifier = Modifier
             .clip(CircleShape)
-            .background(if (playing) tint.copy(alpha = 0.22f) else Color(0xFF1C2223)),
+            .background(if (active) activeColor else baseColor)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 6.dp),
     ) {
-        SocialText(label, 10.sp, color = if (playing) tint else Color.White, weight = FontWeight.Bold)
+        SocialText(label, 11.sp, color = Color.White, weight = if (active) FontWeight.SemiBold else FontWeight.Medium)
     }
 }
 
-private fun DrawScope.draw2dRoom(
-    geom: StageGeom,
-    me: RoomPos?,
-    dragging: Boolean,
-    playing: Boolean,
-    phase: Float,
-    alphaScale: Float,
+// clean drag bar for audio stem level (-12 to +6 dB) with zero outline
+@Composable
+private fun CompactLevelBar(
+    levelDb: Float,
+    tint: Color,
+    onChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    // subtle acoustic grid dots on the floor
-    val dotColor = Color.White.copy(alpha = 0.06f * alphaScale)
-    val dotR = 1.3.dp.toPx()
-    for (gx in -2..2) {
-        for (gz in -2..2) {
-            val pt = geom.projectSpot(gx * 0.42f, 0f, gz * 0.42f, false).first
-            drawCircle(dotColor, dotR, pt)
-        }
+    var widthPx by remember { mutableFloatStateOf(1f) }
+    val fraction = ((levelDb + 12f) / 18f).coerceIn(0f, 1f)
+    val dbLabel = if (levelDb > 0.25f) "+${levelDb.roundToInt()} dB" else "${levelDb.roundToInt()} dB"
+    val curOnChange by rememberUpdatedState(onChange)
+
+    fun updateAt(px: Float) {
+        val f = (px / widthPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+        curOnChange(((f * 18f) - 12f).coerceIn(-12f, 6f))
     }
 
-    // soft speaker sound-wave arcs radiating from L and R corners
-    val leftOrigin = Offset(27.dp.toPx(), 27.dp.toPx())
-    val rightOrigin = Offset(size.width - 27.dp.toPx(), 27.dp.toPx())
-    val maxReach = size.minDimension * 0.62f
-    val leftGain = me?.let { (1f - (it.x + 1f) * 0.4f).coerceIn(0.35f, 1f) } ?: 0.7f
-    val rightGain = me?.let { (0.6f + (it.x + 1f) * 0.2f).coerceIn(0.35f, 1f) } ?: 0.7f
-
-    drawCircle(
-        Brush.radialGradient(
-            0f to LeftSpeakerColor.copy(alpha = (0.14f * leftGain) * alphaScale),
-            1f to Color.Transparent,
-            center = leftOrigin,
-            radius = maxReach,
-        ),
-        radius = maxReach,
-        center = leftOrigin,
-    )
-    drawCircle(
-        Brush.radialGradient(
-            0f to RightSpeakerColor.copy(alpha = (0.14f * rightGain) * alphaScale),
-            1f to Color.Transparent,
-            center = rightOrigin,
-            radius = maxReach,
-        ),
-        radius = maxReach,
-        center = rightOrigin,
-    )
-
-    if (playing) {
-        for (ring in 0..2) {
-            val t = ((phase * 0.55f + ring / 3f) % 1f)
-            val r = 18.dp.toPx() + t * maxReach * 0.8f
-            val a = (1f - t) * 0.20f * alphaScale
-            drawCircle(LeftSpeakerColor.copy(alpha = a * leftGain), r, leftOrigin, style = Stroke(1.2.dp.toPx()))
-            drawCircle(RightSpeakerColor.copy(alpha = a * rightGain), r, rightOrigin, style = Stroke(1.2.dp.toPx()))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
+        Box(
+            Modifier
+                .weight(1f)
+                .height(26.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.09f))
+                .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
+                .pointerInput(Unit) {
+                    detectTapGestures { offset -> updateAt(offset.x) }
+                }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures { change, _ ->
+                        updateAt(change.position.x)
+                        change.consume()
+                    }
+                },
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(fraction.coerceAtLeast(0.06f))
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(tint.copy(alpha = 0.55f)),
+            )
+            SocialText(
+                text = dbLabel,
+                size = 11.sp,
+                color = Color.White,
+                weight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 10.dp),
+            )
         }
-    }
-
-    // dashed guide lines through your listener while positioning
-    if (dragging && me != null) {
-        val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
-        val guideColor = Color.White.copy(alpha = 0.22f * alphaScale)
-        val p = geom.projectSpot(me.x, 0f, me.z, false).first
-        drawLine(guideColor, Offset(0f, p.y), Offset(size.width, p.y), 1.dp.toPx(), pathEffect = dash)
-        drawLine(guideColor, Offset(p.x, 0f), Offset(p.x, size.height), 1.dp.toPx(), pathEffect = dash)
     }
 }
 
-private fun DrawScope.draw3dRoom(
+@Composable
+private fun rememberRoomStageLabels(stage: StageSettings): androidx.compose.runtime.State<Map<Int, TextLayoutResult>> {
+    val names = StageSource.entries.associateWith { stringResource(sourceName(it)) }
+    val numbered = stringResource(R.string.stage_source_numbered)
+    val measurer = rememberTextMeasurer()
+    val keys by remember(stage.objects) { derivedStateOf { stage.objects.map { it.id to it.source } } }
+    val style = TextStyle(fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 10.sp)
+    return remember(keys, names, numbered) {
+        derivedStateOf { labelsOf(keys, names, numbered).mapValues { (_, text) -> measurer.measure(text, style) } }
+    }
+}
+
+private fun DrawScope.draw3dFxStage(
     view: StageView,
+    marks: List<StageMark>,
     me: RoomPos?,
-    dragging: Boolean,
-    playing: Boolean,
-    phase: Float,
-    alphaScale: Float,
+    listenerY: Float,
+    members: List<RoomMember>,
+    myId: String?,
+    size: Int,
+    selectedKey: Int,
+    accentColor: Color,
 ) {
-    // floor grid lines
-    val grid = Color.White.copy(alpha = 0.055f * alphaScale)
+    // subtle tinted floor grid
+    val grid = accentColor.copy(alpha = 0.085f)
     for (i in 0..4) {
         val t = -1f + i * 0.5f
         drawLine(grid, view.project(t, 0f, -1f).point, view.project(t, 0f, 1f).point, 1.dp.toPx())
         drawLine(grid, view.project(-1f, 0f, t).point, view.project(1f, 0f, t).point, 1.dp.toPx())
     }
+
     // wireframe room cube with depth-dimmed back edges
     val corners = Array(8) { i ->
         view.project(if (i and 1 == 0) -1f else 1f, if (i and 4 == 0) 0f else 1f, if (i and 2 == 0) -1f else 1f)
@@ -654,21 +1015,27 @@ private fun DrawScope.draw3dRoom(
     val farthest = corners.maxOf { it.depth }
     for ((a, b) in RoomEdges) {
         val back = corners[a].depth == farthest || corners[b].depth == farthest
-        val alpha = (if (back) 0.16f else 0.34f) * alphaScale
+        val alpha = if (back) 0.16f else 0.34f
         drawLine(Color.White.copy(alpha = alpha), corners[a].point, corners[b].point, 1.dp.toPx(), cap = StrokeCap.Round)
     }
 
-    // dashed positioning guides and facing wedge on the floor for your listener
+    // dashed floor alignment guides for whichever sound source or listener is selected
+    val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+    val pickedMark = marks.firstOrNull { it.key == selectedKey }
+    if (pickedMark != null) {
+        val guide = sourceColor(pickedMark.source).copy(alpha = 0.28f)
+        drawLine(guide, view.project(-1f, 0f, pickedMark.z).point, view.project(1f, 0f, pickedMark.z).point, 1.dp.toPx(), pathEffect = dash)
+        drawLine(guide, view.project(pickedMark.x, 0f, -1f).point, view.project(pickedMark.x, 0f, 1f).point, 1.dp.toPx(), pathEffect = dash)
+    } else if (me != null) {
+        val guide = Color.White.copy(alpha = 0.22f)
+        drawLine(guide, view.project(-1f, 0f, me.z).point, view.project(1f, 0f, me.z).point, 1.dp.toPx(), pathEffect = dash)
+        drawLine(guide, view.project(me.x, 0f, -1f).point, view.project(me.x, 0f, 1f).point, 1.dp.toPx(), pathEffect = dash)
+    }
+
+    // soft floor facing wedge for your listener
     if (me != null) {
-        if (dragging) {
-            val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
-            val line = Color.White.copy(alpha = 0.25f * alphaScale)
-            drawLine(line, view.project(-1f, 0f, me.z).point, view.project(1f, 0f, me.z).point, 1.dp.toPx(), pathEffect = dash)
-            drawLine(line, view.project(me.x, 0f, -1f).point, view.project(me.x, 0f, 1f).point, 1.dp.toPx(), pathEffect = dash)
-        }
-        // soft floor wedge showing which way your ears face
         val base = Math.toRadians((me.yaw ?: 0f).toDouble())
-        val reach = 0.62f
+        val reach = 0.60f
         val start = view.projectWorld(view.worldX(me.x), view.worldY(0f), view.worldZ(me.z)).point
         val path = Path().apply {
             moveTo(start.x, start.y)
@@ -676,42 +1043,83 @@ private fun DrawScope.draw3dRoom(
                 val angle = base + Math.toRadians(step * 6.5)
                 val wx = view.worldX(me.x) + sin(angle).toFloat() * reach
                 val wz = view.worldZ(me.z) + cos(angle).toFloat() * reach
-                val p = view.projectWorld(wx, view.worldY(0f), wz).point
-                lineTo(p.x, p.y)
+                val pt = view.projectWorld(wx, view.worldY(0f), wz).point
+                lineTo(pt.x, pt.y)
             }
             close()
         }
-        drawPath(path, Color.White.copy(alpha = 0.11f * alphaScale))
-        // drop-line connecting your avatar to its floor shadow
-        val headPt = view.project(me.x, 0.32f, me.z)
-        drawLine(Color.White.copy(alpha = 0.24f * alphaScale), start, headPt.point, 1.dp.toPx())
-        drawCircle(Color.White.copy(alpha = 0.22f * alphaScale), 4.dp.toPx() * headPt.scale, start)
+        drawPath(
+            path,
+            Brush.radialGradient(
+                listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
+                center = start,
+                radius = view.pixels(view.project(me.x, 0f, me.z), reach) + 1f,
+            ),
+        )
     }
 
-    // floating 3d L and R speakers at the front of the room with pulsing acoustic waves
-    draw3dSpeaker(view, -0.78f, 0.50f, 0.88f, LeftSpeakerColor, playing, phase, alphaScale)
-    draw3dSpeaker(view, 0.78f, 0.50f, 0.88f, RightSpeakerColor, playing, phase + 0.33f, alphaScale)
+    // floor shadows & stems for every listener in the room
+    members.forEachIndexed { idx, member ->
+        val pos = if (member.id == myId && me != null) me else member.resolvedPos(size, idx)
+        val alpha = if (member.away) 0.32f else if (member.id == myId) 0.72f else 0.45f
+        drawFloorStem(view, pos.x, listenerY, pos.z, Color.White, alpha)
+    }
+
+    // audio fx sources sorted far-to-near so nearer glowing stems sit cleanly in front
+    val ordered = marks.sortedByDescending { view.project(it.x, it.y, it.z).depth }
+    for (mark in ordered) {
+        drawStageMark(view, mark, selected = mark.key == selectedKey)
+    }
 }
 
-private fun DrawScope.draw3dSpeaker(
-    view: StageView,
-    x: Float,
-    y: Float,
-    z: Float,
-    color: Color,
-    playing: Boolean,
-    phase: Float,
-    alphaScale: Float,
-) {
-    val floor = view.project(x, 0f, z).point
-    val orb = view.project(x, y, z)
-    val r = (9.dp.toPx() * orb.scale).coerceIn(5f, 20f)
-    drawLine(color.copy(alpha = 0.24f * alphaScale), floor, orb.point, 1.dp.toPx())
-    drawCircle(color.copy(alpha = 0.18f * alphaScale), r * 2.8f, orb.point)
-    drawCircle(color.copy(alpha = 0.92f * alphaScale), r, orb.point)
-    if (playing) {
-        val wave = (phase * 0.7f) % 1f
-        val wr = r + wave * r * 3.4f
-        drawCircle(color.copy(alpha = (1f - wave) * 0.45f * alphaScale), wr, orb.point, style = Stroke(1.3.dp.toPx()))
+private fun DrawScope.drawFloorStem(view: StageView, x: Float, y: Float, z: Float, color: Color, alpha: Float) {
+    val top = view.project(x, y, z)
+    val floor = view.project(x, 0f, z)
+    val rx = 7.dp.toPx() * floor.scale
+    val ry = rx * (0.22f + 0.68f * view.floorSquash)
+    drawOval(color.copy(alpha = 0.22f * alpha), Offset(floor.point.x - rx, floor.point.y - ry), Size(rx * 2, ry * 2))
+    drawLine(
+        color.copy(alpha = 0.34f * alpha),
+        floor.point,
+        top.point,
+        1.dp.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())),
+    )
+}
+
+private fun DrawScope.drawStageMark(view: StageView, mark: StageMark, selected: Boolean) {
+    val color = sourceColor(mark.source)
+    val alpha = if (mark.quiet) 0.34f else 1f
+    val p = view.project(mark.x, mark.y, mark.z)
+    drawFloorStem(view, mark.x, mark.y, mark.z, color, alpha)
+
+    if (mark.spread > 0f) {
+        val left = view.project((mark.x - mark.spread).coerceIn(-1f, 1f), mark.y, mark.z).point
+        val right = view.project((mark.x + mark.spread).coerceIn(-1f, 1f), mark.y, mark.z).point
+        drawLine(color.copy(alpha = 0.32f * alpha), left, right, 1.5.dp.toPx(), cap = StrokeCap.Round)
+        drawCircle(color.copy(alpha = 0.55f * alpha), 2.5.dp.toPx() * p.scale, left)
+        drawCircle(color.copy(alpha = 0.55f * alpha), 2.5.dp.toPx() * p.scale, right)
+    }
+
+    val base = 6.dp.toPx() * p.scale
+    val r = base * (1f + 0.58f * mark.level) * (if (selected) 1.16f else 1f)
+    val glow = r * (2.5f + 1.4f * mark.level + if (selected) 0.8f else 0f)
+    drawCircle(
+        Brush.radialGradient(listOf(color.copy(alpha = (if (selected) 0.56f else 0.40f) * alpha), Color.Transparent), center = p.point, radius = glow),
+        radius = glow,
+        center = p.point,
+    )
+    if (mark.source == StageSource.Sub) {
+        drawRoundRect(color.copy(alpha = alpha), Offset(p.point.x - r, p.point.y - r), Size(r * 2, r * 2), CornerRadius(r * 0.4f))
+    } else {
+        drawCircle(color.copy(alpha = alpha), r, p.point)
+    }
+    drawCircle(Color.White.copy(alpha = 0.55f * alpha), r * 0.32f, p.point + Offset(-r * 0.3f, -r * 0.3f))
+    if (mark.label != null) {
+        drawText(
+            mark.label,
+            color = Color.White.copy(alpha = (if (selected) 0.96f else 0.80f) * alpha),
+            topLeft = Offset(p.point.x - mark.label.size.width / 2f, p.point.y + r + 4.dp.toPx()),
+        )
     }
 }

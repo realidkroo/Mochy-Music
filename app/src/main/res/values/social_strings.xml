@@ -24,6 +24,8 @@
     </plurals>
     <string name="social_all_time">all time</string>
     <string name="social_this_year">this year</string>
+    <string name="social_this_month">this month</string>
+    <string name="social_this_week">this week</string>
     <string name="social_time_hm">%1$dh %2$dm</string>
     <string name="social_time_m">%1$dm</string>
     <string name="social_actions">Actions</string>
@@ -146,6 +148,10 @@
     <string name="together_code_copied">Room code copied</string>
     <string name="together_reset_view">Reset view</string>
     <string name="together_kick">Remove from room</string>
+    <string name="together_transfer_host">Transfer host</string>
+    <string name="together_view_profile">View profile</string>
+    <string name="together_host_transferred">%1$s is now the host</string>
+    <string name="together_host_role">Host</string>
     <string name="together_nothing">Nothing playing yet</string>
     <string name="together_nothing_sub">The host picks the first song</string>
     <string name="together_reconnecting">Reconnecting…</string>

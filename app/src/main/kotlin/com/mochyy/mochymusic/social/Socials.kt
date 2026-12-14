@@ -29,9 +29,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -235,22 +237,51 @@ class Socials @Inject constructor(
         if (session != null) scope.launch { pushListeningTime(force = false) }
     }
 
-    // rounds to whole minutes and bundles hideAvatar so cloudflare d1 only writes when displayed time or choice changes
+    // rounds to whole minutes and bundles week, month, past years and hideAvatar in one d1 write
     private suspend fun pushListeningTime(force: Boolean) = pushing.withLock {
         val current = session ?: return@withLock
         val now = System.currentTimeMillis()
         if (!force && now - prefs.getLong(TimeCheckedAtKey, 0) < HourMs) return@withLock
         prefs.edit { putLong(TimeCheckedAtKey, now) }
-        val allMs = (database.totalListeningTimeMs().first() / 60_000L) * 60_000L
-        val year = LocalDate.now(ZoneOffset.UTC).year
-        val yearMs = (database.listeningTimeSinceMs(LocalDateTime.of(year, 1, 1, 0, 0)) / 60_000L) * 60_000L
+        fun roundMin(ms: Long) = (ms / 60_000L) * 60_000L
+        val today = LocalDate.now(ZoneOffset.UTC)
+        val year = today.year
+        val allMs = roundMin(database.totalListeningTimeMs().first())
+        val yearMs = roundMin(database.listeningTimeSinceMs(LocalDateTime.of(year, 1, 1, 0, 0)))
+        val monthMs = roundMin(database.listeningTimeSinceMs(LocalDateTime.of(year, today.monthValue, 1, 0, 0)))
+        val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val weekMs = roundMin(database.listeningTimeSinceMs(weekStart.atStartOfDay()))
+        val pastYears = buildMap {
+            for (y in (year - 1) downTo (year - 4)) {
+                val ms = roundMin(
+                    database.listeningTimeBetweenMs(
+                        LocalDateTime.of(y, 1, 1, 0, 0),
+                        LocalDateTime.of(y + 1, 1, 1, 0, 0),
+                    ),
+                )
+                if (ms > 0L) put(y.toString(), ms)
+            }
+        }
         val hasLocal = ProfileStore.isLocalPhoto(context.dataStore.data.first()[ProfilePicUriKey])
-        val stamp = "$allMs|$yearMs|$year|$hasLocal"
-        if (stamp != prefs.getString(TimeSentKey, null) && api.setListeningTime(current, allMs, yearMs, year, hasLocal) is SocialReply.Ok) {
+        val yearsStamp = pastYears.entries.joinToString(",") { "${it.key}:${it.value}" }
+        val stamp = "$allMs|$yearMs|$year|$monthMs|$weekMs|$yearsStamp|$hasLocal"
+        if (stamp != prefs.getString(TimeSentKey, null) &&
+            api.setListeningTime(current, allMs, yearMs, year, weekMs, monthMs, pastYears, hasLocal) is SocialReply.Ok
+        ) {
             prefs.edit { putString(TimeSentKey, stamp) }
             val signedIn = _account.value as? SocialAccount.SignedIn
-            if (signedIn != null && signedIn.me.settings != null && signedIn.me.settings.hideAvatar != hasLocal) {
-                remember(signedIn.me.copy(settings = signedIn.me.settings.copy(hideAvatar = hasLocal)), signedIn.member, signedIn.memberScope)
+            if (signedIn != null) {
+                val updatedTime = ListeningTime(
+                    allMs = allMs,
+                    yearMs = yearMs,
+                    year = year,
+                    weekMs = weekMs,
+                    monthMs = monthMs,
+                    years = pastYears,
+                    shown = signedIn.me.time?.shown ?: true,
+                )
+                val updatedSettings = signedIn.me.settings?.copy(hideAvatar = hasLocal)
+                remember(signedIn.me.copy(time = updatedTime, settings = updatedSettings), signedIn.member, signedIn.memberScope)
             }
         }
     }

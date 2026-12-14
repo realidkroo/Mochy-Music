@@ -16,6 +16,7 @@ data class RoomPos(
 @Serializable
 data class RoomMember(
     val id: String,
+    val handle: String? = null,
     val name: String,
     val avatar: String? = null,
     val host: Boolean = false,
@@ -82,8 +83,8 @@ data class RoomUi(
     val memberId: String? = null,
     val isHost: Boolean = false,
     val connected: Boolean = false,
-    /** placing the sound with audio fx's 3d sims instead of the simple seat pan */
-    val use3d: Boolean = false,
+    // defaults to audiolab 3d sims whenever room-based is enabled; off means plain stereo with zero panning
+    val use3d: Boolean = roomBased,
 ) {
     val me: RoomMember? get() = members.firstOrNull { it.id == memberId }
     val host: RoomMember? get() = members.firstOrNull { it.host }

@@ -59,7 +59,8 @@ private fun InviteCollaboratorContent(makeInvite: suspend () -> SocialReply<Invi
     val context = LocalContext.current
     var state by remember { mutableStateOf<InviteState>(InviteState.Making) }
     LaunchedEffect(Unit) {
-        state = when (val reply = makeInvite()) {
+        val reply = runCatching { makeInvite() }.getOrElse { SocialReply.Refused(0, "failed") }
+        state = when (reply) {
             is SocialReply.Ok -> InviteState.Ready(reply.value.url)
             is SocialReply.Refused -> when (reply.code) {
                 "signed_out" -> InviteState.Failed(R.string.playlist_share_signed_out, signedOut = true)

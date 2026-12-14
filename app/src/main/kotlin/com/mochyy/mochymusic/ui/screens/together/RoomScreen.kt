@@ -22,6 +22,7 @@ fun RoomScreen(navController: NavController) {
         RoomSheetBody(
             popup = menuState,
             inSheet = false,
+            navController = navController,
             onClose = { navController.navigateUp() },
         )
     }

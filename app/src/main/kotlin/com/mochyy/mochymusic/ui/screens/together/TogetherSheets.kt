@@ -8,14 +8,17 @@ import android.content.Context
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,8 +57,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -66,10 +73,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.ProfilePicUriKey
 import com.mochyy.mochymusic.di.SocialsEntryPoint
+import com.mochyy.mochymusic.eq.AudioFxService
+import com.mochyy.mochymusic.eq.stage.StageSettings
+import com.mochyy.mochymusic.floating.coverAccent
 import com.mochyy.mochymusic.social.SocialAccount
 import com.mochyy.mochymusic.together.RoomMember
 import com.mochyy.mochymusic.together.RoomProblem
@@ -83,12 +94,15 @@ import com.mochyy.mochymusic.ui.component.Material3MenuGroup
 import com.mochyy.mochymusic.ui.component.Material3MenuItemData
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
+import com.mochyy.mochymusic.ui.component.SheetHeader
+import com.mochyy.mochymusic.ui.component.SheetHeaderGap
 import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
 import com.mochyy.mochymusic.ui.screens.audiolab.LabBackButton
 import com.mochyy.mochymusic.ui.screens.profile.ProfileStore
 import com.mochyy.mochymusic.ui.screens.social.SocialAvatar
 import com.mochyy.mochymusic.ui.screens.social.SocialPill
+import com.mochyy.mochymusic.ui.screens.social.SocialRoutes
 import com.mochyy.mochymusic.ui.screens.social.SocialText
 import com.mochyy.mochymusic.ui.screens.social.SocialTile
 import com.mochyy.mochymusic.ui.theme.CircleShape
@@ -100,7 +114,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 // entry point for all listen together actions: jumps straight into your live room or opens the hub sheet
-fun PopupSheetState.showListenTogetherSheet(local: Boolean) {
+fun PopupSheetState.showListenTogetherSheet(local: Boolean, navController: NavController? = null) {
     val popup = this
     var hubHandle: PopupSheetHandle? = null
     hubHandle = showWithHandle(fullBleed = true, surface = TogetherColors.Sheet, tag = "together_hub") {
@@ -111,7 +125,7 @@ fun PopupSheetState.showListenTogetherSheet(local: Boolean) {
         LaunchedEffect(room != null) {
             if (room != null) {
                 hubHandle?.dismiss()
-                popup.showRoomSheet()
+                popup.showRoomSheet(navController)
             }
         }
         ListenTogetherHubBody(
@@ -122,13 +136,13 @@ fun PopupSheetState.showListenTogetherSheet(local: Boolean) {
             onJoin = {
                 popup.showJoinRoomSheet(local) {
                     hubHandle?.dismiss()
-                    popup.showRoomSheet()
+                    popup.showRoomSheet(navController)
                 }
             },
             onCreate = {
                 popup.showCreateRoomSheet(local) {
                     hubHandle?.dismiss()
-                    popup.showRoomSheet()
+                    popup.showRoomSheet(navController)
                 }
             },
         )
@@ -172,13 +186,14 @@ fun PopupSheetState.showJoinRoomSheet(local: Boolean, onEntered: () -> Unit) {
 }
 
 // opens the live listen 2gather room (or seat picker first if room-based and unseated) as a full-bleed mochy sheet
-fun PopupSheetState.showRoomSheet() {
+fun PopupSheetState.showRoomSheet(navController: NavController? = null) {
     val popup = this
     var handle: PopupSheetHandle? = null
     handle = showWithHandle(fullBleed = true, surface = TogetherColors.Room, topFade = false, tag = "together_room") {
         RoomSheetBody(
             popup = popup,
             inSheet = true,
+            navController = navController,
             onClose = { handle?.dismiss() },
         )
     }
@@ -425,8 +440,10 @@ internal fun CreateRoomBody(
                 members = emptyList(),
                 myId = null,
                 color = TogetherColors.SeatsPlain,
-                height = 190.dp,
+                height = 200.dp,
+                use3d = true,
                 interactive = false,
+                stageSettings = entry.audioLab().stage.collectAsState().value,
                 modifier = Modifier.padding(top = 14.dp),
             )
         }
@@ -510,18 +527,54 @@ internal fun JoinRoomBody(
     }
 }
 
+// palette derived smoothly from the currently playing track's cover art
+private data class RoomPalette(
+    val bg: Color,
+    val stage: Color,
+    val tile: Color,
+    val card: Color,
+    val pill: Color,
+    val accent: Color,
+)
+
+private fun roomPaletteOf(raw: Color?): RoomPalette {
+    if (raw == null) {
+        return RoomPalette(
+            bg = TogetherColors.Room,
+            stage = TogetherColors.Seats,
+            tile = Color(0xFF1C2526),
+            card = Color.White.copy(alpha = 0.12f),
+            pill = Color(0xFF283233),
+            accent = Color(0xFF7EC5D1),
+        )
+    }
+    val strength = if (raw.luminance() > 0.55f) 0.14f else 0.22f
+    return RoomPalette(
+        bg = lerp(Color(0xFF090B0C), raw, strength),
+        stage = lerp(Color(0xFF171B1D), raw, strength + 0.08f),
+        tile = lerp(Color(0xFF121618), raw, strength + 0.05f),
+        card = lerp(Color(0xFF24282A), raw, strength + 0.10f).copy(alpha = 0.74f),
+        pill = lerp(Color(0xFF24282A), raw, strength + 0.10f),
+        accent = lerp(raw, Color.White, 0.30f),
+    )
+}
+
 @Composable
 internal fun RoomSheetBody(
     popup: PopupSheetState,
     inSheet: Boolean,
+    navController: NavController? = null,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
     val entry = remember { EntryPointAccessors.fromApplication(context.applicationContext, SocialsEntryPoint::class.java) }
     val together = entry.together()
     val socials = entry.socials()
+    val audioLab = entry.audioLab()
+    val audioFx = entry.audioFx()
     val room by together.room.collectAsState()
     val account by socials.account.collectAsState()
+    val stageSettings by audioLab.stage.collectAsState()
     val myAvatarFallback = (account as? SocialAccount.SignedIn)?.me?.avatar
 
     LaunchedEffect(together) {
@@ -542,6 +595,8 @@ internal fun RoomSheetBody(
             SeatPickerSheetContent(
                 room = current,
                 together = together,
+                stageSettings = stageSettings,
+                audioFx = audioFx,
                 inSheet = inSheet,
                 myAvatarFallback = myAvatarFallback,
                 onClose = onClose,
@@ -550,7 +605,10 @@ internal fun RoomSheetBody(
             ActiveRoomSheetContent(
                 room = current,
                 together = together,
+                stageSettings = stageSettings,
+                audioFx = audioFx,
                 popup = popup,
+                navController = navController,
                 inSheet = inSheet,
                 myAvatarFallback = myAvatarFallback,
                 onClose = onClose,
@@ -563,6 +621,8 @@ internal fun RoomSheetBody(
 private fun SeatPickerSheetContent(
     room: RoomUi,
     together: Together,
+    stageSettings: StageSettings,
+    audioFx: AudioFxService,
     inSheet: Boolean,
     myAvatarFallback: String?,
     onClose: () -> Unit,
@@ -586,11 +646,14 @@ private fun SeatPickerSheetContent(
             members = room.members,
             myId = room.memberId,
             color = TogetherColors.SeatsPlain,
-            height = 220.dp,
+            height = 240.dp,
+            use3d = room.use3d,
             pickingSeat = true,
+            stageSettings = stageSettings,
+            stageLevels = audioFx.stageLevels,
             myAvatarFallback = myAvatarFallback,
             onPickSeat = together::pickSeat,
-            onMove = together::movePosition,
+            onMoveListener = together::movePosition,
         )
     }
 }
@@ -599,7 +662,10 @@ private fun SeatPickerSheetContent(
 private fun ActiveRoomSheetContent(
     room: RoomUi,
     together: Together,
+    stageSettings: StageSettings,
+    audioFx: AudioFxService,
     popup: PopupSheetState,
+    navController: NavController?,
     inSheet: Boolean,
     myAvatarFallback: String?,
     onClose: () -> Unit,
@@ -607,34 +673,93 @@ private fun ActiveRoomSheetContent(
     val context = LocalContext.current
     val track = room.state.track
     val topPadding = if (inSheet) sheetHandleRoom() + 8.dp else 14.dp
+
+    var rawAccent by remember(track?.thumb) { mutableStateOf<Color?>(null) }
+    LaunchedEffect(track?.thumb) {
+        rawAccent = coverAccent(context, track?.thumb)
+    }
+    val targetPalette = remember(rawAccent) { roomPaletteOf(rawAccent) }
+    val bg by animateColorAsState(targetPalette.bg, tween(450), label = "roomBg")
+    val stageBg by animateColorAsState(targetPalette.stage, tween(450), label = "roomStageBg")
+    val tileBg by animateColorAsState(targetPalette.tile, tween(450), label = "roomTileBg")
+    val cardBg by animateColorAsState(targetPalette.card, tween(450), label = "roomCardBg")
+    val pillBg by animateColorAsState(targetPalette.pill, tween(450), label = "roomPillBg")
+    val accent by animateColorAsState(targetPalette.accent, tween(450), label = "roomAccent")
+
     val onCopyCode: () -> Unit = {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         cm?.setPrimaryClip(ClipData.newPlainText("room", room.code))
         TopToaster.show(context.getString(R.string.together_code_copied), iconRes = R.drawable.content_copy)
     }
-    val onMemberAction: ((RoomMember) -> Unit)? = if (room.isHost) {
-        { member ->
-            popup.show(surface = TogetherColors.Sheet) {
-                Material3MenuGroup(
-                    items = listOf(
-                        Material3MenuItemData(
-                            title = { Text(stringResource(R.string.together_kick)) },
-                            icon = { Icon(painterResource(R.drawable.remove), contentDescription = null) },
-                            onClick = {
-                                popup.dismiss()
-                                together.kick(member.id)
-                            },
-                        ),
-                    ),
-                )
+
+    // holding any other listener opens a mochy sheet to view their profile, transfer host, or remove them
+    val onMemberAction: (RoomMember) -> Unit = { member ->
+        val canViewProfile = !member.handle.isNullOrBlank() && navController != null
+        val canTransfer = room.isHost && !member.host && !member.away
+        val canKick = room.isHost && !member.host
+        if (canViewProfile || canTransfer || canKick) {
+            popup.show(surface = TogetherColors.Sheet, tag = "together_member_action") {
+                val items = buildList {
+                    if (canViewProfile) {
+                        val handle = member.handle
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(stringResource(R.string.together_view_profile)) },
+                                icon = { Icon(painterResource(R.drawable.person), contentDescription = null) },
+                                onClick = {
+                                    popup.dismiss()
+                                    onClose()
+                                    navController.navigate(SocialRoutes.profile(handle))
+                                },
+                            ),
+                        )
+                    }
+                    if (canTransfer) {
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(stringResource(R.string.together_transfer_host)) },
+                                icon = { Icon(painterResource(R.drawable.connect_people), contentDescription = null) },
+                                onClick = {
+                                    popup.dismiss()
+                                    together.transferHost(member.id)
+                                    TopToaster.show(
+                                        context.getString(R.string.together_host_transferred, member.name),
+                                        iconRes = R.drawable.connect_people,
+                                    )
+                                },
+                            ),
+                        )
+                    }
+                    if (canKick) {
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(stringResource(R.string.together_kick)) },
+                                icon = { Icon(painterResource(R.drawable.remove), contentDescription = null) },
+                                onClick = {
+                                    popup.dismiss()
+                                    together.kick(member.id)
+                                },
+                            ),
+                        )
+                    }
+                }
+                Column {
+                    SheetHeader(
+                        thumbnailUrl = member.avatar,
+                        title = member.name,
+                        subtitle = member.handle?.let { "@$it" } ?: if (member.host) stringResource(R.string.together_host_role) else null,
+                    )
+                    Spacer(Modifier.height(SheetHeaderGap))
+                    Material3MenuGroup(items = items)
+                }
             }
         }
-    } else null
+    }
 
-    BoxWithConstraints(Modifier.fillMaxWidth().background(TogetherColors.Room)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().background(bg)) {
         val wide = maxWidth >= 600.dp
 
-        // blurred artwork bleeding up under the rounded sheet top
+        // blurred artwork bleeding up under the rounded sheet top and fading into the cover-tinted surface
         if (track?.thumb != null) {
             AsyncImage(
                 model = track.thumb,
@@ -646,7 +771,7 @@ private fun ActiveRoomSheetContent(
                     .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(20.dp) else Modifier)
                     .drawWithContent {
                         drawContent()
-                        drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.25f), 1f to TogetherColors.Room))
+                        drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.22f), 1f to bg))
                     },
             )
         }
@@ -664,9 +789,9 @@ private fun ActiveRoomSheetContent(
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(22.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
-                        RoomHostHeader(room)
+                        RoomHostHeader(room, onHoldHost = onMemberAction)
                         Spacer(Modifier.height(16.dp))
-                        RoomNowPlayingCard(room)
+                        RoomNowPlayingCard(room, cardBg)
                         RoomListenerCount(room)
                         Spacer(Modifier.height(10.dp))
                         RoomCodeBlock(room.code, onCopyCode)
@@ -674,27 +799,38 @@ private fun ActiveRoomSheetContent(
                         SocialPill(
                             text = stringResource(if (room.isHost) R.string.together_end else R.string.together_leave),
                             onClick = together::leave,
+                            color = pillBg,
                         )
                     }
-                    Column(Modifier.weight(1.1f)) {
+                    Column(Modifier.weight(1.15f)) {
                         RoomStageBlock(
                             room = room,
                             together = together,
-                            stageHeight = 276.dp,
+                            stageSettings = stageSettings,
+                            audioFx = audioFx,
+                            stageBg = stageBg,
+                            tileBg = tileBg,
+                            accent = accent,
+                            stageHeight = 290.dp,
                             myAvatarFallback = myAvatarFallback,
                             onMemberAction = onMemberAction,
                         )
                     }
                 }
             } else {
-                RoomHostHeader(room)
+                RoomHostHeader(room, onHoldHost = onMemberAction)
                 Spacer(Modifier.height(18.dp))
-                RoomNowPlayingCard(room)
+                RoomNowPlayingCard(room, cardBg)
                 RoomListenerCount(room)
                 RoomStageBlock(
                     room = room,
                     together = together,
-                    stageHeight = if (room.use3d) 256.dp else 216.dp,
+                    stageSettings = stageSettings,
+                    audioFx = audioFx,
+                    stageBg = stageBg,
+                    tileBg = tileBg,
+                    accent = accent,
+                    stageHeight = 276.dp,
                     myAvatarFallback = myAvatarFallback,
                     onMemberAction = onMemberAction,
                 )
@@ -704,6 +840,7 @@ private fun ActiveRoomSheetContent(
                 SocialPill(
                     text = stringResource(if (room.isHost) R.string.together_end else R.string.together_leave),
                     onClick = together::leave,
+                    color = pillBg,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
             }
@@ -711,14 +848,26 @@ private fun ActiveRoomSheetContent(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RoomHostHeader(room: RoomUi) {
-    SocialAvatar(room.host?.avatar, 62.dp)
+private fun RoomHostHeader(room: RoomUi, onHoldHost: (RoomMember) -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    val host = room.host
+    val holdMod = if (host != null && host.id != room.memberId) {
+        Modifier.combinedClickable(
+            onClick = {},
+            onLongClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onHoldHost(host)
+            },
+        )
+    } else Modifier
+    SocialAvatar(host?.avatar, 62.dp, modifier = holdMod)
     Spacer(Modifier.height(10.dp))
-    SocialText(stringResource(R.string.together_room_title, room.host?.name ?: "?"), 20.sp, weight = FontWeight.Bold)
+    SocialText(stringResource(R.string.together_room_title, host?.name ?: "?"), 20.sp, weight = FontWeight.Bold)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        SocialAvatar(room.host?.avatar, 16.dp)
-        SocialText(stringResource(R.string.together_host_tag, room.host?.name ?: ""), 12.sp, color = Color(0xFFCFCFD4), weight = FontWeight.Medium)
+        SocialAvatar(host?.avatar, 16.dp)
+        SocialText(stringResource(R.string.together_host_tag, host?.name ?: ""), 12.sp, color = Color(0xFFCFCFD4), weight = FontWeight.Medium)
         if (!room.connected) {
             SocialText("· " + stringResource(R.string.together_reconnecting), 12.sp, color = Color(0xFFFFB74D), weight = FontWeight.Medium)
         }
@@ -726,7 +875,7 @@ private fun RoomHostHeader(room: RoomUi) {
 }
 
 @Composable
-private fun RoomNowPlayingCard(room: RoomUi) {
+private fun RoomNowPlayingCard(room: RoomUi, cardBg: Color) {
     val track = room.state.track
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -734,7 +883,7 @@ private fun RoomNowPlayingCard(room: RoomUi) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(Color.White.copy(alpha = 0.12f))
+            .background(cardBg)
             .padding(14.dp),
     ) {
         Box(Modifier.size(58.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF3F4A4C))) {
@@ -763,23 +912,38 @@ private fun RoomListenerCount(room: RoomUi) {
 private fun RoomStageBlock(
     room: RoomUi,
     together: Together,
+    stageSettings: StageSettings,
+    audioFx: AudioFxService,
+    stageBg: Color,
+    tileBg: Color,
+    accent: Color,
     stageHeight: androidx.compose.ui.unit.Dp,
     myAvatarFallback: String?,
-    onMemberAction: ((RoomMember) -> Unit)?,
+    onMemberAction: (RoomMember) -> Unit,
 ) {
+    val active3d = room.roomBased && room.use3d
     RoomSpatialStage(
         size = if (room.roomBased) room.size else room.members.size.coerceAtLeast(1),
         seats = if (room.roomBased) room.seats else room.members.map { it.id },
         members = room.members,
         myId = room.memberId,
-        color = TogetherColors.Seats,
+        color = stageBg,
+        controlColor = tileBg,
+        accentColor = accent,
         height = stageHeight,
-        use3d = room.roomBased && room.use3d,
+        use3d = active3d,
         playing = room.state.playing,
-        interactive = room.roomBased,
+        interactive = active3d,
+        stageSettings = stageSettings,
+        stageLevels = audioFx.stageLevels,
         myAvatarFallback = myAvatarFallback,
         onPickSeat = if (room.roomBased) together::pickSeat else null,
-        onMove = if (room.roomBased) together::movePosition else null,
+        onMoveListener = if (active3d) together::movePosition else null,
+        onMoveListenerY = if (active3d) together::updateStageListenerY else null,
+        onMoveStageObject = if (active3d) together::moveStageObject else null,
+        onUpdateStageObject = if (active3d) together::updateStageObject else null,
+        onApplyPreset = if (active3d) together::applyStagePreset else null,
+        onUpdateWalls = if (active3d) together::updateStageWalls else null,
         onMemberLongPress = onMemberAction,
     )
     if (room.roomBased) {
@@ -790,7 +954,7 @@ private fun RoomStageBlock(
                 .fillMaxWidth()
                 .padding(top = 10.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF1C2526))
+                .background(tileBg)
                 .clickable { together.setUse3d(!room.use3d) }
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {

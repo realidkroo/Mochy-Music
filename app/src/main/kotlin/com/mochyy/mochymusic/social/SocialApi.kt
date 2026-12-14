@@ -30,7 +30,7 @@ sealed interface SocialReply<out T> {
 }
 
 inline fun <T, R> SocialReply<T>.map(block: (T) -> R): SocialReply<R> = when (this) {
-    is SocialReply.Ok -> SocialReply.Ok(block(value))
+    is SocialReply.Ok -> runCatching { SocialReply.Ok(block(value)) }.getOrElse { SocialReply.Refused(500, "bad_reply") }
     is SocialReply.Refused -> this
     SocialReply.Offline -> SocialReply.Offline
 }
@@ -64,11 +64,25 @@ class SocialApi @Inject constructor() {
 
     suspend fun deleteMe(session: String): SocialReply<Unit> = call("DELETE", "/me", session).map { }
 
-    suspend fun setListeningTime(session: String, allMs: Long, yearMs: Long, year: Int, hideAvatar: Boolean? = null): SocialReply<Unit> =
+    suspend fun setListeningTime(
+        session: String,
+        allMs: Long,
+        yearMs: Long,
+        year: Int,
+        weekMs: Long = 0L,
+        monthMs: Long = 0L,
+        years: Map<String, Long> = emptyMap(),
+        hideAvatar: Boolean? = null,
+    ): SocialReply<Unit> =
         call("PUT", "/me/time", session, buildJsonObject {
             put("allMs", allMs)
             put("yearMs", yearMs)
             put("year", year)
+            if (weekMs > 0) put("weekMs", weekMs)
+            if (monthMs > 0) put("monthMs", monthMs)
+            if (years.isNotEmpty()) {
+                put("years", buildJsonObject { years.forEach { (k, v) -> put(k, v) } })
+            }
             if (hideAvatar != null) put("hideAvatar", hideAvatar)
         }).map { }
 
@@ -121,8 +135,15 @@ class SocialApi @Inject constructor() {
                 val nextTag = response.header("ETag") ?: etag
                 if (response.code == 304) return@use SocialReply.Ok(ChangesCheck(etag = nextTag, notModified = true))
                 val text = response.body.string()
-                if (response.isSuccessful) SocialReply.Ok(ChangesCheck(reply = json.decodeFromString<ChangesReply>(text), etag = nextTag))
-                else SocialReply.Refused(response.code, runCatching { json.decodeFromString<ServerError>(text).error }.getOrDefault("server"))
+                if (response.isSuccessful) {
+                    runCatching { json.decodeFromString<ChangesReply>(text) }
+                        .fold(
+                            onSuccess = { SocialReply.Ok(ChangesCheck(reply = it, etag = nextTag)) },
+                            onFailure = { SocialReply.Refused(500, "bad_reply") },
+                        )
+                } else {
+                    SocialReply.Refused(response.code, runCatching { json.decodeFromString<ServerError>(text).error }.getOrDefault("server"))
+                }
             }
         } catch (e: IOException) {
             SocialReply.Offline

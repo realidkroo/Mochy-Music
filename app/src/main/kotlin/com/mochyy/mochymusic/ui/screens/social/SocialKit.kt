@@ -153,18 +153,18 @@ internal fun SocialTile(
     }
 }
 
-/** "all time / 1h 21m": one of the listening time cards. */
+// one of the listening time cards like "all time / 1h 21m"
 @Composable
-internal fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
+internal fun StatCard(label: String, value: String, modifier: Modifier = Modifier, width: Dp = 156.dp) {
     Column(
         modifier
-            .width(196.dp)
+            .width(width)
             .clip(RoundedCornerShape(14.dp))
             .background(SocialColors.Card)
-            .padding(start = 16.dp, end = 16.dp, top = 30.dp, bottom = 12.dp),
+            .padding(start = 15.dp, end = 15.dp, top = 22.dp, bottom = 12.dp),
     ) {
         SocialText(label, 13.sp, color = Color(0xFFCFCFD4), weight = FontWeight.Medium)
-        SocialText(value, 30.sp, weight = FontWeight.SemiBold, tracking = -0.045f)
+        SocialText(value, 28.sp, weight = FontWeight.SemiBold, tracking = -0.045f)
     }
 }
 

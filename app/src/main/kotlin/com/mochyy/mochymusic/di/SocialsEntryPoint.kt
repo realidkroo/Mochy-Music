@@ -1,5 +1,7 @@
 package com.mochyy.mochymusic.di
 
+import com.mochyy.mochymusic.eq.AudioFxService
+import com.mochyy.mochymusic.eq.AudioLabStore
 import com.mochyy.mochymusic.social.SharedPlaylists
 import com.mochyy.mochymusic.social.Socials
 import com.mochyy.mochymusic.together.Together
@@ -19,4 +21,8 @@ interface SocialsEntryPoint {
     fun together(): Together
 
     fun togetherServers(): TogetherServers
+
+    fun audioLab(): AudioLabStore
+
+    fun audioFx(): AudioFxService
 }

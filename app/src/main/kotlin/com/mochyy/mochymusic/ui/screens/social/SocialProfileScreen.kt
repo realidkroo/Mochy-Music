@@ -64,6 +64,7 @@ import com.mochyy.mochymusic.ui.screens.profile.ProfileMorphState
 import com.mochyy.mochymusic.ui.screens.profile.ProfileStore
 import com.mochyy.mochymusic.ui.screens.profile.landedOnly
 import com.mochyy.mochymusic.ui.screens.profile.reveal
+import com.mochyy.mochymusic.ui.screens.together.showRoomSheet
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.utils.dataStore
@@ -100,9 +101,11 @@ internal fun SocialProfileContent(
     val localOverride by remember(context) {
         context.dataStore.data.map { it[ProfilePicUriKey]?.takeIf(ProfileStore::isLocalPhoto) }
     }.collectAsState(initial = null)
-    val sharedPlaylists = remember {
-        EntryPointAccessors.fromApplication(context.applicationContext, SocialsEntryPoint::class.java).sharedPlaylists()
+    val entry = remember {
+        EntryPointAccessors.fromApplication(context.applicationContext, SocialsEntryPoint::class.java)
     }
+    val sharedPlaylists = entry.sharedPlaylists()
+    val activeRoom by entry.together().room.collectAsState()
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -161,6 +164,8 @@ internal fun SocialProfileContent(
             signOut = viewModel::signOut,
             delete = { menuState.showDeleteProfileSheet(onConfirm = viewModel::deleteProfile) },
             listenTogether = onListenTogether,
+            activeRoom = if (profile.self) activeRoom else null,
+            openRoom = if (profile.self) { { menuState.showRoomSheet(navController) } } else null,
         )
     }
 
@@ -180,10 +185,10 @@ internal fun SocialProfileContent(
                     state.profile.avatar
                 }
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    if (maxWidth >= 720.dp) {
-                        WideProfile(state.profile, displayAvatar, actions!!, maxWidth, top, bottom, morphState)
+                    if (maxWidth >= 680.dp) {
+                        WideProfile(state.profile, displayAvatar, actions!!, maxWidth, maxHeight, top, bottom, morphState)
                     } else {
-                        PhoneProfile(state.profile, displayAvatar, actions!!, bottom, morphState)
+                        PhoneProfile(state.profile, displayAvatar, actions!!, maxWidth, maxHeight, bottom, morphState)
                     }
                 }
             }
@@ -211,14 +216,22 @@ private fun PhoneProfile(
     profile: SocialProfile,
     displayAvatar: Any?,
     actions: ProfileActions,
+    maxWidth: Dp,
+    maxHeight: Dp,
     bottom: Dp,
     morphState: ProfileMorphState? = null,
 ) {
+    val edge = if (maxWidth >= 520.dp) 24.dp else 16.dp
+    val bannerHeight = (maxHeight * 0.30f).coerceIn(204.dp, 286.dp)
+    val avatarSize = if (maxWidth < 360.dp) 104.dp else 120.dp
+    val statWidth = if (maxWidth < 360.dp) 140.dp else 156.dp
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottom + 24.dp)) {
         item(key = "header", contentType = "header") {
             BannerHeader(
                 banner = profile.banner,
                 avatar = displayAvatar,
+                height = bannerHeight,
+                avatarSize = avatarSize,
                 bannerModifier = morphState?.let { Modifier.reveal(it, row = 0) } ?: Modifier,
                 avatarModifier = if (morphState != null) {
                     Modifier.onPlaced { morphState.target.photo = it }.landedOnly(morphState)
@@ -229,6 +242,7 @@ private fun PhoneProfile(
             NameRow(
                 profile = profile,
                 copyLink = actions.copyLink,
+                size = if (maxWidth < 360.dp) 28 else 34,
                 textModifier = if (morphState != null) {
                     Modifier.onPlaced { morphState.target.name = it }.landedOnly(morphState)
                 } else Modifier,
@@ -253,18 +267,24 @@ private fun PhoneProfile(
         }
         profile.time?.let { time ->
             item(key = "stats", contentType = "stats") {
-                Column((morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier).padding(top = 26.dp)) {
-                    StatsRow(time)
+                Column((morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier).padding(top = 24.dp)) {
+                    StatsRow(time, edge = edge, cardWidth = statWidth)
                 }
             }
         }
+        val liveRoom = actions.activeRoom
+        val openRoom = actions.openRoom
         val listen = actions.listenTogether
-        if (profile.self && listen != null) {
+        if (profile.self && (liveRoom != null || listen != null)) {
             item(key = "actions", contentType = "actions") {
-                Column((morphState?.let { Modifier.reveal(it, row = 3) } ?: Modifier).padding(start = 16.dp, end = 16.dp, top = 24.dp)) {
-                    SocialText(stringResource(R.string.social_actions), 15.sp, color = Color(0xFFDADADF))
-                    Spacer(Modifier.height(10.dp))
-                    ActionTiles(listen)
+                Column((morphState?.let { Modifier.reveal(it, row = 3) } ?: Modifier).padding(start = edge, end = edge, top = 22.dp)) {
+                    if (liveRoom != null && openRoom != null) {
+                        ActiveRoomCard(room = liveRoom, myAvatarFallback = displayAvatar, onClick = openRoom)
+                    } else if (listen != null) {
+                        SocialText(stringResource(R.string.social_actions), 15.sp, color = Color(0xFFDADADF))
+                        Spacer(Modifier.height(10.dp))
+                        ActionTiles(listen)
+                    }
                 }
             }
         }
@@ -273,6 +293,7 @@ private fun PhoneProfile(
                 profile = profile,
                 openShare = actions.openShare,
                 onHideShare = actions.hideShare,
+                edge = edge,
                 modifier = morphState?.let { Modifier.reveal(it, row = 4) } ?: Modifier,
             )
         }

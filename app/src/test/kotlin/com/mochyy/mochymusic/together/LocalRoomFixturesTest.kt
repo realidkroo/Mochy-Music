@@ -46,6 +46,34 @@ class LocalRoomFixturesTest {
         for (file in files) play(file.name, Json.parseToJsonElement(file.readText()).jsonObject)
     }
 
+    @Test
+    fun `host can transfer control to a guest and loses host commands`() {
+        var now = 1_000_000L
+        val room = LocalRoom(code = "123456", hostKey = "HOSTKEY", size = 3, roomBased = true, now = { now }, onEnd = {})
+        val host = Client()
+        val guest = Client()
+        room.open(host)
+        room.open(guest)
+        room.receive(host, """{"t":"hello","v":1,"hostKey":"HOSTKEY","name":"Roo","handle":"roo.dev"}""")
+        room.receive(guest, """{"t":"hello","v":1,"name":"Ann","handle":"ann"}""")
+        val guestId = guest.inbox.first { it["t"]?.jsonPrimitive?.content == "welcome" }["you"]!!.jsonObject["memberId"]!!.jsonPrimitive.content
+        host.inbox.clear()
+        guest.inbox.clear()
+
+        room.receive(host, """{"t":"transfer","memberId":"$guestId"}""")
+        val rotated = guest.inbox.first { it["t"]?.jsonPrimitive?.content == "host" }
+        assertTrue(rotated["hostKey"]!!.jsonPrimitive.content.length == 32)
+        val updated = host.inbox.first { it["t"]?.jsonPrimitive?.content == "members" }["members"]!!.jsonArray
+        assertEquals(true, updated.first { it.jsonObject["id"]!!.jsonPrimitive.content == guestId }.jsonObject["host"]!!.jsonPrimitive.booleanOrNull)
+        assertEquals("ann", updated.first { it.jsonObject["id"]!!.jsonPrimitive.content == guestId }.jsonObject["handle"]!!.jsonPrimitive.content)
+
+        host.inbox.clear()
+        room.receive(host, """{"t":"end"}""")
+        assertEquals("not_host", host.inbox.first()["code"]!!.jsonPrimitive.content)
+        room.receive(guest, """{"t":"end"}""")
+        assertTrue(room.ended)
+    }
+
     private fun play(name: String, fixture: JsonObject) {
         var now = 1_000_000L
         val vars = HashMap<String, JsonElement>()

@@ -683,7 +683,7 @@ fun NavGraphBuilder.navigationBuilder(
         val menuState = LocalMenuState.current
         com.mochyy.mochymusic.ui.screens.social.SocialsScreen(
             navController = navController,
-            onListenTogether = { local -> menuState.showListenTogetherSheet(local) },
+            onListenTogether = { local -> menuState.showListenTogetherSheet(local, navController) },
         )
     }
 
@@ -719,7 +719,7 @@ fun NavGraphBuilder.navigationBuilder(
         val menuState = LocalMenuState.current
         com.mochyy.mochymusic.ui.screens.social.SocialProfileScreen(
             navController = navController,
-            onListenTogether = { local -> menuState.showListenTogetherSheet(local) },
+            onListenTogether = { local -> menuState.showListenTogetherSheet(local, navController) },
         )
     }
 

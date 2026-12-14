@@ -143,6 +143,15 @@ internal class TogetherPlayback(private val together: Together, private val scop
         if (!isHost) connection?.service?.warmRoomNext(id)
     }
 
+    // clears guest drift nudging when host control is transferred to this phone
+    fun onBecameHost() {
+        val conn = connection ?: return
+        conn.service.roomSpeedNudge.value = 1f
+        sentNextId = null
+        sendNextUp()
+        if (state?.track == null && conn.mediaMetadata.value != null) hostSongChanged()
+    }
+
     // the host puts guests' suggestions after the current song, then clears them from the room's list
     fun takeSuggestions(items: List<RoomSuggestion>) {
         val conn = connection ?: return

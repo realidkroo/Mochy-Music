@@ -28,7 +28,7 @@ interface LocalConn {
 
 class LocalRoom(
     val code: String,
-    private val hostKey: String,
+    private var hostKey: String,
     private var size: Int,
     private var roomBased: Boolean,
     private val maxSize: Int = 6,
@@ -36,7 +36,16 @@ class LocalRoom(
     private val onEnd: () -> Unit,
 ) {
     private data class Pos(val x: Double, val z: Double, val yaw: Double?)
-    private class Member(val id: String, var name: String, var host: Boolean, var seat: Int? = null, var pos: Pos? = null, var awaySince: Long? = null)
+    private class Member(
+        val id: String,
+        var handle: String? = null,
+        var name: String,
+        var avatar: String? = null,
+        var host: Boolean,
+        var seat: Int? = null,
+        var pos: Pos? = null,
+        var awaySince: Long? = null,
+    )
     private class Peer(var memberId: String? = null, var spectator: Boolean = false, val openedAt: Long, val burst: ArrayDeque<Long> = ArrayDeque())
     private class Suggestion(val id: String, val track: JsonObject, val by: String, val byName: String)
 
@@ -97,6 +106,7 @@ class LocalRoom(
             "state" -> playState(conn, msg)
             "next" -> nextUp(msg["track"])
             "settings" -> settings(conn, msg)
+            "transfer" -> transferHost(conn, member, msg.str("memberId"))
             "kick" -> kick(msg.str("memberId"))
             "unsuggest" -> unsuggest(msg.str("id"))
             "end" -> end("ended")
@@ -144,6 +154,8 @@ class LocalRoom(
             return conn.send(welcome(null))
         }
         val name = msg.str("name")?.trim()?.take(32)?.takeIf { it.isNotEmpty() } ?: "Guest"
+        val handle = msg.str("handle")?.trim()?.lowercase()?.takeIf { HandlePattern.matches(it) }
+        val avatar = msg.str("avatar")?.takeIf { it.startsWith("https://") && it.length <= 500 }
         val isHost = msg.str("hostKey") == hostKey
         var member = if (isHost) members.firstOrNull { it.host } else members.firstOrNull { it.id == msg.str("memberId") && !it.host }
         if (member != null) {
@@ -154,10 +166,12 @@ class LocalRoom(
                 old.close(1000, "replaced")
             }
             member.name = name
+            member.handle = handle
+            member.avatar = avatar
             member.awaySince = null
         } else {
             if (members.size >= size) return refuse(conn, "room_full")
-            member = Member(id = randomId(), name = name, host = isHost)
+            member = Member(id = randomId(), handle = handle, name = name, avatar = avatar, host = isHost)
             members += member
         }
         peer.memberId = member.id
@@ -285,6 +299,18 @@ class LocalRoom(
         if (suggestions.removeAll { it.id == id }) broadcast(obj("t" to "suggestions", "items" to suggestionsArray()))
     }
 
+    // hands the host seat to another listener currently in the room and rotates the host key
+    private fun transferHost(conn: LocalConn, from: Member, memberId: String?) {
+        val target = members.firstOrNull { it.id == memberId && !it.host && it.awaySince == null }
+            ?: return error(conn, "no_such_member", "transfer")
+        from.host = false
+        target.host = true
+        val nextKey = randomHex(16)
+        hostKey = nextKey
+        connOf(target.id)?.send(obj("t" to "host", "hostKey" to nextKey))
+        broadcast(membersMessage())
+    }
+
     private fun kick(memberId: String?) {
         val target = members.firstOrNull { it.id == memberId && !it.host } ?: return
         members.remove(target)
@@ -323,8 +349,9 @@ class LocalRoom(
     private fun memberViews() = buildJsonArray {
         for (m in members) add(buildJsonObject {
             put("id", m.id)
+            m.handle?.let { put("handle", it) }
             put("name", m.name)
-            put("avatar", JsonNull)
+            if (m.avatar == null) put("avatar", JsonNull) else put("avatar", m.avatar!!)
             put("host", m.host)
             if (m.seat == null) put("seat", JsonNull) else put("seat", m.seat!!)
             put("away", m.awaySince != null)
@@ -376,9 +403,12 @@ class LocalRoom(
         private const val MaxMessage = 16_384
         private const val BurstLimit = 80
         private val YouTubeId = Regex("^[A-Za-z0-9_-]{11}$")
+        private val HandlePattern = Regex("^[a-z0-9._]{2,24}$")
 
-        private fun randomId(): String {
-            val bytes = ByteArray(8).also(java.security.SecureRandom()::nextBytes)
+        private fun randomId(): String = randomHex(8)
+
+        private fun randomHex(byteCount: Int): String {
+            val bytes = ByteArray(byteCount).also(java.security.SecureRandom()::nextBytes)
             return bytes.joinToString("") { "%02x".format(it) }
         }
 

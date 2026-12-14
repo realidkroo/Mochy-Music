@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,16 +46,20 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.di.SocialsEntryPoint
 import com.mochyy.mochymusic.social.PeopleKind
 import com.mochyy.mochymusic.social.SocialAccount
 import com.mochyy.mochymusic.social.SocialProblem
+import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.screens.audiolab.LabBackButton
 import com.mochyy.mochymusic.ui.screens.profile.ProfileMorphState
 import com.mochyy.mochymusic.ui.screens.profile.reveal
+import com.mochyy.mochymusic.ui.screens.together.showRoomSheet
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.viewmodels.SocialsViewModel
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -116,7 +121,11 @@ private fun SocialsLanding(
     morphState: ProfileMorphState?,
 ) {
     val context = LocalContext.current
+    val menuState = LocalMenuState.current
     val scope = rememberCoroutineScope()
+    val activeRoom by remember(context) {
+        EntryPointAccessors.fromApplication(context.applicationContext, SocialsEntryPoint::class.java).together()
+    }.room.collectAsState()
     val problem = (account as? SocialAccount.Failed)?.problem
     LaunchedEffect(problem) {
         if (problem != null) TopToaster.error(context.getString(problemText(problem)))
@@ -172,13 +181,18 @@ private fun SocialsLanding(
                     onClick = ::signIn,
                     modifier = morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier,
                 )
-                if (onListenTogether != null) {
+                val liveRoom = activeRoom
+                if (liveRoom != null || onListenTogether != null) {
                     Spacer(Modifier.height(16.dp))
                     Column(morphState?.let { Modifier.reveal(it, row = 3) } ?: Modifier) {
-                        SocialText(stringResource(R.string.socials_or_listen), 12.sp, modifier = Modifier.padding(bottom = 8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SocialTile(R.drawable.connect_people, stringResource(R.string.socials_third_party), { onListenTogether(false) }, Modifier.weight(1f), height = 70.dp)
-                            SocialTile(R.drawable.connect_people, stringResource(R.string.socials_local), { onListenTogether(true) }, Modifier.weight(1f), height = 70.dp)
+                        if (liveRoom != null) {
+                            ActiveRoomCard(room = liveRoom, myAvatarFallback = null, onClick = { menuState.showRoomSheet(navController) })
+                        } else if (onListenTogether != null) {
+                            SocialText(stringResource(R.string.socials_or_listen), 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                SocialTile(R.drawable.connect_people, stringResource(R.string.socials_third_party), { onListenTogether(false) }, Modifier.weight(1f), height = 70.dp)
+                                SocialTile(R.drawable.connect_people, stringResource(R.string.socials_local), { onListenTogether(true) }, Modifier.weight(1f), height = 70.dp)
+                            }
                         }
                     }
                 }

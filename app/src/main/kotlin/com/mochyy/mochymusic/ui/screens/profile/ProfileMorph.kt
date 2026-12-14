@@ -325,7 +325,7 @@ internal fun ProfileMorphHost(
         ProfileBackdrop(state, dots = signedIn != null)
         SocialsContent(
             navController = navController,
-            onListenTogether = { local -> menuState.showListenTogetherSheet(local) },
+            onListenTogether = { local -> menuState.showListenTogetherSheet(local, navController) },
             onClose = { state.close() },
             morphState = state,
         )

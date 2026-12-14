@@ -93,11 +93,11 @@ class SharedPlaylists @Inject constructor(
         }
     }
 
-    /** Puts a playlist on mochy's server with the songs it has now; anyone with the link can see it. */
-    suspend fun share(playlistId: String): SharedResult {
-        val session = socials.session ?: return SharedResult.Refused("signed_out")
-        val playlist = database.playlistEntity(playlistId) ?: return SharedResult.Refused("no_such_playlist")
-        if (playlist.remoteId != null) return SharedResult.Ready(playlistId, playlist.remoteId)
+    // puts a playlist on mochy's server with its current songs; runs off main thread so room queries never crash
+    suspend fun share(playlistId: String): SharedResult = withContext(Dispatchers.IO) {
+        val session = socials.session ?: return@withContext SharedResult.Refused("signed_out")
+        val playlist = database.playlistEntity(playlistId) ?: return@withContext SharedResult.Refused("no_such_playlist")
+        if (playlist.remoteId != null) return@withContext SharedResult.Ready(playlistId, playlist.remoteId)
         val rows = database.playlistSongMaps(playlistId, 0)
         val ids = rows.map { newEntryId() }
         val found = rows.map { trackOf(it.songId) }
@@ -109,7 +109,7 @@ class SharedPlaylists @Inject constructor(
                 })
             }
         }
-        return when (val reply = api.createPlaylist(session, playlist.name, "unlisted", tracks)) {
+        when (val reply = api.createPlaylist(session, playlist.name, "unlisted", tracks)) {
             is SocialReply.Ok -> {
                 val remote = reply.value
                 val pos = remote.tracks.associate { it.entryId to it }
@@ -125,33 +125,33 @@ class SharedPlaylists @Inject constructor(
         }
     }
 
-    /** An hour-long link that lets up to four friends add songs; shares the playlist first if it isn't yet. */
-    suspend fun invite(playlistId: String): SocialReply<InviteReply> {
+    // creates an hour-long invite link off the main thread, sharing the playlist first if needed
+    suspend fun invite(playlistId: String): SocialReply<InviteReply> = withContext(Dispatchers.IO) {
         val shared = share(playlistId)
-        if (shared !is SharedResult.Ready) return SocialReply.Refused(0, (shared as? SharedResult.Refused)?.code ?: "offline")
-        val session = socials.session ?: return SocialReply.Refused(401, "signed_out")
-        val remoteId = database.playlistEntity(playlistId)?.remoteId ?: return SocialReply.Refused(404, "no_such_playlist")
-        return api.invite(session, remoteId)
+        if (shared !is SharedResult.Ready) return@withContext SocialReply.Refused(0, (shared as? SharedResult.Refused)?.code ?: "offline")
+        val session = socials.session ?: return@withContext SocialReply.Refused(401, "signed_out")
+        val remoteId = shared.remoteId ?: database.playlistEntity(playlistId)?.remoteId ?: return@withContext SocialReply.Refused(404, "no_such_playlist")
+        api.invite(session, remoteId)
     }
 
-    /** Opens a mochy.fun playlist link: joins with an invite, otherwise keeps a copy that follows the original. */
-    suspend fun open(remoteId: String, invite: String?): SharedResult {
+    // opens a shared playlist link off the main thread: joins with an invite or keeps a synced copy
+    suspend fun open(remoteId: String, invite: String?): SharedResult = withContext(Dispatchers.IO) {
         database.playlistByRemoteId(remoteId)?.let { known ->
             if (invite == null || known.remoteRole == Owner || known.remoteRole == Editor) {
                 sync(known.id)
-                return SharedResult.Ready(known.id, remoteId)
+                return@withContext SharedResult.Ready(known.id, remoteId)
             }
         }
         val session = socials.session
         val reply = if (invite != null && session != null) api.join(session, remoteId, invite) else api.playlist(session, remoteId)
         val remote = when (reply) {
             is SocialReply.Ok -> reply.value
-            is SocialReply.Refused -> return SharedResult.Refused(reply.code)
-            SocialReply.Offline -> return SharedResult.Offline
+            is SocialReply.Refused -> return@withContext SharedResult.Refused(reply.code)
+            SocialReply.Offline -> return@withContext SharedResult.Offline
         }
         val local = database.playlistByRemoteId(remoteId) ?: PlaylistEntity(name = remote.name, isEditable = remote.role != null).also { database.withTransaction { insert(it) } }
         applyWhole(local, remote)
-        return SharedResult.Ready(local.id, remoteId)
+        SharedResult.Ready(local.id, remoteId)
     }
 
     // uploads an unshared local playlist if needed and shows it on your social profile in one background step
@@ -175,10 +175,10 @@ class SharedPlaylists @Inject constructor(
         }
     }
 
-    /** Owners delete the shared copy, collaborators leave it, anyone else just stops following; the songs stay on this phone. */
-    suspend fun stopSharing(playlistId: String): Boolean {
-        val playlist = database.playlistEntity(playlistId) ?: return false
-        val remoteId = playlist.remoteId ?: return true
+    // owners delete the shared copy, collaborators leave it, followers unlink; runs off main thread
+    suspend fun stopSharing(playlistId: String): Boolean = withContext(Dispatchers.IO) {
+        val playlist = database.playlistEntity(playlistId) ?: return@withContext false
+        val remoteId = playlist.remoteId ?: return@withContext true
         val session = socials.session
         val reply = when {
             session == null -> SocialReply.Ok(Unit)
@@ -186,9 +186,9 @@ class SharedPlaylists @Inject constructor(
             playlist.remoteRole == Editor -> api.leave(session, remoteId)
             else -> SocialReply.Ok(Unit)
         }
-        if (reply is SocialReply.Offline) return false
+        if (reply is SocialReply.Offline) return@withContext false
         unlink(playlist)
-        return true
+        true
     }
 
     fun members(playlist: PlaylistEntity): List<SharedMember> =
@@ -198,12 +198,14 @@ class SharedPlaylists @Inject constructor(
         scope.launch { sync(playlistId) }
     }
 
-    // pulls deltas, sends local edits, and applies the server's push reply directly without a redundant third request
-    suspend fun sync(playlistId: String) = lockOf(playlistId).withLock {
-        runCatching {
-            if (!pull(playlistId)) return@runCatching
-            push(playlistId)
-        }.onFailure { Timber.tag(LogTag).w(it, "syncing shared playlist $playlistId failed") }
+    // pulls deltas, sends local edits, and applies the server's push reply directly on the io dispatcher
+    suspend fun sync(playlistId: String) = withContext(Dispatchers.IO) {
+        lockOf(playlistId).withLock {
+            runCatching {
+                if (!pull(playlistId)) return@runCatching
+                push(playlistId)
+            }.onFailure { Timber.tag(LogTag).w(it, "syncing shared playlist $playlistId failed") }
+        }
         Unit
     }
 

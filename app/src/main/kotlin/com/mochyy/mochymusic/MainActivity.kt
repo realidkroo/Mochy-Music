@@ -1486,10 +1486,11 @@ class MainActivity : ComponentActivity() {
                         if (!playerOpen) {
                             Box(Modifier.fillMaxSize()) {
                                 com.mochyy.mochymusic.ui.screens.devices.ControllingPill(
-                                    Modifier
+                                    modifier = Modifier
                                         .align(Alignment.BottomStart)
                                         .padding(start = miniPill.start.coerceAtLeast(0.dp))
                                         .offset { androidx.compose.ui.unit.IntOffset(0, -steerPillLift.value.roundToPx()) },
+                                    navController = navController,
                                 )
                             }
                         }

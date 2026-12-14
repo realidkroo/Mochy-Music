@@ -6,7 +6,12 @@ import android.content.Context
 import android.os.SystemClock
 import com.mochyy.mochymusic.constants.UsernameKey
 import com.mochyy.mochymusic.eq.audio.SeatSound
+import com.mochyy.mochymusic.eq.stage.StageObject
+import com.mochyy.mochymusic.eq.stage.StagePresets
+import com.mochyy.mochymusic.eq.stage.StageSettings
+import com.mochyy.mochymusic.eq.stage.StageWalls
 import com.mochyy.mochymusic.social.SharedTrack
+import com.mochyy.mochymusic.social.SocialAccount
 import com.mochyy.mochymusic.social.Socials
 import com.mochyy.mochymusic.utils.AppProxy
 import com.mochyy.mochymusic.utils.dataStore
@@ -100,6 +105,7 @@ class Together @Inject constructor(
     private var pendingPosJob: Job? = null
     private var lastPosSendAt = 0L
     private var lastSentPos: RoomPos? = null
+    private var userToggled3d = false
 
     /** Makes a room on [server] and joins it as the host; null when it worked. */
     suspend fun create(server: String, size: Int, roomBased: Boolean, roomPassword: String?): RoomProblem? {
@@ -244,9 +250,75 @@ class Together @Inject constructor(
         put("memberId", memberId)
     })
 
+    fun transferHost(memberId: String) = send(buildJsonObject {
+        put("t", "transfer")
+        put("memberId", memberId)
+    })
+
     fun setUse3d(on: Boolean) {
+        userToggled3d = true
         _room.value = _room.value?.copy(use3d = on)
         updateSeatSound()
+    }
+
+    // moves one of audiolab's 3d sound sources (vocal, center, left, right, ambience, sub) inside the live room
+    fun moveStageObject(id: Int, x: Float, y: Float, z: Float) {
+        val current = _room.value ?: return
+        if (!current.roomBased || !current.use3d) return
+        ensureStageSaved()
+        val cx = x.coerceIn(-1f, 1f)
+        val cy = y.coerceIn(0f, 1f)
+        val cz = z.coerceIn(-1f, 1f)
+        audioLab.updateStage { stage ->
+            stage.copy(
+                enabled = true,
+                presetId = null,
+                objects = stage.objects.map { if (it.id == id) it.copy(x = cx, y = cy, z = cz) else it },
+            )
+        }
+    }
+
+    fun updateStageObject(id: Int, transform: (StageObject) -> StageObject) {
+        val current = _room.value ?: return
+        if (!current.roomBased || !current.use3d) return
+        ensureStageSaved()
+        audioLab.updateStage { stage ->
+            stage.copy(
+                enabled = true,
+                presetId = null,
+                objects = stage.objects.map { if (it.id == id) transform(it) else it },
+            )
+        }
+    }
+
+    fun updateStageListenerY(y: Float) {
+        val current = _room.value ?: return
+        if (!current.roomBased || !current.use3d) return
+        ensureStageSaved()
+        val cy = y.coerceIn(0f, 1f)
+        audioLab.updateStage { stage ->
+            stage.copy(enabled = true, listener = stage.listener.copy(y = cy))
+        }
+    }
+
+    fun applyStagePreset(preset: StagePresets.Preset) {
+        val current = _room.value ?: return
+        if (!current.roomBased || !current.use3d) return
+        ensureStageSaved()
+        audioLab.updateStage { stage ->
+            val applied = StagePresets.apply(stage, preset)
+            applied.copy(
+                enabled = true,
+                listener = applied.listener.copy(x = stage.listener.x, z = stage.listener.z, yaw = stage.listener.yaw),
+            )
+        }
+    }
+
+    fun updateStageWalls(walls: StageWalls) {
+        val current = _room.value ?: return
+        if (!current.roomBased || !current.use3d) return
+        ensureStageSaved()
+        audioLab.updateStage { it.copy(enabled = true, presetId = null, walls = walls) }
     }
 
     internal fun send(message: JsonObject): Boolean = socket?.send(message) ?: false
@@ -261,7 +333,8 @@ class Together @Inject constructor(
         hostKey = key
         password = roomPassword
         reconnects = 0
-        _room.value = RoomUi(server = server, local = local, official = official, code = code, size = size, roomBased = roomBased, isHost = key != null)
+        userToggled3d = false
+        _room.value = RoomUi(server = server, local = local, official = official, code = code, size = size, roomBased = roomBased, isHost = key != null, use3d = roomBased)
         connect()
     }
 
@@ -291,11 +364,18 @@ class Together @Inject constructor(
     private suspend fun sayHello() {
         val current = _room.value ?: return
         // other people's servers only ever get the name this phone goes by, never a login
-        val name = context.dataStore.data.first()[UsernameKey]?.takeIf { it.isNotBlank() } ?: android.os.Build.MODEL
+        val me = (socials.account.value as? SocialAccount.SignedIn)?.me
+        val name = (if (current.local) me?.name else null)?.takeIf { it.isNotBlank() }
+            ?: context.dataStore.data.first()[UsernameKey]?.takeIf { it.isNotBlank() }
+            ?: android.os.Build.MODEL
         send(buildJsonObject {
             put("t", "hello")
             put("v", TogetherServers.ProtocolVersion)
             put("name", name.take(32))
+            if (current.local) {
+                me?.handle?.let { put("handle", it) }
+                me?.avatar?.let { put("avatar", it) }
+            }
             password?.let { put("password", it) }
             hostKey?.let { put("hostKey", it) }
             current.memberId?.let { put("memberId", it) }
@@ -308,6 +388,9 @@ class Together @Inject constructor(
             "welcome" -> {
                 val snapshot = json.decodeFromJsonElement(RoomSnapshot.serializer(), message["room"]!!)
                 val you = message["you"]?.jsonObject
+                val nextUse3d = if (snapshot.roomBased) {
+                    if (userToggled3d) current.use3d else true
+                } else false
                 _room.value = current.copy(
                     size = snapshot.size,
                     roomBased = snapshot.roomBased,
@@ -318,6 +401,7 @@ class Together @Inject constructor(
                     memberId = you?.string("memberId"),
                     isHost = you?.get("host")?.jsonPrimitive?.contentOrNull == "true",
                     connected = true,
+                    use3d = nextUse3d,
                 )
                 reconnects = 0
                 clock.reset()
@@ -326,9 +410,15 @@ class Together @Inject constructor(
                 playback.attach()
                 playback.onWelcome(snapshot.state)
             }
+            "host" -> message.string("hostKey")?.let { hostKey = it }
             "pong" -> clock.sample(message.long("t0") ?: return, message.long("ts") ?: return)
             "members" -> {
-                _room.value = current.copy(members = decodeMembers(message["members"]), seats = decodeSeats(message["seats"]))
+                val decoded = decodeMembers(message["members"])
+                val nextIsHost = decoded.any { it.id == current.memberId && it.host }
+                val becameHost = !current.isHost && nextIsHost
+                if (current.isHost && !nextIsHost) hostKey = null
+                _room.value = current.copy(members = decoded, seats = decodeSeats(message["seats"]), isHost = nextIsHost)
+                if (becameHost) playback.onBecameHost()
                 updateSeatSound()
             }
             "pos" -> {
@@ -339,11 +429,19 @@ class Together @Inject constructor(
                 if (memberId == current.memberId) updateSeatSound()
             }
             "settings" -> {
+                val nextRoomBased = message["roomBased"]?.jsonPrimitive?.contentOrNull == "true"
+                val decoded = decodeMembers(message["members"])
+                val nextIsHost = decoded.any { it.id == current.memberId && it.host }
+                val nextUse3d = if (nextRoomBased) {
+                    if (userToggled3d) current.use3d else true
+                } else false
                 _room.value = current.copy(
                     size = message["size"]?.jsonPrimitive?.intOrNull ?: current.size,
-                    roomBased = message["roomBased"]?.jsonPrimitive?.contentOrNull == "true",
-                    members = decodeMembers(message["members"]),
+                    roomBased = nextRoomBased,
+                    members = decoded,
                     seats = decodeSeats(message["seats"]),
+                    isHost = nextIsHost,
+                    use3d = nextUse3d,
                 )
                 updateSeatSound()
             }
@@ -401,6 +499,7 @@ class Together @Inject constructor(
         pingJob?.cancel()
         pendingPosJob?.cancel()
         lastSentPos = null
+        userToggled3d = false
         socket?.close()
         socket = null
         playback.detach()
@@ -437,25 +536,18 @@ class Together @Inject constructor(
         }
     }
 
-    // your spot in the room drives either smooth seat pan+depth or audiolab's full 3d sims hrtf engine
+    // drives audiolab 3d sims when 3d is enabled; whenever 3d is off, audio stays clean stereo with zero left/right panning
     private fun updateSeatSound() {
+        SeatSound.enabled = false
+        SeatSound.seat = 0f
+        SeatSound.depth = 0f
         val current = _room.value
         val me = current?.me
-        val pos = if (current != null && current.roomBased && me != null) {
-            me.pos ?: me.seat?.let { RoomPos(seatPosition(it, current.size), -0.35f, 0f) }
-        } else null
-        if (current == null || !current.roomBased || pos == null) {
-            SeatSound.enabled = false
+        if (current == null || !current.roomBased || !current.use3d || me == null) {
             return restoreStage()
         }
-        SeatSound.enabled = !current.use3d
-        SeatSound.seat = pos.x
-        SeatSound.depth = pos.z
-        if (!current.use3d) return restoreStage()
-        if (savedStage == null) {
-            savedStage = audioLab.stage.value
-            prefs.edit().putString(StageBeforeRoomKey, json.encodeToString(com.mochyy.mochymusic.eq.stage.StageSettings.serializer(), audioLab.stage.value)).apply()
-        }
+        val pos = me.pos ?: me.seat?.let { RoomPos(seatPosition(it, current.size), -0.35f, 0f) } ?: return restoreStage()
+        ensureStageSaved()
         val x = pos.x * StageHalfWidth
         val z = pos.z * StageHalfDepth
         val yaw = pos.yaw ?: 0f
@@ -463,6 +555,13 @@ class Together @Inject constructor(
         if (!stage.enabled || stage.listener.x != x || stage.listener.z != z || stage.listener.yaw != yaw) {
             audioLab.updateStage { it.copy(enabled = true, listener = it.listener.copy(x = x, z = z, yaw = yaw)) }
         }
+    }
+
+    private fun ensureStageSaved() {
+        if (savedStage != null) return
+        val current = audioLab.stage.value
+        savedStage = current
+        prefs.edit().putString(StageBeforeRoomKey, json.encodeToString(StageSettings.serializer(), current)).apply()
     }
 
     private fun restoreStage() {
@@ -499,9 +598,9 @@ class Together @Inject constructor(
 
     companion object {
         private const val StageBeforeRoomKey = "stage_before_room"
-        // how far from center listeners can roam inside 3d sims' room
-        private const val StageHalfWidth = 0.85f
-        private const val StageHalfDepth = 0.85f
+        // keeps stage listener coordinates one-to-one with the 3d room canvas
+        private const val StageHalfWidth = 1f
+        private const val StageHalfDepth = 1f
         private const val PosSendIntervalMs = 125L
 
         /** A seat's place from far left (-1) to far right (1). */
