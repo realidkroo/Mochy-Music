@@ -208,11 +208,18 @@ private fun PlayerPage.pillIndex(): Int = if (this == PlayerPage.QUEUE) 1 else 0
 // one half of the pages pill, small and faint while it's still coming back
 private fun DrawScope.pillHalf(path: Path, rect: Rect, onLeft: Boolean, outer: Float, inner: Float, shown: Float, lit: Boolean) {
     if (shown <= 0.002f) return
-    path.setPillHalf(rect, outer, inner, onLeft)
     val grow = 0.7f + 0.3f * shown
+    val uniformCorners = kotlin.math.abs(outer - inner) < 0.5f
+    if (!uniformCorners) path.setPillHalf(rect, outer, inner, onLeft)
     scale(grow, grow, rect.center) {
-        drawPath(path, PillFill.copy(alpha = PillFill.alpha * shown))
-        if (lit) drawPath(path, PillLit.copy(alpha = PillLit.alpha * shown))
+        if (uniformCorners) {
+            val radius = CornerRadius(outer, outer)
+            drawRoundRect(PillFill.copy(alpha = PillFill.alpha * shown), rect.topLeft, rect.size, radius)
+            if (lit) drawRoundRect(PillLit.copy(alpha = PillLit.alpha * shown), rect.topLeft, rect.size, radius)
+        } else {
+            drawPath(path, PillFill.copy(alpha = PillFill.alpha * shown))
+            if (lit) drawPath(path, PillLit.copy(alpha = PillLit.alpha * shown))
+        }
     }
 }
 

@@ -209,6 +209,8 @@ fun LyricsScreen(
 
     isSheetDragging: Boolean = false,
 
+    isSheetDraggingProvider: (() -> Boolean)? = null,
+
     isMorphing: Boolean = false,
 
     // how far the page has grown out of the bottom card, 1 when it isn't growing from it, drives the rows rising and the card's line flying
@@ -251,6 +253,10 @@ fun LyricsScreen(
         PlaybackClock(playerConnection) { playerConnection.lyricsOffsetMs.value.toLong() }
     }
     val sheetDragging by rememberUpdatedState(isSheetDragging)
+    val sheetDraggingProvider by rememberUpdatedState(isSheetDraggingProvider)
+    val isDraggingNow = remember { { sheetDraggingProvider?.invoke() ?: sheetDragging } }
+    // hoisted once for the whole lyrics list so individual lyric rows don't each attach a preference collector
+    val (romanizeAsMain) = rememberPreference(com.mochyy.mochymusic.constants.LyricsRomanizeAsMainKey, defaultValue = false)
 
     LaunchedEffect(mediaMetadata?.id) {
         mediaMetadata?.let(viewModel::ensureLyricsLoaded)
@@ -393,7 +399,7 @@ fun LyricsScreen(
     }
     val currentMorphing by rememberUpdatedState(isMorphing)
     val suppressEffectsProvider = remember {
-        { userScrollingState.value || sheetDragging || currentMorphing }
+        { userScrollingState.value || isDraggingNow() || currentMorphing }
     }
     // sharp from the first scroll until the page follows the song again: the blur used to snap back on every lift, and far lines went blank and flickered
     val holdSharpProvider = remember { { !followPlayback } }
@@ -481,7 +487,7 @@ fun LyricsScreen(
         try {
 
         // the sheet itself is on the move, so put the line straight where it rests, animating it stacked a long scroll on top of the sheet's own open
-        if (sheetDragging) {
+        if (isDraggingNow()) {
             listState.scrollToItem(targetRow, 0)
             return@collectLatest
         }
@@ -765,7 +771,7 @@ fun LyricsScreen(
                                 val state = look.state
                                 val blurStage = if (!lineBlurAllowed) 0 else look.blurStage
 
-                                val shown = rememberShownLyric(entry)
+                                val shown = rememberShownLyric(entry, romanizeAsMain)
                                 val rowIndex = rowOfLine[index]
                                 val lineAlignment = alignmentFor(entry, useAgentAlignment, mirrored)
                                 // any alignment grows from the card: a centred or right-aligned line measures where its words start
