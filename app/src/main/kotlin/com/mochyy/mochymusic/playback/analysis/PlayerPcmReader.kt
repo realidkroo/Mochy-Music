@@ -58,7 +58,12 @@ internal class PlayerPcmReader(private val context: Context, private val sources
                     .setPlaybackLooper(playbackThread.looper)
                     // wakes the loop the moment the decoder has more, instead of every 10 ms
                     .experimentalSetDynamicSchedulingEnabled(true)
-                    .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(20_000, 60_000, 0, 0).build())
+                    .setLoadControl(
+                        DefaultLoadControl.Builder()
+                            .setBufferDurationsMs(20_000, 60_000, 0, 0)
+                            .setTargetBufferBytes(4 * 1024 * 1024)
+                            .build()
+                    )
                     .setUsePlatformDiagnostics(false)
                     .build()
                 player = built

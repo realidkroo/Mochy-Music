@@ -6,7 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
@@ -22,7 +22,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -30,9 +32,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -53,23 +57,22 @@ fun DraggableScrollbar(
 ) {
     val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
+    val currentHeaderItems by rememberUpdatedState(headerItems)
     var isDragging by remember { mutableStateOf(false) }
     var lastScrollTime by remember { mutableLongStateOf(0L) }
     var smoothedY by remember { mutableFloatStateOf(0f) }
     var smoothedThumbY by remember { mutableFloatStateOf(0f) }
-    var lastThumbPosition by remember { mutableFloatStateOf(0f) }
+    var viewportHeightPx by remember { mutableFloatStateOf(0f) }
+    // kept out of snapshot state so computing thumb position never writes state inside derivedStateOf
+    val lastThumbHolder = remember { FloatArray(1) }
     val animatedThumbY = remember { Animatable(0f) }
 
-    val isUserScrolling by remember(scrollState) {
-        derivedStateOf { scrollState.isScrollInProgress }
-    }
-
-    val isScrollable by remember {
+    val isScrollable by remember(scrollState, minItemCountForScroll) {
         derivedStateOf {
             val layoutInfo = scrollState.layoutInfo
             val total = layoutInfo.totalItemsCount
             val visible = layoutInfo.visibleItemsInfo.size
-            val contentCount = total - headerItems
+            val contentCount = total - currentHeaderItems
             contentCount > minItemCountForScroll && contentCount > visible
         }
     }
@@ -77,18 +80,65 @@ fun DraggableScrollbar(
     if (!isScrollable) return
 
     var lastTargetIndex by remember { mutableIntStateOf(-1) }
+    val constThumbHeight = with(density) { thumbHeight.toPx() }
 
-    BoxWithConstraints(
+    LaunchedEffect(scrollState, constThumbHeight, minScrollRangeForDrag) {
+        snapshotFlow {
+            val dragging = isDragging
+            val scrolling = scrollState.isScrollInProgress
+            val layoutInfo = scrollState.layoutInfo
+            val visibleItems = layoutInfo.visibleItemsInfo
+            val totalContentItems = layoutInfo.totalItemsCount - currentHeaderItems
+            val targetY = if (dragging) {
+                smoothedThumbY
+            } else if (visibleItems.isEmpty()) {
+                lastThumbHolder[0]
+            } else {
+                val maxScrollIndex = max(1, totalContentItems - visibleItems.size)
+                if (maxScrollIndex <= minScrollRangeForDrag) {
+                    lastThumbHolder[0]
+                } else {
+                    val rawIndex = (scrollState.firstVisibleItemIndex - currentHeaderItems).coerceAtLeast(0)
+                    val maxThumbY = (viewportHeightPx - constThumbHeight).coerceAtLeast(0f)
+                    val scrollProgress = if (totalContentItems < 30) {
+                        val currentProgress = rawIndex.toFloat() / maxScrollIndex
+                        val previousProgress = if (maxThumbY > 0f) (lastThumbHolder[0] / maxThumbY).coerceIn(0f, 1f) else 0f
+                        previousProgress * 0.8f + currentProgress * 0.2f
+                    } else {
+                        rawIndex.toFloat() / maxScrollIndex
+                    }
+                    val next = (scrollProgress * maxThumbY).coerceIn(0f, maxThumbY)
+                    lastThumbHolder[0] = next
+                    next
+                }
+            }
+            Triple(targetY, dragging || (scrolling && totalContentItems >= 30), totalContentItems < 30)
+        }.collectLatest { (targetY, snap, shortList) ->
+            if (snap) {
+                animatedThumbY.snapTo(targetY)
+            } else {
+                animatedThumbY.animateTo(
+                    targetValue = targetY,
+                    animationSpec = spring(
+                        stiffness = if (shortList) 80f else 150f,
+                        dampingRatio = if (shortList) 1.5f else 0.9f,
+                    ),
+                )
+            }
+        }
+    }
+
+    Box(
         modifier = modifier
             .width(trackWidth)
             .fillMaxHeight()
+            .onSizeChanged { viewportHeightPx = it.height.toFloat() }
             .pointerInput(scrollState) {
                 detectDragGestures(
                     onDragStart = { offset ->
                         isDragging = true
                         lastTargetIndex = -1
                         val viewportHeight = size.height.toFloat()
-                        val constThumbHeight = with(density) { thumbHeight.toPx() }
                         val maxThumbY = (viewportHeight - constThumbHeight).coerceAtLeast(0f)
                         smoothedThumbY = (offset.y - constThumbHeight / 2).coerceIn(0f, maxThumbY)
                     },
@@ -103,13 +153,13 @@ fun DraggableScrollbar(
                 ) { change, _ ->
                     val currentTime = System.currentTimeMillis()
                     val viewportHeight = size.height.toFloat()
-                    val constThumbHeight = with(density) { thumbHeight.toPx() }
                     val maxThumbY = (viewportHeight - constThumbHeight).coerceAtLeast(0f)
 
                     val targetThumbY = (change.position.y - constThumbHeight / 2).coerceIn(0f, maxThumbY)
 
                     val layoutInfo = scrollState.layoutInfo
-                    val totalContentItems = layoutInfo.totalItemsCount - headerItems
+                    val headers = currentHeaderItems
+                    val totalContentItems = layoutInfo.totalItemsCount - headers
 
                     val thumbSmoothingFactor = when {
                         totalContentItems < 20 -> 0.1f
@@ -127,7 +177,7 @@ fun DraggableScrollbar(
 
                     val maxScrollIndex = max(1, totalContentItems - visibleItems.size)
 
-                    if (maxScrollIndex > minScrollRangeForDrag && size.height > 0 && layoutInfo.totalItemsCount > headerItems) {
+                    if (maxScrollIndex > minScrollRangeForDrag && size.height > 0 && layoutInfo.totalItemsCount > headers) {
                         val touchProgress = (change.position.y / size.height).coerceIn(0f, 1f)
 
                         val listSmoothingFactor = when {
@@ -139,8 +189,8 @@ fun DraggableScrollbar(
                         smoothedY = smoothedY * (1f - listSmoothingFactor) + touchProgress * listSmoothingFactor
 
                         val targetFractionalIndex = smoothedY * maxScrollIndex
-                        val targetIndex = (headerItems + targetFractionalIndex.toInt())
-                            .coerceIn(headerItems, layoutInfo.totalItemsCount - 1)
+                        val targetIndex = (headers + targetFractionalIndex.toInt())
+                            .coerceIn(headers, layoutInfo.totalItemsCount - 1)
 
                         if (abs(targetIndex - lastTargetIndex) >= 1) {
                             lastTargetIndex = targetIndex
@@ -158,72 +208,6 @@ fun DraggableScrollbar(
                 }
             }
     ) {
-        val viewportHeight = with(density) { this@BoxWithConstraints.maxHeight.toPx() }
-        val constThumbHeight = with(density) { thumbHeight.toPx() }
-
-        val targetThumbY by remember {
-            derivedStateOf {
-                val layoutInfo = scrollState.layoutInfo
-                val visibleItems = layoutInfo.visibleItemsInfo
-                if (visibleItems.isEmpty()) return@derivedStateOf lastThumbPosition
-
-                val totalContentItems = layoutInfo.totalItemsCount - headerItems
-                val maxScrollIndex = max(1, totalContentItems - visibleItems.size)
-                if (maxScrollIndex <= minScrollRangeForDrag) return@derivedStateOf lastThumbPosition
-
-                val rawIndex = (scrollState.firstVisibleItemIndex - headerItems).coerceAtLeast(0)
-
-                val maxThumbY = (viewportHeight - constThumbHeight).coerceAtLeast(0f)
-                val scrollProgress = if (totalContentItems < 30) {
-
-                    val currentProgress = rawIndex.toFloat() / maxScrollIndex
-                    val smoothingFactor = 0.2f
-                    val previousProgress = if (maxThumbY > 0f) (lastThumbPosition / maxThumbY).coerceIn(0f, 1f) else 0f
-                    previousProgress * (1f - smoothingFactor) + currentProgress * smoothingFactor
-                } else {
-                    rawIndex.toFloat() / maxScrollIndex
-                }
-
-                val newPosition = (scrollProgress * maxThumbY).coerceIn(0f, maxThumbY)
-
-                lastThumbPosition = newPosition
-                newPosition
-            }
-        }
-
-        LaunchedEffect(targetThumbY, isDragging, isUserScrolling, smoothedThumbY) {
-            val layoutInfo = scrollState.layoutInfo
-            val totalContentItems = layoutInfo.totalItemsCount - headerItems
-
-            when {
-                isDragging -> {
-                    animatedThumbY.snapTo(smoothedThumbY)
-                }
-                isUserScrolling -> {
-                    if (totalContentItems < 30) {
-                        animatedThumbY.animateTo(
-                            targetValue = targetThumbY,
-                            animationSpec = spring(
-                                stiffness = 100f,
-                                dampingRatio = 1.2f
-                            )
-                        )
-                    } else {
-                        animatedThumbY.snapTo(targetThumbY)
-                    }
-                }
-                else -> {
-                    animatedThumbY.animateTo(
-                        targetValue = targetThumbY,
-                        animationSpec = spring(
-                            stiffness = if (totalContentItems < 30) 80f else 150f,
-                            dampingRatio = if (totalContentItems < 30) 1.5f else 0.9f
-                        )
-                    )
-                }
-            }
-        }
-
         Canvas(
             modifier = Modifier
                 .width(thumbWidth)

@@ -194,6 +194,9 @@ private fun androidx.compose.ui.unit.Dp.toPx(density: androidx.compose.ui.unit.D
 private const val BottomFadeStart = 0.62f
 
 
+// caches extracted lyrics accent colors across page opens so reopening skips bitmap decode and palette work
+private val LyricsAccentCache = android.util.LruCache<String, Int>(64)
+
 @Composable
 fun LyricsScreen(
     onClose: () -> Unit,
@@ -255,11 +258,24 @@ fun LyricsScreen(
 
     val context = LocalContext.current
     val fallbackColorInt = MaterialTheme.colorScheme.primary.toArgb()
-    var accentColor by remember { mutableStateOf<Color?>(null) }
+    var accentColor by remember(mediaMetadata?.thumbnailUrl) {
+        mutableStateOf(
+            mediaMetadata?.thumbnailUrl?.let { url ->
+                LyricsAccentCache.get(url)?.let { Color(it) }
+            }
+        )
+    }
     LaunchedEffect(mediaMetadata?.thumbnailUrl) {
         val thumbnailUrl = mediaMetadata?.thumbnailUrl
+        if (thumbnailUrl == null) {
+            accentColor = null
+            return@LaunchedEffect
+        }
+        LyricsAccentCache.get(thumbnailUrl)?.let { cached ->
+            accentColor = Color(cached)
+            return@LaunchedEffect
+        }
         accentColor = null
-        if (thumbnailUrl == null) return@LaunchedEffect
         withContext(Dispatchers.IO) {
             try {
                 val request = ImageRequest.Builder(context)
@@ -280,7 +296,11 @@ fun LyricsScreen(
                         palette = palette,
                         fallbackColor = fallbackColorInt,
                     )
-                    accentColor = colors.firstOrNull()?.let { PlayerColorExtractor.darkenIfTooLight(it) }
+                    val extracted = colors.firstOrNull()?.let { PlayerColorExtractor.darkenIfTooLight(it) }
+                    if (extracted != null) {
+                        LyricsAccentCache.put(thumbnailUrl, extracted.toArgb())
+                    }
+                    accentColor = extracted
                 }
             } catch (_: Exception) {
             }

@@ -276,14 +276,43 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Force playback", "Experimental", "experimental_settings", "fallback skip error stream failed youtube"),
 )
 
+private data class IndexedSetting(
+    val entry: SettingsEntry,
+    val localizedTitle: String,
+    val localizedPage: String,
+)
+
+@Volatile
+private var cachedCatalogLocale: String? = null
+
+@Volatile
+private var cachedCatalogIndex: List<IndexedSetting>? = null
+
+// resolve every setting's localized title and page name once per locale so typing never calls getString 200 times per keystroke
+private fun indexedSettings(context: Context): List<IndexedSetting> {
+    val locale = context.resources.configuration.locales.toLanguageTags()
+    val existing = cachedCatalogIndex
+    if (existing != null && cachedCatalogLocale == locale) return existing
+    val built = SettingsIndex.map { entry ->
+        val locTitle = (entry.titleRes ?: LocalizedSettingsTitles[entry.title])?.let(context::getString).orEmpty()
+        val locPage = (entry.pageRes ?: LocalizedSettingsPages[entry.page])?.let(context::getString).orEmpty()
+        IndexedSetting(entry, locTitle, locPage)
+    }
+    cachedCatalogLocale = locale
+    cachedCatalogIndex = built
+    return built
+}
+
 internal fun searchSettings(context: Context, query: String): List<SettingsEntry> {
     val q = query.trim()
     if (q.isBlank()) return emptyList()
-    return SettingsIndex.filter {
-        it.title.contains(q, ignoreCase = true) ||
-            (it.titleRes ?: LocalizedSettingsTitles[it.title])?.let { id -> context.getString(id).contains(q, ignoreCase = true) } == true ||
-            (it.pageRes ?: LocalizedSettingsPages[it.page])?.let { id -> context.getString(id).contains(q, ignoreCase = true) } == true ||
-            it.keywords.contains(q, ignoreCase = true) ||
-            it.page.contains(q, ignoreCase = true)
+    return indexedSettings(context).mapNotNull { item ->
+        val entry = item.entry
+        val match = entry.title.contains(q, ignoreCase = true) ||
+            item.localizedTitle.contains(q, ignoreCase = true) ||
+            item.localizedPage.contains(q, ignoreCase = true) ||
+            entry.keywords.contains(q, ignoreCase = true) ||
+            entry.page.contains(q, ignoreCase = true)
+        if (match) entry else null
     }
 }

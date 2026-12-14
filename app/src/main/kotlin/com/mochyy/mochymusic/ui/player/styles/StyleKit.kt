@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -770,7 +771,32 @@ internal fun ReportSplit(landscape: Boolean, boundary: () -> Float) {
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSplit(tones: StyleTones, vertical: Boolean, boundary: Float) =
     drawSplit(tones.played, tones.remaining, vertical, boundary)
 
-/** the split in two given colours, for a frame whose tones are fading to the next song's */
+// cached unit gradient paints so progress split redraws at 120 hz with zero per frame brush allocations
+private object SplitGradientPaints {
+    private fun unitVertical(argb: Int): android.graphics.Paint = android.graphics.Paint().apply {
+        shader = android.graphics.LinearGradient(
+            0f, 0f, 0f, 1f,
+            argb,
+            android.graphics.Color.TRANSPARENT,
+            android.graphics.Shader.TileMode.CLAMP,
+        )
+    }
+
+    private fun unitHorizontal(argb: Int): android.graphics.Paint = android.graphics.Paint().apply {
+        shader = android.graphics.LinearGradient(
+            0f, 0f, 1f, 0f,
+            argb,
+            android.graphics.Color.TRANSPARENT,
+            android.graphics.Shader.TileMode.CLAMP,
+        )
+    }
+
+    val vLight = unitVertical(android.graphics.Color.argb(20, 255, 255, 255))
+    val vShade = unitVertical(android.graphics.Color.argb(46, 0, 0, 0))
+    val hLight = unitHorizontal(android.graphics.Color.argb(18, 255, 255, 255))
+    val hShade = unitHorizontal(android.graphics.Color.argb(46, 0, 0, 0))
+}
+
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSplit(
     played: Color,
     remaining: Color,
@@ -778,42 +804,44 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSplit(
     boundary: Float,
 ) {
     val b = boundary.coerceIn(0f, 1f)
+    val native = drawContext.canvas.nativeCanvas
     if (vertical) {
         val y = size.height * b
         drawRect(played, size = size.copy(height = y))
         drawRect(remaining, topLeft = Offset(0f, y), size = size.copy(height = size.height - y))
-        // light falls on the played part from the top, the line itself catches a highlight
-        drawRect(
-            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.08f), Color.Transparent), endY = y.coerceAtLeast(1f)),
-            size = size.copy(height = y),
-        )
-        drawRect(
-            Brush.verticalGradient(
-                listOf(Color.Black.copy(alpha = 0.18f), Color.Transparent),
-                startY = y,
-                endY = y + size.height * 0.18f,
-            ),
-            topLeft = Offset(0f, y),
-            size = size.copy(height = size.height * 0.18f),
-        )
+        if (y > 0.5f) {
+            val saved = native.save()
+            native.scale(size.width, y)
+            native.drawRect(0f, 0f, 1f, 1f, SplitGradientPaints.vLight)
+            native.restoreToCount(saved)
+        }
+        val shadeH = size.height * 0.18f
+        if (shadeH > 0.5f) {
+            val saved = native.save()
+            native.translate(0f, y)
+            native.scale(size.width, shadeH)
+            native.drawRect(0f, 0f, 1f, 1f, SplitGradientPaints.vShade)
+            native.restoreToCount(saved)
+        }
         drawRect(Color.White.copy(alpha = 0.10f), topLeft = Offset(0f, y - 1f), size = size.copy(height = 1.5f))
     } else {
         val x = size.width * b
         drawRect(played, size = size.copy(width = x))
         drawRect(remaining, topLeft = Offset(x, 0f), size = size.copy(width = size.width - x))
-        drawRect(
-            Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent), endX = x.coerceAtLeast(1f)),
-            size = size.copy(width = x),
-        )
-        drawRect(
-            Brush.horizontalGradient(
-                listOf(Color.Black.copy(alpha = 0.18f), Color.Transparent),
-                startX = x,
-                endX = x + size.width * 0.14f,
-            ),
-            topLeft = Offset(x, 0f),
-            size = size.copy(width = size.width * 0.14f),
-        )
+        if (x > 0.5f) {
+            val saved = native.save()
+            native.scale(x, size.height)
+            native.drawRect(0f, 0f, 1f, 1f, SplitGradientPaints.hLight)
+            native.restoreToCount(saved)
+        }
+        val shadeW = size.width * 0.14f
+        if (shadeW > 0.5f) {
+            val saved = native.save()
+            native.translate(x, 0f)
+            native.scale(shadeW, size.height)
+            native.drawRect(0f, 0f, 1f, 1f, SplitGradientPaints.hShade)
+            native.restoreToCount(saved)
+        }
         drawRect(Color.White.copy(alpha = 0.10f), topLeft = Offset(x - 1f, 0f), size = size.copy(width = 1.5f))
     }
 }

@@ -11,11 +11,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -66,6 +66,7 @@ enum class IndexScript(val tag: String) {
 }
 
 // one section of an indexed list, rank orders sections within their script and label is what the section's header and its spot on the rail say
+@Immutable
 data class IndexSection(
     val script: IndexScript,
     val rank: Int,
@@ -76,6 +77,7 @@ data class IndexSection(
 }
 
 private val SymbolSection = IndexSection(IndexScript.SYMBOL, 0, "#")
+private val LatinSections = Array(26) { i -> IndexSection(IndexScript.LATIN, i, ('A' + i).toString()) }
 
 /** Kana rows, in gojūon order, then kanji for titles that start with one. */
 private val KanaRowLabels = listOf("あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ", "漢")
@@ -122,10 +124,14 @@ private fun kanaRow(c: Char): Int {
     }
 }
 
-/** The section a title files under. */
+// the section a title files under, fast-pathing plain ascii letters and digits before unicode normalization
 fun indexSectionOf(title: String): IndexSection {
     val trimmed = title.trim()
     if (trimmed.isEmpty()) return SymbolSection
+    val firstChar = trimmed[0]
+    if (firstChar in 'A'..'Z') return LatinSections[firstChar - 'A']
+    if (firstChar in 'a'..'z') return LatinSections[firstChar - 'a']
+    if (firstChar.code < 0x80) return SymbolSection
     val firstCodePoint = trimmed.codePointAt(0)
     // NFKC folds full-width Latin (Ａ) and half-width kana (ｶ) into the forms everything else uses.
     val folded = Normalizer.normalize(String(Character.toChars(firstCodePoint)), Normalizer.Form.NFKC)
@@ -136,7 +142,7 @@ fun indexSectionOf(title: String): IndexSection {
         Character.UnicodeScript.LATIN -> {
             // É files under E: the letter without its accent.
             val base = Normalizer.normalize(folded, Normalizer.Form.NFD).first().uppercaseChar()
-            if (base in 'A'..'Z') IndexSection(IndexScript.LATIN, base - 'A', base.toString()) else SymbolSection
+            if (base in 'A'..'Z') LatinSections[base - 'A'] else SymbolSection
         }
         Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA -> {
             val row = kanaRow(folded[0])
@@ -396,7 +402,15 @@ fun LibraryIndexRail(
         }
     }
 
-    BoxWithConstraints(modifier = modifier) {
+    val scrimBrush = remember {
+        Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.55f to Color.Black.copy(alpha = 0.55f),
+            1f to Color.Black.copy(alpha = 0.88f),
+        )
+    }
+
+    Box(modifier = modifier) {
         // The screen's edge darkens behind the swollen letters, so they read over any artwork.
         Box(
             modifier = Modifier
@@ -404,13 +418,7 @@ fun LibraryIndexRail(
                 .fillMaxHeight()
                 .width(150.dp)
                 .graphicsLayer { alpha = presence.value }
-                .background(
-                    Brush.horizontalGradient(
-                        0f to Color.Transparent,
-                        0.55f to Color.Black.copy(alpha = 0.55f),
-                        1f to Color.Black.copy(alpha = 0.88f),
-                    )
-                ),
+                .background(scrimBrush),
         )
 
         val density = LocalDensity.current
@@ -457,17 +465,26 @@ fun LibraryIndexRail(
                             softWrap = false,
                             modifier = Modifier.graphicsLayer {
                                 val p = positions
-                                val center = p.centers.getOrElse(labelIndex) { 0f }
-                                val d = center - touchY
-                                val falloff = exp(-(d / sigmaPx) * (d / sigmaPx)) * presence.value
-                                // Pushed apart around the finger (still in order), swollen, swung left.
-                                translationY = FisheyeSpread * d * falloff
-                                translationX = -swingPx * falloff
-                                val s = 1f + FisheyeGrow * falloff
-                                scaleX = s
-                                scaleY = s
+                                val pres = presence.value
                                 val rest = if (has) 0.62f else 0.22f
-                                alpha = (rest + (1f - rest) * falloff) * p.alphas.getOrElse(labelIndex) { 1f }
+                                val slotAlpha = p.alphas.getOrElse(labelIndex) { 1f }
+                                if (pres <= 0.001f) {
+                                    translationY = 0f
+                                    translationX = 0f
+                                    scaleX = 1f
+                                    scaleY = 1f
+                                    alpha = rest * slotAlpha
+                                } else {
+                                    val center = p.centers.getOrElse(labelIndex) { 0f }
+                                    val d = center - touchY
+                                    val falloff = exp(-(d / sigmaPx) * (d / sigmaPx)) * pres
+                                    translationY = FisheyeSpread * d * falloff
+                                    translationX = -swingPx * falloff
+                                    val s = 1f + FisheyeGrow * falloff
+                                    scaleX = s
+                                    scaleY = s
+                                    alpha = (rest + (1f - rest) * falloff) * slotAlpha
+                                }
                             },
                         )
                     }

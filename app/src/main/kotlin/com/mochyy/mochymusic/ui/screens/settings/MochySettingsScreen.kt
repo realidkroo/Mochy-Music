@@ -29,8 +29,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,7 +67,7 @@ import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.ui.screens.search.SearchAvatar
 import com.mochyy.mochymusic.ui.screens.search.SearchField
 import com.mochyy.mochymusic.ui.screens.search.SearchGlassTopBar
-import com.mochyy.mochymusic.ui.screens.search.rememberScrollCollapseProgress
+import com.mochyy.mochymusic.ui.screens.search.rememberCollapseProgress
 import com.mochyy.mochymusic.ui.screens.search.searchTopBarHeight
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
@@ -80,6 +81,8 @@ private val SelectedBubbleColor = Color(0xFF3A3A3E)
 private val SettingsTitleBlockHeight = 88.dp
 private val SettingsMarkSize = 32.dp
 internal val IconBgColor = Color(0xFF333338)
+private val SearchResultShape = RoundedCornerShape(20.dp)
+private val CategoryBubbleShape = RoundedCornerShape(22.dp)
 
 @Composable
 fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null) {
@@ -87,33 +90,38 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
     val sheets = com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState.current
     val devices = com.mochyy.mochymusic.ui.screens.devices.rememberDevicesLink()
     // on a wide screen the list stays put and its pages open beside it; device integration is a sheet over either
-    val open: (String) -> Unit = { route ->
-        SettingsGridTransition.clearPending()
-        when {
-            route == com.mochyy.mochymusic.ui.screens.devices.DeviceIntegrationRoute -> sheets.showDeviceIntegration(devices)
-            pane != null -> navController.openSettingsPage(route)
-            else -> navController.navigate(route)
+    val open: (String) -> Unit = remember(navController, pane, sheets, devices) {
+        { route ->
+            SettingsGridTransition.clearPending()
+            when {
+                route == com.mochyy.mochymusic.ui.screens.devices.DeviceIntegrationRoute -> sheets.showDeviceIntegration(devices)
+                pane != null -> navController.openSettingsPage(route)
+                else -> navController.navigate(route)
+            }
         }
     }
-    val openFromGridCard: (String) -> Unit = { route ->
-        when {
-            route == com.mochyy.mochymusic.ui.screens.devices.DeviceIntegrationRoute -> {
-                SettingsGridTransition.clearPending()
-                sheets.showDeviceIntegration(devices)
-            }
-            pane != null -> {
-                SettingsGridTransition.clearPending()
-                navController.openSettingsPage(route)
-            }
-            else -> {
-                SettingsGridTransition.arm(route)
-                navController.navigate(route)
+    val openFromGridCard: (String) -> Unit = remember(navController, pane, sheets, devices) {
+        { route ->
+            when {
+                route == com.mochyy.mochymusic.ui.screens.devices.DeviceIntegrationRoute -> {
+                    SettingsGridTransition.clearPending()
+                    sheets.showDeviceIntegration(devices)
+                }
+                pane != null -> {
+                    SettingsGridTransition.clearPending()
+                    navController.openSettingsPage(route)
+                }
+                else -> {
+                    SettingsGridTransition.arm(route)
+                    navController.navigate(route)
+                }
             }
         }
     }
     val selected = pane?.selectedRoute
-    val scrollState = rememberScrollState()
+    val listState = rememberLazyListState()
     val glassState = remember { GlassState() }
+    val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
 
     val (profilePicUri) = rememberPreference(ProfilePicUriKey, "")
     val (isGridView, setGridView) = rememberPreference(SettingsGridViewKey, true)
@@ -130,10 +138,17 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
     }
 
     val context = LocalContext.current
-    val steeredDevice by devices.remote.target.collectAsState()
+    // keep phone link dormant when nothing is paired so opening settings never spins up its server
+    val linkLive by com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.collectAsState()
+    val linkActive = remember(context, linkLive) {
+        linkLive || com.mochyy.mochymusic.link.phone.PhoneLinkHost.hasPairedDevices(context)
+    }
+    val steeredDevice by remember(linkActive, devices) {
+        if (linkActive) devices.remote.target else kotlinx.coroutines.flow.MutableStateFlow(null)
+    }.collectAsState()
     val steeredSections = steeredDevice?.let { com.mochyy.mochymusic.ui.screens.devices.rememberSteeredSections(it) } ?: emptyList()
-    // picked again each time the list opens, so a tip that was just followed stops showing
-    val recommendations = remember(context) { pickRecommendations(context) }
+    // picked off the main thread so opening settings never stalls on system ipc
+    val recommendations = rememberRecommendations(context)
     val results = remember(query.text, context, steeredDevice) {
         if (steeredDevice != null) emptyList() else searchSettings(context, query.text)
     }
@@ -147,22 +162,32 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
         }
     }
 
-    // same latch and settle collapse as library and search, crossing the threshold always finishes the morph even after the user stops scrolling mid gesture
-    val collapseProgress by rememberScrollCollapseProgress(scrollState)
+    // hold the state handle so collapsing the header never recomposes the settings list
+    val collapseProgress = rememberCollapseProgress(listState)
 
-    // Animated fade for content when search bar is tapped
-    val contentAlpha by animateFloatAsState(
+    // keep the fade handle deferred to graphics layers so tapping search skips full page recomposition
+    val contentAlpha = animateFloatAsState(
         targetValue = if (isSearching) 0f else 1f,
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "contentAlpha"
     )
     // flips only at the ends of the fade, so the page isn't recomposed on every frame of it
-    val showContent by remember { derivedStateOf { contentAlpha > 0.001f } }
+    val showContent by remember { derivedStateOf { contentAlpha.value > 0.001f } }
 
     val customBg = ActiveSkin.appBackground?.let { bg ->
         bg.background.screens.isEmpty() || "mochy_settings" in bg.background.screens || "settings" in bg.background.screens
     } == true
 
+    val topSpacerHeight = searchTopBarHeight(titleBlockHeight = SettingsTitleBlockHeight)
+    val bottomInset = com.mochyy.mochymusic.LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val bottomPadding = bottomInset.calculateBottomPadding()
+    val bottomSpacerHeight = if (isSearching) {
+        maxOf(340.dp, bottomPadding + 160.dp)
+    } else {
+        bottomPadding + 128.dp
+    }
+
+    val sharedScope = com.mochyy.mochymusic.ui.component.LocalSharedTransitionScope.current
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -171,43 +196,43 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .glassRoot(glassState, isActive = { collapseProgress > 0f }),
+                .glassRoot(glassState, isActive = { collapseProgress.value > 0f && !obscured.value && sharedScope?.isTransitionActive != true }),
         ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-        ) {
-            Spacer(modifier = Modifier.height(searchTopBarHeight(titleBlockHeight = SettingsTitleBlockHeight)))
-
-            // Search results view when user types
-            AnimatedVisibility(
-                visible = query.text.isNotBlank(),
-                enter = fadeIn(tween(160, easing = FastOutSlowInEasing)) +
-                    slideInVertically(tween(160, easing = FastOutSlowInEasing)) { 20 },
-                exit = fadeOut(tween(120, easing = FastOutSlowInEasing))
+            val contentItemModifier = Modifier.graphicsLayer { alpha = contentAlpha.value }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                item(key = "top_spacer") {
+                    Spacer(modifier = Modifier.height(topSpacerHeight))
+                }
+
+                if (query.text.isNotBlank()) {
                     if (steeredDevice != null) {
                         if (steeredResults.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.settings_nothing_matches, query.text),
-                                fontFamily = InterFontFamily,
-                                fontSize = 15.sp,
-                                color = Color.White.copy(alpha = 0.6f),
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp)
-                            )
+                            item(key = "steered_empty") {
+                                Text(
+                                    text = stringResource(R.string.settings_nothing_matches, query.text),
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 15.sp,
+                                    color = Color.White.copy(alpha = 0.6f),
+                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                                )
+                            }
                         } else {
-                            steeredResults.forEach { (section, item) ->
+                            items(
+                                items = steeredResults,
+                                key = { (section, item) -> "steered_${section.id}_${item.key}" },
+                            ) { (section, item) ->
                                 Box(
                                     modifier = Modifier
+                                        .animateItem(
+                                            fadeInSpec = tween(160, easing = FastOutSlowInEasing),
+                                            fadeOutSpec = tween(120, easing = FastOutSlowInEasing),
+                                        )
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(20.dp))
+                                        .padding(horizontal = 20.dp, vertical = 5.dp)
+                                        .clip(SearchResultShape)
                                         .background(BubbleColor)
                                         .clickable {
                                             SettingsHighlight.pending = item.key
@@ -251,19 +276,29 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                             }
                         }
                     } else if (results.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.settings_nothing_matches, query.text),
-                            fontFamily = InterFontFamily,
-                            fontSize = 15.sp,
-                            color = Color.White.copy(alpha = 0.6f),
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp)
-                        )
+                        item(key = "search_empty") {
+                            Text(
+                                text = stringResource(R.string.settings_nothing_matches, query.text),
+                                fontFamily = InterFontFamily,
+                                fontSize = 15.sp,
+                                color = Color.White.copy(alpha = 0.6f),
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                            )
+                        }
                     } else {
-                        results.forEach { entry ->
+                        items(
+                            items = results,
+                            key = { entry -> "res_${entry.route}_${entry.highlightKey}_${entry.title}" },
+                        ) { entry ->
                             Box(
                                 modifier = Modifier
+                                    .animateItem(
+                                        fadeInSpec = tween(160, easing = FastOutSlowInEasing),
+                                        fadeOutSpec = tween(120, easing = FastOutSlowInEasing),
+                                    )
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .padding(horizontal = 20.dp, vertical = 5.dp)
+                                    .clip(SearchResultShape)
                                     .background(BubbleColor)
                                     .clickable {
                                         SettingsHighlight.pending = entry.highlightKey
@@ -307,49 +342,36 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                         }
                     }
                 }
-            }
 
-            // Normal Settings Content (fades smoothly to black when search is focused)
-            if (showContent) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer { alpha = contentAlpha }
-                ) {
-                    SteeringNote(devices)
-                    // while this phone steers a device, settings shows only the categories that device has too, in the phone's own category structure
+                if (showContent) {
                     val steered = steeredDevice
                     if (steered != null) {
-                        com.mochyy.mochymusic.ui.screens.devices.SteeredSettingsCategories(
-                            sections = steeredSections,
+                        item(key = "steered_categories") {
+                            Column(modifier = contentItemModifier.fillMaxWidth()) {
+                                SteeringNote(devices)
+                                com.mochyy.mochymusic.ui.screens.devices.SteeredSettingsCategories(
+                                    sections = steeredSections,
+                                    selected = selected,
+                                    open = open,
+                                    onStop = devices.remote::stop,
+                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                )
+                            }
+                        }
+                    } else if (isGridView) {
+                        settingsGridItems(
+                            recommendations = recommendations,
                             selected = selected,
+                            enableExpandTransform = pane == null,
                             open = open,
-                            onStop = devices.remote::stop,
-                            modifier = Modifier.padding(horizontal = 20.dp),
+                            openFromGridCard = openFromGridCard,
+                            itemModifier = contentItemModifier,
                         )
-                        return@Column
-                    }
-                    AnimatedContent(
-                        targetState = isGridView,
-                        transitionSpec = {
-                            fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
-                                fadeOut(tween(130, easing = FastOutSlowInEasing))
-                        },
-                        label = "settingsViewMode",
-                    ) { gridMode ->
-                        if (gridMode) {
-                            SettingsGridContent(
-                                recommendations = recommendations,
-                                selected = selected,
-                                enableExpandTransform = pane == null,
-                                open = open,
-                                openFromGridCard = openFromGridCard,
-                            )
-                        } else {
-                            Column(modifier = Modifier.fillMaxWidth()) {
+                    } else {
+                        item(key = "list_header") {
+                            Column(modifier = contentItemModifier.fillMaxWidth()) {
                                 RecommendedCard(recommendations = recommendations, open = open)
 
-                                // a build without the module feed (most forks) has no store to open
                                 if (ModuleFeed.FeedUrl.isNotBlank()) {
                                     Spacer(modifier = Modifier.height(14.dp))
                                     ModuleStoreCard(
@@ -360,7 +382,6 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
 
                                 Spacer(modifier = Modifier.height(18.dp))
 
-                                // Divider
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -370,124 +391,108 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                                 )
 
                                 Spacer(modifier = Modifier.height(18.dp))
+                            }
+                        }
 
-                                // Separate Bubble Pills for Categories (No outlines, individually bubble-wrapped)
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    // in the order of the design: sound first, then how the app acts and looks, then the rest
-                                    CategoryBubble(
-                                        title = stringResource(R.string.settings_audio_lab_category),
-                                        iconRes = R.drawable.equalizer,
-                                        selected = selected == "audio_lab",
-                                        onClick = { open("audio_lab") }
-                                    )
-
-                                    CategoryBubble(
-                                        title = stringResource(R.string.settings_playback_category),
-                                        iconRes = R.drawable.play,
-                                        selected = selected == PlaybackSettingsRoute,
-                                        onClick = { open(PlaybackSettingsRoute) }
-                                    )
-
-                                    CategoryBubble(
-                                        title = stringResource(R.string.settings_now_playing),
-                                        iconRes = R.drawable.lyrics,
-                                        selected = selected == NowPlayingSettingsRoute,
-                                        onClick = { open(NowPlayingSettingsRoute) }
-                                    )
-
-                                    CategoryBubble(
-                                        title = stringResource(R.string.settings_app_behaviour),
-                                        iconRes = R.drawable.settings,
-                                        selected = selected == "general_settings",
-                                        onClick = { open("general_settings") }
-                                    )
-
-                                    CategoryBubble(
-                                        title = stringResource(R.string.settings_customisation_category),
-                                        iconRes = R.drawable.palette,
-                                        selected = selected == "customisation_settings",
-                                        onClick = { open("customisation_settings") }
-                                    )
-
-                                    CategoryBubble(
-                                        title = stringResource(R.string.storage),
-                                        iconRes = R.drawable.storage,
-                                        selected = selected == "storage_settings",
-                                        onClick = { open("storage_settings") }
-                                    )
-
-                                    CategoryBubble(
-                                        title = stringResource(R.string.security_settings),
-                                        iconRes = R.drawable.security,
-                                        selected = selected == SecuritySettingsRoute,
-                                        onClick = { open(SecuritySettingsRoute) }
-                                    )
-
-                                    CategoryBubble(
-                                        title = stringResource(R.string.integrations),
-                                        iconRes = R.drawable.integration,
-                                        selected = selected == IntegrationsRoute,
-                                        onClick = { open(IntegrationsRoute) }
-                                    )
-
-                                    CategoryBubble(
-                                        title = stringResource(R.string.devices_title),
-                                        iconRes = R.drawable.cast_connected,
-                                        selected = false,
-                                        onClick = { open(com.mochyy.mochymusic.ui.screens.devices.DeviceIntegrationRoute) }
-                                    )
-
-                                    CategoryBubble(
-                                        title = stringResource(R.string.settings_modules_category),
-                                        iconRes = R.drawable.library_add,
-                                        selected = selected == "modules",
-                                        onClick = { open("modules") }
-                                    )
-
-                                    // the whole app as nodes: which module answers search, streams, lyrics and the rest
-                                    CategoryBubble(
-                                        title = stringResource(R.string.app_manager),
-                                        iconRes = R.drawable.network_node,
-                                        selected = false,
-                                        onClick = { open(com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoute) }
-                                    )
-
-                                    // pages the modules that are on bring to settings, right under modules
-                                    com.mochyy.mochymusic.ui.screens.settings.modules.ModuleSettingsPages(open = open, selected = selected)
-                                }
+                        item(key = "list_categories") {
+                            Column(
+                                modifier = contentItemModifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                CategoryBubble(
+                                    title = stringResource(R.string.settings_audio_lab_category),
+                                    iconRes = R.drawable.equalizer,
+                                    selected = selected == "audio_lab",
+                                    onClick = { open("audio_lab") }
+                                )
+                                CategoryBubble(
+                                    title = stringResource(R.string.settings_playback_category),
+                                    iconRes = R.drawable.play,
+                                    selected = selected == PlaybackSettingsRoute,
+                                    onClick = { open(PlaybackSettingsRoute) }
+                                )
+                                CategoryBubble(
+                                    title = stringResource(R.string.settings_now_playing),
+                                    iconRes = R.drawable.lyrics,
+                                    selected = selected == NowPlayingSettingsRoute,
+                                    onClick = { open(NowPlayingSettingsRoute) }
+                                )
+                                CategoryBubble(
+                                    title = stringResource(R.string.settings_app_behaviour),
+                                    iconRes = R.drawable.settings,
+                                    selected = selected == "general_settings",
+                                    onClick = { open("general_settings") }
+                                )
+                                CategoryBubble(
+                                    title = stringResource(R.string.settings_customisation_category),
+                                    iconRes = R.drawable.palette,
+                                    selected = selected == "customisation_settings",
+                                    onClick = { open("customisation_settings") }
+                                )
+                                CategoryBubble(
+                                    title = stringResource(R.string.storage),
+                                    iconRes = R.drawable.storage,
+                                    selected = selected == "storage_settings",
+                                    onClick = { open("storage_settings") }
+                                )
+                                CategoryBubble(
+                                    title = stringResource(R.string.security_settings),
+                                    iconRes = R.drawable.security,
+                                    selected = selected == SecuritySettingsRoute,
+                                    onClick = { open(SecuritySettingsRoute) }
+                                )
+                                CategoryBubble(
+                                    title = stringResource(R.string.integrations),
+                                    iconRes = R.drawable.integration,
+                                    selected = selected == IntegrationsRoute,
+                                    onClick = { open(IntegrationsRoute) }
+                                )
+                                CategoryBubble(
+                                    title = stringResource(R.string.devices_title),
+                                    iconRes = R.drawable.cast_connected,
+                                    selected = false,
+                                    onClick = { open(com.mochyy.mochymusic.ui.screens.devices.DeviceIntegrationRoute) }
+                                )
+                                CategoryBubble(
+                                    title = stringResource(R.string.settings_modules_category),
+                                    iconRes = R.drawable.library_add,
+                                    selected = selected == "modules",
+                                    onClick = { open("modules") }
+                                )
+                                CategoryBubble(
+                                    title = stringResource(R.string.app_manager),
+                                    iconRes = R.drawable.network_node,
+                                    selected = false,
+                                    onClick = { open(com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoute) }
+                                )
+                                com.mochyy.mochymusic.ui.screens.settings.modules.ModuleSettingsPages(open = open, selected = selected)
                             }
                         }
                     }
 
-                    SettingsViewSwitcher(
-                        isGridView = isGridView,
-                        onSelectGrid = setGridView,
-                    )
+                    if (steered == null) {
+                        item(key = "view_switcher") {
+                            SettingsViewSwitcher(
+                                isGridView = isGridView,
+                                onSelectGrid = setGridView,
+                                modifier = contentItemModifier,
+                            )
+                        }
+                    }
+                }
+
+                item(key = "bottom_spacer") {
+                    Spacer(modifier = Modifier.height(bottomSpacerHeight))
                 }
             }
-
-            val bottomInset = com.mochyy.mochymusic.LocalPlayerAwareWindowInsets.current.asPaddingValues()
-            val bottomPadding = bottomInset.calculateBottomPadding()
-            val bottomSpacerHeight = if (isSearching) {
-                maxOf(340.dp, bottomPadding + 160.dp)
-            } else {
-                bottomPadding + 128.dp
-            }
-
-            // Headroom spacer for smooth scrolling past collapse threshold and bottom bar
-            Spacer(modifier = Modifier.height(bottomSpacerHeight))
-        }
         }
 
         // top bar, the mochy mark and settings title slide away on scroll with a progressive glass blur behind the gradient like library and search while the search field glides up to sit beside the profile avatar
         SearchGlassTopBar(
             glassState = glassState,
-            progressProvider = { collapseProgress },
+            progressProvider = { collapseProgress.value },
             pureBlack = true,
             title = stringResource(R.string.settings),
             titleBlockHeight = SettingsTitleBlockHeight,
@@ -515,7 +520,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                 SearchAvatar(
                     modifier = Modifier.graphicsLayer {
                         val lift = (SettingsTitleBlockHeight / 2 - SettingsMarkSize / 2).toPx()
-                        translationY = -(1f - collapseProgress) * lift
+                        translationY = -(1f - collapseProgress.value) * lift
                     },
                     imageUrl = profilePicUri.ifBlank { null },
                     onClick = {
@@ -564,7 +569,7 @@ internal fun CategoryBubble(
         modifier = Modifier
             .fillMaxWidth()
             .height(64.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(CategoryBubbleShape)
             .background(if (selected) SelectedBubbleColor else BubbleColor)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp),
@@ -603,6 +608,12 @@ internal fun CategoryBubble(
 // while this phone steers a device, the settings here win there too, so a line up top says so
 @Composable
 private fun SteeringNote(link: com.mochyy.mochymusic.ui.screens.devices.DevicesLink) {
+    val context = LocalContext.current
+    val linkLive by com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.collectAsState()
+    val linkActive = remember(context, linkLive) {
+        linkLive || com.mochyy.mochymusic.link.phone.PhoneLinkHost.hasPairedDevices(context)
+    }
+    if (!linkActive) return
     val target by link.remote.target.collectAsState()
     val steered = target ?: return
     Text(

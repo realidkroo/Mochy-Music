@@ -91,7 +91,7 @@ fun FrostedChromeGlass(
     if (moduleGlass != null) {
         if (moduleGlass.isNative && moduleGlass.shader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (state.hasBackdropContent) {
-                ModuleChromeGlass(state, moduleGlass, pureBlack, accentWash, surface, modifier, pill)
+                ModuleChromeGlass(state, moduleGlass, pureBlack, accentWash, surface, modifier, pill, obscured)
                 return
             }
         } else {

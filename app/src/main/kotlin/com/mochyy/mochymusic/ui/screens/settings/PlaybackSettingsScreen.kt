@@ -13,11 +13,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
@@ -116,9 +121,19 @@ private fun listeningItems(): List<SettingsItem> {
     val (persistentShuffle, onPersistentShuffleChange) = rememberPreference(PersistentShuffleAcrossQueuesKey, defaultValue = true)
     val (skipSilence, onSkipSilenceChange) = rememberPreference(SkipSilenceKey, defaultValue = false)
     val context = LocalContext.current
-    var batteryUnrestricted by remember { mutableStateOf(isBatteryUnrestricted(context)) }
+    var batteryUnrestricted by remember { mutableStateOf(true) }
+    val batteryScope = rememberCoroutineScope()
+    LaunchedEffect(context) {
+        batteryUnrestricted = withContext(Dispatchers.IO) {
+            isBatteryUnrestricted(context)
+        }
+    }
     // asked again on the way back from android's prompt, so the row leaves once it's allowed
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { batteryUnrestricted = isBatteryUnrestricted(context) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        batteryScope.launch(Dispatchers.IO) {
+            batteryUnrestricted = isBatteryUnrestricted(context)
+        }
+    }
     return listOf(
         switchItem(
             key = "Keep playing even when closed",

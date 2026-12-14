@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -35,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,11 +62,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.lerp as lerpDp
 import androidx.compose.ui.util.lerp
-import coil3.compose.rememberAsyncImagePainter
 import com.mochyy.mochymusic.LocalPlayerAwareWindowInsets
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.screens.search.rememberScrollCollapseProgress
@@ -72,7 +76,10 @@ import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.theme.lookFill
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
+
+private val SearchPillShape by squarable { RoundedCornerShape(26.dp) }
 
 private val PagePadding = 20.dp
 private val BackButtonSize = 40.dp
@@ -109,43 +116,23 @@ fun SubSettingsScaffold(
 ) {
     val scrollState = rememberScrollState()
     val glassState = remember { GlassState() }
+    val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
 
-    val headerFoundationColor = Color.Black
-
-    // latch and settle collapse like library and search, once the threshold is crossed the morph always finishes smoothly even after the finger lifts mid scroll
     val collapse = rememberScrollCollapseProgress(scrollState)
-    // only ever read in layout, draw or a snapshot flow, so the 900 ms morph doesn't recompose the scaffold every frame
-    val collapseProgress by collapse
-
-    var titleHeightPx by remember { mutableIntStateOf(0) }
-
     val bottomInset = LocalPlayerAwareWindowInsets.current.asPaddingValues()
-
     val statusBarTop = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
     val totalHeaderHeight = statusBarTop + ExpandedHeaderHeight
     // a highlighted row lands a little under the collapsed header, where it's in plain view
     val settingsScroll = remember(scrollState, statusBarTop) {
-        SettingsScroll(scrollState, statusBarTop + HeaderTopPadding + BackButtonSize + 20.dp)
-    }
-
-    var searchOverlayVisible by remember { mutableStateOf(false) }
-
-    // the search pill is a single element that really resizes with real layout constraints and slides from its resting spot below the header to the icon slot at top right, so it reads as one shape warping into a circle, and the two rects are plain layout constants with no live measurement feeding back into the captured content
-    val expandedBarX = PagePadding
-    val expandedBarY = totalHeaderHeight
-    val collapsedBarY = statusBarTop + HeaderTopPadding
-
-    LaunchedEffect(collapse) {
-        snapshotFlow { collapse.value < 0.5f }.collect { opened -> if (opened) searchOverlayVisible = false }
+        SettingsScroll(state = scrollState, clearTop = statusBarTop + HeaderTopPadding + BackButtonSize + 20.dp)
     }
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-
                 // keep capturing live while collapsed instead of freezing during scroll, and skip completely while uncollapsed at rest
-                .glassRoot(glassState, isActive = { collapse.value > 0.01f })
+                .glassRoot(glassState, isActive = { !obscured.value && collapse.value > 0.01f })
                 .verticalScroll(scrollState)
                 .padding(horizontal = PagePadding)
         ) {
@@ -160,6 +147,107 @@ fun SubSettingsScaffold(
 
             Spacer(modifier = Modifier.height(bottomInset.calculateBottomPadding() + 24.dp))
         }
+
+        SubSettingsHeaderChrome(
+            title = title,
+            onBack = onBack,
+            glassState = glassState,
+            collapse = collapse,
+            statusBarTop = statusBarTop,
+            totalHeaderHeight = totalHeaderHeight,
+            searchBar = searchBar,
+            backLabel = backLabel,
+            titleBadge = titleBadge,
+        )
+    }
+}
+
+// same collapsing header and glass chrome backed by LazyColumn so heavy settings pages only compose rows on screen
+@Composable
+fun LazySubSettingsScaffold(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    searchBar: (@Composable () -> Unit)? = null,
+    backLabel: String? = null,
+    titleBadge: (@Composable () -> Unit)? = null,
+    content: LazyListScope.() -> Unit,
+) {
+    val listState = rememberLazyListState()
+    val glassState = remember { GlassState() }
+    val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
+    val collapse = com.mochyy.mochymusic.ui.screens.search.rememberCollapseProgress(listState)
+    val bottomInset = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val statusBarTop = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
+    val totalHeaderHeight = statusBarTop + ExpandedHeaderHeight
+    val settingsScroll = remember(listState, statusBarTop) {
+        SettingsScroll(lazyState = listState, clearTop = statusBarTop + HeaderTopPadding + BackButtonSize + 20.dp)
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalSettingsScroll provides settingsScroll) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .glassRoot(glassState, isActive = { !obscured.value && collapse.value > 0.01f })
+                    .padding(horizontal = PagePadding),
+            ) {
+                item(key = "__header_spacer", contentType = "spacer") {
+                    Spacer(modifier = Modifier.height(totalHeaderHeight))
+                }
+                if (searchBar != null) {
+                    item(key = "__search_spacer", contentType = "spacer") {
+                        Spacer(modifier = Modifier.height(SearchBarHeight + 16.dp))
+                    }
+                }
+                content()
+                item(key = "__bottom_spacer", contentType = "spacer") {
+                    Spacer(modifier = Modifier.height(bottomInset.calculateBottomPadding() + 24.dp))
+                }
+            }
+        }
+
+        SubSettingsHeaderChrome(
+            title = title,
+            onBack = onBack,
+            glassState = glassState,
+            collapse = collapse,
+            statusBarTop = statusBarTop,
+            totalHeaderHeight = totalHeaderHeight,
+            searchBar = searchBar,
+            backLabel = backLabel,
+            titleBadge = titleBadge,
+        )
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
+    title: String,
+    onBack: () -> Unit,
+    glassState: GlassState,
+    collapse: State<Float>,
+    statusBarTop: Dp,
+    totalHeaderHeight: Dp,
+    searchBar: (@Composable () -> Unit)?,
+    backLabel: String?,
+    titleBadge: (@Composable () -> Unit)?,
+) {
+    val headerFoundationColor = Color.Black
+    val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
+    // only ever read in layout, draw or a snapshot flow, so the 900 ms morph doesn't recompose the scaffold every frame
+    val collapseProgress by collapse
+    var titleHeightPx by remember { mutableIntStateOf(0) }
+    var searchOverlayVisible by remember { mutableStateOf(false) }
+
+    val expandedBarX = PagePadding
+    val expandedBarY = totalHeaderHeight
+    val collapsedBarY = statusBarTop + HeaderTopPadding
+
+    LaunchedEffect(collapse) {
+        snapshotFlow { collapse.value < 0.5f }.collect { opened -> if (opened) searchOverlayVisible = false }
+    }
 
         com.mochyy.mochymusic.ui.utils.OwnScope {
             val headerBlurVisible by remember { derivedStateOf { collapse.value > 0.01f } }
@@ -177,6 +265,7 @@ fun SubSettingsScaffold(
                         foundationColor = headerFoundationColor.copy(alpha = 0.55f),
                         direction = BlurDirection.BottomToTop,
                         steps = 2,
+                        obscured = { obscured.value },
                         modifier = Modifier.fillMaxSize()
                     )
 
@@ -317,9 +406,20 @@ fun SubSettingsScaffold(
                     .then(LookTheme.border?.let { Modifier.border(it) } ?: Modifier)
             ) {
                 if (!iconTappable && !searchOverlayVisible) {
+                    // keep the inner text field at its full expanded width while the outer pill clips and warps so BasicTextField never re-measures text every frame
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .layout { measurable, constraints ->
+                                val expandedPx = if (constraints.maxWidth > 0) {
+                                    val p = collapse.value
+                                    val backPx = BackButtonSize.roundToPx()
+                                    if (p < 0.95f) ((constraints.maxWidth - backPx * p) / (1f - p)).toInt().coerceAtLeast(constraints.maxWidth) else constraints.maxWidth
+                                } else constraints.maxWidth
+                                val placeable = measurable.measure(Constraints.fixed(expandedPx, SearchBarHeight.roundToPx()))
+                                layout(constraints.maxWidth, constraints.maxHeight) {
+                                    placeable.place(0, (constraints.maxHeight - placeable.height) / 2)
+                                }
+                            }
                             .graphicsLayer { alpha = (1f - collapse.value / 0.6f).coerceIn(0f, 1f) }
                     ) {
                         searchBar()
@@ -342,11 +442,7 @@ fun SubSettingsScaffold(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painter = if (searchOverlayVisible) {
-                            painterResource(R.drawable.close)
-                        } else {
-                            rememberAsyncImagePainter(model = R.raw.search)
-                        },
+                        painter = painterResource(if (searchOverlayVisible) R.drawable.close else R.drawable.search_outline),
                         contentDescription = stringResource(if (searchOverlayVisible) R.string.pc_hide_search else R.string.search),
                         tint = Color.White,
                         modifier = Modifier.size(if (searchOverlayVisible) 18.dp else 16.dp)
@@ -373,7 +469,6 @@ fun SubSettingsScaffold(
                 searchBar()
             }
         }
-    }
 }
 
 @Composable
@@ -382,13 +477,12 @@ fun SubSettingsSearchBar(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-        val barShape = com.mochyy.mochymusic.ui.theme.RoundedCornerShape(26.dp)
         Box(
             modifier = modifier
                 .fillMaxWidth()
                 .height(52.dp)
-                .clip(barShape)
-                .lookFill(Color(0xFF1C1C1E), barShape)
+                .clip(SearchPillShape)
+                .lookFill(Color(0xFF1C1C1E), SearchPillShape)
                 .padding(horizontal = 20.dp),
             contentAlignment = Alignment.CenterStart
         ) {

@@ -1255,16 +1255,18 @@ fun HomeScreen(
         )
     }
 
+    val windowWidthDp = with(LocalDensity.current) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp() }
     MaterialTheme(
         colorScheme = MaterialTheme.colorScheme,
         shapes = MaterialTheme.shapes,
         typography = homeTypography,
     ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        BoxWithConstraints(
+        Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopStart
         ) {
+            val maxWidth = windowWidthDp
             // a song column is 304 of 401 in the Figma, so the next one peeks in from the edge
             val trackColumnWidth = if (maxWidth * 0.475f >= 320.dp) maxWidth * 0.475f else maxWidth * 0.76f
             // a video banner is 314 of 402, so the next one peeks in the same way
@@ -1857,10 +1859,8 @@ fun HomeScreen(
                         modifier = Modifier
                             .matchParentSize()
                             .graphicsLayer {
-                                val p = heroScrollProgressProvider().coerceIn(0f, 1f)
-                                val sp = (playerBottomSheetState?.progress ?: 0f).coerceIn(0f, 1f)
-                                // fade by alpha as the player rises instead of mutating maxBlurRadius and rebuilding the blur shader every frame
-                                alpha = p * (1f - sp * 1.5f).coerceIn(0f, 1f)
+                                // keep the app layer steady during player open so mainactivity's offscreen cache doesn't re-render home every frame
+                                alpha = heroScrollProgressProvider().coerceIn(0f, 1f)
                             }
                     ) {
                         ProgressiveGlassBackground(

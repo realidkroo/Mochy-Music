@@ -29,6 +29,12 @@ internal object ModuleCoverSlot {
         corner = cornerDp
     }
 
+    // drop stale coordinates whenever the user switches to a different module player skin
+    fun clear() {
+        rect = null
+        corner = 0.dp
+    }
+
     // the flying cover hands over to the module's own only at the very end, when the two are the same size in the same place
     fun handoff(progress: Float): Float = ((progress - 0.97f) / 0.03f).coerceIn(0f, 1f)
 }

@@ -13,6 +13,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -24,6 +25,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -47,7 +50,7 @@ import javax.inject.Singleton
 enum class PresenceConnection { Off, Idle, Connecting, Live, Retrying }
 
 // keeps the discord status in step with the player, the music service reports what's playing and this sends it wehn something people can see has changed no faster than the user's refresh interval and takes it down when the music stops
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @Singleton
 class DiscordPresence @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -60,12 +63,12 @@ class DiscordPresence @Inject constructor(
 
     private val larpLevel: StateFlow<LarpLevel?> = context.dataStore.data
         .map(::larpLevelFrom)
-        .stateIn(scope, SharingStarted.Eagerly, null)
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** what the player last reported (with Larp quality applied when active), for the Discord page's preview */
     val nowPlaying: StateFlow<NowPlaying?> = combine(_nowPlaying, larpLevel) { track, larp ->
         track?.withLarp(larp)
-    }.stateIn(scope, SharingStarted.Eagerly, null)
+    }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
 
     private fun NowPlaying.withLarp(level: LarpLevel?): NowPlaying =
         if (level == null) this else copy(quality = larpQualityString(context, level))
@@ -137,11 +140,18 @@ class DiscordPresence @Inject constructor(
     }
 
     private suspend fun follow() {
-        combine(auth.signedIn.onEach { signedInNow = it }, settings.debounce(SettingsSettleMs), nowPlaying, nudges) { signedIn, settings, track, _ ->
-            Triple(signedIn, settings, track)
-        }.collectLatest { (signedIn, settings, track) ->
+        // stay quiet on track and preference changes while discord presence is turned off or signed out
+        combine(auth.signedIn.onEach { signedInNow = it }, settings.debounce(SettingsSettleMs)) { signedIn, currentSettings ->
+            signedIn to currentSettings
+        }.flatMapLatest { (signedIn, currentSettings) ->
+            if (!auth.isConfigured || !signedIn || !currentSettings.enabled) {
+                flowOf(Triple(false, currentSettings, null as NowPlaying?))
+            } else {
+                combine(nowPlaying, nudges) { track, _ -> Triple(true, currentSettings, track) }
+            }
+        }.collectLatest { (active, settings, track) ->
             when {
-                !auth.isConfigured || !signedIn || !settings.enabled -> {
+                !active -> {
                     hide()
                     _connection.value = PresenceConnection.Off
                 }

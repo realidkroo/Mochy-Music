@@ -130,7 +130,7 @@ val SwipeRemoveColor = Color(0xFFFF453A)
 private val SwipePillIdle = Color.White.copy(alpha = 0.12f)
 
 // a hold has to be this long before it counts as a long press inside a swipeable row, so pressing down and then sliding never opens selection or the menu by accident
-private const val SwipeHoldMillis = 650L
+internal const val SwipeHoldMillis = 650L
 
 // past the line the row only follows a third of the finger, so it feels like it's straining
 private const val SwipeResistance = 0.35f
@@ -202,8 +202,9 @@ internal fun DrawScope.drawSwipeWash(color: Color, fromStart: Boolean, spread: F
 // shared ViewConfiguration cache so every swipeable row reuses the same wrapper for a given base config
 private val LongHoldConfigCache = java.util.WeakHashMap<ViewConfiguration, ViewConfiguration>()
 
-private fun longHoldViewConfiguration(base: ViewConfiguration): ViewConfiguration =
+internal fun longHoldViewConfiguration(base: ViewConfiguration): ViewConfiguration =
     synchronized(LongHoldConfigCache) {
+        if (base.longPressTimeoutMillis >= SwipeHoldMillis) return base
         LongHoldConfigCache.getOrPut(base) {
             object : ViewConfiguration by base {
                 override val longPressTimeoutMillis: Long
@@ -220,11 +221,21 @@ private class SwipeRowState {
     var armed by mutableIntStateOf(0)
     var fired by mutableIntStateOf(0)
     var settleJob: Job? = null
-    val wash = SwipeWash()
+    // allocated lazily only when a swipe actually fires so mounting rows allocates zero wash states
+    var wash by mutableStateOf<SwipeWash?>(null)
     var startAction: SwipeAction? = null
     var endAction: SwipeAction? = null
     var startNeed: Float = 0f
     var endNeed: Float = 0f
+
+    fun playWash(scope: CoroutineScope, color: Color, fromStart: Boolean) {
+        val w = wash ?: SwipeWash().also { wash = it }
+        w.play(scope, color, fromStart)
+    }
+
+    fun stopWash() {
+        wash?.stop()
+    }
 }
 
 // a row you can drag sideways like frame 117, it slides on a dark rounded slab and the action for that side grows out of the edge as a dot, then a circle, then a pill that keeps pace with your finger, past the line it fills with the action's colour with a tick you can feel and letting go does it, both sides only compose while showing, and rows that are a pill already turn the slab off
@@ -303,13 +314,15 @@ fun SwipeActionsBox(
     }
 
     val baseConfiguration = LocalViewConfiguration.current
-    val longHold = remember(baseConfiguration) { longHoldViewConfiguration(baseConfiguration) }
+    val needsProvider = baseConfiguration.longPressTimeoutMillis < SwipeHoldMillis
+    val longHold = remember(baseConfiguration, needsProvider) {
+        if (needsProvider) longHoldViewConfiguration(baseConfiguration) else baseConfiguration
+    }
 
     val showStart by remember(state) { derivedStateOf { state.offset > 0.5f } }
     val showEnd by remember(state) { derivedStateOf { state.offset < -0.5f } }
 
-    // provided around the whole row so a click handler passed in through the modifier waits the longer hold too and not just the ones inside the content
-    CompositionLocalProvider(LocalViewConfiguration provides longHold) {
+    val boxContent: @Composable () -> Unit = {
         Box(
             modifier = modifier
                 .onSizeChanged { state.rowSize = it }
@@ -319,7 +332,7 @@ fun SwipeActionsBox(
                     enabled = enabled,
                     onDragStarted = {
                         state.settleJob?.cancel()
-                        state.wash.stop()
+                        state.stopWash()
                         state.fired = 0
                         state.travel = unresisted(state.offset)
                     },
@@ -334,7 +347,7 @@ fun SwipeActionsBox(
                             state.fired = side
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                             // a row that's its own card would hide the colour under itself, so only slab rows get it
-                            if (currentSlab) state.wash.play(scope, action.color, fromStart = side == 1)
+                            if (currentSlab) state.playWash(scope, action.color, fromStart = side == 1)
                             action.onTrigger()
                         }
                         state.armed = 0
@@ -384,23 +397,34 @@ fun SwipeActionsBox(
                 modifier = Modifier
                     .graphicsLayer { translationX = state.offset }
                     .drawBehind {
-                        // the row rides on its own rounded slab while it's moving, side to side
-                        val strength = if (currentSlab) (abs(state.offset) / 20.dp.toPx()).coerceIn(0f, 1f) else 0f
-                        if (strength > 0f) {
-                            val inset = SlabInset.toPx()
-                            drawRoundRect(
-                                color = HighlightColor.copy(alpha = HighlightColor.alpha * strength),
-                                topLeft = Offset(inset, 0f),
-                                size = Size(size.width - inset * 2f, size.height),
-                                cornerRadius = CornerRadius(size.height / 2f),
-                            )
+                        val off = state.offset
+                        if (off != 0f && currentSlab) {
+                            val strength = (abs(off) / 20.dp.toPx()).coerceIn(0f, 1f)
+                            if (strength > 0f) {
+                                val inset = SlabInset.toPx()
+                                drawRoundRect(
+                                    color = HighlightColor.copy(alpha = HighlightColor.alpha * strength),
+                                    topLeft = Offset(inset, 0f),
+                                    size = Size(size.width - inset * 2f, size.height),
+                                    cornerRadius = CornerRadius(size.height / 2f),
+                                )
+                            }
                         }
-                        drawSwipeWash(state.wash.color, state.wash.fromStart, state.wash.spread, state.wash.alpha)
+                        state.wash?.let { w ->
+                            drawSwipeWash(w.color, w.fromStart, w.spread, w.alpha)
+                        }
                     },
             ) {
                 content()
             }
         }
+    }
+
+    // skip wrapping every row in a new composition local map when an ancestor list already provides the longer hold
+    if (needsProvider) {
+        CompositionLocalProvider(LocalViewConfiguration provides longHold, content = boxContent)
+    } else {
+        boxContent()
     }
 }
 

@@ -291,11 +291,13 @@ internal fun ModulePage(
     val playing by remember(connection, needsTitleMeta) {
         if (needsTitleMeta) connection?.mediaMetadata ?: PageNullMeta else PageNullMeta
     }.collectAsState()
+    val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
+    val sharedScope = com.mochyy.mochymusic.ui.component.LocalSharedTransitionScope.current
     Box(Modifier.fillMaxSize()) {
         if (page.background != null || page.layers.isNotEmpty()) {
             PageBackdrop(page, skin, glass, entry.values, subject.cover)
         } else if (glass != null) {
-            Box(Modifier.fillMaxSize().glassRoot(glass))
+            Box(Modifier.fillMaxSize().glassRoot(glass, isActive = { !obscured.value && sharedScope?.isTransitionActive != true }))
         }
         if (page.header) {
             SubSettingsScaffold(title = subject.fill(page.title, entry.values, playing), backLabel = backLabel, onBack = { navController.navigateUp() }) {
@@ -375,6 +377,7 @@ internal fun ModulePage(
 }
 
 /** what every block on a page can reach: its module, the settings, where to go, what the page took over, and sheet callers */
+@androidx.compose.runtime.Stable
 internal class PageContext(
     val entry: ModuleEntry,
     val skin: ModuleSkin,
@@ -474,7 +477,9 @@ private fun PageSingleBlock(block: PageBlock, page: PageContext, glass: GlassSta
 /** what the page draws behind everything, plus optional stacked layers, captured for frosted cards when [glass] asks */
 @Composable
 private fun PageBackdrop(page: SkinPage, skin: ModuleSkin, glass: GlassState?, values: Map<String, String>, subjectCover: String?) {
-    val capture = glass?.let { Modifier.glassRoot(it) } ?: Modifier
+    val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
+    val sharedScope = com.mochyy.mochymusic.ui.component.LocalSharedTransitionScope.current
+    val capture = glass?.let { Modifier.glassRoot(it, isActive = { !obscured.value && sharedScope?.isTransitionActive != true }) } ?: Modifier
     Box(Modifier.fillMaxSize().then(capture)) {
         page.background?.let { bg -> PageBackgroundLayer(bg, skin, values, subjectCover) }
         page.layers.forEach { layer ->

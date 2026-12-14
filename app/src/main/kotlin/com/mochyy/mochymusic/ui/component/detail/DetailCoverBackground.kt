@@ -4,7 +4,6 @@ package com.mochyy.mochymusic.ui.component.detail
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -14,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -28,6 +28,28 @@ import com.mochyy.mochymusic.ui.theme.PlayerColorExtractor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+// caches extracted detail header colors so reopening an album or playlist skips bitmap decode and palette work
+private val DetailBgColorCache = android.util.LruCache<String, Int>(64)
+
+private class DetailGradientCache {
+    var top = Color.Unspecified
+    var bottom = Color.Unspecified
+    var brush: Brush? = null
+
+    fun get(topColor: Color, bottomColor: Color): Brush {
+        val prev = brush
+        if (prev != null && top == topColor && bottom == bottomColor) return prev
+        top = topColor
+        bottom = bottomColor
+        return Brush.verticalGradient(
+            0f to topColor,
+            0.35f to topColor.copy(alpha = 0.55f),
+            0.65f to topColor.copy(alpha = 0.18f),
+            1f to bottomColor,
+        ).also { brush = it }
+    }
+}
+
 @Composable
 fun DetailCoverBackground(
     thumbnailUrl: String?,
@@ -38,12 +60,26 @@ fun DetailCoverBackground(
     val backgroundColor = MaterialTheme.colorScheme.background
     val fallbackColorInt = MaterialTheme.colorScheme.primaryContainer.toArgb()
     val isDarkTheme = backgroundColor.luminance() < 0.5f
+    val cacheKey = remember(thumbnailUrl, isDarkTheme) {
+        if (thumbnailUrl == null) null else "$isDarkTheme|$thumbnailUrl"
+    }
 
-    var extractedColor by remember { mutableStateOf<Color?>(null) }
+    var extractedColor by remember(cacheKey) {
+        mutableStateOf(cacheKey?.let { DetailBgColorCache.get(it)?.let { argb -> Color(argb) } })
+    }
 
-    LaunchedEffect(thumbnailUrl, isDarkTheme) {
+    LaunchedEffect(cacheKey) {
+        if (thumbnailUrl == null || cacheKey == null) {
+            extractedColor = null
+            return@LaunchedEffect
+        }
+        DetailBgColorCache.get(cacheKey)?.let { cached ->
+            val color = Color(cached)
+            extractedColor = color
+            onColorExtracted(color)
+            return@LaunchedEffect
+        }
         extractedColor = null
-        if (thumbnailUrl == null) return@LaunchedEffect
         withContext(Dispatchers.IO) {
             try {
                 val request = ImageRequest.Builder(context)
@@ -64,30 +100,31 @@ fun DetailCoverBackground(
                         palette = palette,
                         fallbackColor = fallbackColorInt,
                     )
-                    extractedColor = colors.firstOrNull()?.let {
+                    val color = colors.firstOrNull()?.let {
                         PlayerColorExtractor.darkenIfTooLight(it, isDarkTheme = isDarkTheme)
                     }
-                    extractedColor?.let { onColorExtracted(it) }
+                    if (color != null) {
+                        DetailBgColorCache.put(cacheKey, color.toArgb())
+                        extractedColor = color
+                        onColorExtracted(color)
+                    }
                 }
             } catch (_: Exception) {
             }
         }
     }
 
-    val animatedColor by animateColorAsState(
+    // hold as state so fading the header color only redraws instead of recomposing
+    val animatedColor = animateColorAsState(
         targetValue = extractedColor ?: backgroundColor,
         animationSpec = tween(durationMillis = 600),
         label = "DetailCoverBackgroundColor",
     )
+    val gradientCache = remember { DetailGradientCache() }
 
     Box(
-        modifier = modifier.background(
-            Brush.verticalGradient(
-                0f to animatedColor,
-                0.35f to animatedColor.copy(alpha = 0.55f),
-                0.65f to animatedColor.copy(alpha = 0.18f),
-                1f to backgroundColor,
-            )
-        )
+        modifier = modifier.drawBehind {
+            drawRect(gradientCache.get(animatedColor.value, backgroundColor))
+        }
     )
 }

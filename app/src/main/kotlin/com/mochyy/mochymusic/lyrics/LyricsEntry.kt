@@ -2,21 +2,25 @@
 
 package com.mochyy.mochymusic.lyrics
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import kotlinx.coroutines.flow.MutableStateFlow
 
+@Immutable
 data class WordTimestamp(
     val text: String,
     val startTime: Double,
     val endTime: Double
 )
 
-// one reading positioned over the characters it belongs to, start inclusive and end exclusive as indices into the line's own text, which lets the renderer put the reading above its word instead of dumping the whole line's romanisation underneath as one run on string
+@Immutable
 data class RubyToken(
     val start: Int,
     val end: Int,
     val text: String,
 )
 
+@Stable
 data class LyricsEntry(
     val time: Long,
     val text: String,

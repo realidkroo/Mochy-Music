@@ -142,7 +142,7 @@ fun GenreScreen(
                 .fillMaxSize()
                 .background(SearchColors.page(pureBlack)),
     ) {
-        Box(modifier = Modifier.fillMaxSize().glassRoot(glassState)) {
+        Box(modifier = Modifier.fillMaxSize().glassRoot(glassState, isActive = { progressProvider() > 0.01f })) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),

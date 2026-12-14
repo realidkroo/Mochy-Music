@@ -232,9 +232,18 @@ private fun EqGraph(
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentOnAdd by rememberUpdatedState(onAdd)
     var dragging by remember { mutableIntStateOf(-1) }
-    val selectedPulse by animateFloatAsState(if (dragging >= 0) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "drag")
+    val selectedPulseState = animateFloatAsState(if (dragging >= 0) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "drag")
 
-    val labelStyle = TextStyle(fontFamily = InterFontFamily, fontSize = 10.sp, color = LabColors.Faint)
+    val labelStyle = remember { TextStyle(fontFamily = InterFontFamily, fontSize = 10.sp, color = LabColors.Faint) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val nodeStroke = remember(density) { Stroke(width = with(density) { 1.2.dp.toPx() }) }
+    val totalStroke = remember(density) { Stroke(width = with(density) { 2.6.dp.toPx() }, cap = StrokeCap.Round, join = StrokeJoin.Round) }
+    val selectedStroke = remember(density) { Stroke(width = with(density) { 1.5.dp.toPx() }) }
+    val spectrumStroke = remember(density) { Stroke(width = with(density) { 1.dp.toPx() }) }
+    val scratchCurve = remember { Path() }
+    val scratchFill = remember { Path() }
+    val scratchSpectrum = remember { Path() }
+    val scratchSpectrumLine = remember { Path() }
     val plotOf: DrawScope.() -> Plot = {
         Plot(left = 30.dp.toPx(), top = 10.dp.toPx(), right = size.width - 10.dp.toPx(), bottom = size.height - 24.dp.toPx())
     }
@@ -306,7 +315,7 @@ private fun EqGraph(
             lastSpectrumTime[0] = t
             analyzer.update()
         }
-        drawSpectrum(plot, analyzer.levels)
+        drawSpectrum(plot, analyzer.levels, scratchSpectrum, scratchSpectrumLine, spectrumStroke)
 
         clipRect(plot.left, plot.top, plot.right, plot.bottom) {
             val zero = plot.y(0.0)
@@ -314,35 +323,36 @@ private fun EqGraph(
                 if (!nodes[i].enabled) return@forEachIndexed
                 val color = LabColors.node(i)
                 val emphasis = if (i == selected) 1f else 0.55f
-                val path = curvePath(plot, response)
-                val fill = Path().apply {
-                    addPath(path)
-                    lineTo(plot.right, zero)
-                    lineTo(plot.left, zero)
-                    close()
-                }
-                drawPath(fill, color.copy(alpha = 0.16f * emphasis))
-                drawPath(path, color.copy(alpha = 0.75f * emphasis), style = Stroke(width = 1.2.dp.toPx()))
+                fillCurvePath(scratchCurve, plot, response)
+                scratchFill.reset()
+                scratchFill.addPath(scratchCurve)
+                scratchFill.lineTo(plot.right, zero)
+                scratchFill.lineTo(plot.left, zero)
+                scratchFill.close()
+                drawPath(scratchFill, color.copy(alpha = 0.16f * emphasis))
+                drawPath(scratchCurve, color.copy(alpha = 0.75f * emphasis), style = nodeStroke)
             }
             // the sound you hear: every band summed
+            fillCurvePath(scratchCurve, plot, total)
             drawPath(
-                curvePath(plot, total),
+                scratchCurve,
                 Color.White,
-                style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                style = totalStroke,
             )
         }
 
+        val pulse = selectedPulseState.value
         nodes.forEachIndexed { i, n ->
             val center = Offset(plot.x(n.frequency), plot.y(n.nodeGain().coerceIn(-GraphRangeDb, GraphRangeDb)))
             val color = if (n.enabled) LabColors.node(i) else LabColors.Faint
             val isSelected = i == selected
-            val r = (if (isSelected) 8.5.dp else 6.5.dp).toPx() + if (isSelected) 3.dp.toPx() * selectedPulse else 0f
+            val r = (if (isSelected) 8.5.dp else 6.5.dp).toPx() + if (isSelected) 3.dp.toPx() * pulse else 0f
             if (isSelected) {
-                drawCircle(color.copy(alpha = 0.18f + 0.1f * selectedPulse), r * 2.1f, center)
+                drawCircle(color.copy(alpha = 0.18f + 0.1f * pulse), r * 2.1f, center)
             }
             drawCircle(Color.Black, r + 2.dp.toPx(), center)
             drawCircle(color, r, center)
-            if (isSelected) drawCircle(Color.White, r + 2.dp.toPx(), center, style = Stroke(1.5.dp.toPx()))
+            if (isSelected) drawCircle(Color.White, r + 2.dp.toPx(), center, style = selectedStroke)
         }
     }
 }
@@ -365,41 +375,59 @@ private fun nearest(nodes: List<ParametricEQBand>, plot: Plot, pos: Offset, radi
     return best
 }
 
-internal fun curvePath(plot: Plot, response: DoubleArray, frequencies: DoubleArray = GraphFrequencies): Path {
-    val path = Path()
+// writes a response curve into an existing path so live eq drawing skips per frame path allocations
+private fun fillCurvePath(out: Path, plot: Plot, response: DoubleArray, frequencies: DoubleArray = GraphFrequencies): Path {
+    out.reset()
     for (i in frequencies.indices) {
         val x = plot.x(frequencies[i])
         val y = plot.y(response[i])
-        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        if (i == 0) out.moveTo(x, y) else out.lineTo(x, y)
     }
-    return path
+    return out
 }
+
+internal fun curvePath(plot: Plot, response: DoubleArray, frequencies: DoubleArray = GraphFrequencies): Path =
+    fillCurvePath(Path(), plot, response, frequencies)
+
+private val DefaultYLabels = listOf(12.0 to "+12", 6.0 to "+6", 0.0 to "0", -6.0 to "-6", -12.0 to "-12")
 
 internal fun DrawScope.drawGrid(
     plot: Plot,
     measurer: androidx.compose.ui.text.TextMeasurer,
     style: TextStyle,
-    yLabels: List<Pair<Double, String>> = listOf(12.0 to "+12", 6.0 to "+6", 0.0 to "0", -6.0 to "-6", -12.0 to "-12"),
+    yLabels: List<Pair<Double, String>> = DefaultYLabels,
 ) {
     val line = Color.White.copy(alpha = 0.06f)
+    val zeroLine = Color.White.copy(alpha = 0.16f)
+    val strokeW = 1.dp.toPx()
+    val pad6 = 6.dp.toPx()
+    val pad4 = 4.dp.toPx()
     yLabels.forEach { (db, label) ->
         val y = plot.y(db)
-        drawLine(if (db == 0.0) Color.White.copy(alpha = 0.16f) else line, Offset(plot.left, y), Offset(plot.right, y), 1.dp.toPx())
+        drawLine(if (db == 0.0) zeroLine else line, Offset(plot.left, y), Offset(plot.right, y), strokeW)
         val layout = measurer.measure(label, style)
-        drawText(layout, topLeft = Offset(plot.left - layout.size.width - 6.dp.toPx(), y - layout.size.height / 2f))
+        drawText(layout, topLeft = Offset(plot.left - layout.size.width - pad6, y - layout.size.height / 2f))
     }
     GridFrequencies.forEachIndexed { i, f ->
         val x = plot.x(f)
-        drawLine(line, Offset(x, plot.top), Offset(x, plot.bottom), 1.dp.toPx())
+        drawLine(line, Offset(x, plot.top), Offset(x, plot.bottom), strokeW)
         val layout = measurer.measure(GridLabels[i], style)
-        val lx = (x - layout.size.width / 2f).coerceIn(plot.left - 4.dp.toPx(), plot.right - layout.size.width.toFloat())
-        drawText(layout, topLeft = Offset(lx, plot.bottom + 6.dp.toPx()))
+        val lx = (x - layout.size.width / 2f).coerceIn(plot.left - pad4, plot.right - layout.size.width.toFloat())
+        drawText(layout, topLeft = Offset(lx, plot.bottom + pad6))
     }
 }
 
-private fun DrawScope.drawSpectrum(plot: Plot, levels: FloatArray) {
+private val SpectrumGradientColors = listOf(Color.White.copy(alpha = 0.09f), Color.White.copy(alpha = 0.01f))
+
+private fun DrawScope.drawSpectrum(
+    plot: Plot,
+    levels: FloatArray,
+    path: Path,
+    strokePath: Path,
+    stroke: Stroke,
+) {
     val height = (plot.bottom - plot.top) * 0.55f
-    val path = Path()
+    path.reset()
     var any = false
     for (i in levels.indices) {
         val v = ((levels[i] + 78f) / 66f).coerceIn(0f, 1f)
@@ -409,19 +437,20 @@ private fun DrawScope.drawSpectrum(plot: Plot, levels: FloatArray) {
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
     if (!any) return
-    val stroke = Path().apply { addPath(path) }
+    strokePath.reset()
+    strokePath.addPath(path)
     path.lineTo(plot.right, plot.bottom)
     path.lineTo(plot.left, plot.bottom)
     path.close()
     drawPath(
         path,
         Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.09f), Color.White.copy(alpha = 0.01f)),
+            SpectrumGradientColors,
             startY = plot.bottom - height,
             endY = plot.bottom,
         ),
     )
-    drawPath(stroke, Color.White.copy(alpha = 0.12f), style = Stroke(1.dp.toPx()))
+    drawPath(strokePath, Color.White.copy(alpha = 0.12f), style = stroke)
 }
 
 @Composable

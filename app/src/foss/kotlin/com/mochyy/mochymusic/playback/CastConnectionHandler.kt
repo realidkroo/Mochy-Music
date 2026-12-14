@@ -107,8 +107,16 @@ class CastConnectionHandler(
     /** Live millisecond-accurate position on the active cast receiver (for smooth 60/120fps seekbars & lyrics). */
     fun currentPositionNow(): Long = renderer?.positionNow() ?: _castPosition.value
 
+    @Volatile private var cleanedTempFiles = false
+
     // only while the device sheet is open: searching keeps the wifi radio busy
-    fun startDiscovery() = discovery.start()
+    fun startDiscovery() {
+        if (!cleanedTempFiles) {
+            cleanedTempFiles = true
+            initialize()
+        }
+        discovery.start()
+    }
 
     fun stopDiscovery() = discovery.stop()
 

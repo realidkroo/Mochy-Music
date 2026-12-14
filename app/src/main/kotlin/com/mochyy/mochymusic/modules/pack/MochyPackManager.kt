@@ -97,6 +97,7 @@ internal object MochyPackManager {
     private const val PacksKey = "installed_mochy_packs"
     private const val PackFileName = "pack.mochypck"
     private const val MaxPackBytes = MochyPackConstants.MAX_PAYLOAD_BYTES + MochyPackConstants.MAX_INDEX_BYTES
+    private val officialLoaders = java.util.concurrent.CopyOnWriteArrayList<java.lang.ref.WeakReference<DexClassLoader>>()
 
     /** quick magic check on a uri before falling back to regular zip module inspection */
     fun isPackUri(context: Context, uri: Uri): Boolean = runCatching {
@@ -395,8 +396,52 @@ internal object MochyPackManager {
             nativeDir?.path,
             BridgeOnlyParent(MochyPackManager::class.java.classLoader!!),
         )
+        officialLoaders.removeAll { it.get() == null }
+        officialLoaders.add(java.lang.ref.WeakReference(loader))
         val bridgeClass = loader.loadClass(BridgedModule.ModuleSideClass)
         return { bridgeClass.getDeclaredConstructor().newInstance() as ModuleBridge }
+    }
+
+    fun releaseOfficialPackWebViews() {
+        for (ref in officialLoaders) {
+            val loader = ref.get() ?: continue
+            runCatching {
+                val cls = Class.forName("com.music.musixmatch.MusixmatchBrowser", false, loader)
+                val webViewField = cls.getDeclaredField("webView").apply { isAccessible = true }
+                if (webViewField.get(null) != null) {
+                    val instance = cls.getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null)
+                    cls.getDeclaredMethod("release").apply { isAccessible = true }.invoke(instance)
+                }
+            }
+        }
+    }
+
+    // trims idle caches and socket pools kept inside official in-process packs when the ui hides
+    fun trimOfficialPackCaches() {
+        officialLoaders.removeAll { it.get() == null }
+        val mapTargets = arrayOf(
+            "com.mochyy.mochymusic.applecanvas.AppleMusicCanvasProvider" to "cache",
+            "com.mochyy.mochymusic.artistvideo.ArtistVideoCanvasProvider" to "cache",
+            "com.mochyy.mochymusic.canvas.AppleMusicArtistBackgroundProvider" to "cache",
+            "com.music.musixmatch.Musixmatch" to "pages",
+            "com.music.musixmatch.Musixmatch" to "songs",
+            "com.music.wikipedia.Wikipedia" to "songs",
+        )
+        for (ref in officialLoaders) {
+            val loader = ref.get() ?: continue
+            runCatching {
+                val runtime = Class.forName("com.mochyy.pack.essentials.PackRuntime", false, loader)
+                val pool = runtime.getDeclaredField("connectionPool").apply { isAccessible = true }.get(null)
+                pool?.javaClass?.getMethod("evictAll")?.invoke(pool)
+            }
+            for ((className, fieldName) in mapTargets) {
+                runCatching {
+                    val cls = Class.forName(className, false, loader)
+                    val map = cls.getDeclaredField(fieldName).apply { isAccessible = true }.get(null) as? MutableMap<*, *>
+                    map?.clear()
+                }
+            }
+        }
     }
 
     // each provider gets its own line into the sandbox, and the pack's dex is read from disk whenever the sandbox needs it again

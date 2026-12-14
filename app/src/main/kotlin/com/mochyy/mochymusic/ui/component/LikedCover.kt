@@ -3,10 +3,11 @@
 package com.mochyy.mochymusic.ui.component
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.util.LruCache
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -21,14 +22,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.ColorUtils
 import androidx.palette.graphics.Palette
 import coil3.imageLoader
@@ -56,7 +60,10 @@ object LikedCoverColors {
 
     /** the colours for these covers, top-left, top-right, bottom-left, bottom-right */
     suspend fun of(context: Context, urls: List<String>): List<Color> {
-        val read = urls.take(4).mapNotNull { extract(context, it) }
+        val top = urls.take(4)
+        // fast path when all four covers are already in memory so opening liked skips io dispatch
+        val cached = top.mapNotNull { cache.get(it)?.let(::Color) }
+        val read = if (cached.size == top.size) cached else top.mapNotNull { extract(context, it) }
         val colors = when {
             read.isEmpty() -> Default
             // fewer than four liked: the ones there are fill the rest, a shade apart so it isn't flat
@@ -134,25 +141,70 @@ fun rememberLikedCoverColors(): List<Color> {
 // where each colour sits: just inside its corner, so the four run into each other
 private val Anchors = listOf(Offset(0.1f, 0.08f), Offset(0.94f, 0.14f), Offset(0.06f, 0.9f), Offset(0.92f, 0.94f))
 
+// small cached gradient texture replaces six full-screen radial shader passes with one hardware bilinear texture sample
+private object LikedCoverTextureCache {
+    private const val Size = 192
+    private val cache = LruCache<String, ImageBitmap>(12)
+
+    fun forColors(colors: List<Color>): ImageBitmap {
+        val key = "${colors[0].toArgb()}_${colors[1].toArgb()}_${colors[2].toArgb()}_${colors[3].toArgb()}"
+        synchronized(cache) { cache.get(key) }?.let { return it }
+        val bmp = Bitmap.createBitmap(Size, Size, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bmp)
+        LikedCoverPaints(colors, Size.toFloat(), Size.toFloat()).draw(canvas, Size.toFloat(), Size.toFloat())
+        val image = bmp.asImageBitmap()
+        synchronized(cache) { cache.put(key, image) }
+        return image
+    }
+}
+
 // the cover itself, it fills the modifier's size and is clipped by the caller, heart size is the heart's width against the cover's
 @Composable
 fun LikedCover(
     modifier: Modifier = Modifier,
     heartSize: Float = 0.4f,
     heartAlignment: Alignment = Alignment.Center,
+    colors: List<Color>? = null,
 ) {
-    val colors = rememberLikedCoverColors()
-    val c0 by animateColorAsState(colors[0], tween(600), label = "likedCover0")
-    val c1 by animateColorAsState(colors[1], tween(600), label = "likedCover1")
-    val c2 by animateColorAsState(colors[2], tween(600), label = "likedCover2")
-    val c3 by animateColorAsState(colors[3], tween(600), label = "likedCover3")
+    val resolvedColors = colors ?: rememberLikedCoverColors()
+    val targetBitmap = remember(resolvedColors) { LikedCoverTextureCache.forColors(resolvedColors) }
+    var fromBitmap by remember { mutableStateOf(targetBitmap) }
+    var toBitmap by remember { mutableStateOf(targetBitmap) }
+    val blend = remember { Animatable(1f) }
+    LaunchedEffect(targetBitmap) {
+        if (targetBitmap === toBitmap) return@LaunchedEffect
+        fromBitmap = toBitmap
+        toBitmap = targetBitmap
+        blend.snapTo(0f)
+        blend.animateTo(1f, tween(600))
+    }
 
     Box(
         contentAlignment = heartAlignment,
-        modifier = modifier.drawWithCache {
-            val paints = LikedCoverPaints(listOf(c0, c1, c2, c3), size.width, size.height)
-            onDrawBehind {
-                drawIntoCanvas { canvas -> paints.draw(canvas.nativeCanvas, size.width, size.height) }
+        modifier = modifier.drawBehind {
+            val dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
+            val t = blend.value
+            if (t < 0.999f && fromBitmap !== toBitmap) {
+                drawImage(
+                    image = fromBitmap,
+                    dstOffset = IntOffset.Zero,
+                    dstSize = dstSize,
+                    filterQuality = FilterQuality.High,
+                )
+                drawImage(
+                    image = toBitmap,
+                    dstOffset = IntOffset.Zero,
+                    dstSize = dstSize,
+                    alpha = t,
+                    filterQuality = FilterQuality.High,
+                )
+            } else {
+                drawImage(
+                    image = toBitmap,
+                    dstOffset = IntOffset.Zero,
+                    dstSize = dstSize,
+                    filterQuality = FilterQuality.High,
+                )
             }
         },
     ) {

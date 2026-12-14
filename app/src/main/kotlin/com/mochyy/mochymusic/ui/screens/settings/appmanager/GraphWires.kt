@@ -3,7 +3,7 @@
 package com.mochyy.mochymusic.ui.screens.settings.appmanager
 
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -68,14 +68,16 @@ internal object GraphColors {
 // looks, audio fx and your picks run on this phone, everything else dims while offline
 internal val Slot.online: Boolean get() = this != Slot.Looks && this != Slot.Fx && this != Slot.Picks
 
-/** the curve a cable takes from an output port on the right to a compatible input port on the left */
-internal fun wirePath(from: Offset, to: Offset, density: Float): Path {
+internal fun fillWirePath(out: Path, from: Offset, to: Offset, density: Float): Path {
     val dx = maxOf(64f * density, abs(to.x - from.x) * 0.45f)
-    return Path().apply {
-        moveTo(from.x, from.y)
-        cubicTo(from.x + dx, from.y, to.x - dx, to.y, to.x, to.y)
-    }
+    out.reset()
+    out.moveTo(from.x, from.y)
+    out.cubicTo(from.x + dx, from.y, to.x - dx, to.y, to.x, to.y)
+    return out
 }
+
+internal fun wirePath(from: Offset, to: Offset, density: Float): Path =
+    fillWirePath(Path(), from, to, density)
 
 // a point along the same curve, for hit testing and the cut badge
 internal fun wirePoint(from: Offset, to: Offset, t: Float, density: Float): Offset {
@@ -100,66 +102,79 @@ internal fun GraphEditorState.wireAt(world: Offset, wires: List<GraphWire>, dens
     }
 }
 
-/** draws every cable behind the nodes; resting cables stay calm and brighten when focused, selected or dragged */
 internal fun Modifier.graphWires(
     state: GraphEditorState,
     wires: () -> List<GraphWire>,
     live: () -> Set<Slot>,
     offline: () -> Boolean,
-): Modifier = drawBehind {
+): Modifier = drawWithCache {
     val d = density
-    val dim = offline()
-    val liveSlots = live()
-    val activeSlot = state.activeFocusSlot()
-    val dragging = state.wireDrag
-    for (wire in wires()) {
-        val from = state.outSocket(wire.from, wire.socket) ?: continue
-        val to = state.inSocket(wire.to) ?: continue
-        if (wire.socket == GraphRules.Out) {
-            drawLine(GraphColors.Flow, from, to, 3.5f * d, StrokeCap.Round)
-            continue
+    val scratch = Path()
+    val strokeSelected = Stroke(width = 3.4f * d, cap = StrokeCap.Round)
+    val strokeFocused = Stroke(width = 2.5f * d, cap = StrokeCap.Round)
+    val strokeIdle = Stroke(width = 1.8f * d, cap = StrokeCap.Round)
+    val strokeDragSnapped = Stroke(width = 2.4f * d, cap = StrokeCap.Round)
+    val strokeDragDashed = Stroke(
+        width = 2.4f * d,
+        cap = StrokeCap.Round,
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f * d, 7f * d)),
+    )
+    val glowW = 18f * d
+    val glowH = 30f * d
+    val glowCorner = CornerRadius(6f * d)
+    onDrawBehind {
+        val dim = offline()
+        val liveSlots = live()
+        val activeSlot = state.activeFocusSlot()
+        val dragging = state.wireDrag
+        for (wire in wires()) {
+            val from = state.outSocket(wire.from, wire.socket) ?: continue
+            val to = state.inSocket(wire.to) ?: continue
+            if (wire.socket == GraphRules.Out) {
+                drawLine(GraphColors.Flow, from, to, 3.5f * d, StrokeCap.Round)
+                continue
+            }
+            val slot = SplitNodes.slotOf(wire.to)
+            val selected = wire == state.selectedWire
+            val focused = slot != null && slot == activeSlot
+            val alpha = when {
+                selected -> 1f
+                dragging != null -> 0.16f
+                dim && slot?.online == true -> 0.18f
+                slot != null && slot !in liveSlots -> 0.22f
+                focused -> 0.96f
+                activeSlot != null -> 0.28f
+                else -> 0.55f
+            }
+            val color = GraphColors.ofTarget(wire.to).copy(alpha = alpha)
+            val stroke = when {
+                selected -> strokeSelected
+                focused -> strokeFocused
+                else -> strokeIdle
+            }
+            drawPath(fillWirePath(scratch, from, to, d), color, style = stroke)
         }
-        val slot = SplitNodes.slotOf(wire.to)
-        val selected = wire == state.selectedWire
-        val focused = slot != null && slot == activeSlot
-        val alpha = when {
-            selected -> 1f
-            dragging != null -> 0.16f
-            dim && slot?.online == true -> 0.18f
-            slot != null && slot !in liveSlots -> 0.22f
-            focused -> 0.96f
-            activeSlot != null -> 0.28f
-            else -> 0.55f
-        }
-        val color = GraphColors.ofTarget(wire.to).copy(alpha = alpha)
-        val width = (if (selected) 3.4f else if (focused) 2.5f else 1.8f) * d
-        drawPath(wirePath(from, to, d), color, style = Stroke(width = width, cap = StrokeCap.Round))
-    }
-    dragging?.let { drag ->
-        val snapPos = drag.snap?.let { target ->
-            if (drag.fromInput) state.outSocket(target, drag.socket) else state.inSocket(target)
-        }
-        val a = if (drag.fromInput) (snapPos ?: drag.finger) else drag.start
-        val b = if (drag.fromInput) drag.start else (snapPos ?: drag.finger)
-        val color = drag.slot?.let(GraphColors::of) ?: GraphColors.Flow
-        drawPath(
-            wirePath(a, b, d), color,
-            style = Stroke(
-                width = 2.4f * d,
-                cap = StrokeCap.Round,
-                pathEffect = if (snapPos == null) PathEffect.dashPathEffect(floatArrayOf(9f * d, 7f * d)) else null,
-            ),
-        )
-        // soft rectangular glow around the snapped compatible port
-        if (snapPos != null) {
-            val w = 18f * d
-            val h = 30f * d
-            drawRoundRect(
-                color.copy(alpha = 0.28f),
-                topLeft = Offset(snapPos.x - w / 2f, snapPos.y - h / 2f),
-                size = Size(w, h),
-                cornerRadius = CornerRadius(6f * d),
+        dragging?.let { drag ->
+            val snapPos = drag.snap?.let { target ->
+                if (drag.fromInput) state.outSocket(target, drag.socket) else state.inSocket(target)
+            }
+            val a = if (drag.fromInput) (snapPos ?: drag.finger) else drag.start
+            val b = if (drag.fromInput) drag.start else (snapPos ?: drag.finger)
+            val color = drag.slot?.let(GraphColors::of) ?: GraphColors.Flow
+            drawPath(
+                fillWirePath(scratch, a, b, d),
+                color,
+                style = if (snapPos == null) strokeDragDashed else strokeDragSnapped,
             )
+            //yayujj majuj kalo gk glow salahin prabowo kontol
+            if (snapPos != null) {
+                drawRoundRect(
+                    color.copy(alpha = 0.28f),
+                    topLeft = Offset(snapPos.x - glowW / 2f, snapPos.y - glowH / 2f),
+                    size = Size(glowW, glowH),
+                    cornerRadius = glowCorner,
+                )
+            }
         }
     }
 }

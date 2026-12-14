@@ -32,6 +32,7 @@ import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.songedit.SongEdits
 import com.mochyy.mochymusic.playback.MusicService.MusicBinder
 import com.mochyy.mochymusic.link.isTelevision
+import com.mochyy.mochymusic.link.phone.PhoneLinkHost
 import com.mochyy.mochymusic.link.remote.RemoteControl
 import com.mochyy.mochymusic.link.remote.RemoteControlEntryPoint
 import com.mochyy.mochymusic.link.remote.RemoteNow
@@ -55,6 +56,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.awaitClose
@@ -147,15 +149,28 @@ class PlayerConnection(
         if (context.isTelevision()) null
         else dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext, RemoteControlEntryPoint::class.java).remoteControl()
     }
-    private val steerTarget: StateFlow<RemoteTarget?> = remote?.target ?: MutableStateFlow(null)
-    private val steerNow: StateFlow<RemoteNow?> = remote?.now ?: MutableStateFlow(null)
+    // wait to build remote control until a device is paired or the host wakes up
+    private val steerTarget: StateFlow<RemoteTarget?> = when {
+        context.isTelevision() -> MutableStateFlow(null)
+        PhoneLinkHost.hasPairedDevices(context) || PhoneLinkHost.instantiated.value -> remote?.target ?: MutableStateFlow(null)
+        else -> PhoneLinkHost.instantiated
+            .flatMapLatest { active -> if (active) remote?.target ?: flowOf(null) else flowOf(null) }
+            .stateIn(scope, SharingStarted.Lazily, null)
+    }
+    private val steerNow: StateFlow<RemoteNow?> = when {
+        context.isTelevision() -> MutableStateFlow(null)
+        PhoneLinkHost.hasPairedDevices(context) || PhoneLinkHost.instantiated.value -> remote?.now ?: MutableStateFlow(null)
+        else -> PhoneLinkHost.instantiated
+            .flatMapLatest { active -> if (active) remote?.now ?: flowOf(null) else flowOf(null) }
+            .stateIn(scope, SharingStarted.Lazily, null)
+    }
 
     // the song the steered device plays, null while nothing is steered or it plays nothing
     val steeredSongId: kotlinx.coroutines.flow.Flow<String?> =
         combine(steerTarget, steerNow) { target, now -> if (target == null) null else now?.song?.id }.distinctUntilChanged()
 
     // the remote while it steers something, so every button below knows where it goes
-    private fun steering(): RemoteControl? = remote?.takeIf { steerTarget.value != null }
+    private fun steering(): RemoteControl? = if (steerTarget.value == null) null else remote
 
     val isEffectivelyPlaying = combine(
         isPlaying,
@@ -627,7 +642,7 @@ class PlayerConnection(
     }
 
     fun playQueue(queue: Queue) {
-        if (remote?.takeQueue(queue) == true) return
+        if (steering()?.takeQueue(queue) == true) return
         if (!playerReadinessFlow.value) {
             Timber.tag(TAG).w("playQueue called before player ready; delegating to service")
         }
@@ -661,7 +676,7 @@ class PlayerConnection(
     fun playNext(item: MediaItem) = playNext(listOf(item))
 
     fun playNext(items: List<MediaItem>) {
-        if (remote?.takeNext(items) == true) return
+        if (steering()?.takeNext(items) == true) return
         try {
             service.playNext(items)
         } catch (e: Exception) {
@@ -673,7 +688,7 @@ class PlayerConnection(
     fun addToQueue(item: MediaItem) = addToQueue(listOf(item))
 
     fun addToQueue(items: List<MediaItem>) {
-        if (remote?.takeQueueEnd(items) == true) return
+        if (steering()?.takeQueueEnd(items) == true) return
         try {
             service.addToQueue(items)
         } catch (e: Exception) {

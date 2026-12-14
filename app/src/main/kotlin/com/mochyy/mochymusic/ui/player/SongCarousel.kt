@@ -472,14 +472,18 @@ fun CarouselPictures(
     // with a shape each page is a card of its own that slides out whole, gap apart, instead of a picture moving inside one frame
     cardShape: Shape? = null,
     cardGap: Dp = 0.dp,
+    // optional visible page width and clip shape when the cover renders inside a larger fixed square layer
+    pageWidth: (() -> Float)? = null,
+    pageClipShape: Shape? = null,
     picture: @Composable BoxScope.(url: String?, modifier: Modifier) -> Unit,
 ) {
-    Box(modifier = if (cardShape == null) modifier.clipToBounds() else modifier) {
+    Box(modifier = if (cardShape == null && pageClipShape == null) modifier.clipToBounds() else modifier) {
         val slots = carousel?.slots.orEmpty()
         if (carousel == null || slots.isEmpty()) {
             picture(fallbackUrl, Modifier.fillMaxSize())
             return@Box
         }
+        val activeShape = cardShape ?: pageClipShape
         for (slot in slots) {
             key(slot.uid) {
                 Box(
@@ -487,11 +491,12 @@ fun CarouselPictures(
                         .fillMaxSize()
                         .graphicsLayer {
                             val o = carousel.offsetOf(slot)
+                            val stepW = pageWidth?.invoke() ?: size.width
                             // off the row's visible part: kept, not drawn
                             alpha = if (abs(o) >= 1f) 0f else 1f
-                            translationX = o * (size.width + cardGap.toPx())
+                            translationX = o * (stepW + cardGap.toPx())
                             // each page shows only its own part of the row: unclipped, the parallax shift put a third of the next picture on screen the instant it came in
-                            if (cardShape != null) shape = cardShape
+                            if (activeShape != null) shape = activeShape
                             clip = true
                         }
                 ) {
@@ -499,7 +504,10 @@ fun CarouselPictures(
                         slot.artworkUrl,
                         Modifier
                             .fillMaxSize()
-                            .graphicsLayer { translationX = -carousel.offsetOf(slot) * size.width * parallax },
+                            .graphicsLayer {
+                                val stepW = pageWidth?.invoke() ?: size.width
+                                translationX = -carousel.offsetOf(slot) * stepW * parallax
+                            },
                     )
                 }
             }

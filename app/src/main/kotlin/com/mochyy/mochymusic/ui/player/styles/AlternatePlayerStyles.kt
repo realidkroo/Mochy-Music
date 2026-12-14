@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -15,7 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -214,10 +215,11 @@ private fun backdropTime(frameTimeNanos: Long): Float =
 // where the system bars fall on a style; in landscape the player hides the status bar, so only the side bars and the cutout are left
 internal class StyleInsets(val start: Dp, val top: Dp, val end: Dp, val bottom: Dp)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun styleInsets(landscape: Boolean): StyleInsets {
     val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
-    val sides = WindowInsets.navigationBars.union(WindowInsets.displayCutout).asPaddingValues()
+    val sides = WindowInsets.navigationBarsIgnoringVisibility.union(WindowInsets.displayCutout).asPaddingValues()
     val status = if (landscape) 0.dp else WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
     return StyleInsets(
         start = sides.calculateStartPadding(direction),

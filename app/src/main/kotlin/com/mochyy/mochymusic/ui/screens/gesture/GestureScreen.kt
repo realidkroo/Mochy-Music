@@ -9,9 +9,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,9 +28,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -166,99 +168,134 @@ fun CustomisationScreen(navController: NavController) {
     val startInset = sideInsets.calculateStartPadding(direction)
     val endInset = sideInsets.calculateEndPadding(direction)
     val titles = CustomiseSection.entries.associateWith { stringResource(it.titleRes) }
-    val shown = CustomiseSection.entries.filter { it.available && it.matches(query, titles.getValue(it)) }
-    val scroll = rememberScrollState()
-    val settingsScroll = remember(scroll, statusTop) { SettingsScroll(scroll, statusTop + 16.dp) }
+    val shown = remember(query, titles) {
+        CustomiseSection.entries.filter { it.available && it.matches(query, titles.getValue(it)) }
+    }
+    val density = LocalDensity.current
+    val containerSize = LocalWindowInfo.current.containerSize
+    val landscape = with(density) {
+        val w = containerSize.width.toDp()
+        val h = containerSize.height.toDp()
+        w > h && w >= 600.dp
+    }
+    val listState = rememberLazyListState()
+    val settingsScroll = remember(listState, statusTop) { SettingsScroll(state = null, clearTop = statusTop + 16.dp, lazyState = listState) }
+
+    // scroll straight to a highlighted section if it lives below the fold in the lazy list
+    LaunchedEffect(shown, landscape) {
+        snapshotFlow { SettingsHighlight.pending }.collect { pending ->
+            if (pending == null) return@collect
+            val idx = shown.indexOfFirst { pending in it.keys }
+            if (idx < 0) return@collect
+            val targetItem = if (landscape && shown.size > 1) 1 + idx / 2 else 1 + idx
+            if (listState.layoutInfo.visibleItemsInfo.none { it.index == targetItem }) {
+                delay(200)
+                listState.animateScrollToItem(targetItem)
+            }
+        }
+    }
+
+    val contentMaxWidth = if (landscape) LandscapePageMaxWidth else PageMaxWidth
 
     CompositionLocalProvider(LocalSettingsScroll provides settingsScroll) {
-        BoxWithConstraints(
+        Box(
             contentAlignment = Alignment.TopCenter,
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black)
-                .verticalScroll(scroll),
+                .background(Color.Black),
         ) {
-            val landscape = maxWidth > maxHeight && maxWidth >= 600.dp
-            Column(
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(
+                    start = startInset + CustomisePageMargin,
+                    end = endInset + CustomisePageMargin,
+                    top = statusTop + if (landscape) 12.dp else 18.dp,
+                    bottom = bottomInset + 32.dp,
+                ),
                 modifier = Modifier
-                    .widthIn(max = if (landscape) LandscapePageMaxWidth else PageMaxWidth)
-                    .fillMaxWidth()
-                    .padding(
-                        start = startInset + CustomisePageMargin,
-                        end = endInset + CustomisePageMargin,
-                        top = statusTop + if (landscape) 12.dp else 18.dp,
-                        bottom = bottomInset + 32.dp,
-                    ),
+                    .widthIn(max = contentMaxWidth)
+                    .fillMaxSize(),
             ) {
-                if (landscape) {
-                    // compact top bar in landscape so the search box sits beside the title instead of eating vertical space
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        LabBackButton(onBack = { navController.navigateUp() })
-                        Text(
-                            text = stringResource(R.string.customise_title),
-                            style = PageTitleStyle.copy(fontSize = 26.sp, lineHeight = 30.sp),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Box(Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
+                item(key = "customise_header") {
+                    if (landscape) {
+                        // compact top bar in landscape so the search box sits beside the title instead of eating vertical space
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            LabBackButton(onBack = { navController.navigateUp() })
+                            Text(
+                                text = stringResource(R.string.customise_title),
+                                style = PageTitleStyle.copy(fontSize = 26.sp, lineHeight = 30.sp),
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Box(Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
+                                SubSettingsSearchBar(query = query, onQueryChange = { query = it })
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                    } else {
+                        Column(Modifier.fillMaxWidth()) {
+                            LabBackButton(onBack = { navController.navigateUp() })
+                            Spacer(Modifier.height(14.dp))
+                            Text(text = stringResource(R.string.customise_title), style = PageTitleStyle, color = Color.White)
+                            Spacer(Modifier.height(16.dp))
                             SubSettingsSearchBar(query = query, onQueryChange = { query = it })
+                            Spacer(Modifier.height(18.dp))
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
-                } else {
-                    LabBackButton(onBack = { navController.navigateUp() })
-                    Spacer(Modifier.height(14.dp))
-                    Text(text = stringResource(R.string.customise_title), style = PageTitleStyle, color = Color.White)
-                    Spacer(Modifier.height(16.dp))
-                    SubSettingsSearchBar(query = query, onQueryChange = { query = it })
-                    Spacer(Modifier.height(18.dp))
                 }
 
                 if (shown.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.customise_nothing_matches, query),
-                        fontFamily = InterFontFamily,
-                        fontSize = 15.sp,
-                        color = Color.White.copy(alpha = 0.6f),
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
-                    )
+                    item(key = "customise_empty") {
+                        Text(
+                            text = stringResource(R.string.customise_nothing_matches, query),
+                            fontFamily = InterFontFamily,
+                            fontSize = 15.sp,
+                            color = Color.White.copy(alpha = 0.6f),
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+                        )
+                    }
                 } else if (landscape && shown.size > 1) {
-                    // two balanced columns in landscape so cards use the wide screen cleanly without crowding
-                    val left = shown.filterIndexed { index, _ -> index % 2 == 0 }
-                    val right = shown.filterIndexed { index, _ -> index % 2 == 1 }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        verticalAlignment = Alignment.Top,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            left.forEachIndexed { index, section ->
-                                if (index > 0) SectionRule()
-                                Box(Modifier.highlightTarget(section.keys)) {
-                                    CustomiseSectionContent(section, fontSectionState, bleedPager = false)
+                    val pairs = shown.chunked(2)
+                    itemsIndexed(
+                        items = pairs,
+                        key = { _, pair -> "pair_${pair[0].name}" },
+                    ) { rowIndex, pair ->
+                        Column(Modifier.fillMaxWidth()) {
+                            if (rowIndex > 0) SectionRule()
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                                verticalAlignment = Alignment.Top,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Box(Modifier.weight(1f).highlightTarget(pair[0].keys)) {
+                                    CustomiseSectionContent(pair[0], fontSectionState, bleedPager = false)
                                 }
-                            }
-                        }
-                        Column(Modifier.weight(1f)) {
-                            right.forEachIndexed { index, section ->
-                                if (index > 0) SectionRule()
-                                Box(Modifier.highlightTarget(section.keys)) {
-                                    CustomiseSectionContent(section, fontSectionState, bleedPager = false)
+                                if (pair.size > 1) {
+                                    Box(Modifier.weight(1f).highlightTarget(pair[1].keys)) {
+                                        CustomiseSectionContent(pair[1], fontSectionState, bleedPager = false)
+                                    }
+                                } else {
+                                    Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
                     }
                 } else {
-                    shown.forEachIndexed { index, section ->
-                        if (index > 0) SectionRule()
-                        Box(Modifier.highlightTarget(section.keys)) {
-                            CustomiseSectionContent(section, fontSectionState, bleedPager = !landscape)
+                    itemsIndexed(
+                        items = shown,
+                        key = { _, section -> section.name },
+                    ) { index, section ->
+                        Column(Modifier.fillMaxWidth()) {
+                            if (index > 0) SectionRule()
+                            Box(Modifier.highlightTarget(section.keys)) {
+                                CustomiseSectionContent(section, fontSectionState, bleedPager = !landscape)
+                            }
                         }
                     }
                 }

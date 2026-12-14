@@ -71,9 +71,9 @@ class MochyWidgetManager @Inject constructor(
     var hasLyricWidgets = false
         private set
 
-    // whether any widget on the home screen needs the once-a-second progress or lyric tick
+    // starts false until a placed widget is discovered so phones with no widgets skip the background tick loop
     @Volatile
-    var hasTickingWidgets = true
+    var hasTickingWidgets = false
         private set
 
     /** One update at a time: they share the cached artwork, and they no longer run on one thread. */

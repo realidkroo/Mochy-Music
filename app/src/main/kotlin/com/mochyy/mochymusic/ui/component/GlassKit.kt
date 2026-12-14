@@ -11,8 +11,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import kotlin.math.abs
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
@@ -42,14 +44,50 @@ class GlassState {
     // the backdrop render node typed as any on purpose, naming the api 29 class in a property type crashed android 8 and 9 with a missing class error all over the app
     var renderNode by mutableStateOf<Any?>(null)
     var rootPosition by mutableStateOf(Offset.Zero)
-    // bumped whenever glassRoot records a fresh display list so fallback gl surfaces skip idle captures
+    // plain coordinates for relative offset math so a root and its glass sliding together don't invalidate draw
+    internal var rootCoords: LayoutCoordinates? = null
+    internal var rawRootPosition: Offset = Offset.Zero
+    // bumped only when fallback gl readers need a frame, so api 31+ draws don't churn every frame
     internal var drawGeneration by mutableLongStateOf(0L)
+    // bumped on discard or when fresh content lands after a discard so module glass redraws cleanly
+    internal var resetGeneration by mutableLongStateOf(0L)
     // tracks whether the recorded backdrop node currently holds a valid display list without recomposing on every frame
     internal var hasBackdropContent by mutableStateOf(false)
     // count of active fallback glass readers; api 29-30 skips recording when zero
     internal val fallbackReaders = mutableIntStateOf(0)
     // notified whenever glassRoot records a fresh frame so api 29-32 fallback glass updates live instead of freezing on mount
     private val fallbackListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+    private val positionListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+    init {
+        register(this)
+    }
+
+    internal fun addPositionListener(listener: () -> Unit) {
+        positionListeners.add(listener)
+    }
+
+    internal fun removePositionListener(listener: () -> Unit) {
+        positionListeners.remove(listener)
+    }
+
+    internal fun notifyPositionChanged() {
+        val count = positionListeners.size
+        if (count == 0) return
+        for (i in 0 until count) {
+            runCatching { positionListeners[i].invoke() }
+        }
+    }
+
+    // offset of a glass surface inside this root's own coordinates, cancelling out shared sheet translations
+    internal fun relativeOffsetOf(coords: LayoutCoordinates): Offset {
+        val root = rootCoords
+        if (root != null && root.isAttached && coords.isAttached) {
+            return runCatching { root.localPositionOf(coords, Offset.Zero) }
+                .getOrElse { coords.positionInWindow() - rawRootPosition }
+        }
+        return coords.positionInWindow() - rawRootPosition
+    }
 
     internal fun addFallbackReader(onDraw: (() -> Unit)? = null) {
         if (onDraw != null) fallbackListeners.add(onDraw)
@@ -75,6 +113,21 @@ class GlassState {
         val node = renderNode ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) glassNodeDiscard(node)
         drawGeneration++
+        resetGeneration++
+    }
+
+    companion object {
+        // weak registry so hiding the window discards every screen's backdrop node, not only the root one
+        private val live = java.util.Collections.newSetFromMap(java.util.WeakHashMap<GlassState, Boolean>())
+
+        private fun register(state: GlassState) {
+            synchronized(live) { live.add(state) }
+        }
+
+        fun discardAll() {
+            val snapshot = synchronized(live) { live.toList() }
+            snapshot.forEach { runCatching { it.discard() } }
+        }
     }
 }
 
@@ -162,7 +215,18 @@ fun Modifier.damageBoundary(): Modifier =
     }
 
 fun Modifier.glassRoot(state: GlassState, isActive: () -> Boolean = { true }): Modifier = this
-    .onGloballyPositioned { state.rootPosition = it.positionInWindow() }
+    .onGloballyPositioned { coords ->
+        state.rootCoords = coords
+        val pos = coords.positionInWindow()
+        val moved = abs(pos.x - state.rawRootPosition.x) > 0.5f || abs(pos.y - state.rawRootPosition.y) > 0.5f
+        if (moved) {
+            state.rawRootPosition = pos
+            if (isActive()) {
+                state.rootPosition = pos
+                state.notifyPositionChanged()
+            }
+        }
+    }
     .drawWithCache {
         val width = size.width.toInt()
         val height = size.height.toInt()
@@ -172,6 +236,7 @@ fun Modifier.glassRoot(state: GlassState, isActive: () -> Boolean = { true }): M
         } else null
 
         state.renderNode = node
+        var wasRecording = false
 
         onDrawWithContent {
             val drawContextCanvas = drawContext.canvas
@@ -190,14 +255,24 @@ fun Modifier.glassRoot(state: GlassState, isActive: () -> Boolean = { true }): M
                     glassNodeEndRecording(node)
                 }
                 val ready = glassNodeHasContent(node)
-                if (state.hasBackdropContent != ready) state.hasBackdropContent = ready
-                state.drawGeneration++
-                if (state.fallbackReaders.intValue > 0) state.notifyFallbackReaders()
+                if (state.hasBackdropContent != ready) {
+                    state.hasBackdropContent = ready
+                    if (ready) state.resetGeneration++
+                } else if (!wasRecording && ready) {
+                    // kick module glass once when recording resumes after a transition or sheet freeze
+                    state.resetGeneration++
+                }
+                wasRecording = true
+                if (state.fallbackReaders.intValue > 0) {
+                    state.drawGeneration++
+                    state.notifyFallbackReaders()
+                }
 
                 if (ready) {
                     drawIntoCanvas { it.nativeCanvas.drawGlassNode(node) }
                 }
             } else {
+                wasRecording = false
                 if (node == null && state.hasBackdropContent) state.hasBackdropContent = false
                 drawContent()
             }
@@ -316,14 +391,19 @@ internal fun DownscaledBlur(
     // grows across the width instead (growDown true: strongest at the right), full strength ramp of the way along
     growAcross: Boolean = false,
     growRamp: Float = 1f,
+    // skip the progressive offscreen copy at zero blur when there is no tint or foundation to draw
+    skipZeroBlur: Boolean = false,
+    // skip drawing and re-blurring while covered by the open player
+    obscured: (() -> Boolean)? = null,
     draw: DrawScope.(fullSize: Size) -> Unit,
 ) {
     if (growDown != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        ProgressiveBlurBands(radius, mask, modifier, offscreen, growDown, growAcross, growRamp, draw)
+        ProgressiveBlurBands(radius, mask, modifier, offscreen, growDown, growAcross, growRamp, skipZeroBlur, obscured, draw)
         return
     }
     val currentRadius by rememberUpdatedState(radius)
     val currentOffscreen by rememberUpdatedState(offscreen)
+    val currentObscured by rememberUpdatedState(obscured)
     // A radius that animates only re-lays this out when it crosses into another resolution step.
     val low = LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.LOW
     val downscale by remember(low) { derivedStateOf { glassDownscale(currentRadius(), low) } }
@@ -349,6 +429,10 @@ internal fun DownscaledBlur(
             modifier = Modifier
                 .downscaledLayout({ downscale }, full)
                 .graphicsLayer {
+                    if (currentObscured?.invoke() == true) {
+                        renderEffect = null
+                        return@graphicsLayer
+                    }
                     val k = downscale.toFloat()
                     scaleX = k
                     scaleY = k
@@ -388,6 +472,7 @@ internal fun DownscaledBlur(
                     clip = true
                 }
         ) {
+            if (currentObscured?.invoke() == true) return@Canvas
             val k = downscale.toFloat()
             val fullSize = Size(full.width.toFloat(), full.height.toFloat())
             scale(1f / k, 1f / k, pivot = Offset.Zero) { draw(fullSize) }
@@ -452,7 +537,22 @@ fun GlassPillBackground(
         )
         return
     }
-    var position by remember { mutableStateOf(Offset.Zero) }
+    var relPosition by remember(state) { mutableStateOf(Offset.Zero) }
+    val ownCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val currentObscured by rememberUpdatedState(obscured)
+    DisposableEffect(state) {
+        val refresh = {
+            val coords = ownCoords[0]
+            if (coords != null && coords.isAttached && currentObscured?.invoke() != true) {
+                val rel = state.relativeOffsetOf(coords)
+                if (abs(rel.x - relPosition.x) > 0.5f || abs(rel.y - relPosition.y) > 0.5f) {
+                    relPosition = rel
+                }
+            }
+        }
+        state.addPositionListener(refresh)
+        onDispose { state.removePositionListener(refresh) }
+    }
 
     val (blurStrengthPx) = rememberPreference(com.mochyy.mochymusic.constants.BlurStrengthPxKey, defaultValue = 25f)
 
@@ -481,14 +581,28 @@ fun GlassPillBackground(
         return
     }
 
+    // draw uniform accent wash outside the blur when unmasked so animated detail tints never re-blur frozen chrome
+    val overlayWash = mask == null && accentWash != null
+    val skipZeroBlur = foundationColor == null && tint == Color.Transparent && (overlayWash || accentWash == null)
     DownscaledBlur(
         radius = radius,
         tileMode = tileMode,
         mask = mask,
         growDown = progressive?.let { it == BlurDirection.TopToBottom },
         growRamp = progressiveRamp,
+        skipZeroBlur = skipZeroBlur,
+        obscured = obscured,
         modifier = modifier
             .then(if (shape != null) Modifier.clip(shape) else Modifier)
+            .then(
+                if (overlayWash) {
+                    Modifier.drawWithContent {
+                        drawContent()
+                        val wash = accentWash.invoke()
+                        if (wash.alpha > 0f) drawRect(color = wash)
+                    }
+                } else Modifier
+            )
             .then(
                 // no blur below android 12 so nothing to read past the edges, low quality keeps to the bar itself, and snapping the margin to 16px steps stops animating radii from creating dozens of scratch render targets
                 if (bleed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -500,17 +614,22 @@ fun GlassPillBackground(
                     }
                 } else Modifier
             )
-            .onGloballyPositioned { position = it.positionInWindow() },
+            .onGloballyPositioned { coords ->
+                ownCoords[0] = coords
+                if (currentObscured?.invoke() == true) return@onGloballyPositioned
+                val rel = state.relativeOffsetOf(coords)
+                if (abs(rel.x - relPosition.x) > 0.5f || abs(rel.y - relPosition.y) > 0.5f) {
+                    relPosition = rel
+                }
+            },
     ) { fullSize ->
         if (foundationColor != null) {
             drawRect(color = foundationColor, size = fullSize)
         }
-        if (!disableBlur) {
+        if (!disableBlur && radius() > 0.5f) {
             val node = state.renderNode
             if (node != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && glassNodeHasContent(node)) {
-                val relX = position.x - state.rootPosition.x
-                val relY = position.y - state.rootPosition.y
-                translate(left = -relX, top = -relY) {
+                translate(left = -relPosition.x, top = -relPosition.y) {
                     drawIntoCanvas { it.nativeCanvas.drawGlassNode(node) }
                 }
             }
@@ -518,9 +637,11 @@ fun GlassPillBackground(
         if (tint != Color.Transparent) {
             drawRect(color = tint, size = fullSize)
         }
-        val wash = accentWash?.invoke()
-        if (wash != null && wash.alpha > 0f) {
-            drawRect(color = wash, size = fullSize)
+        if (!overlayWash) {
+            val wash = accentWash?.invoke()
+            if (wash != null && wash.alpha > 0f) {
+                drawRect(color = wash, size = fullSize)
+            }
         }
     }
 }
@@ -555,6 +676,7 @@ fun ProgressiveGlassBackground(
     modifier: Modifier = Modifier,
     steps: Int = 5,
     fallbackBlur: Boolean = true,
+    obscured: () -> Boolean = { false },
 ) {
     if (LookTheme.noBlur) {
         val flat = LookTheme.cardFill(foundationColor ?: Color.Black)
@@ -595,6 +717,7 @@ fun ProgressiveGlassBackground(
                 // blurred from what's really past the edge, so the hard edge doesn't smear into a glow
                 bleed = true,
                 fallbackBlur = fallbackBlur,
+                obscured = obscured,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -613,6 +736,7 @@ fun ProgressiveGlassBackground(
                 fallbackBlur = true,
                 fallbackMaskMode = if (direction == BlurDirection.TopToBottom) 1 else 2,
                 fallbackMaskParam = fade,
+                obscured = obscured,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -638,6 +762,7 @@ fun ProgressiveGlassBackground(
                 foundationColor = foundationColor,
                 mask = mask,
                 progressive = direction,
+                obscured = obscured,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -682,6 +807,7 @@ fun ProgressiveGlassBackground(
                     tint = tint,
                     foundationColor = foundationColor,
                     mask = mask,
+                    obscured = obscured,
                     modifier = Modifier
                         .fillMaxWidth()
                         .fillMaxHeight(heightFraction)

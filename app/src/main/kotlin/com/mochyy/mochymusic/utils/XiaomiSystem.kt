@@ -13,6 +13,17 @@ internal val isMiui: Boolean by lazy {
     !systemProperty("ro.miui.ui.version.name").isNullOrEmpty() || !systemProperty("ro.mi.os.version.name").isNullOrEmpty()
 }
 
+// cached once per process so settings screens never repeat a content provider ipc on every recomposition
+@Volatile
+private var cachedHyperIslandProtocol: Int? = null
+
 // hyperos 3+ reports its focus notification (super island) protocol here; 3 is the first that draws the island from miui.focus.param
-internal fun hyperIslandProtocol(context: android.content.Context): Int =
-    if (!isMiui) 0 else runCatching { android.provider.Settings.System.getInt(context.contentResolver, "notification_focus_protocol", 0) }.getOrDefault(0)
+internal fun hyperIslandProtocol(context: android.content.Context): Int {
+    if (!isMiui) return 0
+    cachedHyperIslandProtocol?.let { return it }
+    val value = runCatching {
+        android.provider.Settings.System.getInt(context.contentResolver, "notification_focus_protocol", 0)
+    }.getOrDefault(0)
+    cachedHyperIslandProtocol = value
+    return value
+}

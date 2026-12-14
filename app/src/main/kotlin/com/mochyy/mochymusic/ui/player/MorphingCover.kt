@@ -160,7 +160,6 @@ import com.mochyy.mochymusic.ui.utils.stableStatusBars
 
 @Stable
 private class MorphEndpoints(
-    val miniArtWidth: Dp,
     val miniArtHeight: Dp,
     val miniArtX: Dp,
     val miniArtY: Dp,
@@ -170,8 +169,7 @@ private class MorphEndpoints(
     val miniSkipY: Dp,
     // the wide mini player's previous button, left of play; worked out on the phone too but never drawn there
     val miniPrevX: Dp,
-    val miniTextX: Dp,
-    val miniTextWidth: Dp,
+    val firstButtonX: Dp,
     val lyricsArtSize: Dp,
     val lyricsArtX: Dp,
     val lyricsArtY: Dp,
@@ -192,7 +190,7 @@ private class MorphEndpoints(
 
 @Stable
 private class MorphEndpointsPx(
-    val miniArtWidthPx: Float,
+    val miniArtWidthProvider: () -> Float,
     val miniArtHeightPx: Float,
     val miniArtXPx: Float,
     val miniArtYPx: Float,
@@ -201,8 +199,7 @@ private class MorphEndpointsPx(
     val miniSkipXPx: Float,
     val miniSkipYPx: Float,
     val miniPrevXPx: Float,
-    val miniTextXPx: Float,
-    val miniTextWidthPx: Float,
+    val firstButtonXPx: Float,
     val lyricsArtSizePx: Float,
     val lyricsArtXPx: Float,
     val lyricsArtYPx: Float,
@@ -218,25 +215,69 @@ private class MorphEndpointsPx(
     val fullPlayYPx: Float,
     val miniHeightPx: Float,
     val fullHeightPx: Float,
-    /** the cover's box is a square stage, not the edge-to-edge region */
     val boxedStage: Boolean,
-    /** every cover but edge-to-edge travels at its mini size and only grows once it's nearly in place */
     val growLate: Boolean,
     val statusTopPx: Float,
-    /** 1dp in px */
     val dpPx: Float,
-    /** how far the controls under the cover were moved, px down; read while laying out */
     val coverOffset: () -> Float,
-    /** a module player's own cover box once it's been seen open, the cover flies there instead */
     val targetArt: () -> FloatArray? = { null },
 ) {
-    /** the full-size cover's box (x, y, width, height), its region moved with the controls under it */
-    fun fullArt(): FloatArray {
-        targetArt()?.let { return it }
+    fun miniTextXPx(): Float = miniArtXPx + miniArtWidthProvider() + 12f * dpPx
+
+    fun miniTextWidthPx(): Float = (firstButtonXPx - 10f * dpPx - miniTextXPx()).coerceAtLeast(0f)
+
+    // writes the full size cover box into an existing array so frame loops allocate nothing
+    fun fillFullArt(out: FloatArray) {
+        val target = targetArt()
+        if (target != null) {
+            out[0] = target[0]
+            out[1] = target[1]
+            out[2] = target[2]
+            out[3] = target[3]
+            return
+        }
         val offset = coverOffset()
-        if (offset == 0f) return floatArrayOf(fullArtXPx, fullArtYPx, fullArtWidthPx, fullArtHeightPx)
+        if (offset == 0f) {
+            out[0] = fullArtXPx
+            out[1] = fullArtYPx
+            out[2] = fullArtWidthPx
+            out[3] = fullArtHeightPx
+            return
+        }
         val box = coverArtBoxF(boxedStage, fullWidthPx, fullHeightPx, statusTopPx, dpPx, offset)
-        return floatArrayOf(box.x, box.y, box.width, box.height)
+        out[0] = box.x
+        out[1] = box.y
+        out[2] = box.width
+        out[3] = box.height
+    }
+
+    fun fullArt(): FloatArray = FloatArray(4).also { fillFullArt(it) }
+}
+
+// reusable crop and corner clip shape so the cover scales on the gpu without per frame relayout
+private class MorphArtShape : androidx.compose.ui.graphics.Shape {
+    var left = 0f
+    var top = 0f
+    var right = 0f
+    var bottom = 0f
+    var radiusPx = 0f
+
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density,
+    ): androidx.compose.ui.graphics.Outline {
+        val l = if (right > left) left else 0f
+        val t = if (bottom > top) top else 0f
+        val r = if (right > left) right else size.width
+        val b = if (bottom > top) bottom else size.height
+        val cr = radiusPx.coerceIn(0f, minOf(r - l, b - t) * 0.5f)
+        if (cr <= 0.001f) {
+            return androidx.compose.ui.graphics.Outline.Rectangle(androidx.compose.ui.geometry.Rect(l, t, r, b))
+        }
+        return androidx.compose.ui.graphics.Outline.Rounded(
+            androidx.compose.ui.geometry.RoundRect(l, t, r, b, androidx.compose.ui.geometry.CornerRadius(cr, cr))
+        )
     }
 }
 
@@ -285,108 +326,101 @@ private fun discWeight(
     return expanded * (1f - lyrics)
 }
 
-// where the cover's box is (x, y, width, height) at sheet progress p and lyrics progress lp
-private fun MorphEndpointsPx.artRect(p: Float, hOffset: Float, lp: Float): FloatArray {
-    val (fullX, fullY, fullW, fullH) = fullArt()
+// writes the cover box at sheet progress p and lyrics progress lp into an existing array
+private fun MorphEndpointsPx.fillArtRect(p: Float, hOffset: Float, lp: Float, out: FloatArray) {
+    fillFullArt(out)
+    val fullX = out[0]
+    val fullY = out[1]
+    val fullW = out[2]
+    val fullH = out[3]
+    val miniW = miniArtWidthProvider()
     // flying into a module's cover it zooms the whole way, the way the sheet rises, instead of growing only at the end
     val late = growLate && targetArt() == null
     val grow = coverGrowth(p, late)
     val travel = coverTravel(p, late)
-    val artW = lerpF(miniArtWidthPx, fullW, grow)
+    val artW = lerpF(miniW, fullW, grow)
     val artH = lerpF(miniArtHeightPx, fullH, grow)
     // the middle travels and the size grows round it; with both on p that's the same straight line edge-to-edge always had
-    val artX = lerpF(miniArtXPx + miniArtWidthPx / 2f, fullX + fullW / 2f, travel) - artW / 2f + hOffset
+    val artX = lerpF(miniArtXPx + miniW / 2f, fullX + fullW / 2f, travel) - artW / 2f + hOffset
     val artY = lerpF(miniArtYPx + miniArtHeightPx / 2f, fullY + fullH / 2f, travel) - artH / 2f
-    if (lp <= 0f) return floatArrayOf(artX, artY, artW, artH)
+    if (lp <= 0f) {
+        out[0] = artX
+        out[1] = artY
+        out[2] = artW
+        out[3] = artH
+        return
+    }
     val lyricsX = lerpF(miniArtXPx, lyricsArtXPx, p) + hOffset
     val lyricsY = lerpF(miniArtYPx, lyricsArtYPx, p)
-    val lyricsW = lerpF(miniArtWidthPx, lyricsArtSizePx, p)
+    val lyricsW = lerpF(miniW, lyricsArtSizePx, p)
     val lyricsH = lerpF(miniArtHeightPx, lyricsArtSizePx, p)
-    return floatArrayOf(
-        lerpF(artX, lyricsX, lp),
-        lerpF(artY, lyricsY, lp),
-        lerpF(artW, lyricsW, lp),
-        lerpF(artH, lyricsH, lp),
-    )
+    out[0] = lerpF(artX, lyricsX, lp)
+    out[1] = lerpF(artY, lyricsY, lp)
+    out[2] = lerpF(artW, lyricsW, lp)
+    out[3] = lerpF(artH, lyricsH, lp)
 }
 
-// the mirror's box: from the cover's visible bottom edge (it's zoomed by magnify) down to where the screen ends at full size, moving and shrinking with the cover
-private fun Modifier.reflectionLayout(
+// sizes the mirror once at full height and transforms it on the gpu so cover veil and reflection never relayout mid morph
+private fun Modifier.reflectionMorph(
     progressProvider: () -> Float,
     horizontalOffsetProvider: () -> Float,
     endpointsPx: MorphEndpointsPx,
     lyricsProgressProvider: () -> Float,
     magnify: () -> Float,
-) = this.layout { measurable, constraints ->
-    val (x, y, w, h) = endpointsPx.artRect(progressProvider(), horizontalOffsetProvider(), lyricsProgressProvider())
-    val full = endpointsPx.fullArt()
-    val belowRatio = ((endpointsPx.fullHeightPx - (full[1] + full[3])) / full[3].coerceAtLeast(1f)).coerceAtLeast(0f)
-    val s = magnify()
-    // tucked a couple of px under the cover, so rounding never leaves a hairline of backdrop between them
-    val tuck = 2f
-    val top = y + h * (1f + s) / 2f - tuck
-    val height = (h * (belowRatio + (1f - s) / 2f) + tuck).coerceAtLeast(1f)
-    val placeable = measurable.measure(
-        Constraints.fixed(w.toInt().coerceAtLeast(1), height.toInt().coerceAtLeast(1))
-    )
-    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x.toInt(), top.toInt()) }
-}
+    baseBox: FloatArray,
+    fullBuf: FloatArray,
+    artBuf: FloatArray,
+): Modifier = this
+    .layout { measurable, constraints ->
+        endpointsPx.fillFullArt(fullBuf)
+        val fullX = fullBuf[0]
+        val fullY = fullBuf[1]
+        val fullW = fullBuf[2].coerceAtLeast(1f)
+        val fullH = fullBuf[3].coerceAtLeast(1f)
+        val belowRatio = ((endpointsPx.fullHeightPx - (fullY + fullH)) / fullH).coerceAtLeast(0f)
+        val tuck = 2f
+        val baseTop = fullY + fullH * 1.025f - tuck
+        val baseH = (fullH * (belowRatio - 0.025f) + tuck).coerceAtLeast(1f)
+        val placedX = fullX.roundToInt()
+        val placedY = baseTop.roundToInt()
+        val fixedW = fullW.roundToInt().coerceAtLeast(1)
+        val fixedH = baseH.roundToInt().coerceAtLeast(1)
+        baseBox[0] = placedX.toFloat()
+        baseBox[1] = placedY.toFloat()
+        baseBox[2] = fixedW.toFloat()
+        baseBox[3] = fixedH.toFloat()
+        val placeable = measurable.measure(Constraints.fixed(fixedW, fixedH))
+        layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(placedX, placedY) }
+    }
+    .graphicsLayer {
+        val p = progressProvider()
+        val lp = lyricsProgressProvider()
+        if (reflectionFade(p, lp) <= 0.001f) {
+            alpha = 0f
+            return@graphicsLayer
+        }
+        alpha = 1f
+        endpointsPx.fillFullArt(fullBuf)
+        val belowRatio = ((endpointsPx.fullHeightPx - (fullBuf[1] + fullBuf[3])) / fullBuf[3].coerceAtLeast(1f)).coerceAtLeast(0f)
+        endpointsPx.fillArtRect(p, horizontalOffsetProvider(), lp, artBuf)
+        val x = artBuf[0]
+        val y = artBuf[1]
+        val w = artBuf[2]
+        val h = artBuf[3]
+        val s = magnify()
+        val tuck = 2f
+        val top = y + h * (1f + s) / 2f - tuck
+        val height = (h * (belowRatio + (1f - s) / 2f) + tuck).coerceAtLeast(1f)
+        transformOrigin = TransformOrigin(0f, 0f)
+        translationX = x - baseBox[0]
+        translationY = top - baseBox[1]
+        scaleX = (w / baseBox[2].coerceAtLeast(1f)).coerceAtLeast(0.001f)
+        scaleY = (height / baseBox[3].coerceAtLeast(1f)).coerceAtLeast(0.001f)
+    }
 
 // the mirror under the cover fades in over the last part of an open and out at the start of a close, and leaves quickly as the cover shrinks into a page header
 private fun reflectionFade(p: Float, lp: Float): Float =
     smoothstep((p - 0.45f) / 0.5f) * (1f - smoothstep(lp / 0.45f))
-
-private fun Modifier.morphLayout(
-    progressProvider: () -> Float,
-    horizontalOffsetProvider: () -> Float,
-    endpointsPx: MorphEndpointsPx,
-    element: MorphElement,
-    lyricsProgressProvider: () -> Float = { 0f },
-) = this.layout { measurable, constraints ->
-    val p = progressProvider()
-    val hOffset = horizontalOffsetProvider()
-
-    val (x, y, w, h) = when (element) {
-        MorphElement.ART -> endpointsPx.artRect(p, hOffset, lyricsProgressProvider())
-        MorphElement.PLAY -> {
-            val playX = lerpF(endpointsPx.miniPlayXPx, endpointsPx.fullPlayXPx, p)
-            val playY = lerpF(endpointsPx.miniPlayYPx, endpointsPx.fullPlayYPx, p)
-            floatArrayOf(playX, playY, -1f, -1f)
-        }
-        MorphElement.SKIP -> {
-            val skipX = lerpF(endpointsPx.miniSkipXPx, endpointsPx.fullPlayXPx + 80f, p)
-            val skipY = lerpF(endpointsPx.miniSkipYPx, endpointsPx.fullPlayYPx, p)
-            floatArrayOf(skipX, skipY, -1f, -1f)
-        }
-        MorphElement.PREVIOUS -> {
-            val previousX = lerpF(endpointsPx.miniPrevXPx, endpointsPx.fullPlayXPx - 80f, p)
-            val previousY = lerpF(endpointsPx.miniSkipYPx, endpointsPx.fullPlayYPx, p)
-            floatArrayOf(previousX, previousY, -1f, -1f)
-        }
-        MorphElement.TEXT -> {
-            val textX = lerpF(endpointsPx.miniTextXPx, endpointsPx.fullTextXPx, p) + hOffset
-            val textY = lerpF(0f, endpointsPx.fullTextYPx + endpointsPx.coverOffset(), p)
-            // fixed width during the 0..0.5 fade-out avoids per-frame text relayout and 15+ unique-size offscreen render targets
-            floatArrayOf(textX, textY, endpointsPx.miniTextWidthPx, endpointsPx.miniHeightPx)
-        }
-        MorphElement.BACKDROP -> {
-
-            val backdropH = lerpF(endpointsPx.miniHeightPx, endpointsPx.fullHeightPx, p)
-            floatArrayOf(0f, 0f, endpointsPx.fullWidthPx, backdropH)
-        }
-    }
-
-    val childConstraints = if (w > 0f && h > 0f) {
-        Constraints.fixed(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1))
-    } else {
-        constraints
-    }
-
-    val placeable = measurable.measure(childConstraints)
-    layout(constraints.maxWidth, constraints.maxHeight) {
-        placeable.place(x.toInt(), y.toInt())
-    }
-}
 
 @Composable
 fun MorphingCover(
@@ -495,15 +529,15 @@ fun MorphingCover(
     // the wide bar's pill shrinks on a short screen, and the mini player's cover and buttons with it
     val miniScale = pillFrame.height / com.mochyy.mochymusic.constants.MiniPlayerHeight
     val targetMiniArtWidth = if (isVideoActive) (48.dp * miniScale * 16f / 9f) else 48.dp * miniScale
-    val animatedMiniArtWidth by animateDpAsState(
+    // keep as state so video aspect transitions never recompose the morphing cover tree
+    val animatedMiniArtWidthState = animateDpAsState(
         targetValue = targetMiniArtWidth,
         animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
         label = "miniArtWidth"
     )
 
-    val endpoints = remember(maxWidth, maxHeight, statusBarTop, coverStyle, animatedMiniArtWidth, pillFrame) {
+    val endpoints = remember(maxWidth, maxHeight, statusBarTop, coverStyle, pillFrame) {
         val miniHeight = pillFrame.height
-        val miniArtWidth = animatedMiniArtWidth
         val miniArtHeight = 48.dp * miniScale
         // 8dp in from the pill's edge like its top and bottom, so the cover lines up with the nav bar's frist tab highlight
         val miniArtX = pillFrame.start + 8.dp
@@ -516,15 +550,11 @@ fun MorphingCover(
         val miniPlayX = miniSkipX - 8.dp - miniPlaySize
         val miniPlayY = (miniHeight - miniPlaySize) / 2
         val miniPrevX = miniPlayX - 8.dp - miniSkipSize
-
-        val miniTextX = miniArtX + miniArtWidth + 12.dp
         val firstButtonX = if (pillFrame.withPrevious) miniPrevX else miniPlayX
-        val miniTextWidth = (firstButtonX - 10.dp - miniTextX).coerceAtLeast(0.dp)
 
         val artBox = coverArtBox(coverStyle, maxWidth, maxHeight, statusBarTop)
 
         MorphEndpoints(
-            miniArtWidth = miniArtWidth,
             miniArtHeight = miniArtHeight,
             miniArtX = miniArtX,
             miniArtY = miniArtY,
@@ -533,8 +563,7 @@ fun MorphingCover(
             miniSkipX = miniSkipX,
             miniSkipY = miniSkipY,
             miniPrevX = miniPrevX,
-            miniTextX = miniTextX,
-            miniTextWidth = miniTextWidth,
+            firstButtonX = firstButtonX,
 
             lyricsArtSize = LyricsHeaderArtSize,
             lyricsArtX = LyricsHeaderArtX,
@@ -558,7 +587,7 @@ fun MorphingCover(
     val endpointsPx = remember(endpoints, density, moduleCover) {
         with(density) {
             MorphEndpointsPx(
-                miniArtWidthPx = endpoints.miniArtWidth.toPx(),
+                miniArtWidthProvider = { animatedMiniArtWidthState.value.toPx() },
                 miniArtHeightPx = endpoints.miniArtHeight.toPx(),
                 miniArtXPx = endpoints.miniArtX.toPx(),
                 miniArtYPx = endpoints.miniArtY.toPx(),
@@ -567,8 +596,7 @@ fun MorphingCover(
                 miniSkipXPx = endpoints.miniSkipX.toPx(),
                 miniSkipYPx = endpoints.miniSkipY.toPx(),
                 miniPrevXPx = endpoints.miniPrevX.toPx(),
-                miniTextXPx = endpoints.miniTextX.toPx(),
-                miniTextWidthPx = endpoints.miniTextWidth.toPx(),
+                firstButtonXPx = endpoints.firstButtonX.toPx(),
                 lyricsArtSizePx = endpoints.lyricsArtSize.toPx(),
                 lyricsArtXPx = endpoints.lyricsArtX.toPx(),
                 lyricsArtYPx = endpoints.lyricsArtY.toPx(),
@@ -701,11 +729,12 @@ fun MorphingCover(
         // a look's own mini player draws in the pill in place of mochy's words and buttons; the cover stays mochy's, so it still grows into the player
         val moduleMini = com.mochyy.mochymusic.modules.skin.ActiveSkin.mini?.takeIf { !pillFrame.merged }
         if (moduleMini != null) {
+            val miniTextStartDp = with(density) { endpointsPx.miniTextXPx().toDp() }
             com.mochyy.mochymusic.ui.player.styles.ModuleMiniPlayer(
                 mini = moduleMini,
                 carousel = carousel,
                 progress = progressProvider,
-                space = com.mochyy.mochymusic.ui.player.styles.MiniPillSpace(pillFrame.start, pillFrame.end, pillFrame.height, endpoints.miniTextX),
+                space = com.mochyy.mochymusic.ui.player.styles.MiniPillSpace(pillFrame.start, pillFrame.end, pillFrame.height, miniTextStartDp),
             )
         }
 
@@ -716,13 +745,15 @@ fun MorphingCover(
             isPlaying -> if (isEdgeToEdge) 1.05f else 1.0f
             else -> if (isEdgeToEdge) 1.0f else 0.94f
         }
-        val animatedPauseScale by animateFloatAsState(
+        // hold as state objects so toggling play or pause never recomposes the morphing cover tree
+        val animatedPauseScaleState = animateFloatAsState(
             targetValue = targetPauseScale,
             animationSpec = tween(400, easing = FastOutSlowInEasing),
             label = "pauseScale"
         )
         // the moving cover's blurred copy and mirror are drawn behind it zoomed the same, so they meet the sharp one exactly
-        val coverMagnify = remember { { animatedPauseScale } }
+        val coverMagnify = remember(animatedPauseScaleState) { { animatedPauseScaleState.value } }
+        val backdropRectScratch = remember { FloatArray(4) }
 
         SheetBackdrop(
             progressProvider = progressProvider,
@@ -738,7 +769,10 @@ fun MorphingCover(
             // the new flagship's cover fades into its moving cover's blurred copy, drawn here with its mirror in one pass
             uprightCopy = frostedCover && isEdgeToEdge && coverBlur,
             magnify = coverMagnify,
-            coverRect = { endpointsPx.artRect(progressProvider(), horizontalOffsetProvider(), lyricsProgressProvider()) },
+            coverRect = {
+                endpointsPx.fillArtRect(progressProvider(), horizontalOffsetProvider(), lyricsProgressProvider(), backdropRectScratch)
+                backdropRectScratch
+            },
             videoInfo = videoInfo,
             videoGlassState = videoGlassState,
             canvasGlassState = canvasMirror.glass,
@@ -751,10 +785,10 @@ fun MorphingCover(
         )
 
         // kept between frames: a new shape and a new colour filter each frame cost the layer more than they should
-        val artShape = remember { AnimatedCornerShape() }
+        val artShape = remember { MorphArtShape() }
         val pauseFilter = remember { SaturationFilterCache() }
         val targetPauseSaturation = if (isPlaying) 1.0f else 0.80f
-        val animatedPauseSaturation by animateFloatAsState(
+        val animatedPauseSaturationState = animateFloatAsState(
             targetValue = targetPauseSaturation,
             animationSpec = tween(400, easing = FastOutSlowInEasing),
             label = "pauseSaturation"
@@ -762,9 +796,10 @@ fun MorphingCover(
         // the squared cover swipes as whole cards: each song's picture and canvas is a rounded card that slides out frame and all
         val squaredCards = coverStyle == PlayerCoverStyle.SQUARED && !alternateStyle
         val swipesCards by androidx.compose.runtime.rememberUpdatedState(squaredCards)
-        val cardGreyFilter = remember(pauseFilter) {
+        val cardGreyFilter = remember(pauseFilter, animatedPauseSaturationState) {
             Modifier.graphicsLayer {
-                colorFilter = if (animatedPauseSaturation < 0.999f) pauseFilter.forSaturation(animatedPauseSaturation) else null
+                val sat = animatedPauseSaturationState.value
+                colorFilter = if (sat < 0.999f) pauseFilter.forSaturation(sat) else null
             }
         }
 
@@ -776,14 +811,20 @@ fun MorphingCover(
                 animationSpec = tween(650, easing = FastOutSlowInEasing),
                 label = "reflectionKept",
             )
-            val magnify = remember { { animatedPauseScale } }
+            val reflBase = remember { FloatArray(4) }
+            val reflFull = remember { FloatArray(4) }
+            val reflArt = remember { FloatArray(4) }
+            val reflCoverFull = remember { FloatArray(4) }
             Box(
-                modifier = Modifier.reflectionLayout(
+                modifier = Modifier.reflectionMorph(
                     progressProvider = progressProvider,
                     horizontalOffsetProvider = horizontalOffsetProvider,
                     endpointsPx = endpointsPx,
                     lyricsProgressProvider = lyricsProgressProvider,
-                    magnify = magnify,
+                    magnify = coverMagnify,
+                    baseBox = reflBase,
+                    fullBuf = reflFull,
+                    artBuf = reflArt,
                 )
             ) {
                 CarouselPictures(
@@ -793,8 +834,11 @@ fun MorphingCover(
                 ) { url, pictureModifier ->
                     CoverReflection(
                         url = url,
-                        coverHeight = { endpointsPx.artRect(progressProvider(), 0f, lyricsProgressProvider())[3] },
-                        magnify = magnify,
+                        coverHeight = {
+                            endpointsPx.fillFullArt(reflCoverFull)
+                            reflCoverFull[3]
+                        },
+                        magnify = coverMagnify,
                         // a playing canvas has its own moving mirror in the backdrop, the still picture's would sit on top of it
                         alpha = { reflectionFade(progressProvider(), lyricsProgressProvider()) * reflectionKept.value * (1f - canvasMirrorAlpha()) },
                         steady = frostedCover,
@@ -806,57 +850,109 @@ fun MorphingCover(
 
         // the new flagship's colour fade at the bottom, over the blurred mirror: each song's own, sliding with its cover
         if (frostedCover && isEdgeToEdge && !alternateStyle && ambient != null) {
+            val veilBase = remember { FloatArray(4) }
+            val veilFull = remember { FloatArray(4) }
+            val veilArt = remember { FloatArray(4) }
             CoverVeil(
                 carousel = carousel,
                 playingUrl = trackInfo.thumbnailUrl,
                 live = ambient,
                 alpha = { reflectionFade(progressProvider(), lyricsProgressProvider()) },
-                modifier = Modifier.reflectionLayout(
+                modifier = Modifier.reflectionMorph(
                     progressProvider = progressProvider,
                     horizontalOffsetProvider = horizontalOffsetProvider,
                     endpointsPx = endpointsPx,
                     lyricsProgressProvider = lyricsProgressProvider,
                     magnify = coverMagnify,
+                    baseBox = veilBase,
+                    fullBuf = veilFull,
+                    artBuf = veilArt,
                 ),
             )
         }
 
         // behind another style the cover is only the mini player's thumbnail faded out by 40% open, kept composed above that at alpha 0 because building it at 42% was a heavy frame mid close
         if (trackInfo.thumbnailUrl != null || isDiscStyle) {
+            val fullArtBuf = remember { FloatArray(4) }
+            val artRectBuf = remember { FloatArray(4) }
+            val placedOrigin = remember { FloatArray(2) }
+            val placedCenter = remember { FloatArray(2) }
+            // outer anchor stays at the expanded cover frame so studio measurements never fire during open or close
             Box(
                 modifier = Modifier
-                    .morphLayout(
-                        progressProvider = progressProvider,
-                        horizontalOffsetProvider = horizontalOffsetProvider,
-                        endpointsPx = endpointsPx,
-                        element = MorphElement.ART,
-                        lyricsProgressProvider = lyricsProgressProvider,
-                    )
+                    .layout { measurable, constraints ->
+                        endpointsPx.fillFullArt(fullArtBuf)
+                        val px = fullArtBuf[0].roundToInt()
+                        val py = fullArtBuf[1].roundToInt()
+                        val pw = fullArtBuf[2].roundToInt().coerceAtLeast(1)
+                        val ph = fullArtBuf[3].roundToInt().coerceAtLeast(1)
+                        placedOrigin[0] = px.toFloat()
+                        placedOrigin[1] = py.toFloat()
+                        val placeable = measurable.measure(Constraints.fixed(pw, ph))
+                        layout(constraints.maxWidth, constraints.maxHeight) {
+                            placeable.place(px, py)
+                        }
+                    }
                     .then(studioArtModifier)
+                    .then(
+                        if (onArtBoundsChanged != null) {
+                            Modifier.onGloballyPositioned { onArtBoundsChanged(it.boundsInRoot()) }
+                        } else Modifier
+                    )
+            ) {
+            // fixed square layer morphed smoothly on the gpu so zero relayout or pixel snapping jitter happens mid spring
+            Box(
+                modifier = Modifier
+                    .layout { measurable, constraints ->
+                        val side = maxOf(constraints.maxWidth, constraints.maxHeight).coerceAtLeast(1)
+                        val offX = (constraints.maxWidth - side) / 2
+                        val offY = (constraints.maxHeight - side) / 2
+                        placedCenter[0] = placedOrigin[0] + offX + side * 0.5f
+                        placedCenter[1] = placedOrigin[1] + offY + side * 0.5f
+                        val placeable = measurable.measure(Constraints.fixed(side, side))
+                        layout(constraints.maxWidth, constraints.maxHeight) {
+                            placeable.place(offX, offY)
+                        }
+                    }
                     .graphicsLayer {
                         val p = progressProvider()
+                        val lp = lyricsProgressProvider()
+                        endpointsPx.fillArtRect(p, horizontalOffsetProvider(), lp, artRectBuf)
+                        val artX = artRectBuf[0]
+                        val artY = artRectBuf[1]
+                        val artW = artRectBuf[2]
+                        val artH = artRectBuf[3]
+
                         // flying into a module's own cover it stays whole until that cover takes over, otherwise it fades out by 40% open
                         val intoModule = moduleCover && com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.rect != null
                         if (alternateStyle) {
                             alpha = if (intoModule) 1f - com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.handoff(p) else (1f - p / 0.4f).coerceIn(0f, 1f)
                         }
 
-                        // the module's cover already shrinks itself when paused, and the box it flies to is that shrunk one
-                        scaleX = if (intoModule) 1f else animatedPauseScale
-                        scaleY = if (intoModule) 1f else animatedPauseScale
-                        // a colour filter on a resizing layer allocates a unique exact-size offscreen fbo every frame of the spring, so apply it here only when settled and fold it into coverMorphFade's bucketed saveLayer while flying
+                        val side = size.width.coerceAtLeast(1f)
+                        val uScale = maxOf(artW / side, artH / side).coerceAtLeast(0.001f)
+                        val pauseScale = if (intoModule) 1f else animatedPauseScaleState.value
+                        val totalScale = uScale * pauseScale
+
+                        transformOrigin = TransformOrigin.Center
+                        translationX = (artX + artW * 0.5f) - placedCenter[0]
+                        translationY = (artY + artH * 0.5f) - placedCenter[1]
+                        scaleX = totalScale
+                        scaleY = totalScale
+
                         val settled = p <= 0.001f || p >= 0.999f
                         val clipped = !isDiscStyle ||
                             discWeight(progressProvider, lyricsProgressProvider) < 0.5f
+                        val sat = animatedPauseSaturationState.value
                         // squared cards clip and grey themselves, a clip or filter here would cut them off at the frame mid-swipe
-                        colorFilter = if (settled && clipped && !squaredCards && animatedPauseSaturation < 0.999f) {
-                            pauseFilter.forSaturation(animatedPauseSaturation)
+                        colorFilter = if (settled && clipped && !squaredCards && sat < 0.999f) {
+                            pauseFilter.forSaturation(sat)
                         } else {
                             null
                         }
 
                         // a squared card only leaves its frame on the full-size cover, as the mini player's or the lyrics header's thumbnail it stays inside
-                        val cardsLeaveFrame = squaredCards && p > 0.98f && lyricsProgressProvider() < 0.02f
+                        val cardsLeaveFrame = squaredCards && p > 0.98f && lp < 0.02f
                         clip = clipped && !cardsLeaveFrame
 
                         val expandedRadius = when {
@@ -864,9 +960,18 @@ fun MorphingCover(
                             coverStyle == PlayerCoverStyle.SQUARED -> SquaredCoverCornerRadius
                             else -> 0.dp
                         }
-                        // the corners round with the size, so a cover still travelling small keeps its thumbnail corners
-                        val base = lerp(ThumbnailCornerRadius, expandedRadius, coverGrowth(p, endpointsPx.growLate))
-                        artShape.radius = lerp(base, LyricsHeaderCornerRadius, lyricsProgressProvider())
+                        // corners grow along the same curve as cover size, including linear flight into a module cover
+                        val base = lerp(ThumbnailCornerRadius, expandedRadius, coverGrowth(p, endpointsPx.growLate && !intoModule))
+                        val radiusPx = lerp(base, LyricsHeaderCornerRadius, lp).toPx()
+                        val localW = (artW / uScale).coerceAtMost(side)
+                        val localH = (artH / uScale).coerceAtMost(side)
+                        val left = (side - localW) * 0.5f
+                        val top = (side - localH) * 0.5f
+                        artShape.left = left
+                        artShape.top = top
+                        artShape.right = left + localW
+                        artShape.bottom = top + localH
+                        artShape.radiusPx = radiusPx / uScale
                         shape = artShape
                     }
                     .pointerInput(Unit) {
@@ -919,7 +1024,7 @@ fun MorphingCover(
                                             // a card travels its width plus the gap, so the finger has to too to stay 1:1
                                             size.width.toFloat() + SquaredCardGap.toPx()
                                         } else {
-                                            size.width.toFloat()
+                                            endpointsPx.fullArtWidthPx.coerceAtLeast(1f)
                                         }
                                         hasPrevious = player?.hasPreviousMediaItem() == true
                                         hasNext = player?.hasNextMediaItem() == true
@@ -943,11 +1048,6 @@ fun MorphingCover(
                             }
                         }
                     }
-                    .then(
-                        if (onArtBoundsChanged != null) {
-                            Modifier.onGloballyPositioned { onArtBoundsChanged(it.boundsInRoot()) }
-                        } else Modifier
-                    )
             ) {
 
                 // what the new flagship's sharp cover fades into: only visible once the sharp cover's bottom fade starts past halfway open
@@ -966,13 +1066,16 @@ fun MorphingCover(
                                     val lp = lyricsProgressProvider()
                                     (p > 0.001f && p < 0.999f) || (lp > 0.001f && lp < 0.999f)
                                 },
-                                saturation = { if (!squaredCards && (!isDiscStyle || discWeight(progressProvider, lyricsProgressProvider) < 0.5f)) animatedPauseSaturation else 1f },
+                                saturation = { if (!squaredCards && (!isDiscStyle || discWeight(progressProvider, lyricsProgressProvider) < 0.5f)) animatedPauseSaturationState.value else 1f },
+                                bounds = artShape,
                             )
                     ) {
                         CarouselPictures(
                             carousel = carousel,
                             fallbackUrl = trackInfo.thumbnailUrl,
                             modifier = Modifier.fillMaxSize(),
+                            pageWidth = if (!endpointsPx.boxedStage) ({ endpointsPx.fullArtWidthPx }) else null,
+                            pageClipShape = if (!endpointsPx.boxedStage) artShape else null,
                         ) { url, pictureModifier ->
                             BlurredCoverPicture(
                                 url = url,
@@ -1013,7 +1116,8 @@ fun MorphingCover(
                                 val lp = lyricsProgressProvider()
                                 (p > 0.001f && p < 0.999f) || (lp > 0.001f && lp < 0.999f)
                             },
-                            saturation = { if (!squaredCards && (!isDiscStyle || discWeight(progressProvider, lyricsProgressProvider) < 0.5f)) animatedPauseSaturation else 1f },
+                            saturation = { if (!squaredCards && (!isDiscStyle || discWeight(progressProvider, lyricsProgressProvider) < 0.5f)) animatedPauseSaturationState.value else 1f },
+                            bounds = artShape,
                         )
                 ) {
 
@@ -1024,6 +1128,8 @@ fun MorphingCover(
                     parallax = if (squaredCards) 0f else 0.3f,
                     cardShape = if (squaredCards) artShape else null,
                     cardGap = if (squaredCards) SquaredCardGap else 0.dp,
+                    pageWidth = if (!squaredCards && !endpointsPx.boxedStage) ({ endpointsPx.fullArtWidthPx }) else null,
+                    pageClipShape = if (!squaredCards && !endpointsPx.boxedStage) artShape else null,
                 ) { url, pictureModifier ->
                     CoverPicture(
                         thumbnailUrl = url,
@@ -1064,10 +1170,11 @@ fun MorphingCover(
                                 .fillMaxSize()
                                 .graphicsLayer {
                                     val o = carousel?.offsetOfSong(info.mediaId) ?: carousel?.playingOffset ?: 0f
+                                    val stepW = if (squaredCards) size.width + SquaredCardGap.toPx() else endpointsPx.fullArtWidthPx
                                     // on a squared card the canvas is part of the card, so it moves and rounds with it
-                                    translationX = o * (size.width + if (squaredCards) SquaredCardGap.toPx() else 0f)
+                                    translationX = o * stepW
                                     alpha = if (kotlin.math.abs(o) >= 1f) 0f else 1f
-                                    if (squaredCards) shape = artShape
+                                    if (squaredCards || !endpointsPx.boxedStage) shape = artShape
                                     clip = true
                                 }
                                 .then(if (squaredCards) cardGreyFilter else Modifier)
@@ -1120,7 +1227,7 @@ fun MorphingCover(
                         carousel = carousel,
                         // greyed here only where the cover's layer above doesn't grey it already
                         saturationProvider = {
-                            if (discWeight(progressProvider, lyricsProgressProvider) < 0.5f) 1f else animatedPauseSaturation
+                            if (discWeight(progressProvider, lyricsProgressProvider) < 0.5f) 1f else animatedPauseSaturationState.value
                         },
                         modifier = Modifier
                             .fillMaxSize()
@@ -1170,6 +1277,7 @@ fun MorphingCover(
                     }
                 }
             }
+            }
         }
 
         if (moduleMini == null) {
@@ -1187,15 +1295,11 @@ fun MorphingCover(
 
             Box(
                 modifier = Modifier
-                    .morphLayout(
-                        progressProvider = progressProvider,
-                        horizontalOffsetProvider = { 0f },
-                        endpointsPx = endpointsPx,
-                        element = MorphElement.PLAY,
-                    )
                     .requiredSize(miniPlaySize)
                     .graphicsLayer {
                         val p = progressProvider()
+                        translationX = lerpF(endpointsPx.miniPlayXPx, endpointsPx.fullPlayXPx, p)
+                        translationY = lerpF(endpointsPx.miniPlayYPx, endpointsPx.fullPlayYPx, p)
                         val playScale = 1f + (p * 1.0f)
                         scaleX = playScale
                         scaleY = playScale
@@ -1223,15 +1327,11 @@ fun MorphingCover(
 
             Box(
                 modifier = Modifier
-                    .morphLayout(
-                        progressProvider = progressProvider,
-                        horizontalOffsetProvider = { 0f },
-                        endpointsPx = endpointsPx,
-                        element = MorphElement.SKIP,
-                    )
                     .requiredSize(miniPlaySize)
                     .graphicsLayer {
                         val p = progressProvider()
+                        translationX = lerpF(endpointsPx.miniSkipXPx, endpointsPx.fullPlayXPx + 80f, p)
+                        translationY = lerpF(endpointsPx.miniSkipYPx, endpointsPx.fullPlayYPx, p)
                         val playScale = 1f + (p * 1.0f)
                         scaleX = playScale
                         scaleY = playScale
@@ -1271,15 +1371,11 @@ private fun MiniPreviousButton(progressProvider: () -> Float, endpointsPx: Morph
     val cycle = remember { SkipCycleState() }
     Box(
         modifier = Modifier
-            .morphLayout(
-                progressProvider = progressProvider,
-                horizontalOffsetProvider = { 0f },
-                endpointsPx = endpointsPx,
-                element = MorphElement.PREVIOUS,
-            )
             .requiredSize(size)
             .graphicsLayer {
                 val p = progressProvider()
+                translationX = lerpF(endpointsPx.miniPrevXPx, endpointsPx.fullPlayXPx - 80f, p)
+                translationY = lerpF(endpointsPx.miniSkipYPx, endpointsPx.fullPlayYPx, p)
                 val scale = 1f + p
                 scaleX = scale
                 scaleY = scale
@@ -1353,15 +1449,17 @@ private fun MiniSongInfo(
     val miniTextShown by remember { derivedStateOf { progressProvider() < 0.5f } }
     if (miniTextShown) Box(
         modifier = Modifier
-            .morphLayout(
-                progressProvider = progressProvider,
-                horizontalOffsetProvider = horizontalOffsetProvider,
-                endpointsPx = endpointsPx,
-                element = MorphElement.TEXT,
-            )
+            .layout { measurable, constraints ->
+                val w = endpointsPx.miniTextWidthPx().roundToInt().coerceAtLeast(1)
+                val h = endpointsPx.miniHeightPx.roundToInt().coerceAtLeast(1)
+                val placeable = measurable.measure(Constraints.fixed(w, h))
+                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
+            }
             .graphicsLayer {
-                alpha = (1f - (progressProvider() / 0.5f)).coerceIn(0f, 1f)
-
+                val p = progressProvider()
+                translationX = lerpF(endpointsPx.miniTextXPx(), endpointsPx.fullTextXPx, p) + horizontalOffsetProvider()
+                translationY = lerpF(0f, endpointsPx.fullTextYPx + endpointsPx.coverOffset(), p)
+                alpha = (1f - (p / 0.5f)).coerceIn(0f, 1f)
                 compositingStrategy = CompositingStrategy.Offscreen
             }
             .drawWithCache {
@@ -1427,9 +1525,9 @@ private fun CoverPicture(thumbnailUrl: String?, modifier: Modifier = Modifier, z
     val context = LocalContext.current
     val imageRequest = remember(thumbnailUrl) {
         ImageRequest.Builder(context)
-            .data(thumbnailUrl?.resize(1200, 1200))
+            .data(thumbnailUrl?.resize(800, 800))
             .allowHardware(true)
-            .size(CoilSize(1200, 1200))
+            .size(CoilSize(800, 800))
             .precision(Precision.INEXACT)
             .crossfade(false)
             .build()
@@ -1596,13 +1694,16 @@ private fun VideoBackdropBlur(
     val (force1500pxBlur) = rememberPreference(ForceYtBackdropBlur1500Key, defaultValue = false)
     if (disableBlur) return
 
-    var backdropPosInWindow by remember { mutableStateOf(Offset.Zero) }
+    // kept off snapshot state so sliding the sheet never triggers composition during video backdrop draws
+    val backdropPos = remember { FloatArray(2) }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .onGloballyPositioned {
-                backdropPosInWindow = it.positionInWindow()
+                val p = it.positionInWindow()
+                backdropPos[0] = p.x
+                backdropPos[1] = p.y
             }
     ) {
         // the video's mirror, flipped flush under its frame and scaled a touch to fill the backdrop without a gap
@@ -1619,12 +1720,12 @@ private fun VideoBackdropBlur(
             val hasValidRootPos = videoWindowX > 0f || videoWindowY > 0f
 
             val videoLeft = if (hasValidRootPos) {
-                videoWindowX - backdropPosInWindow.x
+                videoWindowX - backdropPos[0]
             } else {
                 (full.width - nodeWidth) / 2f
             }
             val videoTop = if (hasValidRootPos) {
-                videoWindowY - backdropPosInWindow.y
+                videoWindowY - backdropPos[1]
             } else {
                 (full.height * 0.35f) - (nodeHeight / 2f)
             }
@@ -1636,10 +1737,13 @@ private fun VideoBackdropBlur(
                 val m = magnify()
                 val centre = Offset(r[0] + r[2] / 2f, r[1] + r[3] / 2f)
                 val bottom = centre.y + r[3] * m / 2f
+                val s = maxOf(r[2] / nodeWidth, r[3] / nodeHeight)
+                val ox = r[0] + (r[2] - nodeWidth * s) * 0.5f
+                val oy = r[1] + (r[3] - nodeHeight * s) * 0.5f
                 val placeCopy: androidx.compose.ui.graphics.drawscope.DrawTransform.() -> Unit = {
                     scale(m, m, centre)
-                    translate(left = r[0], top = r[1])
-                    scale(r[2] / nodeWidth, r[3] / nodeHeight, Offset.Zero)
+                    translate(left = ox, top = oy)
+                    scale(s, s, Offset.Zero)
                 }
                 withTransform(placeCopy) {
                     drawIntoCanvas { it.nativeCanvas.drawGlassNode(node) }
@@ -1695,6 +1799,7 @@ private fun Modifier.coverMorphFade(
     bottomShare: Float = CoverEdgeFadeFraction,
     inFlight: () -> Boolean = { false },
     saturation: () -> Float = { 1f },
+    bounds: MorphArtShape? = null,
 ): Modifier = this
     .graphicsLayer {
         val settled = !inFlight()
@@ -1716,11 +1821,14 @@ private fun Modifier.coverMorphFade(
             return@drawWithContent
         }
         val native = drawContext.canvas.nativeCanvas
-        val w = size.width
-        val h = size.height
+        val hasBounds = bounds != null && bounds.right > bounds.left && bounds.bottom > bounds.top
+        val left = if (hasBounds) bounds!!.left else 0f
+        val top = if (hasBounds) bounds!!.top else 0f
+        val w = if (hasBounds) bounds!!.right - left else size.width
+        val h = if (hasBounds) bounds!!.bottom - top else size.height
         // saveLayer uses Skia's approximate bucketed scratch pool while resizing instead of leaking dozens of exact-size RenderTargets
         val layerSave = if (flying) {
-            native.saveLayer(0f, 0f, w, h, if (needsSat) CoverFadeMask.saturationPaint(sat) else null)
+            native.saveLayer(left, top, left + w, top + h, if (needsSat) CoverFadeMask.saturationPaint(sat) else null)
         } else {
             -1
         }
@@ -1730,12 +1838,12 @@ private fun Modifier.coverMorphFade(
                 if (s > 0f) {
                     val band = w * CoverSideFadeFraction * s
                     // left edge, then the right one mirrored onto it
-                    CoverFadeMask.erase(native, s) { scale(band, h) }
-                    CoverFadeMask.erase(native, s) { translate(w, 0f); scale(-band, h) }
+                    CoverFadeMask.erase(native, s) { translate(left, top); scale(band, h) }
+                    CoverFadeMask.erase(native, s) { translate(left + w, top); scale(-band, h) }
                 }
                 if (b > 0f) {
                     // turned so the gradient runs up from the bottom edge
-                    CoverFadeMask.erase(native, b) { translate(0f, h); rotate(-90f); scale(h * bottomShare, w) }
+                    CoverFadeMask.erase(native, b) { translate(left, top + h); rotate(-90f); scale(h * bottomShare, w) }
                 }
             }
         } finally {
@@ -1948,17 +2056,12 @@ private fun SheetBackdrop(
     }
     if (!composed) return
     val containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+    // parent bottom sheet clips to the animated pill height, so backdrop stays full size with zero per frame relayout
     Box(
         modifier = Modifier
-            .morphLayout(
-                progressProvider = progressProvider,
-                horizontalOffsetProvider = { 0f },
-                endpointsPx = endpointsPx,
-                element = MorphElement.BACKDROP,
-            )
+            .fillMaxSize()
             .graphicsLayer {
                 alpha = sheetBackdropAlpha(progressProvider())
-                clip = true
             }
             .background(containerColor)
     ) {

@@ -500,6 +500,7 @@ private fun TickerLine(
         }
     }
 
+    val fadeCache = remember { TickerFadeCache() }
     Box(
         contentAlignment = Alignment.CenterStart,
         modifier = Modifier
@@ -519,12 +520,7 @@ private fun TickerLine(
                 val right = ((overflow - scroll.floatValue) / fade).coerceIn(0f, 1f)
                 val edge = (fade / size.width).coerceIn(0f, 0.5f)
                 drawRect(
-                    brush = Brush.horizontalGradient(
-                        0f to Color.Black.copy(alpha = 1f - left),
-                        edge to Color.Black,
-                        1f - edge to Color.Black,
-                        1f to Color.Black.copy(alpha = 1f - right),
-                    ),
+                    brush = fadeCache.brush(left, right, edge),
                     blendMode = BlendMode.DstIn,
                 )
             },
@@ -568,5 +564,34 @@ private fun TickerLine(
                 )
             }
         }
+    }
+}
+
+// caches the horizontal edge fade brush so scrolling tickers skip per frame gradient allocations
+private class TickerFadeCache {
+    private var lastLeft = Float.NaN
+    private var lastRight = Float.NaN
+    private var lastEdge = Float.NaN
+    private var cached: Brush? = null
+
+    fun brush(left: Float, right: Float, edge: Float): Brush {
+        val prev = cached
+        if (
+            prev != null &&
+            kotlin.math.abs(left - lastLeft) < 0.005f &&
+            kotlin.math.abs(right - lastRight) < 0.005f &&
+            kotlin.math.abs(edge - lastEdge) < 0.005f
+        ) {
+            return prev
+        }
+        lastLeft = left
+        lastRight = right
+        lastEdge = edge
+        return Brush.horizontalGradient(
+            0f to Color.Black.copy(alpha = 1f - left),
+            edge to Color.Black,
+            1f - edge to Color.Black,
+            1f to Color.Black.copy(alpha = 1f - right),
+        ).also { cached = it }
     }
 }

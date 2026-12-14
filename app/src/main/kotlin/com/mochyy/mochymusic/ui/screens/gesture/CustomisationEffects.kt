@@ -3,7 +3,7 @@
 package com.mochyy.mochymusic.ui.screens.gesture
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -12,7 +12,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -20,11 +19,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -421,22 +418,26 @@ private fun PillSwitchRow(title: String, checked: Boolean, onCheckedChange: (Boo
 // a small two-way picker with a white pill sliding to the chosen side
 @Composable
 private fun MiniSegmented(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, enabled: Boolean) {
-    BoxWithConstraints(
+    val count = options.size.coerceAtLeast(1)
+    val slide = animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f),
+        label = "miniSegment",
+    )
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(24.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MiniSegmentTrackShape)
             .background(LabColors.Card)
             .padding(2.dp),
     ) {
-        val segment = maxWidth / options.size
-        val offset by animateDpAsState(segment * selectedIndex, spring(dampingRatio = 0.82f, stiffness = 520f), label = "miniSegment")
         Box(
             Modifier
-                .offset(x = offset)
-                .width(segment)
+                .fillMaxWidth(1f / count)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(10.dp))
+                .graphicsLayer { translationX = slide.value * size.width }
+                .clip(MiniSegmentThumbShape)
                 .background(Color.White),
         )
         Row(Modifier.fillMaxWidth().fillMaxHeight()) {
@@ -459,3 +460,6 @@ private fun MiniSegmented(options: List<String>, selectedIndex: Int, onSelect: (
         }
     }
 }
+
+private val MiniSegmentTrackShape = RoundedCornerShape(12.dp)
+private val MiniSegmentThumbShape = RoundedCornerShape(10.dp)

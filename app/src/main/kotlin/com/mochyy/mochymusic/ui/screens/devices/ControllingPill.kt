@@ -30,11 +30,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.link.phone.PhoneLinkHost
 import com.mochyy.mochymusic.link.remote.RemoteTarget
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.RemoteFocus
@@ -47,6 +49,11 @@ private val AwayRed = Color(0xFFFF5C5C)
 // a small pill over the mini player while this phone steers another device: its icon and a green or red light, tapping it opens that device
 @Composable
 fun ControllingPill(modifier: Modifier = Modifier) {
+    // stay completely dormant while no device is paired so opening the app never boots phone link
+    val context = LocalContext.current
+    val hostLive by PhoneLinkHost.instantiated.collectAsState()
+    val hasLink = remember(context, hostLive) { hostLive || PhoneLinkHost.hasPairedDevices(context) }
+    if (!hasLink) return
     val link = rememberDevicesLink()
     val target by link.remote.target.collectAsState()
     val reachable by link.remote.reachable.collectAsState()

@@ -24,7 +24,9 @@ import java.io.DataOutputStream
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
@@ -43,22 +45,33 @@ class CrossmixAnalysisRepository(
     private val failures = ConcurrentHashMap<String, String>()
     private val cacheDir = File(context.cacheDir, "crossmix-analysis-v2").also { it.mkdirs() }
 
-    // single linux background-priority worker so song starts stay on efficiency cores instead of starving ui
+    // core timeout lets idle analysis workers exit after thirty seconds instead of staying resident forever so it wont overload things like indonesian president fuhkin does
     @Volatile private var quietThreadId = 0
-    private val dispatcher = Executors.newSingleThreadExecutor { runnable ->
+    private val dispatcher = ThreadPoolExecutor(
+        1,
+        1,
+        30L,
+        TimeUnit.SECONDS,
+        LinkedBlockingQueue(),
+    ) { runnable ->
         Thread({
             quietThreadId = android.os.Process.myTid()
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
             runnable.run()
         }, "crossmix-analysis").apply { isDaemon = true }
-    }.asCoroutineDispatcher()
-    // the transition editor's reads: someone is watching the wave load, so each song gets its own thread out of the background group
-    private val editorDispatcher = Executors.newFixedThreadPool(2) { runnable ->
+    }.apply { allowCoreThreadTimeOut(true) }.asCoroutineDispatcher()
+    private val editorDispatcher = ThreadPoolExecutor(
+        2,
+        2,
+        30L,
+        TimeUnit.SECONDS,
+        LinkedBlockingQueue(),
+    ) { runnable ->
         Thread({
             android.os.Process.setThreadPriority(EditorPriority)
             runnable.run()
         }, "mixit-analysis").apply { isDaemon = true }
-    }.asCoroutineDispatcher()
+    }.apply { allowCoreThreadTimeOut(true) }.asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val editorsWaitingOnQuiet = AtomicInteger(0)
 

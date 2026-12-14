@@ -389,25 +389,28 @@ private fun LazyListScope.libraryAllTab(
             Spacer(modifier = Modifier.height(16.dp))
         }
         item(key = "pinned_grid") {
-            // chunked rows rather than a nested lazy grid, a scrolling grid inside a scrolling column has no bounded height and nine items never need their own scroller
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(horizontal = SearchHorizontalPadding)) {
-                // three across on a phone held upright; on its side three filled the width and each tile was taller than the screen
-                val columns = ceil((maxWidth + PinnedGap) / (PinnedTileMax + PinnedGap)).toInt().coerceIn(3, 9)
-                Column(verticalArrangement = Arrangement.spacedBy(PinnedGap)) {
-                    pinnedItems.take(9).chunked(columns).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(PinnedGap)) {
-                            row.forEach { item ->
-                                LibraryPinnedTile(
-                                    thumbnailUrl = item.thumbnail,
-                                    sharedElementKey = com.mochyy.mochymusic.ui.component.coverTransitionKey(item),
-                                    onClick = { onOpen(item) },
-                                    onLongClick = { onUnpin(item.id) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            // Keeps the last row's tiles the same size as a full row's.
-                            repeat(columns - row.size) { Spacer(modifier = Modifier.weight(1f)) }
+            val contentWidth = with(androidx.compose.ui.platform.LocalDensity.current) {
+                androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp()
+            } - SearchHorizontalPadding * 2
+            // three across on a phone held upright; on its side three filled the width and each tile was taller than the screen
+            val columns = ceil((contentWidth + PinnedGap) / (PinnedTileMax + PinnedGap)).toInt().coerceIn(3, 9)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(PinnedGap),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = SearchHorizontalPadding),
+            ) {
+                pinnedItems.take(9).chunked(columns).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(PinnedGap)) {
+                        row.forEach { item ->
+                            LibraryPinnedTile(
+                                thumbnailUrl = item.thumbnail,
+                                sharedElementKey = com.mochyy.mochymusic.ui.component.coverTransitionKey(item),
+                                onClick = { onOpen(item) },
+                                onLongClick = { onUnpin(item.id) },
+                                modifier = Modifier.weight(1f),
+                            )
                         }
+                        // Keeps the last row's tiles the same size as a full row's.
+                        repeat(columns - row.size) { Spacer(modifier = Modifier.weight(1f)) }
                     }
                 }
             }

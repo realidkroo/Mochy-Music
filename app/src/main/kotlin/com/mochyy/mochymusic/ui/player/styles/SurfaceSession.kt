@@ -135,6 +135,27 @@ internal object SurfaceSession {
             requestedAsset = null
             requestedDataDir = null
             requestedExtras = emptyList()
+            buffers?.forEach { it.recycle() }
+            buffers = null
+            images = null
+            pixelScratch = null
+            state = SurfaceState.Idle
+            lock.notifyAll()
+        }
+    }
+
+    // tears down idle surface thread and bitmaps when no screen is attached so background playback holds zero module surface memory
+    fun trimMemory() {
+        synchronized(lock) {
+            if (attachedCount > 0) return
+            stopped = true
+            setPausedLocked(true)
+            bridge = null
+            thread = null
+            requestedAsset = null
+            requestedDataDir = null
+            requestedExtras = emptyList()
+            buffers?.forEach { it.recycle() }
             buffers = null
             images = null
             pixelScratch = null

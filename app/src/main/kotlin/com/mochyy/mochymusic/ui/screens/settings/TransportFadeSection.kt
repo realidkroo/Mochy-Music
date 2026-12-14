@@ -170,13 +170,13 @@ private fun secondsText(seconds: Float): String =
 // the white line is the volume through a fade, the red one the effect riding on it; off, the fade is a hard cut
 @Composable
 private fun FadeCurvePicture(enabled: Boolean, seconds: Float, effect: TransportEffect) {
-    val softness by animateFloatAsState(if (enabled) 1f else 0f, spring(dampingRatio = 0.85f, stiffness = 260f), label = "softness")
-    val span by animateFloatAsState(
+    val softnessState = animateFloatAsState(if (enabled) 1f else 0f, spring(dampingRatio = 0.85f, stiffness = 260f), label = "softness")
+    val spanState = animateFloatAsState(
         0.12f + 0.5f * (seconds - TransportFadeMinSeconds) / (TransportFadeMaxSeconds - TransportFadeMinSeconds),
         spring(dampingRatio = 0.85f, stiffness = 220f),
         label = "span",
     )
-    val redOn by animateFloatAsState(if (effect != TransportEffect.OFF) 1f else 0f, tween(380), label = "red")
+    val redOnState = animateFloatAsState(if (effect != TransportEffect.OFF) 1f else 0f, tween(380), label = "red")
     // a new effect draws its red line in over the old one
     var shown by remember { mutableStateOf(effect) }
     var previous by remember { mutableStateOf(effect) }
@@ -193,8 +193,14 @@ private fun FadeCurvePicture(enabled: Boolean, seconds: Float, effect: Transport
     val onScreen = rememberOnScreen()
     val held = rememberPicturesHeld(onScreen)
     val time = rememberLabTime(held) { enabled }
+    val scratchPath = remember { Path() }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val curveStroke = remember(density) { Stroke(with(density) { 1.6.dp.toPx() }, cap = StrokeCap.Round) }
 
     Canvas(Modifier.fillMaxSize().trackOnScreen(onScreen)) {
+        val softness = softnessState.value
+        val span = spanState.value
+        val redOn = redOnState.value
         val left = 24.dp.toPx()
         val right = size.width - 24.dp.toPx()
         val top = size.height * 0.27f
@@ -211,18 +217,17 @@ private fun FadeCurvePicture(enabled: Boolean, seconds: Float, effect: Transport
         }
         fun yOf(level: Float) = top + (bottom - top) * level
 
-        val stroke = 1.6.dp.toPx()
         val nudge = Offset(7.dp.toPx() * redOn, -10.dp.toPx() * redOn)
 
         // the red line first, so the white volume line reads on top where they meet
         if (redOn > 0.01f) {
             val oldAlpha = (1f - swap.value) * redOn
             if (oldAlpha > 0.01f && previous != TransportEffect.OFF) {
-                drawCurve(left, right, nudge, EffectRed.copy(alpha = oldAlpha), stroke) { yOf(redShape(previous, u(it), white(it))) }
+                drawCurve(scratchPath, left, right, nudge, EffectRed.copy(alpha = oldAlpha), curveStroke) { yOf(redShape(previous, u(it), white(it))) }
             }
-            drawCurve(left, right, nudge, EffectRed.copy(alpha = redOn * swap.value), stroke) { yOf(redShape(shown, u(it), white(it))) }
+            drawCurve(scratchPath, left, right, nudge, EffectRed.copy(alpha = redOn * swap.value), curveStroke) { yOf(redShape(shown, u(it), white(it))) }
         }
-        drawCurve(left, right, Offset.Zero, Color.White, stroke) { yOf(white(it)) }
+        drawCurve(scratchPath, left, right, Offset.Zero, Color.White, curveStroke) { yOf(white(it)) }
 
         // a playhead riding the fade, with the red layer's own dot beside it
         if (enabled) {
@@ -240,8 +245,8 @@ private fun FadeCurvePicture(enabled: Boolean, seconds: Float, effect: Transport
     }
 }
 
-private fun DrawScope.drawCurve(left: Float, right: Float, offset: Offset, color: Color, width: Float, y: (Float) -> Float) {
-    val path = Path()
+private fun DrawScope.drawCurve(path: Path, left: Float, right: Float, offset: Offset, color: Color, stroke: Stroke, y: (Float) -> Float) {
+    path.reset()
     var x = left
     path.moveTo(x + offset.x, y(x) + offset.y)
     val step = 1.5.dp.toPx()
@@ -249,7 +254,7 @@ private fun DrawScope.drawCurve(left: Float, right: Float, offset: Offset, color
         x = (x + step).coerceAtMost(right)
         path.lineTo(x + offset.x, y(x) + offset.y)
     }
-    drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round))
+    drawPath(path, color, style = stroke)
 }
 
 // how each effect bends the red line away from the plain fade, in 0..1 of the drop

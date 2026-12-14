@@ -784,7 +784,7 @@ private fun HeroPager(
         LaunchedEffect(pagerState.currentPage, items) {
             items[(pagerState.currentPage + 1).mod(items.size)].thumbnailUrl?.let { url ->
                 context.imageLoader.enqueue(
-                    ImageRequest.Builder(context).data(url.resize(1200, 1200)).build()
+                    ImageRequest.Builder(context).data(url.resize(800, 800)).size(800, 800).build()
                 )
             }
         }
@@ -805,7 +805,8 @@ private fun HeroPager(
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.isScrollInProgress }.collect { if (!it) userSwipe = false }
     }
-    val wipeCurve by animateFloatAsState(if (userSwipe) 1f else 0f, tween(260), label = "heroWipeCurve")
+    // hold as state so swiping a card never recomposes the hero pager root
+    val wipeCurveState = animateFloatAsState(if (userSwipe) 1f else 0f, tween(260), label = "heroWipeCurve")
 
     // an upright tablet shows cards side by side with the next peeking in, on its side each card fills the scren, and a single card takes the whole width
     val peek = isWideLayout() && !isLandscapeWindow() && !isSingleItem
@@ -826,7 +827,7 @@ private fun HeroPager(
                 RewrapHeroPage(
                     item = item,
                     pageOffset = { pagerState.offsetOf(page) },
-                    wipeCurve = { wipeCurve },
+                    wipeCurve = { wipeCurveState.value },
                     transitionBlur = edgeBlur,
                     held = heroHeld,
                     onView = onOpenRewrap,
@@ -836,7 +837,7 @@ private fun HeroPager(
                 SpeedDialHeroPage(
                     item = item,
                     pageOffset = { pagerState.offsetOf(page) },
-                    wipeCurve = { wipeCurve },
+                    wipeCurve = { wipeCurveState.value },
                     transitionBlur = edgeBlur,
                     onSummon = onSummonSpeedDial,
                 )
@@ -845,7 +846,7 @@ private fun HeroPager(
                     state = gacha,
                     pageOffset = { pagerState.offsetOf(page) },
                     isResultPlaying = isPlaying && gacha.result != null && nowPlaying?.id == gacha.result?.id,
-                    wipeCurve = { wipeCurve },
+                    wipeCurve = { wipeCurveState.value },
                     transitionBlur = edgeBlur,
                     held = heroHeld,
                     onShown = { sounds.prepare() },
@@ -856,7 +857,7 @@ private fun HeroPager(
                     item = item,
                     pageOffset = { pagerState.offsetOf(page) },
                     isThisPlaying = isPlaying && nowPlaying?.id == item.mediaId,
-                    wipeCurve = { wipeCurve },
+                    wipeCurve = { wipeCurveState.value },
                     isPagerMoving = { pagerState.isScrollInProgress },
                     canvasAttached = canvasAttached,
                     // a peeking card holds its canvas still, so only the one in front decodes video
@@ -979,11 +980,13 @@ private fun HeroMedia(
 
     val imageRequest = remember(item.thumbnailUrl, context) {
         ImageRequest.Builder(context)
-            .data(item.thumbnailUrl?.resize(1200, 1200))
+            .data(item.thumbnailUrl?.resize(800, 800))
+            .size(800, 800)
             .crossfade(300)
             .build()
     }
     val mediaLayer = rememberGraphicsLayer()
+    val appObscured = com.mochyy.mochymusic.LocalAppContentObscured.current
 
     Box(modifier = modifier.fillMaxSize()) {
         // the page's media is recorded once and drawn again blurred into the edge bands below, as siblings so the layer never draws itself
@@ -1008,13 +1011,12 @@ private fun HeroMedia(
                         modifier = Modifier.lookCover().fillMaxSize()
                     )
 
-                    if (canvasAttached && canvasEnabled && canvasArtwork?.preferredAnimationUrl != null) {
+                    // release the hero video player and mediacodec whenever the player covers home or the hero scrolls away
+                    if (canvasAttached && canvasEnabled && heroAtRest && !appObscured.value && canvasArtwork?.preferredAnimationUrl != null) {
                         CanvasArtworkPlayer(
                             primaryUrl = canvasArtwork?.preferredAnimationUrl,
                             fallbackUrl = null,
-                            // also held while the open player covers home, it kept decoding frames under it and picks up again once home shows
-                            isPlaying = canvasMayPlay() && heroAtRest && !isPagerMoving() &&
-                                !com.mochyy.mochymusic.LocalAppContentObscured.current.value,
+                            isPlaying = canvasMayPlay() && !isPagerMoving(),
                             modifier = Modifier.lookCover().fillMaxSize()
                         )
                     }
@@ -1084,6 +1086,16 @@ private fun BoxScope.HeroBlurBand(
             Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Black.copy(alpha = 0.85f), 1f to Color.Black)
         }
     }
+    // pause re-blurring while home is scaling back in a cover transition so hwui doesn't re-run render effects at every intermediate scale
+    val sharedScope = LocalSharedTransitionScope.current
+    val navTransition = LocalNavAnimatedContentScope.current?.transition
+    val bandObscured = remember(sharedScope, navTransition) {
+        {
+            sharedScope?.isTransitionActive == true ||
+                (navTransition != null && (navTransition.currentState != androidx.compose.animation.EnterExitState.Visible ||
+                    navTransition.targetState != androidx.compose.animation.EnterExitState.Visible))
+        }
+    }
     // one layer per band at the resolution the blur picks for its radius, with the mask inside the blur's effect, on high with android 13+ one pass grows the blur because a faded fixed blur bloomed
     val smooth = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
         LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.HIGH
@@ -1092,6 +1104,7 @@ private fun BoxScope.HeroBlurBand(
         tileMode = Shader.TileMode.CLAMP,
         mask = mask,
         growDown = if (smooth) !atTop else null,
+        obscured = bandObscured,
         modifier = Modifier
             .align(if (atTop) Alignment.TopCenter else Alignment.BottomCenter)
             .fillMaxWidth()

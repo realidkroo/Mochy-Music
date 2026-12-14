@@ -59,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
@@ -80,16 +81,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalConfiguration
@@ -221,12 +228,14 @@ internal val ReceiptCenterStyle = TextStyle(
 )
 
 /** who made a playlist. [artistId] lets the avatar be looked up when there's no url yet. */
+@Immutable
 data class CreatorUi(
     val name: String,
     val avatarUrl: String? = null,
     val artistId: String? = null,
 )
 
+@Immutable
 data class FeaturedArtistUi(
     val id: String,
     val name: String,
@@ -309,8 +318,8 @@ fun PlaylistDetailScaffold(
     LaunchedEffect(searchBarUp) {
         if (searchBarUp) lazyListState.scrollToItem(0)
     }
-    // the cover stays up behind the search, gone soft as if scrolled part way, so the results read over it
-    val searchSoftness by animateFloatAsState(
+    // hold as state so opening search only redraws the backdrop instead of recomposing the whole playlist
+    val searchSoftness = animateFloatAsState(
         targetValue = if (searchBarUp) SearchCoverSoftness else 0f,
         animationSpec = tween(420),
         label = "playlistSearchCover",
@@ -442,17 +451,26 @@ fun PlaylistDetailScaffold(
             .then(modifier)
     ) {
         // the frosted top bar samples the cover and the list together, it sits beside this box and never inside it so the capture can't contain the bar that draws it
+        val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
+        val sharedScope = com.mochyy.mochymusic.ui.component.LocalSharedTransitionScope.current
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .glassRoot(glassState, isActive = { morph.value > 0.01f || pillNeedsGlass.value })
+                .glassRoot(
+                    glassState,
+                    isActive = {
+                        (morph.value > 0.01f || pillNeedsGlass.value) &&
+                            !obscured.value &&
+                            sharedScope?.isTransitionActive != true
+                    },
+                )
         ) {
             if (effectiveShowCover) {
                 PlaylistCoverBackdrop(
                     coverUrl = coverUrl,
                     cover = cover,
                     coverHeight = coverHeight,
-                    scrollProgress = { maxOf(scrollProgress.value, searchSoftness) },
+                    scrollProgress = { maxOf(scrollProgress.value, searchSoftness.value) },
                     background = background,
                 )
             } else if (classicBackdrop) {
@@ -460,17 +478,24 @@ fun PlaylistDetailScaffold(
                     coverUrl = coverUrl,
                     cover = cover,
                     height = classicHeaderHeight,
-                    scrollProgress = { maxOf(scrollProgress.value, searchSoftness) },
+                    scrollProgress = { maxOf(scrollProgress.value, searchSoftness.value) },
                     background = background,
                 )
             }
 
-            LazyColumn(
-                state = lazyListState,
-                contentPadding = listPadding,
-                modifier = Modifier.fillMaxSize(),
-                content = content,
-            )
+            // provide the swipe long-hold view configuration once for the whole list so each row skips creating a new composition local map
+            val baseViewConfig = androidx.compose.ui.platform.LocalViewConfiguration.current
+            val swipeViewConfig = remember(baseViewConfig) {
+                com.mochyy.mochymusic.ui.component.longHoldViewConfiguration(baseViewConfig)
+            }
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalViewConfiguration provides swipeViewConfig) {
+                LazyColumn(
+                    state = lazyListState,
+                    contentPadding = listPadding,
+                    modifier = Modifier.fillMaxSize(),
+                    content = content,
+                )
+            }
         }
 
         if (topBarOverride != null) {
@@ -542,6 +567,7 @@ private fun PlaylistCoverBackdrop(
     ScrollAwayCover(
         progress = scrollProgress,
         follow = -CoverFollow,
+        fadeColor = { background.value },
         modifier = Modifier
             .fillMaxWidth()
             .height(coverHeight),
@@ -728,7 +754,10 @@ internal fun PlaylistTopBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(statusBarTop + 96.dp)
-                    .graphicsLayer { alpha = morph().coerceIn(0f, 1f) }
+                    .graphicsLayer {
+                        alpha = morph().coerceIn(0f, 1f)
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                    }
             )
         }
 
@@ -865,22 +894,66 @@ private fun BackPill(
             .size(width = 99.dp, height = 47.dp)
             .graphicsLayer { translationX = with(density) { 10.dp.toPx() } * morph() }
     ) {
-        // the pill's size follows the spring in the layout pass, so it stretches out of the back button and overshoots a hair without recomposing anything
+        // keep the glass layer at one fixed size and clip its growing capsule outline in graphicsLayer so collapsing never allocates dozens of blur render targets
+        val animatedPillShape = remember(round, morph) {
+            object : Shape {
+                override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+                    val m = morph().coerceAtLeast(0f)
+                    val w = with(density) { lerp(30.dp, 99.dp, m).toPx() }.coerceIn(1f, size.width)
+                    val h = with(density) { lerp(30.dp, 47.dp, m).toPx() }.coerceIn(1f, size.height)
+                    val top = (size.height - h) * 0.5f
+                    val radius = if (round) h * 0.5f else minOf(with(density) { 17.dp.toPx() }, h * 0.5f)
+                    return Outline.Rounded(
+                        RoundRect(
+                            left = 0f,
+                            top = top,
+                            right = w,
+                            bottom = top + h,
+                            cornerRadius = CornerRadius(radius, radius),
+                        )
+                    )
+                }
+            }
+        }
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .layout { measurable, _ ->
-                    val m = morph().coerceAtLeast(0f)
-                    val width = lerp(30.dp, 99.dp, m).roundToPx()
-                    val height = lerp(30.dp, 47.dp, m).roundToPx()
-                    val placeable = measurable.measure(Constraints.fixed(width, height))
-                    layout(width, height) { placeable.place(0, 0) }
+                    val fullW = 108.dp.roundToPx()
+                    val fullH = 52.dp.roundToPx()
+                    val placeable = measurable.measure(Constraints.fixed(fullW, fullH))
+                    layout(99.dp.roundToPx(), 47.dp.roundToPx()) {
+                        placeable.place(0, (47.dp.roundToPx() - fullH) / 2)
+                    }
                 }
-                .graphicsLayer { alpha = morph().coerceIn(0f, 1f) }
+                .graphicsLayer {
+                    alpha = morph().coerceIn(0f, 1f)
+                    shape = animatedPillShape
+                    clip = true
+                }
+                .drawWithContent {
+                    drawContent()
+                    val m = morph().coerceAtLeast(0f)
+                    if (m > 0f) {
+                        val w = lerp(30.dp, 99.dp, m).toPx().coerceIn(1f, size.width)
+                        val h = lerp(30.dp, 47.dp, m).toPx().coerceIn(1f, size.height)
+                        val stroke = 1.dp.toPx()
+                        val half = stroke * 0.5f
+                        val top = (size.height - h) * 0.5f
+                        val radius = if (round) (h - stroke) * 0.5f else minOf(17.dp.toPx(), (h - stroke) * 0.5f)
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.12f),
+                            topLeft = Offset(half, top + half),
+                            size = Size((w - stroke).coerceAtLeast(1f), (h - stroke).coerceAtLeast(1f)),
+                            cornerRadius = CornerRadius(radius.coerceAtLeast(0f)),
+                            style = Stroke(stroke),
+                        )
+                    }
+                }
         ) {
             // fully clear at morph 0, so the glass isn't composed (or recomposed by the theme colour tween) until the bar collapses
             val showPill by remember { derivedStateOf { morph() > 0f } }
-            if (showPill) BackPillGlass(glassState = glassState, tint = tint, shape = pillShape)
+            if (showPill) BackPillGlass(glassState = glassState, tint = tint)
         }
 
         val backBorder = LookTheme.border
@@ -946,21 +1019,15 @@ private fun BackPill(
     }
 }
 
-/** the frosted fill and hairline of the collapsed back pill; the theme colour is read here so only this recomposes */
+// the frosted fill of the collapsed back pill; clipped and bordered by the parent so its blur target never resizes
 @Composable
-private fun BoxScope.BackPillGlass(glassState: GlassState, tint: State<Color>, shape: Shape) {
+private fun BoxScope.BackPillGlass(glassState: GlassState, tint: State<Color>) {
     GlassPillBackground(
         state = glassState,
         blurRadius = { 28f },
         tint = Color.White.copy(alpha = 0.12f),
         foundationColor = tint.value,
-        shape = shape,
         modifier = Modifier.matchParentSize()
-    )
-    Box(
-        modifier = Modifier
-            .matchParentSize()
-            .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
     )
 }
 
@@ -1123,6 +1190,7 @@ fun PlaylistHeader(
                         icon = if (isSaved) R.drawable.library_add_check else R.drawable.library_add,
                         contentDescription = stringResource(if (isSaved) R.string.pc_in_library else R.string.add_to_library),
                         onClick = onSaveClick,
+                        animateIcon = true,
                     )
                 }
                 if (actionsEnd != null) {
@@ -1210,12 +1278,15 @@ internal fun PlaylistDescription(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** play and pause swap with a little pop, and the pill eases to the new label's width */
+// play and pause swap with a pop once toggled, skipping dual animatedcontent trees on the first mount frame
 @Composable
 internal fun PlayPill(isPlaying: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(50)
     val contentTint = if (LookTheme.pureOutline) LookTheme.ink ?: Color.White else PillContent
+    val initialPlaying = remember { isPlaying }
+    var everToggled by remember { mutableStateOf(false) }
+    if (isPlaying != initialPlaying && !everToggled) everToggled = true
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -1224,29 +1295,44 @@ internal fun PlayPill(isPlaying: Boolean, onClick: () -> Unit) {
             .clip(shape)
             .lookFill(PillFill, shape)
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
-            .animateContentSize(spring(dampingRatio = 0.7f, stiffness = 500f))
+            .then(if (everToggled) Modifier.animateContentSize(spring(dampingRatio = 0.7f, stiffness = 500f)) else Modifier)
             .padding(start = 21.dp, end = 17.dp)
     ) {
-        AnimatedContent(
-            targetState = isPlaying,
-            transitionSpec = { glyphSwap() },
-            label = "playPillGlyph",
-        ) { playing ->
+        if (everToggled) {
+            AnimatedContent(
+                targetState = isPlaying,
+                transitionSpec = { glyphSwap() },
+                label = "playPillGlyph",
+            ) { playing ->
+                Icon(
+                    painter = painterResource(if (playing) R.drawable.ic_untitled_pause else R.drawable.ic_untitled_play),
+                    contentDescription = null,
+                    tint = contentTint,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+            Spacer(Modifier.width(9.dp))
+            AnimatedContent(
+                targetState = isPlaying,
+                transitionSpec = { labelSwap() },
+                label = "playPillLabel",
+            ) { playing ->
+                Text(
+                    text = stringResource(if (playing) R.string.pause else R.string.play),
+                    style = PillLabelStyle,
+                    color = contentTint,
+                )
+            }
+        } else {
             Icon(
-                painter = painterResource(if (playing) R.drawable.ic_untitled_pause else R.drawable.ic_untitled_play),
+                painter = painterResource(if (isPlaying) R.drawable.ic_untitled_pause else R.drawable.ic_untitled_play),
                 contentDescription = null,
                 tint = contentTint,
                 modifier = Modifier.size(15.dp),
             )
-        }
-        Spacer(Modifier.width(9.dp))
-        AnimatedContent(
-            targetState = isPlaying,
-            transitionSpec = { labelSwap() },
-            label = "playPillLabel",
-        ) { playing ->
+            Spacer(Modifier.width(9.dp))
             Text(
-                text = stringResource(if (playing) R.string.pause else R.string.play),
+                text = stringResource(if (isPlaying) R.string.pause else R.string.play),
                 style = PillLabelStyle,
                 color = contentTint,
             )
@@ -1254,17 +1340,18 @@ internal fun PlayPill(isPlaying: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** the round buttons squish when pressed; shuffle gives its arrows a spin, and a changed icon pops in */
+// round header buttons squish on press, spinning shuffle on click and only mounting animatedcontent for icons that actually swap
 @Composable
 internal fun CircleAction(
     icon: Int,
     contentDescription: String,
     onClick: () -> Unit,
     spinOnClick: Boolean = false,
+    animateIcon: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val spin = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
+    val spin = if (spinOnClick) remember { Animatable(0f) } else null
+    val scope = if (spinOnClick) rememberCoroutineScope() else null
     val contentTint = if (LookTheme.pureOutline) LookTheme.ink ?: Color.White else PillContent
     Box(
         contentAlignment = Alignment.Center,
@@ -1274,7 +1361,7 @@ internal fun CircleAction(
             .clip(CircleShape)
             .lookFill(PillFill, CircleShape)
             .clickable(interactionSource = interaction, indication = RemoteFocus) {
-                if (spinOnClick) {
+                if (spin != null && scope != null) {
                     scope.launch {
                         spin.snapTo(0f)
                         spin.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
@@ -1283,18 +1370,29 @@ internal fun CircleAction(
                 onClick()
             }
     ) {
-        AnimatedContent(
-            targetState = icon,
-            transitionSpec = { glyphSwap() },
-            label = "circleActionIcon",
-        ) { res ->
+        if (animateIcon) {
+            AnimatedContent(
+                targetState = icon,
+                transitionSpec = { glyphSwap() },
+                label = "circleActionIcon",
+            ) { res ->
+                Icon(
+                    painter = painterResource(res),
+                    contentDescription = contentDescription,
+                    tint = contentTint,
+                    modifier = Modifier
+                        .size(17.dp)
+                        .then(if (spin != null) Modifier.graphicsLayer { rotationZ = spin.value * 360f } else Modifier),
+                )
+            }
+        } else {
             Icon(
-                painter = painterResource(res),
+                painter = painterResource(icon),
                 contentDescription = contentDescription,
                 tint = contentTint,
                 modifier = Modifier
                     .size(17.dp)
-                    .graphicsLayer { rotationZ = spin.value * 360f },
+                    .then(if (spin != null) Modifier.graphicsLayer { rotationZ = spin.value * 360f } else Modifier),
             )
         }
     }
@@ -1420,40 +1518,42 @@ fun <T : Enum<T>> PlaylistSortControl(
                 modifier = Modifier.size(16.dp),
             )
         }
-        val menuInk = LookTheme.ink ?: Color.White
-        val menuMuted = LookTheme.muted ?: Color.White.copy(alpha = 0.7f)
-        LookDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            defaultShape = RoundedCornerShape(18.dp),
-            defaultContainerColor = Color(0xFF1E1F23),
-        ) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = label(option),
-                            style = TrackTitleStyle,
-                            color = if (option == current) menuInk else menuMuted,
-                        )
-                    },
-                    trailingIcon = if (option == current && showDirection(option)) {
-                        {
-                            Icon(
-                                painter = painterResource(R.drawable.expand_more),
-                                contentDescription = stringResource(if (descending) R.string.pc_sort_descending else R.string.pc_sort_ascending),
-                                tint = menuInk,
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .graphicsLayer { rotationZ = if (descending) 0f else 180f }
+        if (expanded) {
+            val menuInk = LookTheme.ink ?: Color.White
+            val menuMuted = LookTheme.muted ?: Color.White.copy(alpha = 0.7f)
+            LookDropdownMenu(
+                expanded = true,
+                onDismissRequest = { expanded = false },
+                defaultShape = RoundedCornerShape(18.dp),
+                defaultContainerColor = Color(0xFF1E1F23),
+            ) {
+                options.forEach { option ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = label(option),
+                                style = TrackTitleStyle,
+                                color = if (option == current) menuInk else menuMuted,
                             )
-                        }
-                    } else null,
-                    onClick = {
-                        if (option == current) onToggleDirection() else onSelect(option)
-                        expanded = false
-                    },
-                )
+                        },
+                        trailingIcon = if (option == current && showDirection(option)) {
+                            {
+                                Icon(
+                                    painter = painterResource(R.drawable.expand_more),
+                                    contentDescription = stringResource(if (descending) R.string.pc_sort_descending else R.string.pc_sort_ascending),
+                                    tint = menuInk,
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .graphicsLayer { rotationZ = if (descending) 0f else 180f }
+                                )
+                            }
+                        } else null,
+                        onClick = {
+                            if (option == current) onToggleDirection() else onSelect(option)
+                            expanded = false
+                        },
+                    )
+                }
             }
         }
     }
@@ -1485,15 +1585,22 @@ fun PlaylistTrackRow(
     liked: Boolean? = null,
     onLikeClick: (() -> Unit)? = null,
 ) {
-    // starts only when picking begins, so the rows of a long playlist mount without a coroutine each
-    val band by com.mochyy.mochymusic.ui.utils.animateFloatOnChange(if (selected) 1f else 0f, tween(180))
+    // only allocate selection animatable and coroutine scope once a row is actually selected
+    var everSelected by remember { mutableStateOf(selected) }
+    if (selected && !everSelected) everSelected = true
+    val bandModifier = if (everSelected) {
+        val band = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(if (selected) 1f else 0f, tween(180))
+        Modifier.selectedRowBand { band.value }
+    } else {
+        Modifier
+    }
     // Keep album rows as compact as the other tracks while giving the heart a 48dp tap target.
     val verticalPadding = if (trailing == null && liked != null && onLikeClick != null) 5.dp else 9.dp
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .selectedRowBand { band }
+            .then(bandModifier)
             .combinedClickable(
                 interactionSource = null,
                 indication = TrackHighlight,

@@ -43,15 +43,36 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
     override val data: Flow<Preferences> = raw.data.map(::unsealMemoized)
 
     override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
-        val stored = raw.updateData { stored -> seal(transform(unsealMemoized(stored)), stored) }
-        return unsealMemoized(stored)
+        var nextPlain: Preferences? = null
+        var secretChanged = false
+        val stored = raw.updateData { currentStored ->
+            val plainBefore = unsealMemoized(currentStored)
+            val plainAfter = transform(plainBefore)
+            // skip disk writes and encryption when a callback left every key unchanged
+            if (plainAfter == plainBefore) {
+                nextPlain = plainBefore
+                return@updateData currentStored
+            }
+            val (sealed, changedSecret) = sealDiff(plainAfter, plainBefore, currentStored)
+            nextPlain = plainAfter
+            secretChanged = changedSecret
+            sealed
+        }
+        val plain = nextPlain ?: unsealMemoized(stored)
+        // store the fresh sealed-to-plain pair so readers don't decrypt every secret again after a write
+        cachedUnsealed = stored to plain
+        if (secretChanged) registerGuard(plain)
+        return plain
     }
 
     // upgrade plain or old enc1 secrets to the new random-key vault on boot
     suspend fun sealLeftovers() {
         val stored = raw.data.first()
         if (SecretKeys.none { key -> stored[key]?.let { SecretVault.needsUpgrade(it) } == true }) return
-        raw.updateData { seal(unsealMemoized(it), it) }
+        raw.updateData { currentStored ->
+            val plain = unsealMemoized(currentStored)
+            sealDiff(plain, plain, currentStored).first
+        }
     }
 
     companion object {
@@ -77,6 +98,15 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
             ProxyPasswordKey,
         )
 
+        private fun registerGuard(plain: Preferences) {
+            val active = ArrayList<String>(SecretKeys.size)
+            for (key in SecretKeys) {
+                val value = plain[key] ?: continue
+                if (key != VisitorDataKey && value.isNotBlank()) active += value
+            }
+            com.mochyy.mochymusic.modules.security.SecretGuard.register("settings", *active.toTypedArray())
+        }
+
         // open secrets for the app and keep SecretGuard updated so modules can't smuggle them out
         fun unseal(stored: Preferences): Preferences {
             val out = stored.toMutablePreferences()
@@ -93,6 +123,28 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
             }
             com.mochyy.mochymusic.modules.security.SecretGuard.register("settings", *active.toTypedArray())
             return out.toPreferences()
+        }
+
+        // only seal secret keys whose plain value changed or whose vault format needs an upgrade, reusing sealed bytes otherwise
+        fun sealDiff(plain: Preferences, plainBefore: Preferences, stored: Preferences): Pair<Preferences, Boolean> {
+            val out = plain.toMutablePreferences()
+            var secretChanged = false
+            for (key in SecretKeys) {
+                val value = plain[key]
+                val prevPlain = plainBefore[key]
+                if (value == null) {
+                    if (prevPlain != null) secretChanged = true
+                    continue
+                }
+                val before = stored[key]
+                if (value == prevPlain && before != null && !SecretVault.needsUpgrade(before)) {
+                    out[key] = before
+                } else {
+                    out[key] = SecretVault.seal(value, SecretVault.SettingsDomain)
+                    if (value != prevPlain) secretChanged = true
+                }
+            }
+            return out.toPreferences() to secretChanged
         }
 
         fun seal(plain: Preferences, stored: Preferences): Preferences {

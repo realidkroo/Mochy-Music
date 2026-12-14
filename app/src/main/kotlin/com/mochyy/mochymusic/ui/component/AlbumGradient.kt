@@ -61,21 +61,33 @@ fun AlbumGradient(
         fade.animateTo(1f, tween(durationMillis = 800))
     }
 
-    // read while drawing, so the colours fading in repaint this box instead of recomposing it every frame
+    val brushCache = remember { AlbumGradientBrushCache() }
+
+    // read while drawing and reuse the brush once faded in so idle scroll repaints allocate nothing
     Box(
         modifier = modifier.drawBehind {
             val t = fade.value
             val top = extractedColors.getOrNull(0)?.copy(alpha = 0.5f) ?: surfaceColor
             val middle = extractedColors.getOrNull(1)?.copy(alpha = 0.3f) ?: surfaceColor
-            drawRect(
-                Brush.verticalGradient(
-                    0.0f to lerp(surfaceColor, top, t),
-                    0.5f to lerp(surfaceColor, middle, t),
-                    1.0f to surfaceColor,
-                )
-            )
+            drawRect(brushCache.get(lerp(surfaceColor, top, t), lerp(surfaceColor, middle, t), surfaceColor))
         }
     )
+}
+
+private class AlbumGradientBrushCache {
+    private var c0 = Color.Unspecified
+    private var c1 = Color.Unspecified
+    private var c2 = Color.Unspecified
+    private var brush: Brush? = null
+
+    fun get(top: Color, mid: Color, bot: Color): Brush {
+        val prev = brush
+        if (prev != null && c0 == top && c1 == mid && c2 == bot) return prev
+        c0 = top
+        c1 = mid
+        c2 = bot
+        return Brush.verticalGradient(0.0f to top, 0.5f to mid, 1.0f to bot).also { brush = it }
+    }
 }
 
 // the cover's gradient colours, read from a small software copy of it

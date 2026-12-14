@@ -95,7 +95,8 @@ internal fun IconsSection() {
     var customizing by remember { mutableStateOf<AppIconFamily?>(null) }
     // each family's custom tile keeps the colour last picked for it, starting from the one in use
     val customColors = remember { mutableStateMapOf<AppIconFamily, AppIconColor>().apply { picked.color?.let { put(picked.family, it) } } }
-    val art = rememberIconArt()
+    // load only the active icon while collapsed so opening customisation skips decoding the full gallery
+    val pickedPainter = rememberResourcePainter(picked.foreground)
 
     fun pick(icon: AppIcon) {
         icon.color?.let { customColors[icon.family] = it }
@@ -115,12 +116,13 @@ internal fun IconsSection() {
             .background(LabColors.Card)
             .padding(top = CardTextInset, bottom = 20.dp),
     ) {
-        PickedIcon(icon = picked, art = art, expanded = expanded, onToggle = { expanded = !expanded })
+        PickedIcon(icon = picked, painter = pickedPainter, expanded = expanded, onToggle = { expanded = !expanded })
         AnimatedVisibility(
             visible = expanded,
             enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
             exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
         ) {
+            val art = rememberIconArt()
             Column {
                 AppIconFamily.entries.forEach { family ->
                     FamilyIcons(
@@ -153,8 +155,8 @@ private fun rememberIconArt(): Map<Int, Painter> {
 
 // the icon in use with its name and family, and the chevron that opens every other choice
 @Composable
-private fun PickedIcon(icon: AppIcon, art: Map<Int, Painter>, expanded: Boolean, onToggle: () -> Unit) {
-    val turn by animateFloatAsState(if (expanded) 180f else 0f, tween(260), label = "iconsChevron")
+private fun PickedIcon(icon: AppIcon, painter: Painter, expanded: Boolean, onToggle: () -> Unit) {
+    val turn = animateFloatAsState(if (expanded) 180f else 0f, tween(260), label = "iconsChevron")
     val interaction = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
@@ -169,7 +171,7 @@ private fun PickedIcon(icon: AppIcon, art: Map<Int, Painter>, expanded: Boolean,
         )
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconArt(icon = icon, art = art, picked = true)
+            IconArt(icon = icon, painter = painter, picked = true)
             Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -200,7 +202,7 @@ private fun PickedIcon(icon: AppIcon, art: Map<Int, Painter>, expanded: Boolean,
                     tint = Color.White.copy(alpha = 0.8f),
                     modifier = Modifier
                         .size(22.dp)
-                        .graphicsLayer { rotationZ = turn },
+                        .graphicsLayer { rotationZ = turn.value },
                 )
             }
         }
@@ -263,7 +265,7 @@ private fun IconTile(icon: AppIcon, art: Map<Int, Painter>, picked: Boolean, onC
     ) {
         IconArt(
             icon = icon,
-            art = art,
+            painter = art.getValue(icon.foreground),
             picked = picked,
             modifier = Modifier
                 .pressBounce(interaction, pressedScale = 0.94f)
@@ -274,9 +276,9 @@ private fun IconTile(icon: AppIcon, art: Map<Int, Painter>, picked: Boolean, onC
     }
 }
 
-/** the icon as the launcher will draw it: its background, and its art at the adaptive icon's 108 to 72 crop */
+// draws the launcher icon preview with its adaptive crop and animated ring
 @Composable
-private fun IconArt(icon: AppIcon, art: Map<Int, Painter>, picked: Boolean, modifier: Modifier = Modifier) {
+private fun IconArt(icon: AppIcon, painter: Painter, picked: Boolean, modifier: Modifier = Modifier) {
     val ring by animateColorAsState(if (picked) TileRingPicked else TileRing, tween(220), label = "iconRing")
     // a custom tile fades between colours as they're picked; a see-through one has nothing behind its art
     val fill by animateColorAsState(icon.background?.let { colorResource(it) } ?: Color.Transparent, tween(220), label = "iconFill")
@@ -289,7 +291,7 @@ private fun IconArt(icon: AppIcon, art: Map<Int, Painter>, picked: Boolean, modi
             .border(if (picked) 2.dp else 1.dp, ring, TileShape),
     ) {
         Image(
-            painter = art.getValue(icon.foreground),
+            painter = painter,
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = Modifier.requiredSize(TileSize * 1.5f),

@@ -269,6 +269,7 @@ class YouTubeVideoSession internal constructor(context: Context, val videoId: St
             .setLoadControl(
                 DefaultLoadControl.Builder()
                     .setBufferDurationsMs(MinBufferMs, MaxBufferMs, BufferToStartMs, BufferToResumeMs)
+                    .setTargetBufferBytes(12 * 1024 * 1024)
                     .build()
             )
             .build()

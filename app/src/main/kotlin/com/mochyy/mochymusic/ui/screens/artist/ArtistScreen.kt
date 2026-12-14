@@ -348,7 +348,7 @@ fun ArtistScreen(
                 .glassRoot(glassState, isActive = { morph.value > 0.01f })
         ) {
             ArtistBanner(
-                photoUrl = photo?.resize(1200, 1200),
+                photoUrl = photo?.resize(800, 800),
                 stillUrl = appleStill,
                 motionUrl = header?.motionUrl?.takeIf { opened && showBackgroundVideo },
                 playMotion = { opened && atRest && !obscured.value },
@@ -358,8 +358,10 @@ fun ArtistScreen(
                 background = background,
             )
 
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val screenWidth = maxWidth
+            val screenWidth = with(androidx.compose.ui.platform.LocalDensity.current) {
+                androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp()
+            }
+            Box(modifier = Modifier.fillMaxSize()) {
                 LazyColumn(
                     state = lazyListState,
                     contentPadding = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom).asPaddingValues(),

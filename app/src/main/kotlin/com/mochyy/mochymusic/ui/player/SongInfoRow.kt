@@ -433,9 +433,11 @@ private fun SongLines(
 /** How much of the song info's right edge fades, softening what slides past it. */
 private val TitleEdgeFade = 10.dp
 
-/** The song info's old fade: its last 18%, transparent at the edge; [cut] says when it applies. */
+// only allocate an offscreen layer when the text actually overflows so short titles stay on the fast path
 private fun Modifier.trailingFade(cut: (shownWidth: Float) -> Boolean = { true }): Modifier = this
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .graphicsLayer {
+        compositingStrategy = if (cut(size.width)) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }
     .drawWithCache {
         val fade = Brush.horizontalGradient(
             0f to Color.Black,

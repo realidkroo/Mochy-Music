@@ -53,6 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -369,11 +370,10 @@ fun BottomSheet(
             // pressing the mini player tilts it toward the finger, in the sheet's own layer so the clip tilts with it and kept through the open so the tilt eases out instead of snapping flat
             val pillPress = remember { PillPress() }
 
-            Box(
-                modifier = modifier
-                    .then(if (state.isExpanded) expandedModifier else Modifier)
-                    .fillMaxSize()
-                    .nestedScroll(remember(state) { state.preUpPostDownNestedScrollConnection })
+            SheetExpandedHost(
+                state = state,
+                modifier = modifier,
+                expandedModifier = expandedModifier,
             ) {
 
                 // the mini player's faint shadow, a layer of its own placed and tilted like the sheet because the sheet's clip would cut it off, it stays the pill's size
@@ -394,25 +394,6 @@ fun BottomSheet(
                             shape = sheetClipShape
                             clip = true
                             placeSheet(state, pillPress, currentPillFrame.height)
-                        }
-                        .drawWithContent {
-                            drawContent()
-                            val p = state.progress.coerceIn(0f, 1f)
-                            // the pill's hairline fades out as it opens (it used to drop in one frame at 5%); the wide bar draws its own round both halves
-                            val edge = 1f - p / PillEdgeFadeEnd
-                            if (edge > 0f && !pillFrame.merged && moduleGlass?.outline != false) {
-                                val left = androidx.compose.ui.unit.lerp(pillFrame.start, 0.dp, p).toPx()
-                                val right = androidx.compose.ui.unit.lerp(pillFrame.end, 0.dp, p).toPx()
-                                drawChromeOutline(
-                                    topLeft = androidx.compose.ui.geometry.Offset(left, 0f),
-                                    size = androidx.compose.ui.geometry.Size(
-                                        size.width - left - right,
-                                        androidx.compose.ui.unit.lerp(currentPillFrame.height, state.expandedBound, p).toPx(),
-                                    ),
-                                    cornerRadius = androidx.compose.ui.unit.lerp(pillCorner, 0.dp, p).toPx(),
-                                    alpha = edge,
-                                )
-                            }
                         }
                         .pointerInput(state, isExpandable) {
                             if (!isExpandable) return@pointerInput
@@ -710,11 +691,12 @@ fun BottomSheet(
                     }
 
                     if (showControls) {
+                        val revealSpan = contentRevealOver.coerceAtLeast(0.001f)
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    val p = ((state.progress.coerceIn(0f, 1f) - 0.25f) / 0.60f).coerceIn(0f, 1f)
+                                    val p = ((state.progress.coerceIn(0f, 1f) - contentRevealFrom) / revealSpan).coerceIn(0f, 1f)
                                     alpha = lookFade(p)
                                     if (LookTheme.glitchMotion && p > 0f && p < 1f) {
                                         val q = stepProgress(p, 260)
@@ -725,6 +707,14 @@ fun BottomSheet(
                         ) {
                             content()
                         }
+                    }
+
+                    if (!pillFrame.merged && moduleGlass?.outline != false) {
+                        PillHairlineOverlay(
+                            state = state,
+                            pillFrame = pillFrame,
+                            pillCorner = pillCorner,
+                        )
                     }
                 }
 
@@ -753,6 +743,56 @@ fun BottomSheet(
             }
         }
     }
+
+// isolates the expanded flag read so settling open or starting close never recomposes the whole sheet
+@Composable
+private fun SheetExpandedHost(
+    state: BottomSheetState,
+    modifier: Modifier,
+    expandedModifier: Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .then(if (state.isExpanded) expandedModifier else Modifier)
+            .fillMaxSize()
+            .nestedScroll(remember(state) { state.preUpPostDownNestedScrollConnection }),
+        content = content,
+    )
+}
+
+// draws the mini pill hairline only during the first eight percent of the open so progress reads stop past that mark
+@Composable
+private fun BoxScope.PillHairlineOverlay(
+    state: BottomSheetState,
+    pillFrame: MiniPillFrame,
+    pillCorner: Dp,
+) {
+    val showHairline by remember(state) { derivedStateOf { state.progress < PillEdgeFadeEnd } }
+    if (!showHairline) return
+    val currentPillFrame by androidx.compose.runtime.rememberUpdatedState(pillFrame)
+    androidx.compose.foundation.layout.Spacer(
+        modifier = Modifier
+            .matchParentSize()
+            .drawBehind {
+                val p = state.progress.coerceIn(0f, 1f)
+                val edge = 1f - p / PillEdgeFadeEnd
+                if (edge > 0f) {
+                    val left = androidx.compose.ui.unit.lerp(currentPillFrame.start, 0.dp, p).toPx()
+                    val right = androidx.compose.ui.unit.lerp(currentPillFrame.end, 0.dp, p).toPx()
+                    drawChromeOutline(
+                        topLeft = androidx.compose.ui.geometry.Offset(left, 0f),
+                        size = androidx.compose.ui.geometry.Size(
+                            size.width - left - right,
+                            androidx.compose.ui.unit.lerp(currentPillFrame.height, state.expandedBound, p).toPx(),
+                        ),
+                        cornerRadius = androidx.compose.ui.unit.lerp(pillCorner, 0.dp, p).toPx(),
+                        alpha = edge,
+                    )
+                }
+            },
+    )
+}
 
 // its own function, so showing or hiding when dismissed recomposes only this while keeping the shadow node mounted across drags
 @Composable
@@ -983,7 +1023,7 @@ class BottomSheetState(
         // critically damped: at least as quick as the finger was going, so it never overshoots and never stalls
         val omega = maxOf(SettleOmega, if (distance > 0.5f && toward > 0f) toward / distance else 0f)
             .coerceAtMost(MaxSettleOmega)
-        val spec = spring<Dp>(dampingRatio = 1f, stiffness = omega * omega)
+        val spec = spring<Dp>(dampingRatio = 1f, stiffness = omega * omega, visibilityThreshold = 0.05.dp)
         coroutineScope.launch { animatable.animateTo(target, spec, initialVelocity = velocity.dp) }
     }
 

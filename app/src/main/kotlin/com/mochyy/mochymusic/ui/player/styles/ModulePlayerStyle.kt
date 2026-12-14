@@ -559,12 +559,21 @@ private fun SkinCover(block: SkinBlock.Cover, context: SkinContext, modifier: Mo
         CoverShape.Rounded -> block.corner
     }
     val outOfSlot = context.preview || context.lockScreen || context.landscape || context.layout.id == "mini"
+    val cacheStaticBleed = block.bleed && turn == null && block.media.isEmpty() && effect == null
     Box(
         modifier = modifier
             .coverSize(block)
             .moduleCoverSlot(slotCorner, outOfSlot)
-            // a turning cover redraws every frame, so it's kept to its own box and nothing else repaints with it
-            .then(if (turn != null) Modifier.damageBoundary() else Modifier)
+            // isolate turning or bleeding covers and cache static bleed into one texture so backdrop ticks never re-blur it
+            .then(
+                when {
+                    cacheStaticBleed -> Modifier
+                        .damageBoundary()
+                        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                    turn != null || block.bleed -> Modifier.damageBoundary()
+                    else -> Modifier
+                },
+            )
             .then(
                 if (effect != null) {
                     Modifier.shaderEffect(

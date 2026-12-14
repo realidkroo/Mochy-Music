@@ -1923,6 +1923,8 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
             value = cached.takeUnless { it == NoMotionSentinel }
             return@produceState
         }
+        // let the opening cover morph settle before starting a canvas network lookup
+        kotlinx.coroutines.delay(380)
         val seed = subject.songs.firstOrNull()
         val artists = seed?.artists?.map { it.name }?.filter { it.isNotBlank() }
             ?: listOfNotNull(artistDisplay)
@@ -2007,8 +2009,11 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
         } else {
             // a framed square cover, centred under the floating back and action buttons
             Spacer(Modifier.height(if (page.edgeToEdge) 104.dp else 8.dp))
-            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                val side = (maxWidth * 0.70f).coerceIn(190.dp, 268.dp)
+            val winWidthDp = with(androidx.compose.ui.platform.LocalDensity.current) {
+                androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp()
+            }
+            val side = (winWidthDp * 0.70f).coerceIn(190.dp, 268.dp)
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val req = rememberBoundedImageRequest(subject.cover, 640)
                 AsyncImage(
                     model = req,

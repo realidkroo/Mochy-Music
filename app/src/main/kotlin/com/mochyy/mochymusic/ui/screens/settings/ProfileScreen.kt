@@ -142,6 +142,7 @@ import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.component.HomeContentInset
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
+import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.ui.screens.donate.showSupportSheet
 import com.mochyy.mochymusic.ui.screens.profile.ProfileMorphHost
@@ -282,7 +283,6 @@ fun ProfileScreen(navController: NavController) {
         com.mochyy.mochymusic.backend.CatalogBackend.accountInfo().onSuccess { liveAccountName = it.name }
     }
     val accountName = localUsername.ifBlank { liveAccountName.orEmpty() }
-    val totalListeningMs by remember(database) { database.totalListeningTimeMs() }.collectAsState(initial = 0L)
 
     // the onboarding writes the card's number and join date; an install from before it gets them once, here
     LaunchedEffect(cardNumberPref, joinedEpochDay) {
@@ -328,7 +328,7 @@ fun ProfileScreen(navController: NavController) {
     var cardHidden by remember { mutableStateOf(false) }
     val contentIn = remember { Animatable(1f) }
     var rootOnScreen by remember { mutableStateOf(Offset.Zero) }
-    var cardOnScreen by remember { mutableStateOf(Rect.Zero) }
+    val cardOnScreenRef = remember { arrayOf(Rect.Zero) }
 
     // hold the clock whenever the header isn't visible (scrolled away, profile/switcher open, or player covering) so zero frames burn idle
     val time = rememberRecapTime(running = !storyCovering, held = { headerCovered || profile.holdsPage || profileSheet.isOpen || obscured.value })
@@ -428,6 +428,8 @@ fun ProfileScreen(navController: NavController) {
                     stage = HeaderStage.Story
                     val headerTop = rootOnScreen.y
                     val top = topPx
+                    val cardRect = cardOnScreenRef[0]
+                    val totalListeningMs = runCatching { database.totalListeningTimeMs().first() }.getOrDefault(0L)
                     story = RecapStoryData(
                         stats = r.stats,
                         monthProgress = r.monthProgressPercent,
@@ -438,12 +440,12 @@ fun ProfileScreen(navController: NavController) {
                         joinedDate = joinedDate,
                         allTimeMs = totalListeningMs,
                     ) to RecapAnchors(
-                        expandedCard = cardOnScreen,
+                        expandedCard = cardRect,
                         headerCard = Rect(
-                            offset = Offset(cardOnScreen.left, headerTop + top + with(density) { CardTopDp.dp.toPx() }),
-                            size = cardOnScreen.size,
+                            offset = Offset(cardRect.left, headerTop + top + with(density) { CardTopDp.dp.toPx() }),
+                            size = cardRect.size,
                         ),
-                        headerHeight = headerTop + collapsedHeaderPx(top, cardOnScreen.height, density.density),
+                        headerHeight = headerTop + collapsedHeaderPx(top, cardRect.height, density.density),
                         topInset = headerTop + top,
                     )
                 }
@@ -484,7 +486,12 @@ fun ProfileScreen(navController: NavController) {
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
-                .onGloballyPositioned { rootOnScreen = it.positionOnScreen() }
+                .onGloballyPositioned { coords ->
+                    val p = coords.positionOnScreen()
+                    if (kotlin.math.abs(p.x - rootOnScreen.x) > 0.5f || kotlin.math.abs(p.y - rootOnScreen.y) > 0.5f) {
+                        rootOnScreen = p
+                    }
+                }
                 .pointerInput(Unit) {
                     // a new touch is "in the header" only if the header itself says so (it sees it next)
                     awaitEachGesture {
@@ -521,7 +528,7 @@ fun ProfileScreen(navController: NavController) {
             } else {
                 (collapsedH - topPx - with(density) { 64.dp.toPx() }).coerceAtLeast(with(density) { 120.dp.toPx() })
             }
-            val collapseProgress by remember(landscape, headerCoverRange) {
+            val collapseProgress = remember(landscape, headerCoverRange) {
                 derivedStateOf {
                     if (landscape) {
                         (scrollState.value / headerCoverRange).coerceIn(0f, 1f)
@@ -568,7 +575,7 @@ fun ProfileScreen(navController: NavController) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .glassRoot(glassState, isActive = { collapseProgress > 0f && stage == HeaderStage.Collapsed }),
+                    .glassRoot(glassState, isActive = { collapseProgress.value > 0f && stage == HeaderStage.Collapsed && !obscured.value }),
             ) {
                 ProfilePageLayout(
                     landscape = landscape,
@@ -579,9 +586,10 @@ fun ProfileScreen(navController: NavController) {
                     sheetOverlapPx = { if (landscape) 0 else (sheetCornerPx * (1f - expand)).roundToInt() },
                     sheetOnTop = !landscape && stage == HeaderStage.Collapsed,
                     header = {
-                    // header: stays pinned behind the rising black sheet as you scroll, and grows to the viewport when pulled down
+                    // isolate the live tilt and giant text header so idle motion never invalidates the outer glass root
                     Box(
                         modifier = Modifier
+                            .damageBoundary()
                             .then(if (landscape) Modifier.width(with(density) { paneW.toDp() }) else Modifier.fillMaxWidth())
                             .layout { measurable, constraints ->
                                 val baseH = if (landscape) collapsedH else collapsedH + sheetCornerPx
@@ -665,7 +673,7 @@ fun ProfileScreen(navController: NavController) {
                                 .onPlaced { profile.cardSlot = it }
                                 .onGloballyPositioned { coords ->
                                     val p = coords.positionOnScreen()
-                                    cardOnScreen = Rect(p, Size(coords.size.width.toFloat(), coords.size.height.toFloat()))
+                                    cardOnScreenRef[0] = Rect(p, Size(coords.size.width.toFloat(), coords.size.height.toFloat()))
                                 }
                                 .graphicsLayer {
                                     // under the profile page the card holds still so no frames are spent for nobody, and it eases back into leaning as the page closes over it again
@@ -869,16 +877,18 @@ fun ProfileScreen(navController: NavController) {
                                 style = PageTitle,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress },
+                                modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress.value },
                             )
                             Spacer(Modifier.height(18.dp))
                         } else {
                             Spacer(Modifier.height(26.dp))
                         }
 
-                        val openDevSpace: (Int) -> Unit = { personIndex ->
-                            zoomOutState.dismissAll()
-                            navController.navigate("developer_space?person=$personIndex")
+                        val openDevSpace: (Int) -> Unit = remember(zoomOutState, navController) {
+                            { personIndex ->
+                                zoomOutState.dismissAll()
+                                navController.navigate("developer_space?person=$personIndex")
+                            }
                         }
                         val hasUpdate = updateState is com.mochyy.mochymusic.core.updater.UpdateState.Available
 
@@ -948,7 +958,7 @@ fun ProfileScreen(navController: NavController) {
             }
 
             // ---- the glass top bar, a sibling of the glassRoot box (never inside it) ------------------
-            val showTopBarGlass by remember { derivedStateOf { collapseProgress > 0.005f && stage == HeaderStage.Collapsed } }
+            val showTopBarGlass by remember { derivedStateOf { collapseProgress.value > 0.005f && stage == HeaderStage.Collapsed } }
             if (showTopBarGlass) {
                 Box(
                     modifier = Modifier
@@ -962,9 +972,10 @@ fun ProfileScreen(navController: NavController) {
                         foundationColor = Color.Black.copy(alpha = 0.55f),
                         direction = BlurDirection.BottomToTop,
                         steps = 3,
+                        obscured = { obscured.value },
                         modifier = Modifier
                             .fillMaxSize()
-                            .graphicsLayer { alpha = (collapseProgress * 1.5f).coerceIn(0f, 1f) },
+                            .graphicsLayer { alpha = (collapseProgress.value * 1.5f).coerceIn(0f, 1f) },
                     )
                     val progressiveBar = com.mochyy.mochymusic.ui.component.rememberProgressiveBlur()
                     Box(
@@ -979,7 +990,7 @@ fun ProfileScreen(navController: NavController) {
                                     androidx.compose.ui.graphics.SolidColor(Color.Black.copy(alpha = com.mochyy.mochymusic.ui.component.FlatBarScrimAlpha))
                                 }
                                 onDrawBehind {
-                                    drawRect(brush = fade, alpha = collapseProgress)
+                                    drawRect(brush = fade, alpha = collapseProgress.value)
                                 }
                             },
                     )
@@ -987,8 +998,8 @@ fun ProfileScreen(navController: NavController) {
             }
 
             // ---- logo, and the greeting sliding into the bar beside it when scrolled ----
-            val showTopBarLogo by remember { derivedStateOf { landscape || collapseProgress > 0.01f } }
-            val showTopBarGreeting by remember { derivedStateOf { collapseProgress > 0.01f } }
+            val showTopBarLogo by remember { derivedStateOf { landscape || collapseProgress.value > 0.01f } }
+            val showTopBarGreeting by remember { derivedStateOf { collapseProgress.value > 0.01f } }
             if (showTopBarLogo) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1003,11 +1014,12 @@ fun ProfileScreen(navController: NavController) {
                         modifier = Modifier
                             .size(width = 31.dp, height = 34.dp)
                             .graphicsLayer {
-                                val k = 1f - collapseProgress * 0.18f
+                                val p = collapseProgress.value
+                                val k = 1f - p * 0.18f
                                 scaleX = k
                                 scaleY = k
                                 transformOrigin = TransformOrigin(0f, 0.5f)
-                                alpha = if (landscape) 1f else easeOutCubic((collapseProgress * 1.8f).coerceIn(0f, 1f))
+                                alpha = if (landscape) 1f else easeOutCubic((p * 1.8f).coerceIn(0f, 1f))
                             },
                     )
                     if (showTopBarGreeting) {
@@ -1024,7 +1036,7 @@ fun ProfileScreen(navController: NavController) {
                             modifier = Modifier
                                 .weight(1f)
                                 .graphicsLayer {
-                                    val p = ((collapseProgress - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                                    val p = ((collapseProgress.value - 0.35f) / 0.65f).coerceIn(0f, 1f)
                                     alpha = easeOutCubic(p)
                                     translationY = (1f - easeOutCubic(p)) * 12.dp.toPx()
                                 },
@@ -1086,6 +1098,7 @@ fun ProfileScreen(navController: NavController) {
 private const val CardTopDp = 34f
 private val SheetCornerDp = 32.dp
 private val CardCornerDp = 22.dp
+private val ProfileCardShape = RoundedCornerShape(CardCornerDp)
 
 // on its side: the card's pane takes this share of the width, the card starts under the logo and keeps room under it for the hint
 private const val LandscapePaneShare = 0.46f
@@ -1208,7 +1221,7 @@ private fun ActionTile(
         modifier = modifier
             .height(114.dp)
             .tactilePressScale(interaction)
-            .clip(RoundedCornerShape(CardCornerDp))
+            .clip(ProfileCardShape)
             .background(PageCard)
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 18.dp),
@@ -1249,7 +1262,7 @@ private fun MascotBannerCard(
             .fillMaxWidth()
             .height(94.dp)
             .tactilePressScale(interaction)
-            .clip(RoundedCornerShape(CardCornerDp))
+            .clip(ProfileCardShape)
             .background(PageCard)
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
             .padding(start = 16.dp, end = 20.dp),
@@ -1332,7 +1345,7 @@ private fun VersionCard(
         modifier = Modifier
             .fillMaxWidth()
             .tactilePressScale(interaction)
-            .clip(RoundedCornerShape(CardCornerDp))
+            .clip(ProfileCardShape)
             .background(PageCard)
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onCardClick)
             .clipToBounds(),
@@ -1489,7 +1502,7 @@ private fun DeveloperCard(onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .tactilePressScale(interaction)
-            .clip(RoundedCornerShape(CardCornerDp))
+            .clip(ProfileCardShape)
             .background(PageCard)
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 16.dp),
@@ -1533,7 +1546,7 @@ private fun SupportTile(
         modifier = modifier
             .height(112.dp)
             .tactilePressScale(interaction)
-            .clip(RoundedCornerShape(CardCornerDp))
+            .clip(ProfileCardShape)
             .background(PageCard)
             .drawWithCache {
                 val star = buildRoundedStarPath(
@@ -1576,7 +1589,7 @@ private fun PlaygroundTile(
         modifier = modifier
             .height(112.dp)
             .tactilePressScale(interaction)
-            .clip(RoundedCornerShape(CardCornerDp))
+            .clip(ProfileCardShape)
             .background(PageCard)
             .drawWithCache {
                 val tri = buildRoundedPolygonPath(

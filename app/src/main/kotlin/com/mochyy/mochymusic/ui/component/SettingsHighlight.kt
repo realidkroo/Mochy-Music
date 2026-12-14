@@ -1,6 +1,8 @@
 package com.mochyy.mochymusic.ui.component
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,7 +23,11 @@ object SettingsHighlight {
 }
 
 // a page's scroll and how much of its top a fixed header covers, so a highlighted row can bring itself just under it
-class SettingsScroll(val state: ScrollState, val clearTop: Dp)
+class SettingsScroll(
+    val state: ScrollState? = null,
+    val clearTop: Dp,
+    val lazyState: LazyListState? = null,
+)
 
 val LocalSettingsScroll = staticCompositionLocalOf<SettingsScroll?> { null }
 
@@ -34,5 +40,10 @@ class SettingsPlacement {
 suspend fun SettingsScroll.reveal(target: LayoutCoordinates, density: Density) {
     if (!target.isAttached) return
     val delta = target.positionInRoot().y - with(density) { clearTop.toPx() }
-    state.animateScrollTo((state.value + delta).roundToInt().coerceIn(0, state.maxValue))
+    val scroll = state
+    if (scroll != null) {
+        scroll.animateScrollTo((scroll.value + delta).roundToInt().coerceIn(0, scroll.maxValue))
+    } else {
+        lazyState?.animateScrollBy(delta)
+    }
 }

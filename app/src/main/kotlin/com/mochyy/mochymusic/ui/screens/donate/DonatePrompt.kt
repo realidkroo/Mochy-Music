@@ -64,7 +64,9 @@ fun DonatePromptScheduler(enabled: Boolean) {
     val playerConnection = LocalPlayerConnection.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val sheet = LocalZoomOutOverlayState.current
-    val otherSheets = listOf(LocalMenuState.current, LocalBottomSheetPageState.current)
+    val menuSheet = LocalMenuState.current
+    val pageSheet = LocalBottomSheetPageState.current
+    val otherSheets = androidx.compose.runtime.remember(menuSheet, pageSheet) { listOf(menuSheet, pageSheet) }
     val isEnabled by rememberUpdatedState(enabled)
 
     // every time the app comes to the front counts as an open, leaving within the settle time cancels it
@@ -143,11 +145,18 @@ private suspend fun addPlaytime(dataStore: DataStore<Preferences>, now: Long, st
 
 /** true if this week's app-open ask has come due and nothing was shown too recently */
 private suspend fun onAppOpened(dataStore: DataStore<Preferences>, now: Long): Boolean {
+    // check in memory first so opening the app never triggers a pointless datastore write
+    val snapshot = com.mochyy.mochymusic.utils.PreferencesCache.current(dataStore)
+    if (snapshot[DonateFirstPromptShownKey] != true) return false
+    val weekStart = snapshot[DonatePromptWindowStartKey] ?: 0L
+    val needsNewWeek = weekStart == 0L || now >= weekStart + WindowMs || snapshot[DonateOpenPromptAtKey] == null
+    val due = snapshot[DonateOpenPromptAtKey] ?: 0L
+    if (!needsNewWeek && (due == 0L || now < due || tooSoon(snapshot, now))) return false
     var show = false
     dataStore.edit { prefs ->
         if (!weekIsRunning(prefs, now)) return@edit
-        val due = prefs[DonateOpenPromptAtKey] ?: 0L
-        if (due == 0L || now < due || tooSoon(prefs, now)) return@edit
+        val currentDue = prefs[DonateOpenPromptAtKey] ?: 0L
+        if (currentDue == 0L || now < currentDue || tooSoon(prefs, now)) return@edit
         prefs[DonateOpenPromptAtKey] = 0L
         prefs[LastDonateShownTimeKey] = now
         show = true
@@ -157,6 +166,15 @@ private suspend fun onAppOpened(dataStore: DataStore<Preferences>, now: Long): B
 
 /** true if one of this week's random asks has come due on this listened-to song */
 private suspend fun onSongListened(dataStore: DataStore<Preferences>, now: Long): Boolean {
+    // skip the disk transaction on every song when no weekly slot is due yet
+    val snapshot = com.mochyy.mochymusic.utils.PreferencesCache.current(dataStore)
+    if (snapshot[DonateFirstPromptShownKey] != true) return false
+    val weekStart = snapshot[DonatePromptWindowStartKey] ?: 0L
+    val needsNewWeek = weekStart == 0L || now >= weekStart + WindowMs || snapshot[DonateOpenPromptAtKey] == null
+    if (!needsNewWeek) {
+        val hasDue = snapshot[DonatePromptSlotsKey].orEmpty().split(',').any { (it.toLongOrNull() ?: Long.MAX_VALUE) <= now }
+        if (!hasDue || tooSoon(snapshot, now)) return false
+    }
     var show = false
     dataStore.edit { prefs ->
         if (!weekIsRunning(prefs, now)) return@edit

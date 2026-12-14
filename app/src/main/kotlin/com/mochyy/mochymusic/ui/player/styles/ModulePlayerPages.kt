@@ -103,7 +103,9 @@ private fun ModulePlayerPage(
     LaunchedEffect(opaque) {
         snapshotFlow { opaque && shown.value >= 0.999f }.collect { currentOnCovered(it) }
     }
-    if (!open && shown.value < 0.001f) return
+    // derived visibility flag stops close animations from recomposing the whole module page at 120 hz
+    val visible by remember(open) { androidx.compose.runtime.derivedStateOf { open || shown.value >= 0.001f } }
+    if (!visible) return
 
     val pageStyle = remember(style, page, name) { ModuleStyle("${style.key}#$name", style.skin, page, style.name, style.sub, style.values) }
     val pageActions = remember(actions, onClose) { actions.closingWith(onClose) }

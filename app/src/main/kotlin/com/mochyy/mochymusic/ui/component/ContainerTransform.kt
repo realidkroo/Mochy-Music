@@ -7,10 +7,14 @@ import android.view.RoundedCorner
 import android.view.View
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -34,7 +38,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
@@ -59,9 +65,11 @@ var HomeCardCornerRadius by mutableStateOf(25.dp)
 const val ContainerOpenDamping = 0.88f
 const val ContainerOpenStiffness = 150f
 
-// the way back is a fixed length ease instead of a spring, going back composes home from scratch so its first frame is slow and a spring skipped ~40% of its travel in the first 100ms and made the shrink jump, this curve starts gently so a back swipe tracks the finger, and home comes forward on the same clock
-const val ContainerCloseMillis = 560
-val ContainerCloseEasing = CubicBezierEasing(0.4f, 0f, 0.1f, 1f)
+// the way back is a fixed length ease with zero landing slope so closing glides into the resting card without a sudden jump at the end
+const val ContainerCloseMillis = 600
+val ContainerCloseEasing = CubicBezierEasing(0.26f, 0.04f, 0.0f, 1.0f)
+private val ContainerCloseFadeOutEasing = CubicBezierEasing(0.22f, 0f, 0.08f, 1f)
+private val ContainerCloseFadeInEasing = CubicBezierEasing(0.2f, 0f, 0.08f, 1f)
 
 // both sides of a match animate their own bounds so they must pick the same spec, shrinking means closing
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -87,10 +95,58 @@ private object ContainerTransformRegistry {
     val hosts = HashMap<String, MutableList<String>>()
     // every card showing each screen key, in the order they appeared
     val scopedOwners = HashMap<String, MutableList<TransformOwner>>()
-    // the card a key's morph belongs to once a finger or the remote picked it, read in composition so the morph moves to it
-    val claimed = mutableStateMapOf<String, TransformOwner>()
+    // per-key refcount of open target pages so returning cards stay armed without a global snapshot map
+    val activeTargets = HashMap<String, Int>()
+    // the card currently under a finger or tv focus, updated directly on the two affected owners only
+    var touchedOwner: TransformOwner? = null
+    // key armed programmatically (like a settings grid tap without touch coordinates)
+    var armedKey: String? = null
     var targetWidth = 0f
     var targetHeight = 0f
+
+    fun setTouched(owner: TransformOwner?) {
+        val prev = touchedOwner
+        if (prev === owner) return
+        prev?.touched = false
+        touchedOwner = owner
+        owner?.touched = true
+    }
+
+    fun armUnscopedKey(key: String) {
+        val prevKey = armedKey
+        if (prevKey != null && prevKey != key) {
+            scopedOwners.forEach { (scoped, list) ->
+                if (scoped.startsWith("$prevKey@")) list.forEach { it.keyArmed = false }
+            }
+        }
+        armedKey = key
+        scopedOwners.forEach { (scoped, list) ->
+            if (scoped.startsWith("$key@")) list.forEach { it.keyArmed = true }
+        }
+    }
+
+    fun registerTarget(scoped: String) {
+        val count = (activeTargets[scoped] ?: 0) + 1
+        activeTargets[scoped] = count
+        if (count == 1) {
+            scopedOwners[scoped]?.forEach { it.hasActiveTarget = true }
+        }
+    }
+
+    fun unregisterTarget(scoped: String) {
+        val next = (activeTargets[scoped] ?: 0) - 1
+        if (next <= 0) {
+            activeTargets.remove(scoped)
+            scopedOwners[scoped]?.forEach { it.hasActiveTarget = false }
+            val key = scoped.substringBefore('@')
+            if (armedKey == key) {
+                armedKey = null
+                scopedOwners[scoped]?.forEach { it.keyArmed = false }
+            }
+        } else {
+            activeTargets[scoped] = next
+        }
+    }
 }
 
 // the nav entry this is composed in, "" outside a nav host
@@ -104,6 +160,19 @@ private fun screenKey(key: String, screenId: String?) = "$key@$screenId"
 // the cover the tapped card was showing, the opened screen draws it from its first frame insted of growing an empty canvas while its own data loads
 fun containerTransformCover(key: String?): String? =
     key?.let { ContainerTransformRegistry.sourceCovers[it] }
+
+// true when the given nav entry currently hosts a card matching this shared key
+internal fun hasContainerTransformHost(key: String?, hostEntryId: String?): Boolean =
+    key != null && hostEntryId != null && ContainerTransformRegistry.hosts[key]?.contains(hostEntryId) == true
+
+// true when an open cover target was launched from the given returning nav entry, even if that entry was disposed while covered
+internal fun hasContainerTransformTarget(key: String?, hostEntryId: String?): Boolean =
+    key != null && hostEntryId != null && (ContainerTransformRegistry.activeTargets[screenKey(key, hostEntryId)] ?: 0) > 0
+
+/** arms a card key before programmatic navigation so its shared bounds attach in time */
+fun armContainerTransformKey(key: String?) {
+    if (key != null) ContainerTransformRegistry.armUnscopedKey(key)
+}
 
 // the corner radius is worked out from the live bounds instead of its own animation clock so it never drifts from the size spring and a predictive back drag scrubs both at once
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -149,8 +218,9 @@ private fun rememberMorphingCornerClip(
     onBounds: ((Rect, Float) -> Unit)? = null,
 ): MorphingCornerClip {
     val view = LocalView.current
-    return remember(key, startRadius, view, onBounds) {
-        MorphingCornerClip(key, startRadius, { screenCornerRadiusPx(view) }, onBounds)
+    val endRadius = remember(view) { screenCornerRadiusPx(view) }
+    return remember(key, startRadius, endRadius, onBounds) {
+        MorphingCornerClip(key, startRadius, { endRadius }, onBounds)
     }
 }
 
@@ -161,20 +231,30 @@ private fun screenCornerRadiusPx(view: View): Float =
 private fun roundedCornerRadiusPx(view: View): Float =
     view.rootWindowInsets?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat() ?: 0f
 
-// home can show liked songs in two or three rows at once; only one card per screen may carry the morph, and it has to be the one tapped or the page opened from the wrong card or from nowhere
-private class TransformOwner(private val scoped: String) : RememberObserver {
+// home can show liked songs in two or three rows at once; only the touched or returning card attaches sharedBounds so scrolling dozens of cards pays zero lookahead cost
+private class TransformOwner(
+    val key: String,
+    val screenId: String,
+    val scoped: String,
+) : RememberObserver {
     private val owners = ContainerTransformRegistry.scopedOwners.getOrPut(scoped) { mutableListOf() }.also { it += this }
+    private val hostList = ContainerTransformRegistry.hosts.getOrPut(key) { mutableListOf() }.also { it += screenId }
     var coordinates: LayoutCoordinates? = null
 
-    // read while composing, so a new claim moves the morph onto this card
-    val isPrimary: Boolean
-        get() {
-            val picked = ContainerTransformRegistry.claimed[scoped]
-            return if (picked != null && picked in owners) picked === this else owners.first() === this
-        }
+    // per-owner flags so arming one card never recomposes any other card on screen
+    var isPrimary by mutableStateOf(owners.size == 1)
+    var touched by mutableStateOf(false)
+    var hasActiveTarget by mutableStateOf((ContainerTransformRegistry.activeTargets[scoped] ?: 0) > 0)
+    var keyArmed by mutableStateOf(ContainerTransformRegistry.armedKey == key)
+
+    val isArmed: Boolean
+        get() = isPrimary && (touched || hasActiveTarget || keyArmed)
 
     fun claim() {
-        if (owners.size > 1 && ContainerTransformRegistry.claimed[scoped] !== this) ContainerTransformRegistry.claimed[scoped] = this
+        if (owners.size > 1 && !isPrimary) {
+            owners.forEach { it.isPrimary = (it === this) }
+        }
+        ContainerTransformRegistry.setTouched(this)
     }
 
     fun contains(point: Offset): Boolean =
@@ -185,23 +265,43 @@ private class TransformOwner(private val scoped: String) : RememberObserver {
     override fun onAbandoned() = release()
 
     private fun release() {
+        if (ContainerTransformRegistry.touchedOwner === this) {
+            ContainerTransformRegistry.touchedOwner = null
+        }
         val wasPrimary = isPrimary
         owners.remove(this)
-        when {
-            owners.isEmpty() -> {
-                ContainerTransformRegistry.scopedOwners.remove(scoped)
-                ContainerTransformRegistry.claimed.remove(scoped)
-            }
+        if (owners.isEmpty()) {
+            ContainerTransformRegistry.scopedOwners.remove(scoped)
+        } else if (wasPrimary) {
             // the card left (scrolled away, say), so the one still showing takes over instead of nobody
-            wasPrimary -> ContainerTransformRegistry.claimed[scoped] = owners.first()
+            owners.first().isPrimary = true
         }
+        hostList.remove(screenId)
+        if (hostList.isEmpty()) ContainerTransformRegistry.hosts.remove(key)
     }
 }
 
-/** a finger went down at [point] (window pixels): of the cards sharing a key, the one under it is the one the page will grow from */
+// tracks an open destination page in the registry from its first frame until it leaves composition
+private class TargetRegistration(private val scoped: String) : RememberObserver {
+    init {
+        ContainerTransformRegistry.registerTarget(scoped)
+    }
+
+    override fun onRemembered() = Unit
+    override fun onForgotten() = ContainerTransformRegistry.unregisterTarget(scoped)
+    override fun onAbandoned() = ContainerTransformRegistry.unregisterTarget(scoped)
+}
+
+/** a finger went down at [point] (window pixels): the card under it claims and arms the page's grow animation before the click fires */
 fun claimContainerTransformAt(point: Offset) {
-    ContainerTransformRegistry.scopedOwners.values.forEach { owners ->
-        if (owners.size > 1) owners.firstOrNull { it.contains(point) }?.claim()
+    for (owners in ContainerTransformRegistry.scopedOwners.values) {
+        for (i in 0 until owners.size) {
+            val owner = owners[i]
+            if (owner.contains(point)) {
+                owner.claim()
+                return
+            }
+        }
     }
 }
 
@@ -217,43 +317,34 @@ fun Modifier.containerTransformSource(
     val sharedScope = LocalSharedTransitionScope.current ?: return this
     val visibilityScope = LocalNavAnimatedContentScope.current ?: return this
     val screenId = currentScreenId()
-    val scoped = screenKey(key, screenId)
-    val owner = remember(scoped) { TransformOwner(scoped) }
-    DisposableEffect(key, screenId) {
-        val hosts = ContainerTransformRegistry.hosts.getOrPut(key) { mutableListOf() }
-        hosts += screenId
-        onDispose {
-            hosts.remove(screenId)
-            if (hosts.isEmpty()) ContainerTransformRegistry.hosts.remove(key)
-        }
-    }
-    val clip = rememberMorphingCornerClip(scoped, cornerRadius)
+    val scoped = remember(key, screenId) { screenKey(key, screenId) }
+    val owner = remember(scoped) { TransformOwner(key, screenId, scoped) }
 
-    return with(sharedScope) {
-        val placed = this@containerTransformSource
-            .onPlaced {
-                owner.coordinates = it
-                ContainerTransformRegistry.sourceWidths[scoped] = it.size.width.toFloat()
-                ContainerTransformRegistry.sourceHeights[scoped] = it.size.height.toFloat()
-                ContainerTransformRegistry.sourceRadii[scoped] = cornerRadius
-                if (coverUrl != null) ContainerTransformRegistry.sourceCovers[key] = coverUrl
-            }
-            // on a tv the remote picks a card by focusing it
-            .onFocusChanged { if (it.hasFocus) owner.claim() }
-        if (!owner.isPrimary) {
-            placed
-        } else {
-            placed.sharedBounds(
-                sharedContentState = rememberSharedContentState(scoped),
-                animatedVisibilityScope = visibilityScope,
-                // the opened screen is drawn above the card so the card only has to be gone under it on the way out and back in under it before it fades off
-                enter = fadeIn(tween(220, delayMillis = 100)),
-                exit = fadeOut(tween(220, delayMillis = 40)),
-                boundsTransform = ContainerBoundsTransform,
-                resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopCenter),
-                clipInOverlayDuringTransition = clip,
-            )
+    val placed = this
+        .onPlaced {
+            owner.coordinates = it
+            ContainerTransformRegistry.sourceWidths[scoped] = it.size.width.toFloat()
+            ContainerTransformRegistry.sourceHeights[scoped] = it.size.height.toFloat()
+            ContainerTransformRegistry.sourceRadii[scoped] = cornerRadius
+            if (coverUrl != null) ContainerTransformRegistry.sourceCovers[key] = coverUrl
         }
+        // on a tv the remote picks a card by focusing it
+        .onFocusChanged { if (it.hasFocus) owner.claim() }
+
+    if (!owner.isArmed) return placed
+
+    val clip = rememberMorphingCornerClip(scoped, cornerRadius)
+    return with(sharedScope) {
+        placed.sharedBounds(
+            sharedContentState = rememberSharedContentState(scoped),
+            animatedVisibilityScope = visibilityScope,
+            // the opened screen is drawn above the card so the card fades back in smoothly underneath while the page settles home
+            enter = fadeIn(tween(280, delayMillis = 110, easing = ContainerCloseFadeInEasing)),
+            exit = fadeOut(tween(220, delayMillis = 40)),
+            boundsTransform = ContainerBoundsTransform,
+            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopCenter),
+            clipInOverlayDuringTransition = clip,
+        )
     }
 }
 
@@ -274,6 +365,7 @@ fun Modifier.containerTransformTarget(
     val hostId = savedHost.takeUnless { it == NO_HOST_SENTINEL }
     if (requireSource && hostId == null) return this
     val scoped = remember(key, hostId) { screenKey(key, hostId) }
+    remember(scoped) { TargetRegistration(scoped) }
     val detailAccent = LocalDetailAccentState.current
     val accentEntry = LocalDetailAccentEntry.current
     val morphCoverage = remember(scoped) { mutableFloatStateOf(Float.NaN) }
@@ -302,6 +394,19 @@ fun Modifier.containerTransformTarget(
     }
     val clip = rememberMorphingCornerClip(scoped, sourceCornerRadius, onBounds)
 
+    val morphAlpha = visibilityScope.transition.animateFloat(
+        transitionSpec = {
+            if (targetState == EnterExitState.Visible) {
+                tween(280)
+            } else {
+                tween(300, delayMillis = 140, easing = ContainerCloseFadeOutEasing)
+            }
+        },
+        label = "containerTargetFade",
+    ) { state ->
+        if (state == EnterExitState.Visible) 1f else 0f
+    }
+
     return with(sharedScope) {
         val sharedContentState = rememberSharedContentState(scoped)
         if (accentEntry != null) {
@@ -321,6 +426,7 @@ fun Modifier.containerTransformTarget(
                 }
             }
         }
+        // modulate alpha instead of fadein inside scaleToBounds so android 13 never allocates a new full-screen render target every frame
         this@containerTransformTarget
             .onSizeChanged {
                 ContainerTransformRegistry.targetWidth = it.width.toFloat()
@@ -329,13 +435,21 @@ fun Modifier.containerTransformTarget(
             .sharedBounds(
                 sharedContentState = sharedContentState,
                 animatedVisibilityScope = visibilityScope,
-                // on the way back it stays solid for the first stretch of the shrink so it doesn't ghost over home while nearly full screen, and is gone by about 320ms when the card is almost home and its own cover takes over
-                enter = fadeIn(tween(280)),
-                exit = fadeOut(tween(200, delayMillis = 120)),
+                enter = EnterTransition.None,
+                exit = ExitTransition.None,
                 boundsTransform = ContainerBoundsTransform,
                 resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopCenter),
                 zIndexInOverlay = 1f,
                 clipInOverlayDuringTransition = clip,
             )
+            .graphicsLayer {
+                if (sharedScope.isTransitionActive && sharedContentState.isMatchFound) {
+                    val a = morphAlpha.value
+                    if (a < 0.999f) {
+                        alpha = a
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                    }
+                }
+            }
     }
 }

@@ -32,9 +32,9 @@ fun interface HttpTransport {
 
 private const val MAX_BODY_BYTES = 2L * 1024 * 1024
 
-/** OkHttp transport; cancelling the coroutine cancels the call, so a timeout never leaves a request running. */
+// shares the app proxy connection pool so link resolution skips creating a duplicate okhttp pool and threads
 class OkHttpTransport(
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.mochyy.mochymusic.utils.AppProxy.sharedClient.newBuilder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .callTimeout(8, TimeUnit.SECONDS)
         .build(),

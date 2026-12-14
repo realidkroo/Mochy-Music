@@ -40,6 +40,13 @@ internal val PlayerBackgroundStyle.takesSoftLight: Boolean
         this == PlayerBackgroundStyle.APPLE_MUSIC ||
         this == PlayerBackgroundStyle.AMBIENT
 
+// caches a row's vertical fade brush across draw frames while its vertical position stays still
+internal class RowMaskCache {
+    var startY = Float.NaN
+    var endY = Float.NaN
+    var brush: Brush? = null
+}
+
 // the lyrics page blending straight onto the player's background; any layer between the lines and the background would blend them onto nothing, so each row draws the list's edge fade itself
 @Stable
 class LyricsBackdropBlend internal constructor(
@@ -51,7 +58,7 @@ class LyricsBackdropBlend internal constructor(
     internal var list: LayoutCoordinates? = null
 
     // the fade across a row in its own pixels, or null while the row sits in the clear middle of the list
-    internal fun maskFor(scope: DrawScope, row: LayoutCoordinates?): Brush? {
+    internal fun maskFor(scope: DrawScope, row: LayoutCoordinates?, cache: RowMaskCache? = null): Brush? {
         track()
         val list = list?.takeIf { it.isAttached } ?: return null
         val rowCoords = row?.takeIf { it.isAttached } ?: return null
@@ -68,7 +75,13 @@ class LyricsBackdropBlend internal constructor(
         val startY = -top * rowPerList
         val endY = (listHeight - top) * rowPerList
         if (!startY.isFinite() || !endY.isFinite() || endY - startY < 1f) return null
-        return Brush.verticalGradient(
+        if (cache != null) {
+            val prev = cache.brush
+            if (prev != null && kotlin.math.abs(startY - cache.startY) <= 1f && kotlin.math.abs(endY - cache.endY) <= 1f) {
+                return prev
+            }
+        }
+        val fresh = Brush.verticalGradient(
             0f to Color.Transparent,
             topFadeEnd to Color.Black,
             bottomFadeStart to Color.Black,
@@ -76,6 +89,12 @@ class LyricsBackdropBlend internal constructor(
             startY = startY,
             endY = endY,
         )
+        if (cache != null) {
+            cache.startY = startY
+            cache.endY = endY
+            cache.brush = fresh
+        }
+        return fresh
     }
 }
 
@@ -85,11 +104,12 @@ internal fun Modifier.lyricsEdgeFade(blend: LyricsBackdropBlend?): Modifier {
     if (blend == null) return this
     val layer = rememberGraphicsLayer()
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val maskCache = remember { RowMaskCache() }
     return this
         .onPlaced { coords[0] = it }
         .drawWithContent {
             if (size.width < 1f || size.height < 1f) return@drawWithContent
-            val mask = blend.maskFor(this, coords[0])
+            val mask = blend.maskFor(this, coords[0], maskCache)
             if (mask == null) {
                 drawContent()
             } else {
@@ -117,12 +137,13 @@ internal fun Modifier.softLightLine(
     val lit = if (needsLitLayer) rememberGraphicsLayer() else null
     val boosted = if (needsBoostLayer) rememberGraphicsLayer() else null
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val maskCache = remember { RowMaskCache() }
     return this
         .onPlaced { coords[0] = it }
         .drawWithContent {
             if (size.width < 1f || size.height < 1f) return@drawWithContent
             moving()
-            val mask = blend.maskFor(this, coords[0])
+            val mask = blend.maskFor(this, coords[0], maskCache)
             val effect = blur()
             val softShare = softAlpha()
             val litShare = litAlpha()

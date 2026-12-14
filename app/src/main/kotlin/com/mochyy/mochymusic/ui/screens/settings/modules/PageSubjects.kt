@@ -138,7 +138,9 @@ private fun localPlaylist(args: Map<String, String>): PageSubject {
         PageSubject(
             title = playlist?.playlist?.name.orEmpty(),
             subtitle = subtitle,
-            cover = playlist?.playlist?.thumbnailUrl ?: playlist?.thumbnails?.firstOrNull(),
+            cover = playlist?.playlist?.thumbnailUrl
+                ?: playlist?.thumbnails?.firstOrNull()
+                ?: com.mochyy.mochymusic.ui.component.containerTransformCover(args["playlistId"]?.let { "playlist-$it" }),
             songs = songs,
             args = args,
             playlistEntity = playlist,
@@ -159,7 +161,8 @@ private fun album(args: Map<String, String>): PageSubject {
         PageSubject(
             title = album?.album?.title.orEmpty(),
             subtitle = listOfNotNull(artists.ifBlank { null }, year).joinToString(" · "),
-            cover = album?.album?.thumbnailUrl,
+            cover = album?.album?.thumbnailUrl
+                ?: com.mochyy.mochymusic.ui.component.containerTransformCover(args["albumId"]?.let { "album-$it" }),
             songs = songs,
             args = args,
             albumEntity = entity,
@@ -180,7 +183,8 @@ private fun onlinePlaylist(args: Map<String, String>): PageSubject {
         PageSubject(
             title = playlist?.title.orEmpty(),
             subtitle = subtitle,
-            cover = playlist?.thumbnail,
+            cover = playlist?.thumbnail
+                ?: com.mochyy.mochymusic.ui.component.containerTransformCover(args["playlistId"]?.let { "playlist-$it" }),
             songs = songs,
             args = args,
             onlinePlaylist = playlist,
