@@ -124,7 +124,7 @@
                 android:id="@+id/widget_np_progress"
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
-                android:layout_height="3dp"
+                android:layout_height="2dp"
                 android:layout_marginTop="6dp"
                 android:max="1000"
                 android:progress="0"

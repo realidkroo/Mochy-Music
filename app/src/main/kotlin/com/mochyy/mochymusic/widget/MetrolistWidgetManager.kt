@@ -44,8 +44,6 @@ class MochyWidgetManager @Inject constructor(
 
     private var cachedArtworkUri: String? = null
     private var cachedAlbumArt: Bitmap? = null
-    private var cachedRoundedAlbumArt: Bitmap? = null
-    private var cachedCircularAlbumArt: Bitmap? = null
 
     // the now playing widgets' frosted backdrop, rounded thumbnail and header colour, made once per song instead of every tick
     private var npArtworkUri: String? = null
@@ -55,8 +53,6 @@ class MochyWidgetManager @Inject constructor(
 
     // widgets that already hold a full drawing of this song, so a tick only sends them text and nothing flashes
     private val npDrawn = HashSet<Int>()
-    // the classic widgets drawn for this song, and whether each got the full layout with a progress bar
-    private val classicDrawn = HashMap<Int, Boolean>()
 
     // two lyric blocks take turns: new lines go into the hidden one and the flipper crossfades to it
     private var lyricNow = ""
@@ -112,13 +108,10 @@ class MochyWidgetManager @Inject constructor(
     private fun clearArtworkCaches() {
         cachedArtworkUri = null
         cachedAlbumArt = null
-        cachedRoundedAlbumArt = null
-        cachedCircularAlbumArt = null
         npArtworkUri = null
         npBackdrop = null
         npThumb = null
         npDrawn.clear()
-        classicDrawn.clear()
     }
 
     private suspend fun drawWidgets(
@@ -135,84 +128,31 @@ class MochyWidgetManager @Inject constructor(
         repeatMode: Int,
     ) {
         val appWidgetManager = AppWidgetManager.getInstance(context)
-        val componentName = ComponentName(context, MusicWidgetReceiver::class.java)
-        val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
-        val turntableComponentName = ComponentName(context, TurntableWidgetReceiver::class.java)
-        val turntableWidgetIds = if (progressOnly) IntArray(0) else appWidgetManager.getAppWidgetIds(turntableComponentName)
         // both lyric widgets refresh on the tick so their line keeps up with the song
         val np2x2Ids = appWidgetManager.getAppWidgetIds(ComponentName(context, NowPlaying2x2WidgetReceiver::class.java))
+        val npArt2x2Ids = appWidgetManager.getAppWidgetIds(ComponentName(context, NowPlayingArt2x2WidgetReceiver::class.java))
+        val npArt4x2Ids = appWidgetManager.getAppWidgetIds(ComponentName(context, NowPlayingArt4x2WidgetReceiver::class.java))
         val np4x1Ids = if (progressOnly) IntArray(0) else appWidgetManager.getAppWidgetIds(ComponentName(context, NowPlaying4x1WidgetReceiver::class.java))
         val np4x2Ids = appWidgetManager.getAppWidgetIds(ComponentName(context, NowPlaying4x2WidgetReceiver::class.java))
         hasLyricWidgets = np2x2Ids.isNotEmpty() || np4x2Ids.isNotEmpty()
-        hasTickingWidgets = widgetIds.isNotEmpty() || hasLyricWidgets
-        if (widgetIds.isEmpty() && turntableWidgetIds.isEmpty() &&
-            np2x2Ids.isEmpty() && np4x1Ids.isEmpty() && np4x2Ids.isEmpty()
-        ) {
+        hasTickingWidgets = hasLyricWidgets || npArt4x2Ids.isNotEmpty()
+        if (np2x2Ids.isEmpty() && npArt2x2Ids.isEmpty() && npArt4x2Ids.isEmpty() && np4x1Ids.isEmpty() && np4x2Ids.isEmpty()) {
             if (!progressOnly) clearArtworkCaches()
             return
         }
 
         val albumArt: Bitmap?
-        val roundedAlbumArt: Bitmap?
-        val circularAlbumArt: Bitmap?
 
         if (artworkUri != null && artworkUri == cachedArtworkUri && cachedAlbumArt != null) {
             albumArt = cachedAlbumArt
-            roundedAlbumArt = cachedRoundedAlbumArt
-            circularAlbumArt = cachedCircularAlbumArt
         } else {
             albumArt = artworkUri?.let { loadAlbumArt(it, 300) }
-            roundedAlbumArt = albumArt?.let { getRoundedCornerBitmap(it, 48f) }
-            circularAlbumArt = albumArt?.let { getCircularBitmap(it) }
 
             cachedArtworkUri = artworkUri
             cachedAlbumArt = albumArt
-            cachedRoundedAlbumArt = roundedAlbumArt
-            cachedCircularAlbumArt = circularAlbumArt
-            classicDrawn.clear()
         }
 
-        if (widgetIds.isNotEmpty()) {
-            val level = if (duration > 0) ((currentPosition.toDouble() / duration.toDouble()) * 10000).toInt() else 0
-            widgetIds.forEach { widgetId ->
-                val options = appWidgetManager.getAppWidgetOptions(widgetId)
-                val full = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) >= 100
-                // a tick only moves the fill, and only on a widget still showing the full layout it was drawn with; a resized one is drawn again
-                if (progressOnly && classicDrawn[widgetId] == full) {
-                    if (full) {
-                        val partial = RemoteViews(context.packageName, R.layout.widget_music_player)
-                        partial.setInt(R.id.widget_progress_fill, "setImageLevel", level)
-                        appWidgetManager.partiallyUpdateAppWidget(widgetId, partial)
-                    }
-                } else {
-                    val views = createRemoteViewsForSize(
-                        options,
-                        title,
-                        artist,
-                        roundedAlbumArt,
-                        isPlaying,
-                        isLiked,
-                        duration,
-                        currentPosition,
-                    )
-                    appWidgetManager.updateAppWidget(widgetId, views)
-                    classicDrawn[widgetId] = full
-                }
-            }
-        }
-
-        if (turntableWidgetIds.isNotEmpty()) {
-            val turntableViews = createTurntableRemoteViews(
-                circularAlbumArt,
-                isPlaying,
-                isLiked
-            )
-            turntableWidgetIds.forEach { widgetId ->
-                appWidgetManager.updateAppWidget(widgetId, turntableViews)
-            }
-        }
-
-        if (np2x2Ids.isNotEmpty() || np4x2Ids.isNotEmpty()) {
+        if (np2x2Ids.isNotEmpty() || npArt2x2Ids.isNotEmpty() || npArt4x2Ids.isNotEmpty() || np4x2Ids.isNotEmpty()) {
             prepareNowPlayingArtwork(artworkUri, albumArt)
         }
         val lyricChanged = advanceLyric(currentLyric, nextLyric)
@@ -234,8 +174,24 @@ class MochyWidgetManager @Inject constructor(
             }
         }
 
+        if (npArt2x2Ids.isNotEmpty() && !progressOnly) {
+            val views = createNowPlayingArt2x2RemoteViews(title, artist, isPlaying)
+            npArt2x2Ids.forEach { appWidgetManager.updateAppWidget(it, views) }
+        }
+
+        if (npArt4x2Ids.isNotEmpty()) {
+            val partial = RemoteViews(context.packageName, R.layout.widget_np_art_4x2)
+            if (progressOnly && progressDue) {
+                bindProgress(partial, duration, currentPosition)
+                appWidgetManager.partiallyUpdateAppWidget(npArt4x2Ids, partial)
+            } else if (!progressOnly) {
+                val views = createNowPlayingArt4x2RemoteViews(title, artist, isPlaying, duration, currentPosition)
+                npArt4x2Ids.forEach { appWidgetManager.updateAppWidget(it, views) }
+            }
+        }
+
         if (np4x1Ids.isNotEmpty()) {
-            val views = createNowPlaying4x1RemoteViews(title, artist, circularAlbumArt, isPlaying, isLiked, repeatMode)
+            val views = createNowPlaying4x1RemoteViews(title, artist, albumArt?.let { getCircularBitmap(it) }, isPlaying, isLiked, repeatMode)
             np4x1Ids.forEach { appWidgetManager.updateAppWidget(it, views) }
         }
 
@@ -291,9 +247,55 @@ class MochyWidgetManager @Inject constructor(
 
         val receiver = NowPlaying2x2WidgetReceiver::class.java
         views.setOnClickPendingIntent(android.R.id.background, NowPlayingWidgetIntents.openApp(context))
-        views.setOnClickPendingIntent(R.id.widget_np_prev, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_PREVIOUS, 0))
-        views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_PLAY_PAUSE, 1))
-        views.setOnClickPendingIntent(R.id.widget_np_next, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_NEXT, 2))
+        views.setOnClickPendingIntent(R.id.widget_np_prev, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PREVIOUS, 0))
+        views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PLAY_PAUSE, 1))
+        views.setOnClickPendingIntent(R.id.widget_np_next, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.NEXT, 2))
+        return views
+    }
+
+    private fun createNowPlayingArt2x2RemoteViews(
+        title: String,
+        artist: String,
+        isPlaying: Boolean,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_np_art_2x2)
+        views.setTextViewText(R.id.widget_np_title, title)
+        views.setTextViewText(R.id.widget_np_artist, artist)
+        bindBackdrop(views)
+        npThumb?.let { views.setImageViewBitmap(R.id.widget_np_art, it) }
+            ?: views.setImageViewResource(R.id.widget_np_art, R.drawable.widget_np_art_placeholder)
+        views.setImageViewResource(R.id.widget_np_play, if (isPlaying) R.drawable.ic_np_pause else R.drawable.ic_np_play)
+
+        val receiver = NowPlayingArt2x2WidgetReceiver::class.java
+        views.setOnClickPendingIntent(android.R.id.background, NowPlayingWidgetIntents.openApp(context))
+        views.setOnClickPendingIntent(R.id.widget_np_art, NowPlayingWidgetIntents.openApp(context))
+        views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PLAY_PAUSE, 0))
+        return views
+    }
+
+    private fun createNowPlayingArt4x2RemoteViews(
+        title: String,
+        artist: String,
+        isPlaying: Boolean,
+        duration: Long,
+        currentPosition: Long,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_np_art_4x2)
+        views.setTextViewText(R.id.widget_np_title, title)
+        views.setTextViewText(R.id.widget_np_artist, artist)
+        bindBackdrop(views)
+        npThumb?.let { views.setImageViewBitmap(R.id.widget_np_art, it) }
+            ?: views.setImageViewResource(R.id.widget_np_art, R.drawable.widget_np_art_placeholder)
+        val playIcon = if (isPlaying) R.drawable.ic_np_pause else R.drawable.ic_np_play
+        views.setImageViewResource(R.id.widget_np_play, playIcon)
+        bindProgress(views, duration, currentPosition)
+
+        val receiver = NowPlayingArt4x2WidgetReceiver::class.java
+        views.setOnClickPendingIntent(android.R.id.background, NowPlayingWidgetIntents.openApp(context))
+        views.setOnClickPendingIntent(R.id.widget_np_art, NowPlayingWidgetIntents.openApp(context))
+        views.setOnClickPendingIntent(R.id.widget_np_prev, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PREVIOUS, 0))
+        views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PLAY_PAUSE, 1))
+        views.setOnClickPendingIntent(R.id.widget_np_next, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.NEXT, 2))
         return views
     }
 
@@ -322,11 +324,11 @@ class MochyWidgetManager @Inject constructor(
         val receiver = NowPlaying4x1WidgetReceiver::class.java
         views.setOnClickPendingIntent(R.id.widget_np_art, NowPlayingWidgetIntents.openApp(context))
         views.setOnClickPendingIntent(R.id.widget_np_title, NowPlayingWidgetIntents.openApp(context))
-        views.setOnClickPendingIntent(R.id.widget_np_like, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_LIKE, 0))
-        views.setOnClickPendingIntent(R.id.widget_np_prev, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_PREVIOUS, 1))
-        views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_PLAY_PAUSE, 2))
-        views.setOnClickPendingIntent(R.id.widget_np_next, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_NEXT, 3))
-        views.setOnClickPendingIntent(R.id.widget_np_repeat, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_REPEAT, 4))
+        views.setOnClickPendingIntent(R.id.widget_np_like, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.LIKE, 0))
+        views.setOnClickPendingIntent(R.id.widget_np_prev, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PREVIOUS, 1))
+        views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PLAY_PAUSE, 2))
+        views.setOnClickPendingIntent(R.id.widget_np_next, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.NEXT, 3))
+        views.setOnClickPendingIntent(R.id.widget_np_repeat, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.REPEAT, 4))
         return views
     }
 
@@ -354,10 +356,10 @@ class MochyWidgetManager @Inject constructor(
         val receiver = NowPlaying4x2WidgetReceiver::class.java
         views.setOnClickPendingIntent(android.R.id.background, NowPlayingWidgetIntents.openApp(context))
         views.setOnClickPendingIntent(R.id.widget_np_art, NowPlayingWidgetIntents.openApp(context))
-        views.setOnClickPendingIntent(R.id.widget_np_prev, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_PREVIOUS, 0))
-        views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_PLAY_PAUSE, 1))
-        views.setOnClickPendingIntent(R.id.widget_np_next, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_NEXT, 2))
-        views.setOnClickPendingIntent(R.id.widget_np_like, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_LIKE, 3))
+        views.setOnClickPendingIntent(R.id.widget_np_prev, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PREVIOUS, 0))
+        views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PLAY_PAUSE, 1))
+        views.setOnClickPendingIntent(R.id.widget_np_next, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.NEXT, 2))
+        views.setOnClickPendingIntent(R.id.widget_np_like, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.LIKE, 3))
         return views
     }
 
@@ -457,7 +459,7 @@ class MochyWidgetManager @Inject constructor(
 
     // the cover as a rounded square, scaled down so the widget isn't sent more pixels than it shows
     private fun thumbnailOf(source: Bitmap): Bitmap {
-        val rounded = getRoundedCornerBitmap(source, minOf(source.width, source.height) * 0.14f)
+        val rounded = getRoundedCornerBitmap(source, minOf(source.width, source.height) * 0.08f)
         val scaled = Bitmap.createScaledBitmap(rounded, ThumbPx, ThumbPx, true)
         if (scaled !== rounded) rounded.recycle()
         return scaled
@@ -474,75 +476,6 @@ class MochyWidgetManager @Inject constructor(
         val minutes = totalSeconds / 60L
         val seconds = totalSeconds % 60L
         return "%02d:%02d".format(java.util.Locale.ROOT, minutes, seconds)
-    }
-
-    private fun createRemoteViewsForSize(
-        options: Bundle,
-        title: String,
-        artist: String,
-        albumArt: Bitmap?,
-        isPlaying: Boolean,
-        isLiked: Boolean,
-        duration: Long,
-        currentPosition: Long
-    ): RemoteViews {
-        val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-        val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-
-        return when {
-            minWidth < 180 && minHeight < 100 -> {
-
-                createCompactSquareRemoteViews(albumArt, isPlaying)
-            }
-            minWidth >= 180 && minHeight < 100 -> {
-
-                createCompactWideRemoteViews(title, artist, albumArt, isPlaying, isLiked)
-            }
-            else -> {
-
-                createRemoteViews(title, artist, albumArt, isPlaying, isLiked, duration, currentPosition)
-            }
-        }
-    }
-
-    private fun createRemoteViews(
-        title: String,
-        artist: String,
-        albumArt: Bitmap?,
-        isPlaying: Boolean,
-        isLiked: Boolean,
-        duration: Long = 0,
-        currentPosition: Long = 0
-    ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_music_player)
-
-        views.setTextViewText(R.id.widget_song_title, title)
-        views.setTextViewText(R.id.widget_artist_name, artist)
-
-        if (albumArt != null) {
-            views.setImageViewBitmap(R.id.widget_album_art, albumArt)
-        } else {
-            views.setImageViewBitmap(R.id.widget_album_art, getRoundedDefaultIcon(48f))
-        }
-
-        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
-        views.setImageViewResource(R.id.widget_play_pause, playPauseIcon)
-
-        val likeIcon = if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav
-        views.setImageViewResource(R.id.widget_like_button, likeIcon)
-
-        if (duration > 0) {
-            val level = ((currentPosition.toDouble() / duration.toDouble()) * 10000).toInt()
-            views.setInt(R.id.widget_progress_fill, "setImageLevel", level)
-        } else {
-            views.setInt(R.id.widget_progress_fill, "setImageLevel", 0)
-        }
-
-        views.setOnClickPendingIntent(R.id.widget_album_art, getOpenAppIntent())
-        views.setOnClickPendingIntent(R.id.widget_play_pause_container, getPlayPauseIntent())
-        views.setOnClickPendingIntent(R.id.widget_like_button, getLikeIntent())
-
-        return views
     }
 
     private suspend fun loadAlbumArt(artworkUri: String, size: Int = 200): Bitmap? {
@@ -610,84 +543,6 @@ class MochyWidgetManager @Inject constructor(
         return output
     }
 
-    private fun createCompactSquareRemoteViews(
-        albumArt: Bitmap?,
-        isPlaying: Boolean
-    ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_compact_square)
-
-        if (albumArt != null) {
-            views.setImageViewBitmap(R.id.widget_compact_album_art, albumArt)
-        } else {
-            views.setImageViewBitmap(R.id.widget_compact_album_art, getRoundedDefaultIcon(48f))
-        }
-
-        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause_low else R.drawable.ic_widget_play_low
-        views.setImageViewResource(R.id.widget_compact_play_pause, playPauseIcon)
-
-        views.setOnClickPendingIntent(R.id.widget_compact_album_art, getOpenAppIntent())
-        views.setOnClickPendingIntent(R.id.widget_compact_play_container, getPlayPauseIntent())
-
-        return views
-    }
-
-    private fun createCompactWideRemoteViews(
-        title: String,
-        artist: String,
-        albumArt: Bitmap?,
-        isPlaying: Boolean,
-        isLiked: Boolean
-    ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_compact_wide)
-
-        views.setTextViewText(R.id.widget_wide_song_title, title)
-        views.setTextViewText(R.id.widget_wide_artist_name, artist)
-
-        if (albumArt != null) {
-            views.setImageViewBitmap(R.id.widget_wide_album_art, albumArt)
-        } else {
-
-            views.setImageViewBitmap(R.id.widget_wide_album_art, getRoundedDefaultIcon(48f))
-        }
-
-        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause_low else R.drawable.ic_widget_play_low
-        views.setImageViewResource(R.id.widget_wide_play_pause, playPauseIcon)
-
-        val likeIcon = if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav
-        views.setImageViewResource(R.id.widget_wide_like_button, likeIcon)
-
-        views.setOnClickPendingIntent(R.id.widget_wide_album_art, getOpenAppIntent())
-        views.setOnClickPendingIntent(R.id.widget_wide_play_container, getPlayPauseIntent())
-        views.setOnClickPendingIntent(R.id.widget_wide_like_button, getLikeIntent())
-
-        return views
-    }
-
-    private fun createTurntableRemoteViews(
-        circularAlbumArt: Bitmap?,
-        isPlaying: Boolean,
-        isLiked: Boolean
-    ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_turntable)
-
-        if (circularAlbumArt != null) {
-            views.setImageViewBitmap(R.id.widget_turntable_album_art, circularAlbumArt)
-        } else {
-
-            views.setImageViewBitmap(R.id.widget_turntable_album_art, getCircularDefaultIcon())
-        }
-
-        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause_secondary else R.drawable.ic_widget_play_secondary
-        views.setImageViewResource(R.id.widget_turntable_play_pause, playPauseIcon)
-
-        views.setOnClickPendingIntent(R.id.widget_turntable_album_art, getOpenAppIntent())
-        views.setOnClickPendingIntent(R.id.widget_turntable_play_container, getTurntablePlayPauseIntent())
-        views.setOnClickPendingIntent(R.id.widget_turntable_prev_button, getTurntablePreviousIntent())
-        views.setOnClickPendingIntent(R.id.widget_turntable_next_button, getTurntableNextIntent())
-
-        return views
-    }
-
     private fun getCircularDefaultIcon(): Bitmap {
         val drawable = context.packageManager.getApplicationIcon(context.packageName)
         val size = 300
@@ -700,18 +555,6 @@ class MochyWidgetManager @Inject constructor(
         return circular
     }
 
-    private fun getRoundedDefaultIcon(cornerRadius: Float): Bitmap {
-        val drawable = context.packageManager.getApplicationIcon(context.packageName)
-        val size = 300
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        drawable.setBounds(0, 0, size, size)
-        drawable.draw(canvas)
-        val rounded = getRoundedCornerBitmap(bitmap, cornerRadius)
-        bitmap.recycle()
-        return rounded
-    }
-
     private fun getOpenAppIntent(): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
         return PendingIntent.getActivity(
@@ -722,72 +565,12 @@ class MochyWidgetManager @Inject constructor(
         )
     }
 
-    private fun getPlayPauseIntent(): PendingIntent {
-        val intent = Intent(context, MusicWidgetReceiver::class.java).apply {
-            action = MusicWidgetReceiver.ACTION_PLAY_PAUSE
-        }
-        return PendingIntent.getBroadcast(
-            context,
-            1,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun getLikeIntent(): PendingIntent {
-        val intent = Intent(context, MusicWidgetReceiver::class.java).apply {
-            action = MusicWidgetReceiver.ACTION_LIKE
-        }
-        return PendingIntent.getBroadcast(
-            context,
-            2,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun getTurntablePlayPauseIntent(): PendingIntent {
-        val intent = Intent(context, TurntableWidgetReceiver::class.java).apply {
-            action = TurntableWidgetReceiver.ACTION_TURNTABLE_PLAY_PAUSE
-        }
-        return PendingIntent.getBroadcast(
-            context,
-            3,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun getTurntableNextIntent(): PendingIntent {
-        val intent = Intent(context, TurntableWidgetReceiver::class.java).apply {
-            action = TurntableWidgetReceiver.ACTION_TURNTABLE_NEXT
-        }
-        return PendingIntent.getBroadcast(
-            context,
-            4,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun getTurntablePreviousIntent(): PendingIntent {
-        val intent = Intent(context, TurntableWidgetReceiver::class.java).apply {
-            action = TurntableWidgetReceiver.ACTION_TURNTABLE_PREVIOUS
-        }
-        return PendingIntent.getBroadcast(
-            context,
-            5,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
     private companion object {
         // a 2x2 shorter than this (in dp) drops the next lyric line
         const val CompactBelowDp = 140
         // the frosted background: how many pixels it is made of, and how far each one is blurred
         const val BackdropPx = 120
-        const val BackdropBlur = 3
+        const val BackdropBlur = 6
         const val ThumbPx = 192
     }
 }

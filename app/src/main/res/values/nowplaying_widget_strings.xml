@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_np_2x2">Now playing 2×2</string>
+    <string name="widget_np_art_2x2">Now playing artwork 2×2</string>
+    <string name="widget_np_art_2x2_description">Album artwork card with title and play control</string>
     <string name="widget_np_4x1">Now playing 4×1</string>
     <string name="widget_np_4x2">Now playing 4×2</string>
+    <string name="widget_np_art_4x2">Now playing artwork 4×2</string>
+    <string name="widget_np_art_4x2_description">Album artwork card with controls and progress</string>
     <string name="widget_np_description">Now playing card with previous, play and next</string>
     <string name="widget_np_pill_description">Slim now playing pill with like, playback and repeat controls</string>
     <string name="widget_np_preview_title">Song title</string>

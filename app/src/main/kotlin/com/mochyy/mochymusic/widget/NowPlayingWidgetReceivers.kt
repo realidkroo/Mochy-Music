@@ -14,6 +14,16 @@ import com.mochyy.mochymusic.MainActivity
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.playback.MusicService
 
+// the actions the widgets send to the playback service, shared by every widget
+object WidgetActions {
+    const val PLAY_PAUSE = "com.mochyy.mochymusic.widget.PLAY_PAUSE"
+    const val LIKE = "com.mochyy.mochymusic.widget.LIKE"
+    const val NEXT = "com.mochyy.mochymusic.widget.NEXT"
+    const val PREVIOUS = "com.mochyy.mochymusic.widget.PREVIOUS"
+    const val UPDATE_WIDGET = "com.mochyy.mochymusic.widget.UPDATE_WIDGET"
+    const val REPEAT = "com.mochyy.mochymusic.widget.REPEAT"
+}
+
 // the three now playing widgets, each its own receiver so the launcher lists them apart; they share the other widgets' actions
 abstract class NowPlayingWidgetReceiver : AppWidgetProvider() {
 
@@ -33,7 +43,7 @@ abstract class NowPlayingWidgetReceiver : AppWidgetProvider() {
         if (MusicService.isRunning) {
             // the service redraws every placed widget, this one included
             val intent = Intent(context, MusicService::class.java).apply {
-                action = MusicWidgetReceiver.ACTION_UPDATE_WIDGET
+                action = WidgetActions.UPDATE_WIDGET
             }
             try {
                 ContextCompat.startForegroundService(context, intent)
@@ -65,7 +75,7 @@ abstract class NowPlayingWidgetReceiver : AppWidgetProvider() {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
         if (!MusicService.isRunning) return
         val intent = Intent(context, MusicService::class.java).apply {
-            action = MusicWidgetReceiver.ACTION_UPDATE_WIDGET
+            action = WidgetActions.UPDATE_WIDGET
         }
         try {
             ContextCompat.startForegroundService(context, intent)
@@ -78,11 +88,11 @@ abstract class NowPlayingWidgetReceiver : AppWidgetProvider() {
         super.onReceive(context, intent)
 
         when (intent.action) {
-            MusicWidgetReceiver.ACTION_PLAY_PAUSE,
-            MusicWidgetReceiver.ACTION_NEXT,
-            MusicWidgetReceiver.ACTION_PREVIOUS,
-            MusicWidgetReceiver.ACTION_LIKE,
-            MusicWidgetReceiver.ACTION_REPEAT -> {
+            WidgetActions.PLAY_PAUSE,
+            WidgetActions.NEXT,
+            WidgetActions.PREVIOUS,
+            WidgetActions.LIKE,
+            WidgetActions.REPEAT -> {
                 val serviceIntent = Intent(context, MusicService::class.java).apply {
                     action = intent.action
                     putExtras(intent)
@@ -101,9 +111,9 @@ class NowPlaying2x2WidgetReceiver : NowPlayingWidgetReceiver() {
     override val layoutRes = R.layout.widget_np_2x2
 
     override val buttons = listOf(
-        R.id.widget_np_prev to MusicWidgetReceiver.ACTION_PREVIOUS,
-        R.id.widget_np_play to MusicWidgetReceiver.ACTION_PLAY_PAUSE,
-        R.id.widget_np_next to MusicWidgetReceiver.ACTION_NEXT,
+        R.id.widget_np_prev to WidgetActions.PREVIOUS,
+        R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
+        R.id.widget_np_next to WidgetActions.NEXT,
     )
 
     override fun bindIdle(context: Context, views: RemoteViews) {
@@ -111,15 +121,43 @@ class NowPlaying2x2WidgetReceiver : NowPlayingWidgetReceiver() {
     }
 }
 
+class NowPlayingArt2x2WidgetReceiver : NowPlayingWidgetReceiver() {
+    override val layoutRes = R.layout.widget_np_art_2x2
+
+    override val buttons = listOf(
+        R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
+    )
+
+    override fun bindIdle(context: Context, views: RemoteViews) {
+        views.setTextViewText(R.id.widget_np_title, context.getString(R.string.not_playing))
+        views.setTextViewText(R.id.widget_np_artist, context.getString(R.string.tap_to_play))
+    }
+}
+
+class NowPlayingArt4x2WidgetReceiver : NowPlayingWidgetReceiver() {
+    override val layoutRes = R.layout.widget_np_art_4x2
+
+    override val buttons = listOf(
+        R.id.widget_np_prev to WidgetActions.PREVIOUS,
+        R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
+        R.id.widget_np_next to WidgetActions.NEXT,
+    )
+
+    override fun bindIdle(context: Context, views: RemoteViews) {
+        views.setTextViewText(R.id.widget_np_title, context.getString(R.string.not_playing))
+        views.setTextViewText(R.id.widget_np_artist, context.getString(R.string.tap_to_play))
+    }
+}
+
 class NowPlaying4x1WidgetReceiver : NowPlayingWidgetReceiver() {
     override val layoutRes = R.layout.widget_np_4x1
 
     override val buttons = listOf(
-        R.id.widget_np_like to MusicWidgetReceiver.ACTION_LIKE,
-        R.id.widget_np_prev to MusicWidgetReceiver.ACTION_PREVIOUS,
-        R.id.widget_np_play to MusicWidgetReceiver.ACTION_PLAY_PAUSE,
-        R.id.widget_np_next to MusicWidgetReceiver.ACTION_NEXT,
-        R.id.widget_np_repeat to MusicWidgetReceiver.ACTION_REPEAT,
+        R.id.widget_np_like to WidgetActions.LIKE,
+        R.id.widget_np_prev to WidgetActions.PREVIOUS,
+        R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
+        R.id.widget_np_next to WidgetActions.NEXT,
+        R.id.widget_np_repeat to WidgetActions.REPEAT,
     )
 
     override fun bindIdle(context: Context, views: RemoteViews) {
@@ -131,10 +169,10 @@ class NowPlaying4x2WidgetReceiver : NowPlayingWidgetReceiver() {
     override val layoutRes = R.layout.widget_np_4x2
 
     override val buttons = listOf(
-        R.id.widget_np_like to MusicWidgetReceiver.ACTION_LIKE,
-        R.id.widget_np_prev to MusicWidgetReceiver.ACTION_PREVIOUS,
-        R.id.widget_np_play to MusicWidgetReceiver.ACTION_PLAY_PAUSE,
-        R.id.widget_np_next to MusicWidgetReceiver.ACTION_NEXT,
+        R.id.widget_np_like to WidgetActions.LIKE,
+        R.id.widget_np_prev to WidgetActions.PREVIOUS,
+        R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
+        R.id.widget_np_next to WidgetActions.NEXT,
     )
 
     override fun bindIdle(context: Context, views: RemoteViews) {
