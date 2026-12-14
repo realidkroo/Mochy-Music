@@ -22,12 +22,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.time.LocalDateTime
@@ -35,7 +38,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
 
-/** imports audio files from the phone one at a time in the background, here and not in a screen so it keeps going when the sheet closes and the progress card can show it */
+/** imports audio files from the phone a few at a time in the background, here and not in a screen so it keeps going when the sheet closes and the progress card can show it */
 @Singleton
 class LocalImportService @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -113,13 +116,23 @@ class LocalImportService @Inject constructor(
             if (files.isEmpty()) return@launch
             val session = database.insert(ImportSession(source = ImportSession.DEVICE_SOURCE, startedAt = LocalDateTime.now()))
             try {
-                files.forEachIndexed { index, file -> importOne(index, file, session) }
+                // a few files at a time: most of a file's time goes to waiting on storage while its tags are read, so the next ones read meanwhile. the database still writes one transaction after another, and date added comes from the phone, not from which file finished first
+                val slots = Semaphore(ParallelImports)
+                coroutineScope {
+                    files.forEachIndexed { index, file ->
+                        launch { slots.withPermit { importOne(index, file, session) } }
+                    }
+                }
             } finally {
                 withContext(NonCancellable) {
                     database.deleteImportSessionIfEmpty(session)
-                    // stopped part way: what never started didn't come in
+                    // stopped part way: what never started, or was still being read, didn't come in
                     _batch.update { batch ->
-                        TransferBatch(batch.items.map { if (it.state == TransferState.Waiting) it.copy(state = TransferState.Failed) else it })
+                        TransferBatch(
+                            batch.items.map {
+                                if (it.state == TransferState.Waiting || it.state == TransferState.Running) it.copy(state = TransferState.Failed) else it
+                            },
+                        )
                     }
                 }
             }
@@ -188,6 +201,9 @@ class LocalImportService @Inject constructor(
     private companion object {
         // from this many picked songs on, adding their folder is suggested instead
         const val PickFolderHintAt = 100
+
+        // files read at the same time; more mostly queue on the same storage and hold more covers in memory
+        const val ParallelImports = 3
 
         // single files android keeps read access to for good: 512 from android 11, 128 before
         val GrantLimit = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) 512 else 128
