@@ -157,7 +157,10 @@ class PhoneLinkHost @Inject constructor(
     private val streamLocks = StreamLocks(context, scope)
 
     init {
-        instantiated.value = true
+        // defer past DoubleCheck.get() so collectors resolving RemoteControl cannot re-enter PhoneLinkHost init
+        scope.launch(Dispatchers.Main) {
+            instantiated.value = true
+        }
     }
 
     // where the link server listens, -1 while it's down

@@ -86,6 +86,7 @@ import com.mochyy.mochymusic.ui.component.SheetHeaderGap
 import com.mochyy.mochymusic.ui.component.SheetIcon
 import com.mochyy.mochymusic.ui.menu.AddToPlaylistDialog
 import com.mochyy.mochymusic.extensions.toMediaItem
+import com.mochyy.mochymusic.link.phone.PhoneLinkHost
 import com.mochyy.mochymusic.ui.screens.devices.rememberDevicesLink
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.rememberEnumPreference
@@ -149,8 +150,17 @@ fun PlayerActionMenu(
     val (videoBackgroundOn, setVideoBackgroundOn) = rememberPreference(PlayVideoBackgroundKey, defaultValue = false)
     val (canvasBestQuality, setCanvasBestQuality) = rememberPreference(CanvasBestQualityKey, defaultValue = true)
     val devicesLink = rememberDevicesLink()
-    val steered by devicesLink.remote.target.collectAsState()
-    val steeredNow by devicesLink.remote.now.collectAsState()
+    val hostLive by PhoneLinkHost.instantiated.collectAsState()
+    val hasLink = remember(context, hostLive) { hostLive || PhoneLinkHost.hasPairedDevices(context) }
+    // keep PhoneLinkHost and RemoteControl dormant while no device is paired
+    val steeredFlow = remember(hasLink, devicesLink) {
+        if (hasLink) devicesLink.remote.target else flowOf(null)
+    }
+    val steeredNowFlow = remember(hasLink, devicesLink) {
+        if (hasLink) devicesLink.remote.now else flowOf(null)
+    }
+    val steered by steeredFlow.collectAsState(initial = if (hasLink) devicesLink.remote.target.value else null)
+    val steeredNow by steeredNowFlow.collectAsState(initial = if (hasLink) devicesLink.remote.now.value else null)
 
     // only touched by the lyrics section, the flows are collected lazily so a menu opened from the player does no lyrics work at all
     val lyricsMenuViewModel: com.mochyy.mochymusic.viewmodels.LyricsMenuViewModel = hiltViewModel()
