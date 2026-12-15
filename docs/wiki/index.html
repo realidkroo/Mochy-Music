@@ -253,6 +253,19 @@
 <p>if a module's stream is something no decoder here can play, mochy skips it and tries the next provider, instead of playing silence.</p>
 <h2>Stream info</h2>
 <p>the little badge next to the title in the player says the format (opus, aac, flac), and the stream info sheet tells you more about what is playing.</p>
+<h2>Preloading</h2>
+<p>while a song plays, mochy gets the next one ready so a skip starts right away. settings → playback → <b>preloading</b> is where you pick how much. the song thats playing always comes first, nothing is downloaded ahead while its loading. the numbers here are what it starts with.</p>
+<div class="tbl"><table>
+<tr><th>setting</th><th>what it does</th></tr>
+<tr><td>preload from source modules</td><td>when a module comes before youtube in your provider order, the next song is found there too. off, only youtube's start is saved, and only when songs start there.</td></tr>
+<tr><td>preload the whole next song</td><td>on wifi, the rest of the next song is saved too. lossless songs can be 50 MB or more each.</td></tr>
+<tr><td>whole song on mobile data too</td><td>the same on mobile data, for people with unlimited data. its off until you turn it on.</td></tr>
+<tr><td>songs ahead</td><td>how many songs coming up get their start saved, 1 to 4. wifi and mobile data each have their own, both start at 1.</td></tr>
+<tr><td>seconds of each</td><td>how much of each start, 5 to 60 seconds. 20 on wifi, 10 on mobile data.</td></tr>
+</table></div>
+<p>battery saver, or 15% battery and not charging, pauses it. data saver keeps it to the start of one song. streams that come in pieces (hls, dash) or are protected can't be saved whole. with the song cache off in storage there is nowhere to keep a song, so module songs only get looked up.</p>
+<p>with <b>play low quality first to replace loading lossless file</b> on in audio quality, a preloaded song starts in lossless right away. when it isnt ready yet, youtube starts it and the lossless copy fades in.</p>
+<p>the <b>preload</b> card at the bottom of stream info shows where the next song will play from, and what each module said. for more detail, turn on <b>cache floatie</b> in the experimental settings (search for it): a little box you can drag around, with how far each song is saved.</p>
 <div class="note">pick your outputs from the player's device sheet (<b>change playback</b>). your phone's outputs are listed there, and so are cast receivers on your wifi (see <a href="#app-cast">cast, car &amp; tv</a>).</div>
 </article>
 

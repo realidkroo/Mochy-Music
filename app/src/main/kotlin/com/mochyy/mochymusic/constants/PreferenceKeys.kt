@@ -370,6 +370,25 @@ val SkipBlendKey = booleanPreferencesKey("skipBlend")
 val SkipBlendAheadKey = intPreferencesKey("skipBlendAhead")
 const val SkipBlendAheadMax = 4
 
+// preloading, settings > playback > preloading; how it works is at the top of Preloader.kt
+// look the next songs up on the source modules too when one comes before youtube
+val PreloadModulesKey = booleanPreferencesKey("preloadModules")
+// on wifi, save the whole next song and not just its start
+val PreloadWholeSongKey = booleanPreferencesKey("preloadWholeSong")
+// the same on mobile data, off unless the user has data to burn
+val PreloadWholeSongMobileKey = booleanPreferencesKey("preloadWholeSongMobile")
+// how many songs coming up are preloaded, 1 by default; data saver keeps it at 1
+val PreloadAheadKey = intPreferencesKey("preloadAhead")
+val PreloadAheadMobileKey = intPreferencesKey("preloadAheadMobile")
+const val PreloadAheadMax = 4
+// how many seconds of each of them are saved
+val PreloadSecondsKey = intPreferencesKey("preloadSeconds")
+val PreloadSecondsMobileKey = intPreferencesKey("preloadSecondsMobile")
+const val PreloadSecondsDefault = 20
+const val PreloadSecondsMobileDefault = 10
+const val PreloadSecondsMin = 5
+const val PreloadSecondsMax = 60
+
 // a music video plays its song's studio upload when there is one, without the video's skits and sound effects
 val StudioForVideosKey = booleanPreferencesKey("studioForVideos")
 // fast start: youtube starts a song at once while a lossless provider ahead of it is asked, then the lossless copy fades in
@@ -521,6 +540,9 @@ val AlbumCanvasEnabledKey = booleanPreferencesKey("albumCanvasEnabled")
 val UpdatePromptSnoozedAtKey = longPreferencesKey("update_prompt_snoozed_at")
 
 val ShowStreamSourceToastKey = booleanPreferencesKey("show_stream_source_toast")
+
+// a debug floatie over the app with how much of the playing song and the next ones is saved
+val CacheFloatieKey = booleanPreferencesKey("cacheFloatie")
 /** A song a source module or Monochrome can't play falls back to YouTube, and one nothing can play is skipped. */
 val ForcePlaybackKey = booleanPreferencesKey("forcePlayback")
 

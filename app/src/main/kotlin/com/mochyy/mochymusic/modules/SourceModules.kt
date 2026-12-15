@@ -126,12 +126,25 @@ class SourceModules @Inject constructor(
         data object Exhausted : Route
     }
 
+    /** what one provider said during a walk, for stream info's preload card */
+    sealed interface Answer {
+        data class Found(val quality: String) : Answer
+        data object NotFound : Answer
+        data object Unavailable : Answer
+        /** it had the song, but not in a form this phone can play */
+        data object Unplayable : Answer
+        /** it failed or didn't answer in time */
+        data object NoAnswer : Answer
+    }
+
     // walks the provider order for a track passing over the providers that already failed on this song, youtube in the order means play it from youtube now, and on undecodable hears of each stream passed over because this phone has no decoder for it
     suspend fun route(
         track: TrackQuery?,
         skip: Set<String>,
+        // before onUndecodable, so a block after the call still lands there
+        onAnswer: (id: String, answer: Answer) -> Unit = { _, _ -> },
         onUndecodable: (id: String, stream: SourceStream) -> Unit = { _, _ -> },
-    ): Route = if (!AppRoutes.isLive(Slot.Stream)) Route.Exhausted else walk(Slot.Stream, _order.value, track, skip, ::isUsableForStream, ::playbackPicks) { id, stream ->
+    ): Route = if (!AppRoutes.isLive(Slot.Stream)) Route.Exhausted else walk(Slot.Stream, _order.value, track, skip, ::isUsableForStream, ::playbackPicks, onAnswer) { id, stream ->
         // a stream this phone has no decoder for would play in silence: the next provider has it
         DeviceDecoders.canPlay(stream).also { playable ->
             if (!playable) {
@@ -158,6 +171,7 @@ class SourceModules @Inject constructor(
         skip: Set<String>,
         usable: (String) -> Boolean,
         picksFor: (id: String, module: SourceModule) -> Map<String, String>,
+        onAnswer: (id: String, answer: Answer) -> Unit = { _, _ -> },
         accept: (id: String, stream: SourceStream) -> Boolean,
     ): Route = withContext(Dispatchers.IO) {
         // the providers worth asking, in order, up to the catalog slot which routes through CatalogBackend
@@ -196,14 +210,24 @@ class SourceModules @Inject constructor(
                 ProviderStats.record(slot, id, result is ResolveResult.Found)
                 when (result) {
                     is ResolveResult.Found -> {
-                        val safe = ModuleUrlGuard.sanitizeStream(result.stream, registry.reachOf(id)) ?: continue
-                        if (!accept(id, safe)) continue
+                        val safe = ModuleUrlGuard.sanitizeStream(result.stream, registry.reachOf(id))
+                        if (safe == null || !accept(id, safe)) {
+                            onAnswer(id, Answer.Unplayable)
+                            continue
+                        }
                         android.util.Log.i(Tag, "$id: ${track?.title} -> ${safe.matched.title} (${safe.qualityLabel})")
+                        onAnswer(id, Answer.Found(safe.qualityLabel))
                         return@withContext Route.Module(module, safe)
                     }
-                    is ResolveResult.NotFound -> android.util.Log.i(Tag, "$id: ${track?.title}: ${result.reason}")
-                    is ResolveResult.Unavailable -> android.util.Log.i(Tag, "$id unavailable for ${track?.title}: ${result.reason}")
-                    null -> Unit
+                    is ResolveResult.NotFound -> {
+                        android.util.Log.i(Tag, "$id: ${track?.title}: ${result.reason}")
+                        onAnswer(id, Answer.NotFound)
+                    }
+                    is ResolveResult.Unavailable -> {
+                        android.util.Log.i(Tag, "$id unavailable for ${track?.title}: ${result.reason}")
+                        onAnswer(id, Answer.Unavailable)
+                    }
+                    null -> onAnswer(id, Answer.NoAnswer)
                 }
             }
             Route.Exhausted

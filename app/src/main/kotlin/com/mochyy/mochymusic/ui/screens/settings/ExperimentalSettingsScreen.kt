@@ -72,6 +72,7 @@ fun ExperimentalSettingsScreen(navController: NavController) {
     )
     val crossmixTools = crossmixTestItems(isVisible = crossmixTestTools)
     val (sourceBanner, onSourceBannerChange) = rememberPreference(ShowStreamSourceToastKey, defaultValue = false)
+    val (cacheFloatie, onCacheFloatieChange) = rememberPreference(com.mochyy.mochymusic.constants.CacheFloatieKey, defaultValue = false)
     val (forcePlayback, onForcePlaybackChange) = rememberPreference(ForcePlaybackKey, defaultValue = false)
     val (simulateFork, onSimulateForkChange) = rememberPreference(SimulateForkKey, defaultValue = false)
     val (streamBackend, onStreamBackendChange) = rememberEnumPreference(
@@ -134,6 +135,19 @@ fun ExperimentalSettingsScreen(navController: NavController) {
                         )
                     )
                     crossmixTools.forEach { add(it.copy(isSubOption = true)) }
+                    add(
+                        SettingsItem(
+                            title = { Text(stringResource(R.string.experimental_cache_floatie_title)) },
+                            highlightKey = "Cache floatie",
+                            descriptionText = stringResource(R.string.experimental_cache_floatie_desc),
+                            icon = painterResource(R.drawable.info),
+                            iconShape = com.mochyy.mochymusic.ui.theme.CircleShape,
+                            onClick = { onCacheFloatieChange(!cacheFloatie) },
+                            trailingContent = {
+                                AppSwitch(checked = cacheFloatie, onCheckedChange = onCacheFloatieChange)
+                            }
+                        )
+                    )
                     add(
                         SettingsItem(
                             title = { Text(stringResource(R.string.experimental_show_stream_source_title)) },

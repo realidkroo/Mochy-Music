@@ -272,7 +272,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -607,7 +606,8 @@ class MusicService :
     @Volatile private var skipBlend = false
     // how many songs coming up get their start fetched, so a few skips in a row still blend
     @Volatile private var blendAhead = 1
-    private var prefetchJob: Job? = null
+    /** gets the next songs ready while this one plays; how it works is at the top of Preloader.kt */
+    val preloader by lazy { Preloader(this, sourceModules, playerCache, connectivityManager, PreloadHost()) }
     // when the song now loading took over, so the playback log can say how long it took to be ready
     private var songLoadingSince = 0L
 
@@ -1048,6 +1048,7 @@ class MusicService :
         failedSourcesAt.keys.retainAll(keepIds)
         decoderNotices.keys.retainAll(keepIds)
         playingStreams.keys.retainAll(keepIds)
+        preloader.keepOnly(keepIds)
         recoveredSongs.retainAll(keepIds)
         musicVideoAudioSongs.retainAll(keepIds)
         forcedRoutes.keys.retainAll(keepIds)
@@ -1625,7 +1626,7 @@ class MusicService :
                     songUrlCache.clear()
                     songStreamHeaders.clear()
                 }
-                prefetchNeighbours()
+                preloader.refresh()
             }
 
         dataStore.data
@@ -1645,6 +1646,11 @@ class MusicService :
                     player.currentMediaItem?.mediaId?.let { maybeStartQualityUpgrade(it) }
                 }
             }
+
+        dataStore.data
+            .map(PreloadSettings::from)
+            .distinctUntilChanged()
+            .collect(scope, preloader::onSettingsChanged)
 
         if (dataStore.get(PersistentQueueKey, true)) {
             val queueFile = filesDir.resolve(PERSISTENT_QUEUE_FILE)
@@ -2525,7 +2531,7 @@ class MusicService :
             null
         }
         val first = queue.firstSongId ?: status?.items?.getOrNull(status.mediaItemIndex)?.mediaId
-        if (first != null) warmPick(first)
+        if (first != null) preloader.preloadPicked(first)
         return status
     }
 
@@ -3587,7 +3593,7 @@ class MusicService :
             }
         }
         // the next song gets its first seconds fetched so skipping to it starts at once, blend skips fetch the ones around it too
-        prefetchNeighbours()
+        preloader.refresh()
 
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
             val repeatMode = dataStore.get(RepeatModeKey, REPEAT_MODE_OFF)
@@ -3712,6 +3718,11 @@ class MusicService :
         if (playWhenReady) {
             setupLoudnessEnhancer()
         }
+    }
+
+    override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+        // songs added, removed or moved in the queue: what comes up next may have changed, so it's fetched ahead again
+        if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) preloader.refresh(onlyIfChanged = true)
     }
 
     override fun onEvents(
@@ -4883,7 +4894,7 @@ class MusicService :
                         // a better copy loads as it was found, and what plays where is only said once it's heard
                         preResolved?.take(mediaId)?.let { return@fetch it }
                         val forced = forcedRoutes.containsKey(mediaId)
-                        ((if (forced) null else deviceStream(mediaItem)) ?: routeStream(mediaId)).also { stream ->
+                        ((if (forced) null else deviceStream(mediaItem) ?: preloader.takeStream(mediaId, onlySaved = fastStartAllowed() && canFastStart(recentFailures(mediaId)))?.let { moduleStream(mediaId, it.module, it.stream) }) ?: routeStream(mediaId)).also { stream ->
                             if (stream != null) playingStreams[mediaId] = stream else playingStreams.remove(mediaId)
                         }
                     },
@@ -5713,36 +5724,8 @@ class MusicService :
         return true
     }
 
-    // the next song always gets its first seconds fetched ahead so a skip starts at once, and "blend skips" adds the one before and more coming up
-    private fun prefetchNeighbours() {
-        prefetchJob?.cancel()
-        if (player.mediaItemCount == 0) return
-        // data saver keeps it to the next one, the extra songs are only worth it on a connection that doesn't count
-        val ahead = if (!skipBlend || com.mochyy.mochymusic.utils.DataSaver.isActive(this)) 1 else blendAhead
-        val upcoming = upcomingIndices(ahead)
-        // the previous song only matters for a blended skip back, a plain one finds it in the cache from when it just played
-        val previous = if (skipBlend) listOf(player.previousMediaItemIndex) else emptyList()
-        // the next one first, then back, then the rest coming up
-        val ids = (upcoming.take(1) + previous + upcoming.drop(1))
-            .filter { it != C.INDEX_UNSET && it < player.mediaItemCount }
-            .map { player.getMediaItemAt(it).mediaId }
-            .distinct()
-        if (ids.isEmpty()) return
-        prefetchJob = scope.launch(Dispatchers.IO) {
-            // asking a pack whether it's signed in is a call into its sandbox, so it's asked here and not on the main thread at every song change
-            if (!canFetchAhead()) return@launch
-            // the playing song's own start gets the network first
-            delay(PrefetchDelayMs)
-            for (id in ids) {
-                if (!isActive) break
-                if (onThePhone(id)) continue
-                runCatching { warmStart(id) }.onFailure { Timber.tag(TAG).d(it, "Couldn't fetch the start of $id ahead") }
-            }
-        }
-    }
-
-    // only songs youtube plays get their start fetched ahead: a source module's stream is found and cached its own way, and fast start begins on youtube too
-    private fun canFetchAhead(): Boolean =
+    // songs that start on youtube: the ones it plays, and with fast start the ones a module's copy fades into
+    private fun startsOnYouTube(): Boolean =
         !com.mochyy.mochymusic.utils.OfflineMode.isOn &&
             (sourceModules.order.value.firstOrNull { sourceModules.isUsable(it) } == com.mochyy.mochymusic.modules.SourceModules.YouTubeId ||
                 (fastStartAllowed() && canFastStart(emptySet())))
@@ -5751,61 +5734,6 @@ class MusicService :
     private fun onThePhone(mediaId: String): Boolean =
         mediaId.startsWith("LOCAL_") || isFullyDownloaded(mediaId) || com.mochyy.mochymusic.link.PhoneFiles.has(mediaId) ||
             com.mochyy.mochymusic.link.phone.ComputerFiles.has(mediaId)
-
-    // a picked song's stream found and its first seconds cached; the fetch runs on its own, so a pick that stops waiting still leaves it to the player
-    private suspend fun warmPick(mediaId: String) {
-        if (!canFetchAhead()) return
-        scope.async(Dispatchers.IO) {
-            if (!onThePhone(mediaId)) {
-                runCatching { warmStart(mediaId) }.onFailure { Timber.tag(TAG).d(it, "Couldn't fetch the start of picked $mediaId") }
-            }
-        }.await()
-    }
-
-    // the next [count] songs in play order, shuffle included; repeat one counts as off here, the way the skip buttons see it
-    private fun upcomingIndices(count: Int): List<Int> {
-        val timeline = player.currentTimeline
-        if (timeline.isEmpty) return emptyList()
-        val navigationRepeat = if (player.repeatMode == REPEAT_MODE_ONE) REPEAT_MODE_OFF else player.repeatMode
-        val current = player.currentMediaItemIndex
-        val found = ArrayList<Int>(count)
-        var index = current
-        while (found.size < count) {
-            index = timeline.getNextWindowIndex(index, navigationRepeat, player.shuffleModeEnabled)
-            if (index == C.INDEX_UNSET || index == current) break
-            found += index
-        }
-        return found
-    }
-
-    /** Listen 2gather's next song, read ahead like the queue's neighbours, so switching to it doesn't wait on the network. */
-    fun warmRoomNext(mediaId: String) {
-        scope.launch(Dispatchers.IO) { runCatching { warmStart(mediaId) } }
-    }
-
-    // reads a song's first bytes through the player's own data source, which keeps them in the player's cache
-    private fun warmStart(mediaId: String) {
-        if (playerCache.isCached(mediaId, 0, PrefetchBytes)) return
-        val source = createDataSourceFactory().createDataSource()
-        try {
-            source.open(
-                androidx.media3.datasource.DataSpec.Builder()
-                    .setUri(mediaId.toUri())
-                    .setKey(mediaId)
-                    .setLength(PrefetchBytes)
-                    .build(),
-            )
-            val buffer = ByteArray(32 * 1024)
-            var total = 0L
-            while (total < PrefetchBytes) {
-                val read = source.read(buffer, 0, buffer.size)
-                if (read == C.RESULT_END_OF_INPUT) break
-                total += read
-            }
-        } finally {
-            source.close()
-        }
-    }
 
     // starts targetIndex on a second player and crosses the two over in durationMs; the end-of-song crossfade and blended skips both come through here
     private fun crossfadeTo(targetIndex: Int, durationMs: Long, skipCurve: Boolean = false) {
@@ -6026,7 +5954,7 @@ class MusicService :
         isCrossfading = false
         updateFinePositionWake()
         sleepTimer.notifySongTransition()
-        prefetchNeighbours()
+        preloader.refresh()
     }
 
     private fun unregisterEqualizer(player: Player) {
@@ -6589,7 +6517,22 @@ class MusicService :
 
         override fun blendsSkips(): Boolean = canBlendSkip()
 
-        override suspend fun getReady(mediaId: String) = warmPick(mediaId)
+        override suspend fun getReady(mediaId: String) = preloader.preloadPicked(mediaId)
+    }
+
+    // what preloading needs from the service
+    private inner class PreloadHost : Preloader.Host {
+        override val scope: CoroutineScope get() = this@MusicService.scope
+        override val player: ExoPlayer get() = this@MusicService.player
+        override val blendAhead: Int get() = if (skipBlend) this@MusicService.blendAhead else 0
+        override fun openSource(): DataSource = createDataSourceFactory().createDataSource()
+        override fun isOnPhone(mediaId: String): Boolean = onThePhone(mediaId)
+        override fun startsOnYouTube(): Boolean = this@MusicService.startsOnYouTube()
+        override fun isForced(mediaId: String): Boolean = forcedRoutes.containsKey(mediaId)
+        override fun recentFailures(mediaId: String): Set<String> = this@MusicService.recentFailures(mediaId)
+        override suspend fun trackQuery(mediaId: String) = trackQueryOf(mediaId)
+        override fun moduleCacheKey(moduleId: String, mediaId: String, headers: Map<String, String>): String =
+            "$ModuleCacheKeyPrefix$moduleId|$mediaId".also { moduleStreamHeaders[it] = headers }
     }
 
     // what the quality upgrade needs from the service: the players, the providers and the levels
@@ -6916,10 +6859,6 @@ class MusicService :
         const val CrossfadeFrameMs = 16L
         // how long a crossfade waits for the new song to be heard before it lets go and the new song plays on its own
         const val CrossfadeStartWaitMs = 12_000L
-        // about the first 20 to 30 seconds of a song, enough for a skip to start straight from the cache
-        const val PrefetchBytes = 512L * 1024L
-        const val PrefetchDelayMs = 4_000L
-
         /** how long a provider that failed on a song is passed over for it (Force playback) */
         const val FailedSourceMemoryMs = 10L * 60 * 1000
         const val PERSISTENT_QUEUE_FILE = "persistent_queue.data"

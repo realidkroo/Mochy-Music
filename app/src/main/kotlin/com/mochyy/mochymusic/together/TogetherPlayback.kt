@@ -287,7 +287,7 @@ internal class TogetherPlayback(private val together: Together, private val scop
     fun onNext(track: SharedTrack?) {
         // guests warm the next song while this one plays, so the switch doesn't wait on the network
         val id = track?.yt ?: return
-        if (!isHost) connection?.service?.warmRoomNext(id)
+        if (!isHost) connection?.service?.preloader?.preloadForRoom(id)
     }
 
     // clears guest drift nudging when host control is transferred to this phone

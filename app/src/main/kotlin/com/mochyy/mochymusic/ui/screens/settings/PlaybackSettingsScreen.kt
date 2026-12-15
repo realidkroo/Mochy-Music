@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -30,13 +31,28 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
+import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.ui.res.pluralStringResource
+import kotlin.math.roundToInt
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.DontSkipOnFailureKey
 import com.mochyy.mochymusic.constants.MixWithOtherAppsKey
 import com.mochyy.mochymusic.constants.PauseOnMute
+import com.mochyy.mochymusic.constants.PreloadModulesKey
+import com.mochyy.mochymusic.constants.PreloadAheadKey
+import com.mochyy.mochymusic.constants.PreloadAheadMobileKey
+import com.mochyy.mochymusic.constants.PreloadSecondsMobileKey
+import com.mochyy.mochymusic.constants.PreloadSecondsMobileDefault
+import com.mochyy.mochymusic.constants.PreloadSecondsKey
+import com.mochyy.mochymusic.constants.PreloadSecondsDefault
+import com.mochyy.mochymusic.constants.PreloadSecondsMin
+import com.mochyy.mochymusic.constants.PreloadSecondsMax
+import com.mochyy.mochymusic.constants.PreloadAheadMax
+import com.mochyy.mochymusic.constants.PreloadWholeSongKey
+import com.mochyy.mochymusic.constants.PreloadWholeSongMobileKey
 import com.mochyy.mochymusic.constants.PersistentQueueKey
 import com.mochyy.mochymusic.constants.PersistentShuffleAcrossQueuesKey
 import com.mochyy.mochymusic.constants.ResumeOnBluetoothConnectKey
@@ -64,6 +80,7 @@ fun PlaybackSettingsScreen(navController: NavController) {
         searchBar = { SubSettingsSearchBar(query = query, onQueryChange = { query = it }) },
     ) {
         SettingsSection(stringResource(R.string.settings_section_listening), (listeningItems() + upNextItems(navController)).matching(query))
+        SettingsSection(stringResource(R.string.settings_section_preload), preloadItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_failures), failureItems().matching(query))
         SettingsSection(stringResource(R.string.settings_related), relatedItems(navController).matching(query))
         Spacer(Modifier.height(140.dp))
@@ -214,6 +231,89 @@ private fun askToRunInBackground(context: Context) {
     for (intent in tries) {
         if (runCatching { context.startActivity(intent) }.isSuccess) return
     }
+}
+
+// getting the next songs ready ahead of time, Preloader.kt has how it works
+@Composable
+private fun preloadItems(): List<SettingsItem> {
+    val (modules, onModulesChange) = rememberPreference(PreloadModulesKey, defaultValue = true)
+    val (wholeSong, onWholeSongChange) = rememberPreference(PreloadWholeSongKey, defaultValue = true)
+    val (wholeSongMobile, onWholeSongMobileChange) = rememberPreference(PreloadWholeSongMobileKey, defaultValue = false)
+    return listOf(
+        switchItem(
+            key = "Preload from source modules",
+            title = stringResource(R.string.settings_preload_modules),
+            icon = painterResource(R.drawable.download),
+            checked = modules,
+            onCheckedChange = onModulesChange,
+            description = stringResource(R.string.settings_preload_modules_desc),
+        ),
+        switchItem(
+            key = "Preload the whole next song",
+            title = stringResource(R.string.settings_preload_whole),
+            icon = painterResource(R.drawable.music_note),
+            checked = wholeSong,
+            onCheckedChange = onWholeSongChange,
+            description = stringResource(R.string.settings_preload_whole_desc),
+        ),
+        switchItem(
+            key = "Whole song on mobile data",
+            title = stringResource(R.string.settings_preload_whole_mobile),
+            icon = painterResource(R.drawable.music_note),
+            checked = wholeSongMobile,
+            onCheckedChange = onWholeSongMobileChange,
+            subOptionOf = wholeSong,
+            description = stringResource(R.string.settings_preload_whole_mobile_desc),
+        ),
+        preloadSongsItem("Songs ahead to preload", R.string.settings_preload_ahead, PreloadAheadKey),
+        preloadSecondsItem("Seconds of next song to preload", R.string.settings_preload_seconds, PreloadSecondsKey, PreloadSecondsDefault),
+        preloadSongsItem("Songs ahead on mobile data", R.string.settings_preload_ahead_mobile, PreloadAheadMobileKey),
+        preloadSecondsItem("Seconds on mobile data", R.string.settings_preload_seconds_mobile, PreloadSecondsMobileKey, PreloadSecondsMobileDefault),
+    )
+}
+
+@Composable
+private fun preloadSongsItem(key: String, title: Int, preference: Preferences.Key<Int>): SettingsItem {
+    val (songs, onChange) = rememberPreference(preference, defaultValue = 1)
+    return SettingsItem(
+        title = { ValueTitle(stringResource(title), pluralStringResource(R.plurals.settings_blend_ahead_value, songs, songs)) },
+        highlightKey = key,
+        searchText = stringResource(title),
+        description = {
+            Text(stringResource(R.string.settings_preload_ahead_desc))
+            DefaultPlayerSeekBarSlider(
+                value = songs.toFloat(),
+                onValueChange = { onChange(it.roundToInt().coerceIn(1, PreloadAheadMax)) },
+                valueRange = 1f..PreloadAheadMax.toFloat(),
+                steps = PreloadAheadMax - 2,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        },
+        icon = painterResource(R.drawable.queue_music),
+        iconShape = CircleShape,
+    )
+}
+
+@Composable
+private fun preloadSecondsItem(key: String, title: Int, preference: Preferences.Key<Int>, default: Int): SettingsItem {
+    val (seconds, onChange) = rememberPreference(preference, defaultValue = default)
+    return SettingsItem(
+        title = { ValueTitle(stringResource(title), stringResource(R.string.settings_seconds_short, seconds)) },
+        highlightKey = key,
+        searchText = stringResource(title),
+        description = {
+            Text(stringResource(R.string.settings_preload_seconds_desc))
+            DefaultPlayerSeekBarSlider(
+                value = seconds.toFloat(),
+                onValueChange = { onChange((it / 5f).roundToInt() * 5) },
+                valueRange = PreloadSecondsMin.toFloat()..PreloadSecondsMax.toFloat(),
+                steps = (PreloadSecondsMax - PreloadSecondsMin) / 5 - 1,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        },
+        icon = painterResource(R.drawable.speed),
+        iconShape = CircleShape,
+    )
 }
 
 @Composable
