@@ -58,8 +58,8 @@ half4 main(float2 p) {
     float sigma = 0.57735 * r + 0.5;
     float rest = sigma * sigma - preSigma * preSigma;
     if (r < 0.5 || rest < 0.25) { return content.eval(p); }
-    float2 stepVec = dir * (sqrt(rest) * 0.42);
-    // precomputed exp(-0.0882 * i^2) paired symmetrically so mali runs 15 taps instead of 25 with the same 3-sigma reach
+    float2 stepVec = dir * (sqrt(rest) * 0.25);
+    // precomputed exp(-0.03125 * i^2) paired symmetrically for 25 taps at 0.25-sigma spacing without per-pixel exp()
     float4 sum = float4(content.eval(p));
     float total = 1.0;
     float w;
@@ -67,13 +67,18 @@ half4 main(float2 p) {
     float2 q2;
     float in1;
     float in2;
-    w = 0.915580; q1 = p + stepVec * 1.0; q2 = p - stepVec * 1.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.702719; q1 = p + stepVec * 2.0; q2 = p - stepVec * 2.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.452103; q1 = p + stepVec * 3.0; q2 = p - stepVec * 3.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.243827; q1 = p + stepVec * 4.0; q2 = p - stepVec * 4.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.110251; q1 = p + stepVec * 5.0; q2 = p - stepVec * 5.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.041781; q1 = p + stepVec * 6.0; q2 = p - stepVec * 6.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.013273; q1 = p + stepVec * 7.0; q2 = p - stepVec * 7.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.969233; q1 = p + stepVec * 1.0; q2 = p - stepVec * 1.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.882497; q1 = p + stepVec * 2.0; q2 = p - stepVec * 2.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.754840; q1 = p + stepVec * 3.0; q2 = p - stepVec * 3.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.606531; q1 = p + stepVec * 4.0; q2 = p - stepVec * 4.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.457833; q1 = p + stepVec * 5.0; q2 = p - stepVec * 5.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.324652; q1 = p + stepVec * 6.0; q2 = p - stepVec * 6.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.216265; q1 = p + stepVec * 7.0; q2 = p - stepVec * 7.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.135335; q1 = p + stepVec * 8.0; q2 = p - stepVec * 8.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.079560; q1 = p + stepVec * 9.0; q2 = p - stepVec * 9.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.043937; q1 = p + stepVec * 10.0; q2 = p - stepVec * 10.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.022794; q1 = p + stepVec * 11.0; q2 = p - stepVec * 11.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.011109; q1 = p + stepVec * 12.0; q2 = p - stepVec * 12.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
     return half4(sum / max(total, 0.0001));
 }
 """
@@ -83,8 +88,8 @@ private object VariableBlurShader {
     var shader: Any? = null
 }
 
-// light separable pre-blur keeps the 0.42-sigma tap spacing completely smooth with zero striping
-private const val PreBlurOfSigma = 0.28f
+// the pre-blur against the taps' spacing: the taps sit a quarter sigma apart, and anything finer than that came out as a grid of stripes
+private const val PreBlurOfSigma = 0.15f
 
 // below this (in the band's own pixels) the taps are close enough that nothing aliases
 private const val MinPreSigma = 0.6f
@@ -113,15 +118,13 @@ private class BandPlan {
     private var radius = -1f
     private var ramp = -1f
     private var low = false
-    private var masked = false
 
-    fun update(length: Float, radius: Float, ramp: Float, low: Boolean, masked: Boolean) {
-        if (length == this.length && radius == this.radius && ramp == this.ramp && low == this.low && masked == this.masked) return
+    fun update(length: Float, radius: Float, ramp: Float, low: Boolean) {
+        if (length == this.length && radius == this.radius && ramp == this.ramp && low == this.low) return
         this.length = length
         this.radius = radius
         this.ramp = ramp
         this.low = low
-        this.masked = masked
         val rampLength = max(ramp * length, 1f)
         fun radiusAt(a: Float): Float {
             val t = (a / rampLength).coerceIn(0f, 1f)
@@ -131,27 +134,17 @@ private class BandPlan {
             val sigma = 0.57735f * r / k + 0.5f
             return (3f * sigma + 3f * preSigma + 1f) * k
         }
-        // step down as soon as the gaussian radius itself clears nyquist so high quality never wastes full-res passes on blurry pixels
-        fun bandScale(r: Float): Int = when {
-            r >= 18f -> 4
-            r >= 6f -> 2
-            else -> 1
-        }
 
+        // where the resolution steps up, from glassDownscale itself so both always agree
         val starts = FloatArray(MaxBands)
         val ks = IntArray(MaxBands)
         count = 1
         starts[0] = 0f
-        // masked bars start at half-res since their sharp edge fades in from zero alpha, keeping moderate blurs in one seam-free pass
-        val singleMasked = masked && radius < 60f
-        ks[0] = when {
-            low -> if (radius >= 18f) 4 else if (radius >= 4f) 2 else 1
-            masked && radius >= 8f -> 2
-            else -> 1
-        }
-        if (!low && !singleMasked) for (step in StepRadii) {
+        // low draws the whole ramp at the resolution its strongest end needs: one capture, and the soft start sits under the mask's fade
+        ks[0] = glassDownscale(if (low) radius else 0f, low)
+        if (!low) for (step in StepRadii) {
             if (count == MaxBands || step >= radius) break
-            val k = bandScale(step)
+            val k = glassDownscale(step, low)
             if (k <= ks[count - 1]) continue
             val at = (rampLength * sqrt(step / radius) / BandGrid).roundToInt() * BandGrid
             if (at <= starts[count - 1] || at >= length) continue
@@ -193,7 +186,7 @@ private class BandPlan {
     }
 
     private companion object {
-        val StepRadii = floatArrayOf(6f, 24f)
+        val StepRadii = floatArrayOf(8f, 16f, 32f, 64f)
     }
 }
 
@@ -290,7 +283,7 @@ internal fun ProgressiveBlurBands(
                         r <= 12f -> (r / 2f).roundToInt().coerceAtLeast(1) * 2f
                         else -> (r / 4f).roundToInt().coerceAtLeast(3) * 4f
                     }
-                    plan.update(length, maxRadius, ramp, low, mask != null)
+                    plan.update(length, maxRadius, ramp, low)
                     val isOffscreen = currentOffscreen?.invoke() == true
 
                     for (i in 0 until plan.count) {
