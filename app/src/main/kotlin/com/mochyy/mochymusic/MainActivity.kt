@@ -1144,10 +1144,6 @@ class MainActivity : ComponentActivity() {
                                         navController.navigateToTab(route)
                                     }
                                 }
-                                val navObscured: () -> Boolean = remember(playerBottomSheetState) {
-                                    { playerBottomSheetState.progress > 0.001f }
-                                }
-
                                 val navBarTotalHeight = bottomInset + navRowHeight
 
                                 if (!hideBottomChrome) {
@@ -1292,7 +1288,7 @@ class MainActivity : ComponentActivity() {
                                                     onSearchDoubleTap = onSearchDoubleTap,
                                                     currentPage = currentModulePage,
                                                     onOpenRoute = onOpenRoute,
-                                                    obscured = navObscured,
+                                                    obscured = chromeObscured,
                                                     modifier = barMotion,
                                                 )
                                             }
