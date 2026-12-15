@@ -216,9 +216,11 @@ fun CanvasArtworkPlayer(
     val texture = remember { CanvasTexture() }
     val appContext = remember(context) { context.applicationContext }
     val session = remember(keepCanvases, maxSizePx) {
+        // read here on the main thread: the canvas thread builds the factory, and reading the preference's state there before this composition applied crashed the app
+        val keep = keepCanvases
         CanvasVideoSession(
             context = appContext,
-            mediaSourceFactoryProvider = { buildCanvasMediaSourceFactory(appContext, keepCanvases) },
+            mediaSourceFactoryProvider = { buildCanvasMediaSourceFactory(appContext, keep) },
             playing = shouldPlay,
             bestQuality = bestQuality,
             maxSizePx = maxSizePx,

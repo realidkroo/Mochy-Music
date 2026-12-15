@@ -1362,8 +1362,9 @@ class MainActivity : ComponentActivity() {
                                                     !com.mochyy.mochymusic.ui.theme.LookTheme.noBlur &&
                                                         !hideAppChrome.value &&
                                                         !isHiddenChromeRoute(navController.currentDestination?.route) &&
-                                                        playerBottomSheetState.progress <= 0.001f &&
-                                                        !this@SharedTransitionLayout.isTransitionActive
+                                                        // with nothing captured (the app came back with the player open), one frame is recorded anyway, or the bars slid in sharp and the blur popped on as the player finished closing
+                                                        (!glassState.hasBackdropContent ||
+                                                            (playerBottomSheetState.progress <= 0.001f && !this@SharedTransitionLayout.isTransitionActive))
                                                 },
                                             )
                                     ) {

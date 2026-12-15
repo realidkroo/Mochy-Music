@@ -155,7 +155,6 @@ import com.mochyy.mochymusic.ui.component.pressBounce
 import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.component.HapticCue
 import com.mochyy.mochymusic.ui.component.LocalMochyHaptics
-import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.utils.rememberPreference
 import androidx.core.content.getSystemService
@@ -1178,8 +1177,6 @@ fun MorphingCover(
                                     clip = true
                                 }
                                 .then(if (squaredCards) cardGreyFilter else Modifier)
-                                // keeps 30/60fps video and canvas frame ticks bounded to the cover instead of repainting the whole window
-                                .damageBoundary()
                         ) {
                             // never run a second animated cover decoder underneath an active youtube video cover
                             if (!(playing && isVideoActive)) {
