@@ -100,16 +100,21 @@ gh_build() {
     rm -rf "$tmp"
     mkdir -p "$dir"
     gh run download "$run_id" -R "$repo" -D "$tmp"
-    local apk artifact
-    apk=$(find "$tmp" -name "*.apk" | head -n 1)
-    if [ -z "$apk" ]; then
+    # a run can build several apks at once (arm64 and universal), each comes down under its artifact's name
+    local apk artifact name
+    artifact=""
+    while IFS= read -r apk; do
+        name=$(basename "$(dirname "$apk")")
+        mv "$apk" "$dir/$name.apk"
+        echo "Downloaded $dir/$name.apk"
+        # the phone gets the arm64 one when there's a choice
+        if [ -z "$artifact" ] || [[ "$name" == *arm64* ]]; then artifact="$name"; fi
+    done < <(find "$tmp" -name "*.apk")
+    rm -rf "$tmp"
+    if [ -z "$artifact" ]; then
         echo "The run finished but had no apk to download."
         exit 1
     fi
-    artifact=$(basename "$(dirname "$apk")")
-    mv "$apk" "$dir/$artifact.apk"
-    rm -rf "$tmp"
-    echo "Downloaded $dir/$artifact.apk"
 
     if [ "$INSTALL_ON_DEVICES" = true ]; then
         local package="com.mochy.mochymusic"
@@ -162,6 +167,7 @@ while [[ "$#" -gt 0 ]]; do
             echo "  -releasearm                signed release arm64 apk (the default for -gh)"
             echo "  -debugarm                  debug arm64 apk, signed with this Mac's debug key"
             echo "  -releaseuniversal          signed release universal apk"
+            echo "  -releaseboth               signed release arm64 and universal apks, built side by side"
             echo ""
             echo "Examples:"
             echo "  ./build.sh --debug -i                              # Build debug universal APK & install"
@@ -211,6 +217,7 @@ while [[ "$#" -gt 0 ]]; do
         -releasearm) GH_BUILD=true; GH_TARGET="release-arm64" ;;
         -debugarm) GH_BUILD=true; GH_TARGET="debug-arm64" ;;
         -releaseuniversal) GH_BUILD=true; GH_TARGET="release-universal" ;;
+        -releaseboth) GH_BUILD=true; GH_TARGET="release-both" ;;
         -k|--kill)
             echo "Stopping all Gradle daemons and killing active build processes..."
             ./gradlew --stop 2>/dev/null || true
