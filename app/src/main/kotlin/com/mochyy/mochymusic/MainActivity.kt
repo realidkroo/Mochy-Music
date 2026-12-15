@@ -1525,6 +1525,9 @@ class MainActivity : ComponentActivity() {
 
                     HomeUpdatePrompt(navController = navController)
 
+                    // monochrome's ask for support, once on a day it played fifteen songs, never over the open player
+                    com.mochyy.mochymusic.ui.screens.settings.modules.MonochromeSupportPrompt(playerOpen = { playerBottomSheetState.progress > 0.2f })
+
                     // holding the id card on the Mochy page opens this, the card flies into it
                     com.mochyy.mochymusic.ui.screens.profiles.ProfileSheetHost(profileSheet)
 

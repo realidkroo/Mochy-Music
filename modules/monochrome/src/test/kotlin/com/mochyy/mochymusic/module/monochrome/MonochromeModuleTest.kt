@@ -40,6 +40,7 @@ class MonochromeModuleTest {
         }
         override fun log(message: String) = Unit
         override val folder: File = createTempDirectory("monochrome").toFile()
+        override val userAgent = "Mochy/10.3.0 (Android 13)"
 
         // what cloudflare's check gives back, null when nobody passed it
         var checkToken: String? = "turnstile-token"
@@ -92,6 +93,17 @@ class MonochromeModuleTest {
         assertEquals("FLAC", stream.codec)
         // searched as the web app does: artist first
         assertTrue(host.requests.first().url.contains("q=benny%20blanco%20eastside"))
+    }
+
+    @Test
+    fun `every request says it's mochy, never a browser`() = runBlocking {
+        val (module, host) = module()
+        val stream = (module.resolve(eastside, emptyMap()) as ResolveResult.Found).stream
+        assertTrue(host.requests.isNotEmpty())
+        host.requests.forEach { assertEquals("Mochy/10.3.0 (Android 13)", it.headers["User-Agent"]) }
+        // playback and downloads fetch the file with these
+        assertEquals("Mochy/10.3.0 (Android 13)", stream.headers["User-Agent"])
+        assertTrue((host.requests.flatMap { it.headers.values } + stream.headers.values).none { "Mozilla" in it })
     }
 
     @Test

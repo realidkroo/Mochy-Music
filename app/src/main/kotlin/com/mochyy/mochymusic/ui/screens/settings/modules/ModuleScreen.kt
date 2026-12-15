@@ -161,6 +161,7 @@ fun ModuleScreen(navController: NavController, id: String, viewModel: ModulesVie
                     OpenIntegrationCard(onClick = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.integrations.integrationManageRoute(id)) })
                 }
                 if (entry.adds(ModuleFeature.AudioSource)) DataSaverCard(entry)
+                if (id == com.mochyy.mochymusic.module.monochrome.MonochromeModule.Id) SupportMonochromeCard()
                 PlaylistPermissions(entry)
                 ModuleOptions(
                     entry = entry,
@@ -279,6 +280,36 @@ internal fun BackButton(onClick: () -> Unit) {
         Icon(
             painterResource(R.drawable.arrow_back_ios), stringResource(R.string.back_content_desc),
             tint = Color.White, modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+// monochrome is free but its servers aren't, so its page always has a way to help
+@Composable
+private fun SupportMonochromeCard() {
+    Spacer(Modifier.height(10.dp))
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White.copy(alpha = 0.1f), com.mochyy.mochymusic.ui.theme.RoundedCornerShape(22.dp))
+            .clickable { com.mochyy.mochymusic.modules.MonochromeSupport.asked.value = true }
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+    ) {
+        Icon(
+            painterResource(R.drawable.monochrome_mark),
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            stringResource(R.string.monochrome_support_open),
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 15.sp,
+            color = Color.White,
+            modifier = Modifier.weight(1f),
         )
     }
 }

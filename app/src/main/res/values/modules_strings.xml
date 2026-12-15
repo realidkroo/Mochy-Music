@@ -643,4 +643,9 @@
     <string name="page_artist_about">About %1$s</string>
     <string name="page_artist_monthly_listeners">Monthly listeners</string>
     <string name="page_artist_subscribers">Subscribers</string>
+    <string name="monochrome_support_title">Enjoying the music? Your streams are powered by Monochrome!</string>
+    <string name="monochrome_support_body">Let\'s help them together! Monochrome is free, but running their servers isn\'t, so let\'s give them our support by donating. Their website is great too, check it out!</string>
+    <string name="monochrome_support_donate">Donate to them</string>
+    <string name="monochrome_support_visit">Visit their website</string>
+    <string name="monochrome_support_open">Support Monochrome</string>
 </resources>

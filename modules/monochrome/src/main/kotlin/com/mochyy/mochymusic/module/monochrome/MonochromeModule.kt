@@ -45,7 +45,7 @@ class MonochromeModule : SourceModule, ServerListModule {
     override val info = ModuleInfo(
         id = Id,
         name = "Monochrome",
-        version = "2.2",
+        version = "2.3",
         description = "Lossless FLAC for every song Monochrome has, no account needed, with every Audio Lab effect",
         sourceUrl = "https://github.com/monochrome-music/monochrome",
     )
@@ -68,6 +68,13 @@ class MonochromeModule : SourceModule, ServerListModule {
     private var added: List<Server> = emptyList()
 
     private val all: List<Server> get() = added + DefaultServer
+
+    // every request says it's mochy, under mochy's own name and version; monochrome asked for that rather than a borrowed browser's
+    private val headers: Map<String, String> get() = mapOf("Accept" to "application/json", "User-Agent" to host.userAgent)
+    private val streamHeaders: Map<String, String> get() = mapOf("User-Agent" to host.userAgent)
+    private val pageHeaders: Map<String, String> get() = streamHeaders
+    // the relay only answers clients that say which version of its api they speak
+    private val relayHeaders: Map<String, String> get() = headers + ("X-Relay-Client" to "relay/2")
 
     // what monochrome's api handed out after its quick check: the value streams carry as s (blank when it says none is needed) and when it runs out, in unix seconds
     private class Session(val value: String, val expiresAt: Long)
@@ -523,13 +530,9 @@ class MonochromeModule : SourceModule, ServerListModule {
         // a site has a script or two of its own, and only a handful of its links look like servers
         private const val MaxScripts = 4
         private const val MaxCandidates = 8
-        private const val UserAgent =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
-        private val headers = mapOf("Accept" to "application/json", "User-Agent" to UserAgent)
-        private val streamHeaders = mapOf("User-Agent" to UserAgent)
-        private val pageHeaders = mapOf("User-Agent" to UserAgent)
-        // the relay only answers clients that say which version of its api they speak
-        private val relayHeaders = headers + ("X-Relay-Client" to "relay/2")
+        // monochrome's donation page, the message telling them the gift came through mochy, and its own site
+        const val DonateUrl = "https://apiv2.monochrome.st/donate/?message=From%20Mochy"
+        const val SiteUrl = "https://monochrome.st"
         private val HeadRange = "Range" to "bytes=0-41"
         // a bare & between artists, so a name like Simon & Garfunkel keeps its spaced one
         private val RelayArtistJoin = Regex("""(?<! )&(?! )""")

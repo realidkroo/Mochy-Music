@@ -1110,6 +1110,8 @@ class ModuleRegistry @Inject constructor(
         override fun webCheck(check: WebCheck): String? =
             if (builtIn) com.mochyy.mochymusic.modules.browser.WebCheckRunner.run(context, check) else null
 
+        override val userAgent: String get() = MochyUserAgent.value
+
         // read on every call, so turning local network access off takes effect straight away
         override fun http(request: HttpRequest): HttpResponse {
             val reach = ModuleNetworkAccess.reachOf(id)
