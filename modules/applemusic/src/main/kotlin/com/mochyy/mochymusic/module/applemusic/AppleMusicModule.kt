@@ -111,8 +111,8 @@ class AppleMusicModule : SourceModule, ServiceIntegrationModule, ModuleIdentity 
     }
 
     override val signIn = SignInSpec(
-        // regionless path lets Apple route users directly to their own country's storefront
-        startUrl = "https://music.apple.com/library/playlists",
+        // apple renamed /library/playlists to /library/all-playlists and now 404s the old path
+        startUrl = "https://music.apple.com/library/all-playlists",
         origins = listOf("https://music.apple.com", "https://idmsa.apple.com", "https://authorize.music.apple.com", "https://www.apple.com"),
         sessionOrigins = setOf("https://music.apple.com"),
         desktopSite = false,
@@ -180,7 +180,7 @@ class AppleMusicModule : SourceModule, ServiceIntegrationModule, ModuleIdentity 
             handle = sf?.uppercase(),
             region = country ?: sf?.uppercase(),
             planLabel = sf?.let { "Storefront · ${it.uppercase()}" },
-            profileUrl = "https://music.apple.com/${sf ?: "us"}/library/playlists",
+            profileUrl = "https://music.apple.com/${sf ?: "us"}/library/all-playlists",
         )
     }
 
@@ -1424,7 +1424,7 @@ class AppleMusicModule : SourceModule, ServiceIntegrationModule, ModuleIdentity 
 
     /** reads the token the web player ships in its main script */
     private fun refreshDeveloperToken(): Boolean {
-        val page = runCatching { host.http(HttpRequest("https://music.apple.com/us/browse", headers = webHeaders)) }.getOrNull()
+        val page = runCatching { host.http(HttpRequest("https://music.apple.com/us/new", headers = webHeaders)) }.getOrNull()
             ?.takeIf { it.ok } ?: return false
         val scripts = Regex("""/assets/index(?:-legacy)?[~-][a-zA-Z0-9_-]+\.js""").findAll(page.text).map { it.value }.distinct()
         for (path in scripts) {
