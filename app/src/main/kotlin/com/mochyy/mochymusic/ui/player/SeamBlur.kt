@@ -143,20 +143,21 @@ fun SeamBlur(
                 .fillMaxHeight()
         )
 
+        val seamScrimBrush = remember(scrimColor) {
+            Brush.verticalGradient(
+                colorStops = Array(17) { i ->
+                    val t = i / 16f
+                    val tri = 1f - kotlin.math.abs(t * 2f - 1f)
+                    val eased = tri * tri * tri * (tri * (tri * 6f - 15f) + 10f)
+                    t to scrimColor.copy(alpha = 0.38f * eased)
+                }
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(bandBottom - bandTop)
-                .background(
-                    Brush.verticalGradient(
-                        colorStops = Array(17) { i ->
-                            val t = i / 16f
-                            val tri = 1f - kotlin.math.abs(t * 2f - 1f)
-                            val eased = tri * tri * tri * (tri * (tri * 6f - 15f) + 10f)
-                            t to scrimColor.copy(alpha = 0.38f * eased)
-                        }
-                    )
-                )
+                .background(seamScrimBrush)
         )
     }
 }

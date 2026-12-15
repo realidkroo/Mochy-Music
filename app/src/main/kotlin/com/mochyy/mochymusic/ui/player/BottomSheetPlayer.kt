@@ -628,10 +628,6 @@ private fun PlayerSheet(
     )
     val currentSwipeDownAnywhere by androidx.compose.runtime.rememberUpdatedState(swipeDownAnywhere)
 
-    val isSheetInTransition by remember(state) {
-        derivedStateOf { !state.isExpanded && !state.isCollapsed && !state.isDismissed }
-    }
-
     val rectSlots = remember { PlayerRectSlots() }
     val statusBarTopInset = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
     val density = LocalDensity.current
@@ -1029,6 +1025,7 @@ private fun PlayerSheet(
                     onVideoShowingChange = { videoShowing = it },
                     ambient = if (isFlagship || backgroundStyle == PlayerBackgroundStyle.AMBIENT) ambient else null,
                     frostedCover = isFlagship,
+                    isDismissedProvider = remember(state) { { state.isDismissed } },
                 )
             },
             onDismiss = {
@@ -1307,7 +1304,7 @@ private fun PlayerSheet(
 
                     contentBottomInset = lyricsBottomInset,
                     onImmersiveChange = { lyricsImmersive = it },
-                    isSheetDragging = isSheetInTransition,
+                    isSheetDraggingProvider = remember(state) { { !state.isExpanded && !state.isCollapsed && !state.isDismissed } },
                     isMorphing = lyricsMorphing,
                     enterProgressProvider = { transition.cardMorphProgress(PlayerPage.LYRICS) },
                     morph = morph,

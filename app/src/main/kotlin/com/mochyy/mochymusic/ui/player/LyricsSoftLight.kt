@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
 internal const val SoftLightFill = 0.6f
 
 // a copy this faint isn't drawn at all, so a settled line pays for one layer, not two
-private const val HiddenCopyAlpha = 0.002f
+internal const val HiddenCopyAlpha = 0.002f
 
 // soft light only exists as a layer blend from android 10, older phones keep the plain dimmed lines
 internal val SoftLightSupported: Boolean
@@ -155,7 +155,8 @@ internal fun Modifier.softLightLine(
                     drawContent()
                 } else if (lit != null) {
                     drawCopy(lit, litShare, BlendMode.SrcOver, effect, mask)
-                } else {
+                } else if (softShare <= HiddenCopyAlpha) {
+                    // never reuse soft in the same frame after it was already drawn, or mutating its RenderNode clobbers the soft-lit copy
                     drawCopy(soft, litShare, BlendMode.SrcOver, effect, mask)
                 }
             }

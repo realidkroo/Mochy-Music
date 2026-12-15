@@ -305,8 +305,8 @@ fun LyricsGlowLine(
     val rowCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val tapPadPx = with(androidx.compose.ui.platform.LocalDensity.current) { LyricsTapPadH.toPx() }
 
-    // a derived flag reading waveAmplitudeState.value, so the fade doesn't recompose the line on every frame
-    val waveLingers by remember(waveAmplitudeState) { derivedStateOf { waveAmplitudeState.value > 0.01f } }
+    // match HiddenCopyAlpha so lit and boosted layers stay allocated until softLightLine stops drawing the lit copy, preventing active->past flicker
+    val waveLingers by remember(waveAmplitudeState) { derivedStateOf { waveAmplitudeState.value > HiddenCopyAlpha } }
     val sweepActive = !words.isNullOrEmpty() && (state == LyricsLineState.ACTIVE || waveLingers)
     val karaokeActive = sweepActive && leadText.isNotEmpty()
     val litOrLingering = state == LyricsLineState.ACTIVE || waveLingers

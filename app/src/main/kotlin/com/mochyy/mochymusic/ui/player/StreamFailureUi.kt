@@ -64,7 +64,10 @@ fun rememberStreamFailureLabel(progress: State<Float>): State<String?> {
 
 // paints the progress share of the width in red growing from the right edge to the left over whatever the content drew, so every bar style keeps its own shape and only its colour changes
 fun Modifier.streamFailureOverlay(progress: State<Float>): Modifier = this
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .graphicsLayer {
+        // only force an offscreen layer while the failure tint is visible so normal playback avoids an FBO pass and edge clipping
+        compositingStrategy = if (progress.value > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }
     .drawWithContent {
         drawContent()
         val p = progress.value
