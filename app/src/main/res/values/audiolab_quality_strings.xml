@@ -18,6 +18,7 @@
     <string name="aq_section_streaming_options">Streaming options</string>
     <string name="aq_studio_only">Use only studio version</string>
     <string name="aq_fast_start_upgrade">Play low quality first to replace loading lossless file</string>
+    <string name="aq_provider_wait">Provider wait</string>
     <string name="aq_streaming_order">Streaming Order</string>
     <string name="aq_streaming_order_sub">drag to reorder, swipe to delete from order</string>
     <string name="aq_download_order">Download Order</string>

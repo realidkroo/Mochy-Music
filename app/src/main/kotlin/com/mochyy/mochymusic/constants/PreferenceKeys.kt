@@ -374,6 +374,11 @@ const val SkipBlendAheadMax = 4
 val StudioForVideosKey = booleanPreferencesKey("studioForVideos")
 // fast start: youtube starts a song at once while a lossless provider ahead of it is asked, then the lossless copy fades in
 val FastStartUpgradeKey = booleanPreferencesKey("fastStartUpgrade")
+// how long a provider gets to answer and a lossless copy to load before mochy moves on, in seconds
+val ProviderWaitKey = intPreferencesKey("providerWaitSeconds")
+const val ProviderWaitDefaultSeconds = 15
+const val ProviderWaitMinSeconds = 5
+const val ProviderWaitMaxSeconds = 60
 
 const val TransportFadeDefaultSeconds = 2f
 const val TransportFadeMinSeconds = 0.5f

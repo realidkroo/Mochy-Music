@@ -189,9 +189,9 @@ class SourceModules @Inject constructor(
                 val module = module(id) ?: continue
                 val answer = answers[id] ?: continue
                 // timed on the waiting side, so a module stuck in a call that ignores cancelling can't hold the song either
-                val left = ModuleTimeoutMs - (System.currentTimeMillis() - startedAt)
+                val left = ProviderWait.ms - (System.currentTimeMillis() - startedAt)
                 val result = withTimeoutOrNull(left.coerceAtLeast(1L)) { answer.await() }
-                if (result == null && answer.isActive) android.util.Log.i(Tag, "$id took longer than ${ModuleTimeoutMs / 1000} s for ${track?.title}, moving on")
+                if (result == null && answer.isActive) android.util.Log.i(Tag, "$id took longer than ${ProviderWait.ms / 1000} s for ${track?.title}, moving on")
                 // what the slot's smart sort learns from: who had the song and who didn't
                 ProviderStats.record(slot, id, result is ResolveResult.Found)
                 when (result) {
@@ -278,7 +278,6 @@ class SourceModules @Inject constructor(
     companion object {
         private const val Tag = "SourceModules"
         // how long a module may take to find a song before the next provider in the order plays it
-        private const val ModuleTimeoutMs = 12_000L
         // the choice every module names its stream quality with, and the option data saver steps down to
         const val QualityChoice = "quality"
         private const val SaverOption = "high"

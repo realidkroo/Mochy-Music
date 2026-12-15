@@ -292,7 +292,9 @@ class MonochromeModule : SourceModule, ServerListModule {
         if (held != null) return held.value
         if (running == null) return null
         report(DiagnosticStep("Quick check", null, "Running Monochrome's quick check…"))
-        val fresh = runCatching { running.get(if (testing) TestCheckWaitMs else CheckWaitMs, TimeUnit.MILLISECONDS) }.getOrNull()
+        // the check gets what's left of mochy's wait for the song once the search and the stream's first bytes have had theirs
+        val wait = if (testing) TestCheckWaitMs else (host.waitMs - CheckMarginMs).coerceAtLeast(CheckWaitMs)
+        val fresh = runCatching { running.get(wait, TimeUnit.MILLISECONDS) }.getOrNull()
         report(DiagnosticStep("Quick check", fresh != null, if (fresh != null) "Passed" else "Not passed yet, Mochy shows it at the top when it needs a tap"))
         return fresh?.value
     }
@@ -514,8 +516,9 @@ class MonochromeModule : SourceModule, ServerListModule {
         // renewed this long before it runs out, the same as monochrome's site, so a song never starts on one about to end
         private const val RenewAheadS = 30L * 60
         private const val NoSessionS = 40L * 60
-        // a song waits this long for a first check inside mochy's 12 s for a module, the test page as long as someone needs to tap
+        // a song waits at least this long for a first check, more when Audio Quality's provider wait is longer, the test page as long as someone needs to tap
         private const val CheckWaitMs = 8_000L
+        private const val CheckMarginMs = 4_000L
         private const val TestCheckWaitMs = 60_000L
         // how long a check that didn't pass rests before the next, by how many in a row didn't
         private val CheckRestMs = longArrayOf(0L, 60_000L, 5 * 60_000L, 15 * 60_000L)

@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -531,13 +530,6 @@ fun MorphingCover(
     val pillFrame = com.mochyy.mochymusic.ui.component.LocalMiniPillFrame.current
     // the wide bar's pill shrinks on a short screen, and the mini player's cover and buttons with it
     val miniScale = pillFrame.height / com.mochyy.mochymusic.constants.MiniPlayerHeight
-    val targetMiniArtWidth = if (isVideoActive) (48.dp * miniScale * 16f / 9f) else 48.dp * miniScale
-    // keep as state so video aspect transitions never recompose the morphing cover tree
-    val animatedMiniArtWidthState = animateDpAsState(
-        targetValue = targetMiniArtWidth,
-        animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
-        label = "miniArtWidth"
-    )
 
     val endpoints = remember(maxWidth, maxHeight, statusBarTop, coverStyle, pillFrame) {
         val miniHeight = pillFrame.height
@@ -590,7 +582,8 @@ fun MorphingCover(
     val endpointsPx = remember(endpoints, density, moduleCover) {
         with(density) {
             MorphEndpointsPx(
-                miniArtWidthProvider = { animatedMiniArtWidthState.value.toPx() },
+                // the collapsed mini player doesn't play the video any more, so a video song keeps the same square squircle cover as any other
+                miniArtWidthProvider = endpoints.miniArtHeight.toPx().let { side -> { side } },
                 miniArtHeightPx = endpoints.miniArtHeight.toPx(),
                 miniArtXPx = endpoints.miniArtX.toPx(),
                 miniArtYPx = endpoints.miniArtY.toPx(),

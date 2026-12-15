@@ -111,6 +111,7 @@ internal val LocalizedSettingsTitles = mapOf(
     "Audio Quality" to R.string.aq_page_title,
     "Use only studio version" to R.string.aq_studio_only,
     "Play low quality first to replace loading lossless file" to R.string.aq_fast_start_upgrade,
+    "Provider wait" to R.string.aq_provider_wait,
     "Streaming Order" to R.string.aq_streaming_order,
     "Download Order" to R.string.aq_download_order,
     "Modules" to R.string.settings_modules_category,
@@ -225,6 +226,7 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Audio Quality", "Audio Quality", "audio_quality", "bitrate stream high low medium auto lossless hi-res flac opus monochrome download order quality"),
     SettingsEntry("Use only studio version", "Audio Quality", "audio_quality", "music video mv omv audio studio album version skit official", R.string.aq_studio_only),
     SettingsEntry("Play low quality first to replace loading lossless file", "Audio Quality", "audio_quality", "fast start upgrade opus flac crossfade seamless lossless auto upgrade streaming", R.string.aq_fast_start_upgrade),
+    SettingsEntry("Provider wait", "Audio Quality", "audio_quality", "timeout wait slow loading monochrome provider seconds minute lossless", R.string.aq_provider_wait),
     SettingsEntry("Streaming Order", "Audio Quality", "audio_quality", "source provider order apple music monochrome youtube navidrome priority reorder", R.string.aq_streaming_order),
     SettingsEntry("Download Order", "Audio Quality", "audio_quality", "download source provider order unavailable fallback reorder", R.string.aq_download_order),
 

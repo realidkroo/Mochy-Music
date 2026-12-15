@@ -47,6 +47,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.FastStartUpgradeKey
+import com.mochyy.mochymusic.constants.ProviderWaitDefaultSeconds
+import com.mochyy.mochymusic.constants.ProviderWaitKey
+import com.mochyy.mochymusic.constants.ProviderWaitMaxSeconds
+import com.mochyy.mochymusic.constants.ProviderWaitMinSeconds
+import com.mochyy.mochymusic.ui.component.DefaultPlayerSeekBarSlider
+import com.mochyy.mochymusic.ui.component.SettingsItem
+import com.mochyy.mochymusic.ui.screens.settings.ValueTitle
+import kotlin.math.roundToInt
 import com.mochyy.mochymusic.constants.StudioForVideosKey
 import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
@@ -82,6 +90,7 @@ fun AudioQualityScreen(
     var query by remember { mutableStateOf("") }
     val (studioOnly, setStudioOnly) = rememberPreference(StudioForVideosKey, defaultValue = false)
     val (fastStartUpgrade, setFastStartUpgrade) = rememberPreference(FastStartUpgradeKey, defaultValue = true)
+    val (providerWait, setProviderWait) = rememberPreference(ProviderWaitKey, defaultValue = ProviderWaitDefaultSeconds)
 
     val entries by modules.entries.collectAsState()
     val youTubeOn by modules.youTubeEnabled.collectAsState()
@@ -150,6 +159,23 @@ fun AudioQualityScreen(
             icon = painterResource(R.drawable.speed),
             checked = fastStartUpgrade,
             onCheckedChange = setFastStartUpgrade,
+        ),
+        // a slow provider like Monochrome's quick check can be given longer before mochy moves on, up to a minute
+        SettingsItem(
+            title = { ValueTitle(stringResource(R.string.aq_provider_wait), stringResource(R.string.settings_seconds_short, providerWait)) },
+            highlightKey = "Provider wait",
+            searchText = stringResource(R.string.aq_provider_wait),
+            description = {
+                DefaultPlayerSeekBarSlider(
+                    value = providerWait.toFloat(),
+                    onValueChange = { setProviderWait(it.roundToInt().coerceIn(ProviderWaitMinSeconds, ProviderWaitMaxSeconds)) },
+                    valueRange = ProviderWaitMinSeconds.toFloat()..ProviderWaitMaxSeconds.toFloat(),
+                    steps = (ProviderWaitMaxSeconds - ProviderWaitMinSeconds) / 5 - 1,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            },
+            icon = painterResource(R.drawable.timer),
+            iconShape = CircleShape,
         ),
     ).matching(query)
 

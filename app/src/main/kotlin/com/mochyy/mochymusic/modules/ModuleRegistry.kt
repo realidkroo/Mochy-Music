@@ -1112,6 +1112,8 @@ class ModuleRegistry @Inject constructor(
 
         override val userAgent: String get() = MochyUserAgent.value
 
+        override val waitMs: Long get() = ProviderWait.ms
+
         // read on every call, so turning local network access off takes effect straight away
         override fun http(request: HttpRequest): HttpResponse {
             val reach = ModuleNetworkAccess.reachOf(id)

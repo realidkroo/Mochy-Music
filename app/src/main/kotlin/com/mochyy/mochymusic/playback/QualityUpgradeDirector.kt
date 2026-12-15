@@ -38,6 +38,8 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
         fun tailReservedMs(): Long
         // the player volume that plays this share of the song's level, through the volume curve
         fun volumeFor(share: Float): Float
+        // how long the copy gets to load, Audio Quality's provider wait
+        fun waitMs(): Long
         // the better copy, asked of the providers ahead of youtube, off the main thread; null when none has it
         suspend fun find(mediaId: String): Found?
         fun onMissed(mediaId: String)
@@ -120,7 +122,7 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
             copy = loading
             standby = loading
             why = "its copy didn't load"
-            if (!awaitReady(loading, LoadTimeoutMs)) return
+            if (!awaitReady(loading, host.waitMs())) return
             why = "this phone can't decode its copy"
             // a copy no decoder here takes would fade the song into silence
             if (!loading.currentTracks.isTypeSupported(C.TRACK_TYPE_AUDIO, true)) return
@@ -300,7 +302,6 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
         const val Tag = "QualityUpgrade"
         // the copy starts loading a little ahead of the song, where it'll be picked up from
         const val LoadLeadMs = 1_500L
-        const val LoadTimeoutMs = 15_000L
         const val SeekTimeoutMs = 5_000L
         const val PlayTimeoutMs = 1_500L
         const val StartLeadMs = 450L

@@ -116,6 +116,10 @@ import com.mochyy.mochymusic.constants.SkipBlendAheadKey
 import com.mochyy.mochymusic.constants.SkipBlendAheadMax
 import com.mochyy.mochymusic.constants.StudioForVideosKey
 import com.mochyy.mochymusic.constants.FastStartUpgradeKey
+import com.mochyy.mochymusic.constants.ProviderWaitDefaultSeconds
+import com.mochyy.mochymusic.constants.ProviderWaitKey
+import com.mochyy.mochymusic.constants.ProviderWaitMaxSeconds
+import com.mochyy.mochymusic.constants.ProviderWaitMinSeconds
 import com.mochyy.mochymusic.constants.CrossmixMode
 import com.mochyy.mochymusic.constants.HiFiResamplerKey
 import com.mochyy.mochymusic.constants.HiResOutputKey
@@ -1623,6 +1627,11 @@ class MusicService :
                 }
                 prefetchNeighbours()
             }
+
+        dataStore.data
+            .map { (it[ProviderWaitKey] ?: ProviderWaitDefaultSeconds).coerceIn(ProviderWaitMinSeconds, ProviderWaitMaxSeconds) }
+            .distinctUntilChanged()
+            .collect(scope) { seconds -> com.mochyy.mochymusic.modules.ProviderWait.ms = seconds * 1000L }
 
         dataStore.data
             .map { it[FastStartUpgradeKey] ?: true }
@@ -6602,6 +6611,8 @@ class MusicService :
             val part = share.coerceIn(0f, 1f)
             return targetVolume() * if (curve.enabled) part.pow(1f / curve.exponent.coerceIn(1f, 5f)) else part
         }
+
+        override fun waitMs(): Long = com.mochyy.mochymusic.modules.ProviderWait.ms
 
         override suspend fun find(mediaId: String): QualityUpgradeDirector.Found? = findBetterCopy(mediaId)
 
