@@ -77,6 +77,7 @@ import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.ProfilePicUriKey
+import com.mochyy.mochymusic.constants.SimulateForkKey
 import com.mochyy.mochymusic.di.SocialsEntryPoint
 import com.mochyy.mochymusic.eq.AudioFxService
 import com.mochyy.mochymusic.eq.stage.StageSettings
@@ -85,6 +86,7 @@ import com.mochyy.mochymusic.social.SocialAccount
 import com.mochyy.mochymusic.together.RoomMember
 import com.mochyy.mochymusic.together.RoomProblem
 import com.mochyy.mochymusic.together.RoomUi
+import com.mochyy.mochymusic.together.ServerCheck
 import com.mochyy.mochymusic.together.ServerHealth
 import com.mochyy.mochymusic.together.Together
 import com.mochyy.mochymusic.together.TogetherServers
@@ -109,6 +111,7 @@ import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.dataStore
+import com.mochyy.mochymusic.utils.rememberPreference
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -214,12 +217,22 @@ internal fun ListenTogetherHubBody(
     val socials = entry.socials()
     val selected by servers.selected.collectAsState()
     val account by socials.account.collectAsState()
+    val (simulateFork) = rememberPreference(SimulateForkKey, false)
     val appPhoto by remember(context) { context.dataStore.data.map { it[ProfilePicUriKey] } }.collectAsState(initial = null)
     val avatar = (account as? SocialAccount.SignedIn)?.me?.avatar ?: appPhoto?.takeIf { it.startsWith("https://") }
-    var health by remember(selected) { mutableStateOf<Pair<String, ServerHealth?>?>(null) }
+    var status by remember(selected, simulateFork) { mutableStateOf<Pair<String, ServerCheck>?>(null) }
 
-    LaunchedEffect(selected, local) {
-        if (!local) health = selected to servers.health(selected)
+    LaunchedEffect(selected, local, simulateFork) {
+        if (!local) status = selected to servers.check(selected)
+    }
+
+    val currentCheck = if (status?.first == selected) status?.second else null
+    val blocked = !local && currentCheck is ServerCheck.Blocked
+    val guardAction: (() -> Unit) -> () -> Unit = { action ->
+        {
+            if (blocked) TopToaster.error(context.getString(R.string.together_unofficial_app))
+            else action()
+        }
     }
 
     val topPadding = if (inSheet) sheetHandleRoom() + 8.dp else 14.dp
@@ -240,13 +253,12 @@ internal fun ListenTogetherHubBody(
         if (local) {
             SocialPill(stringResource(R.string.socials_local), onClick = {}, icon = R.drawable.wifi_proxy)
         } else {
-            val reachable = if (health?.first == selected) health?.second != null else null
-            ServerPill(selected, reachable = reachable, onClick = onOpenServers)
+            ServerPill(selected, check = currentCheck, onClick = onOpenServers)
         }
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            SocialTile(R.drawable.connect_people, stringResource(R.string.together_join), onJoin, Modifier.weight(1f), height = 74.dp, color = TogetherColors.Tile)
-            SocialTile(R.drawable.connect_people, stringResource(R.string.together_make), onCreate, Modifier.weight(1f), height = 74.dp, color = TogetherColors.Tile)
+            SocialTile(R.drawable.connect_people, stringResource(R.string.together_join), guardAction(onJoin), Modifier.weight(1f), height = 74.dp, color = TogetherColors.Tile)
+            SocialTile(R.drawable.connect_people, stringResource(R.string.together_make), guardAction(onCreate), Modifier.weight(1f), height = 74.dp, color = TogetherColors.Tile)
         }
     }
 }
@@ -258,14 +270,15 @@ internal fun TogetherServersSheetBody() {
     val servers = remember { EntryPointAccessors.fromApplication(context.applicationContext, SocialsEntryPoint::class.java).togetherServers() }
     val list by servers.servers.collectAsState()
     val selected by servers.selected.collectAsState()
-    var health by remember { mutableStateOf<Map<String, ServerHealth?>>(emptyMap()) }
+    val (simulateFork) = rememberPreference(SimulateForkKey, false)
+    var checks by remember(simulateFork) { mutableStateOf<Map<String, ServerCheck>>(emptyMap()) }
     var typed by remember { mutableStateOf("") }
 
     fun check(url: String) {
-        scope.launch { health = health + (url to servers.health(url)) }
+        scope.launch { checks = checks + (url to servers.check(url)) }
     }
 
-    LaunchedEffect(list) { list.forEach { if (it !in health) check(it) } }
+    LaunchedEffect(list, simulateFork) { list.forEach { if (it !in checks) check(it) } }
 
     fun add() {
         val url = servers.add(typed)
@@ -299,22 +312,14 @@ internal fun TogetherServersSheetBody() {
                     }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
-                val reachable = if (url in health) health[url] != null else null
-                Box(
-                    Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when (reachable) {
-                                true -> TogetherColors.Reachable
-                                false -> TogetherColors.Unreachable
-                                null -> Color(0xFF8A8A90)
-                            },
-                        ),
-                )
+                val status = checks[url]
+                val health = (status as? ServerCheck.Ready)?.health
+                ServerStatusMark(status)
                 Column(Modifier.weight(1f)) {
-                    SocialText(health[url]?.name?.takeIf { it.isNotBlank() } ?: TogetherServers.label(url), 15.sp)
-                    if (url != TogetherServers.Official) {
+                    SocialText(health?.name?.takeIf { it.isNotBlank() } ?: TogetherServers.label(url), 15.sp)
+                    if (status is ServerCheck.Blocked) {
+                        SocialText(stringResource(R.string.together_official_only_short), 11.sp, color = TogetherColors.Warning, weight = FontWeight.Medium)
+                    } else if (url != TogetherServers.Official) {
                         SocialText(stringResource(R.string.socials_third_party), 11.sp, color = Color(0xFF9A9AA0), weight = FontWeight.Medium)
                     }
                 }

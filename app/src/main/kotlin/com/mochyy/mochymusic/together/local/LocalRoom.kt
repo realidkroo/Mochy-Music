@@ -77,6 +77,7 @@ class LocalRoom(
         member.awaySince = now()
         markEmpty()
         broadcast(membersMessage())
+        checkBarrier()
     }
 
     @Synchronized
@@ -120,7 +121,7 @@ class LocalRoom(
         if (ended) return null
         val times = mutableListOf<Long>()
         for (peer in peers.values) if (peer.memberId == null && !peer.spectator) times += peer.openedAt + HelloTimeoutMs
-        for (m in members) m.awaySince?.let { times += it + if (m.host) HostGraceMs else GuestGraceMs }
+        for (m in members) m.awaySince?.let { times += it + if (m.host) hostTimeoutMs(m.id) else GuestGraceMs }
         barrier?.let { times += it.since + BarrierMs }
         emptySince?.let { times += it + EmptyRoomMs }
         return times.minOrNull()
@@ -134,12 +135,21 @@ class LocalRoom(
         var changed = false
         for (m in members.toList()) {
             val away = m.awaySince ?: continue
-            if (t - away < if (m.host) HostGraceMs else GuestGraceMs) continue
-            if (m.host) return end("host_left")
+            if (m.host) {
+                if (t - away < hostTimeoutMs(m.id)) continue
+                failoverOrEnd(m, null)
+                if (ended) return
+                changed = false
+                continue
+            }
+            if (t - away < GuestGraceMs) continue
             members.remove(m)
             changed = true
         }
-        if (changed) broadcast(membersMessage())
+        if (changed) {
+            broadcast(membersMessage())
+            checkBarrier()
+        }
         barrier?.let { if (t - it.since >= BarrierMs) start() }
         emptySince?.let { if (t - it >= EmptyRoomMs) end("idle") }
     }
@@ -240,7 +250,13 @@ class LocalRoom(
         val b = barrier ?: return
         if (rev != b.rev) return
         b.ready += member.id
-        if (members.filter { it.awaySince == null }.all { it.id in b.ready }) start()
+        checkBarrier()
+    }
+
+    private fun checkBarrier() {
+        val b = barrier ?: return
+        val present = members.filter { it.awaySince == null }
+        if (present.isNotEmpty() && present.all { it.id in b.ready }) start()
     }
 
     private fun start() {
@@ -320,12 +336,32 @@ class LocalRoom(
     }
 
     private fun leave(member: Member) {
-        if (member.host) return end("host_left")
+        if (member.host) return failoverOrEnd(member, "left")
         members.remove(member)
         connOf(member.id)?.let { kickConn(it, 1000, "left") }
         markEmpty()
         broadcast(membersMessage())
+        checkBarrier()
     }
+
+    // hands host to the next online listener when the host closes the app or drops, stopping the room when none remain
+    private fun failoverOrEnd(departed: Member, closeReason: String?) {
+        members.remove(departed)
+        if (closeReason != null) connOf(departed.id)?.let { kickConn(it, 1000, closeReason) }
+        val next = nextHostCandidate() ?: return end("host_left")
+        next.host = true
+        val nextKey = randomHex(16)
+        hostKey = nextKey
+        connOf(next.id)?.send(obj("t" to "host", "hostKey" to nextKey))
+        broadcast(membersMessage())
+        checkBarrier()
+    }
+
+    private fun nextHostCandidate(excludingId: String? = null): Member? =
+        members.firstOrNull { it.id != excludingId && !it.host && it.awaySince == null }
+
+    private fun hostTimeoutMs(hostId: String): Long =
+        if (nextHostCandidate(hostId) != null) HostFailoverMs else HostGraceMs
 
     private fun end(reason: String) {
         if (ended) return
@@ -395,6 +431,7 @@ class LocalRoom(
         const val ProtocolVersion = 1
         const val HelloTimeoutMs = 10_000L
         const val GuestGraceMs = 30_000L
+        const val HostFailoverMs = 15_000L
         const val HostGraceMs = 60_000L
         const val EmptyRoomMs = 120_000L
         const val BarrierMs = 6_000L

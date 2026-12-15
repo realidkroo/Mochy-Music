@@ -5211,6 +5211,12 @@ class MusicService :
 
     override fun onDestroy() {
         isRunning = false
+        runCatching {
+            dagger.hilt.android.EntryPointAccessors
+                .fromApplication(applicationContext, com.mochyy.mochymusic.di.SocialsEntryPoint::class.java)
+                .together()
+                .onAppClosing()
+        }
         LinkPlayer.musicStopped()
         if (!isTelevision() && PhoneLinkHost.hasPairedDevices(this)) phoneLink.get().musicStopped()
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.removeObserver(appLifecycleObserver)
@@ -5293,9 +5299,21 @@ class MusicService :
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         if (dataStore.get(StopPlaybackOnTaskRemovedKey, false)) {
+            runCatching {
+                dagger.hilt.android.EntryPointAccessors
+                    .fromApplication(applicationContext, com.mochyy.mochymusic.di.SocialsEntryPoint::class.java)
+                    .together()
+                    .onAppClosing()
+            }
             player.stop()
             stopSelf()
         } else if (!player.isPlaying) {
+            runCatching {
+                dagger.hilt.android.EntryPointAccessors
+                    .fromApplication(applicationContext, com.mochyy.mochymusic.di.SocialsEntryPoint::class.java)
+                    .together()
+                    .onAppClosing()
+            }
             floatingLyrics?.dismissFromTaskRemoval()
         }
         super.onTaskRemoved(rootIntent)

@@ -409,7 +409,17 @@ class MainActivity : ComponentActivity() {
         playerConnection?.dispose()
         playerConnection = null
         // closed for good while the music plays on: the covers decoded for this screen have nothing left to show on
-        if (isFinishing) coil3.SingletonImageLoader.get(this).memoryCache?.clear()
+        if (isFinishing) {
+            if (!isChangingConfigurations && !MusicService.isRunning) {
+                runCatching {
+                    dagger.hilt.android.EntryPointAccessors
+                        .fromApplication(applicationContext, com.mochyy.mochymusic.di.SocialsEntryPoint::class.java)
+                        .together()
+                        .onAppClosing()
+                }
+            }
+            coil3.SingletonImageLoader.get(this).memoryCache?.clear()
+        }
     }
 
     // only a phone with something paired can be steering anything, so nothing of the link wakes up for everyone else

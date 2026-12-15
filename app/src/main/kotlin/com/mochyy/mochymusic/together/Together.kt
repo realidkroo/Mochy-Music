@@ -10,6 +10,7 @@ import com.mochyy.mochymusic.eq.stage.StageObject
 import com.mochyy.mochymusic.eq.stage.StagePresets
 import com.mochyy.mochymusic.eq.stage.StageSettings
 import com.mochyy.mochymusic.eq.stage.StageWalls
+import com.mochyy.mochymusic.social.OfficialApp
 import com.mochyy.mochymusic.social.SharedTrack
 import com.mochyy.mochymusic.social.SocialAccount
 import com.mochyy.mochymusic.social.Socials
@@ -43,6 +44,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -182,6 +184,17 @@ class Together @Inject constructor(
     fun leave() {
         val current = _room.value ?: return
         send(buildJsonObject { put("t", if (current.isHost) "end" else "leave") })
+        close()
+    }
+
+    // hands host straight to the next listener when the app closes instead of ending the room or waiting on a timeout
+    fun onAppClosing() {
+        val current = _room.value ?: return
+        if (current.local) {
+            close()
+            return
+        }
+        send(buildJsonObject { put("t", "leave") })
         close()
     }
 
@@ -352,12 +365,41 @@ class Together @Inject constructor(
         }
         val url = socketUrl ?: return
         val official = _room.value?.official == true
-        val headers = socials.session?.takeIf { official }?.let { mapOf("Authorization" to "Bearer $it") }.orEmpty()
+        val headers = if (official) {
+            if (!OfficialApp.isAllowed(context)) {
+                problem(RoomProblem.Refused(OfficialApp.UnofficialCode))
+                close()
+                return
+            }
+            val session = socials.session ?: ""
+            val path = runCatching { url.replaceFirst(Regex("^ws"), "http").toHttpUrl().encodedPath }.getOrNull() ?: return
+            val (time, sig) = OfficialApp.sign(context, "GET", path, session) ?: run {
+                problem(RoomProblem.Refused(OfficialApp.UnofficialCode))
+                close()
+                return
+            }
+            buildMap {
+                if (session.isNotEmpty()) put("Authorization", "Bearer $session")
+                put("X-Mochy-Time", time)
+                put("X-Mochy-Sign", sig)
+            }
+        } else {
+            emptyMap()
+        }
         socket = RoomSocket(
             client, url, headers,
             onOpen = { scope.launch { sayHello() } },
             onMessage = { message -> scope.launch { receive(message) } },
-            onDrop = { _, _ -> scope.launch { dropped() } },
+            onDrop = { code, reason ->
+                scope.launch {
+                    if (code == 403 && reason == OfficialApp.UnofficialCode) {
+                        problem(RoomProblem.Refused(OfficialApp.UnofficialCode))
+                        close()
+                    } else {
+                        dropped()
+                    }
+                }
+            },
         ).also { it.open() }
     }
 
@@ -405,6 +447,7 @@ class Together @Inject constructor(
                 )
                 reconnects = 0
                 clock.reset()
+                message.long("serverNow")?.let { clock.seed(it) }
                 startPings()
                 updateSeatSound()
                 playback.attach()
@@ -585,10 +628,18 @@ class Together @Inject constructor(
 
     private suspend fun request(method: String, url: String, body: JsonObject?, official: Boolean, roomPassword: String?): HttpReply = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(url).method(method, body?.toString()?.toRequestBody("application/json".toMediaType()))
-        if (official) socials.session?.let { builder.header("Authorization", "Bearer $it") }
         if (roomPassword != null) builder.header("X-Room-Password", roomPassword)
+        val built = if (official) {
+            val session = socials.session
+            if (session != null) builder.header("Authorization", "Bearer $session")
+            val path = runCatching { url.toHttpUrl().encodedPath }.getOrNull() ?: return@withContext HttpReply.Offline
+            OfficialApp.signRequest(context, builder, method, path, session ?: "")
+                ?: return@withContext HttpReply.Refused(403, OfficialApp.UnofficialCode)
+        } else {
+            builder.build()
+        }
         runCatching {
-            client.newCall(builder.build()).execute().use { response ->
+            client.newCall(built).execute().use { response ->
                 val text = response.body.string()
                 if (response.isSuccessful) HttpReply.Ok(text)
                 else HttpReply.Refused(response.code, runCatching { json.parseToJsonElement(text).jsonObject.string("error") }.getOrNull() ?: "server")

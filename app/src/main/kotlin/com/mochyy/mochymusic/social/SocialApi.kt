@@ -2,7 +2,9 @@
 
 package com.mochyy.mochymusic.social
 
+import android.content.Context
 import com.mochyy.mochymusic.utils.AppProxy
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -36,7 +38,7 @@ inline fun <T, R> SocialReply<T>.map(block: (T) -> R): SocialReply<R> = when (th
 }
 
 @Singleton
-class SocialApi @Inject constructor() {
+class SocialApi @Inject constructor(@ApplicationContext private val context: Context) {
     private val client by lazy {
         OkHttpClient.Builder()
             .dispatcher(AppProxy.dispatcher)
@@ -124,12 +126,13 @@ class SocialApi @Inject constructor() {
         val url = "${SocialServer.Official}${SocialServer.Base}/playlists/${id.encoded()}/changes".toHttpUrl().newBuilder()
             .addQueryParameter("since", since.toString())
             .build()
-        val request = Request.Builder().url(url).get()
+        val builder = Request.Builder().url(url).get()
             .apply {
                 if (session != null) header("Authorization", "Bearer $session")
                 if (etag != null) header("If-None-Match", etag)
             }
-            .build()
+        val request = OfficialApp.signRequest(context, builder, "GET", url.encodedPath, session ?: "")
+            ?: return@withContext SocialReply.Refused(403, OfficialApp.UnofficialCode)
         try {
             client.newCall(request).execute().use { response ->
                 val nextTag = response.header("ETag") ?: etag
@@ -198,9 +201,10 @@ class SocialApi @Inject constructor() {
             method == "GET" || method == "DELETE" -> null
             else -> ByteArray(0).toRequestBody(JsonType)
         }
-        val request = Request.Builder().url(url).method(method, payload)
+        val builder = Request.Builder().url(url).method(method, payload)
             .apply { if (session != null) header("Authorization", "Bearer $session") }
-            .build()
+        val request = OfficialApp.signRequest(context, builder, method, url.encodedPath, session ?: "")
+            ?: return@withContext SocialReply.Refused(403, OfficialApp.UnofficialCode)
         try {
             client.newCall(request).execute().use { response ->
                 val text = response.body.string()

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -225,13 +227,19 @@ private fun PhoneProfile(
     val bannerHeight = (maxHeight * 0.30f).coerceIn(204.dp, 286.dp)
     val avatarSize = if (maxWidth < 360.dp) 104.dp else 120.dp
     val statWidth = if (maxWidth < 360.dp) 140.dp else 156.dp
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottom + 24.dp)) {
+    val listState = rememberLazyListState()
+    val bannerPx = with(LocalDensity.current) { bannerHeight.toPx().coerceAtLeast(1f) }
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottom + 24.dp)) {
         item(key = "header", contentType = "header") {
             BannerHeader(
                 banner = profile.banner,
                 avatar = displayAvatar,
                 height = bannerHeight,
                 avatarSize = avatarSize,
+                scrollProgress = {
+                    if (listState.firstVisibleItemIndex > 0) 1f
+                    else (listState.firstVisibleItemScrollOffset / (bannerPx * 0.85f)).coerceIn(0f, 1f)
+                },
                 bannerModifier = morphState?.let { Modifier.reveal(it, row = 0) } ?: Modifier,
                 avatarModifier = if (morphState != null) {
                     Modifier.onPlaced { morphState.target.photo = it }.landedOnly(morphState)

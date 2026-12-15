@@ -9,15 +9,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.together.RoomProblem
+import com.mochyy.mochymusic.together.ServerCheck
 import com.mochyy.mochymusic.together.TogetherServers
 import com.mochyy.mochymusic.ui.screens.social.SocialText
 import com.mochyy.mochymusic.ui.theme.CircleShape
@@ -45,11 +48,38 @@ internal object TogetherColors {
     val Taken = Color(0xFF59646A)
     val Reachable = Color(0xFF4CD964)
     val Unreachable = Color(0xFFFF5A52)
+    val Warning = Color(0xFFFFB340)
 }
 
-// server status pill with green or red reachability dot and no outline
+// shows a warning sign instead of green or red whenever an unofficial build is blocked by mochy's server
 @Composable
-internal fun ServerPill(url: String, reachable: Boolean?, onClick: () -> Unit) {
+internal fun ServerStatusMark(check: ServerCheck?) {
+    if (check is ServerCheck.Blocked) {
+        Icon(
+            painter = painterResource(R.drawable.warning),
+            contentDescription = null,
+            tint = TogetherColors.Warning,
+            modifier = Modifier.size(14.dp),
+        )
+    } else {
+        Box(
+            Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(
+                    when (check) {
+                        is ServerCheck.Ready -> TogetherColors.Reachable
+                        ServerCheck.Unreachable -> TogetherColors.Unreachable
+                        null -> Color(0xFF8A8A90)
+                    },
+                ),
+        )
+    }
+}
+
+// server status pill with reachability dot, or a warning sign when blocked on an unofficial build
+@Composable
+internal fun ServerPill(url: String, check: ServerCheck?, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -59,18 +89,7 @@ internal fun ServerPill(url: String, reachable: Boolean?, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
-        Box(
-            Modifier
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(
-                    when (reachable) {
-                        true -> TogetherColors.Reachable
-                        false -> TogetherColors.Unreachable
-                        null -> Color(0xFF8A8A90)
-                    },
-                ),
-        )
+        ServerStatusMark(check)
         SocialText(TogetherServers.label(url), 12.sp, color = Color(0xFFDADADF))
     }
 }
@@ -85,6 +104,7 @@ internal fun problemText(problem: RoomProblem): Int = when (problem) {
         else -> R.string.together_ended
     }
     is RoomProblem.Refused -> when (problem.code) {
+        "unofficial_build" -> R.string.together_unofficial_app
         "not_member", "member_stale" -> R.string.together_not_member
         "signed_out" -> R.string.together_signed_out
         "no_such_room", "no_room" -> R.string.together_no_room

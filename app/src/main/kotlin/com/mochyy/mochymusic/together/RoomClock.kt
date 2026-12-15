@@ -15,6 +15,11 @@ class RoomClock {
 
     val ready: Boolean get() = offset != null
 
+    // rough initial offset from welcome so playback sync works before the first ping returns
+    fun seed(serverNow: Long) {
+        if (offset == null) offset = serverNow - SystemClock.elapsedRealtime()
+    }
+
     /** A pong: [sentAt] is when this phone sent the ping (its own clock), [serverAt] when the server answered. */
     fun sample(sentAt: Long, serverAt: Long) {
         val now = SystemClock.elapsedRealtime()

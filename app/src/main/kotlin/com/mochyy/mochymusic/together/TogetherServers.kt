@@ -4,6 +4,7 @@ package com.mochyy.mochymusic.together
 
 import android.content.Context
 import androidx.core.content.edit
+import com.mochyy.mochymusic.social.OfficialApp
 import com.mochyy.mochymusic.social.SocialServer
 import com.mochyy.mochymusic.utils.AppProxy
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -28,10 +29,20 @@ data class ServerHealth(
     val mode: String = "rooms",
     val needsPassword: Boolean = false,
     val maxRoomSize: Int = 6,
+    val officialOnly: Boolean = false,
+    val appVerified: Boolean = true,
 )
 
+sealed interface ServerCheck {
+    data class Ready(val health: ServerHealth) : ServerCheck
+
+    data object Blocked : ServerCheck
+
+    data object Unreachable : ServerCheck
+}
+
 @Singleton
-class TogetherServers @Inject constructor(@ApplicationContext context: Context) {
+class TogetherServers @Inject constructor(@ApplicationContext private val context: Context) {
     private val prefs = context.getSharedPreferences("together", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
     // the pill's health check gives up after three seconds, so a dead server turns red quickly
@@ -73,15 +84,29 @@ class TogetherServers @Inject constructor(@ApplicationContext context: Context) 
         if (_selected.value == url) select(Official)
     }
 
-    /** Null when the server can't be reached or speaks a different protocol; that's the red dot. */
-    suspend fun health(url: String): ServerHealth? = withContext(Dispatchers.IO) {
+    // checks reachability and official-app verification so forks show a warning sign on mochy's official server
+    suspend fun check(url: String): ServerCheck = withContext(Dispatchers.IO) {
+        val official = url == Official
+        val builder = Request.Builder().url("$url/l2g/health")
+        val request = if (official) {
+            OfficialApp.signRequest(context, builder, "GET", "/l2g/health", "") ?: return@withContext ServerCheck.Blocked
+        } else {
+            builder.build()
+        }
         runCatching {
-            client.newCall(Request.Builder().url("$url/l2g/health").build()).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                json.decodeFromString<ServerHealth>(response.body.string()).takeIf { it.protocol == ProtocolVersion }
+            client.newCall(request).execute().use { response ->
+                if (response.code == 403) return@use ServerCheck.Blocked
+                if (!response.isSuccessful) return@use ServerCheck.Unreachable
+                val parsed = json.decodeFromString<ServerHealth>(response.body.string())
+                if (parsed.protocol != ProtocolVersion) return@use ServerCheck.Unreachable
+                if (official && parsed.officialOnly && !parsed.appVerified) return@use ServerCheck.Blocked
+                ServerCheck.Ready(parsed)
             }
-        }.getOrNull()
+        }.getOrElse { ServerCheck.Unreachable }
     }
+
+    /** Null when the server can't be reached, blocks forks, or speaks a different protocol. */
+    suspend fun health(url: String): ServerHealth? = (check(url) as? ServerCheck.Ready)?.health
 
     private fun saved(): List<String> = runCatching {
         val array = JSONArray(prefs.getString(ServersKey, "[]"))

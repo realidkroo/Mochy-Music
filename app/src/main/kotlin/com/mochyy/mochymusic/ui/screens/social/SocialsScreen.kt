@@ -46,7 +46,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.constants.SimulateForkKey
 import com.mochyy.mochymusic.di.SocialsEntryPoint
+import com.mochyy.mochymusic.modules.browser.StoreSignature
 import com.mochyy.mochymusic.social.PeopleKind
 import com.mochyy.mochymusic.social.SocialAccount
 import com.mochyy.mochymusic.social.SocialProblem
@@ -55,9 +57,11 @@ import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.screens.audiolab.LabBackButton
 import com.mochyy.mochymusic.ui.screens.profile.ProfileMorphState
 import com.mochyy.mochymusic.ui.screens.profile.reveal
+import com.mochyy.mochymusic.ui.screens.together.TogetherColors
 import com.mochyy.mochymusic.ui.screens.together.showRoomSheet
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
+import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.SocialsViewModel
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.delay
@@ -69,6 +73,7 @@ object SocialRoutes {
     const val Edit = "social_profile_edit"
     const val People = "social_people/{handle}/{list}"
     const val PrivacyUrl = "https://mochy.fun/privacy.html"
+    const val OfficialReleasesUrl = "https://github.com/realidkroo/Mochy-Music/releases"
 
     fun profile(handle: String) = "social_profile/${Uri.encode(handle)}"
 
@@ -96,8 +101,12 @@ internal fun SocialsContent(
     morphState: ProfileMorphState? = null,
     viewModel: SocialsViewModel = hiltViewModel(),
 ) {
+    val context = LocalContext.current
     val account by viewModel.account.collectAsState()
-    Crossfade(targetState = account is SocialAccount.SignedIn, animationSpec = tween(260), label = "socials") { signedIn ->
+    val (simulateFork) = rememberPreference(SimulateForkKey, false)
+    val officialBuild = remember(context) { StoreSignature.isOfficial(context) }
+    val blocked = !officialBuild || simulateFork || (account as? SocialAccount.Failed)?.problem == SocialProblem.Unofficial
+    Crossfade(targetState = !blocked && account is SocialAccount.SignedIn, animationSpec = tween(260), label = "socials") { signedIn ->
         if (signedIn) {
             SocialProfileContent(
                 navController = navController,
@@ -106,7 +115,7 @@ internal fun SocialsContent(
                 morphState = morphState,
             )
         } else {
-            SocialsLanding(account, navController, viewModel, onListenTogether, onClose, morphState)
+            SocialsLanding(account, blocked, navController, viewModel, onListenTogether, onClose, morphState)
         }
     }
 }
@@ -114,6 +123,7 @@ internal fun SocialsContent(
 @Composable
 private fun SocialsLanding(
     account: SocialAccount,
+    blocked: Boolean,
     navController: NavController,
     viewModel: SocialsViewModel,
     onListenTogether: ((Boolean) -> Unit)?,
@@ -176,11 +186,18 @@ private fun SocialsLanding(
                     )
                 }
                 Spacer(Modifier.height(22.dp))
-                DiscordCard(
-                    connecting = account is SocialAccount.Connecting,
-                    onClick = ::signIn,
-                    modifier = morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier,
-                )
+                if (blocked) {
+                    SocialForkCard(
+                        onGetOfficial = { openLink(context, SocialRoutes.OfficialReleasesUrl) },
+                        modifier = morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier,
+                    )
+                } else {
+                    DiscordCard(
+                        connecting = account is SocialAccount.Connecting,
+                        onClick = ::signIn,
+                        modifier = morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier,
+                    )
+                }
                 val liveRoom = activeRoom
                 if (liveRoom != null || onListenTogether != null) {
                     Spacer(Modifier.height(16.dp))
@@ -223,10 +240,44 @@ private fun DiscordCard(connecting: Boolean, onClick: () -> Unit, modifier: Modi
     }
 }
 
+@Composable
+private fun SocialForkCard(onGetOfficial: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF232325))
+            .padding(20.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.warning),
+                contentDescription = null,
+                tint = TogetherColors.Warning,
+                modifier = Modifier.size(28.dp),
+            )
+            SocialText(stringResource(R.string.socials_fork_title), 18.sp, weight = FontWeight.Bold)
+        }
+        SocialText(stringResource(R.string.socials_unofficial), 13.sp, color = Color(0xFFB4B4BA), weight = FontWeight.Medium, maxLines = 3)
+        SocialPill(
+            text = stringResource(R.string.module_store_fork_get),
+            onClick = onGetOfficial,
+            icon = null,
+            color = Color.White,
+            ink = Color.Black,
+        )
+    }
+}
+
 internal fun problemText(problem: SocialProblem): Int = when (problem) {
     SocialProblem.Offline -> R.string.socials_offline
     SocialProblem.Discord -> R.string.socials_discord_failed
     SocialProblem.Server -> R.string.socials_server_failed
+    SocialProblem.Unofficial -> R.string.socials_unofficial
 }
 
 internal fun openLink(context: android.content.Context, url: String) {

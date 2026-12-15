@@ -49,7 +49,7 @@ sealed interface SocialAccount {
     data class Failed(val problem: SocialProblem) : SocialAccount
 }
 
-enum class SocialProblem { Offline, Discord, Server }
+enum class SocialProblem { Offline, Discord, Server, Unofficial }
 
 @Singleton
 class Socials @Inject constructor(
@@ -108,6 +108,10 @@ class Socials @Inject constructor(
 
     /** Signs in to mochy's server with the discord login; false when there isn't a discord login to use yet. */
     suspend fun connect(): Boolean {
+        if (!OfficialApp.isAllowed(context)) {
+            _account.value = SocialAccount.Failed(SocialProblem.Unofficial)
+            return true
+        }
         val token = discord.accessToken() ?: return false
         _account.value = SocialAccount.Connecting
         var reply = api.signIn(token, session)
@@ -137,7 +141,16 @@ class Socials @Inject constructor(
                 remember(me, reply.value.member, reply.value.memberScope)
                 scope.launch { pushListeningTime(force = true) }
             }
-            is SocialReply.Refused -> _account.value = SocialAccount.Failed(if (reply.status in 401..403) SocialProblem.Discord else SocialProblem.Server)
+            is SocialReply.Refused -> _account.value = SocialAccount.Failed(
+                when {
+                    reply.code == OfficialApp.UnofficialCode -> {
+                        forgetSession()
+                        SocialProblem.Unofficial
+                    }
+                    reply.status in 401..403 -> SocialProblem.Discord
+                    else -> SocialProblem.Server
+                },
+            )
             SocialReply.Offline -> _account.value = SocialAccount.Failed(SocialProblem.Offline)
         }
         return true
@@ -155,7 +168,13 @@ class Socials @Inject constructor(
                 remember(reply.value, signedIn?.member ?: false, signedIn?.memberScope ?: true)
                 syncAppAvatarFromDiscord(reply.value.avatar)
             }
-            is SocialReply.Refused -> if (reply.status == 401) forgetSession()
+            is SocialReply.Refused -> when {
+                reply.code == OfficialApp.UnofficialCode -> {
+                    forgetSession()
+                    _account.value = SocialAccount.Failed(SocialProblem.Unofficial)
+                }
+                reply.status == 401 -> forgetSession()
+            }
             SocialReply.Offline -> Unit
         }
     }

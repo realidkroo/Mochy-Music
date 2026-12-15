@@ -11,6 +11,8 @@
     <string name="socials_offline">Couldn\'t reach Mochy\'s server. Check your connection and try again.</string>
     <string name="socials_discord_failed">Discord didn\'t let the sign-in through. Try again.</string>
     <string name="socials_server_failed">Mochy\'s server had a problem. Try again in a bit.</string>
+    <string name="socials_fork_title">Official Mochy only</string>
+    <string name="socials_unofficial">This build isn\'t official Mochy, so Mochy\'s server blocked the connection.</string>
     <string name="socials_open_from_menu">Socials</string>
 
     <!-- profile -->
@@ -158,6 +160,8 @@
     <string name="together_suggest">Suggest to room</string>
     <string name="together_suggested">Suggested to the room</string>
     <string name="together_not_member">Rooms on Mochy\'s server are for members of Mochy\'s Discord server.</string>
+    <string name="together_official_only_short">Official Mochy only</string>
+    <string name="together_unofficial_app">Mochy\'s official server only allows official Mochy builds.</string>
     <string name="together_signed_out">Sign in on the Socials page to use Mochy\'s server.</string>
     <string name="together_no_room">There\'s no room with that code.</string>
     <string name="together_room_full">That room is full.</string>

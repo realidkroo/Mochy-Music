@@ -4,7 +4,9 @@ package com.mochyy.mochymusic.together
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -62,6 +64,16 @@ class RoomSocket(
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = drop(code, reason)
 
-        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = drop(-1, t.message ?: "failure")
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            val code = response?.code ?: -1
+            val reason = if (code == 403) {
+                runCatching {
+                    response?.body?.string()?.let { Json.parseToJsonElement(it).jsonObject["error"]?.jsonPrimitive?.contentOrNull }
+                }.getOrNull() ?: "forbidden"
+            } else {
+                t.message ?: "failure"
+            }
+            drop(code, reason)
+        }
     }
 }

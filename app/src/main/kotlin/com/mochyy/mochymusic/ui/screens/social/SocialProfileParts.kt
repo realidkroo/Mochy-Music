@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.social
 
+import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -35,12 +36,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -82,7 +87,7 @@ internal class ProfileActions(
 private val BannerFade = Brush.verticalGradient(0.42f to Color.Transparent, 1f to Color.Black)
 private val WideCardFade = Brush.verticalGradient(0.42f to Color.Transparent, 1f to Color(0xFF131314))
 
-// banner across the top fading into the page, with an optional centered overlapping avatar
+// banner across the top fading into the page; blurs, zooms out and fades smoothly on scroll without recomposing
 @Composable
 internal fun BannerHeader(
     banner: String?,
@@ -91,6 +96,7 @@ internal fun BannerHeader(
     avatarSize: Dp = 120.dp,
     showAvatar: Boolean = true,
     fade: Brush = BannerFade,
+    scrollProgress: (() -> Float)? = null,
     bannerModifier: Modifier = Modifier,
     avatarModifier: Modifier = Modifier,
 ) {
@@ -99,13 +105,34 @@ internal fun BannerHeader(
             bannerModifier
                 .fillMaxWidth()
                 .height(if (showAvatar) height - avatarSize / 2 else height)
-                .background(Color(0xFF1A1A1C))
+                .clipToBounds()
+                .then(if (banner == null) Modifier.background(Color(0xFF1A1A1C)) else Modifier)
                 .drawWithContent {
                     drawContent()
                     drawRect(fade)
                 },
         ) {
-            if (banner != null) AsyncImage(banner, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (banner != null) {
+                AsyncImage(
+                    model = banner,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val p = scrollProgress?.invoke()?.coerceIn(0f, 1f) ?: 0f
+                            val scale = 1.16f - 0.16f * p
+                            scaleX = scale
+                            scaleY = scale
+                            translationY = p * size.height * 0.22f
+                            alpha = (1f - p * 0.85f).coerceIn(0.12f, 1f)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                val blurPx = p * 22.dp.toPx()
+                                renderEffect = if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Clamp) else null
+                            }
+                        },
+                )
+            }
         }
         if (showAvatar) {
             SocialAvatar(avatar, avatarSize, avatarModifier.align(Alignment.BottomCenter))
@@ -390,15 +417,24 @@ internal fun WideProfile(
                 )
             }
         }
+        val cardScroll = rememberScrollState()
+        val bannerPx = with(LocalDensity.current) { bannerHeight.toPx().coerceAtLeast(1f) }
         Column(
             (morphState?.let { Modifier.reveal(it, row = 1, order = 1) } ?: Modifier)
                 .width(cardWidth)
                 .padding(top = top + 16.dp, bottom = bottom + 16.dp)
                 .clip(RoundedCornerShape(28.dp))
                 .background(Color(0xFF131314))
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(cardScroll),
         ) {
-            BannerHeader(profile.banner, null, height = bannerHeight, showAvatar = false, fade = WideCardFade)
+            BannerHeader(
+                banner = profile.banner,
+                avatar = null,
+                height = bannerHeight,
+                showAvatar = false,
+                fade = WideCardFade,
+                scrollProgress = { (cardScroll.value / (bannerPx * 0.85f)).coerceIn(0f, 1f) },
+            )
             NameRow(profile, actions.copyLink, size = 28)
             Counts(profile, actions.openPeople)
             Spacer(Modifier.height(16.dp))

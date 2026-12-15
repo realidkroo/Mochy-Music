@@ -6,7 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mochyy.mochymusic.together.RoomProblem
 import com.mochyy.mochymusic.together.RoomUi
-import com.mochyy.mochymusic.together.ServerHealth
+import com.mochyy.mochymusic.together.ServerCheck
 import com.mochyy.mochymusic.together.Together
 import com.mochyy.mochymusic.together.TogetherServers
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -28,12 +28,12 @@ class TogetherViewModel @Inject constructor(
     val serverList: StateFlow<List<String>> = servers.servers
     val selected: StateFlow<String> = servers.selected
 
-    private val _health = MutableStateFlow<Map<String, ServerHealth?>>(emptyMap())
+    private val _health = MutableStateFlow<Map<String, ServerCheck>>(emptyMap())
     /** each server's last health check; a missing key means it hasn't answered yet */
-    val health: StateFlow<Map<String, ServerHealth?>> = _health.asStateFlow()
+    val health: StateFlow<Map<String, ServerCheck>> = _health.asStateFlow()
 
     fun checkHealth(url: String) {
-        viewModelScope.launch { _health.value = _health.value + (url to servers.health(url)) }
+        viewModelScope.launch { _health.value = _health.value + (url to servers.check(url)) }
     }
 
     fun select(url: String) {

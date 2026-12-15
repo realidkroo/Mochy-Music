@@ -113,6 +113,7 @@ internal fun SocialPill(
     @DrawableRes icon: Int? = R.drawable.add,
     enabled: Boolean = true,
     color: Color = SocialColors.Pill,
+    ink: Color = Color.White,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -123,8 +124,8 @@ internal fun SocialPill(
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp),
     ) {
-        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-        SocialText(text, 12.sp)
+        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = ink, modifier = Modifier.size(13.dp))
+        SocialText(text, 12.sp, color = ink)
     }
 }
 

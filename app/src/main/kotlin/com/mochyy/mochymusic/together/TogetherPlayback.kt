@@ -30,45 +30,105 @@ import kotlin.math.sign
 internal class TogetherPlayback(private val together: Together, private val scope: CoroutineScope) {
     private var connection: PlayerConnection? = null
     private var listener: Player.Listener? = null
+    private var attachJob: Job? = null
     private var driftJob: Job? = null
     private var heartbeatJob: Job? = null
     private var startJob: Job? = null
     private var readyJob: Job? = null
-    // the player's own events right after the room moved it are the room's doing, not the host's, so they aren't sent back
+    private var barrierWatchdogJob: Job? = null
+    // suppresses echo play/pause/seek events right after the room moved the player
     private var quietUntil = 0L
     private var sentNextId: String? = null
+    private var lastHostMediaId: String? = null
+    private var hostPausedForBarrier = false
+    private var loadingTrackId: String? = null
+    private var loadingStartedAt = 0L
+    private var pendingWelcome: RoomPlayState? = null
     private var latency = OutputLatency()
 
     private val isHost get() = together.room.value?.isHost == true
     private val state get() = together.room.value?.state
 
     fun attach() {
-        if (connection != null) return
-        val conn = LinkPlayer.current() ?: return
+        val current = LinkPlayer.current()
+        if (current != null && connection === current) return
+        if (current != null) {
+            bindConnection(current)
+            return
+        }
+        // if the room opened before music service bound, keep watching briefly until the player connects
+        if (attachJob?.isActive == true) return
+        attachJob = scope.launch {
+            while (isActive && together.room.value != null) {
+                val found = LinkPlayer.current()
+                if (found != null) {
+                    bindConnection(found)
+                    pendingWelcome?.let {
+                        pendingWelcome = null
+                        onWelcome(it)
+                    }
+                    return@launch
+                }
+                delay(250)
+            }
+        }
+    }
+
+    private fun bindConnection(conn: PlayerConnection) {
+        if (connection === conn) return
+        connection?.let { old ->
+            listener?.let(old.player::removeListener)
+        }
+        attachJob?.cancel()
         connection = conn
         latency = OutputLatency(conn.service)
         conn.service.roomMode.value = true
         val player = conn.player
         listener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                if (isHost && !isQuiet() && mediaItem != null && reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) hostSongChanged()
+                if (isHost && mediaItem != null) {
+                    val sameItem = mediaItem.mediaId == lastHostMediaId
+                    // ignore queue reorders that leave the same track playing; always sync real song picks and skips
+                    if (!sameItem || reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+                        hostSongChanged(mediaItem, fromTransition = true)
+                    }
+                }
                 sendNextUp()
             }
 
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!isHost || isQuiet()) return
+                if (state?.track == null && playWhenReady) {
+                    player.currentMediaItem?.let { hostSongChanged(it, fromTransition = false) }
+                    return
+                }
+                if (state?.waiting == false) sendState()
+            }
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (isHost && !isQuiet() && state?.waiting == false) sendState()
+                if (!isHost || isQuiet()) return
+                if (state?.track == null && isPlaying) {
+                    player.currentMediaItem?.let { hostSongChanged(it, fromTransition = false) }
+                    return
+                }
+                if (state?.waiting == false) sendState()
             }
 
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
-                if (isHost && !isQuiet() && reason == Player.DISCONTINUITY_REASON_SEEK && state?.waiting == false) sendState()
+                if (isHost && !isQuiet() && reason == Player.DISCONTINUITY_REASON_SEEK && state?.waiting == false) {
+                    sendState()
+                }
             }
         }.also(player::addListener)
+
+        heartbeatJob?.cancel()
         heartbeatJob = scope.launch {
             while (isActive) {
                 delay(HeartbeatMs)
                 if (isHost && player.isPlaying && state?.waiting == false) sendState()
             }
         }
+        driftJob?.cancel()
         driftJob = scope.launch {
             while (isActive) {
                 delay(DriftCheckMs)
@@ -79,48 +139,108 @@ internal class TogetherPlayback(private val together: Together, private val scop
     }
 
     fun detach() {
-        val conn = connection ?: return
-        listener?.let(conn.player::removeListener)
-        listOf(driftJob, heartbeatJob, startJob, readyJob).forEach { it?.cancel() }
-        conn.service.roomSpeedNudge.value = 1f
-        conn.service.roomMode.value = false
+        attachJob?.cancel()
+        val conn = connection
+        if (conn != null) {
+            listener?.let(conn.player::removeListener)
+            conn.service.roomSpeedNudge.value = 1f
+            conn.service.roomMode.value = false
+        }
+        listOf(driftJob, heartbeatJob, startJob, readyJob, barrierWatchdogJob).forEach { it?.cancel() }
         connection = null
         listener = null
         sentNextId = null
+        lastHostMediaId = null
+        hostPausedForBarrier = false
+        loadingTrackId = null
+        loadingStartedAt = 0L
+        pendingWelcome = null
     }
 
     // joining a room that's already playing: load its song where it is now and go
     fun onWelcome(roomState: RoomPlayState) {
+        val conn = connection
+        if (conn == null) {
+            pendingWelcome = roomState
+            attach()
+            return
+        }
         if (isHost) {
-            // a new room's host sends what's already on so everyone starts from it
-            if (roomState.track == null && connection?.mediaMetadata?.value != null) hostSongChanged()
+            val currentItem = conn.player.currentMediaItem
+            if (roomState.track == null && currentItem != null) {
+                hostSongChanged(currentItem, fromTransition = false)
+            } else {
+                lastHostMediaId = roomState.track?.yt ?: currentItem?.mediaId
+            }
             return
         }
         val track = roomState.track ?: return
-        if (roomState.playing && !roomState.waiting) load(track, expectedPosition(roomState) ?: roomState.positionMs, playWhenReady = true)
+        if (!roomState.waiting) {
+            val pos = if (roomState.playing) expectedPosition(roomState) ?: roomState.positionMs else roomState.positionMs
+            load(track, pos, playWhenReady = roomState.playing)
+        }
     }
 
     fun onLoad(rev: Int, track: SharedTrack, positionMs: Long) {
-        val conn = connection ?: return
-        if (isHost) {
-            waitReadyThenSend(rev)
+        val conn = connection ?: run {
+            attach()
             return
         }
-        if (load(track, positionMs, playWhenReady = false)) waitReadyThenSend(rev)
-        else conn.player.pause()
+        startJob?.cancel()
+        readyJob?.cancel()
+        if (isHost) {
+            waitReadyThenSend(rev, expectedMediaId = track.yt)
+            return
+        }
+        if (load(track, positionMs, playWhenReady = false)) {
+            waitReadyThenSend(rev, expectedMediaId = track.yt)
+        } else {
+            quiet()
+            conn.player.pause()
+        }
     }
 
     // every phone presses play at one server moment; a phone that's late jumps ahead by however late it is
     fun onStart(rev: Int, atServerMs: Long, positionMs: Long) {
+        barrierWatchdogJob?.cancel()
         val player = connection?.player ?: return
         startJob?.cancel()
         startJob = scope.launch {
             val localAt = together.clock.localAt(atServerMs)
-            if (localAt != null) delay(max(0, localAt - SystemClock.elapsedRealtime()))
+            if (localAt != null) {
+                val waitMs = (localAt - SystemClock.elapsedRealtime()).coerceIn(0L, MaxStartLeadWaitMs)
+                if (waitMs > 0) delay(waitMs)
+            }
             if (state?.rev != rev) return@launch
+
+            // host playing solo wasn't paused for guests, so leave smooth playback undisturbed
+            if (isHost && !hostPausedForBarrier) {
+                if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                if (!player.playWhenReady) {
+                    quiet()
+                    player.play()
+                }
+                return@launch
+            }
+            hostPausedForBarrier = false
+
+            // wait briefly if guest's async playQueue hasn't swapped to the target song yet
+            val wantedId = state?.track?.yt
+            if (!isHost && wantedId != null && player.currentMediaItem?.mediaId != wantedId) {
+                val until = SystemClock.elapsedRealtime() + 3_000L
+                while (player.currentMediaItem?.mediaId != wantedId && SystemClock.elapsedRealtime() < until) {
+                    delay(40)
+                }
+                if (state?.rev != rev) return@launch
+            }
+            loadingTrackId = null
             quiet()
-            val late = together.clock.serverNow()?.let { it - atServerMs } ?: 0
-            if (late > 30 || abs(player.currentPosition - positionMs) > 30) player.seekTo(positionMs + max(0, late) + latency.ms())
+            val late = together.clock.serverNow()?.let { it - atServerMs } ?: 0L
+            val target = positionMs + max(0L, late) + if (isHost) 0L else latency.ms()
+            if (abs(player.currentPosition - target) > SeekToleranceMs) {
+                player.seekTo(target)
+            }
+            if (player.playbackState == Player.STATE_IDLE) player.prepare()
             player.play()
         }
     }
@@ -148,8 +268,17 @@ internal class TogetherPlayback(private val together: Together, private val scop
         val conn = connection ?: return
         conn.service.roomSpeedNudge.value = 1f
         sentNextId = null
+        loadingTrackId = null
+        lastHostMediaId = state?.track?.yt ?: conn.player.currentMediaItem?.mediaId
         sendNextUp()
-        if (state?.track == null && conn.mediaMetadata.value != null) hostSongChanged()
+        val item = conn.player.currentMediaItem
+        if (state?.track == null && item != null) {
+            hostSongChanged(item, fromTransition = false)
+        } else if (state?.waiting == false) {
+            sendState()
+        }
+        val queued = together.room.value?.suggestions.orEmpty()
+        if (queued.isNotEmpty()) takeSuggestions(queued)
     }
 
     // the host puts guests' suggestions after the current song, then clears them from the room's list
@@ -164,16 +293,38 @@ internal class TogetherPlayback(private val together: Together, private val scop
         }
     }
 
-    private fun hostSongChanged() {
+    private fun hostSongChanged(mediaItem: MediaItem, fromTransition: Boolean) {
         val conn = connection ?: return
-        val metadata = conn.mediaMetadata.value ?: return
-        val track = trackOf(metadata) ?: return together.problem(RoomProblem.CantPlay)
-        quiet()
-        // the host waits with everyone else, so the room starts together
-        conn.player.pause()
+        val track = trackOf(mediaItem, conn.mediaMetadata.value) ?: return together.problem(RoomProblem.CantPlay)
+        startJob?.cancel()
+        readyJob?.cancel()
+        barrierWatchdogJob?.cancel()
+        lastHostMediaId = mediaItem.mediaId
+
+        val player = conn.player
+        val positionMs = if (fromTransition) 0L else player.currentPosition.coerceAtLeast(0L)
+        val hasGuests = (together.room.value?.listening ?: 1) > 1
+        val shouldPause = hasGuests && (player.isPlaying || player.playWhenReady)
+        hostPausedForBarrier = shouldPause
+
+        if (shouldPause) {
+            quiet()
+            // pause briefly only when other listeners are in the room so everyone starts together
+            player.pause()
+            // safety net so a dropped barrier packet can never leave the host stuck paused
+            barrierWatchdogJob = scope.launch {
+                delay(BarrierWatchdogMs)
+                if (hostPausedForBarrier && isHost) {
+                    hostPausedForBarrier = false
+                    quiet()
+                    if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                    player.play()
+                }
+            }
+        }
         together.send(buildJsonObject {
             put("t", "play")
-            put("positionMs", conn.player.currentPosition)
+            put("positionMs", positionMs)
             put("track", together.json.encodeToJsonElement(SharedTrack.serializer(), track))
         })
     }
@@ -184,7 +335,7 @@ internal class TogetherPlayback(private val together: Together, private val scop
         together.send(buildJsonObject {
             put("t", "state")
             put("rev", roomState.rev)
-            put("positionMs", player.currentPosition)
+            put("positionMs", player.currentPosition.coerceAtLeast(0L))
             put("playing", player.isPlaying || player.playWhenReady)
             put("speed", player.playbackParameters.speed / (connection?.service?.roomSpeedNudge?.value ?: 1f))
         })
@@ -207,24 +358,39 @@ internal class TogetherPlayback(private val together: Together, private val scop
         })
     }
 
-    // the drift check: under 40 ms leave it, under 750 ms ease the speed a touch, past that jump
+    // the drift check: under 50 ms leave it, under 750 ms ease the speed a touch, past that jump
     private fun followRoom() {
         val conn = connection ?: return
         val player = conn.player
         val roomState = state ?: return
         val nudge = conn.service.roomSpeedNudge
-        if (!roomState.playing || roomState.waiting || roomState.track == null) {
+        val track = roomState.track
+        if (!roomState.playing || roomState.waiting || track == null) {
             nudge.value = 1f
             return
         }
-        val expected = expectedPosition(roomState) ?: return
-        if (player.currentMediaItem?.mediaId != roomState.track.yt) {
-            load(roomState.track, expected, playWhenReady = true)
+        val expected = expectedPosition(roomState) ?: roomState.positionMs
+        val targetId = track.yt
+        if (targetId != null && player.currentMediaItem?.mediaId != targetId) {
+            // do not cancel an already in-flight load for this exact track on every 500ms tick
+            val inFlight = loadingTrackId == targetId && (SystemClock.elapsedRealtime() - loadingStartedAt) < ReloadGuardMs
+            if (!inFlight) {
+                load(track, expected, playWhenReady = true)
+            }
             return
+        }
+        loadingTrackId = null
+        if (player.playbackState == Player.STATE_IDLE) {
+            quiet()
+            player.prepare()
         }
         if (!player.playWhenReady) {
             quiet()
             player.play()
+        }
+        if (player.playbackState != Player.STATE_READY) {
+            nudge.value = 1f
+            return
         }
         val drift = expected + latency.ms() - player.currentPosition
         nudge.value = when {
@@ -243,29 +409,39 @@ internal class TogetherPlayback(private val together: Together, private val scop
         return roomState.positionMs + ((now - roomState.at) * roomState.speed).roundToLong().coerceAtLeast(0)
     }
 
-    // a guest loads the room's song paused; false when this phone can't play it
+    // a guest loads the room's song; false when this phone can't play it
     private fun load(track: SharedTrack, positionMs: Long, playWhenReady: Boolean): Boolean {
         val conn = connection ?: return false
         val item = mediaItemOf(track) ?: run {
             together.problem(RoomProblem.CantPlay)
             return false
         }
+        loadingTrackId = track.yt
+        loadingStartedAt = SystemClock.elapsedRealtime()
         quiet()
         conn.service.playQueue(ListQueue(items = listOf(item), position = positionMs), playWhenReady = playWhenReady)
         return true
     }
 
-    private fun waitReadyThenSend(rev: Int) {
+    private fun waitReadyThenSend(rev: Int, expectedMediaId: String?) {
         val player = connection?.player ?: return
         readyJob?.cancel()
         readyJob = scope.launch {
-            // the server starts without a phone that takes longer than six seconds, so there's no point waiting much past that
-            val until = SystemClock.elapsedRealtime() + 8_000
-            while (player.playbackState != Player.STATE_READY && SystemClock.elapsedRealtime() < until) delay(50)
-            together.send(buildJsonObject {
-                put("t", "ready")
-                put("rev", rev)
-            })
+            if (player.playbackState == Player.STATE_IDLE) player.prepare()
+            // wait for the actual new song to be loaded and ready so we never trigger off the old song's state
+            val until = SystemClock.elapsedRealtime() + ReadyWaitMs
+            while (SystemClock.elapsedRealtime() < until) {
+                val idMatches = expectedMediaId == null || player.currentMediaItem?.mediaId == expectedMediaId
+                val stateReady = player.playbackState == Player.STATE_READY
+                if (idMatches && stateReady) break
+                delay(50)
+            }
+            if (state?.rev == rev) {
+                together.send(buildJsonObject {
+                    put("t", "ready")
+                    put("rev", rev)
+                })
+            }
         }
     }
 
@@ -286,25 +462,46 @@ internal class TogetherPlayback(private val together: Together, private val scop
         ).toMediaItem()
     }
 
-    private fun trackOf(metadata: MediaMetadata): SharedTrack? {
-        if (!YouTubeId.matches(metadata.id)) return null
+    // reads directly from the transitioning media item so skipping never sends stale metadata
+    private fun trackOf(mediaItem: MediaItem, fallbackMeta: MediaMetadata?): SharedTrack? {
+        val tagMeta = (mediaItem.localConfiguration?.tag as? MediaMetadata)
+            ?: fallbackMeta?.takeIf { it.id == mediaItem.mediaId }
+        if (tagMeta != null) {
+            return SharedTrack(
+                yt = tagMeta.id.takeIf { YouTubeId.matches(it) },
+                title = tagMeta.title,
+                artists = tagMeta.artists.map { it.name },
+                album = tagMeta.album?.title,
+                durationMs = tagMeta.duration.takeIf { it > 0 }?.let { it * 1000L },
+                thumb = tagMeta.thumbnailUrl?.takeIf { it.startsWith("https://") },
+            )
+        }
+        val mm = mediaItem.mediaMetadata
+        val title = mm.title?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val artist = mm.artist?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+        val thumb = (mm.extras?.getString("artwork_uri") ?: mm.artworkUri?.toString())?.takeIf { it.startsWith("https://") }
         return SharedTrack(
-            yt = metadata.id,
-            title = metadata.title,
-            artists = metadata.artists.map { it.name },
-            album = metadata.album?.title,
-            durationMs = metadata.duration.takeIf { it > 0 }?.let { it * 1000L },
-            thumb = metadata.thumbnailUrl?.takeIf { it.startsWith("https://") },
+            yt = mediaItem.mediaId.takeIf { YouTubeId.matches(it) },
+            title = title,
+            artists = listOfNotNull(artist),
+            album = mm.albumTitle?.toString()?.trim()?.takeIf { it.isNotEmpty() },
+            durationMs = null,
+            thumb = thumb,
         )
     }
 
     private companion object {
         const val HeartbeatMs = 20_000L
         const val DriftCheckMs = 500L
-        const val QuietMs = 1_200L
-        const val SettledMs = 40L
+        const val QuietMs = 1_000L
+        const val SettledMs = 50L
+        const val SeekToleranceMs = 80L
         const val SeekPastMs = 750L
         const val MaxNudge = 0.015f
+        const val ReadyWaitMs = 5_500L
+        const val ReloadGuardMs = 6_000L
+        const val MaxStartLeadWaitMs = 2_500L
+        const val BarrierWatchdogMs = 7_500L
         val YouTubeId = Regex("^[A-Za-z0-9_-]{11}$")
     }
 }
