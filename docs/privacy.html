@@ -126,6 +126,10 @@
         when, plus a note in a staff-only log channel. Moderators can revoke them.</li>
       <li><b>Auto replies:</b> the bot reads messages in channels it can see only to match the replies staff set up. It
         doesn't keep those messages.</li>
+      <li><b>Chat filter:</b> in channels where staff turned it on, the bot checks each message for slurs, insults
+        aimed at people and floods. A message that matches is deleted and counts as a strike. Strikes live only in the
+        bot's memory for an hour; three of them mute the person, and the mute's note in the staff log keeps the
+        blocked words. A mute also keeps a short count for a day, so a second one lasts longer.</li>
     </ul>
     <p>The bot never uses message content to train AI or machine learning models, and nothing it keeps is sold or
     shared.</p>
