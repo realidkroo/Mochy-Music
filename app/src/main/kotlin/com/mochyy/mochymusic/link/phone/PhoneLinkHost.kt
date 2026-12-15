@@ -157,7 +157,8 @@ class PhoneLinkHost @Inject constructor(
     private val streamLocks = StreamLocks(context, scope)
 
     init {
-        instantiated.value = true
+        // announced off this thread: saying it mid-build made PlayerConnection ask hilt for this host again and crash (issue 659)
+        scope.launch { instantiated.value = true }
     }
 
     // where the link server listens, -1 while it's down
