@@ -987,6 +987,15 @@ private fun HeroMedia(
     }
     val mediaLayer = rememberGraphicsLayer()
     val appObscured = com.mochyy.mochymusic.LocalAppContentObscured.current
+    val sharedScope = LocalSharedTransitionScope.current
+    val navTransition = LocalNavAnimatedContentScope.current?.transition
+    val heroInTransition by remember(sharedScope, navTransition) {
+        derivedStateOf {
+            sharedScope?.isTransitionActive == true ||
+                (navTransition != null && (navTransition.currentState != androidx.compose.animation.EnterExitState.Visible ||
+                    navTransition.targetState != androidx.compose.animation.EnterExitState.Visible))
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         // the page's media is recorded once and drawn again blurred into the edge bands below, as siblings so the layer never draws itself
@@ -1016,7 +1025,8 @@ private fun HeroMedia(
                         CanvasArtworkPlayer(
                             primaryUrl = canvasArtwork?.preferredAnimationUrl,
                             fallbackUrl = null,
-                            isPlaying = canvasMayPlay() && !isPagerMoving(),
+                            isPlaying = canvasMayPlay() && !isPagerMoving() && !heroInTransition,
+                            maxSizePx = 720,
                             modifier = Modifier.lookCover().fillMaxSize()
                         )
                     }

@@ -62,9 +62,14 @@ private const val MaxBufferMs = 40_000
 private const val BufferToStartMs = 800
 private const val BufferToResumeMs = 1_600
 
-// auto drops a size when the decoder throws away this many frames within the window, the way a weak tv box falls behind on 1080p
-private const val DroppedFramesToStepDown = 45
-private const val DroppedWindowMs = 10_000L
+// auto drops a size when the decoder throws away this many frames within the window, before a weak phone lags the whole app
+private const val DroppedFramesToStepDown = 20
+private const val DroppedWindowMs = 8_000L
+
+// remembers a lowered cap across songs for this run once a phone's video decoder falls behind
+private object AdaptiveVideoCap {
+    @Volatile var maxLines: Int = Int.MAX_VALUE
+}
 
 // auto never steps below this, a smaller picture than that isn't worth showing
 private const val SmallestStepDown = 360
@@ -129,7 +134,7 @@ class YouTubeVideoSession internal constructor(context: Context, val videoId: St
     private var quality = VideoQuality.AUTO
     private var autoCap = 1080
     // the biggest size this device's decoder kept up with, lowered when it fails or drops frames on auto
-    private var decoderCap = Int.MAX_VALUE
+    private var decoderCap = AdaptiveVideoCap.maxLines
     // the size a whole-file video was loaded at; 0 when the player picks sizes itself
     private var wholeFileLines = 0
     // h264 or the vp9/av1 family past 1080p, whichever the loaded source was built from
@@ -275,6 +280,8 @@ class YouTubeVideoSession internal constructor(context: Context, val videoId: St
             .build()
             .apply {
                 volume = 0f
+                // keep 24/30fps video covers from forcing 90hz and 120hz displays down to 30hz or 60hz
+                setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
                 // a video shorter than the song starts over rather than freezing on its last frame
                 repeatMode = Player.REPEAT_MODE_ONE
                 videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
@@ -300,6 +307,7 @@ class YouTubeVideoSession internal constructor(context: Context, val videoId: St
         // a size the user picked stays theirs unless the decoder can't play it at all
         if (quality != VideoQuality.AUTO && p.playerError == null) return false
         decoderCap = smaller
+        if (smaller < AdaptiveVideoCap.maxLines) AdaptiveVideoCap.maxLines = smaller
         applyQuality(p)
         // a manifest drops the size by itself on the new cap; a failed player, a whole file or another codec has to load again
         if (p.playerError != null || wholeFileLines != 0 || s.tracksFor(capLines()) !== loadedFamily) {

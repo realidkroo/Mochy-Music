@@ -153,6 +153,7 @@ import com.mochyy.mochymusic.ui.component.glassNodeWidth
 import com.mochyy.mochymusic.ui.component.RoundedHighlight
 import com.mochyy.mochymusic.ui.component.pressBounce
 import com.mochyy.mochymusic.ui.component.GlassState
+import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.utils.rememberPreference
 import androidx.core.content.getSystemService
@@ -284,9 +285,6 @@ private class MorphArtShape : androidx.compose.ui.graphics.Shape {
 private enum class MorphElement { ART, PLAY, SKIP, PREVIOUS, TEXT, BACKDROP }
 
 private const val PILL_FADE_END = 0.15f
-
-// past this much of the open the mini player's video gives the picture to the full video mode
-private const val MiniVideoUntil = 0.4f
 
 private val LyricsHeaderCornerRadius = 12.dp
 
@@ -507,9 +505,9 @@ fun MorphingCover(
         isVideoSong = if (miniVideo || forceVideoBackground) songIsVideo else trackIsVideo,
         enabled = playVideoBackground,
     )
-    // with the full video mode opening over it, the mini player's copy steps aside so the mode takes the picture
-    val miniVideoShown by remember(alternateStyle) {
-        derivedStateOf { !alternateStyle || progressProvider() < MiniVideoUntil }
+    // only mount the video cover while the player sheet is open so the collapsed mini player never runs a live decoder across the rest of the app
+    val videoCoverMounted by remember(alternateStyle) {
+        derivedStateOf { !alternateStyle && progressProvider() > 0.02f }
     }
 
     val isVideoActive = !isDiscStyle && playVideoBackground && videoInfo != null
@@ -717,7 +715,7 @@ fun MorphingCover(
     // the mini player's press tilt is the sheet's own now, so it tilts the pill's outline with what's in it and eases out into the open
     Box(
         modifier = modifier
-            .glassRoot(glassState, isActive = { !alternateStyle && progressProvider() > 0.001f && (!editMode || glassActiveInEdit()) })
+            .glassRoot(glassState, isActive = { !alternateStyle && !appObscured.value && progressProvider() > 0.001f && (!editMode || glassActiveInEdit()) })
     ) {
 
         SheetPillGlass(
@@ -1178,28 +1176,39 @@ fun MorphingCover(
                                     clip = true
                                 }
                                 .then(if (squaredCards) cardGreyFilter else Modifier)
+                                // keeps 30/60fps video and canvas frame ticks bounded to the cover instead of repainting the whole window
+                                .damageBoundary()
                         ) {
-                            CoverCanvasLayer(
-                                trackInfo = info,
-                                alternateStyle = alternateStyle,
-                                isDiscStyle = isDiscStyle,
-                                editMode = editMode,
-                                progressProvider = progressProvider,
-                                // a squared card keeps its canvas the whole way down, it only fades as it lands in the mini player
-                                sheetFade = if (squaredCards) ::squaredCanvasSheetFade else ::canvasSheetFade,
-                                mirror = if (playing && canvasMirrorWanted) canvasMirror else null,
-                                // only the playing song's canvas feeds the colours, the one sliding away has had its turn
-                                onFrameColors = if (playing && feedsAmbient) ambient?.let { it::live } else null,
-                                onLiveEnd = if (playing && feedsAmbient) ambient?.let { it::endLive } else null,
-                                onShowingChange = if (playing) { shown -> liveCanvasShown = shown } else null,
-                                feedsMenu = playing,
-                            )
+                            // never run a second animated cover decoder underneath an active youtube video cover
+                            if (!(playing && isVideoActive)) {
+                                CoverCanvasLayer(
+                                    trackInfo = info,
+                                    alternateStyle = alternateStyle,
+                                    isDiscStyle = isDiscStyle,
+                                    editMode = editMode,
+                                    progressProvider = progressProvider,
+                                    lyricsProgressProvider = lyricsProgressProvider,
+                                    // a squared card keeps its canvas the whole way down, it only fades as it lands in the mini player
+                                    sheetFade = if (squaredCards) ::squaredCanvasSheetFade else ::canvasSheetFade,
+                                    mirror = if (playing && canvasMirrorWanted) canvasMirror else null,
+                                    // only the playing song's canvas feeds the colours, the one sliding away has had its turn
+                                    onFrameColors = if (playing && feedsAmbient) ambient?.let { it::live } else null,
+                                    onLiveEnd = if (playing && feedsAmbient) ambient?.let { it::endLive } else null,
+                                    onShowingChange = if (playing) { shown -> liveCanvasShown = shown } else null,
+                                    feedsMenu = playing,
+                                )
+                            }
 
-                            if (playing && !isDiscStyle && playVideoBackground && videoInfo != null && miniVideoShown) {
+                            if (playing && !isDiscStyle && playVideoBackground && videoInfo != null && videoCoverMounted) {
+                                val videoVisible by remember {
+                                    derivedStateOf { !appObscured.value && lyricsProgressProvider() < 0.92f }
+                                }
                                 YouTubeVideoBackground(
                                     video = videoInfo,
-                                    isPlaying = isPlaying,
+                                    isPlaying = isPlaying && videoVisible,
                                     glassState = if (mirrorsOff) null else videoGlassState,
+                                    glassActive = { !appObscured.value && progressProvider() > 0.02f && lyricsProgressProvider() < 0.92f },
+                                    sampleActive = { !appObscured.value && progressProvider() > 0.98f && lyricsProgressProvider() < 0.85f },
                                     onFrameColors = if (feedsAmbient) ambient?.let { it::live } else null,
                                     onShowingChange = { shown -> liveVideoShown = shown },
                                     modifier = Modifier
@@ -1578,14 +1587,14 @@ private fun PlayerBackdropCrossfade(
     )
 
     // read in the layers, not here, the lyrics progress moves every frame of a page opening and reading it in composition recomposed the whoel backdrop
+    val appObscured = com.mochyy.mochymusic.LocalAppContentObscured.current
     val currentLyricsProgress = androidx.compose.runtime.rememberUpdatedState(lyricsProgressProvider)
     val effectiveVideoAlpha = { (videoAlpha.value * (1f - currentLyricsProgress.value())).coerceIn(0f, 1f) }
     val currentSheetShown = androidx.compose.runtime.rememberUpdatedState(sheetShown)
-    val videoShown by remember { derivedStateOf { effectiveVideoAlpha() > 0.005f && currentSheetShown.value() } }
+    val videoShown by remember { derivedStateOf { !appObscured.value && effectiveVideoAlpha() > 0.005f && currentSheetShown.value() } }
     val currentCanvasAlpha = androidx.compose.runtime.rememberUpdatedState(canvasMirrorAlpha)
     val effectiveCanvasAlpha = { (currentCanvasAlpha.value() * (1f - currentLyricsProgress.value())).coerceIn(0f, 1f) }
-    val canvasShown by remember { derivedStateOf { effectiveCanvasAlpha() > 0.005f && currentSheetShown.value() } }
-    val appObscured = com.mochyy.mochymusic.LocalAppContentObscured.current
+    val canvasShown by remember { derivedStateOf { !appObscured.value && effectiveCanvasAlpha() > 0.005f && currentSheetShown.value() } }
     val backdropAnimate by remember {
         derivedStateOf {
             currentSheetShown.value() && !appObscured.value &&
@@ -2128,6 +2137,7 @@ private fun CoverCanvasLayer(
     isDiscStyle: Boolean,
     editMode: Boolean,
     progressProvider: () -> Float,
+    lyricsProgressProvider: () -> Float = { 0f },
     sheetFade: (Float) -> Float = ::canvasSheetFade,
     mirror: CanvasMirror? = null,
     // the ambient backdrop following the canvas's colours, and told when it stops
@@ -2192,8 +2202,11 @@ private fun CoverCanvasLayer(
             next
         }
     }
+    val appObscured = com.mochyy.mochymusic.LocalAppContentObscured.current
     val playing by remember(editMode, sheetFade) {
-        derivedStateOf { !editMode && sheetFade(progressProvider()) > 0f }
+        derivedStateOf {
+            !editMode && !appObscured.value && lyricsProgressProvider() < 0.92f && sheetFade(progressProvider()) > 0f
+        }
     }
     AnimatedVisibility(
         visible = mounted,
@@ -2213,11 +2226,12 @@ private fun CoverCanvasLayer(
             },
             onFrameColors = onFrameColors,
             onPlayingSize = { playingSide = it },
+            sampleActive = { !appObscured.value && progressProvider() > 0.98f && lyricsProgressProvider() < 0.85f },
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = sheetFade(progressProvider()) }
                 // recorded only once it has a frame, until then the mirror keeps the last song's
-                .then(if (mirror != null) Modifier.glassRoot(mirror.glass, isActive = { playing && mirror.ready }) else Modifier)
+                .then(if (mirror != null) Modifier.glassRoot(mirror.glass, isActive = { playing && mirror.ready && !appObscured.value && lyricsProgressProvider() < 0.92f }) else Modifier)
         )
     }
 }

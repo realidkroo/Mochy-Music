@@ -32,18 +32,20 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
-import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
+import com.mochyy.mochymusic.LocalAppContentObscured
 import com.mochyy.mochymusic.constants.CanvasBestQualityKey
 import com.mochyy.mochymusic.constants.KeepCanvasesKey
-import com.mochyy.mochymusic.utils.followAppProxy
 import com.mochyy.mochymusic.utils.rememberDataSaverActive
 import com.mochyy.mochymusic.utils.rememberPreference
 import okhttp3.OkHttpClient
 import java.util.Locale
+import android.app.ActivityManager
 import android.content.Context
 import android.graphics.SurfaceTexture
 import android.os.Handler
@@ -95,6 +97,50 @@ private const val CanvasSettleMs = 700L
 private const val CanvasSamplePx = 32
 private const val CanvasSampleMs = 1_500L
 
+// step down automatically when a phone's video decoder drops frames on animated covers
+private const val CanvasDropThreshold = 20
+private const val CanvasDropWindowMs = 8_000L
+private const val CanvasMinSide = 360
+
+// remembers a lowered cap across animated covers for this run once a phone's decoder proves it can't keep up
+private object AdaptiveCanvasCap {
+    @Volatile var maxSide: Int = Int.MAX_VALUE
+
+    fun stepDownFrom(currentMax: Int): Int? {
+        val next = when {
+            currentMax > 1080 -> 1080
+            currentMax > 720 -> 720
+            currentMax > 480 -> 480
+            currentMax > CanvasMinSide -> CanvasMinSide
+            else -> return null
+        }
+        if (next < maxSide) maxSide = next
+        return maxSide
+    }
+}
+
+private fun isLowRamPhone(context: Context): Boolean =
+    runCatching { context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true }.getOrDefault(false)
+
+private fun displayShortSidePx(context: Context): Int {
+    val m = context.resources.displayMetrics
+    return minOf(m.widthPixels, m.heightPixels).coerceIn(480, 1440)
+}
+
+private fun buildCanvasMediaSourceFactory(appContext: Context, keepCanvases: Boolean): MediaSource.Factory {
+    val upstreamFactory = DefaultDataSource.Factory(
+        appContext,
+        OkHttpDataSource.Factory(CanvasHttpClient),
+    )
+    // with keep animated covers off the video streams and nothing is written to the phone
+    if (!keepCanvases) return DefaultMediaSourceFactory(upstreamFactory)
+    val cacheDataSourceFactory = CacheDataSource.Factory()
+        .setCache(CanvasVideoCache.get(appContext))
+        .setUpstreamDataSourceFactory(upstreamFactory)
+        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    return DefaultMediaSourceFactory(cacheDataSourceFactory)
+}
+
 // one shared client for every animated cover riding the app's shared dispatcher and connection pool
 private val CanvasHttpClient: OkHttpClient by lazy {
     com.mochyy.mochymusic.utils.AppProxy.sharedClient
@@ -117,6 +163,10 @@ fun CanvasArtworkPlayer(
     onPlayingSize: ((Int) -> Unit)? = null,
     // shows the whole picture with room round it instead of zooming past the box, for a module's cover that isn't the video's shape
     fit: Boolean = false,
+    // optional cap on decoded short side for secondary surfaces like home hero and artist banners (0 uses the display short side)
+    maxSizePx: Int = 0,
+    // skips off-thread frame color reads while hidden, morphing, or under lyrics
+    sampleActive: () -> Boolean = { true },
 ) {
     val context = LocalContext.current
     val primary = primaryUrl?.takeIf { it.isNotBlank() }
@@ -128,13 +178,15 @@ fun CanvasArtworkPlayer(
     var playingSide by remember(initial) { mutableIntStateOf(0) }
     val currentOnReadyChange by rememberUpdatedState(onReadyChange)
     val currentOnPlayingSize by rememberUpdatedState(onPlayingSize)
+    val currentSampleActive by rememberUpdatedState(sampleActive)
     // data saver keeps covers on the light version even with the sharpest one picked
     val bestQuality = rememberPreference(CanvasBestQualityKey, defaultValue = true).value && !rememberDataSaverActive()
     val keepCanvases by rememberPreference(KeepCanvasesKey, defaultValue = true)
+    val obscured = LocalAppContentObscured.current.value
     // release the canvas decoder and texture surface while the app is backgrounded so media codecs and gl buffers drop to zero
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     if (!lifecycle.isAtLeast(Lifecycle.State.STARTED)) return
-    val shouldPlay = isPlaying
+    val shouldPlay = isPlaying && !obscured
     LaunchedEffect(isVideoReady) { currentOnReadyChange?.invoke(isVideoReady) }
     LaunchedEffect(isVideoReady, playingSide) { currentOnPlayingSize?.invoke(if (isVideoReady) playingSide else 0) }
     DisposableEffect(Unit) {
@@ -144,21 +196,6 @@ fun CanvasArtworkPlayer(
         }
     }
 
-    val okHttpClient = CanvasHttpClient
-    val mediaSourceFactory =
-        remember(okHttpClient, keepCanvases) {
-            val upstreamFactory = DefaultDataSource.Factory(
-                context,
-                OkHttpDataSource.Factory(okHttpClient),
-            )
-            // with keep animated covers off the video streams and nothing is written to the phone
-            if (!keepCanvases) return@remember DefaultMediaSourceFactory(upstreamFactory)
-            val cacheDataSourceFactory = CacheDataSource.Factory()
-                .setCache(CanvasVideoCache.get(context.applicationContext))
-                .setUpstreamDataSourceFactory(upstreamFactory)
-                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-            DefaultMediaSourceFactory(cacheDataSourceFactory)
-        }
     val aspectRatioFrameLayout = remember {
         AspectRatioFrameLayout(context).apply {
             // zoomed past the cover's box and centred inside the frame below, not by compose
@@ -175,13 +212,20 @@ fun CanvasArtworkPlayer(
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
     }
-    // the texture outlives a session, so a new url's player draws into the same view
+    // the texture and session outlive url swaps, so skipping tracks reuses one mediacodec instead of tearing down and rebuilding exoplayer
     val texture = remember { CanvasTexture() }
-    val session = remember(initial) {
-        CanvasVideoSession(context, mediaSourceFactory, shouldPlay, bestQuality).also { texture.session = it }
+    val appContext = remember(context) { context.applicationContext }
+    val session = remember(keepCanvases, maxSizePx) {
+        CanvasVideoSession(
+            context = appContext,
+            mediaSourceFactoryProvider = { buildCanvasMediaSourceFactory(appContext, keepCanvases) },
+            playing = shouldPlay,
+            bestQuality = bestQuality,
+            maxSizePx = maxSizePx,
+        )
     }
 
-    LaunchedEffect(shouldPlay) {
+    LaunchedEffect(session, shouldPlay) {
         session.setPlaying(shouldPlay)
     }
     LaunchedEffect(session, bestQuality) { session.setBestQuality(bestQuality) }
@@ -190,6 +234,7 @@ fun CanvasArtworkPlayer(
         val listener =
             object : Player.Listener {
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    if (session.stepDownOnError(error)) return
                     aspectRatioFrameLayout.post {
                         val next =
                             when (currentUrl) {
@@ -236,6 +281,7 @@ fun CanvasArtworkPlayer(
     }
 
     DisposableEffect(session) {
+        texture.session = session
         onDispose {
             session.release()
         }
@@ -249,22 +295,25 @@ fun CanvasArtworkPlayer(
 
     val currentOnFrameColors by rememberUpdatedState(onFrameColors)
     val sampling = onFrameColors != null
-    LaunchedEffect(isVideoReady, sampling, shouldPlay) {
+    LaunchedEffect(session, isVideoReady, sampling, shouldPlay) {
         if (!isVideoReady || !sampling) return@LaunchedEffect
         val sampler = com.mochyy.mochymusic.ui.player.video.VideoFrameSampler(CanvasSamplePx)
         val pixels = IntArray(CanvasSamplePx * CanvasSamplePx)
-        // a paused canvas never changes, so it's read once and left alone
-        do {
-            val view = aspectRatioFrameLayout.getChildAt(0) as? TextureView
-            if (sampler.read(session.frameSurface, view)) {
-                val tones = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    sampler.bitmap.getPixels(pixels, 0, CanvasSamplePx, 0, 0, CanvasSamplePx, CanvasSamplePx)
-                    com.mochyy.mochymusic.ui.player.flagship.ambientTones(pixels, CanvasSamplePx, CanvasSamplePx)
+        try {
+            // a paused canvas never changes, so it's read once and left alone
+            do {
+                if (currentSampleActive() && sampler.read(session.frameSurface, null)) {
+                    val tones = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        sampler.bitmap.getPixels(pixels, 0, CanvasSamplePx, 0, 0, CanvasSamplePx, CanvasSamplePx)
+                        com.mochyy.mochymusic.ui.player.flagship.ambientTones(pixels, CanvasSamplePx, CanvasSamplePx)
+                    }
+                    currentOnFrameColors?.invoke(tones)
                 }
-                currentOnFrameColors?.invoke(tones)
-            }
-            kotlinx.coroutines.delay(CanvasSampleMs)
-        } while (shouldPlay)
+                kotlinx.coroutines.delay(CanvasSampleMs)
+            } while (shouldPlay)
+        } finally {
+            sampler.recycle()
+        }
     }
 
     AndroidView(
@@ -315,32 +364,56 @@ private object CanvasVideoThread {
 // one canvas video's player, touched only on the canvas thread; the main thread just posts to it
 internal class CanvasVideoSession(
     context: Context,
-    mediaSourceFactory: MediaSource.Factory,
+    mediaSourceFactoryProvider: () -> MediaSource.Factory,
     playing: Boolean,
-    // the sharpest version the phone's decoder can take, instead of a small one that starts fast
+    // prefers display-matched sharpness over the lighter 720p tier, without forcing 4k decode on phone screens
     private var bestQuality: Boolean = false,
+    private val maxSizePx: Int = 0,
 ) {
+    constructor(
+        context: Context,
+        mediaSourceFactory: MediaSource.Factory,
+        playing: Boolean,
+        bestQuality: Boolean = false,
+    ) : this(context, { mediaSourceFactory }, playing, bestQuality, 0)
+
+    private val appContext = context.applicationContext
+    private val displayShortSide = displayShortSidePx(appContext)
+    private val lowRam = isLowRamPhone(appContext)
     private val handler = CanvasVideoThread.handler
     private var player: ExoPlayer? = null
+    private var currentCapSide: Int = Int.MAX_VALUE
     @Volatile private var surface: Surface? = null
 
     // what the decoder draws into, for reading its colours off the main thread
     val frameSurface: Surface? get() = surface
 
+    private val frameWatch = object : AnalyticsListener {
+        override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+            if (droppedFrames >= CanvasDropThreshold && elapsedMs in 1..CanvasDropWindowMs) {
+                stepDownQuality()
+            }
+        }
+    }
+
     init {
         handler.post {
+            // cache setup runs here off the ui thread so opening simplecache never stalls composition
+            val factory = mediaSourceFactoryProvider()
             // looping canvas clips are a few seconds long, so cap buffers instead of claiming media3's default 131 mb video budget
             val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
                 .setBufferDurationsMs(2_000, 6_000, 500, 1_000)
                 .setTargetBufferBytes(4 * 1024 * 1024)
                 .build()
-            player = ExoPlayer.Builder(context)
+            player = ExoPlayer.Builder(appContext, DefaultRenderersFactory(appContext).setEnableDecoderFallback(true))
                 .setLooper(handler.looper)
                 .setLoadControl(loadControl)
-                .setMediaSourceFactory(mediaSourceFactory)
+                .setMediaSourceFactory(factory)
                 .build()
                 .apply {
                     applyQuality(bestQuality)
+                    // keep 24/30fps animated cover loops from pulling 90hz and 120hz displays down to 30hz or 60hz
+                    setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
                     setAudioAttributes(
                         AudioAttributes
                             .Builder()
@@ -353,6 +426,7 @@ internal class CanvasVideoSession(
                     repeatMode = Player.REPEAT_MODE_ONE
                     videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
                     playWhenReady = playing
+                    addAnalyticsListener(frameWatch)
                     surface?.let(::setVideoSurface)
                 }
         }
@@ -369,21 +443,43 @@ internal class CanvasVideoSession(
         player?.applyQuality(best)
     }
 
-    // apple sends sizes up to 4k, and exoplayer drops anything bigger than the screen unless told not to
+    private fun stepDownQuality(): Boolean {
+        val next = AdaptiveCanvasCap.stepDownFrom(currentCapSide) ?: return false
+        currentCapSide = next
+        player?.applyQuality(bestQuality)
+        return true
+    }
+
+    // recovers when a device's mediacodec rejects a high-resolution or 10-bit variant by stepping down one tier and retrying
+    fun stepDownOnError(error: androidx.media3.common.PlaybackException): Boolean {
+        val decoderError = error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+            error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED ||
+            error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FAILED ||
+            error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ||
+            error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
+        if (!decoderError) return false
+        val p = player ?: return false
+        if (!stepDownQuality()) return false
+        p.prepare()
+        return true
+    }
+
+    // caps canvas decoding to what the display and decoder can smoothly sustain instead of forcing 4k hevc on phone covers
     private fun ExoPlayer.applyQuality(best: Boolean) {
+        val baseCap = if (best && !lowRam) displayShortSide else minOf(displayShortSide, 720)
+        val surfaceCap = if (maxSizePx > 0) minOf(baseCap, maxSizePx) else baseCap
+        val side = minOf(surfaceCap, AdaptiveCanvasCap.maxSide).coerceAtLeast(CanvasMinSide)
+        currentCapSide = side
+        val maxBitrate = when {
+            side <= 480 -> 1_200_000
+            side <= 720 || !best || lowRam -> 2_200_000
+            else -> 8_000_000
+        }
         trackSelectionParameters = trackSelectionParameters.buildUpon().apply {
-            if (best) {
-                clearVideoSizeConstraints()
-                setMaxVideoBitrate(Int.MAX_VALUE)
-                clearViewportSizeConstraints()
-                // the biggest picture the decoder can play, at the best bitrate for that size; a size it can't play is skipped
-                setForceHighestSupportedBitrate(true)
-            } else {
-                setMaxVideoSize(1280, 1280)
-                setMaxVideoBitrate(2_500_000)
-                setViewportSizeToPhysicalDisplaySize(true)
-                setForceHighestSupportedBitrate(false)
-            }
+            setMaxVideoSize(side, side)
+            setMaxVideoBitrate(maxBitrate)
+            setViewportSizeToPhysicalDisplaySize(true)
+            setForceHighestSupportedBitrate(false)
         }.build()
     }
 
@@ -417,6 +513,7 @@ internal class CanvasVideoSession(
     }
 
     fun release() = handler.post {
+        player?.removeAnalyticsListener(frameWatch)
         player?.release()
         player = null
         surface?.release()
@@ -434,6 +531,7 @@ internal class CanvasTexture : TextureView.SurfaceTextureListener {
 
     var session: CanvasVideoSession? = null
         set(value) {
+            if (field === value) return
             field = value
             available?.let { value?.attach(it) }
         }

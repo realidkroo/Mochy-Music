@@ -548,6 +548,7 @@ private fun CanvasPreview(picture: PresencePicture.Canvas, modifier: Modifier) {
                 primaryUrl = video,
                 fallbackUrl = null,
                 isPlaying = true,
+                maxSizePx = 480,
                 modifier = Modifier.fillMaxSize(),
             )
         }

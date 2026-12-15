@@ -230,6 +230,7 @@ internal fun ArtistBanner(
                         primaryUrl = motionUrl,
                         fallbackUrl = null,
                         isPlaying = motionPlaying,
+                        maxSizePx = 720,
                         modifier = Modifier.lookCover().fillMaxSize(),
                     )
                 }

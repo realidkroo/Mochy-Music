@@ -9,41 +9,66 @@ import android.view.TextureView
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
-// reads a playing video's frame on its own thread: TextureView.getBitmap made the main thread wait on a gpu readback every few hundred ms
+// reads a playing video's frame off the main thread so gpu readbacks never stall scrolling or animations
 internal object VideoFrameReader {
     private val handler: Handler by lazy { Handler(HandlerThread("VideoFrames").apply { start() }.looper) }
 
     // copies the decoder's latest frame into the bitmap, scaled to fit; false with no frame yet or the surface gone
     suspend fun read(surface: Surface, into: Bitmap): Boolean = suspendCancellableCoroutine { done ->
         handler.post {
+            if (!surface.isValid || into.isRecycled) {
+                if (done.isActive) done.resume(false)
+                return@post
+            }
             val asked = runCatching {
-                PixelCopy.request(surface, into, { result -> done.resume(result == PixelCopy.SUCCESS) }, handler)
+                PixelCopy.request(
+                    surface,
+                    into,
+                    { result -> if (done.isActive) done.resume(result == PixelCopy.SUCCESS) },
+                    handler,
+                )
             }.isSuccess
-            if (!asked) done.resume(false)
+            if (!asked && done.isActive) done.resume(false)
         }
     }
 }
 
-// one video's sampler: straight from the decoder's surface, or the old main-thread way on a phone where that keeps failing
+// one video's sampler: only uses async off-thread PixelCopy and backs off instead of falling back to main-thread TextureView.getBitmap stalls
 internal class VideoFrameSampler(size: Int) {
     val bitmap: Bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    private var direct = true
+    private var lastSurface: Surface? = null
     private var misses = 0
+    private var skipRemaining = 0
 
-    suspend fun read(surface: Surface?, view: TextureView?): Boolean {
-        if (direct) {
-            if (surface == null) return false
-            if (VideoFrameReader.read(surface, bitmap)) {
-                misses = 0
-                return true
-            }
-            if (++misses < GiveUpAfter) return false
-            direct = false
+    suspend fun read(surface: Surface?, @Suppress("UNUSED_PARAMETER") view: TextureView? = null): Boolean {
+        if (bitmap.isRecycled || surface == null || !surface.isValid) return false
+        if (surface !== lastSurface) {
+            lastSurface = surface
+            misses = 0
+            skipRemaining = 0
         }
-        return view != null && view.isAvailable && runCatching { view.getBitmap(bitmap) }.isSuccess
+        if (skipRemaining > 0) {
+            skipRemaining--
+            return false
+        }
+        if (VideoFrameReader.read(surface, bitmap)) {
+            misses = 0
+            return true
+        }
+        misses++
+        // back off on drivers where PixelCopy cannot read the decoder surface instead of hammering the gpu or stalling the main thread
+        if (misses >= BackoffAfter) {
+            skipRemaining = (misses - BackoffAfter + 1).coerceAtMost(MaxSkipTicks)
+        }
+        return false
+    }
+
+    fun recycle() {
+        if (!bitmap.isRecycled) bitmap.recycle()
     }
 
     private companion object {
-        const val GiveUpAfter = 4
+        const val BackoffAfter = 3
+        const val MaxSkipTicks = 12
     }
 }
