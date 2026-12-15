@@ -4,7 +4,9 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 
 internal const val FollowGlobalFontId = ""
 internal const val BuiltinInterId = "builtin:inter"
@@ -82,19 +84,20 @@ internal data class ResolvedRoleFont(
 
     // returns base verbatim when default so zero allocations happen and default ui stays pixel-identical
     fun applyTo(base: TextStyle): TextStyle {
+        val tuned = base.tunedForCustomFont()
         val chosenWeight = effectiveWeight
         val chosenItalic = effectiveItalic
         val targetFamily = if (chosenWeight == RoleWeight.BOLD && boldFamily != null) boldFamily else family
 
         if (chosenWeight == RoleWeight.AUTO && !chosenItalic) {
-            return if (base.fontFamily === targetFamily) base else base.copy(fontFamily = targetFamily)
+            return if (tuned.fontFamily === targetFamily) tuned else tuned.copy(fontFamily = targetFamily)
         }
 
         val resolvedWeight = when (chosenWeight) {
-            RoleWeight.AUTO, RoleWeight.NORMAL -> base.fontWeight
+            RoleWeight.AUTO, RoleWeight.NORMAL -> tuned.fontWeight
             RoleWeight.LIGHT -> FontWeight.Light
             RoleWeight.BOLD -> {
-                val baseWeight = base.fontWeight
+                val baseWeight = tuned.fontWeight
                 if (baseWeight != null && baseWeight >= FontWeight.Bold && capabilities.supportsExtraBold) {
                     FontWeight.ExtraBold
                 } else {
@@ -102,11 +105,22 @@ internal data class ResolvedRoleFont(
                 }
             }
         }
-        val resolvedStyle = if (chosenItalic) FontStyle.Italic else base.fontStyle
-        return base.copy(
+        val resolvedStyle = if (chosenItalic) FontStyle.Italic else tuned.fontStyle
+        return tuned.copy(
             fontFamily = targetFamily,
             fontWeight = resolvedWeight,
             fontStyle = resolvedStyle,
+        )
+    }
+
+    // a custom font keeps its own metrics: the app's negative tracking and synthetic bold both make
+    // imported fonts look cramped, so strip them wherever a role style is applied
+    private fun TextStyle.tunedForCustomFont(): TextStyle {
+        if (!fontId.startsWith("custom:")) return this
+        val spacing = letterSpacing
+        return copy(
+            letterSpacing = if (spacing != TextUnit.Unspecified && spacing.value < 0f) TextUnit.Unspecified else spacing,
+            fontSynthesis = FontSynthesis.None,
         )
     }
 }
