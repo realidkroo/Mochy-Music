@@ -245,11 +245,16 @@ private fun SettingsItemRow(
         Modifier
     }
 
+    val haptics = LocalMochyHaptics.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .then(highlightModifier)
-            .clickable(enabled = item.enabled && item.onClick != null) { item.onClick?.invoke() }
+            .clickable(enabled = item.enabled && item.onClick != null) {
+                item.onClick?.invoke()
+                // fired after onClick so switch rows play their toggle cue and debounce catches the trailing tap
+                haptics.play(HapticCue.TAP)
+            }
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

@@ -119,6 +119,7 @@ fun LibraryTabChips(
 
 @Composable
 private fun LibraryTabChip(tab: LibraryTab, isSelected: Boolean, onSelect: (LibraryTab) -> Unit) {
+    val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     val background by animateColorAsState(
         targetValue = if (isSelected) ChipSelected else Chip,
         animationSpec = tween(220),
@@ -133,7 +134,10 @@ private fun LibraryTabChip(tab: LibraryTab, isSelected: Boolean, onSelect: (Libr
                 role = Role.Tab,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = RemoteFocus,
-                onClick = { onSelect(tab) },
+                onClick = {
+                    haptics.play(com.mochyy.mochymusic.ui.component.HapticCue.TAP)
+                    onSelect(tab)
+                },
             )
             .heightIn(min = 28.dp)
             .padding(horizontal = 14.dp, vertical = 5.dp),

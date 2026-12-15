@@ -5,6 +5,13 @@
     <string name="app_language_incomplete">Some text may still be in English</string>
     <string name="app_language_update_failed">Could not change the app language. Please try again.</string>
     <string name="general_app_settings">General app settings</string>
+    <string name="settings_haptics">Haptics</string>
+    <string name="settings_haptics_desc">Tactile feedback when tapping buttons, tabs and controls</string>
+    <string name="settings_haptics_sensitivity">Haptic sensitivity</string>
+    <string name="settings_haptics_gentle">Gentle</string>
+    <string name="settings_haptics_gentle_desc">Subtle, crisp taps for everyday interactions</string>
+    <string name="settings_haptics_strong">Strong</string>
+    <string name="settings_haptics_strong_desc">Punchier, deeper clicks you can clearly feel</string>
     <string name="settings_updates_notice">Disable app update notices</string>
     <string name="settings_offline_mode">Offline mode</string>
     <string name="settings_data_saver">Data saver</string>

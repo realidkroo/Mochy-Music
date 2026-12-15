@@ -897,10 +897,13 @@ private fun PlayerSheet(
             com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.ROTATE -> styleTurned
             else -> menuExtras.isActive(action)
         }
+        val playerHaptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
         val onMenuAction: (com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction) -> Unit = { action ->
             when (action) {
-                com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.LIKE ->
+                com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.LIKE -> {
+                    playerHaptics.play(if (trackInfo.liked) com.mochyy.mochymusic.ui.component.HapticCue.UNLIKE else com.mochyy.mochymusic.ui.component.HapticCue.LIKE)
                     likeBurst.likeFromButton(LikeSlot.PLAYER, trackInfo.liked, playerConnection::toggleLike)
+                }
                 com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.OTHER_MENU -> {
                     // The lyrics tools are in this menu now (no button in the lyrics header).
                     menuFromLyrics = showLyricsState.value
@@ -909,6 +912,7 @@ private fun PlayerSheet(
                 com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.SLEEP_TIMER -> showSleepTimer = true
                 com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.SEE_VIDEO -> {
                     val next = !seeVideo
+                    playerHaptics.play(if (next) com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_ON else com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_OFF)
                     seeVideo = next
                     if (com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.value ||
                         com.mochyy.mochymusic.link.phone.PhoneLinkHost.hasPairedDevices(playerConnection.service)
@@ -917,8 +921,14 @@ private fun PlayerSheet(
                         if (remote.target.value != null) remote.setVideo(next)
                     }
                 }
-                com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.REPEAT -> playerConnection.toggleRepeat()
-                com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.SHUFFLE -> playerConnection.toggleShuffle()
+                com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.REPEAT -> {
+                    playerHaptics.play(if (transportState.repeatMode == Player.REPEAT_MODE_ONE) com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_OFF else com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_ON)
+                    playerConnection.toggleRepeat()
+                }
+                com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.SHUFFLE -> {
+                    playerHaptics.play(if (transportState.shuffleModeEnabled) com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_OFF else com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_ON)
+                    playerConnection.toggleShuffle()
+                }
                 com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.LYRICS -> transition.open(PlayerPage.LYRICS)
                 com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.QUEUE -> transition.open(PlayerPage.QUEUE)
                 com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.SPEED -> showPlaybackSpeed = true
@@ -1600,6 +1610,7 @@ private fun PlayerSheet(
                                         containerColor = if (lyricsSideActive) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.15f),
                                         onClick = {
                                             if (lyricsSideIsLike) {
+                                                playerHaptics.play(if (trackInfo.liked) com.mochyy.mochymusic.ui.component.HapticCue.UNLIKE else com.mochyy.mochymusic.ui.component.HapticCue.LIKE)
                                                 likeBurst.likeFromButton(LikeSlot.LYRICS, trackInfo.liked, playerConnection::toggleLike)
                                             } else {
                                                 onMenuAction(lyricsSideAction)
@@ -1635,7 +1646,10 @@ private fun PlayerSheet(
                                         icon = R.drawable.shuffle,
                                         tint = if (shuffleOn) Color.White else Color.White.copy(alpha = 0.85f),
                                         containerColor = if (shuffleOn) Color.White.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.15f),
-                                        onClick = playerConnection::toggleShuffle,
+                                        onClick = {
+                                            playerHaptics.play(if (shuffleOn) com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_OFF else com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_ON)
+                                            playerConnection.toggleShuffle()
+                                        },
                                         hasShadow = false,
                                         modifier = Modifier.graphicsLayer {
                                             openOutFromChevron(queuePageProgress, PageButtonStep.toPx())

@@ -1,13 +1,20 @@
 package com.mochyy.mochymusic.ui.screens.settings
 
 import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.DataSaverOn
 import androidx.compose.material.icons.rounded.SignalCellularAlt
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -31,6 +38,9 @@ import com.mochyy.mochymusic.constants.AlbumsFromLikedSongsKey
 import com.mochyy.mochymusic.constants.DataSaverKey
 import com.mochyy.mochymusic.constants.DataSaverMobileOnlyKey
 import com.mochyy.mochymusic.constants.DisableAiFilterKey
+import com.mochyy.mochymusic.constants.HapticStrength
+import com.mochyy.mochymusic.constants.HapticStrengthKey
+import com.mochyy.mochymusic.constants.HapticsEnabledKey
 import com.mochyy.mochymusic.constants.HideUpdateNoticeKey
 import com.mochyy.mochymusic.constants.LarpLevelKey
 import com.mochyy.mochymusic.constants.LarpModeKey
@@ -48,12 +58,21 @@ import com.mochyy.mochymusic.i18n.AppLanguage
 import com.mochyy.mochymusic.i18n.activityOrNull
 import com.mochyy.mochymusic.linkresolver.ResolverConfigs
 import com.mochyy.mochymusic.ui.component.AppSwitch
+import com.mochyy.mochymusic.ui.component.HapticCue
+import com.mochyy.mochymusic.ui.component.LocalMochyHaptics
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
+import com.mochyy.mochymusic.ui.component.MochyHapticsConfig
+import com.mochyy.mochymusic.ui.component.PopupSheetHandle
+import com.mochyy.mochymusic.ui.component.PopupSheetState
+import com.mochyy.mochymusic.ui.component.SheetLabel
+import com.mochyy.mochymusic.ui.component.SheetOptionRow
+import com.mochyy.mochymusic.ui.component.sheetHandleRoom
 import com.mochyy.mochymusic.ui.screens.settings.appmanager.showSlotSheet
 import com.mochyy.mochymusic.ui.component.SettingsItem
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
 import com.mochyy.mochymusic.ui.component.SubSettingsSearchBar
 import com.mochyy.mochymusic.ui.player.LarpLevel
+import com.mochyy.mochymusic.ui.utils.stableSystemBars
 import com.mochyy.mochymusic.utils.AiMusicFilter
 import com.mochyy.mochymusic.utils.AppProxy
 import com.mochyy.mochymusic.utils.rememberEnumPreference
@@ -119,6 +138,10 @@ private fun larpItems(): List<SettingsItem> {
 @Composable
 private fun generalItems(): List<SettingsItem> {
     val context = LocalContext.current
+    val overlay = LocalZoomOutOverlayState.current
+    val haptics = LocalMochyHaptics.current
+    val (hapticsEnabled, setHapticsEnabled) = rememberPreference(HapticsEnabledKey, defaultValue = true)
+    val (hapticStrength, setHapticStrength) = rememberEnumPreference(HapticStrengthKey, defaultValue = HapticStrength.GENTLE)
     val (noticeHidden, onNoticeHidden) = rememberPreference(HideUpdateNoticeKey, defaultValue = false)
     // the launch check's notification reads its own switch, so it follows this one too
     val setNoticeHidden = { hidden: Boolean ->
@@ -128,6 +151,36 @@ private fun generalItems(): List<SettingsItem> {
     return listOf(
         languageItem(),
         switchItem(
+            key = "Haptics",
+            title = stringResource(R.string.settings_haptics),
+            description = stringResource(R.string.settings_haptics_desc),
+            icon = rememberVectorPainter(Icons.Rounded.Vibration),
+            checked = hapticsEnabled,
+            onCheckedChange = { enabled ->
+                MochyHapticsConfig.enabled = enabled
+                setHapticsEnabled(enabled)
+                if (enabled) haptics.preview(HapticCue.TOGGLE_ON, hapticStrength)
+            },
+        ),
+        linkItem(
+            key = "Haptic sensitivity",
+            title = stringResource(R.string.settings_haptics_sensitivity),
+            value = when (hapticStrength) {
+                HapticStrength.GENTLE -> stringResource(R.string.settings_haptics_gentle)
+                HapticStrength.STRONG -> stringResource(R.string.settings_haptics_strong)
+            },
+            icon = painterResource(R.drawable.sliders),
+            onClick = {
+                overlay.showHapticSensitivitySheet(selected = hapticStrength) { picked ->
+                    MochyHapticsConfig.strength = picked
+                    setHapticStrength(picked)
+                    haptics.preview(HapticCue.PLAY, picked)
+                }
+            },
+            visible = hapticsEnabled,
+            isSubOption = true,
+        ),
+        switchItem(
             key = "Disable App Updates notice",
             title = stringResource(R.string.settings_updates_notice),
             icon = painterResource(R.drawable.update),
@@ -135,6 +188,44 @@ private fun generalItems(): List<SettingsItem> {
             onCheckedChange = setNoticeHidden,
         ),
     )
+}
+
+private fun PopupSheetState.showHapticSensitivitySheet(
+    selected: HapticStrength,
+    onSelect: (HapticStrength) -> Unit,
+) {
+    var sheet: PopupSheetHandle? = null
+    sheet = showWithHandle {
+        val navBottom = WindowInsets.stableSystemBars.asPaddingValues().calculateBottomPadding()
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = sheetHandleRoom(), bottom = 12.dp + navBottom),
+        ) {
+            SheetLabel(stringResource(R.string.settings_haptics_sensitivity), Modifier.padding(start = 4.dp, bottom = 4.dp))
+            for (level in HapticStrength.entries) {
+                val title = when (level) {
+                    HapticStrength.GENTLE -> stringResource(R.string.settings_haptics_gentle)
+                    HapticStrength.STRONG -> stringResource(R.string.settings_haptics_strong)
+                }
+                val subtitle = when (level) {
+                    HapticStrength.GENTLE -> stringResource(R.string.settings_haptics_gentle_desc)
+                    HapticStrength.STRONG -> stringResource(R.string.settings_haptics_strong_desc)
+                }
+                SheetOptionRow(
+                    title = title,
+                    subtitle = subtitle,
+                    subtitleLines = 2,
+                    onClick = {
+                        onSelect(level)
+                        sheet?.dismiss()
+                    },
+                    leading = { ChoiceMark(level == selected) },
+                )
+            }
+        }
+    }
 }
 
 // the app's own language, apart from the phone's; android 13+ keeps it in the system's per-app setting too

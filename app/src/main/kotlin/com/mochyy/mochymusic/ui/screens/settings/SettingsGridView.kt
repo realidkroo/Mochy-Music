@@ -645,6 +645,7 @@ internal fun SettingsGridCard(
     modifier: Modifier = Modifier,
     artwork: @Composable BoxScope.() -> Unit,
 ) {
+    val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     val bgColor = if (selected) SettingsGridCardSelectedColor else SettingsGridCardColor
     Box(
         modifier = modifier
@@ -668,7 +669,10 @@ internal fun SettingsGridCard(
                     Modifier
                 },
             )
-            .clickable(onClick = onClick),
+            .clickable {
+                haptics.play(com.mochyy.mochymusic.ui.component.HapticCue.TAP)
+                onClick()
+            },
     ) {
         artwork()
         Column(
@@ -703,6 +707,7 @@ internal fun SettingsViewSwitcher(
     onSelectGrid: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     val pillWidth = 116.dp
     val pillHeight = 42.dp
     val innerPad = 4.dp
@@ -772,7 +777,10 @@ internal fun SettingsViewSwitcher(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             role = Role.Tab,
-                        ) { onSelectGrid(true) },
+                        ) {
+                            if (!isGridView) haptics.play(com.mochyy.mochymusic.ui.component.HapticCue.TAP)
+                            onSelectGrid(true)
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -795,7 +803,10 @@ internal fun SettingsViewSwitcher(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             role = Role.Tab,
-                        ) { onSelectGrid(false) },
+                        ) {
+                            if (isGridView) haptics.play(com.mochyy.mochymusic.ui.component.HapticCue.TAP)
+                            onSelectGrid(false)
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(

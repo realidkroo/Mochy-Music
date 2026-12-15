@@ -552,6 +552,16 @@ class MainActivity : ComponentActivity() {
         // keep screen on from the player's menu or a chevron button, the window flag only holds whlie the app is in front which is the point
         val keepScreenOn by rememberPreference(com.mochyy.mochymusic.constants.KeepScreenOn, defaultValue = false)
         val rootView = androidx.compose.ui.platform.LocalView.current
+        val mochyHaptics = com.mochyy.mochymusic.ui.component.rememberMochyHaptics()
+        LaunchedEffect(Unit) {
+            dataStore.data.collect { prefs ->
+                com.mochyy.mochymusic.ui.component.MochyHapticsConfig.enabled =
+                    prefs[com.mochyy.mochymusic.constants.HapticsEnabledKey] ?: true
+                com.mochyy.mochymusic.ui.component.MochyHapticsConfig.strength =
+                    prefs[com.mochyy.mochymusic.constants.HapticStrengthKey]
+                        .toEnum(defaultValue = com.mochyy.mochymusic.constants.HapticStrength.GENTLE)
+            }
+        }
         DisposableEffect(keepScreenOn) {
             rootView.keepScreenOn = keepScreenOn
             onDispose { rootView.keepScreenOn = false }
@@ -947,6 +957,8 @@ class MainActivity : ComponentActivity() {
                 }
 
                 CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalHapticFeedback provides mochyHaptics,
+                    com.mochyy.mochymusic.ui.component.LocalMochyHaptics provides mochyHaptics,
                     LocalDatabase provides database,
                     LocalContentColor provides (com.mochyy.mochymusic.modules.skin.ActiveSkin.theme?.color { ink }
                         ?: if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface)),

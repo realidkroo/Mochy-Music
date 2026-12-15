@@ -117,6 +117,8 @@ internal fun PlayerVolumeBar(
 @Composable
 private fun VolumeRow(listening: Boolean) {
     val volume = rememberMusicVolume(listening)
+    val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
+    val lastStep = remember { intArrayOf(Int.MIN_VALUE) }
     val interactionSource = remember { MutableInteractionSource() }
     val dragged by interactionSource.collectIsDraggedAsState()
     val pressed by interactionSource.collectIsPressedAsState()
@@ -142,8 +144,19 @@ private fun VolumeRow(listening: Boolean) {
         )
         Slider(
             value = volume.shown,
-            onValueChange = volume::drag,
-            onValueChangeFinished = volume::release,
+            onValueChange = { next ->
+                val step = (next.coerceIn(0f, 1f) * 16f).roundToInt()
+                if (lastStep[0] != Int.MIN_VALUE && step != lastStep[0]) {
+                    val cue = if (step == 0 || step == 16) com.mochyy.mochymusic.ui.component.HapticCue.EDGE_BUMP else com.mochyy.mochymusic.ui.component.HapticCue.TICK
+                    haptics.play(cue)
+                }
+                lastStep[0] = step
+                volume.drag(next)
+            },
+            onValueChangeFinished = {
+                lastStep[0] = Int.MIN_VALUE
+                volume.release()
+            },
             interactionSource = interactionSource,
             thumb = { Spacer(Modifier.size(0.dp)) },
             track = {

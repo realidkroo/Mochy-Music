@@ -95,6 +95,8 @@ fun PlayerProgressSlider(
     horizontalPadding: androidx.compose.ui.unit.Dp = PlayerHorizontalPadding,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
+    val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
+    val lastScrubBucket = remember { intArrayOf(Int.MIN_VALUE) }
     val endTimestamp by com.mochyy.mochymusic.utils.rememberEnumPreference(
         com.mochyy.mochymusic.constants.PlayerEndTimestampKey,
         com.mochyy.mochymusic.constants.PlayerEndTimestamp.END_TIME,
@@ -136,11 +138,24 @@ fun PlayerProgressSlider(
     }
     sliderState.onValueChange = { raw ->
         val position = raw.toLong()
+        if (sliderPosition == null) {
+            haptics.play(com.mochyy.mochymusic.ui.component.HapticCue.TICK)
+        }
+        val span = rangeEnd
+        if (span > 0f) {
+            val bucket = ((raw / span).coerceIn(0f, 1f) * 20f).toInt()
+            if (lastScrubBucket[0] != Int.MIN_VALUE && bucket != lastScrubBucket[0]) {
+                haptics.play(com.mochyy.mochymusic.ui.component.HapticCue.TICK)
+            }
+            lastScrubBucket[0] = bucket
+        }
         sliderPosition = position
         sliderState.value = position.toFloat()
     }
     sliderState.onValueChangeFinished = {
+        lastScrubBucket[0] = Int.MIN_VALUE
         sliderPosition?.let { target ->
+            haptics.play(com.mochyy.mochymusic.ui.component.HapticCue.TAP)
             // through the connection, so a fade still holding the volume down lets go, like a seek from the lock screen or the car
             playerConnection.seekTo(target)
             pendingSeek = target
@@ -251,7 +266,7 @@ fun PlayerProgressSlider(
                 .onSizeChanged { fill.widthPx = it.width.toFloat() }
                 .then(onSeekBarPlaced?.let { Modifier.onGloballyPositioned(it) } ?: Modifier)
                 // outside the failure overlay's offscreen layer, which cut the stretched ends off at the bar's own edges
-                .seekStretch(stretch, draggedState, stretchSettle, stretchScope)
+                .seekStretch(stretch, draggedState, stretchSettle, stretchScope, haptics)
                 .then(seekBarModifier)
                 .streamFailureOverlay(failureProgress)
         )
@@ -363,12 +378,14 @@ private fun Modifier.seekStretch(
     dragged: State<Boolean>,
     settle: Array<Job?>,
     scope: CoroutineScope,
+    haptics: com.mochyy.mochymusic.ui.component.MochyHaptics,
 ): Modifier = this
-    .pointerInput(Unit) {
+    .pointerInput(haptics) {
         val reach = SeekStretchMax.toPx()
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false)
             settle[0]?.cancel()
+            var atEdge = false
             // only watching: the slider still takes the drag, this just sees where the finger has gone
             while (true) {
                 val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull() ?: break
@@ -380,6 +397,9 @@ private fun Modifier.seekStretch(
                     x < 0f -> x
                     else -> 0f
                 }
+                val hitEdge = over != 0f
+                if (hitEdge && !atEdge) haptics.play(com.mochyy.mochymusic.ui.component.HapticCue.EDGE_BUMP)
+                atEdge = hitEdge
                 stretch.floatValue = rubberBand(over, reach)
             }
             val from = stretch.floatValue

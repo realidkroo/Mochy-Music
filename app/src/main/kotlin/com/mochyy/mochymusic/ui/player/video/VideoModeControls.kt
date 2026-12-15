@@ -248,12 +248,14 @@ internal fun BoxScope.VideoTransport(
                 scaleY = scale
             },
     ) {
+        val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
         TransportButton(
             label = stringResource(R.string.previous),
             size = SkipSize,
             background = null,
             glyph = { AnimatedSkipGlyph(cycle = previous, backwards = true, color = Color.White, width = GlyphSize) },
         ) {
+            haptics.play(com.mochyy.mochymusic.ui.component.HapticCue.SKIP)
             state.touched()
             scope.launch { previous.step() }
             connection.seekToPrevious()
@@ -264,6 +266,7 @@ internal fun BoxScope.VideoTransport(
             background = Color.Black.copy(alpha = 0.3f),
             glyph = { AnimatedPlayGlyph(playing = isPlaying, color = Color.White, height = GlyphSize) },
         ) {
+            haptics.play(if (isPlaying) com.mochyy.mochymusic.ui.component.HapticCue.PAUSE else com.mochyy.mochymusic.ui.component.HapticCue.PLAY)
             state.touched()
             connection.togglePlayPause()
         }
@@ -273,6 +276,7 @@ internal fun BoxScope.VideoTransport(
             background = null,
             glyph = { AnimatedSkipGlyph(cycle = next, backwards = false, color = Color.White, width = GlyphSize) },
         ) {
+            haptics.play(com.mochyy.mochymusic.ui.component.HapticCue.SKIP)
             state.touched()
             scope.launch { next.step() }
             connection.seekToNext()

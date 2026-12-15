@@ -958,6 +958,7 @@ private fun BackPill(
 
         val backBorder = LookTheme.border
         val backInk = LookTheme.ink ?: Color.White
+        val backHaptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -977,7 +978,18 @@ private fun BackPill(
                         }
                     }
                 )
-                .combinedClickable(onClick = onBackClick, onLongClick = onBackLongClick)
+                .combinedClickable(
+                    onClick = {
+                        backHaptics.play(com.mochyy.mochymusic.ui.component.HapticCue.TAP)
+                        onBackClick()
+                    },
+                    onLongClick = onBackLongClick?.let { longClick ->
+                        {
+                            backHaptics.play(com.mochyy.mochymusic.ui.component.HapticCue.LONG_PRESS)
+                            longClick()
+                        }
+                    },
+                )
         ) {
             Icon(
                 painter = painterResource(R.drawable.arrow_back_ios),
@@ -1281,6 +1293,7 @@ internal fun PlaylistDescription(text: String, modifier: Modifier = Modifier) {
 // play and pause swap with a pop once toggled, skipping dual animatedcontent trees on the first mount frame
 @Composable
 internal fun PlayPill(isPlaying: Boolean, onClick: () -> Unit) {
+    val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(50)
     val contentTint = if (LookTheme.pureOutline) LookTheme.ink ?: Color.White else PillContent
@@ -1294,7 +1307,10 @@ internal fun PlayPill(isPlaying: Boolean, onClick: () -> Unit) {
             .height(33.dp)
             .clip(shape)
             .lookFill(PillFill, shape)
-            .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = RemoteFocus) {
+                haptics.play(if (isPlaying) com.mochyy.mochymusic.ui.component.HapticCue.PAUSE else com.mochyy.mochymusic.ui.component.HapticCue.PLAY)
+                onClick()
+            }
             .then(if (everToggled) Modifier.animateContentSize(spring(dampingRatio = 0.7f, stiffness = 500f)) else Modifier)
             .padding(start = 21.dp, end = 17.dp)
     ) {
@@ -1349,6 +1365,7 @@ internal fun CircleAction(
     spinOnClick: Boolean = false,
     animateIcon: Boolean = false,
 ) {
+    val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     val interaction = remember { MutableInteractionSource() }
     val spin = if (spinOnClick) remember { Animatable(0f) } else null
     val scope = if (spinOnClick) rememberCoroutineScope() else null
@@ -1361,6 +1378,7 @@ internal fun CircleAction(
             .clip(CircleShape)
             .lookFill(PillFill, CircleShape)
             .clickable(interactionSource = interaction, indication = RemoteFocus) {
+                haptics.play(if (spin != null) com.mochyy.mochymusic.ui.component.HapticCue.CONFIRM else com.mochyy.mochymusic.ui.component.HapticCue.TAP)
                 if (spin != null && scope != null) {
                     scope.launch {
                         spin.snapTo(0f)
@@ -1594,6 +1612,7 @@ fun PlaylistTrackRow(
     } else {
         Modifier
     }
+    val trackHaptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     // Keep album rows as compact as the other tracks while giving the heart a 48dp tap target.
     val verticalPadding = if (trailing == null && liked != null && onLikeClick != null) 5.dp else 9.dp
     Row(
@@ -1604,8 +1623,14 @@ fun PlaylistTrackRow(
             .combinedClickable(
                 interactionSource = null,
                 indication = TrackHighlight,
-                onClick = onClick,
-                onLongClick = onLongClick,
+                onClick = {
+                    trackHaptics.play(com.mochyy.mochymusic.ui.component.HapticCue.TAP)
+                    onClick()
+                },
+                onLongClick = {
+                    trackHaptics.play(com.mochyy.mochymusic.ui.component.HapticCue.LONG_PRESS)
+                    onLongClick()
+                },
             )
             .padding(start = PlaylistInset, end = 24.dp, top = verticalPadding, bottom = verticalPadding)
     ) {
@@ -1649,7 +1674,10 @@ fun PlaylistTrackRow(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onLikeClick),
+                    .clickable(role = Role.Button) {
+                        trackHaptics.play(if (liked) com.mochyy.mochymusic.ui.component.HapticCue.UNLIKE else com.mochyy.mochymusic.ui.component.HapticCue.LIKE)
+                        onLikeClick()
+                    },
             ) {
                 Icon(
                     painter = painterResource(if (liked) R.drawable.favorite else R.drawable.favorite_border),
@@ -1667,7 +1695,10 @@ fun PlaylistTrackRow(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onMenuClick)
+                    .clickable {
+                        trackHaptics.play(com.mochyy.mochymusic.ui.component.HapticCue.TAP)
+                        onMenuClick()
+                    }
             ) {
                 Icon(
                     painter = painterResource(R.drawable.more_horiz),

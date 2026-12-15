@@ -291,6 +291,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
             }
         }
 
+        val haptics = LocalMochyHaptics.current
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -304,7 +305,10 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
                     .size(BackButtonSize)
                     .clip(CircleShape)
                     .lookFill(Color(0xFF2C2C2E), CircleShape)
-                    .clickable(onClick = onBack),
+                    .clickable {
+                        haptics.play(HapticCue.TAP)
+                        onBack()
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -328,7 +332,10 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
                         .height(BackButtonSize)
                         .wrapContentHeight(Alignment.CenterVertically)
                         .graphicsLayer { alpha = (1f - collapseProgress * 2.5f).coerceIn(0f, 1f) }
-                        .clickable(onClick = onBack)
+                        .clickable {
+                            haptics.play(HapticCue.TAP)
+                            onBack()
+                        }
                 )
             }
 

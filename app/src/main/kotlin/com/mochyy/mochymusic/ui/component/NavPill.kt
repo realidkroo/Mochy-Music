@@ -147,8 +147,14 @@ internal fun Modifier.navHighlight(pill: NavPillState, tabCount: Int, drawn: () 
 }
 
 // a finger on the bar lifts the pill under it; a sideways drag takes over from the tabs and picks the tab it ends on, a plain tap stays the tab's own
-private fun Modifier.navPillGesture(pill: NavPillState, tabCount: Int, selectedIndex: () -> Int, onPick: (Int) -> Unit): Modifier =
-    pointerInput(pill, tabCount) {
+private fun Modifier.navPillGesture(
+    pill: NavPillState,
+    tabCount: Int,
+    selectedIndex: () -> Int,
+    haptics: MochyHaptics,
+    onPick: (Int) -> Unit,
+): Modifier =
+    pointerInput(pill, tabCount, haptics) {
         if (tabCount == 0) return@pointerInput
         coroutineScope {
             awaitEachGesture {
@@ -160,23 +166,34 @@ private fun Modifier.navPillGesture(pill: NavPillState, tabCount: Int, selectedI
                 var dragging = false
                 var travel = 0f
                 var x = down.position.x
+                var hoveredTab = tabAt(x).roundToInt()
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                     if (!change.pressed) break
                     travel += change.positionChange().x
                     x = change.position.x
-                    if (!dragging && abs(travel) > viewConfiguration.touchSlop) dragging = true
+                    if (!dragging && abs(travel) > viewConfiguration.touchSlop) {
+                        dragging = true
+                        haptics.play(HapticCue.TICK)
+                    }
                     if (dragging) {
                         // taking the moves here cancels the tab's own press, so a drag never also taps the tab it started on
                         change.consume()
-                        launch { pill.moveTo(tabAt(x)) }
+                        val pos = tabAt(x)
+                        val over = pos.roundToInt()
+                        if (over != hoveredTab) {
+                            hoveredTab = over
+                            haptics.play(HapticCue.TICK)
+                        }
+                        launch { pill.moveTo(pos) }
                     }
                 }
                 launch { smoothFrames { pill.lift.animateTo(0f, PillSettle) } }
                 val target = tabAt(x).roundToInt()
                 launch { pill.moveTo(target.toFloat()) }
                 if (dragging) {
+                    haptics.play(HapticCue.TAP)
                     onPick(target)
                 } else {
                     launch {
@@ -194,5 +211,6 @@ private fun Modifier.navPillGesture(pill: NavPillState, tabCount: Int, selectedI
 internal fun Modifier.navPillDrag(pill: NavPillState, tabCount: Int, selectedIndex: Int, onPick: (Int) -> Unit): Modifier {
     val lit by rememberUpdatedState(selectedIndex)
     val pick by rememberUpdatedState(onPick)
-    return navPillGesture(pill, tabCount, { lit }) { pick(it) }
+    val haptics = LocalMochyHaptics.current
+    return navPillGesture(pill, tabCount, { lit }, haptics) { pick(it) }
 }

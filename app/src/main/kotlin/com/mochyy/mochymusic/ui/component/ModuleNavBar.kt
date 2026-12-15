@@ -612,6 +612,7 @@ private fun StandaloneGlassOrb(
     modifier: Modifier = Modifier,
 ) {
     val viewConfiguration = LocalViewConfiguration.current
+    val haptics = LocalMochyHaptics.current
     val interaction = remember { MutableInteractionSource() }
     val lastTap = remember { longArrayOf(0L) }
     val litness = animateFloatAsState(if (lit) 1f else 0f, tween(200), label = "orb_lit")
@@ -630,7 +631,7 @@ private fun StandaloneGlassOrb(
                 if (bar.outline) drawChromeOutline(Offset.Zero, this.size, cornerRadius = this.size.height / 2f)
             }
             .clickable(interactionSource = interaction, indication = RemoteFocus) {
-                tabTapped(lastTap, viewConfiguration.doubleTapTimeoutMillis, onDoubleTap, onTap)
+                tabTapped(lastTap, viewConfiguration.doubleTapTimeoutMillis, onDoubleTap, haptics, onTap)
             },
     ) {
         if (bar.glass) {
@@ -665,6 +666,7 @@ private fun RowScope.BarTabView(
     fold: () -> Float = { 0f },
 ) {
     val viewConfiguration = LocalViewConfiguration.current
+    val haptics = LocalMochyHaptics.current
     val interaction = remember { MutableInteractionSource() }
     val lastTap = remember { longArrayOf(0L) }
     val litness = animateFloatAsState(if (lit) 1f else 0f, tween(180), label = "module_tab_lit")
@@ -689,9 +691,14 @@ private fun RowScope.BarTabView(
                 indication = RemoteFocus,
                 onClick = {
                     press.play()
-                    tabTapped(lastTap, viewConfiguration.doubleTapTimeoutMillis, onDoubleTap, onTap)
+                    tabTapped(lastTap, viewConfiguration.doubleTapTimeoutMillis, onDoubleTap, haptics, onTap)
                 },
-                onLongClick = onLongPress,
+                onLongClick = onLongPress?.let { longPress ->
+                    {
+                        haptics.play(HapticCue.LONG_PRESS)
+                        longPress()
+                    }
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {

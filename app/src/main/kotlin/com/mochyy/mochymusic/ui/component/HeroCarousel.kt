@@ -1261,6 +1261,7 @@ internal fun HeroPill(
     onClick: () -> Unit,
     enabled: Boolean = true,
 ) {
+    val haptics = LocalMochyHaptics.current
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
@@ -1268,7 +1269,16 @@ internal fun HeroPill(
             .height(33.dp)
             .clip(RoundedCornerShape(50))
             .background(HeroPillFill)
-            .clickable(interactionSource = interaction, indication = RemoteFocus, enabled = enabled, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = RemoteFocus, enabled = enabled) {
+                val cue = when (kind) {
+                    HeroPillKind.Play -> HapticCue.PLAY
+                    HeroPillKind.Pause -> HapticCue.PAUSE
+                    HeroPillKind.Roll, HeroPillKind.Random, HeroPillKind.Summon -> HapticCue.CONFIRM
+                    else -> HapticCue.TAP
+                }
+                haptics.play(cue)
+                onClick()
+            }
     ) {
         AnimatedContent(
             targetState = kind,

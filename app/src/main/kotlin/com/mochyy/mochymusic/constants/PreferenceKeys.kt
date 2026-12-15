@@ -1431,6 +1431,11 @@ val MonochromeInstancesKey = stringPreferencesKey("monochromeInstances")
 val MusicHapticsEnabledKey = booleanPreferencesKey("musicHapticsEnabled")
 val MusicHapticsSensitivityKey = stringPreferencesKey("musicHapticsSensitivity")
 val HapticFocusKey = stringPreferencesKey("hapticFocus")
+// tactile feedback across app controls (buttons, tabs, switches, player), on by default with gentle intensity
+val HapticsEnabledKey = booleanPreferencesKey("uiHapticsEnabled")
+val HapticStrengthKey = stringPreferencesKey("uiHapticStrength")
+
+enum class HapticStrength { GENTLE, STRONG }
 val HideAudioQualityBadgeKey = booleanPreferencesKey("hideAudioQualityBadge")
 
 val DisableBlurKey = booleanPreferencesKey("disableBlur")

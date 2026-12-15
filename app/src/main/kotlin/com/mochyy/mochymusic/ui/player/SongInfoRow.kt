@@ -209,11 +209,13 @@ fun SongInfoRow(
                 .then(sideModifier)
                 .then(if (sideLayer != null) Modifier.graphicsLayer(sideLayer) else Modifier)
             if (sideAction == com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.LIKE) {
+                val likeHaptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
                 PressScaleActionButton(
                     icon = if (trackInfo.liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
                     tint = if (trackInfo.liked) Color.White else Color.White.copy(alpha = 0.85f),
                     containerColor = if (trackInfo.liked) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.15f),
                     onClick = {
+                        likeHaptics.play(if (trackInfo.liked) com.mochyy.mochymusic.ui.component.HapticCue.UNLIKE else com.mochyy.mochymusic.ui.component.HapticCue.LIKE)
                         if (likeBurst != null) {
                             likeBurst.likeFromButton(LikeSlot.PLAYER, trackInfo.liked, playerConnection::toggleLike)
                         } else {
@@ -486,6 +488,7 @@ fun PressScaleActionButton(
     hasShadow: Boolean = false,
     size: androidx.compose.ui.unit.Dp = 34.dp,
 ) {
+    val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -501,7 +504,11 @@ fun PressScaleActionButton(
             .clickable(
                 indication = RemoteFocus,
                 interactionSource = interactionSource,
-                onClick = onClick
+                onClick = {
+                    onClick()
+                    // fired after onClick so specialized buttons like Like keep their custom haptic via debounce
+                    haptics.play(com.mochyy.mochymusic.ui.component.HapticCue.TAP)
+                }
             )
     ) {
         Box(

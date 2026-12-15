@@ -153,6 +153,8 @@ import com.mochyy.mochymusic.ui.component.glassNodeWidth
 import com.mochyy.mochymusic.ui.component.RoundedHighlight
 import com.mochyy.mochymusic.ui.component.pressBounce
 import com.mochyy.mochymusic.ui.component.GlassState
+import com.mochyy.mochymusic.ui.component.HapticCue
+import com.mochyy.mochymusic.ui.component.LocalMochyHaptics
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.utils.rememberPreference
@@ -1316,7 +1318,14 @@ fun MorphingCover(
                         alpha = (1f - (p / 0.5f)).coerceIn(0f, 1f)
                     }
             ) {
-                MiniPlayerButton(progressProvider = progressProvider, onClick = { playerConnection?.togglePlayPause() }) {
+                val miniHaptics = LocalMochyHaptics.current
+                MiniPlayerButton(
+                    progressProvider = progressProvider,
+                    onClick = {
+                        miniHaptics.play(if (isPlaying && playbackState != Player.STATE_ENDED) HapticCue.PAUSE else HapticCue.PLAY)
+                        playerConnection?.togglePlayPause()
+                    },
+                ) {
                     val tint = MaterialTheme.colorScheme.onSurface
                     // replay pops in for a finished song; play and pause swap with the flagship's squash
                     AnimatedContent(
@@ -1349,10 +1358,12 @@ fun MorphingCover(
                     }
             ) {
                 val skipScope = rememberCoroutineScope()
+                val skipHaptics = LocalMochyHaptics.current
                 val skipCycle = remember { SkipCycleState() }
                 MiniPlayerButton(
                     progressProvider = progressProvider,
                     onClick = {
+                        skipHaptics.play(HapticCue.SKIP)
                         skipScope.launch { skipCycle.step() }
                         playerConnection?.let { connection ->
                             // through the same skip as every other button (its fade, the cast), with the row gliding first so the song change can't make it stutter
@@ -1377,6 +1388,7 @@ fun MorphingCover(
 private fun MiniPreviousButton(progressProvider: () -> Float, endpointsPx: MorphEndpointsPx, size: Dp) {
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
+    val haptics = LocalMochyHaptics.current
     val cycle = remember { SkipCycleState() }
     Box(
         modifier = Modifier
@@ -1394,6 +1406,7 @@ private fun MiniPreviousButton(progressProvider: () -> Float, endpointsPx: Morph
         MiniPlayerButton(
             progressProvider = progressProvider,
             onClick = {
+                haptics.play(HapticCue.SKIP)
                 scope.launch { cycle.step() }
                 playerConnection?.seekToPrevious()
             },

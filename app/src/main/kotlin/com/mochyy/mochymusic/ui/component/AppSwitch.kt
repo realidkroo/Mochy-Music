@@ -41,6 +41,7 @@ fun AppSwitch(
     enabled: Boolean = true,
     thumbContent: (@Composable () -> Unit)? = null,
 ) {
+    val haptics = LocalMochyHaptics.current
     val alpha = if (enabled) 1f else 0.38f
     // a theme that draws things as lines gets an outlined track, and a thumb that lights up in its colour when on
     val line = LookTheme.line?.takeIf { LookTheme.outline > 0.dp }
@@ -100,7 +101,10 @@ fun AppSwitch(
                 indication = RemoteFocus,
                 enabled = enabled && onCheckedChange != null,
                 role = Role.Switch,
-                onValueChange = { onCheckedChange?.invoke(it) },
+                onValueChange = { next ->
+                    haptics.play(if (next) HapticCue.TOGGLE_ON else HapticCue.TOGGLE_OFF)
+                    onCheckedChange?.invoke(next)
+                },
             ),
     ) {
         if (thumbContent != null) {

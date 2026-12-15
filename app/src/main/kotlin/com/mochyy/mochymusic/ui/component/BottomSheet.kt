@@ -197,6 +197,20 @@ fun BottomSheet(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
+    val haptics = LocalMochyHaptics.current
+    LaunchedEffect(state, haptics) {
+        var prevExpanded = state.isExpandedOrExpanding
+        var prevDismissed = state.isDismissed
+        snapshotFlow { state.isExpandedOrExpanding to state.isDismissed }.collect { (exp, dis) ->
+            if (exp && !prevExpanded) {
+                haptics.play(HapticCue.SHEET_OPEN)
+            } else if ((!exp && prevExpanded) || (dis && !prevDismissed)) {
+                haptics.play(HapticCue.SHEET_CLOSE)
+            }
+            prevExpanded = exp
+            prevDismissed = dis
+        }
+    }
     val currentDragsWhenOpen by androidx.compose.runtime.rememberUpdatedState(dragsWhenOpen)
     val currentSwipe by androidx.compose.runtime.rememberUpdatedState(expandedSwipe)
     val currentSideSwipe by androidx.compose.runtime.rememberUpdatedState(collapsedSwipe)
