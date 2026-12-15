@@ -47,6 +47,8 @@ internal class TogetherPlayback(private val together: Together, private val scop
     private var loadingTrackId: String? = null
     private var loadingStartedAt = 0L
     private var pendingWelcome: RoomPlayState? = null
+    // suggestions already queued; the server resends the rest of the list after each unsuggest
+    private val takenSuggestions = mutableSetOf<String>()
     private var latency = OutputLatency()
 
     private val isHost get() = together.room.value?.isHost == true
@@ -182,6 +184,7 @@ internal class TogetherPlayback(private val together: Together, private val scop
         loadingTrackId = null
         loadingStartedAt = 0L
         pendingWelcome = null
+        takenSuggestions.clear()
     }
 
     // joining a room that's already playing: load its song where it is now and go
@@ -312,6 +315,7 @@ internal class TogetherPlayback(private val together: Together, private val scop
     fun takeSuggestions(items: List<RoomSuggestion>) {
         val conn = connection ?: return
         for (item in items.asReversed()) {
+            if (!takenSuggestions.add(item.id)) continue
             mediaItemOf(item.track)?.let { conn.playNext(listOf(it)) }
             together.send(buildJsonObject {
                 put("t", "unsuggest")
