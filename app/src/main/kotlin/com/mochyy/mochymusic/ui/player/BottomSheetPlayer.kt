@@ -1352,11 +1352,13 @@ private fun PlayerSheet(
                 // the queue page's heart sits at the header's end; the title fades out before it
                 endRoom = { queuePageProgress },
             )
-            // above the title after a like and moving with it into the header, the crossmix flag is read here so a flip recomposes the label, not the player
+            // above the title after a like and moving with it into the header, the crossmix and upgrade flags are read here so a flip recomposes the label, not the player
             com.mochyy.mochymusic.ui.utils.OwnScope {
+            val upgrade = playerConnection.qualityUpgrade.collectAsState().value
             LikedLabel(
                 likeCount = likeBurst.likeCount,
                 mixing = playerConnection.isCrossmixing.collectAsState().value,
+                upgradeNote = upgrade?.let { stringResource(R.string.aq_upgrading_note, it.fromCodec, it.toCodec, it.providerName) },
                 sourceRectProvider = { rectSlots.songInfo },
                 headerTitleX = LyricsHeaderArtX + LyricsHeaderArtSize + 18.dp,
                 headerTitleY = statusBarTopInset + 38.dp,

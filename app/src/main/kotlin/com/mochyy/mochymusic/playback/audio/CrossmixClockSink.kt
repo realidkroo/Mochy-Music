@@ -30,6 +30,7 @@ class CrossmixClockSink(
     private var appliedCurve: VolumeCurve? = null
     private var appliedReplayGain = 1f
     private var appliedTrackNormalization = 1f
+    private var appliedMatch = 1f
 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
         // a buffer the sink couldn't take yet comes back with the same timestamp part consumed, and stamping it again would pull the clock back by whatever was already processed
@@ -42,7 +43,8 @@ class CrossmixClockSink(
         if (audioFx != null && (
                 audioFx.volumeCurve !== appliedCurve ||
                     replayGainFactor() != appliedReplayGain ||
-                    trackNormalizationFactor() != appliedTrackNormalization
+                    trackNormalizationFactor() != appliedTrackNormalization ||
+                    matchFactor() != appliedMatch
                 )
         ) applyVolume()
         return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
@@ -58,13 +60,17 @@ class CrossmixClockSink(
         appliedCurve = curve
         appliedReplayGain = replayGainFactor()
         appliedTrackNormalization = trackNormalizationFactor()
-        super.setVolume((curve?.gain(requestedVolume) ?: requestedVolume) * appliedReplayGain * appliedTrackNormalization)
+        appliedMatch = matchFactor()
+        super.setVolume((curve?.gain(requestedVolume) ?: requestedVolume) * appliedReplayGain * appliedTrackNormalization * appliedMatch)
     }
 
     private fun replayGainFactor(): Float {
         val fx = audioFx ?: return 1f
         return replayGain?.linear(fx.replayGain, fx.normalize) ?: 1f
     }
+
+    // applies with normalization on or off, it only matches the copy to what was just heard
+    private fun matchFactor(): Float = trackLevel?.match?.coerceIn(0.05f, 1f) ?: 1f
 
     private fun trackNormalizationFactor(): Float {
         val fx = audioFx ?: return 1f

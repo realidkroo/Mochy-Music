@@ -12,6 +12,9 @@ class TrackLevel {
     @Volatile var boostDb: Float = 0f
         private set
 
+    /** a quality swap's trim, so the better copy plays on at the level the old one was heard at; 1 again on the next song */
+    @Volatile var match: Float = 1f
+
     fun set(gainDb: Float) {
         if (!gainDb.isFinite() || abs(gainDb) < 0.05f) {
             linear = 1f

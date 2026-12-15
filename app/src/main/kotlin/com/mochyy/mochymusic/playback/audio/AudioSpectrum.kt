@@ -160,6 +160,19 @@ class AudioSpectrum {
         }
     }
 
+    // keeps the frames coming with nothing drawing them, while a quality swap compares two players' copies of a song
+    fun listen() {
+        lastAskedNs = System.nanoTime()
+    }
+
+    // the frames stamped between two song times, oldest first, copied so the caller can take its time over them
+    fun frames(fromMs: Long, toMs: Long): List<Pair<Long, FloatArray>> = synchronized(lock) {
+        (0 until History)
+            .filter { times[it] != Long.MIN_VALUE && times[it] in fromMs..toMs }
+            .sortedBy { times[it] }
+            .map { times[it] to frames[it].copyOf() }
+    }
+
     private fun clear() {
         java.util.Arrays.fill(times, Long.MIN_VALUE)
         head = 0
@@ -264,5 +277,7 @@ class AudioSpectrum {
         private const val HighHz = 15_000f
         private const val FloorDb = -62f
         private const val CeilingDb = -6f
+        /** how many db a band's whole 0 to 1 covers */
+        const val BandRangeDb = CeilingDb - FloorDb
     }
 }

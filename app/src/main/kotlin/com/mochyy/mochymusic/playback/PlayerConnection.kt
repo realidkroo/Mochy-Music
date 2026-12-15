@@ -473,6 +473,9 @@ class PlayerConnection(
     /** Crossmix has the next song playing over the end of this one */
     val isCrossmixing = service.crossmixMixing
 
+    /** the song is moving over to its better copy: from which codec to which, and whose */
+    val qualityUpgrade: StateFlow<QualityUpgradeNotice?> get() = service.qualityUpgrade
+
     /** asks the player to open, then open its studio (the selector); from "Customize player" in settings */
     val studioRequests = kotlinx.coroutines.flow.MutableStateFlow(0L)
 

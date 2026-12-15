@@ -406,6 +406,7 @@ private fun SongLines(
                     Spacer(Modifier.width(8.dp))
                     StreamFormatBadge(
                         text = badge ?: lastBadge[0].orEmpty(),
+                        morph = true,
                         modifier = if (onBadgeClick != null) {
                             Modifier.clickable(interactionSource = null, indication = RemoteFocus, onClick = onBadgeClick)
                         } else Modifier,

@@ -357,6 +357,7 @@ private fun TitleLines(mediaId: String, title: String, artist: String, modifier:
                 StreamFormatBadge(
                     text = badge,
                     height = 18.dp,
+                    morph = true,
                     modifier = if (onBadgeClick != null) {
                         Modifier.clickable(interactionSource = null, indication = RemoteFocus, onClick = onBadgeClick)
                     } else Modifier,
