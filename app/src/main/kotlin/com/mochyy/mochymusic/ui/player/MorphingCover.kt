@@ -1186,7 +1186,10 @@ fun MorphingCover(
                                     val stepW = if (squaredCards) size.width + SquaredCardGap.toPx() else endpointsPx.fullArtWidthPx
                                     // on a squared card the canvas is part of the card, so it moves and rounds with it
                                     translationX = o * stepW
-                                    alpha = if (kotlin.math.abs(o) >= 1f) 0f else 1f
+                                    // the playing canvas fades through the same blur as its cover when the song moves to another copy
+                                    val swap = if (playing) carousel?.sourceSwap ?: 0f else 0f
+                                    alpha = if (kotlin.math.abs(o) >= 1f) 0f else 1f - 0.3f * swap
+                                    renderEffect = blurEffectForRadius(swap * 10.dp.toPx())
                                     if (squaredCards || !endpointsPx.boxedStage) shape = artShape
                                     clip = true
                                 }

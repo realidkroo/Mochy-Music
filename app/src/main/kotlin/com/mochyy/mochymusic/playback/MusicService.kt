@@ -6631,6 +6631,10 @@ class MusicService :
         override fun setMatch(player: ExoPlayer, linear: Float) {
             playerTrackLevels[player]?.match = linear
         }
+
+        override fun note(mediaId: String, message: String) {
+            com.mochyy.mochymusic.utils.PlaybackLogManager.log(com.mochyy.mochymusic.utils.PlaybackLogLevel.INFO, message, mediaId)
+        }
     }
 
     /** what the Crossmix director needs from the service: players, the session, the queue */

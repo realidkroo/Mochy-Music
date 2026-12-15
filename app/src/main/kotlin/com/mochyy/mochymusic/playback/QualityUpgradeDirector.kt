@@ -52,6 +52,8 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
         // what the player's own gains (replaygain, normalization) do to its song, in db
         fun heardGainDb(player: ExoPlayer): Float
         fun setMatch(player: ExoPlayer, linear: Float)
+        // a line in the app's playback log, the only place a release build says why a swap didn't happen
+        fun note(mediaId: String, message: String)
     }
 
     class Found(
@@ -107,6 +109,7 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
             host.onMissed(mediaId)
             return
         }
+        var why = "it stopped"
         val outgoing = host.currentPlayer
         if (outgoing.currentMediaItem?.mediaId != mediaId) return
         _notice.value = QualityUpgradeNotice(mediaId, found.fromCodec, found.toCodec, found.providerName)
@@ -116,10 +119,14 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
             val loading = host.createStandby(found, outgoing.currentPosition + LoadLeadMs)
             copy = loading
             standby = loading
+            why = "its copy didn't load"
             if (!awaitReady(loading, LoadTimeoutMs)) return
+            why = "this phone can't decode its copy"
             // a copy no decoder here takes would fade the song into silence
             if (!loading.currentTracks.isTypeSupported(C.TRACK_TYPE_AUDIO, true)) return
+            why = "its copy runs ${abs(loading.duration - outgoing.duration) / 1000} s off, another recording"
             if (!QualityAutoUpgrade.durationMatches(outgoing.duration, loading.duration)) return
+            why = "the two copies couldn't be lined up"
             val offsetMs = lineUp(loading, outgoing, mediaId) ?: return
             standby = null
             host.promote(loading, outgoing, found)
@@ -130,7 +137,10 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
             if (promoted) host.finish(outgoing) else copy?.let(host::discard)
             if (_notice.value?.mediaId == mediaId) _notice.value = null
             // a copy that wouldn't load or line up isn't tried again on every seek; a skip isn't a miss
-            if (!promoted && currentCoroutineContext().isActive) host.onMissed(mediaId)
+            if (!promoted && currentCoroutineContext().isActive) {
+                host.onMissed(mediaId)
+                host.note(mediaId, "Stayed on ${found.fromCodec}: $why")
+            }
         }
     }
 
@@ -210,7 +220,7 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
             true
         }
         if (started == null) return null
-        // the audio clock needs a moment after starting before its position can be trusted
+        // a seek gives the copy a new audio track, whose position is a guess until its timestamps come in about a second later
         val settleUntil = SystemClock.elapsedRealtime() + SettleMs
         while (SystemClock.elapsedRealtime() < settleUntil) {
             listen(copy, main)
@@ -297,11 +307,12 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
         const val MaxLeadMs = 2_000L
         // a guess at how long a started player takes to be heard, learned on every try
         const val FirstStartLatencyMs = 60L
-        const val SettleMs = 350L
-        const val DriftSamples = 9
-        const val MaxTries = 6
-        const val ClockToleranceMs = 10L
-        const val LooseToleranceMs = 30L
+        const val SettleMs = 1_200L
+        // about 400 ms of frames, so the position steps the player reports average out
+        const val DriftSamples = 25
+        const val MaxTries = 4
+        const val ClockToleranceMs = 15L
+        const val LooseToleranceMs = 40L
         const val MusicToleranceMs = 10L
         const val ListenMs = 1_800L
         const val LookBackMs = 2_600L
