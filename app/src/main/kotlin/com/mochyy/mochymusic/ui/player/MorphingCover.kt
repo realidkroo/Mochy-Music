@@ -416,6 +416,16 @@ private fun Modifier.reflectionMorph(
         scaleY = (height / baseBox[3].coerceAtLeast(1f)).coerceAtLeast(0.001f)
     }
 
+// the cover's own box in the middle of the square layer round it: a record is placed by its box's width, and in a square as tall as the cover's region the turntable grew, slid down and took its tablet layout
+private fun Modifier.coverBoxSized(fullArt: FloatArray): Modifier = layout { measurable, constraints ->
+    val width = fullArt[2].roundToInt().coerceIn(1, constraints.maxWidth.coerceAtLeast(1))
+    val height = fullArt[3].roundToInt().coerceIn(1, constraints.maxHeight.coerceAtLeast(1))
+    val placeable = measurable.measure(Constraints.fixed(width, height))
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        placeable.place((constraints.maxWidth - width) / 2, (constraints.maxHeight - height) / 2)
+    }
+}
+
 // the mirror under the cover fades in over the last part of an open and out at the start of a close, and leaves quickly as the cover shrinks into a page header
 private fun reflectionFade(p: Float, lp: Float): Float =
     smoothstep((p - 0.45f) / 0.5f) * (1f - smoothstep(lp / 0.45f))
@@ -693,9 +703,9 @@ fun MorphingCover(
         liveCovered && url == currentThumbnail && !editMode && progressProvider() >= 0.999f &&
             lyricsProgressProvider() <= 0.001f && kotlin.math.abs(carousel?.playingOffset ?: 0f) < 0.001f
     }
-    // the row put back on its song whenever the player has finished opening, so a moving cover never sits a sliver aside
+    // the row put back on its song whenever the player comes to rest open or minimized, so a moving cover never sits a sliver aside
     LaunchedEffect(carousel) {
-        snapshotFlow { coverSwipeEnabled }.collect { if (it) carousel?.ensureSettled() }
+        snapshotFlow { coverSwipeEnabled || progressProvider() <= 0.001f }.collect { if (it) carousel?.ensureSettled() }
     }
 
     // the playing canvas mirrored into the backdrop under the edge-to-edge cover, like the youtube video is
@@ -1021,9 +1031,10 @@ fun MorphingCover(
                                         swiping = true
                                         // how far the finger goes for one sogn, a record's spacing in the row or the cover's own width
                                         spacing = if (swipesDisc) {
+                                            // the record is laid out in the cover's own box, not the square layer round it
                                             com.mochyy.mochymusic.ui.player.customize.discSpacingPx(
                                                 currentCoverStyle,
-                                                androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()),
+                                                androidx.compose.ui.geometry.Size(fullArtBuf[2], fullArtBuf[3]),
                                             )
                                         } else if (swipesCards) {
                                             // a card travels its width plus the gap, so the finger has to too to stay 1:1
@@ -1248,7 +1259,7 @@ fun MorphingCover(
                             if (discWeight(progressProvider, lyricsProgressProvider) < 0.5f) 1f else animatedPauseSaturationState.value
                         },
                         modifier = Modifier
-                            .fillMaxSize()
+                            .coverBoxSized(fullArtBuf)
                             .graphicsLayer { alpha = discWeight(progressProvider, lyricsProgressProvider) },
                     )
                     }
@@ -1267,7 +1278,7 @@ fun MorphingCover(
                             }
                             Box(
                                 modifier = Modifier
-                                    .fillMaxSize()
+                                    .then(if (isDiscStyle) Modifier.coverBoxSized(fullArtBuf) else Modifier.fillMaxSize())
                                     .then(
                                         if (isDiscStyle) {
                                             // shared with the record under it, or this layer swallowed every touch and the turntable's arm could never be grabbed

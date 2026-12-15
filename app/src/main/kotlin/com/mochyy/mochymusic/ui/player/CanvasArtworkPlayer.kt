@@ -442,14 +442,29 @@ internal class CanvasVideoSession(
     fun setBestQuality(best: Boolean) = handler.post {
         if (best == bestQuality) return@post
         bestQuality = best
-        player?.applyQuality(best)
+        player?.let { p ->
+            p.applyQuality(best)
+            p.restartAtNewSize()
+        }
     }
 
     private fun stepDownQuality(): Boolean {
         val next = AdaptiveCanvasCap.stepDownFrom(currentCapSide) ?: return false
         currentCapSide = next
-        player?.applyQuality(bestQuality)
+        player?.let { p ->
+            p.applyQuality(bestQuality)
+            p.restartAtNewSize()
+        }
         return true
+    }
+
+    // a new picture size starts the clip again where it was instead of switching mid-loop, which drew it in a corner of the cover on some phones
+    private fun ExoPlayer.restartAtNewSize() {
+        if (playbackState == Player.STATE_IDLE || currentMediaItem == null) return
+        val at = currentPosition
+        stop()
+        seekTo(at)
+        prepare()
     }
 
     // recovers when a device's mediacodec rejects a high-resolution or 10-bit variant by stepping down one tier and retrying
@@ -462,7 +477,8 @@ internal class CanvasVideoSession(
         if (!decoderError) return false
         val p = player ?: return false
         if (!stepDownQuality()) return false
-        p.prepare()
+        // the error left it idle, so the step down didn't start it again
+        if (p.playbackState == Player.STATE_IDLE) p.prepare()
         return true
     }
 
@@ -481,7 +497,8 @@ internal class CanvasVideoSession(
             setMaxVideoSize(side, side)
             setMaxVideoBitrate(maxBitrate)
             setViewportSizeToPhysicalDisplaySize(true)
-            setForceHighestSupportedBitrate(false)
+            // one picture size for the whole clip: switching sizes mid-loop drew the picture in a corner of the cover on some phones
+            setForceHighestSupportedBitrate(true)
         }.build()
     }
 
