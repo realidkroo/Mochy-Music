@@ -47,9 +47,12 @@ import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.component.LikedCover
 import com.mochyy.mochymusic.ui.component.LocalMenuState
+import com.mochyy.mochymusic.ui.component.RewrapPillBanner
 import com.mochyy.mochymusic.ui.component.navigateToTab
+import com.mochyy.mochymusic.ui.component.rememberRewrapHero
 import com.mochyy.mochymusic.ui.menu.SongMenu
 import com.mochyy.mochymusic.ui.screens.profiles.rememberProfilePopupAnchor
+import com.mochyy.mochymusic.ui.screens.recap.showRewarpStory
 import com.mochyy.mochymusic.ui.screens.search.SearchAvatar
 import com.mochyy.mochymusic.ui.screens.search.SearchHorizontalPadding
 import com.mochyy.mochymusic.ui.screens.search.rememberCollapseProgress
@@ -127,6 +130,7 @@ fun LibraryHomeScreen(
 
     val profilePicStr by rememberPreference(ProfilePicUriKey, defaultValue = "")
     val (hideImportBanner, onHideImportBannerChange) = rememberPreference(HideLibraryImportBannerKey, defaultValue = false)
+    val rewrapCard = rememberRewrapHero()
 
     var query by remember { mutableStateOf(TextFieldValue()) }
     // filtered off the main thread so typing in a large library never stalls the keyboard frame
@@ -243,6 +247,15 @@ fun LibraryHomeScreen(
                         playlists = playlists.size,
                         playlistCovers = playlists.take(2).flatMap { it.thumbnails },
                         likedSongs = likedSongs,
+                        rewrapBanner = rewrapCard?.let { card ->
+                            {
+                                RewrapPillBanner(
+                                    card = card,
+                                    onClick = { menuState.showRewarpStory() },
+                                    modifier = Modifier.padding(horizontal = SearchHorizontalPadding),
+                                )
+                            }
+                        },
                         importBanner = if (!hideImportBanner || importProgress.isRunning) {
                             {
                                 LibraryImportBanner(
@@ -361,11 +374,18 @@ private fun LazyListScope.libraryAllTab(
     playlists: Int,
     playlistCovers: List<String?>,
     likedSongs: List<Song>,
+    rewrapBanner: (@Composable () -> Unit)?,
     importBanner: (@Composable () -> Unit)?,
     onOpen: (CatalogItem) -> Unit,
     onUnpin: (String) -> Unit,
     navController: NavController,
 ) {
+    if (rewrapBanner != null) {
+        item(key = "rewrap_banner") {
+            rewrapBanner()
+            Spacer(modifier = Modifier.height(14.dp))
+        }
+    }
     // even in a library with nothing in it since that's when it matters most, it opens the import sheet and is the import's progress bar while one runs
     if (importBanner != null) {
         item(key = "import_banner") {

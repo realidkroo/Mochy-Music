@@ -164,6 +164,7 @@ import com.mochyy.mochymusic.ui.screens.recap.ScratchState
 import com.mochyy.mochymusic.ui.screens.recap.StoryDark
 import com.mochyy.mochymusic.ui.screens.recap.StoryDots
 import com.mochyy.mochymusic.ui.screens.recap.StoryTextDark
+import com.mochyy.mochymusic.ui.screens.recap.showRewarpStory
 import com.mochyy.mochymusic.ui.screens.recap.easeOutCubic
 import com.mochyy.mochymusic.ui.screens.recap.giantText
 import com.mochyy.mochymusic.ui.screens.recap.go
@@ -921,8 +922,18 @@ fun ProfileScreen(navController: NavController) {
                             },
                         )
 
+                        val menuState = com.mochyy.mochymusic.ui.component.LocalMenuState.current
+                        val rewrapCard = com.mochyy.mochymusic.ui.component.rememberRewrapHero()
+
                         Spacer(Modifier.height(26.dp))
                         SectionHeading(stringResource(R.string.profile_section_mochy_stuff))
+                        if (rewrapCard != null) {
+                            com.mochyy.mochymusic.ui.component.RewrapPillBanner(
+                                card = rewrapCard,
+                                onClick = { menuState.showRewarpStory() },
+                            )
+                            Spacer(Modifier.height(12.dp))
+                        }
                         VersionCard(
                             hasUpdate = hasUpdate,
                             onCardClick = { zoomOutState.showUpdateSheet(updateState, onOpenDevSpace = openDevSpace) },
