@@ -30,6 +30,9 @@ import kotlin.math.sign
 internal class TogetherPlayback(private val together: Together, private val scope: CoroutineScope) {
     private var connection: PlayerConnection? = null
     private var listener: Player.Listener? = null
+    // the service's player the listener sits on right now; it changes under us on every swap
+    private var listenedPlayer: Player? = null
+    private var playerJob: Job? = null
     private var attachJob: Job? = null
     private var driftJob: Job? = null
     private var heartbeatJob: Job? = null
@@ -76,15 +79,13 @@ internal class TogetherPlayback(private val together: Together, private val scop
 
     private fun bindConnection(conn: PlayerConnection) {
         if (connection === conn) return
-        connection?.let { old ->
-            listener?.let(old.player::removeListener)
-        }
+        unlisten()
         attachJob?.cancel()
         connection = conn
         latency = OutputLatency(conn.service)
         conn.service.roomMode.value = true
-        val player = conn.player
-        listener = object : Player.Listener {
+        val player = { conn.player }
+        val roomListener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 if (isHost && mediaItem != null) {
                     val sameItem = mediaItem.mediaId == lastHostMediaId
@@ -99,7 +100,7 @@ internal class TogetherPlayback(private val together: Together, private val scop
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (!isHost || isQuiet()) return
                 if (state?.track == null && playWhenReady) {
-                    player.currentMediaItem?.let { hostSongChanged(it, fromTransition = false) }
+                    player().currentMediaItem?.let { hostSongChanged(it, fromTransition = false) }
                     return
                 }
                 if (state?.waiting == false) sendState()
@@ -108,7 +109,7 @@ internal class TogetherPlayback(private val together: Together, private val scop
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (!isHost || isQuiet()) return
                 if (state?.track == null && isPlaying) {
-                    player.currentMediaItem?.let { hostSongChanged(it, fromTransition = false) }
+                    player().currentMediaItem?.let { hostSongChanged(it, fromTransition = false) }
                     return
                 }
                 if (state?.waiting == false) sendState()
@@ -119,13 +120,33 @@ internal class TogetherPlayback(private val together: Together, private val scop
                     sendState()
                 }
             }
-        }.also(player::addListener)
+        }
+        listener = roomListener
+
+        // a crossfade, a gapless handoff or a move onto a song's better copy swaps the service's player, and the room has to follow it or the host's skips never reach anyone
+        playerJob?.cancel()
+        playerJob = scope.launch {
+            conn.service.playerFlow.collect { published ->
+                val next = published ?: runCatching { conn.player }.getOrNull() ?: return@collect
+                if (next === listenedPlayer) return@collect
+                listenedPlayer?.removeListener(roomListener)
+                next.addListener(roomListener)
+                val swapped = listenedPlayer != null
+                listenedPlayer = next
+                // a crossfade lands on the next song before we listen to its player, so its song change is told here
+                val item = next.currentMediaItem
+                if (swapped && isHost && item != null && item.mediaId != lastHostMediaId) {
+                    hostSongChanged(item, fromTransition = false)
+                }
+                sendNextUp()
+            }
+        }
 
         heartbeatJob?.cancel()
         heartbeatJob = scope.launch {
             while (isActive) {
                 delay(HeartbeatMs)
-                if (isHost && player.isPlaying && state?.waiting == false) sendState()
+                if (isHost && player().isPlaying && state?.waiting == false) sendState()
             }
         }
         driftJob?.cancel()
@@ -135,20 +156,26 @@ internal class TogetherPlayback(private val together: Together, private val scop
                 if (!isHost) followRoom()
             }
         }
-        sendNextUp()
+    }
+
+    // off whichever player the room was listening to, the swapped-in one included
+    private fun unlisten() {
+        playerJob?.cancel()
+        listener?.let { listenedPlayer?.removeListener(it) }
+        listenedPlayer = null
+        listener = null
     }
 
     fun detach() {
         attachJob?.cancel()
+        unlisten()
         val conn = connection
         if (conn != null) {
-            listener?.let(conn.player::removeListener)
             conn.service.roomSpeedNudge.value = 1f
             conn.service.roomMode.value = false
         }
         listOf(driftJob, heartbeatJob, startJob, readyJob, barrierWatchdogJob).forEach { it?.cancel() }
         connection = null
-        listener = null
         sentNextId = null
         lastHostMediaId = null
         hostPausedForBarrier = false
