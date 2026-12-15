@@ -157,7 +157,9 @@ class PhoneLinkHost @Inject constructor(
     private val streamLocks = StreamLocks(context, scope)
 
     init {
-        instantiated.value = true
+        // flipped once hilt has finished building this singleton, not while it's still being built: playerconnection reacts to this flag
+        // right away on the main thread and asks for RemoteControl, which needs this class, so flipping it here built a second copy and crashed
+        scope.launch { instantiated.value = true }
     }
 
     // where the link server listens, -1 while it's down
