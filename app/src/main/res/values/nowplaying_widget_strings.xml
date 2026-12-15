@@ -19,4 +19,17 @@
     <string name="widget_np_lyrics_loading">Finding lyrics…</string>
     <string name="widget_np_lyrics_not_synced">Lyrics aren\'t synced for this song</string>
     <string name="widget_np_time_zero">00:00</string>
+    <string name="widget_config_title">Widget style</string>
+    <string name="widget_config_style_lyrics">Lyrics</string>
+    <string name="widget_config_style_lyrics_desc">Synced lyrics with artwork backdrop</string>
+    <string name="widget_config_style_artwork">Artwork</string>
+    <string name="widget_config_style_artwork_desc">Big album artwork with controls</string>
+    <string name="widget_np_art_2x2_s2">Now playing artwork 2×2 Style 2</string>
+    <string name="widget_np_art_2x2_s2_description">Large album artwork with title and play control</string>
+    <string name="widget_np_art_2x2_s3">Now playing artwork 2×2 Style 3</string>
+    <string name="widget_np_art_2x2_s3_description">Full-bleed album artwork with controls</string>
+    <string name="widget_config_style_artwork_s2">Artwork Style 2</string>
+    <string name="widget_config_style_artwork_s2_desc">Large cover, title and play button</string>
+    <string name="widget_config_style_artwork_s3">Artwork Style 3</string>
+    <string name="widget_config_style_artwork_s3_desc">Full-bleed cover with controls</string>
 </resources>

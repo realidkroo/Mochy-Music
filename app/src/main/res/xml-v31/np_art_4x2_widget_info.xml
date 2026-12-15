@@ -2,7 +2,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="180dp"
     android:minHeight="110dp"
-    android:targetCellWidth="3"
+    android:targetCellWidth="4"
     android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
     android:previewLayout="@layout/widget_np_art_4x2"
@@ -11,4 +11,7 @@
     android:widgetCategory="home_screen"
     android:maxResizeWidth="180dp"
     android:maxResizeHeight="110dp"
-    android:resizeMode="none" />
+    android:resizeMode="none"
+    android:configure="com.mochyy.mochymusic.widget.WidgetStyleConfigureActivity"
+    android:widgetFeatures="reconfigurable"
+    />

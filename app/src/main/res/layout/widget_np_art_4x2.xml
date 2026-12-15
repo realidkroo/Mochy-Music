@@ -4,7 +4,7 @@
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_np_gradient"
+    android:background="@drawable/widget_np_gradient_4x2"
     android:clipToOutline="true">
 
     <ImageView
@@ -27,14 +27,15 @@
         android:orientation="horizontal"
         android:paddingStart="16dp"
         android:paddingTop="16dp"
-        android:paddingEnd="18dp"
+        android:paddingEnd="16dp"
         android:paddingBottom="16dp"
         android:baselineAligned="false">
 
         <FrameLayout
             android:layout_width="128dp"
             android:layout_height="128dp"
-            android:layout_gravity="center_vertical">
+            android:layout_gravity="center_vertical"
+            android:layout_marginStart="1dp">
 
             <ImageView
                 android:id="@+id/widget_np_art"
@@ -80,7 +81,7 @@
                         android:id="@+id/widget_np_artist"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
+                        android:layout_marginTop="1dp"
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:text="@string/widget_np_preview_artist"
@@ -90,8 +91,8 @@
                 </LinearLayout>
 
                 <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
                     android:alpha="0.4"
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"

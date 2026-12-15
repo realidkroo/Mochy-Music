@@ -11,4 +11,7 @@
     android:widgetCategory="home_screen"
     android:maxResizeWidth="110dp"
     android:maxResizeHeight="110dp"
-    android:resizeMode="none" />
+    android:resizeMode="none"
+    android:configure="com.mochyy.mochymusic.widget.WidgetStyleConfigureActivity"
+    android:widgetFeatures="reconfigurable"
+    />

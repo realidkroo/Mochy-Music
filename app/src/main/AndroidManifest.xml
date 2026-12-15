@@ -1195,6 +1195,12 @@
         <meta-data
             android:name="androidx.car.app.minCarApiLevel"
             android:value="8" />
+        <activity
+            android:name=".widget.WidgetStyleConfigureActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.mochy" />
+
         <!-- Now playing widgets: 2x2 card, artwork 2x2 card, 4x1 pill, 4x2 card -->
         <receiver
             android:name=".widget.NowPlaying2x2WidgetReceiver"
@@ -1221,6 +1227,33 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/np_art_2x2_widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".widget.NowPlayingArt2x2S2WidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_np_art_2x2_s2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/np_art_2x2_s2_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.NowPlayingArt2x2S3WidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_np_art_2x2_s3">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/np_art_2x2_s3_widget_info" />
+        </receiver>
+
 
         <receiver
             android:name=".widget.NowPlaying4x1WidgetReceiver"
