@@ -27,6 +27,26 @@ internal fun shaderUniforms(element: JsonElement?, reserved: Set<String>): Map<S
         .take(MaxUniforms)
         .toMap()
 
+/** a shader's setting-bound float uniforms ("$key"), evaluated from the module's current settings */
+internal fun shaderUniformBindings(element: JsonElement?, reserved: Set<String>): Map<String, String> =
+    (element as? JsonObject).orEmpty().entries
+        .filter { (name, _) -> UniformName.matches(name) && name !in reserved }
+        .mapNotNull { (name, value) ->
+            val raw = (value as? JsonPrimitive)?.contentOrNull?.trim() ?: return@mapNotNull null
+            if (!raw.startsWith("$")) return@mapNotNull null
+            raw.removePrefix("$").trim().takeIf { it.isNotEmpty() }?.let { name to it.take(60) }
+        }
+        .take(MaxUniforms)
+        .toMap()
+
+/** parses a setting value as a float (booleans become 1f / 0f, numbers pass through) */
+internal fun settingAsFloat(raw: String?): Float? = when (raw?.trim()?.lowercase()) {
+    null, "" -> null
+    "true", "on", "yes", "1" -> 1f
+    "false", "off", "no", "0" -> 0f
+    else -> raw.trim().toFloatOrNull()?.takeIf { it.isFinite() }
+}
+
 /** one of the style's tones by name, "$key" for a colour from a setting, or a fixed "#RRGGBB" */
 internal fun skinColor(raw: String?): SkinColor? = when (raw?.trim()?.lowercase()) {
     null, "" -> null

@@ -24,7 +24,7 @@ sealed class Screens(
     object Search : Screens(
         titleId = R.string.search,
         iconIdInactive = R.raw.search,
-        iconIdActive = R.raw.search_filled,
+        iconIdActive = R.raw.search,
         route = "search_input"
     )
 

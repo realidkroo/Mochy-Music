@@ -92,45 +92,6 @@ fun PopupSheetState.showManageImportsSheet(
     }
 }
 
-// rescan, add folder and remove from list open their own sheets or pickers so this one closes first, and re-scan also brings back missing covers and reads the picked folders again
-fun PopupSheetState.showManageLocalSheet(
-    viewModel: LibraryImportViewModel,
-    onRescan: () -> Unit,
-    onAddFolder: () -> Unit,
-    onRemoveFromList: () -> Unit,
-) {
-    var sheet: PopupSheetHandle? = null
-    sheet = showWithHandle {
-        val context = LocalContext.current
-        ManageLayout(
-            ManageAction(R.drawable.refresh, stringResource(R.string.lib_manage_rescan_local)) {
-                sheet?.dismiss()
-                onRescan()
-            },
-            ManageAction(R.drawable.delete, stringResource(R.string.lib_manage_delete_from_list)) {
-                sheet?.dismiss()
-                onRemoveFromList()
-            },
-            wide = ManageAction(R.drawable.library_add, stringResource(R.string.lib_manage_add_folder)) {
-                sheet?.dismiss()
-                onAddFolder()
-            },
-            rows = listOf(
-                ManageAction(R.drawable.undo, stringResource(R.string.lib_manage_undo_session)) {
-                    showConfirm(
-                        title = context.getString(R.string.lib_manage_undo_local_title),
-                        message = context.getString(R.string.lib_manage_undo_local_msg),
-                        action = context.getString(R.string.lib_manage_undo_import),
-                    ) {
-                        viewModel.undoLatestLocalImport()
-                        sheet?.dismiss()
-                    }
-                },
-            ),
-        )
-    }
-}
-
 // the cached songs are the ones remove songs lists, clearing goes further and also drops songs that only got partly cached, downloads are kept apart and never touched
 fun PopupSheetState.showManageCachedSheet(
     cachedSongs: List<Song>,

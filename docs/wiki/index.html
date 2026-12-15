@@ -1019,7 +1019,7 @@ gh release upload v1.2 vinyl-night.mochyymodule.zip --clobber</code></pre>
 <h2>The song</h2>
 <div class="tbl"><table>
 <tr><th>type</th><th>what it shows</th><th>fields</th></tr>
-<tr><td><code>cover</code></td><td>the song's cover, riding the swipe between songs. it can play the song's video or animated cover too</td><td><code>shape</code>: rounded, circle, square (rounded) · <code>corner</code> 0–80 (18) · <code>size</code> share of the width 0.1–1 (0.8) · <code>width</code> 16–600 and <code>height</code> 16–800 in dp, instead of <code>size</code> · <code>aspect</code> width over height, <code>"16:9"</code> or a number 0.25–4 (1) · <code>fit</code>: crop or fit (crop) · <code>media</code> what moves over it, see <a href="#modules-player-covers">covers that move</a> · <code>spin</code> turns like a record while playing (false) · <code>spinSpeed</code> 0.1–4 (1) · <code>frame</code> a picture over it that stays still while it spins · <code>shadow</code> (false)</td></tr>
+<tr><td><code>cover</code></td><td>the song's cover, riding the swipe between songs. it can play the song's video or animated cover too</td><td><code>shape</code>: rounded, circle, square (rounded) · <code>corner</code> 0–80 (18) · <code>size</code> share of the width 0.1–1 (0.8) · <code>width</code> 16–600 and <code>height</code> 16–800 in dp, instead of <code>size</code> · <code>aspect</code> width over height, <code>"16:9"</code> or a number 0.25–4 (1) · <code>fit</code>: crop or fit (crop) · <code>media</code> what moves over it, see <a href="#modules-player-covers">covers that move</a> · <code>spin</code> turns like a record while playing (false) · <code>spinSpeed</code> 0.1–4 (1) · <code>frame</code> a picture over it that stays still while it spins · <code>shadow</code> (false) · <code>bleed</code> (alias <code>fadeBottom</code>) dissolves the lower edge into the backdrop (false)</td></tr>
 <tr><td><code>title</code></td><td>the song's title</td><td><a href="#modules-player-blocks">text fields</a> (24, bold, ink)</td></tr>
 <tr><td><code>artist</code></td><td>every artist</td><td>text fields (16, medium, inkSoft)</td></tr>
 <tr><td><code>album</code></td><td>the album</td><td>text fields (14, medium, inkSoft)</td></tr>
@@ -1029,11 +1029,11 @@ gh release upload v1.2 vinyl-night.mochyymodule.zip --clobber</code></pre>
 <h2>Controls</h2>
 <div class="tbl"><table>
 <tr><th>type</th><th>what it does</th><th>fields</th></tr>
-<tr><td><code>progress</code></td><td>where the song is, tap or drag to seek</td><td><code>style</code>: line, thick, pill (line) · <code>color</code> (ink) · <code>track</code> (chip) · <code>times</code> show the times (true) · <code>seek</code> (true)</td></tr>
+<tr><td><code>progress</code></td><td>where the song is, tap or drag to seek</td><td><code>style</code>: line, thick, pill, thin (line; <code>thin</code> expands smoothly while dragging) · <code>color</code> (ink) · <code>track</code> (chip) · <code>times</code> show the times (true) · <code>seek</code> (true)</td></tr>
 <tr><td><code>controls</code></td><td>previous, play/pause and next together</td><td><code>size</code> 28–96 (48) · <code>style</code>: circles or plain · <code>color</code> the circles' fill · <code>icon</code> the icons' colour</td></tr>
 <tr><td><code>bottomBar</code></td><td>the bar under the controls that opens the lyrics and the queue: two cards (the sung line, and what's next with its cover), two pills, or mochy's own volume bar with its lyrics and queue buttons</td><td><code>style</code>: cards, pills, volume (cards) · <code>height</code> 36–160 (76, pills 48) · <code>corner</code> 0–80 (22) · <code>glass</code> true, blur dp 0–60, or a rich glass object · <code>fill</code> or <code>colors</code> · <code>color</code> its words and icons (ink) · <code>gap</code> 0–40 (10). the volume style keeps mochy's own look</td></tr>
 <tr><td><code>queue</code></td><td>the upcoming songs right inside your player, each row tapping to play that song or open the full queue</td><td><code>limit</code> 1–20 (4) · <code>covers</code> (true) · <code>coverSize</code> 24–72 (40) · <code>corner</code> 0–36 (10) · <code>gap</code> 0–32 (10) · text fields (14, semibold, ink) · <code>artistColor</code> (inkSoft) · <code>times</code> show each length (false) · <code>numbers</code> (false) · <code>tap</code>: play, queue, none (play) · <code>height</code> 60–600 to scroll inside a fixed box · <code>empty</code> words when nothing is next. <code>"style": "mochy"</code> is mochy's whole queue instead, drag to reorder, swipe away and its menus included: <code>height</code> 40–1200 (the room left) · <code>header</code> (false)</td></tr>
-<tr><td><code>volume</code></td><td>the phone's music volume as a draggable bar, following the volume keys too</td><td><code>style</code>: line, thick, pill (line) · <code>color</code> (ink) · <code>track</code> (chip) · <code>icons</code> quiet and loud speakers (true)</td></tr>
+<tr><td><code>volume</code></td><td>the phone's music volume as a draggable bar, following the volume keys too</td><td><code>style</code>: line, thick, pill, thin (line; <code>thin</code> expands smoothly while dragging) · <code>color</code> (ink) · <code>track</code> (chip) · <code>icons</code> quiet and loud speakers (true)</td></tr>
 <tr><td><code>button</code></td><td>one control, or any custom caller, in a circle</td><td>any <a href="#modules-callers">caller</a> (<code>action</code>, <code>sheet</code>, <code>sheetPage</code>, <code>openSheet</code>, <code>route</code>, <code>toggle</code>, <code>set</code>, <code>toggleSetting</code>, <code>setSetting</code>, <code>link</code>, <code>page</code>, <code>search</code>) · <code>size</code> 24–96 (44) · <code>color</code> icon colour · <code>fill</code> circle colour · <code>image</code> your own icon · <code>imageOn</code> your icon while it's on</td></tr>
 </table></div>
 <h2>Decoration</h2>
@@ -2350,6 +2350,17 @@ half4 main(float2 p) {
     return half4(color);
 }</code></pre>
 <div class="note warn">keep it light! it runs for every pixel of every bar, every frame what's under the bar moves, on phones with weak gpus. no loops over the picture, a few reads of <code>content</code> per pixel at most. android 13+ runs native agsl; <b>android 10–12 (including android 11)</b> automatically transpiles your agsl to opengl es 3.0 with a built-in gpu dual-kawase pre-blur and zero-copy hardware buffers, doing zero work while idle. android 7–9 uses your optional <code>fallback</code> tint/rim/sheen (or mochy's frost). keep blur switched on, and stick to standard agsl syntax (<code>float2..4</code>, <code>half..half4</code>, <code>content.eval(...)</code>, <code>layout(color)</code>) so the android 10–12 fallback compiles cleanly too. a shader that doesn't compile leaves the frost in place and your module's page says why. there's no <code>time</code> here on purpose: a glass that animated on its own would redraw the whole bottom of the app every frame, all day. a bar that moves by itself is a <a href="#modules-navbar">nav bar shader</a>, which repaints only itself.</div>
+<h2>Binding glass uniforms to settings</h2>
+<p>both <code>blur</code> and any entry inside <code>uniforms</code> can point at a module setting with <code>"$settingKey"</code>. toggles resolve to <code>1.0</code> / <code>0.0</code>, and sliders pass their numeric value straight into the shader live (clamped to <code>0–40</code> dp for blur). to smoothly morph between frosted blur and crystal-clear liquid glass with a single <code>0–1</code> slider, pair <code>blurRange: [blurAt0, blurAt1]</code> with <code>blurBy: "$settingKey"</code>:</p>
+<pre><code class="json">"glass": {
+  "shader": "shaders/glass.agsl",
+  "blurRange": [18, 4],
+  "blurBy": "$clarity",
+  "margin": 20,
+  "uniforms": {
+    "clarity": "$clarity"
+  }
+}</code></pre>
 <p>the full real one, liquid glass, is on <a href="#modules-interface-example">example: liquid glass</a>.</p>
 </article>
 
@@ -2433,6 +2444,34 @@ half4 main(float2 p) {
     return half4(half3(accent.rgb) * glow * 0.35, glow * 0.35);
 }</code></pre>
 <div class="note warn">the bar's shader runs for every pixel of the bar, every frame, while it shows and your shader declares <code>time</code>. mochy keeps the repaint to the bar's own rectangle so the app under it isn't redrawn, but keep it light. it needs a zip; android 13+ runs native agsl and android 7–12 runs it through the opengl es 3.0 fallback (without a zip or if it doesn't compile, the bar draws without it). on a tablet or a phone on its side, mochy's wide bar stays as it is.</div>
+<h2>Scroll-reactive collapse &amp; detached pill</h2>
+<p>add <code>collapse</code> to <code>bar</code> so scrolling down folds the tab bar into a compact inline glass row: a circular active-tab orb on the left (tap to expand), an inline mini-player capsule in the middle (tap to open the player, swipe to skip), and an optional detached circular tab button (such as <code>search</code>) on the right. scrolling back up or switching tabs smoothly expands the bar again.</p>
+<pre><code class="json">"bar": {
+  "tabs": ["home", { "route": "explore", "label": "Explore" }, "library", "settings", "search"],
+  "collapse": {
+    "onScroll": true,
+    "when": "collapseBar",
+    "threshold": 50,
+    "standalone": "search",
+    "mergeWhenExpanded": false,
+    "mergeMini": true,
+    "height": 48,
+    "gap": 12
+  }
+}</code></pre>
+<div class="tbl"><table>
+<tr><th>field</th><th>what it does</th><th>default</th></tr>
+<tr><td><code>onScroll</code></td><td>fold the bar when scrolling down and expand on scroll up</td><td>true</td></tr>
+<tr><td><code>when</code></td><td>optional setting condition guarding collapse behavior</td><td></td></tr>
+<tr><td><code>threshold</code></td><td>scroll distance in dp before folding (16–160)</td><td>50</td></tr>
+<tr><td><code>standalone</code></td><td>tab target separated into its own circular glass orb (e.g. <code>"search"</code>)</td><td></td></tr>
+<tr><td><code>mergeWhenExpanded</code></td><td><code>true</code> folds the standalone tab back into the main pill while expanded; <code>false</code> keeps it detached as a circular orb at all times</td><td>true</td></tr>
+<tr><td><code>mergeMini</code></td><td>folds a compact inline mini-player capsule into the collapsed row while hiding the stacked mini-player</td><td>true</td></tr>
+<tr><td><code>height</code></td><td>collapsed orb &amp; inline mini-player height in dp (40–58)</td><td>48</td></tr>
+<tr><td><code>gap</code></td><td>spacing between collapsed orbs and capsule in dp (6–24)</td><td>12</td></tr>
+<tr><td><code>pillOverflow</code> <span class="aside">(on <code>bar</code>)</span></td><td>lets a glass shader's lifted selection lens bulge past the bar's pill edges when tapped or dragged</td><td>false</td></tr>
+<tr><td><code>settingsInHeader</code> <span class="aside">(on <code>bar</code>)</span></td><td>omits forcing a dedicated Settings tab into the bar (Settings remains reachable via a header <code>profile</code> button and Home long-press)</td><td>false</td></tr>
+</table></div>
 </article>
 
 <article class="page" id="modules-mini" data-group="Interfaces" data-title="Your own mini player">
@@ -2460,6 +2499,7 @@ half4 main(float2 p) {
 <tr><td><code>blocks</code></td><td>what's in the row</td><td></td></tr>
 <tr><td><code>background</code></td><td>a player background, drawn inside the pill over mochy's glass. left out, the glass shows as it is</td><td></td></tr>
 <tr><td><code>padding</code></td><td>room at the row's ends, 0–32</td><td>0</td></tr>
+<tr><td><code>height</code>, <code>side</code></td><td>the pill's own height (44–72) and its gap from each side of the screen (8–40), for a slimmer or roomier pill; the cover and everything that leaves room for the mini player follow it</td><td>64, 24</td></tr>
 <tr><td><code>align</code></td><td>how its words line up</td><td>center</td></tr>
 </table></div>
 <div class="note">it shows on phones; a tablet or a phone on its side keeps mochy's wide bar and its mini player. a tap on the pill outside your buttons opens the player, as always. keep it small: the pill is 64 dp tall, so 36 dp buttons and 14 sp words fit best. anything that moves (a visualizer, a loop) runs while the mini player shows, so use them gently.</div>
@@ -2629,9 +2669,9 @@ half4 main(float2 p) {
 { "type": "artists", "source": "subject", "layout": "row", "limit": 12 }</code></pre>
 <div class="tbl"><table>
 <tr><th>block</th><th><code>source</code> options</th><th>extra fields &amp; defaults</th></tr>
-<tr><td><code>songs</code> (<code>tracks</code>)</td><td><code>subject</code> (default), <code>library</code>, <code>liked</code>, <code>downloaded</code>, <code>recent</code>, <code>queue</code>, <code>top</code></td><td><code>layout</code> (<code>list</code>) · <code>limit</code> 1–500 (500; shows 30 first + "show more") · <code>searchable</code> (false) · <code>showMenu</code> (true) · <code>numbers</code> (false) · <code>covers</code> (true) · <code>corner</code> 0–30 (8) · <code>glass</code> · <code>empty</code></td></tr>
+<tr><td><code>songs</code> (<code>tracks</code>)</td><td><code>subject</code> (default), <code>library</code>, <code>liked</code>, <code>downloaded</code>, <code>recent</code>, <code>queue</code>, <code>top</code></td><td><code>layout</code> (<code>list</code>) · <code>limit</code> 1–500 (500; shows 30 first + "show more") · <code>searchable</code> (false) · <code>showMenu</code> (true) · <code>numbers</code> (false) · <code>covers</code> (true) · <code>corner</code> 0–30 (8) · <code>glass</code> · <code>cleanDividers</code> (false; transparent rows with inset hairlines, linked to <code>floatingBar</code> search &amp; sort) · <code>empty</code></td></tr>
 <tr><td><code>playlists</code></td><td><code>library</code> (default), <code>subject</code> (artist playlists), <code>auto</code> (Liked/Downloaded/Top 50/Cached), <code>all</code> (auto + library)</td><td><code>layout</code> (<code>list</code>) · <code>columns</code> 2–4 (2) · <code>limit</code> 1–100 (30) · <code>covers</code> (true) · <code>corner</code> 0–32 (14) · <code>showCount</code> (true) · <code>showMenu</code> (true) · <code>empty</code></td></tr>
-<tr><td><code>albums</code></td><td><code>subject</code> (default), <code>library</code>, <code>liked</code></td><td><code>layout</code> (<code>row</code>) · <code>columns</code> 2–4 (2) · <code>limit</code> 1–100 (20) · <code>corner</code> 0–32 (14) · <code>showMenu</code> (true) · <code>empty</code></td></tr>
+<tr><td><code>albums</code></td><td><code>subject</code> (default), <code>library</code>, <code>liked</code></td><td><code>layout</code> (<code>row</code>) · <code>columns</code> 2–4 (2) · <code>limit</code> 1–100 (20) · <code>corner</code> 0–32 (14) · <code>showMenu</code> (true) · <code>empty</code> · <code>cards</code> (true; false lays the covers flat with their words under them)</td></tr>
 <tr><td><code>artists</code></td><td><code>subject</code> (default), <code>library</code>, <code>liked</code></td><td><code>layout</code> (<code>row</code>) · <code>columns</code> 2–4 (3) · <code>limit</code> 1–100 (20) · <code>empty</code></td></tr>
 </table></div>
 
@@ -2649,6 +2689,23 @@ half4 main(float2 p) {
 <tr><td><code>speedDial</code> (<code>pinned</code>, <code>quickPicks</code>)</td><td>user's pinned speed dial tiles (songs, albums, artists, playlists)</td><td><code>layout</code> (<code>grid</code>) · <code>columns</code> 2–4 (3) · <code>limit</code> 1–24 (9) · <code>corner</code> 0–32 (14) · <code>empty</code></td></tr>
 <tr><td><code>stats</code> (<code>listeningStats</code>)</td><td>live listening summary card (plays, songs, liked, playlists)</td><td><code>glass</code> · <code>corner</code> 0–40 (22) · <code>showLibrary</code> (true)</td></tr>
 </table></div>
+
+<h2>Live catalog feeds, search &amp; editorial detail blocks</h2>
+<p>album and playlist covers in these blocks open their page by growing it out of the cover, the way mochy's own cards do, and your player's big <code>cover</code> is where the mini player's cover flies to as the player opens.</p>
+<p>build full home, explore, search, album, playlist and artist experiences on custom pages using live viewmodel-backed blocks and dynamic cover-palette backgrounds (<code>"background": { "type": "palette", "wash": 0.85 }</code>):</p>
+<div class="tbl"><table>
+<tr><th>block</th><th>what it shows</th><th>fields &amp; defaults</th></tr>
+<tr><td><code>homeFeed</code> (<code>feed</code>)</td><td>live online home feed: filter chips, 3:4 portrait hero carousel, multi-row quick-picks columns, mood tiles, standard catalog shelves, refresh &amp; load-more with native item menus</td><td><code>heroFirst</code> (true) · <code>quickPicksRows</code> 2–6 (4) · <code>showChips</code> (true) · <code>showMoods</code> (true) · <code>cardWidth</code> 110–220 (150) · <code>cardCorner</code> 0–32 (12) · <code>hideTopPicks</code> / <code>hideRecents</code> / <code>hideMoods</code> / <code>hideVideos</code> (optional <code>"$settingKey"</code>)</td></tr>
+<tr><td><code>exploreGrid</code> (<code>moodGrid</code>)</td><td>live 2–4 column duotone mood &amp; genre sleeves plus New Releases shelf from the active catalog provider</td><td><code>columns</code> 2–4 (2) · <code>corner</code> 0–32 (18) · <code>aspect</code> 1–2.5 (1.72) · <code>showNewReleases</code> (true) · <code>cardWidth</code> 110–220 (150)</td></tr>
+<tr><td><code>searchLive</code> (<code>liveSearch</code>)</td><td>unified live search bar, Online/Library segmented switcher, category filter pills, recent history, autocomplete + playable typeahead, promoted Top Result card &amp; paginated categorized results</td><td><code>placeholder</code> · <code>corner</code> 8–32 (22) · <code>glass</code> (true) · <code>showSourceSwitcher</code> (true) · <code>showFilters</code> (true) · <code>showHistory</code> (true)</td></tr>
+<tr><td><code>floatingBar</code> (<code>topBar</code>)</td><td>transparent floating top chrome with optional circular glass back button, large title, circular user <code>profile</code> avatar, and right glass action pill (<code>settings</code>, <code>history</code>, <code>search</code>, <code>sort</code>, <code>share</code>, <code>more</code>, <code>createPlaylist</code>); on pages with <code>"edgeToEdge": true</code>, a leading <code>floatingBar</code> floats cleanly over full-bleed hero artwork</td><td><code>title</code> (supports <code>{title}</code>) · <code>showBack</code> (false) · <code>actions</code> array (up to 5)</td></tr>
+<tr><td><code>detailHeader</code> (<code>releaseHeader</code>)</td><td>editorial album/playlist header: automatically plays live animated cover art full-bleed when available, or renders a framed sleeve / optional full-bleed cover, centered title, tappable artist link, year/count/duration, Shuffle/Play/Bookmark-or-Download bar, expandable track filter &amp; inline About blurb</td><td><code>fullBleed</code> (optional <code>"$settingKey"</code>) · <code>showAbout</code> (true) · <code>showBookmark</code> (true) · <code>showDownload</code> (true) · <code>showSearchFilter</code> (true)</td></tr>
+<tr><td><code>artistShowcase</code> (<code>artistDetail</code>)</td><td>editorial artist page: full-bleed hero/motion banner, wordmark/title, Shuffle/Play/Subscribe row, Latest Release glass card, 4-row paged Top Songs, all separated catalog sections with See All, collapsible bio &amp; stat chips</td><td><code>motion</code> (true) · <code>showLatestRelease</code> (true) · <code>showBio</code> (true) · <code>showStats</code> (true)</td></tr>
+<tr><td><code>libraryLinks</code> (<code>libraryMenu</code>)</td><td>clean grouped Library navigation rows (<code>playlists</code>, <code>artists</code>, <code>albums</code>, <code>songs</code>, <code>downloaded</code>, <code>liked</code>, <code>history</code>) with icons, chevrons &amp; inset hairlines</td><td><code>items</code> array (up to 10)</td></tr>
+<tr><td><code>setting</code></td><td>embeds one of your module's own settings inline; supports segmented pill style buttons and grouped toggle rows</td><td><code>key</code> · <code>style</code>: <code>default</code>, <code>segmented</code> (2–5 select options), <code>grouped</code> (clean inline switch row)</td></tr>
+</table></div>
+<p>each of these blocks also takes <code>labels</code>, your own words for its headings, so your look can name its shelves its own way: <code>homeFeed</code> <code>topPicks</code>, <code>madeForYou</code>, <code>recentlyPlayed</code>, <code>quickPicks</code>, <code>moods</code> · <code>exploreGrid</code> <code>newReleases</code> · <code>searchLive</code> <code>recent</code> · <code>artistShowcase</code> <code>latestRelease</code> · <code>libraryLinks</code> <code>playlists</code>, <code>artists</code>, <code>albums</code>, <code>songs</code>, <code>downloaded</code>, <code>liked</code>, <code>history</code>. plain text up to 60 characters; anything left out shows mochy's own words.</p>
+<pre><code class="json">{ "type": "homeFeed", "labels": { "topPicks": "Picked for tonight", "recentlyPlayed": "Back again" } }</code></pre>
 
 <h2>Multi-tab pages with <code>tabs</code> + <code>when</code></h2>
 <p>bind a <code>tabs</code> (or <code>segmented</code>) block to one of your module's settings, then show or hide sections below it with <code>when</code>:</p>
@@ -2765,7 +2822,7 @@ half4 main(float2 p) {
 <tr><td><code>search</code></td><td>family shorthand for search results and <code>search_input</code></td><td>the query as <code>{query}</code> on results</td></tr>
 <tr><td><code>mochy_settings</code> (or <code>settings_hub</code>)</td><td>mochy's main Settings hub (<a href="#modules-custom-settings">custom settings pages</a>)</td><td>interactive settings search, categories, safe toggles/sliders — always pinned under an un-hideable native safety bar (<b>Modules</b> + <b>Original</b>)</td></tr>
 <tr><td><code>home</code>, <code>library</code>, <code>library/songs</code>, <code>history</code>, <code>stats</code></td><td>core tabs &amp; activity screens</td><td><code>library</code>, <code>library/songs</code> and <code>history</code> carry live songs/title/count; pair with <a href="#modules-page-blocks">media &amp; live blocks</a></td></tr>
-<tr><td><code>explore</code>, <code>mood_and_genres</code>, <code>new_release</code>, <code>library/playlists</code>, <code>library/added</code>, <code>library/local/*</code>, <code>library/cached/*</code>, <code>library/imported/*</code>, <code>local_genre</code>, <code>section_detail</code></td><td>browse &amp; library sub-pages</td><td>route arguments as placeholders + all live blocks</td></tr>
+<tr><td><code>explore</code>, <code>mood_and_genres</code>, <code>new_release</code>, <code>library/playlists</code>, <code>library/added</code>, <code>library/albums</code>, <code>library/artists</code>, <code>library/local/*</code>, <code>library/cached/*</code>, <code>library/imported/*</code>, <code>local_genre</code>, <code>section_detail</code></td><td>browse &amp; library sub-pages</td><td>route arguments as placeholders + all live blocks</td></tr>
 </table></div>
 <div class="note">sensitive pages can <b>never</b> be taken over: <code>modules</code>, <code>module/{id}</code>, <code>module_browser</code>, login, YouTube sync, backup, proxy, cipher, Discord, scrobble, experimental &amp; setup. and taking over <code>mochy_settings</code> always pins a native safety strip above your page so nobody can ever be locked out of Modules.</div>
 <h2>The page's fields</h2>
@@ -2834,7 +2891,7 @@ half4 main(float2 p) {
 <p>jump straight to any non-sensitive screen in Mochy (also works in custom <code>bar</code> tabs):</p>
 <div class="tbl"><table>
 <tr><th>group</th><th>allowed routes</th></tr>
-<tr><td><b>Browse &amp; library</b></td><td><code>home</code>, <code>search_input</code> (<code>search</code>), <code>library</code>, <code>library/songs</code> (<code>songs</code>), <code>library/playlists</code> (<code>playlists</code>), <code>library/added</code>, <code>library/local/added</code>, <code>library/local/albums</code>, <code>library/local/artists</code>, <code>library/local/playlists</code>, <code>library/cached/added</code>, <code>library/cached/albums</code>, <code>library/cached/artists</code>, <code>library/cached/playlists</code>, <code>library/imported</code>, <code>history</code>, <code>stats</code>, <code>explore</code>, <code>mood_and_genres</code>, <code>new_release</code></td></tr>
+<tr><td><b>Browse &amp; library</b></td><td><code>home</code>, <code>search_input</code> (<code>search</code>), <code>library</code>, <code>library/songs</code> (<code>songs</code>), <code>library/playlists</code> (<code>playlists</code>), <code>library/added</code>, <code>library/albums</code>, <code>library/artists</code>, <code>library/local/added</code>, <code>library/local/albums</code>, <code>library/local/artists</code>, <code>library/local/playlists</code>, <code>library/cached/added</code>, <code>library/cached/albums</code>, <code>library/cached/artists</code>, <code>library/cached/playlists</code>, <code>library/imported</code>, <code>history</code>, <code>stats</code>, <code>explore</code>, <code>mood_and_genres</code>, <code>new_release</code></td></tr>
 <tr><td><b>Smart playlists</b></td><td><code>auto_playlist/liked</code> (<code>liked</code>), <code>auto_playlist/downloaded</code> (<code>downloaded</code>), <code>auto_playlist/uploaded</code>, <code>top_playlist/50</code> (10–500), <code>cache_playlist/cached</code></td></tr>
 <tr><td><b>Entities</b></td><td><code>album/{id}</code>, <code>artist/{id}</code>, <code>local_playlist/{id}</code>, <code>online_playlist/{id}</code></td></tr>
 <tr><td><b>Safe settings</b></td><td><code>mochy_settings</code> (<code>settings</code>), <code>audio_lab</code>, <code>equalizer</code>, <code>audio_fx</code>, <code>audio_stage</code>, <code>audio_quality</code>, <code>audio_pass</code>, <code>crossmix_settings</code>, <code>playback_settings</code>, <code>now_playing_settings</code>, <code>general_settings</code>, <code>customisation_settings</code>, <code>gesture_settings</code>, <code>storage_settings</code>, <code>integrations</code>, <code>modules</code>, <code>module_browser</code></td></tr>
@@ -4454,6 +4511,60 @@ unzip -l neon-night.mochyymodule.zip</code></pre>
   <iframe title="Mochy's roadmap board on Figma" src="https://embed.figma.com/board/NWTElXRZ21LaaJotjuOe8D/Untitled?node-id=0-1&amp;embed-host=share" loading="lazy" allowfullscreen></iframe>
 </div>
 <p class="aside">plans may change as development progresses. <a href="https://www.figma.com/board/NWTElXRZ21LaaJotjuOe8D/Untitled?node-id=0-1">open the board in figma</a> to see it full screen.</p>
+</article>
+
+<article class="page" id="l2g-host" data-group="Listen 2gather" data-title="Host your own server">
+<h1>Host your own server</h1>
+<p class="sub">listen 2gather for you and your friends, no accounts</p>
+<p>listening together needs a server to pass little messages between phones. mochy has its own (you sign in with discord for that one), but anyone can run one for their friends. yours only does rooms: no discord, no accounts, just a name and an optional password.</p>
+<div class="note">on the same wi-fi you don't need a server at all, pick <b>local</b> on the socials page and your phone hosts the room itself.</div>
+
+<h2>what your server sees</h2>
+<ul>
+  <li>the <b>name</b> each person goes by in mochy, and what's playing in each room (title, artists, a youtube id when there is one) and where people sit.</li>
+  <li>ip addresses, like any website.</li>
+</ul>
+<p>it never gets anyone's discord login or mochy session, and never the music itself. every phone plays the song from its own sources, the server only says "play this from 0:42 at this moment". rooms live in memory and are gone when they end.</p>
+
+<h2>run it</h2>
+<p>you need node 23.6 or newer (or docker). grab the server, then:</p>
+<pre><code>npm install --omit=dev
+PUBLIC_URL=https://l2g.example.com JOIN_PASSWORD=change-me node src/node/main.ts</code></pre>
+<p>or with docker, edit <code>docker-compose.yml</code> (set <code>PUBLIC_URL</code>, and <code>JOIN_PASSWORD</code> if you don't want strangers making rooms) and run <code>docker compose up -d</code>.</p>
+
+<h2>settings</h2>
+<div class="tbl"><table>
+  <tr><th>setting</th><th>what it does</th><th>default</th></tr>
+  <tr><td><code>NAME</code></td><td>what mochy shows for your server</td><td>Listen 2gather server</td></tr>
+  <tr><td><code>PUBLIC_URL</code></td><td>the address people type into mochy</td><td>http://localhost:8080</td></tr>
+  <tr><td><code>PORT</code></td><td>the port it listens on</td><td>8080</td></tr>
+  <tr><td><code>JOIN_PASSWORD</code></td><td>needed to make or join a room</td><td>none</td></tr>
+  <tr><td><code>MAX_ROOMS</code></td><td>rooms open at once</td><td>200</td></tr>
+  <tr><td><code>MAX_ROOM_SIZE</code></td><td>people per room, 2 to 6</td><td>6</td></tr>
+  <tr><td><code>TRUST_PROXY</code></td><td>set to 1 behind caddy, nginx or a tunnel</td><td>off</td></tr>
+</table></div>
+
+<h2>https and websockets</h2>
+<p>phones on mobile data need <code>https://</code>, and rooms use websockets, so put the server behind something that does both. the easiest is <b>caddy</b>, it gets the certificate by itself:</p>
+<pre><code>l2g.example.com {
+    reverse_proxy 127.0.0.1:8080
+}</code></pre>
+<p>at home with no open ports, a <b>cloudflare tunnel</b> works too: <code>cloudflared tunnel --url http://localhost:8080</code>. with nginx, pass the <code>Upgrade</code> and <code>Connection</code> headers through and set <code>proxy_read_timeout</code> above 60 seconds.</p>
+
+<h2>add it in mochy</h2>
+<ol>
+  <li>open <b>socials</b>, then listen together, and tap the server pill at the top (it says <code>https://mochy.fun/l2g</code> at first).</li>
+  <li>type your address, like <code>l2g.example.com</code>, and tap add.</li>
+  <li>the dot turns <b>green</b> when mochy can reach it, <b>red</b> when it can't. you can check by hand too: <code>https://l2g.example.com/l2g/health</code> should show your server's name.</li>
+  <li>make a room, read the six digit code out loud, and your friends add the same server and join.</li>
+</ol>
+
+<h2>something's wrong?</h2>
+<ul>
+  <li><b>red dot:</b> open <code>/l2g/health</code> in your phone's browser. if that fails it's the address, the certificate or the firewall.</li>
+  <li><b>someone hears nothing:</b> their sources can't find that song. rooms work best when everyone can play from youtube.</li>
+  <li><b>drops every minute:</b> your proxy closes quiet websockets, raise its read timeout above 60 seconds.</li>
+</ul>
 </article>
 
 <article class="page" id="faq" data-group="More" data-title="FAQ &amp; safety">

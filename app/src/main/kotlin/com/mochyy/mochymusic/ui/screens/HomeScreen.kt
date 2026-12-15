@@ -183,6 +183,7 @@ import com.mochyy.mochymusic.ui.menu.ArtistMenu
 import com.mochyy.mochymusic.ui.menu.SongMenu
 import com.mochyy.mochymusic.ui.menu.YouTubeAlbumMenu
 import com.mochyy.mochymusic.ui.menu.YouTubeArtistMenu
+import com.mochyy.mochymusic.ui.menu.PlaylistMenu
 import com.mochyy.mochymusic.ui.menu.YouTubePlaylistMenu
 import com.mochyy.mochymusic.ui.menu.YouTubeSongMenu
 import com.mochyy.mochymusic.ui.utils.SnapLayoutInfoProvider
@@ -732,6 +733,8 @@ fun HomeScreen(
 
     val startListeningGridState = rememberTrackGridState()
     val quickPicksLazyGridState = rememberTrackGridState()
+    val historyGridState = rememberTrackGridState()
+    val accountPlaylistsRowState = rememberCardRowState()
     val recommendedForYouGridState = rememberTrackGridState()
     val forgottenFavoritesLazyGridState = rememberTrackGridState()
     val homeStyle by rememberEnumPreference(HomeStyleKey, defaultValue = HomeStyle.MOCHYY)
@@ -807,8 +810,17 @@ fun HomeScreen(
     val heroScrollProgressProvider = remember { { heroScrollProgress } }
     // the compact tops' cover glow fades out as the list scrolls up under the top bar
     val topGlowVisibility = remember { { 1f - heroScrollProgress } }
-    // the glass layer only switches on or off once, so reading the raw progress would redraw the list on every scroll frame
-    val heroGlassActive = remember { derivedStateOf { heroScrollProgress > 0f } }
+    // the glass layer only switches on or off once, so reading the raw progress would redraw the list on every scroll frame; paused when obscured or blur is off
+    val disableBlurState = rememberPreference(com.mochyy.mochymusic.constants.DisableBlurKey, defaultValue = false)
+    val obscuredState = com.mochyy.mochymusic.LocalAppContentObscured.current
+    val heroGlassActive = remember(obscuredState) {
+        derivedStateOf {
+            heroScrollProgress > 0f &&
+                !obscuredState.value &&
+                !com.mochyy.mochymusic.ui.theme.LookTheme.noBlur &&
+                !disableBlurState.value
+        }
+    }
 
     // home's own entry, the one a tap on its tab flags, following the current entry recomposed all of home on every navigation in the heavy first frame of a page opening
     val backStackEntry = androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current
@@ -893,7 +905,14 @@ fun HomeScreen(
             )
             is Playlist -> Pair<() -> Unit, () -> Unit>(
                 { openLocalPlaylist(localItem.id) },
-                { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (localItem.id != "liked") {
+                        menuState.show {
+                            PlaylistMenu(playlist = localItem, coroutineScope = scope, onDismiss = menuState::dismiss, navController = navController)
+                        }
+                    }
+                }
             )
         }
         val playlist = localItem as? Playlist
@@ -1006,6 +1025,7 @@ fun HomeScreen(
     }
 
     val ytItemCard: @Composable (CatalogItem) -> Unit = { item ->
+        val activeMeta = mediaMetadataState.value
         HomeCoverCard(
             title = item.title,
             subtitle = when (item) {
@@ -1016,7 +1036,7 @@ fun HomeScreen(
             },
             thumbnailUrl = item.thumbnail,
             circular = item is ArtistItem,
-            isActive = item.id in listOf(mediaMetadataState.value?.album?.id, mediaMetadataState.value?.id),
+            isActive = item.id == activeMeta?.album?.id || item.id == activeMeta?.id,
             isPlaying = isPlayingNow,
             sharedElementKey = when (item) {
                 is AlbumItem -> "album-${item.id}"
@@ -1243,16 +1263,18 @@ fun HomeScreen(
         )
     }
 
+    val windowWidthDp = with(LocalDensity.current) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp() }
     MaterialTheme(
         colorScheme = MaterialTheme.colorScheme,
         shapes = MaterialTheme.shapes,
         typography = homeTypography,
     ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        BoxWithConstraints(
+        Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopStart
         ) {
+            val maxWidth = windowWidthDp
             // a song column is 304 of 401 in the Figma, so the next one peeks in from the edge
             val trackColumnWidth = if (maxWidth * 0.475f >= 320.dp) maxWidth * 0.475f else maxWidth * 0.76f
             // a video banner is 314 of 402, so the next one peeks in the same way
@@ -1283,7 +1305,14 @@ fun HomeScreen(
                     )
                     is Playlist -> Pair<() -> Unit, () -> Unit>(
                         { openLocalPlaylist(localItem.id) },
-                        { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                        {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (localItem.id != "liked") {
+                                menuState.show {
+                                    PlaylistMenu(playlist = localItem, coroutineScope = scope, onDismiss = menuState::dismiss, navController = navController)
+                                }
+                            }
+                        }
                     )
                 }
                 val playlist = localItem as? Playlist
@@ -1516,7 +1545,7 @@ fun HomeScreen(
                                 homeItem("history_list", revealSeen, "trackGrid") {
                                     HomeTrackGrid(
                                         items = history,
-                                        state = rememberTrackGridState(),
+                                        state = historyGridState,
                                         rowSpacing = 6.dp,
                                         columnWidth = trackColumnWidth,
                                         key = { index, song -> "history_${index}_${song.id}" },
@@ -1662,7 +1691,7 @@ fun HomeScreen(
 
                                 homeItem("account_playlists_list", revealSeen, "cardRow") {
                                     LazyRow(
-                                        state = rememberCardRowState(),
+                                        state = accountPlaylistsRowState,
                                         contentPadding = PaddingValues(horizontal = HomeContentInset),
                                         horizontalArrangement = Arrangement.spacedBy(HomeCardSpacing)
                                     ) {
@@ -1845,10 +1874,8 @@ fun HomeScreen(
                         modifier = Modifier
                             .matchParentSize()
                             .graphicsLayer {
-                                val p = heroScrollProgressProvider().coerceIn(0f, 1f)
-                                val sp = (playerBottomSheetState?.progress ?: 0f).coerceIn(0f, 1f)
-                                // fade by alpha as the player rises instead of mutating maxBlurRadius and rebuilding the blur shader every frame
-                                alpha = p * (1f - sp * 1.5f).coerceIn(0f, 1f)
+                                // keep the app layer steady during player open so mainactivity's offscreen cache doesn't re-render home every frame
+                                alpha = heroScrollProgressProvider().coerceIn(0f, 1f)
                             }
                     ) {
                         ProgressiveGlassBackground(

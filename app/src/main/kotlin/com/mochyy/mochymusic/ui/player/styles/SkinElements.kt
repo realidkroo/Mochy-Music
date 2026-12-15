@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -216,10 +217,22 @@ internal fun SkinVolume(block: SkinBlock.Volume, context: SkinContext, modifier:
     val interactive = LocalStyleInteractive.current
     val filled = context.color(block.color)
     val rest = context.color(block.track)
-    val thickness = when (block.style) {
+    var dragging by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val thickness by androidx.compose.animation.core.animateDpAsState(
+        targetValue = when (block.style) {
+            ProgressStyle.Line -> 3.dp
+            ProgressStyle.Thick -> 7.dp
+            ProgressStyle.Pill -> 14.dp
+            ProgressStyle.Thin -> if (dragging) 10.dp else 6.dp
+        },
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 420f),
+        label = "skinVolumeThickness",
+    )
+    val baseHeight = when (block.style) {
         ProgressStyle.Line -> 3.dp
         ProgressStyle.Thick -> 7.dp
         ProgressStyle.Pill -> 14.dp
+        ProgressStyle.Thin -> 10.dp
     }
     val muted by remember(volume) { derivedStateOf { volume.shown <= 0f } }
     Row(
@@ -238,7 +251,7 @@ internal fun SkinVolume(block: SkinBlock.Volume, context: SkinContext, modifier:
         Box(
             Modifier
                 .weight(1f)
-                .height(thickness + 20.dp)
+                .height(baseHeight + 20.dp)
                 .then(
                     if (context.preview) Modifier else Modifier
                         .pointerInput(volume) {
@@ -252,9 +265,18 @@ internal fun SkinVolume(block: SkinBlock.Volume, context: SkinContext, modifier:
                         .pointerInput(volume) {
                             whileStyleInteractive(interactive) {
                                 detectHorizontalDragGestures(
-                                    onDragStart = { volume.drag((it.x / size.width).coerceIn(0f, 1f)) },
-                                    onDragEnd = { volume.release() },
-                                    onDragCancel = { volume.release() },
+                                    onDragStart = {
+                                        dragging = true
+                                        volume.drag((it.x / size.width).coerceIn(0f, 1f))
+                                    },
+                                    onDragEnd = {
+                                        dragging = false
+                                        volume.release()
+                                    },
+                                    onDragCancel = {
+                                        dragging = false
+                                        volume.release()
+                                    },
                                 ) { change, _ ->
                                     change.consume()
                                     volume.drag((change.position.x / size.width).coerceIn(0f, 1f))
@@ -562,7 +584,7 @@ internal fun iconForButton(kind: ButtonKind, on: Boolean = false): Int = when (k
     ButtonKind.OpenPlayer -> R.drawable.expand_less
     ButtonKind.Rotate -> R.drawable.screen_rotation
     ButtonKind.Settings -> R.drawable.settings
-    ButtonKind.Search -> R.drawable.search_filled
+    ButtonKind.Search -> R.drawable.search_outline
     ButtonKind.Home -> R.drawable.home_filled
     ButtonKind.Back -> R.drawable.arrow_back
     ButtonKind.Unlock -> R.drawable.lock_open
@@ -574,7 +596,7 @@ private fun iconFor(target: SkinTarget, on: Boolean): Int = when (target) {
     is SkinTarget.Action -> when (val a = target.target) {
         is ActionTarget.Control -> iconForButton(a.kind, on)
         is ActionTarget.Sheet -> iconForSheet(a.kind)
-        is ActionTarget.Search -> R.drawable.search_filled
+        is ActionTarget.Search -> R.drawable.search_outline
         is ActionTarget.Route -> R.drawable.navigate_next
         is ActionTarget.SetField, is ActionTarget.SetAppSetting -> R.drawable.tune
         is ActionTarget.Link, is ActionTarget.Page, is ActionTarget.ModuleSheet -> R.drawable.puzzle

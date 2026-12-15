@@ -65,7 +65,8 @@ internal suspend fun installBatch(context: Context, viewModel: ModulesViewModel,
     val failed = mutableListOf<String>()
     for (item in items) {
         when (val result = item.result) {
-            is LinkCheck.Ready -> {
+            // unverified code needs its own typed yes, so it's never added with the rest
+            is LinkCheck.Ready -> if (!result.unverified) {
                 val id = viewModel.install(result)
                 if (id == null) failed += result.name else {
                     if (result.code != null) viewModel.acknowledgeScriptWarning(id)
@@ -90,14 +91,14 @@ internal suspend fun installBatch(context: Context, viewModel: ModulesViewModel,
 /** the batch's staged packs, dropped when it's cancelled so they don't sit in the cache */
 internal fun List<BatchItem>.dropStaged() = forEach { (it.result as? LinkCheck.ReadyPack)?.prepared?.stagedFile?.delete() }
 
-private val BatchItem.addable: Boolean get() = result is LinkCheck.Ready || result is LinkCheck.ReadyPack
+private val BatchItem.addable: Boolean get() = (result is LinkCheck.Ready && !result.unverified) || result is LinkCheck.ReadyPack
 
 /** the list a batch shows before anything goes in: names that can be added, and plain reasons for the rest */
 @Composable
 internal fun ConfirmBatch(items: List<BatchItem>, adding: Boolean, onAdd: () -> Unit, onCancel: () -> Unit) {
     val context = LocalContext.current
     val ready = items.count { it.addable }
-    val hasCode = items.any { (it.result as? LinkCheck.Ready)?.code != null }
+    val hasCode = items.any { (it.result as? LinkCheck.Ready)?.let { r -> r.code != null && !r.unverified } == true }
     val hasCommunityPack = items.any { (it.result as? LinkCheck.ReadyPack)?.prepared?.official == false }
 
     Text(
@@ -109,7 +110,7 @@ internal fun ConfirmBatch(items: List<BatchItem>, adding: Boolean, onAdd: () -> 
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(LabColors.Card).padding(vertical = 6.dp),
     ) {
-        items.forEach { item -> BatchRow(item, problem = linkProblem(context, item.result)) }
+        items.forEach { item -> BatchRow(item, problem = batchProblem(context, item.result)) }
     }
     if (hasCode) {
         Spacer(Modifier.height(10.dp))
@@ -138,6 +139,10 @@ internal fun ConfirmBatch(items: List<BatchItem>, adding: Boolean, onAdd: () -> 
         textAlign = TextAlign.Center,
     )
 }
+
+// a batch also turns away unverified code, which has to be added on its own to get its typed yes
+private fun batchProblem(context: Context, result: LinkCheck): String? =
+    if ((result as? LinkCheck.Ready)?.unverified == true) context.getString(R.string.modules_batch_unverified_alone) else linkProblem(context, result)
 
 @Composable
 private fun BatchRow(item: BatchItem, problem: String?) {

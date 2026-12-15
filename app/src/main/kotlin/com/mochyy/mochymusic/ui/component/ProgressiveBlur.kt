@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -14,6 +15,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.ShaderBrush
@@ -23,8 +25,10 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.CompositingStrategy as LayerCompositing
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.ceil
@@ -54,16 +58,27 @@ half4 main(float2 p) {
     float sigma = 0.57735 * r + 0.5;
     float rest = sigma * sigma - preSigma * preSigma;
     if (r < 0.5 || rest < 0.25) { return content.eval(p); }
-    float stepPx = sqrt(rest) * 0.25;
-    float4 sum = float4(0.0);
-    float total = 0.0;
-    for (int i = -12; i <= 12; i++) {
-        float2 q = p + dir * (float(i) * stepPx);
-        float inside = step(0.0, q.x) * step(q.x, size.x) * step(0.0, q.y) * step(q.y, size.y);
-        float w = exp(-0.03125 * float(i * i)) * inside;
-        sum += float4(content.eval(q)) * w;
-        total += w;
-    }
+    float2 stepVec = dir * (sqrt(rest) * 0.25);
+    // precomputed exp(-0.03125 * i^2) paired symmetrically for 25 taps at 0.25-sigma spacing without per-pixel exp()
+    float4 sum = float4(content.eval(p));
+    float total = 1.0;
+    float w;
+    float2 q1;
+    float2 q2;
+    float in1;
+    float in2;
+    w = 0.969233; q1 = p + stepVec * 1.0; q2 = p - stepVec * 1.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.882497; q1 = p + stepVec * 2.0; q2 = p - stepVec * 2.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.754840; q1 = p + stepVec * 3.0; q2 = p - stepVec * 3.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.606531; q1 = p + stepVec * 4.0; q2 = p - stepVec * 4.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.457833; q1 = p + stepVec * 5.0; q2 = p - stepVec * 5.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.324652; q1 = p + stepVec * 6.0; q2 = p - stepVec * 6.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.216265; q1 = p + stepVec * 7.0; q2 = p - stepVec * 7.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.135335; q1 = p + stepVec * 8.0; q2 = p - stepVec * 8.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.079560; q1 = p + stepVec * 9.0; q2 = p - stepVec * 9.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.043937; q1 = p + stepVec * 10.0; q2 = p - stepVec * 10.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.022794; q1 = p + stepVec * 11.0; q2 = p - stepVec * 11.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.011109; q1 = p + stepVec * 12.0; q2 = p - stepVec * 12.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
     return half4(sum / max(total, 0.0001));
 }
 """
@@ -130,7 +145,7 @@ private class BandPlan {
         if (!low) for (step in StepRadii) {
             if (count == MaxBands || step >= radius) break
             val k = glassDownscale(step, low)
-            if (k == ks[count - 1]) continue
+            if (k <= ks[count - 1]) continue
             val at = (rampLength * sqrt(step / radius) / BandGrid).roundToInt() * BandGrid
             if (at <= starts[count - 1] || at >= length) continue
             starts[count] = at
@@ -153,12 +168,16 @@ private class BandPlan {
                 before = max(before, r - (a - band.start))
                 after = max(after, a + r - band.end)
             }
-            if (band.k >= 2) {
-                // half/quarter-res bands are tiny (~70-280 kb), so recording the full box keeps one fixed layerSize forever across all animating radii
+            if (band.k >= 4 || count == 1) {
+                // quarter-res and single-band blurs are tiny, so recording the full box keeps one fixed layer size
                 band.captureStart = 0f
                 band.captureEnd = length
+            } else if (band.k == 2) {
+                // half-res top band of a tall frost only records its needed top stretch, snapped to coarse chunks to reuse render targets
+                band.captureStart = 0f
+                band.captureEnd = minOf(length, ceil((band.end + after) / CaptureGrid) * CaptureGrid)
             } else {
-                // full-res sharp band always starts at 0 and buckets its end to halves of length (at most 2 fixed RT sizes instead of dozens)
+                // full-res sharp band always starts at 0 and buckets its end to halves of length
                 val half = ceil(length * 0.5f)
                 band.captureStart = 0f
                 band.captureEnd = if (band.end + after <= half) half else length
@@ -197,16 +216,39 @@ internal fun ProgressiveBlurBands(
     growDown: Boolean,
     across: Boolean,
     ramp: Float,
+    skipZeroBlur: Boolean = false,
+    obscured: (() -> Boolean)? = null,
     draw: DrawScope.(fullSize: Size) -> Unit,
 ) {
     val currentRadius by rememberUpdatedState(radius)
     val currentOffscreen by rememberUpdatedState(offscreen)
+    val currentObscured by rememberUpdatedState(obscured)
     val currentDraw by rememberUpdatedState(draw)
     val low = LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.LOW
-    // low quality only ever uses one band with no internal band clip, so skip allocating the extra frame layer too
-    val layer0 = rememberGraphicsLayer()
-    val layers = if (low) arrayOf(layer0) else arrayOf(layer0, rememberGraphicsLayer(), rememberGraphicsLayer())
-    val frames = if (low) null else arrayOf(rememberGraphicsLayer(), rememberGraphicsLayer(), rememberGraphicsLayer())
+    val graphicsContext = LocalGraphicsContext.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    // allocate band layers lazily on first blur pass so single-band bars never allocate extra copy layers
+    val layers = remember(graphicsContext) { arrayOfNulls<GraphicsLayer>(MaxBands) }
+    val frames = remember(graphicsContext) { arrayOfNulls<GraphicsLayer>(MaxBands) }
+    DisposableEffect(graphicsContext, lifecycleOwner) {
+        fun releaseAll() {
+            for (i in 0 until MaxBands) {
+                layers[i]?.let(graphicsContext::releaseGraphicsLayer)
+                layers[i] = null
+                frames[i]?.let(graphicsContext::releaseGraphicsLayer)
+                frames[i] = null
+            }
+        }
+        // drop blur offscreen layers when the app hides so background playback holds zero blur fbos
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) releaseAll()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            releaseAll()
+        }
+    }
     val plan = remember { BandPlan() }
     val effects = remember { Array(MaxBands) { BandEffect() } }
 
@@ -215,13 +257,29 @@ internal fun ProgressiveBlurBands(
             Modifier
                 .fillMaxSize()
                 .drawBehind {
+                    if (currentObscured?.invoke() == true) return@drawBehind
                     val full = size
                     val length = if (across) full.width else full.height
                     if (length <= 0f || full.minDimension <= 0f) return@drawBehind
                     val r = currentRadius()
+                    if (r <= 0.5f) {
+                        if (skipZeroBlur) return@drawBehind
+                        if (mask == null) {
+                            currentDraw(full)
+                        } else {
+                            val native = drawContext.canvas.nativeCanvas
+                            val saveCount = native.saveLayer(0f, 0f, full.width, full.height, null)
+                            try {
+                                currentDraw(full)
+                                drawRect(brush = mask, blendMode = BlendMode.DstIn)
+                            } finally {
+                                native.restoreToCount(saveCount)
+                            }
+                        }
+                        return@drawBehind
+                    }
                     // coarse quantization on animating progressive bars avoids rebuilding chained AGSL effects 30+ times during one scroll
                     val maxRadius = when {
-                        r <= 0.5f -> 0f
                         r <= 12f -> (r / 2f).roundToInt().coerceAtLeast(1) * 2f
                         else -> (r / 4f).roundToInt().coerceAtLeast(3) * 4f
                     }
@@ -245,7 +303,7 @@ internal fun ProgressiveBlurBands(
                             ceil(height / k).toInt().coerceAtLeast(1),
                         )
 
-                        val layer = layers[i]
+                        val layer = layers[i] ?: graphicsContext.createGraphicsLayer().also { layers[i] = it }
                         layer.record(layerSize) {
                             scale(1f / k, 1f / k, pivot = Offset.Zero) {
                                 translate(-left, -top) { currentDraw(full) }
@@ -257,8 +315,7 @@ internal fun ProgressiveBlurBands(
                         layer.clip = true
                         layer.compositingStrategy = if (isOffscreen) LayerCompositing.Offscreen else LayerCompositing.Auto
 
-                        // a single band covering the whole box has no inner seam clip, so drawing it scaled directly saves an entire offscreen fbo pass every frame
-                        val singleFullBand = frames == null ||
+                        val singleFullBand = low ||
                             (plan.count == 1 && band.captureStart <= 0f && band.captureEnd >= length && band.start <= 0f && band.end >= length)
                         if (singleFullBand) {
                             layer.pivotOffset = Offset.Zero
@@ -267,23 +324,26 @@ internal fun ProgressiveBlurBands(
                             layer.topLeft = IntOffset(left.roundToInt(), top.roundToInt())
                             drawLayer(layer)
                         } else {
+                            // keep both layers at small unscaled size and upscale on the parent canvas so hwui never allocates full-screen offscreen targets
                             layer.scaleX = 1f
                             layer.scaleY = 1f
                             layer.topLeft = IntOffset.Zero
-                            val frame = frames[i]
+                            val frame = frames[i] ?: graphicsContext.createGraphicsLayer().also { frames[i] = it }
                             frame.record(layerSize) { drawLayer(layer) }
                             frame.compositingStrategy = LayerCompositing.Offscreen
                             frame.pivotOffset = Offset.Zero
-                            frame.scaleX = k
-                            frame.scaleY = k
-                            frame.topLeft = IntOffset(left.roundToInt(), top.roundToInt())
+                            frame.scaleX = 1f
+                            frame.scaleY = 1f
+                            frame.topLeft = IntOffset.Zero
                             frame.clip = true
-
-                            // only the band's own stretch shows; the rest of its picture is there for the taps
                             if (across) {
-                                clipRect(left = shownFrom, top = 0f, right = shownTo, bottom = full.height) { drawLayer(frame) }
+                                clipRect(left = shownFrom, top = 0f, right = shownTo, bottom = full.height) {
+                                    translate(left, top) { scale(k, k, pivot = Offset.Zero) { drawLayer(frame) } }
+                                }
                             } else {
-                                clipRect(left = 0f, top = shownFrom, right = full.width, bottom = shownTo) { drawLayer(frame) }
+                                clipRect(left = 0f, top = shownFrom, right = full.width, bottom = shownTo) {
+                                    translate(left, top) { scale(k, k, pivot = Offset.Zero) { drawLayer(frame) } }
+                                }
                             }
                         }
                     }

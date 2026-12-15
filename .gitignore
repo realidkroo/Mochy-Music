@@ -60,6 +60,8 @@ docs/*
 !docs/assets/
 !docs/wiki/
 !docs/modules/
+!docs/.well-known/
+!docs/privacy.html
 
 # Logs, crash dumps & API response dumps
 *.log

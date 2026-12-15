@@ -94,6 +94,8 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
     private val routeFailed = HashSet<String>()
     @Volatile private var directReleasedAt = 0L
     private val remembered = HashMap<String, Double>()
+    // bit-perfect's own volume, kept from song to song since each new format opens a new output
+    @Volatile private var softVolumeDb: Double? = null
     private val volumeWork = Executors.newSingleThreadExecutor { Thread(it, "AudioPassVolume").apply { isDaemon = true } }
     private val pendingVolume = AtomicReference<Double?>(null)
     private val volumeListeners = mutableListOf<WeakReference<() -> Unit>>()
@@ -292,7 +294,7 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) throw PassFailure("needs android 14")
             val device = usbOutput() ?: throw PassFailure("no usb dac")
             outputs.releaseMixer()
-            MixerPass.open(audio, device, rate, channels, bits)
+            MixerPass.open(audio, device, rate, channels, bits, softVolumeDb ?: phoneVolumeDb(audio))
         }
         AudioPassMode.EXCLUSIVE_USB -> ExclusivePass.open(usbOutput() ?: throw PassFailure("no usb dac"), rate, channels, bits)
         AudioPassMode.EXCLUSIVE_DAC -> ExclusivePass.open(wiredOutput() ?: throw PassFailure("no headphones"), rate, channels, bits)
@@ -359,9 +361,9 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
         if (pendingVolume.getAndSet(db) != null) return
         volumeWork.execute {
             val target = pendingVolume.getAndSet(null) ?: return@execute
-            val pass = synchronized(this) { active as? UsbPass } ?: return@execute
-            runCatching { pass.setVolume(target) }
-                .onSuccess { publishVolume() }
+            val pass = synchronized(this) { active } ?: return@execute
+            runCatching { pass.setOwnVolume(target) }
+                .onSuccess { if (it) publishVolume() }
                 .onFailure { Timber.tag("AudioPass").w(it, "dac volume change failed") }
         }
     }
@@ -387,10 +389,21 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
 
     @Synchronized
     private fun publishVolume() {
-        val pass = active as? UsbPass
-        _dacVolume.value = pass?.volume?.let { DacVolume(it.minDb, it.maxDb, it.currentDb) }
-        pass?.let { p -> usb.device()?.let { remembered[dacKey(it.vendorId, it.productId)] = p.volume?.currentDb ?: return@let } }
+        val pass = active
+        val volume = pass?.ownVolume
+        _dacVolume.value = volume
+        if (pass is UsbPass) {
+            usb.device()?.let { remembered[dacKey(it.vendorId, it.productId)] = volume?.currentDb ?: return@let }
+        } else if (volume != null) {
+            softVolumeDb = volume.currentDb
+        }
         notifyVolume()
+    }
+
+    // the first bit-perfect song starts where the phone's own volume was, never louder
+    private fun phoneVolumeDb(audio: AudioManager): Double {
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        return dbAt(SoftVolume, audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max)
     }
 
     private fun notifyVolume() {
@@ -423,6 +436,9 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
 
         // below this the dac's range is all silence anyway, so the bar's travel starts here
         private const val FloorDb = -80.0
+
+        /** the range of the volume mochy sets itself on bit-perfect output, where android sets none */
+        val SoftVolume = DacVolume(FloorDb, 0.0, 0.0)
 
         private val LosslessTypes = setOf(MimeTypes.AUDIO_FLAC, MimeTypes.AUDIO_ALAC, MimeTypes.AUDIO_RAW, MimeTypes.AUDIO_WAV)
 

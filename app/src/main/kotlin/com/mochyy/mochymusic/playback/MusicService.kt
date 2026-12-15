@@ -82,6 +82,7 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
+import com.mochyy.mochymusic.importer.LocalSongRemoval
 import com.mochyy.mochymusic.utils.followAppProxy
 import com.mochyy.mochymusic.utils.hasOriginIsland
 import com.mochyy.mochymusic.backend.CatalogBackend
@@ -114,6 +115,11 @@ import com.mochyy.mochymusic.constants.SkipBlendKey
 import com.mochyy.mochymusic.constants.SkipBlendAheadKey
 import com.mochyy.mochymusic.constants.SkipBlendAheadMax
 import com.mochyy.mochymusic.constants.StudioForVideosKey
+import com.mochyy.mochymusic.constants.FastStartUpgradeKey
+import com.mochyy.mochymusic.constants.ProviderWaitDefaultSeconds
+import com.mochyy.mochymusic.constants.ProviderWaitKey
+import com.mochyy.mochymusic.constants.ProviderWaitMaxSeconds
+import com.mochyy.mochymusic.constants.ProviderWaitMinSeconds
 import com.mochyy.mochymusic.constants.CrossmixMode
 import com.mochyy.mochymusic.constants.HiFiResamplerKey
 import com.mochyy.mochymusic.constants.HiResOutputKey
@@ -301,6 +307,7 @@ import java.io.ObjectOutputStream
 import java.time.LocalDateTime
 import javax.inject.Inject
 import kotlin.coroutines.coroutineContext
+import kotlin.math.pow
 import kotlin.time.Duration.Companion.seconds
 
 private const val INSTANT_SILENCE_SKIP_STEP_MS = 15_000L
@@ -606,6 +613,18 @@ class MusicService :
 
     // "studio version for music videos": a music video plays its song's studio upload when there is one
     @Volatile private var studioForVideos = false
+    // fast start: youtube starts a song at once while a lossless provider ahead of it is asked, and the lossless copy is faded in once it's loaded
+    @Volatile private var fastStartUpgrade = true
+    private val qualityUpgrader by lazy { QualityUpgradeDirector({ scope }, QualityUpgradeHost()) }
+    /** the note the player shows while a song moves over to its better copy */
+    val qualityUpgrade: StateFlow<QualityUpgradeNotice?> get() = qualityUpgrader.notice
+    private class UpgradedStream(val providerId: String, val stream: com.mochyy.mochymusic.module.SourceStream, val at: Long = System.currentTimeMillis())
+    // copies found lately, so the song coming round again plays its copy at once, and songs no provider ahead of youtube had
+    private val upgradedStreams = java.util.concurrent.ConcurrentHashMap<String, UpgradedStream>()
+    private val upgradeMissedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    // each player's listening time, so a song swapped onto its better copy counts as one listen with both parts added up
+    private val playerStats = java.util.WeakHashMap<Player, PlaybackStatsListener>()
+    private val carriedPlayTimeMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
     // the outgoing song keeps its own normalisation until it's let go, a shared one got the next song's gain mid-fade
     private var fadingLoudnessEnhancer: LoudnessEnhancer? = null
     private var loudnessEnhancerSessionId = C.AUDIO_SESSION_ID_UNSET
@@ -935,6 +954,12 @@ class MusicService :
     )
     @Volatile
     private var needsFinePositionWake = true
+
+    /** true while in a listen 2gather room: the position is read finely and silence is never skipped, since either would pull this phone off the room's time */
+    val roomMode = MutableStateFlow(false)
+
+    /** a tiny speed change (0.985 to 1.015) that pulls this phone back in step with the room; 1 outside a room */
+    val roomSpeedNudge = MutableStateFlow(1f)
     // lyrics in the notification rest while nobody can see them
     private val screenOnFlow = MutableStateFlow(true)
     private var screenReceiverRegistered = false
@@ -986,7 +1011,7 @@ class MusicService :
 
     // floating, car, island lyrics and lock screen player follow the song after the app hides, so the playback thread reads their flags live
     private fun wantsFinePosition(): Boolean =
-        needsFinePositionWake || floatingLyrics?.isOpen == true || carLyrics?.isActive == true || islandLyrics?.isActive == true ||
+        needsFinePositionWake || roomMode.value || floatingLyrics?.isOpen == true || carLyrics?.isActive == true || islandLyrics?.isActive == true ||
             com.mochyy.mochymusic.ui.player.lockscreen.LockScreenController.isVisible
 
     // the session's new wrapper, with the old one let go so it can't keep a finished player alive
@@ -1026,6 +1051,8 @@ class MusicService :
         recoveredSongs.retainAll(keepIds)
         musicVideoAudioSongs.retainAll(keepIds)
         forcedRoutes.keys.retainAll(keepIds)
+        upgradedStreams.keys.retainAll(keepIds)
+        upgradeMissedAt.keys.retainAll(keepIds)
         currentMediaIdRetryCount.keys.retainAll(keepIds)
         if (artistPhotos.size > 64) artistPhotos.clear()
         if (artistPhotoAsked.size > 128) artistPhotoAsked.clear()
@@ -1241,9 +1268,11 @@ class MusicService :
         // audio fx speed and pitch go on the playing player, the equalizer and effects update live without a reload
         scope.launch {
             // a song with its own speed and pitch plays at those, every other song at audio lab's
-            combine(audioLab.playback, songTuning.all, currentMediaMetadata) { settings, tunings, metadata ->
-                tunings[metadata?.id]?.let { PlaybackParameters(it.speed, it.pitch) }
+            combine(audioLab.playback, songTuning.all, currentMediaMetadata, roomSpeedNudge) { settings, tunings, metadata, nudge ->
+                val base = tunings[metadata?.id]?.let { PlaybackParameters(it.speed, it.pitch) }
                     ?: PlaybackParameters(settings.speed, settings.pitch)
+                // the room's nudge rides on top; pitch stays, so it can't be heard
+                if (nudge == 1f) base else PlaybackParameters(base.speed * nudge, base.pitch)
             }
                 .distinctUntilChanged()
                 // a dragged slider sends dozens of steps a second; the player takes the latest one at most every SpeedApplyGapMs
@@ -1452,8 +1481,7 @@ class MusicService :
                 transport.effect = effect
             }
 
-        dataStore.data
-            .map { (it[SkipSilenceKey] ?: false) to (it[SkipSilenceInstantKey] ?: false) }
+        combine(dataStore.data, roomMode) { prefs, inRoom -> ((prefs[SkipSilenceKey] ?: false) && !inRoom) to (prefs[SkipSilenceInstantKey] ?: false) }
             .distinctUntilChanged()
             .collectLatest(scope) { (skipSilence, instantSkip) ->
                 player.skipSilenceEnabled = skipSilence
@@ -1600,6 +1628,24 @@ class MusicService :
                 prefetchNeighbours()
             }
 
+        dataStore.data
+            .map { (it[ProviderWaitKey] ?: ProviderWaitDefaultSeconds).coerceIn(ProviderWaitMinSeconds, ProviderWaitMaxSeconds) }
+            .distinctUntilChanged()
+            .collect(scope) { seconds -> com.mochyy.mochymusic.modules.ProviderWait.ms = seconds * 1000L }
+
+        dataStore.data
+            .map { it[FastStartUpgradeKey] ?: true }
+            .distinctUntilChanged()
+            .collect(scope) { enabled ->
+                val changed = fastStartUpgrade != enabled
+                fastStartUpgrade = enabled
+                if (!enabled) {
+                    cancelQualityUpgrade()
+                } else if (changed && isPlayerReady.value) {
+                    player.currentMediaItem?.mediaId?.let { maybeStartQualityUpgrade(it) }
+                }
+            }
+
         if (dataStore.get(PersistentQueueKey, true)) {
             val queueFile = filesDir.resolve(PERSISTENT_QUEUE_FILE)
             if (queueFile.exists()) {
@@ -1693,7 +1739,10 @@ class MusicService :
         }
     }
 
-    private fun createExoPlayer(publish: Boolean = true): ExoPlayer {
+    private fun createExoPlayer(
+        publish: Boolean = true,
+        mediaSourceFactory: androidx.media3.exoplayer.source.MediaSource.Factory? = null,
+    ): ExoPlayer {
         val eqProcessor = CustomEqualizerAudioProcessor()
         equalizerService.addAudioProcessor(eqProcessor)
         // this player's song's ReplayGain, read from its file's tags when its tracks change
@@ -1782,6 +1831,7 @@ class MusicService :
             reverb = reverbProcessor,
             loudness = loudnessProcessor,
             eightD = eightDProcessor,
+            seatPan = com.mochyy.mochymusic.eq.audio.SeatPanAudioProcessor(),
             silence = silenceProcessor,
             haptic = hapticAudioProcessor,
             crossmix = crossmixProcessor,
@@ -1789,7 +1839,7 @@ class MusicService :
 
         val player = ExoPlayer.Builder(this)
             .setLoadControl(loadControl)
-            .setMediaSourceFactory(createMediaSourceFactory())
+            .setMediaSourceFactory(mediaSourceFactory ?: createMediaSourceFactory())
             .setRenderersFactory(createRenderersFactory(chainProcessor, crossmixProcessor, replayGain, trackLevel, spectrum, inspector, mixerProcessor))
             .setHandleAudioBecomingNoisy(true)
             // local wake lock keeps background audio smooth without locking the wifi radio out of power-save mode
@@ -1809,6 +1859,8 @@ class MusicService :
                 if (player !== this@MusicService.player) updateTrackLevel(player)
                 val mediaId = player.currentMediaItem?.mediaId
                 val format = StreamFacts.selectedAudio(tracks)
+                // a better copy still loading stays out of the badge until it's heard
+                if (player === qualityUpgrader.standby) return
                 if (mediaId != null && format != null) recordDecodedFormat(mediaId, format)
                 // audio no decoder takes plays on in silence, so only the main player's song is checked and a crossmix's next one waits
                 if (mediaId != null && player === this@MusicService.player &&
@@ -1838,7 +1890,7 @@ class MusicService :
                 val transitions = transitionModeOf(prefs) != CrossmixMode.OFF || activePlaylistMixItEnabled
                 setOffloadEnabled(if (transitions) false else offload)
                 skipSilenceEnabled = prefs[SkipSilenceKey] ?: false
-                addAnalyticsListener(PlaybackStatsListener(false, this@MusicService))
+                addAnalyticsListener(PlaybackStatsListener(false, this@MusicService).also { playerStats[this] = it })
 
             }
         if (publish) _playerFlow.value = player
@@ -2317,7 +2369,8 @@ class MusicService :
     }
 
     private fun updateNotification() {
-        mediaSession.setCustomLayout(
+        // the extra buttons stay in the overflow, as a custom layout the heart slid into next's spot whenever next was missing for a moment and a tap meant to skip liked the song
+        mediaSession.setMediaButtonPreferences(
             listOf(
                 CommandButton
                     .Builder()
@@ -2335,6 +2388,7 @@ class MusicService :
                     .setIconResId(if (currentSong.value?.song?.liked == true) R.drawable.ic_heart else R.drawable.ic_heart_outline)
                     .setSessionCommand(CommandToggleLike)
                     .setEnabled(currentSong.value != null)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
                 CommandButton
                     .Builder()
@@ -2356,18 +2410,21 @@ class MusicService :
                             else -> throw IllegalStateException()
                         },
                     ).setSessionCommand(CommandToggleRepeatMode)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
                 CommandButton
                     .Builder()
                     .setDisplayName(getString(if (player.shuffleModeEnabled) R.string.action_shuffle_off else R.string.action_shuffle_on))
                     .setIconResId(if (player.shuffleModeEnabled) R.drawable.shuffle_on else R.drawable.shuffle)
                     .setSessionCommand(CommandToggleShuffle)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
                 CommandButton.Builder()
                     .setDisplayName(getString(R.string.start_radio))
                     .setIconResId(R.drawable.radio)
                     .setSessionCommand(CommandToggleStartRadio)
                     .setEnabled(currentSong.value != null)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
             ),
         )
@@ -2475,8 +2532,9 @@ class MusicService :
     // a queue's songs, with the ones the listener hides already taken out unless that would leave the queue empty
     private suspend fun readQueue(queue: Queue): Queue.Status =
         withContext(Dispatchers.IO) {
-            val raw = queue.getInitialStatus()
-                .filterExplicit(dataStore.get(HideExplicitKey, false))
+            val status = queue.getInitialStatus()
+            if ((queue as? ListQueue)?.exactHandoff == true) return@withContext status
+            val raw = status.filterExplicit(dataStore.get(HideExplicitKey, false))
             val filtered = raw.filterVideoSongs(dataStore.get(HideVideoSongsKey, false))
             if (filtered.items.isEmpty() && raw.items.isNotEmpty()) raw else filtered
         }
@@ -2503,7 +2561,7 @@ class MusicService :
         initialQueueLoading = true
         // shuffle stays on for a new playlist like spotify, except a mix it playlist played in order so track pairs stay together
         val persistShuffleAcrossQueues = dataStore.get(PersistentShuffleAcrossQueuesKey, true)
-        if (!persistShuffleAcrossQueues || listQueue?.disableShuffle == true) {
+        if (!persistShuffleAcrossQueues || listQueue?.disableShuffle == true || listQueue?.exactHandoff == true) {
             player.shuffleModeEnabled = false
         }
 
@@ -2516,7 +2574,7 @@ class MusicService :
         }
         scope.launch(SilentHandler) {
             try {
-                loadInitialQueue(queue, generation, playWhenReady, blend, read, manual)
+                loadInitialQueue(queue, generation, playWhenReady, blend, read, if (listQueue?.exactHandoff == true) emptyList() else manual)
             } finally {
                 if (generation == queueGeneration) {
                     initialQueueLoading = false
@@ -2750,6 +2808,7 @@ class MusicService :
         if (!playerInitialized.value) return
         if (initialQueueLoading || runwayJob?.isActive == true) return
         if (player.mediaItemCount == 0) return
+        if ((currentQueue as? ListQueue)?.exactHandoff == true && player.playbackState != Player.STATE_ENDED) return
         if (dataStore.get(DisableLoadMoreWhenRepeatAllKey, false) && player.repeatMode == REPEAT_MODE_ALL) return
         val lowOnSongs = upcomingItemCount(QUEUE_RUNWAY_SIZE + 1) <= QUEUE_RUNWAY_SIZE
         val previewOnly = !lowOnSongs && wantsAutoplayPreview()
@@ -3300,6 +3359,11 @@ class MusicService :
             val songToToggle = currentSong.first()
             songToToggle?.let {
                 val isInLibrary = it.song.inLibrary != null
+                // a file from the phone stays in the local list while its row is there, so taking it out of the library removes it the way the song menu's remove from list does
+                if (isInLibrary && LocalSongRemoval.isPhoneFile(it.id)) {
+                    LocalSongRemoval.remove(this@MusicService, listOf(it.id))
+                    return@let
+                }
                 val token = if (isInLibrary) it.song.libraryRemoveToken else it.song.libraryAddToken
 
                 token?.let { feedbackToken ->
@@ -3507,6 +3571,9 @@ class MusicService :
         reason: Int,
     ) {
         clearStreamFailure()
+        cancelQualityUpgrade()
+        // a quality swap's level trim was for the song it swapped
+        playerTrackLevels[player]?.match = 1f
         // a gapless change is already playing, only a song that has to load gets timed
         songLoadingSince = if (player.playbackState == Player.STATE_READY) 0L else android.os.SystemClock.elapsedRealtime()
         if (!promotingCrossmix) crossmixDirector.onItemChanged()
@@ -3567,6 +3634,9 @@ class MusicService :
         if (dataStore.get(PersistentQueueKey, true)) {
             saveQueueToDisk()
         }
+        if (player.playbackState == Player.STATE_READY) {
+            mediaItem?.mediaId?.let { maybeStartQualityUpgrade(it) }
+        }
     }
 
     override fun onPlaybackStateChanged(
@@ -3609,9 +3679,11 @@ class MusicService :
                 com.mochyy.mochymusic.utils.PlaybackLogManager.log(com.mochyy.mochymusic.utils.PlaybackLogLevel.INFO, "Ready to play in $tookMs ms", player.currentMediaItem?.mediaId)
             }
             scheduleCrossfade()
+            player.currentMediaItem?.mediaId?.let { maybeStartQualityUpgrade(it) }
         }
 
         if (playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED) {
+            cancelQualityUpgrade()
             scrobbleTimer.onSongStop()
             playReporter.onSongStop()
         }
@@ -4475,6 +4547,17 @@ class MusicService :
         }
     }
 
+    // names the song that couldn't play, without it a song skipped or dropped from a playlist left no clue which one it was
+    private fun failedSongTitle(mediaId: String): String {
+        val title = currentMediaMetadata.value?.takeIf { it.id == mediaId }?.title
+            ?: runCatching { runBlocking(Dispatchers.IO) { database.song(mediaId).first()?.song?.title } }.getOrNull()
+        return if (title.isNullOrBlank()) {
+            getString(R.string.error_stream_unavailable_title)
+        } else {
+            getString(R.string.error_stream_unavailable_song_title, title)
+        }
+    }
+
     private fun notifyPlaybackError(title: String, message: String) {
         runCatching {
             val nm = getSystemService(NotificationManager::class.java) ?: return
@@ -4584,7 +4667,7 @@ class MusicService :
                     else -> {
                         val reason = friendlyReason(throwable)
                         if (mediaId !in listeningOnlyStreams) {
-                            notifyPlaybackError(getString(R.string.error_stream_unavailable_title), reason)
+                            notifyPlaybackError(failedSongTitle(mediaId), reason)
                         }
                         throw PlaybackException(
                             reason,
@@ -4768,7 +4851,15 @@ class MusicService :
         return true
     }
 
-    private fun createMediaSourceFactory(): androidx.media3.exoplayer.source.MediaSource.Factory {
+    // a stream found ahead for one song, handed to the first lookup of it and then forgotten, so a replay asks the usual way
+    private class PreResolvedStream(val mediaId: String, val stream: com.mochyy.mochymusic.playback.custom.CustomStreamResult) {
+        private val taken = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        fun take(id: String): com.mochyy.mochymusic.playback.custom.CustomStreamResult? =
+            if (id == mediaId && taken.compareAndSet(false, true)) stream else null
+    }
+
+    private fun createMediaSourceFactory(preResolved: PreResolvedStream? = null): androidx.media3.exoplayer.source.MediaSource.Factory {
         val defaultFactory = DefaultMediaSourceFactory(
             createDataSourceFactory(),
             androidx.media3.extractor.DefaultExtractorsFactory(),
@@ -4788,13 +4879,16 @@ class MusicService :
                         }
                         factory
                     },
-                    fetcherAction = { mediaId ->
+                    fetcherAction = fetch@{ mediaId ->
+                        // a better copy loads as it was found, and what plays where is only said once it's heard
+                        preResolved?.take(mediaId)?.let { return@fetch it }
                         val forced = forcedRoutes.containsKey(mediaId)
                         ((if (forced) null else deviceStream(mediaItem)) ?: routeStream(mediaId)).also { stream ->
                             if (stream != null) playingStreams[mediaId] = stream else playingStreams.remove(mediaId)
                         }
                     },
-                    onSourceResolved = { mediaId, source ->
+                    onSourceResolved = resolved@{ mediaId, source ->
+                        if (preResolved?.mediaId == mediaId && preResolved.stream.source == source) return@resolved
                         resolvedStreamSources[mediaId] = source
                         Handler(Looper.getMainLooper()).post {
                             if (player.currentMediaItem?.mediaId == mediaId) {
@@ -5009,18 +5103,24 @@ class MusicService :
     ) {
         val mediaItem = eventTime.timeline.getWindow(eventTime.windowIndex, Timeline.Window()).mediaItem
         val historyDurationMs = dataStore[HistoryDuration]?.times(1000f) ?: 30000f
+        // what the song played on its first copy before a quality swap took over
+        val playTimeMs = playbackStats.totalPlayTimeMs + (carriedPlayTimeMs.remove(mediaItem.mediaId) ?: 0L)
+        // a real listen streamed from monochrome counts toward the day's ask for support
+        if (playTimeMs >= historyDurationMs && resolvedSourceIds[mediaItem.mediaId] == com.mochyy.mochymusic.module.monochrome.MonochromeModule.Id) {
+            scope.launch(Dispatchers.IO) { com.mochyy.mochymusic.modules.MonochromeSupport.countSong(dataStore) }
+        }
 
-        if (playbackStats.totalPlayTimeMs >= historyDurationMs &&
+        if (playTimeMs >= historyDurationMs &&
             !dataStore.get(PauseListenHistoryKey, false)
         ) {
             database.query {
-                incrementTotalPlayTime(mediaItem.mediaId, playbackStats.totalPlayTimeMs)
+                incrementTotalPlayTime(mediaItem.mediaId, playTimeMs)
                 try {
                     insert(
                         Event(
                             songId = mediaItem.mediaId,
                             timestamp = LocalDateTime.now(),
-                            playTime = playbackStats.totalPlayTimeMs,
+                            playTime = playTimeMs,
                         ),
                     )
                 } catch (_: SQLException) {
@@ -5028,11 +5128,11 @@ class MusicService :
             }
             val meta = mediaItem.metadata
             if (meta != null) {
-                serviceSyncEngine.recordLocalPlay(meta, playbackStats.totalPlayTimeMs)
+                serviceSyncEngine.recordLocalPlay(meta, playTimeMs)
             } else {
                 scope.launch(Dispatchers.IO) {
                     database.song(mediaItem.mediaId).firstOrNull()?.toMediaMetadata()?.let { dbMeta ->
-                        serviceSyncEngine.recordLocalPlay(dbMeta, playbackStats.totalPlayTimeMs)
+                        serviceSyncEngine.recordLocalPlay(dbMeta, playTimeMs)
                     }
                 }
             }
@@ -5181,6 +5281,12 @@ class MusicService :
 
     override fun onDestroy() {
         isRunning = false
+        runCatching {
+            dagger.hilt.android.EntryPointAccessors
+                .fromApplication(applicationContext, com.mochyy.mochymusic.di.SocialsEntryPoint::class.java)
+                .together()
+                .onAppClosing()
+        }
         LinkPlayer.musicStopped()
         if (!isTelevision() && PhoneLinkHost.hasPairedDevices(this)) phoneLink.get().musicStopped()
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.removeObserver(appLifecycleObserver)
@@ -5233,6 +5339,7 @@ class MusicService :
             runCatching { sec.release() }
         }
         secondaryPlayer = null
+        cancelQualityUpgrade()
         fadingPlayer?.let { fading ->
             unregisterEqualizer(fading)
             runCatching { fading.release() }
@@ -5263,9 +5370,21 @@ class MusicService :
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         if (dataStore.get(StopPlaybackOnTaskRemovedKey, false)) {
+            runCatching {
+                dagger.hilt.android.EntryPointAccessors
+                    .fromApplication(applicationContext, com.mochyy.mochymusic.di.SocialsEntryPoint::class.java)
+                    .together()
+                    .onAppClosing()
+            }
             player.stop()
             stopSelf()
         } else if (!player.isPlaying) {
+            runCatching {
+                dagger.hilt.android.EntryPointAccessors
+                    .fromApplication(applicationContext, com.mochyy.mochymusic.di.SocialsEntryPoint::class.java)
+                    .together()
+                    .onAppClosing()
+            }
             floatingLyrics?.dismissFromTaskRemoval()
         }
         super.onTaskRemoved(rootIntent)
@@ -5453,9 +5572,9 @@ class MusicService :
     private fun initializeCast() {
         if (dataStore.get(com.mochyy.mochymusic.constants.EnableGoogleCastKey, true)) {
             try {
+                // defer heavy cast sdk setup until the output sheet starts discovery
                 castConnectionHandler = CastConnectionHandler(this, scope, this)
-                castConnectionHandler?.initialize()
-                timber.log.Timber.d("Google Cast initialized")
+                timber.log.Timber.d("Google Cast handler ready")
             } catch (e: Exception) {
                 timber.log.Timber.e(e, "Failed to initialize Google Cast")
             }
@@ -5622,10 +5741,11 @@ class MusicService :
         }
     }
 
-    // only songs youtube plays get their start fetched ahead: a source module's stream is found and cached its own way
+    // only songs youtube plays get their start fetched ahead: a source module's stream is found and cached its own way, and fast start begins on youtube too
     private fun canFetchAhead(): Boolean =
         !com.mochyy.mochymusic.utils.OfflineMode.isOn &&
-            sourceModules.order.value.firstOrNull { sourceModules.isUsable(it) } == com.mochyy.mochymusic.modules.SourceModules.YouTubeId
+            (sourceModules.order.value.firstOrNull { sourceModules.isUsable(it) } == com.mochyy.mochymusic.modules.SourceModules.YouTubeId ||
+                (fastStartAllowed() && canFastStart(emptySet())))
 
     // an imported file, a download or a song on the linked phone: it starts at once with nothing to fetch
     private fun onThePhone(mediaId: String): Boolean =
@@ -5656,6 +5776,11 @@ class MusicService :
             found += index
         }
         return found
+    }
+
+    /** Listen 2gather's next song, read ahead like the queue's neighbours, so switching to it doesn't wait on the network. */
+    fun warmRoomNext(mediaId: String) {
+        scope.launch(Dispatchers.IO) { runCatching { warmStart(mediaId) } }
     }
 
     // reads a song's first bytes through the player's own data source, which keeps them in the player's cache
@@ -5948,7 +6073,8 @@ class MusicService :
             uri?.scheme == "content" || uri?.scheme == "file" -> uri.toString()
             // an imported file queued by id only would otherwise be looked up on youtube
             mediaId.startsWith("LOCAL_") -> database.song(mediaId).first()?.song?.localUri
-            else -> null
+            // a download moved to local keeps its youtube id, so its file is looked up the same way
+            else -> database.song(mediaId).first()?.song?.takeIf { it.isLocal }?.localUri
         }
         if (file != null) {
             forgetModuleFacts(mediaId)
@@ -6017,6 +6143,11 @@ class MusicService :
         val skip = recentFailures(mediaId)
         // a fresh lookup: a notice from one that never got to play no longer holds
         if (skip.isEmpty()) decoderNotices.remove(mediaId)
+        // fast start: youtube starts the song at once and its lossless copy is faded in once it's loaded, or a copy found lately plays straight away
+        if (fastStartAllowed() && canFastStart(skip)) {
+            reusableUpgrade(mediaId, skip)?.let { return it }
+            return youTubeRoute(mediaId)
+        }
         // songs that only YouTube has (and the common case of YouTube first) need no lookup
         val first = sourceModules.order.value.firstOrNull { it !in skip && sourceModules.isUsableForStream(it) }
         if (first == com.mochyy.mochymusic.modules.SourceModules.YouTubeId) return youTubeRoute(mediaId)
@@ -6055,22 +6186,189 @@ class MusicService :
         module: com.mochyy.mochymusic.module.SourceModule,
         stream: com.mochyy.mochymusic.module.SourceStream,
     ): com.mochyy.mochymusic.playback.custom.CustomStreamResult {
-        resolvedSourceIds[mediaId] = module.info.id
-        // the youtube path saves the song, a module has to as well or its plays never reach history
-        scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
-        val cacheKey = "$ModuleCacheKeyPrefix${module.info.id}|$mediaId"
+        noteModuleStream(mediaId, module.info.id, module.info.name, stream)
+        return moduleStreamResult(mediaId, module.info.id, module.info.name, stream)
+    }
+
+    // what a player needs to fetch a module's stream, without telling anything the song plays from it yet
+    private fun moduleStreamResult(
+        mediaId: String,
+        providerId: String,
+        providerName: String,
+        stream: com.mochyy.mochymusic.module.SourceStream,
+    ): com.mochyy.mochymusic.playback.custom.CustomStreamResult {
+        val cacheKey = "$ModuleCacheKeyPrefix$providerId|$mediaId"
         moduleStreamHeaders[cacheKey] = stream.headers
-        streamFacts.update { it + (mediaId to StreamFacts(codec = stream.codec, fromModule = true)) }
-        notePlayingFrom(mediaId, PlayingFrom(module.info.id, module.info.name, stream.qualityLabel, stream.matched.id))
-        Timber.tag("StreamFetch").i("$mediaId plays from ${module.info.name}: ${stream.matched.title} · ${stream.qualityLabel}")
         return com.mochyy.mochymusic.playback.custom.CustomStreamResult(
             streamUrl = stream.url,
             isHls = stream.format == com.mochyy.mochymusic.module.StreamFormat.Hls,
             isDash = stream.format == com.mochyy.mochymusic.module.StreamFormat.Dash,
-            source = "${module.info.name} · ${stream.qualityLabel}",
+            source = "$providerName · ${stream.qualityLabel}",
             widevineLicense = (stream.drm as? com.mochyy.mochymusic.module.StreamDrm.Widevine)?.license,
             cacheKey = cacheKey,
         )
+    }
+
+    // the song plays from this module now: its badge, its "playing from" and its place in history
+    private fun noteModuleStream(mediaId: String, providerId: String, providerName: String, stream: com.mochyy.mochymusic.module.SourceStream) {
+        resolvedSourceIds[mediaId] = providerId
+        // the youtube path saves the song, a module has to as well or its plays never reach history
+        scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
+        streamFacts.update { it + (mediaId to StreamFacts(codec = stream.codec, fromModule = true)) }
+        notePlayingFrom(mediaId, PlayingFrom(providerId, providerName, stream.qualityLabel, stream.matched.id))
+        Timber.tag("StreamFetch").i("$mediaId plays from $providerName: ${stream.matched.title} · ${stream.qualityLabel}")
+    }
+
+    // fast start stays out of the way of data saver, offline mode, casting and an exclusive dac
+    private fun fastStartAllowed(): Boolean =
+        fastStartUpgrade && !com.mochyy.mochymusic.utils.OfflineMode.isOn &&
+            !com.mochyy.mochymusic.utils.DataSaver.isActive(this) &&
+            castConnectionHandler?.isCasting?.value != true &&
+            audioPass.status.value !is AudioPass.Status.Playing
+
+    // a lossless provider sits ahead of youtube in the order, so youtube can start the song while that one is asked; asks modules, so never on the main thread
+    private fun canFastStart(skip: Set<String>): Boolean {
+        val youTube = com.mochyy.mochymusic.modules.SourceModules.YouTubeId
+        if (youTube in skip || !sourceModules.isUsableForStream(youTube)) return false
+        return sourceModules.order.value.takeWhile { it != youTube }.any { id ->
+            val module = sourceModules.module(id)
+            id !in skip && module != null && sourceModules.isUsableForStream(id) &&
+                QualityAutoUpgrade.isLosslessConfigured(module, sourceModules.picks(id))
+        }
+    }
+
+    // a copy found for this song a little while ago plays straight away, its start likely still in the cache
+    private fun reusableUpgrade(mediaId: String, skip: Set<String>): com.mochyy.mochymusic.playback.custom.CustomStreamResult? {
+        val found = upgradedStreams[mediaId] ?: return null
+        val module = sourceModules.module(found.providerId)
+        val fresh = System.currentTimeMillis() - found.at < QualityAutoUpgrade.UpgradedMemoryMs
+        if (!fresh || module == null || found.providerId in skip || !sourceModules.isUsableForStream(found.providerId)) {
+            upgradedStreams.remove(mediaId)
+            return null
+        }
+        return moduleStream(mediaId, module, found.stream)
+    }
+
+    private fun missedRecently(mediaId: String): Boolean =
+        upgradeMissedAt[mediaId]?.let { System.currentTimeMillis() - it < QualityAutoUpgrade.MissedMemoryMs } == true
+
+    // a song fast start began on youtube moves over to its lossless copy once it's playing
+    private fun maybeStartQualityUpgrade(mediaId: String) {
+        if (!fastStartUpgrade || player.currentMediaItem?.mediaId != mediaId) return
+        if (_playingFrom.value[mediaId]?.providerId != com.mochyy.mochymusic.modules.SourceModules.YouTubeId) return
+        if (forcedRoutes.containsKey(mediaId) || missedRecently(mediaId) || !fastStartAllowed()) return
+        qualityUpgrader.start(mediaId)
+    }
+
+    private fun cancelQualityUpgrade() = qualityUpgrader.cancel()
+
+    // the copy a provider ahead of youtube has of the song, in the order's own say on who goes first
+    private suspend fun findBetterCopy(mediaId: String): QualityUpgradeDirector.Found? {
+        val skip = recentFailures(mediaId)
+        if (!canFastStart(skip)) return null
+        val track = trackQueryOf(mediaId) ?: return null
+        val route = sourceModules.route(track, skip) as? com.mochyy.mochymusic.modules.SourceModules.Route.Module ?: return null
+        val from = streamFacts.value[mediaId]?.codec ?: "OPUS"
+        val to = QualityAutoUpgrade.codecOf(route.stream)
+        // the same codec again would only swap one copy for another just like it
+        if (to.equals(from, ignoreCase = true)) return null
+        return QualityUpgradeDirector.Found(
+            mediaId = mediaId,
+            providerId = route.module.info.id,
+            providerName = route.module.info.name,
+            stream = route.stream,
+            fromCodec = QualityAutoUpgrade.spoken(from),
+            toCodec = QualityAutoUpgrade.spoken(to),
+        )
+    }
+
+    // the second player for a song's better copy: the same queue, order, speed and output, muted and paused until it's lined up
+    private fun createUpgradeStandby(found: QualityUpgradeDirector.Found, positionMs: Long): ExoPlayer {
+        val result = moduleStreamResult(found.mediaId, found.providerId, found.providerName, found.stream)
+        val standby = createExoPlayer(publish = false, mediaSourceFactory = createMediaSourceFactory(PreResolvedStream(found.mediaId, result)))
+        val items = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
+        standby.setMediaItems(items, player.currentMediaItemIndex, positionMs)
+        copyPlayOrder(from = player, to = standby)
+        standby.repeatMode = player.repeatMode
+        standby.shuffleModeEnabled = player.shuffleModeEnabled
+        standby.playbackParameters = player.playbackParameters
+        standby.volume = 0f
+        standby.playWhenReady = false
+        standby.prepare()
+        return standby
+    }
+
+    // the copy becomes the player everything follows, the session and notification with it, and the old one plays on underneath for the fade
+    private fun promoteUpgrade(standby: ExoPlayer, outgoing: ExoPlayer, found: QualityUpgradeDirector.Found) {
+        val mediaId = found.mediaId
+        // held like a crossfade, so skips, pause fades and crossmix keep their hands off both players meanwhile
+        isCrossfading = true
+        fadingPlayer = outgoing
+        updateFinePositionWake()
+        player = standby
+        _playerFlow.value = standby
+        announceEffectSession(standby.audioSessionId, open = true)
+        outgoing.removeListener(this)
+        outgoing.removeListener(sleepTimer)
+        outgoing.pauseAtEndOfMediaItems = true
+        standby.addListener(this)
+        standby.addListener(sleepTimer)
+        sleepTimer.player = standby
+        // the old copy's listening goes over to the new one, less what the new one played muted while it lined up
+        playerStats.remove(outgoing)?.let { stats ->
+            val before = stats.playbackStats?.totalPlayTimeMs ?: 0L
+            val muted = playerStats[standby]?.playbackStats?.totalPlayTimeMs ?: 0L
+            carriedPlayTimeMs.merge(mediaId, (before - muted).coerceAtLeast(0L), Long::plus)
+            outgoing.removeAnalyticsListener(stats)
+        }
+        try {
+            (mediaSession as MediaSession).player = wrapSessionPlayer(standby)
+        } catch (e: Exception) {
+            Timber.tag(TAG).e(e, "Failed to swap player in MediaSession")
+            com.mochyy.mochymusic.utils.PlaybackLogManager.log(com.mochyy.mochymusic.utils.PlaybackLogLevel.ERROR, "Notification didn't move to the better copy", e.toString())
+        }
+        // the badge turns over as the copy fades in, and the next play of the song reuses it
+        val result = moduleStreamResult(mediaId, found.providerId, found.providerName, found.stream)
+        noteModuleStream(mediaId, found.providerId, found.providerName, found.stream)
+        StreamFacts.selectedAudio(standby.currentTracks)?.let { recordDecodedFormat(mediaId, it) }
+        playingStreams[mediaId] = result
+        resolvedStreamSources[mediaId] = result.source ?: found.providerName
+        upgradedStreams[mediaId] = UpgradedStream(found.providerId, found.stream)
+        updateEightDReverb(audioLab.eightD.value)
+        com.mochyy.mochymusic.utils.PlaybackLogManager.log(
+            com.mochyy.mochymusic.utils.PlaybackLogLevel.INFO,
+            "Moved to ${found.providerName} (${found.fromCodec} to ${found.toCodec}) at ${com.mochyy.mochymusic.utils.makeTimeString(standby.currentPosition)}",
+            mediaId,
+        )
+    }
+
+    // the fade is over or cut short: the copy plays at its whole volume, the old player goes, and the song's end is planned again on the new one
+    private fun finishUpgrade(outgoing: ExoPlayer) {
+        if (!transport.isFading) runCatching { player.volume = targetVolume() }
+        releaseSidePlayer(outgoing, announced = true)
+        if (fadingPlayer === outgoing) fadingPlayer = null
+        isCrossfading = false
+        updateFinePositionWake()
+        if (crossmixDirectorInit) crossmixDirector.onItemChanged()
+        scheduleCrossfade()
+    }
+
+    // lets go of a second player and everything kept for it
+    private fun releaseSidePlayer(side: ExoPlayer, announced: Boolean) {
+        if (announced) runCatching { announceEffectSession(side.audioSessionId, open = false) }
+        runCatching {
+            side.stop()
+            side.clearMediaItems()
+            side.release()
+        }
+        playerCrossmixProcessors.remove(side)
+        playerSilenceProcessors.remove(side)
+        playerReplayGain.remove(side)
+        playerTrackLevels.remove(side)
+        playerSpectra.remove(side)
+        playerInspectors.remove(side)
+        unregisterEqualizer(side)
+        updateFinePositionWake()
     }
 
     private fun notePlayingFrom(mediaId: String, from: PlayingFrom) {
@@ -6208,6 +6506,9 @@ class MusicService :
         }
 
         override fun switchTo(mediaId: String, route: ForcedRoute, play: Boolean, fromStart: Boolean) {
+            // a provider picked by hand is kept, never swapped for a copy found behind its back
+            cancelQualityUpgrade()
+            upgradedStreams.remove(mediaId)
             forcedRoutes[mediaId] = route
             failedSources.remove(mediaId)
             failedSourcesAt.remove(mediaId)
@@ -6289,6 +6590,62 @@ class MusicService :
         override fun blendsSkips(): Boolean = canBlendSkip()
 
         override suspend fun getReady(mediaId: String) = warmPick(mediaId)
+    }
+
+    // what the quality upgrade needs from the service: the players, the providers and the levels
+    private inner class QualityUpgradeHost : QualityUpgradeDirector.Host {
+        override val currentPlayer: ExoPlayer get() = player
+
+        override fun canSwap(): Boolean =
+            !isCrossfading && fadingPlayer == null && secondaryPlayer == null && !transport.isFading &&
+                !(crossmixDirectorInit && crossmixDirector.isArmingOrRunning) &&
+                castConnectionHandler?.isCasting?.value != true &&
+                audioPass.status.value !is AudioPass.Status.Playing
+
+        override fun tailReservedMs(): Long =
+            if (crossfadeEnabled || activePlaylistMixItEnabled) crossfadeDuration.toLong() + UpgradeCrossmixTailMs else 0L
+
+        // the volume curve raises the volume to a power, so the share goes in under that root to come out as that share of the sound
+        override fun volumeFor(share: Float): Float {
+            val curve = audioFx.volumeCurve
+            val part = share.coerceIn(0f, 1f)
+            return targetVolume() * if (curve.enabled) part.pow(1f / curve.exponent.coerceIn(1f, 5f)) else part
+        }
+
+        override fun waitMs(): Long = com.mochyy.mochymusic.modules.ProviderWait.ms
+
+        override suspend fun find(mediaId: String): QualityUpgradeDirector.Found? = findBetterCopy(mediaId)
+
+        override fun onMissed(mediaId: String) {
+            upgradeMissedAt[mediaId] = System.currentTimeMillis()
+        }
+
+        override fun createStandby(found: QualityUpgradeDirector.Found, positionMs: Long): ExoPlayer = createUpgradeStandby(found, positionMs)
+
+        override fun promote(standby: ExoPlayer, outgoing: ExoPlayer, found: QualityUpgradeDirector.Found) = promoteUpgrade(standby, outgoing, found)
+
+        override fun finish(outgoing: ExoPlayer) = finishUpgrade(outgoing)
+
+        override fun discard(standby: ExoPlayer) = releaseSidePlayer(standby, announced = false)
+
+        override fun spectrumOf(player: ExoPlayer): com.mochyy.mochymusic.playback.audio.AudioSpectrum? = playerSpectra[player]
+
+        override fun heardGainDb(player: ExoPlayer): Float {
+            if (!audioFx.normalize) return 0f
+            val tags = playerReplayGain[player]
+            val level = playerTrackLevels[player]
+            val replayGain = tags?.linear(audioFx.replayGain, true) ?: 1f
+            val normalization = if (tags?.present == true) 1f else level?.linear ?: 1f
+            return 20f * kotlin.math.log10(replayGain * normalization) + (level?.boostDb ?: 0f)
+        }
+
+        override fun setMatch(player: ExoPlayer, linear: Float) {
+            playerTrackLevels[player]?.match = linear
+        }
+
+        override fun note(mediaId: String, message: String) {
+            com.mochyy.mochymusic.utils.PlaybackLogManager.log(com.mochyy.mochymusic.utils.PlaybackLogLevel.INFO, message, mediaId)
+        }
     }
 
     /** what the Crossmix director needs from the service: players, the session, the queue */
@@ -6549,6 +6906,8 @@ class MusicService :
 
         // start of the cache key for a module's stream, its own key keeps it apart from youtube's stream cached under the bare id
         const val ModuleCacheKeyPrefix = "module|"
+        // crossmix arms about nine seconds before its first move, so a quality swap stays this far clear of the crossfade
+        private const val UpgradeCrossmixTailMs = 12_000L
 
         // a blended skip crosses the two songs over in the fade's Length; never shorter than this, or it's a click
         const val SkipBlendMinMs = 300L

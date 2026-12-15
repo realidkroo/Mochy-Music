@@ -15,11 +15,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -64,12 +66,39 @@ private sealed interface SongRow {
 }
 
 // the rows a to z under their letters, the songs in that same order for play and shuffle, and the row each letter on the rail starts at
+@Immutable
 private class SongLayout(
     val rows: List<SongRow>,
     val ordered: List<Song>,
     val sections: List<IndexSection>,
     val firstRowOf: Map<String, Int>,
+    val totalSeconds: Int,
+    val coverUrl: String?,
 )
+
+// caches the last full a-to-z layout so reopening all songs lands populated on frame zero with no loading bones flash
+private object LibrarySongsLayoutCache {
+    @Volatile
+    private var cachedSongs: List<Song>? = null
+
+    @Volatile
+    private var cachedLayout: SongLayout? = null
+
+    fun get(songs: List<Song>, query: String): SongLayout? {
+        if (query.isNotBlank()) return null
+        val prev = cachedSongs ?: return null
+        if (prev === songs || (prev.size == songs.size && prev.firstOrNull()?.id == songs.firstOrNull()?.id && prev.lastOrNull()?.id == songs.lastOrNull()?.id)) {
+            return cachedLayout
+        }
+        return null
+    }
+
+    fun put(songs: List<Song>, query: String, layout: SongLayout) {
+        if (query.isNotBlank()) return
+        cachedSongs = songs
+        cachedLayout = layout
+    }
+}
 
 private fun songLayout(songs: List<Song>, query: String): SongLayout {
     val q = query.trim()
@@ -77,6 +106,13 @@ private fun songLayout(songs: List<Song>, query: String): SongLayout {
         songs
     } else {
         songs.filter { song -> song.song.title.contains(q, true) || song.artists.any { it.name.contains(q, true) } }
+    }
+    var totalSeconds = 0
+    var coverUrl: String? = null
+    for (i in 0 until songs.size) {
+        val entity = songs[i].song
+        if (entity.duration > 0) totalSeconds += entity.duration
+        if (coverUrl == null && !entity.thumbnailUrl.isNullOrEmpty()) coverUrl = entity.thumbnailUrl
     }
     val rows = ArrayList<SongRow>(visible.size + 30)
     val ordered = ArrayList<Song>(visible.size)
@@ -87,15 +123,19 @@ private fun songLayout(songs: List<Song>, query: String): SongLayout {
         firstRowOf[section.key] = rows.size
         rows += SongRow.Heading("h_${section.key}", section.label)
         entries.forEach { song ->
-            val subtitle = listOfNotNull(
-                song.artists.joinToString { it.name }.ifBlank { null },
-                song.song.duration.takeIf { it > 0 }?.let { makeTimeString(it * 1000L) },
-            ).joinToString(" • ")
+            val artistStr = song.artists.joinToString { it.name }
+            val durStr = song.song.duration.takeIf { it > 0 }?.let { makeTimeString(it * 1000L) }
+            val subtitle = when {
+                artistStr.isNotBlank() && durStr != null -> "$artistStr • $durStr"
+                artistStr.isNotBlank() -> artistStr
+                durStr != null -> durStr
+                else -> ""
+            }
             rows += SongRow.Track(song, subtitle)
             ordered += song
         }
     }
-    return SongLayout(rows, ordered, sections, firstRowOf)
+    return SongLayout(rows, ordered, sections, firstRowOf, totalSeconds, coverUrl)
 }
 
 // every song in the library, a to z, laid out like Recently added
@@ -117,11 +157,28 @@ fun LibrarySongsScreen(
     var query by remember { mutableStateOf(TextFieldValue()) }
     val listState = rememberLazyListState()
     val glide = rememberIndexGlide(listState, landing = indexLandingUnderBar())
-    // sorting thousands of titles waits off the main thread, so the page opens straight away
-    val layout by produceState<SongLayout?>(null, songs, query.text) {
-        value = withContext(Dispatchers.Default) { songLayout(songs, query.text) }
+    // stage track rows and index rail by one frame so opening all songs paints the header immediately
+    var tracksReady by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!tracksReady) {
+            androidx.compose.runtime.withFrameNanos { }
+            tracksReady = true
+        }
     }
-    val totalSeconds = remember(songs) { songs.sumOf { it.song.duration.coerceAtLeast(0) } }
+    // start from cached layout when unchanged so opening all songs paints rows on frame zero
+    val initialLayout = remember(songs, query.text) { LibrarySongsLayoutCache.get(songs, query.text) }
+    val layout by produceState<SongLayout?>(initialLayout, songs, query.text) {
+        val hit = LibrarySongsLayoutCache.get(songs, query.text)
+        if (hit != null) {
+            value = hit
+        } else {
+            val built = withContext(Dispatchers.Default) { songLayout(songs, query.text) }
+            LibrarySongsLayoutCache.put(songs, query.text, built)
+            value = built
+        }
+    }
+    val totalSeconds = layout?.totalSeconds ?: remember(songs) { songs.sumOf { it.song.duration.coerceAtLeast(0) } }
+    val coverUrl = layout?.coverUrl ?: remember(songs) { songs.firstOrNull { !it.song.thumbnailUrl.isNullOrEmpty() }?.song?.thumbnailUrl }
     val isThisQueue = currentQueue == title
 
     fun play(ordered: List<Song>, start: Song?, shuffle: Boolean) {
@@ -138,7 +195,7 @@ fun LibrarySongsScreen(
 
     GeneratedPlaylistPage(
         title = title,
-        coverUrl = songs.firstOrNull { !it.song.thumbnailUrl.isNullOrEmpty() }?.song?.thumbnailUrl,
+        coverUrl = coverUrl,
         stats = stringResource(
             R.string.lib_stats_in_library_time,
             pluralStringResource(R.plurals.n_song, songs.size, songs.size),
@@ -159,7 +216,7 @@ fun LibrarySongsScreen(
         onBackLongClick = { navController.backToMain() },
         overlay = {
             val shown = layout
-            if (shown != null && shown.sections.size > 1 && query.text.isBlank()) {
+            if (tracksReady && shown != null && shown.sections.size > 1 && query.text.isBlank()) {
                 LibraryIndexRail(
                     sections = shown.sections,
                     // +1 for the header above the rows
@@ -169,6 +226,7 @@ fun LibrarySongsScreen(
             }
         },
     ) {
+        if (!tracksReady) return@GeneratedPlaylistPage
         val shown = layout
         if (shown == null) {
             item(key = "loading", contentType = "loading") { PlaylistTrackBones() }

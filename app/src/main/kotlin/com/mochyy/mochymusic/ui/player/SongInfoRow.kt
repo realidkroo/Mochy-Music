@@ -209,11 +209,13 @@ fun SongInfoRow(
                 .then(sideModifier)
                 .then(if (sideLayer != null) Modifier.graphicsLayer(sideLayer) else Modifier)
             if (sideAction == com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.LIKE) {
+                val likeHaptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
                 PressScaleActionButton(
                     icon = if (trackInfo.liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
                     tint = if (trackInfo.liked) Color.White else Color.White.copy(alpha = 0.85f),
                     containerColor = if (trackInfo.liked) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.15f),
                     onClick = {
+                        likeHaptics.play(if (trackInfo.liked) com.mochyy.mochymusic.ui.component.HapticCue.UNLIKE else com.mochyy.mochymusic.ui.component.HapticCue.LIKE)
                         if (likeBurst != null) {
                             likeBurst.likeFromButton(LikeSlot.PLAYER, trackInfo.liked, playerConnection::toggleLike)
                         } else {
@@ -404,6 +406,7 @@ private fun SongLines(
                     Spacer(Modifier.width(8.dp))
                     StreamFormatBadge(
                         text = badge ?: lastBadge[0].orEmpty(),
+                        morph = true,
                         modifier = if (onBadgeClick != null) {
                             Modifier.clickable(interactionSource = null, indication = RemoteFocus, onClick = onBadgeClick)
                         } else Modifier,
@@ -433,9 +436,11 @@ private fun SongLines(
 /** How much of the song info's right edge fades, softening what slides past it. */
 private val TitleEdgeFade = 10.dp
 
-/** The song info's old fade: its last 18%, transparent at the edge; [cut] says when it applies. */
+// only allocate an offscreen layer when the text actually overflows so short titles stay on the fast path
 private fun Modifier.trailingFade(cut: (shownWidth: Float) -> Boolean = { true }): Modifier = this
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .graphicsLayer {
+        compositingStrategy = if (cut(size.width)) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }
     .drawWithCache {
         val fade = Brush.horizontalGradient(
             0f to Color.Black,
@@ -484,6 +489,7 @@ fun PressScaleActionButton(
     hasShadow: Boolean = false,
     size: androidx.compose.ui.unit.Dp = 34.dp,
 ) {
+    val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -499,7 +505,11 @@ fun PressScaleActionButton(
             .clickable(
                 indication = RemoteFocus,
                 interactionSource = interactionSource,
-                onClick = onClick
+                onClick = {
+                    onClick()
+                    // fired after onClick so specialized buttons like Like keep their custom haptic via debounce
+                    haptics.play(com.mochyy.mochymusic.ui.component.HapticCue.TAP)
+                }
             )
     ) {
         Box(

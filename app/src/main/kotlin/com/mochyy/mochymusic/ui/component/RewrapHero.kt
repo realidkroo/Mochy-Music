@@ -82,15 +82,44 @@ data class RewrapHeroItem(val card: RewrapHeroCard) : HeroCarouselItem {
     override fun onPlay(playerConnection: PlayerConnection, navController: NavController) = Unit
 }
 
-/** the year's story when it's out and the year had enough in it, read once when home opens */
+// caches the yearly rewrap check per calendar day so home, library and mochy page never re-scan play history
+private object RewrapHeroCache {
+    @Volatile
+    var day: LocalDate? = null
+
+    @Volatile
+    var loaded: Boolean = false
+
+    @Volatile
+    var card: RewrapHeroCard? = null
+}
+
+// the year's story when it's out and the year had enough in it, read once per day and shared across tabs
 @Composable
 fun rememberRewrapHero(): RewrapHeroCard? {
     val database = LocalDatabase.current
     val today = remember { LocalDate.now() }
-    val card by produceState<RewrapHeroCard?>(null, database, today) {
-        if (rewrapYearFor(today) == null) return@produceState
-        val (stats, plays) = loadRewarpYear(database, today) ?: return@produceState
-        value = RewrapHeroCard(RewarpBundle(stats, rewarpExtras(plays, stats.topArtists), genres = null))
+    val cached = if (RewrapHeroCache.loaded && RewrapHeroCache.day == today) RewrapHeroCache.card else null
+    val card by produceState(initialValue = cached, database, today) {
+        if (RewrapHeroCache.loaded && RewrapHeroCache.day == today) {
+            value = RewrapHeroCache.card
+            return@produceState
+        }
+        if (rewrapYearFor(today) == null) {
+            RewrapHeroCache.day = today
+            RewrapHeroCache.card = null
+            RewrapHeroCache.loaded = true
+            value = null
+            return@produceState
+        }
+        val loaded = loadRewarpYear(database, today)
+        val result = loaded?.let { (stats, plays) ->
+            RewrapHeroCard(RewarpBundle(stats, rewarpExtras(plays, stats.topArtists), genres = null))
+        }
+        RewrapHeroCache.day = today
+        RewrapHeroCache.card = result
+        RewrapHeroCache.loaded = true
+        value = result
     }
     return card
 }

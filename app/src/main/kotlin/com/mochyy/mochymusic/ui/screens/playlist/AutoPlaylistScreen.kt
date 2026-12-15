@@ -34,8 +34,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -118,6 +120,7 @@ import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.AutoPlaylistViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -134,9 +137,10 @@ fun AutoPlaylistScreen(
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current ?: return
-    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
-    val queueTitle by playerConnection.queueTitle.collectAsState()
+    // read playback states only inside the header and track rows so song or play flips never recompose the playlist screen
+    val isPlayingState = playerConnection.isEffectivelyPlaying.collectAsState()
+    val mediaMetadataState = playerConnection.mediaMetadata.collectAsState()
+    val queueTitleState = playerConnection.queueTitle.collectAsState()
     val playlist = when (viewModel.playlist) {
         "liked" -> stringResource(R.string.liked)
         "uploaded" -> stringResource(R.string.uploaded_playlist)
@@ -145,6 +149,7 @@ fun AutoPlaylistScreen(
         "local_liked" -> "Local liked songs"
         "cached" -> "Cached"
         "cached_liked" -> "Cached liked songs"
+        "downloaded_liked" -> stringResource(R.string.lib_downloaded_liked)
         "songs" -> "All Songs"
         "recently_added" -> "Recently Added"
         else -> viewModel.playlist
@@ -153,6 +158,14 @@ fun AutoPlaylistScreen(
     val content by viewModel.content.collectAsStateWithLifecycle()
     val songs = content?.songs
     val revealSeen = rememberRevealSeenState()
+    // stage initial track rows by one frame so frame one only lays out the cover and header while the morph launches immediately
+    var tracksReady by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!tracksReady) {
+            androidx.compose.runtime.withFrameNanos { }
+            tracksReady = true
+        }
+    }
 
     var isSearching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf(TextFieldValue()) }
@@ -166,7 +179,7 @@ fun AutoPlaylistScreen(
 
     val (ytmSync) = rememberPreference(YtmSyncKey, true)
 
-    val totalSeconds = remember(songs) { songs?.fastSumBy { it.song.duration } ?: 0 }
+    val totalSeconds = content?.totalSeconds ?: 0
 
     val playlistType = when (viewModel.playlist) {
         "liked" -> PlaylistType.LIKE
@@ -202,13 +215,13 @@ fun AutoPlaylistScreen(
     val (likedSortType, onLikedSortTypeChange) = rememberEnumPreference(LikedSongSortTypeKey, LikedSongSortType.CREATE_DATE)
     val (likedSortDescending, onLikedSortDescendingChange) = rememberPreference(LikedSongSortDescendingKey, true)
 
-    // a file imported from the device is already on it, so only the rest say whether this list is downloaded
-    val downloadState = rememberSongsDownloadState(
-        remember(songs) { songs.orEmpty().filterNot { it.song.isLocal }.map { it.song.id } },
-    )
+    // download ids are precomputed off the main thread in AutoPlaylistViewModel
+    val downloadState = rememberSongsDownloadState(content?.downloadSongIds.orEmpty())
 
     LaunchedEffect(Unit) {
         if (ytmSync) {
+            // let the opening cover morph settle before starting background sync and room writes
+            delay(650)
             withContext(Dispatchers.IO) {
                 if (playlistType == PlaylistType.LIKE) viewModel.syncLikedSongs()
                 if (playlistType == PlaylistType.UPLOADED) viewModel.syncUploadedSongs()
@@ -251,29 +264,49 @@ fun AutoPlaylistScreen(
         )
     }
 
-    fun matchesQuery(song: Song) = query.text.isEmpty() ||
-        song.song.title.contains(query.text, true) ||
-        song.artists.any { it.name.contains(query.text, true) }
-
-    val filteredSongs = remember(songs, query) {
-        songs?.filter(::matchesQuery) ?: emptyList()
+    val queryText = query.text
+    // short-circuit empty search with zero copies and filter non-empty queries off the main thread
+    val filteredResult by produceState(
+        initialValue = (songs.orEmpty() to content?.sections.orEmpty()),
+        content,
+        queryText,
+    ) {
+        val currentSongs = content?.songs.orEmpty()
+        val currentSections = content?.sections.orEmpty()
+        if (queryText.isEmpty()) {
+            value = currentSongs to currentSections
+        } else {
+            value = withContext(Dispatchers.Default) {
+                fun matches(song: Song) =
+                    song.song.title.contains(queryText, true) ||
+                        song.artists.any { it.name.contains(queryText, true) }
+                val matchedSongs = currentSongs.filter(::matches)
+                val matchedSections = if (currentSections.isEmpty()) {
+                    emptyList()
+                } else {
+                    currentSections
+                        .map { section -> section.copy(songs = section.songs.filter(::matches)) }
+                        .filter { it.songs.isNotEmpty() }
+                }
+                matchedSongs to matchedSections
+            }
+        }
     }
-    // import order: the same songs under a small heading per service
-    val filteredSections = remember(content, query) {
-        content?.sections.orEmpty()
-            .map { section -> section.copy(songs = section.songs.filter(::matchesQuery)) }
-            .filter { it.songs.isNotEmpty() }
-    }
+    val filteredSongs = if (queryText.isEmpty()) songs.orEmpty() else filteredResult.first
+    val filteredSections = if (queryText.isEmpty()) content?.sections.orEmpty() else filteredResult.second
 
     LaunchedEffect(filteredSongs) {
+        if (selection.isEmpty()) return@LaunchedEffect
+        val validIds = HashSet<String>(filteredSongs.size)
+        filteredSongs.forEach { validIds.add(it.id) }
         selection.fastForEachReversed { songId ->
-            if (filteredSongs.find { it.id == songId } == null) {
+            if (songId !in validIds) {
                 selection.remove(songId)
             }
         }
     }
 
-    val featuredArtists = rememberFeaturedArtists(songs, { songs.orEmpty().flatMap { it.artists } }, id = { it.id }, name = { it.name })
+    val featuredArtists = content?.featuredArtists.orEmpty()
 
     val state = rememberLazyListState()
     // each new search shows its matches from the first, not from wherever the last one was scrolled (#128)
@@ -283,9 +316,7 @@ fun AutoPlaylistScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val pullRefreshState = rememberPullToRefreshState()
     val canRefresh = playlistType == PlaylistType.LIKE || playlistType == PlaylistType.UPLOADED
-    val coverUrl = remember(songs) {
-        songs?.firstOrNull { !it.song.thumbnailUrl.isNullOrEmpty() }?.song?.thumbnailUrl
-    }
+    val coverUrl = content?.coverUrl
 
     fun rememberLikedPlay() {
         if (viewModel.playlist == "liked") {
@@ -304,17 +335,29 @@ fun AutoPlaylistScreen(
 
     val isLiked = viewModel.playlist == "liked"
     // the Local and Cached pages' liked songs wear the same cover as Liked songs, the one their cards show
-    val hasLikedCover = isLiked || viewModel.playlist == "local_liked" || viewModel.playlist == "cached_liked"
+    val hasLikedCover = isLiked || viewModel.playlist in setOf("local_liked", "cached_liked", "downloaded_liked")
     val likedCoverColors = if (hasLikedCover) rememberLikedCoverColors() else null
+    val currentLikedColors = rememberUpdatedState(likedCoverColors)
+    // keep the cover lambda stable across recompositions so the scaffold's static local never invalidates the whole playlist
+    val likedCoverSlot: (@Composable (Modifier) -> Unit)? = remember(hasLikedCover) {
+        if (hasLikedCover) {
+            { mod ->
+                LikedCover(
+                    modifier = mod,
+                    heartSize = 0.3f,
+                    heartAlignment = BiasAlignment(0f, -0.28f),
+                    colors = currentLikedColors.value,
+                )
+            }
+        } else null
+    }
+    val likedThemeColor = remember(likedCoverColors) { likedCoverColors?.let(LikedCoverColors::theme) }
 
     PlaylistDetailScaffold(
         sharedElementKey = "playlist-${viewModel.playlist}",
         coverUrl = coverUrl,
-        // Liked songs has a cover of its own, the one its cards show, instead of its first song's
-        cover = if (hasLikedCover) {
-            { modifier -> LikedCover(modifier, heartSize = 0.3f, heartAlignment = BiasAlignment(0f, -0.28f)) }
-        } else null,
-        coverThemeColor = likedCoverColors?.let(LikedCoverColors::theme),
+        cover = likedCoverSlot,
+        coverThemeColor = likedThemeColor,
         lazyListState = state,
         onBackClick = { navController.navigateUp() },
         onBackLongClick = { navController.backToMain() },
@@ -397,13 +440,15 @@ fun AutoPlaylistScreen(
             )
         } else null,
         overlay = {
-            DraggableScrollbar(
-                modifier = Modifier
-                    .padding(LocalPlayerAwareWindowInsets.current.asPaddingValues())
-                    .align(Alignment.CenterEnd),
-                scrollState = state,
-                headerItems = if (isSearching) 0 else 1
-            )
+            if (tracksReady) {
+                DraggableScrollbar(
+                    modifier = Modifier
+                        .padding(LocalPlayerAwareWindowInsets.current.asPaddingValues())
+                        .align(Alignment.CenterEnd),
+                    scrollState = state,
+                    headerItems = if (isSearching) 0 else 1
+                )
+            }
             if (canRefresh) {
                 Indicator(
                     isRefreshing = isRefreshing,
@@ -438,7 +483,7 @@ fun AutoPlaylistScreen(
 
         if (!isSearching) {
             item(key = "playlist_header") {
-                val isThisQueue = queueTitle == playlist
+                val isThisQueue = queueTitleState.value == playlist
                 PlaylistHeader(
                     onSearchClick = { isSearching = true },
                     title = playlist,
@@ -447,7 +492,7 @@ fun AutoPlaylistScreen(
                         context.resources.getQuantityString(R.plurals.n_song, current.size, current.size),
                         totalSeconds,
                     ),
-                    isPlaying = isThisQueue && isPlaying,
+                    isPlaying = isThisQueue && isPlayingState.value,
                     onPlayClick = {
                         if (isThisQueue) playerConnection.togglePlayPause() else playAll(current)
                     },
@@ -500,6 +545,9 @@ fun AutoPlaylistScreen(
             val onCheckedChange: (Boolean) -> Unit = {
                 if (it) selection.add(song.id) else selection.remove(song.id)
             }
+            val subtitle = remember(song.id, song.artists, song.song.duration) {
+                "${song.artists.joinToString { it.name }} • ${makeTimeString(song.song.duration * 1000L)}"
+            }
 
             SongSwipeBox(
                 modifier = Modifier.animateItem(),
@@ -507,26 +555,32 @@ fun AutoPlaylistScreen(
                 library = { librarySwipeAction(song.song) },
                 queue = { queueSwipeAction { song.toMediaItem() } },
             ) {
-                val active = song.song.id == mediaMetadata?.id
+                val active = song.song.id == mediaMetadataState.value?.id
                 PlaylistTrackRow(
                     thumbnailUrl = song.song.thumbnailUrl,
                     songId = song.id,
                     title = song.song.title,
-                    subtitle = "${song.artists.joinToString { it.name }} • ${makeTimeString(song.song.duration * 1000L)}",
+                    subtitle = subtitle,
                     isActive = active,
-                    isPlaying = active && isPlaying,
+                    isPlaying = active && isPlayingState.value,
                     modifier = Modifier.revealOnAppear(
                         key = "track_${song.id}",
                         seenState = revealSeen,
-                        delayMillis = minOf(index, 8) * 28,
+                        delayMillis = if (index < 9) index * 28 else 0,
+                        skipNow = { state.isScrollInProgress },
                     ),
                     onClick = {
                         if (inSelectMode) {
                             onCheckedChange(song.id !in selection)
-                        } else if (song.song.id == mediaMetadata?.id) {
+                        } else if (song.song.id == mediaMetadataState.value?.id) {
                             playerConnection.togglePlayPause()
                         } else {
-                            playAll(current, startIndex = current.indexOfFirst { it.id == song.id })
+                            val startAt = if (!isSearching && filteredSections.isEmpty() && index < current.size && current[index].id == song.id) {
+                                index
+                            } else {
+                                current.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+                            }
+                            playAll(current, startIndex = startAt)
                         }
                     },
                     onLongClick = {
@@ -552,6 +606,8 @@ fun AutoPlaylistScreen(
                 )
             }
         }
+
+        if (!tracksReady) return@PlaylistDetailScaffold
 
         if (filteredSections.isEmpty()) {
             itemsIndexed(

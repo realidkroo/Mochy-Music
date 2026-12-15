@@ -58,6 +58,8 @@ data class SongEntity(
     val addedByLike: Boolean = false,
     // a local file's genre tag, "" once read from a file that has none, null until it's been read
     val genre: String? = null,
+    // the folder a local file sits in as "volume:relative/path", "" when it can't be told, null until it's been looked up
+    val localFolder: String? = null,
 ) {
     fun localToggleLike() = copy(
         liked = !liked,

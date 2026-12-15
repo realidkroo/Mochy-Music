@@ -188,6 +188,7 @@ private fun M3Transport(
 ) {
     val showLabel = style == ButtonStyle.M3_EXPRESSIVE
     val tonal = style == ButtonStyle.M3_TONAL
+    val haptics = LocalMochyHaptics.current
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -197,7 +198,10 @@ private fun M3Transport(
         M3RoundButton(
             icon = R.drawable.skip_previous,
             enabled = canSkipPrevious,
-            onClick = onPrevious,
+            onClick = {
+                haptics.play(HapticCue.SKIP)
+                onPrevious()
+            },
             container = colors.container,
             content = colors.onContainer,
             onHoldStart = hold?.onPreviousHoldStart,
@@ -219,7 +223,10 @@ private fun M3Transport(
                 .height(56.dp)
                 .clip(RoundedCornerShape(if (tonal) 18.dp else 28.dp))
                 .background(if (tonal) colors.container else colors.accent)
-                .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onPlayPause),
+                .clickable(interactionSource = interaction, indication = RemoteFocus) {
+                    haptics.play(if (isPlaying) HapticCue.PAUSE else HapticCue.PLAY)
+                    onPlayPause()
+                },
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -243,7 +250,10 @@ private fun M3Transport(
         M3RoundButton(
             icon = R.drawable.skip_next,
             enabled = canSkipNext,
-            onClick = onNext,
+            onClick = {
+                haptics.play(HapticCue.SKIP)
+                onNext()
+            },
             container = colors.container,
             content = colors.onContainer,
             onHoldStart = hold?.onNextHoldStart,
@@ -292,24 +302,38 @@ private fun LegacyTransport(
     modifier: Modifier = Modifier,
     hold: TransportHold? = null,
 ) {
+    val haptics = LocalMochyHaptics.current
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LegacyGlyph(
-            R.drawable.skip_previous, canSkipPrevious, onPrevious, colors.onContainer, 34.dp,
+            R.drawable.skip_previous, canSkipPrevious,
+            {
+                haptics.play(HapticCue.SKIP)
+                onPrevious()
+            },
+            colors.onContainer, 34.dp,
             onHoldStart = hold?.onPreviousHoldStart, onHoldEnd = hold?.onHoldEnd,
         )
         LegacyGlyph(
             icon = if (isPlaying) R.drawable.pause else R.drawable.play,
             enabled = true,
-            onClick = onPlayPause,
+            onClick = {
+                haptics.play(if (isPlaying) HapticCue.PAUSE else HapticCue.PLAY)
+                onPlayPause()
+            },
             tint = colors.onContainer,
             size = 44.dp,
         )
         LegacyGlyph(
-            R.drawable.skip_next, canSkipNext, onNext, colors.onContainer, 34.dp,
+            R.drawable.skip_next, canSkipNext,
+            {
+                haptics.play(HapticCue.SKIP)
+                onNext()
+            },
+            colors.onContainer, 34.dp,
             onHoldStart = hold?.onNextHoldStart, onHoldEnd = hold?.onHoldEnd,
         )
     }

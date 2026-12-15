@@ -212,11 +212,6 @@ internal fun UserProfilePage(
     }
 }
 
-/** Hidden until the flying copy of this part has landed on it. */
-private fun Modifier.landedOnly(state: ProfileMorphState): Modifier = graphicsLayer {
-    alpha = if (state.isOpen) 1f else 0f
-}
-
 /** The name with the card number on its baseline beside it, or tucked under it when there isn't room. */
 @Composable
 private fun NameLine(

@@ -262,6 +262,8 @@
     <string name="rw_rotate_prompt">Please rotate your phone to view Rewrap</string>
     <string name="rw_hero_title">Your yearly\nrewrap is here</string>
     <string name="rw_hero_share">Share</string>
+    <string name="rw_banner_title">Rewrap %1$s”</string>
+    <string name="rw_banner_subtitle">is here!</string>
     <string name="rw_outro_title">See you\nnext year</string>
     <string name="rw_outro_hint">hold to share for some\nsurprises!</string>
 </resources>

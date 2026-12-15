@@ -236,6 +236,10 @@ interface DatabaseDao {
     @Query("SELECT * FROM playlist_song_map WHERE playlistId = :playlistId ORDER BY position")
     fun playlistSongs(playlistId: String): Flow<List<PlaylistSong>>
 
+    @Transaction
+    @Query("SELECT * FROM playlist_song_map WHERE playlistId = :playlistId ORDER BY position, id")
+    fun playlistSongsBlocking(playlistId: String): List<PlaylistSong>
+
     @Query("SELECT DISTINCT playlistId FROM playlist_song_map WHERE songId IN (:songIds)")
     suspend fun playlistIdsContainingSongs(songIds: List<String>): List<String>
 
@@ -294,6 +298,14 @@ interface DatabaseDao {
     /** Total time spent listening, in milliseconds, across every recorded play event. */
     @Query("SELECT COALESCE(SUM(playTime), 0) FROM event")
     fun totalListeningTimeMs(): Flow<Long>
+
+    /** Listening time since a moment, in milliseconds; this year's total on the social profile. */
+    @Query("SELECT COALESCE(SUM(playTime), 0) FROM event WHERE timestamp >= :from")
+    suspend fun listeningTimeSinceMs(from: LocalDateTime): Long
+
+    // listening time inside a half-open window [from, to) for past year totals on the social profile
+    @Query("SELECT COALESCE(SUM(playTime), 0) FROM event WHERE timestamp >= :from AND timestamp < :to")
+    suspend fun listeningTimeBetweenMs(from: LocalDateTime, to: LocalDateTime): Long
 
     @Query(
         """
@@ -1157,6 +1169,17 @@ interface DatabaseDao {
     @Query("UPDATE song SET genre = :genre WHERE id = :songId")
     fun setSongGenre(songId: String, genre: String)
 
+    // local files whose folder hasn't been worked out yet
+    @Query("SELECT * FROM song WHERE isLocal AND localFolder IS NULL AND localUri IS NOT NULL")
+    suspend fun localSongsWithoutFolder(): List<SongEntity>
+
+    @Query("UPDATE song SET localFolder = :folder WHERE id = :songId")
+    fun setLocalFolder(songId: String, folder: String)
+
+    // where each song sits on its album, so a folder holding one album plays in track order
+    @Query("SELECT * FROM song_album_map WHERE songId IN (:songIds)")
+    suspend fun songAlbumMaps(songIds: List<String>): List<SongAlbumMap>
+
     // songs the genres tab can sort: tagged files, plus anything saved, liked or played for a minute, which goes by its artist's genre
     @Transaction
     @Query(
@@ -1577,6 +1600,26 @@ interface DatabaseDao {
     @Query("DELETE FROM playlist_song_map WHERE playlistId = :playlistId")
     fun clearPlaylist(playlistId: String)
 
+    /** Playlists that have a shared copy on mochy's server. */
+    @Query("SELECT * FROM playlist WHERE remoteId IS NOT NULL")
+    fun sharedPlaylists(): Flow<List<PlaylistEntity>>
+
+    @Query("SELECT * FROM playlist WHERE remoteId = :remoteId LIMIT 1")
+    fun playlistByRemoteId(remoteId: String): PlaylistEntity?
+
+    /** A playlist's songs in order, as bare rows, for shared playlist sync to compare against the server. */
+    @Query("SELECT * FROM playlist_song_map WHERE playlistId = :playlistId ORDER BY position")
+    fun songMapsFlow(playlistId: String): Flow<List<PlaylistSongMap>>
+
+    @Query("UPDATE playlist_song_map SET remoteEntryId = :entryId, remotePos = :pos, addedBy = COALESCE(:addedBy, addedBy) WHERE id = :rowId")
+    fun setRemoteEntry(rowId: Int, entryId: String, pos: String?, addedBy: String?)
+
+    @Query("UPDATE playlist_song_map SET position = position + 1 WHERE playlistId = :playlistId AND position >= :from")
+    fun shiftPositionsFrom(playlistId: String, from: Int)
+
+    @Query("UPDATE playlist_song_map SET position = position - 1 WHERE playlistId = :playlistId AND position > :after")
+    fun closePositionGap(playlistId: String, after: Int)
+
     @Transaction
     @Query("SELECT * FROM artist WHERE name = :name")
     fun artistByName(name: String): ArtistEntity?
@@ -1867,6 +1910,10 @@ interface DatabaseDao {
     // the songs imported from anywhere but the source, youtube sync passes its own source since the songs it brought in follow the youtube library so they may leave it again
     @Query("SELECT DISTINCT songId FROM imported_song WHERE source != :source")
     fun importedSongIdsExcept(source: String): List<String>
+
+    // the services a song was imported from, none when it came in some other way
+    @Query("SELECT source FROM imported_song WHERE songId = :songId")
+    fun importSourcesOf(songId: String): List<String>
 
     @Query("DELETE FROM imported_song WHERE songId = :songId AND source = :source")
     fun deleteImportedSong(songId: String, source: String)

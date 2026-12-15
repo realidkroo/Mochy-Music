@@ -183,10 +183,10 @@ private fun AddCheckedContent(ready: LinkCheck.Ready, viewModel: ModulesViewMode
     var adding by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
 
-    fun doInstall() {
+    fun doInstall(riskAccepted: Boolean = false) {
         adding = true
         scope.launch {
-            val id = viewModel.install(ready)
+            val id = viewModel.install(ready, riskAccepted)
             if (id != null) {
                 if (ready.code != null) viewModel.acknowledgeScriptWarning(id)
                 return@launch onAdded(id)
@@ -201,10 +201,10 @@ private fun AddCheckedContent(ready: LinkCheck.Ready, viewModel: ModulesViewMode
             ready = ready,
             adding = adding,
             onAdd = {
-                if (ready.code != null) {
-                    overlay.showScriptWarningSheet(targetName = ready.name, isCodeModule = true, onContinue = ::doInstall)
-                } else {
-                    doInstall()
+                when {
+                    ready.unverified -> overlay.showUnverifiedModuleSheet(ready.name, ready.author) { doInstall(riskAccepted = true) }
+                    ready.code != null -> overlay.showScriptWarningSheet(targetName = ready.name, isCodeModule = true, onContinue = { doInstall() })
+                    else -> doInstall()
                 }
             },
             onCancel = onCancel,
@@ -229,6 +229,8 @@ private sealed interface AddStep {
         val reason: String,
         val creator: String? = null,
         val returnTo: AddStep = Home,
+        val note: String? = null,
+        val showHelp: Boolean = true,
     ) : AddStep
 }
 
@@ -261,6 +263,8 @@ private fun FindModulesContent(
                     reason = context.getString(R.string.modules_blocked_not_signed_body),
                     creator = result.author ?: result.name,
                     returnTo = origin,
+                    note = context.getString(R.string.modules_blocked_not_signed_note),
+                    showHelp = false,
                 )
             }
             LinkCheck.NeedsHttp -> {
@@ -354,7 +358,7 @@ private fun FindModulesContent(
                                 }
                             }
                         }
-                        val code = checkedBatch.mapNotNull { (it.result as? LinkCheck.Ready)?.takeIf { r -> r.code != null }?.name }
+                        val code = checkedBatch.mapNotNull { (it.result as? LinkCheck.Ready)?.takeIf { r -> r.code != null && !r.unverified }?.name }
                         if (code.isNotEmpty()) {
                             overlay.showScriptWarningSheet(targetName = code.joinToString(", "), isCodeModule = true, onContinue = ::addAll)
                         } else {
@@ -400,10 +404,10 @@ private fun FindModulesContent(
                     },
                 )
             } else if (confirming != null) {
-                fun doInstall() {
+                fun doInstall(riskAccepted: Boolean = false) {
                     checking = true
                     scope.launch {
-                        val id = viewModel.install(confirming)
+                        val id = viewModel.install(confirming, riskAccepted)
                         if (id != null) {
                             if (confirming.code != null) viewModel.acknowledgeScriptWarning(id)
                             return@launch onAdded(id)
@@ -420,10 +424,10 @@ private fun FindModulesContent(
                     ready = confirming,
                     adding = checking,
                     onAdd = {
-                        if (confirming.code != null) {
-                            overlay.showScriptWarningSheet(targetName = confirming.name, isCodeModule = true, onContinue = ::doInstall)
-                        } else {
-                            doInstall()
+                        when {
+                            confirming.unverified -> overlay.showUnverifiedModuleSheet(confirming.name, confirming.author) { doInstall(riskAccepted = true) }
+                            confirming.code != null -> overlay.showScriptWarningSheet(targetName = confirming.name, isCodeModule = true, onContinue = { doInstall() })
+                            else -> doInstall()
                         }
                     },
                     onCancel = { ready = null },
@@ -472,6 +476,8 @@ private fun FindModulesContent(
             is AddStep.Blocked -> BlockedModuleContent(
                 reason = current.reason,
                 creator = current.creator,
+                note = current.note,
+                showHelp = current.showHelp,
                 onGoBack = {
                     problem = null
                     step = current.returnTo
@@ -586,8 +592,9 @@ private fun AddModuleHomeStep(
     }
 }
 
+// a dark tile with an icon and a label, the add module sheet's two ways in and every warning's choices
 @Composable
-private fun AddSourceTile(
+internal fun AddSourceTile(
     iconRes: Int,
     label: String,
     enabled: Boolean,

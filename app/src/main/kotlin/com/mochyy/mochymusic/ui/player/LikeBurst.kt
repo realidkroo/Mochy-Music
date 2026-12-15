@@ -409,7 +409,7 @@ private fun quad(a: Offset, control: Offset, b: Offset, t: Float): Offset {
     )
 }
 
-// added to library and liked songs, tiny and grey above the song title for a moment after a like, and mixing in the same place while crossmix plays the next song over the end of this one, it follows the title into the lyrics or queue header so the player draws it rather than either page
+// added to library and liked songs, tiny and grey above the song title for a moment after a like, and mixing or upgrading in the same place while crossmix or a better copy comes in, it follows the title into the lyrics or queue header so the player draws it rather than either page
 @Composable
 fun LikedLabel(
     likeCount: Int,
@@ -423,6 +423,8 @@ fun LikedLabel(
     modifier: Modifier = Modifier,
     /** Crossmix is mixing into the next song: "Mixing…" holds the spot meanwhile. */
     mixing: Boolean = false,
+    /** the song is moving over to its better copy, said with the same light as mixing */
+    upgradeNote: String? = null,
 ) {
     var likeVisible by remember { mutableStateOf(false) }
     LaunchedEffect(likeCount) {
@@ -437,8 +439,12 @@ fun LikedLabel(
         animationSpec = tween(durationMillis = if (likeVisible) 320 else 460),
         label = "likedLabel",
     )
+    val liveNote = if (mixing) stringResource(R.string.crossmix_mixing_note) else upgradeNote
+    // what the note said, so it can still say it while it fades out
+    val lastNote = remember { arrayOfNulls<String>(1) }
+    if (liveNote != null) lastNote[0] = liveNote
     // a like says its piece first: the mixing note steps aside for it, then comes back
-    val mixVisible = mixing && !likeVisible
+    val mixVisible = liveNote != null && !likeVisible
     val mixShown by animateFloatAsState(
         targetValue = if (mixVisible) 1f else 0f,
         animationSpec = tween(durationMillis = if (mixVisible) 320 else 460),
@@ -464,7 +470,7 @@ fun LikedLabel(
         },
     ) {
         if (likeShown > 0.001f) NoteText(stringResource(R.string.pc_like_added), likeShown)
-        if (mixShown > 0.001f) MixingNote(stringResource(R.string.crossmix_mixing_note), mixShown, active = { sheetProgressProvider() > 0.9f })
+        if (mixShown > 0.001f) MixingNote(lastNote[0].orEmpty(), mixShown, active = { sheetProgressProvider() > 0.9f })
     }
 }
 

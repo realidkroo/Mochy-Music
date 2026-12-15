@@ -194,6 +194,9 @@ private fun androidx.compose.ui.unit.Dp.toPx(density: androidx.compose.ui.unit.D
 private const val BottomFadeStart = 0.62f
 
 
+// caches extracted lyrics accent colors across page opens so reopening skips bitmap decode and palette work
+private val LyricsAccentCache = android.util.LruCache<String, Int>(64)
+
 @Composable
 fun LyricsScreen(
     onClose: () -> Unit,
@@ -205,6 +208,8 @@ fun LyricsScreen(
     onImmersiveChange: (Boolean) -> Unit = {},
 
     isSheetDragging: Boolean = false,
+
+    isSheetDraggingProvider: (() -> Boolean)? = null,
 
     isMorphing: Boolean = false,
 
@@ -248,6 +253,10 @@ fun LyricsScreen(
         PlaybackClock(playerConnection) { playerConnection.lyricsOffsetMs.value.toLong() }
     }
     val sheetDragging by rememberUpdatedState(isSheetDragging)
+    val sheetDraggingProvider by rememberUpdatedState(isSheetDraggingProvider)
+    val isDraggingNow = remember { { sheetDraggingProvider?.invoke() ?: sheetDragging } }
+    // hoisted once for the whole lyrics list so individual lyric rows don't each attach a preference collector
+    val (romanizeAsMain) = rememberPreference(com.mochyy.mochymusic.constants.LyricsRomanizeAsMainKey, defaultValue = false)
 
     LaunchedEffect(mediaMetadata?.id) {
         mediaMetadata?.let(viewModel::ensureLyricsLoaded)
@@ -255,11 +264,24 @@ fun LyricsScreen(
 
     val context = LocalContext.current
     val fallbackColorInt = MaterialTheme.colorScheme.primary.toArgb()
-    var accentColor by remember { mutableStateOf<Color?>(null) }
+    var accentColor by remember(mediaMetadata?.thumbnailUrl) {
+        mutableStateOf(
+            mediaMetadata?.thumbnailUrl?.let { url ->
+                LyricsAccentCache.get(url)?.let { Color(it) }
+            }
+        )
+    }
     LaunchedEffect(mediaMetadata?.thumbnailUrl) {
         val thumbnailUrl = mediaMetadata?.thumbnailUrl
+        if (thumbnailUrl == null) {
+            accentColor = null
+            return@LaunchedEffect
+        }
+        LyricsAccentCache.get(thumbnailUrl)?.let { cached ->
+            accentColor = Color(cached)
+            return@LaunchedEffect
+        }
         accentColor = null
-        if (thumbnailUrl == null) return@LaunchedEffect
         withContext(Dispatchers.IO) {
             try {
                 val request = ImageRequest.Builder(context)
@@ -280,7 +302,11 @@ fun LyricsScreen(
                         palette = palette,
                         fallbackColor = fallbackColorInt,
                     )
-                    accentColor = colors.firstOrNull()?.let { PlayerColorExtractor.darkenIfTooLight(it) }
+                    val extracted = colors.firstOrNull()?.let { PlayerColorExtractor.darkenIfTooLight(it) }
+                    if (extracted != null) {
+                        LyricsAccentCache.put(thumbnailUrl, extracted.toArgb())
+                    }
+                    accentColor = extracted
                 }
             } catch (_: Exception) {
             }
@@ -373,7 +399,7 @@ fun LyricsScreen(
     }
     val currentMorphing by rememberUpdatedState(isMorphing)
     val suppressEffectsProvider = remember {
-        { userScrollingState.value || sheetDragging || currentMorphing }
+        { userScrollingState.value || isDraggingNow() || currentMorphing }
     }
     // sharp from the first scroll until the page follows the song again: the blur used to snap back on every lift, and far lines went blank and flickered
     val holdSharpProvider = remember { { !followPlayback } }
@@ -461,7 +487,7 @@ fun LyricsScreen(
         try {
 
         // the sheet itself is on the move, so put the line straight where it rests, animating it stacked a long scroll on top of the sheet's own open
-        if (sheetDragging) {
+        if (isDraggingNow()) {
             listState.scrollToItem(targetRow, 0)
             return@collectLatest
         }
@@ -745,7 +771,7 @@ fun LyricsScreen(
                                 val state = look.state
                                 val blurStage = if (!lineBlurAllowed) 0 else look.blurStage
 
-                                val shown = rememberShownLyric(entry)
+                                val shown = rememberShownLyric(entry, romanizeAsMain)
                                 val rowIndex = rowOfLine[index]
                                 val lineAlignment = alignmentFor(entry, useAgentAlignment, mirrored)
                                 // any alignment grows from the card: a centred or right-aligned line measures where its words start

@@ -67,6 +67,7 @@ fun <E> ChipsRow(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
+    val haptics = LocalMochyHaptics.current
     Row(
         modifier =
         modifier
@@ -94,7 +95,10 @@ fun <E> ChipsRow(
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = containerColor,
                 ),
-                onClick = { onValueUpdate(value) },
+                onClick = {
+                    haptics.play(HapticCue.TAP)
+                    onValueUpdate(value)
+                },
                 leadingIcon = if (isSelected) {
                     {
                         Icon(

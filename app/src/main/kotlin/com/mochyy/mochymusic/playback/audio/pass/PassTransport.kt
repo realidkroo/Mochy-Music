@@ -4,7 +4,7 @@ package com.mochyy.mochymusic.playback.audio.pass
 
 import java.nio.ByteBuffer
 
-/** one output only mochy plays to, opened at one fixed format; nothing in here mixes, resamples or scales a sample */
+/** one output only mochy plays to, opened at one fixed format; nothing in here mixes or resamples, and only a volume of mochy's own below full scales a sample */
 internal interface PassTransport {
     val sampleRate: Int
     val channels: Int
@@ -15,6 +15,15 @@ internal interface PassTransport {
 
     /** how much audio it holds before the dac, in frames */
     val capacityFrames: Long
+
+    /** what each sample is multiplied by before it goes out; 1 wherever android or the dac set the volume */
+    val gain: Float get() = 1f
+
+    /** the volume this output has besides android's, null when the phone's own volume works */
+    val ownVolume: AudioPass.DacVolume? get() = null
+
+    /** sets that volume in db; false when there's none */
+    fun setOwnVolume(db: Double): Boolean = false
 
     /** takes as much of the buffer as fits without waiting, and says how many bytes */
     fun write(buffer: ByteBuffer): Int

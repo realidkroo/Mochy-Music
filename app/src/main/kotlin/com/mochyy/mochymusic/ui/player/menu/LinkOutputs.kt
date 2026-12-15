@@ -32,8 +32,7 @@ internal fun LinkOutputRow(link: DevicesLink, device: PairedDevice, steered: Boo
         selected = steered,
         onClick = {
             if (!steered) {
-                link.remote.start(device, handOver = false)
-                link.remote.handOver()
+                link.remote.start(device, handOver = true)
             }
         },
     )

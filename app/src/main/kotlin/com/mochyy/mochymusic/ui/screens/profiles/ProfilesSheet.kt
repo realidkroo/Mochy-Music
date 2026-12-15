@@ -107,7 +107,7 @@ internal fun ProfilesSheetContent(
 
     fun openEdit(profile: MochyProfile) {
         val open = profile.id == activeId
-        val photo = if (open) controller.look?.photo else profile.avatarPath?.let { "file://$it" }
+        val photo = if (open) controller.look?.photo else profile.avatarPath?.let { if (it.contains("://")) it else "file://$it" }
         popup.showEditProfileSheet(
             currentName = profile.name,
             currentPhoto = photo,

@@ -161,6 +161,13 @@ fun YouTubePlaylistMenu(
     val playerConnection = LocalPlayerConnection.current ?: return
     val dbPlaylist by remember(database, playlist.id) { database.playlistByBrowseId(playlist.id) }.collectAsState(initial = null)
     val isPinned by remember(database, playlist.id) { database.speedDialDao.isPinned(playlist.id) }.collectAsState(initial = false)
+    val profileShare = com.mochyy.mochymusic.ui.screens.social.rememberProfileShare(
+        kind = "playlist",
+        ref = playlist.id.takeIf { com.mochyy.mochymusic.ui.screens.social.YouTubePlaylistRef.matches(it) },
+        title = playlist.title,
+        subtitle = playlist.author?.name,
+        cover = playlist.thumbnail,
+    )
 
     var showChoosePlaylistDialog by rememberSaveable { mutableStateOf(false) }
     var showImportPlaylistDialog by rememberSaveable { mutableStateOf(false) }
@@ -604,6 +611,7 @@ fun YouTubePlaylistMenu(
                             }
                         )
                     }
+                    profileShare?.let { add(com.mochyy.mochymusic.ui.screens.social.profileShareItem(it, onDismiss)) }
                     add(
                         Material3MenuItemData(
                             title = { Text(text = stringResource(R.string.copy_link)) },

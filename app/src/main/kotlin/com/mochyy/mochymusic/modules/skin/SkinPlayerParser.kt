@@ -406,6 +406,7 @@ internal object SkinPlayerParser {
                 fit = o.string("fit")?.lowercase() == "fit",
                 media = coverMedia(o["media"]),
                 effect = (o["effect"] as? JsonObject)?.let(::shader),
+                bleed = o.bool("bleed") ?: o.bool("fadeBottom") ?: false,
             )
             "title" -> SkinBlock.Title(textOf(o, 24f, FontWeight.Bold, SkinColor.Ink))
             "artist" -> SkinBlock.Artist(textOf(o, 16f, FontWeight.Medium, SkinColor.InkSoft))
@@ -433,6 +434,7 @@ internal object SkinPlayerParser {
                 style = when (o.string("style")?.lowercase()) {
                     "thick" -> ProgressStyle.Thick
                     "pill" -> ProgressStyle.Pill
+                    "thin", "capsule", "interactive" -> ProgressStyle.Thin
                     else -> ProgressStyle.Line
                 },
                 color = skinColor(o.string("color")) ?: SkinColor.Ink,
@@ -614,6 +616,7 @@ internal object SkinPlayerParser {
             style = when (o.string("style")?.lowercase()) {
                 "thick" -> ProgressStyle.Thick
                 "pill" -> ProgressStyle.Pill
+                "thin", "capsule", "interactive" -> ProgressStyle.Thin
                 else -> ProgressStyle.Line
             },
             color = skinColor(o.string("color")) ?: SkinColor.Ink,

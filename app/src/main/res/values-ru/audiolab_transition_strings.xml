@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="xmix_title">Кроссфейд</string>
+    <string name="xmix_back">Audio Lab</string>
+    <string name="xmix_off">Выкл.</string>
+    <string name="xmix_off_desc">Скучно-скучно-скучно</string>
+    <string name="xmix_auto">Автокроссфейд</string>
+    <string name="xmix_auto_desc">Плавный %1$d-секундный переход между каждой песней и следующей</string>
+    <string name="xmix_manual">Ручной кроссфейд</string>
+    <string name="xmix_manual_desc">Задать длительность кроссфейда вручную</string>
+    <string name="xmix_length">Длительность</string>
+    <string name="xmix_crossmix">CrossMix</string>
+    <string name="xmix_crossmix_desc">Как у диджея: анализирует темп, биты, тональность, энергию и участки с вокалом в каждой песне, а затем выбирает один из 27 подходящих переходов, чтобы два голоса не пели поверх друг друга</string>
+    <string name="xmix_crossmix_desc_unavailable">Ещё настраивается, поэтому пока нельзя включить. Диджейские миксы с учётом темпа, битов, тональности и вокала каждой песни</string>
+    <string name="xmix_gapless">Не разрывать альбомы без пауз</string>
+    <string name="xmix_in_progress">В разработке</string>
+    <string name="xmix_transport_title">Переходы при паузе, старте, вперёд и назад</string>
+    <string name="xmix_fade_enable">Плавное затухание</string>
+    <string name="xmix_fade_enable_desc">Плавно убирает музыку при паузе или пропуске трека и возвращает при воспроизведении</string>
+    <string name="xmix_layered_effect">Наложенный эффект</string>
+    <string name="xmix_layered_effect_desc">Эффект CrossMix поверх затухания — например, шлейф эха или обратная раскрутка пластинки</string>
+    <string name="xmix_choose_effect">Выберите эффект</string>
+    <string name="xmix_effect_none">Нет</string>
+    <string name="xmix_effect_echo">Эхо</string>
+    <string name="xmix_effect_rewind">Перемотка назад</string>
+    <string name="xmix_effect_tape_stop">Остановка плёнки</string>
+    <string name="xmix_effect_far_away">Уход вдаль</string>
+    <string name="xmix_effect_reverb">Шлейф реверберации</string>
+    <string name="xmix_effect_filter">Свип фильтра</string>
+    <string name="xmix_test_title">Проверить на этом треке</string>
+</resources>

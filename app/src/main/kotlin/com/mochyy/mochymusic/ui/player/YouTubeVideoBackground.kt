@@ -2,14 +2,19 @@
 
 package com.mochyy.mochymusic.ui.player
 
+import android.app.ActivityManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.ui.component.GlassState
+import com.mochyy.mochymusic.ui.component.LocalBlurQuality
 import com.mochyy.mochymusic.ui.player.video.DriveYouTubeVideo
 import com.mochyy.mochymusic.ui.player.video.VideoLoadingIndicator
 import com.mochyy.mochymusic.ui.player.video.YouTubeVideoSurface
@@ -19,8 +24,9 @@ import com.mochyy.mochymusic.ui.utils.rememberSettled
 /** how long a song has to stay before its video starts */
 private const val VideoSettleMs = 700L
 
-// behind lyrics and under a blur, auto never needs more than this
+// behind lyrics and under a blur, auto never needs more than this; weaker phones step down to 480p right away
 private const val BackgroundAutoCap = 720
+private const val BackgroundLowCap = 480
 
 @Composable
 fun YouTubeVideoBackground(
@@ -35,8 +41,18 @@ fun YouTubeVideoBackground(
     onShowingChange: ((Boolean) -> Unit)? = null,
     // 0 zooms the video to fill, 1 shows all of it with room round it
     fit: () -> Float = { 0f },
+    // gates offscreen backdrop recording when the mirror isn't visible
+    glassActive: (() -> Boolean)? = null,
+    // gates off-thread gpu frame copies when obscured, morphing, or covered by lyrics
+    sampleActive: () -> Boolean = { true },
 ) {
     if (video == null) return
+    val context = LocalContext.current
+    val lowRam = remember(context) {
+        runCatching { context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true }.getOrDefault(false)
+    }
+    val lowBlur = LocalBlurQuality.current == BlurQuality.LOW
+    val autoCap = if (lowRam || lowBlur) BackgroundLowCap else BackgroundAutoCap
     // a decoder for every song skipped past ran memory past a gigabyte and got the app killed, so the video waits for the song to stay
     val settledId = rememberSettled(video.videoId, VideoSettleMs) ?: return
     if (settledId != video.videoId) return
@@ -47,14 +63,16 @@ fun YouTubeVideoBackground(
     }
     androidx.compose.runtime.DisposableEffect(session) { onDispose { currentOnShowing?.invoke(false) } }
     val playing by rememberUpdatedState(isPlaying)
-    DriveYouTubeVideo(session, video, isPlaying, autoCap = BackgroundAutoCap)
+    val currentGlassActive by rememberUpdatedState(glassActive)
+    DriveYouTubeVideo(session, video, isPlaying, autoCap = autoCap)
     Box(modifier = modifier) {
         YouTubeVideoSurface(
             session = session,
             isPlaying = isPlaying,
             glassState = glassState,
-            glassActive = { playing },
+            glassActive = { playing && (currentGlassActive?.invoke() ?: true) },
             onFrameColors = onFrameColors,
+            sampleActive = sampleActive,
             fit = fit,
             modifier = Modifier.fillMaxSize(),
         )

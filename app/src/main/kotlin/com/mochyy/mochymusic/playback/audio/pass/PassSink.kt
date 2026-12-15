@@ -184,10 +184,10 @@ class PassSink(private val pass: AudioPass) : AudioSink {
             if (resampled.size != channels || resampled[0].size < outFrames) resampled = Array(channels) { FloatArray(outFrames + outFrames / 4) }
             PassPcm.toPlanes(input, format.pcmEncoding, channels, sourceBits, frames, planes, meter)
             val count = filter.process(planes, frames, resampled)
-            PassPcm.fromPlanes(resampled, count, channels, output.bits, out, muted, dither)
+            PassPcm.fromPlanes(resampled, count, channels, output.bits, out, muted, dither, output.gain)
             out.flip()
         } else {
-            val wasExact = PassPcm.convert(input, format.pcmEncoding, format.channelCount, sourceBits, output.bits, out, muted, meter)
+            val wasExact = PassPcm.convert(input, format.pcmEncoding, format.channelCount, sourceBits, output.bits, out, muted, meter, output.gain, dither)
             out.flip()
             if (!wasExact && exact) {
                 exact = false

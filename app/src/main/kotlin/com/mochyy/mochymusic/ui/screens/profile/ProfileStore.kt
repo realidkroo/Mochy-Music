@@ -43,9 +43,56 @@ object ProfileStore {
         oldPath?.let { deleteOldPhoto(app, it) }
     }
 
+    /** Drops the local picture, so socials show the discord one again. */
+    suspend fun removePhoto(context: Context) = withContext(NonCancellable + Dispatchers.IO) {
+        val app = context.applicationContext
+        var oldPath: String? = null
+        app.dataStore.edit { prefs ->
+            oldPath = prefs[ProfilePicUriKey]
+            prefs.remove(ProfilePicUriKey)
+        }
+        oldPath?.let { deleteOldPhoto(app, it) }
+    }
+
     /** Removes a picture this class copied earlier; anything else (a content uri, someone else's file) stays. */
     private fun deleteOldPhoto(context: Context, path: String) {
         val file = File(path)
         if (file.parentFile == context.filesDir && file.name.startsWith(PhotoPrefix)) file.delete()
+    }
+
+    // true when the stored picture is a web url like a discord avatar rather than a local file
+    fun isRemotePhoto(path: String?): Boolean =
+        !path.isNullOrBlank() && (path.startsWith("https://") || path.startsWith("http://"))
+
+    // true when the user picked a local picture on this phone
+    fun isLocalPhoto(path: String?): Boolean =
+        !path.isNullOrBlank() && !isRemotePhoto(path)
+
+    // normalizes any local path or remote url into a model coil can load directly
+    fun toCoilModel(path: String?): String? {
+        val raw = path?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        return if (raw.contains("://")) raw else "file://$raw"
+    }
+
+    // switches the whole app's profile picture to a remote url such as discord's avatar and cleans up any old local copy
+    suspend fun setRemotePhoto(context: Context, url: String) = withContext(NonCancellable + Dispatchers.IO) {
+        val clean = url.trim()
+        if (!isRemotePhoto(clean)) return@withContext
+        val app = context.applicationContext
+        var oldPath: String? = null
+        app.dataStore.edit { prefs ->
+            oldPath = prefs[ProfilePicUriKey]
+            prefs[ProfilePicUriKey] = clean
+        }
+        oldPath?.takeIf { isLocalPhoto(it) }?.let { deleteOldPhoto(app, it) }
+    }
+
+    // clears a synced remote avatar on sign-out while leaving a user's own local picture untouched
+    suspend fun clearRemotePhoto(context: Context) = withContext(NonCancellable + Dispatchers.IO) {
+        val app = context.applicationContext
+        app.dataStore.edit { prefs ->
+            if (isRemotePhoto(prefs[ProfilePicUriKey])) prefs.remove(ProfilePicUriKey)
+        }
     }
 }

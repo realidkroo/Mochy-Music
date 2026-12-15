@@ -38,6 +38,12 @@ val Context.dataStore: DataStore<Preferences>
 object PreferencesCache {
 
     private val snapshotState = mutableStateOf(emptyPreferences())
+    private val lock = Any()
+
+    // raw prefs last heard from disk plus any local writes still flushing so toggles move on the very next frame
+    private var diskPrefs: Preferences = emptyPreferences()
+    private val pending = HashMap<Preferences.Key<*>, Pair<Any?, Long>>()
+    private var writeSeq = 0L
 
     @Volatile
     private var plain: Preferences = emptyPreferences()
@@ -49,13 +55,32 @@ object PreferencesCache {
 
     val snapshot: State<Preferences> get() = snapshotState
 
+    @Suppress("UNCHECKED_CAST")
+    private fun applyPendingLocked(base: Preferences): Preferences {
+        if (pending.isEmpty()) return base
+        val mutable = base.toMutablePreferences()
+        for ((key, entry) in pending) {
+            val typedKey = key as Preferences.Key<Any>
+            val value = entry.first
+            if (value == null) mutable.remove(typedKey) else mutable[typedKey] = value
+        }
+        return mutable.toPreferences()
+    }
+
+    private fun publishLocked(merged: Preferences) {
+        plain = merged
+        snapshotState.value = merged
+    }
+
     fun start(context: Context, scope: CoroutineScope) {
         val store = context.applicationContext.dataStore
         scope.launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
             store.data.collect { prefs ->
-                plain = prefs
-                warm = true
-                snapshotState.value = prefs
+                synchronized(lock) {
+                    diskPrefs = prefs
+                    warm = true
+                    publishLocked(applyPendingLocked(prefs))
+                }
             }
         }
     }
@@ -63,16 +88,37 @@ object PreferencesCache {
     fun current(store: DataStore<Preferences>): Preferences {
         if (warm) return plain
         val prefs = runBlocking(Dispatchers.IO) { store.data.first() }
-        plain = prefs
-        warm = true
-        snapshotState.value = prefs
-        return prefs
+        synchronized(lock) {
+            diskPrefs = prefs
+            warm = true
+            val merged = applyPendingLocked(prefs)
+            publishLocked(merged)
+            return merged
+        }
     }
 
     fun <T> set(store: DataStore<Preferences>, key: Preferences.Key<T>, value: T) {
-
+        val ticket = synchronized(lock) {
+            if (warm && plain[key] == value) return
+            val next = ++writeSeq
+            pending[key] = value to next
+            publishLocked(applyPendingLocked(if (warm) diskPrefs else plain))
+            next
+        }
         writeScope.launch {
-            store.edit { it[key] = value }
+            // drop intermediate slider writes that a newer drag step already replaced before disk ran
+            val stillLatest = synchronized(lock) { pending[key]?.second == ticket }
+            if (!stillLatest) return@launch
+            try {
+                store.edit { it[key] = value }
+            } finally {
+                synchronized(lock) {
+                    if (pending[key]?.second == ticket) {
+                        pending.remove(key)
+                        if (warm) publishLocked(applyPendingLocked(diskPrefs))
+                    }
+                }
+            }
         }
     }
 }
@@ -110,7 +156,7 @@ fun <T> rememberPreference(
         derivedStateOf { PreferencesCache.snapshot.value[key] ?: defaultValue }
     }
 
-    return remember(key, store) {
+    return remember(key, store, valueState) {
         object : MutableState<T> {
             override var value: T
                 get() = valueState.value
@@ -135,7 +181,7 @@ inline fun <reified T : Enum<T>> rememberEnumPreference(
         derivedStateOf { PreferencesCache.snapshot.value[key].toEnum(defaultValue) }
     }
 
-    return remember(key, store) {
+    return remember(key, store, valueState) {
         object : MutableState<T> {
             override var value: T
                 get() = valueState.value

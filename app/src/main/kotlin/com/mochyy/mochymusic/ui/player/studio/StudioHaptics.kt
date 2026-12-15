@@ -15,8 +15,11 @@ internal const val HoldRampMs = 110L
 
 // the hold that opens the studio felt, a quick buzz rising from barely there to full strength over the ramp so the selector arrives on the peak, and a motor without amplitude control gets one short tick instead
 internal fun Context.playHoldRamp() {
+    if (!com.mochyy.mochymusic.ui.component.MochyHapticsConfig.enabled) return
     val vibrator = vibrator() ?: return
     if (!vibrator.hasVibrator()) return
+    val strong = com.mochyy.mochymusic.ui.component.MochyHapticsConfig.strength == com.mochyy.mochymusic.constants.HapticStrength.STRONG
+    val ceiling = if (strong) 243f else 125f
     runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator.hasAmplitudeControl()) {
             val steps = 8
@@ -24,12 +27,12 @@ internal fun Context.playHoldRamp() {
             // eased, so most of the rise is felt near the end
             val amplitudes = IntArray(steps) { i ->
                 val t = (i + 1f) / steps
-                (12 + 243 * t * t).toInt().coerceIn(1, 255)
+                (10 + ceiling * t * t).toInt().coerceIn(1, 255)
             }
             vibrator.vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1))
         } else {
             @Suppress("DEPRECATION")
-            vibrator.vibrate(28L)
+            vibrator.vibrate(if (strong) 28L else 16L)
         }
     }
 }

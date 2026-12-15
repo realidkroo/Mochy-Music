@@ -1,4 +1,3 @@
-// audio lab home: big cards for the equalizer and effects, shorter ones for quality and transitions, each drawing shows its state
 
 package com.mochyy.mochymusic.ui.screens.audiolab
 
@@ -35,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -56,8 +56,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.constants.AudioQuality
-import com.mochyy.mochymusic.constants.AudioQualityKey
 import com.mochyy.mochymusic.constants.CrossmixMode
 import com.mochyy.mochymusic.constants.CrossmixModeKey
 import com.mochyy.mochymusic.constants.DefaultTransitionMode
@@ -71,7 +69,6 @@ import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.AudioLabViewModel
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val Sketch = Color(0xFF6A6A70)
@@ -89,16 +86,6 @@ fun AudioLabScreen(
     val eightD by viewModel.eightD.collectAsState()
     val playback by viewModel.playback.collectAsState()
     val volume by viewModel.volume.collectAsState()
-    val (quality) = rememberEnumPreference(AudioQualityKey, defaultValue = AudioQuality.AUTO)
-    val order by viewModel.sources.order.collectAsState()
-    val modules by viewModel.sources.entries.collectAsState()
-    val youTubeOn by viewModel.sources.youTubeEnabled.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.sources.refresh() }
-    // whichever provider plays first sets what "quality" means
-    val firstProvider = order.firstOrNull { id ->
-        if (id == com.mochyy.mochymusic.modules.SourceModules.YouTubeId) youTubeOn
-        else modules.any { it.module.info.id == id && it.enabled && it.account is com.mochyy.mochymusic.module.AccountState.SignedIn }
-    }
     val (mode) = rememberEnumPreference(CrossmixModeKey, defaultValue = DefaultTransitionMode)
 
     val stage by viewModel.stage.collectAsState()
@@ -125,14 +112,6 @@ fun AudioLabScreen(
                 onClick = { navController.navigate("audio_fx") },
                 modifier = modifier,
             ) { FxSketch(active = effects.isNotEmpty()) }
-        }
-        val qualityCard: @Composable (Modifier) -> Unit = { modifier ->
-            SmallHubCard(
-                title = stringResource(R.string.lab_audio_quality),
-                status = qualityName(quality, firstProvider),
-                onClick = { navController.navigate("audio_quality") },
-                modifier = modifier,
-            ) { QualitySketch(quality, firstProvider) }
         }
         val transition: @Composable (Modifier) -> Unit = { modifier ->
             SmallHubCard(
@@ -173,7 +152,6 @@ fun AudioLabScreen(
                         effect(Modifier.weight(1f).fillMaxHeight())
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-                        qualityCard(Modifier.weight(1f).fillMaxHeight())
                         transition(Modifier.weight(1f).fillMaxHeight())
                         pass(Modifier.weight(1f).fillMaxHeight())
                     }
@@ -182,7 +160,6 @@ fun AudioLabScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     equalizer(Modifier)
                     effect(Modifier)
-                    qualityCard(Modifier)
                     transition(Modifier)
                     pass(Modifier)
                 }
@@ -209,24 +186,6 @@ private fun equalizerStatus(eq: EqSettings, userPresets: Map<String, String>): S
     val curve = eq.presetId?.let { id -> EqPresets.BuiltIn.firstOrNull { it.id == id }?.name ?: userPresets[id] } ?: custom
     val correction = eq.correction?.takeIf { eq.correctionEnabled }?.model
     return (if (correction != null) "$curve · $correction" else curve).uppercase()
-}
-
-@Composable
-private fun qualityName(q: AudioQuality, firstProvider: String?): String = when (firstProvider) {
-    com.mochyy.mochymusic.module.monochrome.MonochromeModule.Id -> stringResource(R.string.lab_quality_monochrome)
-    com.mochyy.mochymusic.module.ServiceIds.APPLE_MUSIC -> stringResource(R.string.lab_quality_apple_music)
-    com.mochyy.mochymusic.module.ServiceIds.NAVIDROME -> "Navidrome · Lossless"
-    else -> stringResource(
-        R.string.lab_quality_youtube,
-        stringResource(
-            when (q) {
-                AudioQuality.LOW -> R.string.lab_quality_low
-                AudioQuality.MEDIUM -> R.string.lab_quality_medium
-                AudioQuality.HIGH -> R.string.lab_quality_high
-                else -> R.string.lab_quality_auto
-            },
-        ),
-    )
 }
 
 /** the equalizer's and effects' card, a green dot and the state in small type with the name under it */
@@ -305,10 +264,12 @@ private fun StatusLine(status: String, on: Boolean, modifier: Modifier = Modifie
     }
 }
 
-/** the sketch's own clock: still unless it's on screen and something should move */
+// tracks visibility on screen and pauses the sketch clock when scrolled out of view
 @Composable
-private fun sketchTime(moving: () -> Boolean = { true }): androidx.compose.runtime.State<Float> {
-    val onScreen = rememberOnScreen()
+private fun sketchTime(
+    onScreen: androidx.compose.runtime.MutableState<Boolean>,
+    moving: () -> Boolean = { true },
+): androidx.compose.runtime.State<Float> {
     val held = rememberPicturesHeld(onScreen)
     return rememberLabTime(held, moving)
 }
@@ -321,101 +282,100 @@ private fun BoxScope.EqualizerSketch(eq: EqSettings) {
         val inBand = eq.nodes.filter { it.enabled && it.frequency >= from && it.frequency < to }
         return if (inBand.isEmpty()) 0f else (inBand.sumOf { it.gain } / inBand.size).toFloat()
     }
-    val low by animateFloatAsState(band(0.0, 250.0), spring(dampingRatio = 0.6f, stiffness = 140f), label = "low")
-    val mid by animateFloatAsState(band(250.0, 4000.0), spring(dampingRatio = 0.6f, stiffness = 140f), label = "mid")
-    val high by animateFloatAsState(band(4000.0, 30_000.0), spring(dampingRatio = 0.6f, stiffness = 140f), label = "high")
+    val low = animateFloatAsState(band(0.0, 250.0), spring(dampingRatio = 0.6f, stiffness = 140f), label = "low")
+    val mid = animateFloatAsState(band(250.0, 4000.0), spring(dampingRatio = 0.6f, stiffness = 140f), label = "mid")
+    val high = animateFloatAsState(band(4000.0, 30_000.0), spring(dampingRatio = 0.6f, stiffness = 140f), label = "high")
     val level = remember { LevelFollower() }
-    val time = sketchTime { eq.enabled && com.mochyy.mochymusic.eq.audio.AudioTap.isLive }
+    val onScreen = rememberOnScreen()
+    val time = sketchTime(onScreen) { eq.enabled && com.mochyy.mochymusic.eq.audio.AudioTap.isLive }
     val last = remember { floatArrayOf(-1f) }
-    Canvas(Modifier.fillMaxSize()) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val panelStroke = remember(density) { Stroke(with(density) { 3.5.dp.toPx() }) }
+    val knobStroke = remember(density) { Stroke(with(density) { 4.dp.toPx() }) }
+    Canvas(Modifier.fillMaxSize().trackOnScreen(onScreen)) {
         val t = time.value
         if (t != last[0]) { level.update(0.016f); last[0] = t }
         val panel = size.height * 1.05f
         val origin = Offset(size.width - panel * 0.78f, size.height * 0.05f)
         rotate(-14f, Offset(origin.x + panel / 2, origin.y + panel / 2)) {
-            drawRoundRect(Sketch, origin, Size(panel, panel), CornerRadius(panel * 0.2f), style = Stroke(3.5.dp.toPx()))
-            listOf(low, mid, high).forEachIndexed { i, gain ->
+            drawRoundRect(Sketch, origin, Size(panel, panel), CornerRadius(panel * 0.2f), style = panelStroke)
+            val top = origin.y + panel * 0.16f
+            val bottom = origin.y + panel * 0.84f
+            val midY = (top + bottom) / 2f
+            val halfSpan = (bottom - top) / 2f
+            val lineW = 4.dp.toPx()
+            val knobR = 11.dp.toPx()
+            val knobColor = if (eq.enabled) Color(0xFF9A9AA0) else Sketch
+            for (i in 0..2) {
+                val gain = when (i) {
+                    0 -> low.value
+                    1 -> mid.value
+                    else -> high.value
+                }
                 val x = origin.x + panel * (0.25f + i * 0.22f)
-                val top = origin.y + panel * 0.16f
-                val bottom = origin.y + panel * 0.84f
-                drawLine(Sketch, Offset(x, top), Offset(x, bottom), 4.dp.toPx(), StrokeCap.Round)
+                drawLine(Sketch, Offset(x, top), Offset(x, bottom), lineW, StrokeCap.Round)
                 val bob = level.punch * 4.dp.toPx() * sin(t * 9f + i * 2f)
-                val y = (top + bottom) / 2 - (gain / 12f) * (bottom - top) / 2 + bob
-                drawCircle(HubCardColor, 11.dp.toPx(), Offset(x, y))
-                drawCircle(if (eq.enabled) Color(0xFF9A9AA0) else Sketch, 11.dp.toPx(), Offset(x, y), style = Stroke(4.dp.toPx()))
+                val y = midY - (gain / 12f) * halfSpan + bob
+                drawCircle(HubCardColor, knobR, Offset(x, y))
+                drawCircle(knobColor, knobR, Offset(x, y), style = knobStroke)
             }
         }
     }
 }
 
-/** big outlined FX letters off the edge; a light runs through them while an effect is on */
 @Composable
 private fun BoxScope.FxSketch(active: Boolean) {
     val measurer = rememberTextMeasurer()
-    val glow by animateFloatAsState(if (active) 1f else 0f, tween(500), label = "fx")
-    val time = sketchTime { active }
-    Canvas(Modifier.fillMaxSize()) {
-        val style = TextStyle(
-            fontFamily = InterFontFamily, fontWeight = FontWeight.Light, fontStyle = FontStyle.Italic,
-            fontSize = (size.height / density * 1.05f).sp,
-            drawStyle = Stroke(width = 1.6.dp.toPx()),
-        )
-        val layout = measurer.measure("FX", style)
-        val topLeft = Offset(size.width - layout.size.width * 0.86f, (size.height - layout.size.height) / 2f + size.height * 0.08f)
-        drawText(layout, color = Sketch, topLeft = topLeft)
-        if (glow > 0.01f) {
-            val sweep = (time.value * 0.35f) % 1f
-            val x = topLeft.x + layout.size.width * (sweep * 1.6f - 0.3f)
-            drawText(
-                layout,
-                brush = Brush.horizontalGradient(
-                    listOf(Color.Transparent, Color.White.copy(alpha = 0.85f * glow), Color.Transparent),
-                    startX = x - 60.dp.toPx(), endX = x + 60.dp.toPx(),
-                ),
-                topLeft = topLeft,
-            )
-        }
-    }
-}
-
-/** a little waveform, as coarse as what's streaming */
-@Composable
-private fun BoxScope.QualitySketch(quality: AudioQuality, firstProvider: String?) {
-    val fine = when {
-        firstProvider == com.mochyy.mochymusic.module.monochrome.MonochromeModule.Id -> 1f
-        firstProvider == com.mochyy.mochymusic.module.ServiceIds.NAVIDROME -> 1f
-        firstProvider == com.mochyy.mochymusic.module.ServiceIds.APPLE_MUSIC -> 0.65f
-        quality == AudioQuality.LOW -> 0f
-        quality == AudioQuality.MEDIUM -> 0.35f
-        else -> 0.65f
-    }
-    val resolution by animateFloatAsState(fine, tween(600), label = "res")
-    Canvas(Modifier.fillMaxHeight().width(120.dp).align(Alignment.CenterEnd).padding(end = 14.dp)) {
-        val step = (5f - 3.6f * resolution).dp.toPx()
-        val levels = (3 + 12 * resolution).roundToInt()
-        var x = 0f
-        while (x < size.width) {
-            val p = x / size.width
-            val a = (0.35f + 0.35f * sin(p * 23f) + 0.3f * sin(p * 57f + 1f)).coerceIn(0f, 1f) * (1f - p * 0.6f)
-            val q = (a * levels).roundToInt() / levels.toFloat()
-            val half = q * size.height * 0.32f
-            drawLine(Sketch, Offset(x, size.height / 2 - half), Offset(x, size.height / 2 + half), (step * 0.55f).coerceAtLeast(1.dp.toPx()))
-            x += step
-        }
-    }
+    val glow = animateFloatAsState(if (active) 1f else 0f, tween(500), label = "fx")
+    val onScreen = rememberOnScreen()
+    val time = sketchTime(onScreen) { active }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .trackOnScreen(onScreen)
+            .drawWithCache {
+                val style = TextStyle(
+                    fontFamily = InterFontFamily, fontWeight = FontWeight.Light, fontStyle = FontStyle.Italic,
+                    fontSize = (size.height / density * 1.05f).sp,
+                    drawStyle = Stroke(width = 1.6.dp.toPx()),
+                )
+                val layout = measurer.measure("FX", style)
+                val topLeft = Offset(size.width - layout.size.width * 0.86f, (size.height - layout.size.height) / 2f + size.height * 0.08f)
+                val halfBand = 60.dp.toPx()
+                onDrawBehind {
+                    drawText(layout, color = Sketch, topLeft = topLeft)
+                    val g = glow.value
+                    if (g > 0.01f) {
+                        val sweep = (time.value * 0.35f) % 1f
+                        val x = topLeft.x + layout.size.width * (sweep * 1.6f - 0.3f)
+                        drawText(
+                            layout,
+                            brush = Brush.horizontalGradient(
+                                listOf(Color.Transparent, Color.White.copy(alpha = 0.85f * g), Color.Transparent),
+                                startX = x - halfBand, endX = x + halfBand,
+                            ),
+                            topLeft = topLeft,
+                        )
+                    }
+                }
+            },
+    )
 }
 
 /** a usb-c plug on its cable, brighter while a dac is plugged in */
 @Composable
 private fun BoxScope.PassSketch(plugged: Boolean) {
-    val on by animateFloatAsState(if (plugged) 1f else 0.4f, tween(400), label = "plug")
+    val on = animateFloatAsState(if (plugged) 1f else 0.4f, tween(400), label = "plug")
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val headStroke = remember(density) { Stroke(with(density) { 1.6.dp.toPx() }) }
+    val bodyStroke = remember(density) { Stroke(with(density) { 2.dp.toPx() }) }
     Canvas(Modifier.fillMaxHeight().width(72.dp).align(Alignment.CenterEnd).padding(end = 14.dp, top = 20.dp, bottom = 20.dp)) {
         val mid = size.height / 2f
-        val color = Sketch.copy(alpha = on)
+        val color = Sketch.copy(alpha = on.value)
         val head = Size(size.width * 0.18f, size.height * 0.36f)
-        drawRoundRect(color, Offset(0f, mid - head.height / 2f), head, CornerRadius(1.5.dp.toPx()), style = Stroke(1.6.dp.toPx()))
+        drawRoundRect(color, Offset(0f, mid - head.height / 2f), head, CornerRadius(1.5.dp.toPx()), style = headStroke)
         val body = Size(size.width * 0.42f, size.height * 0.62f)
-        drawRoundRect(color, Offset(head.width, mid - body.height / 2f), body, CornerRadius(4.dp.toPx()), style = Stroke(2.dp.toPx()))
+        drawRoundRect(color, Offset(head.width, mid - body.height / 2f), body, CornerRadius(4.dp.toPx()), style = bodyStroke)
         drawLine(color, Offset(head.width + body.width, mid), Offset(size.width, mid), 2.dp.toPx(), StrokeCap.Round)
     }
 }

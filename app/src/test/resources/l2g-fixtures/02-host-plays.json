@@ -1,0 +1,29 @@
+{
+  "name": "only the host plays; a new song starts for everyone at one server moment once all are ready",
+  "room": { "size": 3, "roomBased": false },
+  "steps": [
+    { "open": "host" },
+    { "send": "host", "msg": { "t": "hello", "v": 1, "hostKey": "HOSTKEY", "name": "Roo" } },
+    { "open": "a" },
+    { "send": "a", "msg": { "t": "hello", "v": 1, "name": "Ann" } },
+    { "expect": "a", "msg": { "t": "welcome" } },
+    { "send": "a", "msg": { "t": "play", "track": { "title": "Lit", "artists": ["Kensuke Ushio"] } } },
+    { "expect": "a", "msg": { "t": "error", "code": "not_host", "about": "play" } },
+    { "send": "host", "msg": { "t": "play", "positionMs": 0, "track": { "yt": "dQw4w9WgXcQ", "title": "Lit", "artists": ["Kensuke Ushio"], "durationMs": 201000 } } },
+    { "expect": "a", "msg": { "t": "load", "rev": 1, "positionMs": 0, "track": { "yt": "dQw4w9WgXcQ", "title": "Lit" } } },
+    { "expect": "host", "msg": { "t": "load", "rev": 1 } },
+    { "send": "host", "msg": { "t": "ready", "rev": 1 } },
+    { "none": "a", "t": "start" },
+    { "advance": 800 },
+    { "send": "a", "msg": { "t": "ready", "rev": 1 } },
+    { "expect": "a", "msg": { "t": "start", "rev": 1, "positionMs": 0, "atServerMs": "$now+700" } },
+    { "expect": "host", "msg": { "t": "start", "rev": 1 } },
+    { "advance": 5000 },
+    { "send": "host", "msg": { "t": "state", "rev": 1, "positionMs": 5000, "playing": false, "speed": 1 } },
+    { "expect": "a", "msg": { "t": "state", "state": { "rev": 1, "positionMs": 5000, "playing": false, "at": "$now", "waiting": false } } },
+    { "send": "host", "msg": { "t": "state", "rev": 0, "positionMs": 1, "playing": true } },
+    { "expect": "host", "msg": { "t": "error", "code": "old_rev" } },
+    { "send": "a", "msg": { "t": "state", "rev": 1, "positionMs": 0, "playing": true } },
+    { "expect": "a", "msg": { "t": "error", "code": "not_host" } }
+  ]
+}

@@ -99,9 +99,12 @@ class AppIcon private constructor(
 }
 
 object AppIcons {
+    @Volatile
+    private var cached: AppIcon? = null
 
-    fun current(context: Context): AppIcon =
+    fun current(context: Context): AppIcon = cached ?: (
         prefs(context).getString(Key, null)?.let { name -> AppIcon.entries.firstOrNull { it.name == name } } ?: AppIcon.Default
+    ).also { cached = it }
 
     /** the icon a launch came from, read off the alias that started it; null for anything but a tap on an icon */
     fun launchedFrom(intent: Intent?): AppIcon? {
@@ -128,6 +131,7 @@ object AppIcons {
             pm.setComponentEnabledSetting(componentOf(context, it), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
         }
         prefs(context).edit { putString(Key, icon.name) }
+        cached = icon
     }
 
     // the aliases are named after the code's package, which a debug build's app id doesn't share

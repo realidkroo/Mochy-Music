@@ -1,0 +1,19 @@
+{
+  "name": "guests suggest songs, the host takes them off the list",
+  "room": { "size": 2, "roomBased": false },
+  "steps": [
+    { "open": "host" },
+    { "send": "host", "msg": { "t": "hello", "v": 1, "hostKey": "HOSTKEY", "name": "Roo" } },
+    { "open": "a" },
+    { "send": "a", "msg": { "t": "hello", "v": 1, "name": "Ann" } },
+    { "expect": "a", "msg": { "t": "welcome", "you": { "memberId": "$save:a" } } },
+    { "send": "a", "msg": { "t": "suggest", "track": { "title": "", "artists": [] } } },
+    { "expect": "a", "msg": { "t": "error", "code": "bad_track" } },
+    { "send": "a", "msg": { "t": "suggest", "track": { "title": "Undry", "artists": ["Roo"] } } },
+    { "expect": "host", "msg": { "t": "suggestions", "items": [{ "id": "$save:s1", "by": "$a", "byName": "Ann", "track": { "title": "Undry" } }] } },
+    { "send": "a", "msg": { "t": "unsuggest", "id": "$s1" } },
+    { "expect": "a", "msg": { "t": "error", "code": "not_host" } },
+    { "send": "host", "msg": { "t": "unsuggest", "id": "$s1" } },
+    { "expect": "a", "msg": { "t": "suggestions", "items": [] } }
+  ]
+}

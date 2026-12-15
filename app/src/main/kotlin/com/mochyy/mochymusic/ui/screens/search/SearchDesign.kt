@@ -219,9 +219,10 @@ fun SearchGlassTopBar(
     val avatarReservePx = with(density) { (AvatarSize + 12.dp).toPx() }
     val avatarDropPx = with(density) { (SearchFieldHeight / 2 - titleBlockHeight / 2).toPx() }
 
+    val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
     Box(modifier = modifier.fillMaxWidth()) {
 
-        val showGlass by remember { derivedStateOf { progressProvider() > 0.01f } }
+        val showGlass by remember(progressProvider) { derivedStateOf { progressProvider() > 0.01f } }
         if (showGlass && blurActive) {
             Box(
                 modifier = Modifier
@@ -233,8 +234,8 @@ fun SearchGlassTopBar(
                     maxBlurRadius = { 42f },
                     foundationColor = pageColor,
                     direction = BlurDirection.BottomToTop,
-
                     steps = 2,
+                    obscured = { obscured.value },
                     modifier = Modifier.fillMaxSize()
                 )
             }

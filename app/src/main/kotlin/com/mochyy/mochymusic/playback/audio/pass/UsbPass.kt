@@ -46,6 +46,11 @@ internal class UsbPass private constructor(
     @Synchronized
     fun setVolume(db: Double): Double? = volume?.set(transfer, db)
 
+    override val ownVolume: AudioPass.DacVolume?
+        get() = volume?.let { AudioPass.DacVolume(it.minDb, it.maxDb, it.currentDb) }
+
+    override fun setOwnVolume(db: Double): Boolean = setVolume(db) != null
+
     fun markUnplugged() {
         unplugged = true
     }

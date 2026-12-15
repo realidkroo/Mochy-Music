@@ -82,12 +82,19 @@ fun LocalPlaylistMenu(
     navController: NavController? = null,
     // opens the review of songs that are in here more than once
     onRemoveDuplicates: (() -> Unit)? = null,
+    // invites friends to add songs; null where the playlist can't be shared, like a youtube one or someone else's copy
+    onCollaborate: (() -> Unit)? = null,
+    /** for a playlist shared on mochy's server: the label (stop sharing, leave, stop following) and what it does */
+    stopSharingLabel: Int? = null,
+    onStopSharing: (() -> Unit)? = null,
 ) {
     val database = LocalDatabase.current
     val isYouTubePlaylist = playlist.playlist.browseId != null
     val imported by remember(database, playlist.id) { database.importedPlaylist(playlist.id) }.collectAsState(initial = null)
-    val shareUrl = remember(playlist.playlist.browseId, imported) {
+    val shareUrl = remember(playlist.playlist.browseId, playlist.playlist.remoteId, imported) {
         when {
+            // a playlist shared on mochy's server shares its mochy.fun page, which opens in the app for anyone who has it
+            playlist.playlist.remoteId != null -> com.mochyy.mochymusic.social.SharedPlaylists.webUrl(playlist.playlist.remoteId)
             !playlist.playlist.browseId.isNullOrBlank() ->
                 "https://music.youtube.com/playlist?list=${playlist.playlist.browseId}"
             !imported?.remoteUrl.isNullOrBlank() -> imported?.remoteUrl
@@ -103,6 +110,13 @@ fun LocalPlaylistMenu(
         }
     }
     val resync = rememberPlaylistResync(playlist.id, playlist.playlist.browseId, navController, onDismiss)
+    val profileShare = com.mochyy.mochymusic.ui.screens.social.rememberLocalPlaylistProfileShare(
+        playlistId = playlist.id,
+        browseId = playlist.playlist.browseId,
+        remoteId = playlist.playlist.remoteId,
+        title = playlist.playlist.name,
+        cover = playlist.playlist.thumbnailUrl ?: songs.firstOrNull()?.song?.song?.thumbnailUrl,
+    )
     var showAddToPlaylist by remember { mutableStateOf(false) }
     val topSong = remember(songs) {
         songs.minWithOrNull(compareBy({ it.map.position }, { it.map.id }))?.song
@@ -330,6 +344,18 @@ fun LocalPlaylistMenu(
                     )
                 )
 
+                profileShare?.let { add(com.mochyy.mochymusic.ui.screens.social.profileShareItem(it, onDismiss)) }
+
+                if (onCollaborate != null) {
+                    add(
+                        Material3MenuItemData(
+                            title = { Text(stringResource(R.string.playlist_collaborate)) },
+                            icon = { Icon(painter = painterResource(R.drawable.group_add), contentDescription = null) },
+                            onClick = onCollaborate,
+                        )
+                    )
+                }
+
                 if (shareUrl != null) {
                     add(
                         Material3MenuItemData(
@@ -376,6 +402,19 @@ fun LocalPlaylistMenu(
                         }
                     )
                 )
+
+                if (stopSharingLabel != null && onStopSharing != null) {
+                    add(
+                        Material3MenuItemData(
+                            title = { Text(stringResource(stopSharingLabel)) },
+                            icon = { Icon(painter = painterResource(R.drawable.close), contentDescription = null) },
+                            onClick = {
+                                onStopSharing()
+                                onDismiss()
+                            },
+                        )
+                    )
+                }
 
                 add(
                     Material3MenuItemData(

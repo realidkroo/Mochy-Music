@@ -138,10 +138,14 @@ fun DetailCollapsingTopBar(
     var barPositionInWindow by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     var slotBoundsInWindow by remember { mutableStateOf<Rect?>(null) }
 
+    val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .onGloballyPositioned { barPositionInWindow = it.positionInWindow() }
+            .onGloballyPositioned { coords ->
+                val p = coords.positionInWindow()
+                if (p != barPositionInWindow) barPositionInWindow = p
+            }
     ) {
         if (morphProgress > 0.01f) {
             ProgressiveGlassBackground(
@@ -149,8 +153,8 @@ fun DetailCollapsingTopBar(
                 maxBlurRadius = { 40f * morphProgress },
                 tint = backdropTint,
                 direction = BlurDirection.BottomToTop,
-
                 steps = 3,
+                obscured = { obscured.value },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(140.dp)
@@ -254,9 +258,13 @@ fun DetailCollapsingTopBar(
                             with(density) { currentRect.height.toDp() } + bleedMargin * 2,
                         )
                         .graphicsLayer {
-                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-                            // decal is api 31 so read it only behind the check or android 11 and older throw nosuchfielderror here, and there's no blur below 31 either way
-                            renderEffect = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                            val needsBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && motionBlurRadius > 0.5f
+                            compositingStrategy = if (needsBlur) {
+                                androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                            } else {
+                                androidx.compose.ui.graphics.CompositingStrategy.Auto
+                            }
+                            renderEffect = if (needsBlur) {
                                 com.mochyy.mochymusic.ui.component.BlurEffectCache.element(
                                     motionBlurRadius,
                                     android.graphics.Shader.TileMode.DECAL

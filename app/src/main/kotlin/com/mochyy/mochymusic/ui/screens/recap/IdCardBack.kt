@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -194,6 +195,9 @@ internal fun IdCardBack(
                 val stampStyle = remember(unit) {
                     TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = (unit.value * 22f).sp, letterSpacing = (unit.value * 3f).sp)
                 }
+                val captionLayout = remember(caption, captionStyle, measurer) {
+                    measurer.measure(caption, captionStyle, softWrap = false, maxLines = 1)
+                }
                 // bars + caption + the scanner on top of them
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val u = size.width / 292f
@@ -201,7 +205,6 @@ internal fun IdCardBack(
                     val s = scan()
                     val v = verdict()
                     drawBarcode(modules, bars, Color(0xFFD9D9D9))
-                    val captionLayout = measurer.measure(caption, captionStyle, softWrap = false, maxLines = 1)
                     drawText(captionLayout, topLeft = Offset((size.width - captionLayout.size.width) / 2f, bars.bottom + 6f * u))
                     if (s > 0f) drawScanner(modules, bars, s, v, u)
                     if (v != null && s >= 0.86f) {
@@ -261,7 +264,10 @@ private fun ScratchCoating(
 ) {
     val measurer = rememberTextMeasurer()
     val microStyle = remember { TextStyle(color = Color(0xFF8E9096), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 9.sp, letterSpacing = 2.sp) }
-    Canvas(
+    val micro = remember(measurer, microStyle) {
+        measurer.measure("SCRATCH · MOCHY · ", microStyle, softWrap = false, maxLines = 1)
+    }
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
@@ -299,91 +305,89 @@ private fun ScratchCoating(
                     state.end()
                     onProgress(state.revealed)
                 }
-            },
-    ) {
-        state.version // redraw on every stroke
-        val strip = stripRect(size.width, size.height)
-        val r = CornerRadius(12f * size.width / 292f)
-        val now = time.sway
-        translate(strip.left, strip.top) {
-            drawSilver(strip.size, r, now)
-            // repeated micro text, like a lottery ticket's coating
-            val micro = measurer.measure("SCRATCH · MOCHY · ", microStyle, softWrap = false, maxLines = 1)
-            clipRect(0f, 0f, strip.width, strip.height) {
-                var y = strip.height * 0.18f
-                var row = 0
-                while (y < strip.height) {
-                    var x = -((row * 37f) % micro.size.width)
-                    while (x < strip.width) {
-                        drawText(micro, topLeft = Offset(x, y - micro.size.height / 2f), alpha = 0.55f)
-                        x += micro.size.width
-                    }
-                    y += strip.height * 0.32f
-                    row++
-                }
             }
-            drawPath(
-                path = state.path,
-                color = Color.Black,
-                style = Stroke(width = 26.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-                blendMode = BlendMode.Clear,
-            )
-            // flakes falling away from the finger
-            val iter = state.flakes.iterator()
-            while (iter.hasNext()) {
-                val f = iter.next()
-                val age = now - f[4]
-                if (age > 0.7f || age < 0f) {
-                    iter.remove()
-                    continue
-                }
-                val x = f[0] + f[2] * age
-                val y = f[1] + f[3] * age + 0.5f * 1400f * age * age
-                drawRect(
-                    Color(0xFFC9CBD0),
-                    topLeft = Offset(x, y),
-                    size = Size(f[5], f[5] * 0.7f),
-                    alpha = (1f - age / 0.7f).coerceIn(0f, 1f),
+            .drawWithCache {
+                // cache silver gradients and clear stroke per size so the shimmer never allocates at 120 hz
+                val strip = stripRect(size.width, size.height)
+                val r = CornerRadius(12f * size.width / 292f)
+                val clearStroke = Stroke(width = 26.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                val baseBrush = Brush.linearGradient(
+                    0f to Color(0xFFB9BBC1),
+                    0.35f to Color(0xFFE6E7EB),
+                    0.55f to Color(0xFFA6A8AF),
+                    0.8f to Color(0xFFD5D7DC),
+                    1f to Color(0xFF9A9CA3),
+                    start = Offset.Zero,
+                    end = Offset(strip.width, strip.height),
                 )
-            }
-        }
-    }
+                val shimmerBrush = Brush.linearGradient(
+                    0f to Color.Transparent,
+                    0.5f to Color.White.copy(alpha = 0.5f),
+                    1f to Color.Transparent,
+                    start = Offset(-strip.width * 0.25f, 0f),
+                    end = Offset(strip.width * 0.1f, strip.height),
+                )
+                onDrawBehind {
+                    state.version // redraw on every stroke
+                    val now = time.sway
+                    translate(strip.left, strip.top) {
+                        drawRoundRect(baseBrush, size = strip.size, cornerRadius = r)
+                        val sweep = ((now * 0.45f) % 1.6f - 0.3f) * strip.width
+                        clipRect(0f, 0f, strip.width, strip.height) {
+                            translate(left = sweep) {
+                                drawRect(
+                                    shimmerBrush,
+                                    topLeft = Offset(-strip.width * 0.3f, 0f),
+                                    size = Size(strip.width * 0.6f, strip.height),
+                                    blendMode = BlendMode.Screen,
+                                )
+                            }
+                            var y = strip.height * 0.18f
+                            var row = 0
+                            while (y < strip.height) {
+                                var x = -((row * 37f) % micro.size.width)
+                                while (x < strip.width) {
+                                    drawText(micro, topLeft = Offset(x, y - micro.size.height / 2f), alpha = 0.55f)
+                                    x += micro.size.width
+                                }
+                                y += strip.height * 0.32f
+                                row++
+                            }
+                        }
+                        drawPath(
+                            path = state.path,
+                            color = Color.Black,
+                            style = clearStroke,
+                            blendMode = BlendMode.Clear,
+                        )
+                        // flakes falling away from the finger
+                        val iter = state.flakes.iterator()
+                        while (iter.hasNext()) {
+                            val f = iter.next()
+                            val age = now - f[4]
+                            if (age > 0.7f || age < 0f) {
+                                iter.remove()
+                                continue
+                            }
+                            val x = f[0] + f[2] * age
+                            val y = f[1] + f[3] * age + 0.5f * 1400f * age * age
+                            drawRect(
+                                Color(0xFFC9CBD0),
+                                topLeft = Offset(x, y),
+                                size = Size(f[5], f[5] * 0.7f),
+                                alpha = (1f - age / 0.7f).coerceIn(0f, 1f),
+                            )
+                        }
+                    }
+                }
+            },
+    )
 }
 
 /** Where the strip sits in the card body: over the bars and their caption. */
 private fun stripRect(w: Float, h: Float): Rect {
     val u = w / 292f
     return Rect(18f * u, 36f * u, w - 18f * u, min(h - 14f * u, 142f * u))
-}
-
-private fun DrawScope.drawSilver(size: Size, radius: CornerRadius, now: Float) {
-    drawRoundRect(
-        Brush.linearGradient(
-            0f to Color(0xFFB9BBC1),
-            0.35f to Color(0xFFE6E7EB),
-            0.55f to Color(0xFFA6A8AF),
-            0.8f to Color(0xFFD5D7DC),
-            1f to Color(0xFF9A9CA3),
-            start = Offset.Zero,
-            end = Offset(size.width, size.height),
-        ),
-        size = size,
-        cornerRadius = radius,
-    )
-    // a highlight that keeps drifting across, inviting a finger
-    val sweep = ((now * 0.45f) % 1.6f - 0.3f) * size.width
-    drawRoundRect(
-        Brush.linearGradient(
-            0f to Color.Transparent,
-            0.5f to Color.White.copy(alpha = 0.5f),
-            1f to Color.Transparent,
-            start = Offset(sweep - size.width * 0.25f, 0f),
-            end = Offset(sweep + size.width * 0.1f, size.height),
-        ),
-        size = size,
-        cornerRadius = radius,
-        blendMode = BlendMode.Screen,
-    )
 }
 
 private fun DrawScope.drawBarcode(modules: BooleanArray, area: Rect, color: Color) {

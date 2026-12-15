@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
 import com.mochyy.mochymusic.modules.ModuleFlairs
+import com.mochyy.mochymusic.ui.screens.settings.integrations.rememberImportSyncGuard
 import com.mochyy.mochymusic.ui.screens.settings.appmanager.title
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
@@ -82,15 +83,19 @@ fun ModuleScreen(navController: NavController, id: String, viewModel: ModulesVie
     val bottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
     val scope = rememberCoroutineScope()
 
+    val guardImports = rememberImportSyncGuard()
+
     fun signIn() {
         val module = entry?.module ?: return
-        overlay.showModuleSignInSheet(module, viewModel) { state ->
-            val message = when (state) {
-                is AccountState.SignedIn -> context.getString(R.string.module_signed_in, module.info.name)
-                is AccountState.Expired -> context.getString(R.string.module_sign_in_refused, module.info.name, state.reason)
-                AccountState.SignedOut -> context.getString(R.string.module_sign_in_refused, module.info.name, "")
+        guardImports(id, module.info.name) {
+            overlay.showModuleSignInSheet(module, viewModel) { state ->
+                val message = when (state) {
+                    is AccountState.SignedIn -> context.getString(R.string.module_signed_in, module.info.name)
+                    is AccountState.Expired -> context.getString(R.string.module_sign_in_refused, module.info.name, state.reason)
+                    AccountState.SignedOut -> context.getString(R.string.module_sign_in_refused, module.info.name, "")
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -114,21 +119,25 @@ fun ModuleScreen(navController: NavController, id: String, viewModel: ModulesVie
                 Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(1.dp).background(Color.White.copy(alpha = 0.3f)))
                 Spacer(Modifier.height(20.dp))
                 EnableCard(entry) { turningOn ->
-                    val needsWarn = turningOn &&
-                        (entry.origin is com.mochyy.mochymusic.modules.ModuleOrigin.Code || entry.module is ItemListModule) &&
-                        !viewModel.hasAcknowledgedScriptWarning(id)
-                    if (needsWarn) {
-                        overlay.showScriptWarningSheet(
-                            targetName = entry.module.info.name,
-                            isCodeModule = entry.origin is com.mochyy.mochymusic.modules.ModuleOrigin.Code,
-                            onContinue = {
-                                viewModel.acknowledgeScriptWarning(id)
-                                viewModel.setEnabled(id, true)
-                            },
-                        )
-                    } else {
-                        viewModel.setEnabled(id, turningOn)
+                    fun switch() {
+                        val needsWarn = turningOn &&
+                            (entry.origin is com.mochyy.mochymusic.modules.ModuleOrigin.Code || entry.module is ItemListModule) &&
+                            !viewModel.hasAcknowledgedScriptWarning(id)
+                        if (needsWarn) {
+                            overlay.showScriptWarningSheet(
+                                targetName = entry.module.info.name,
+                                isCodeModule = entry.origin is com.mochyy.mochymusic.modules.ModuleOrigin.Code,
+                                onContinue = {
+                                    viewModel.acknowledgeScriptWarning(id)
+                                    viewModel.setEnabled(id, true)
+                                },
+                            )
+                        } else {
+                            viewModel.setEnabled(id, turningOn)
+                        }
                     }
+                    // a service that syncs the library asks about other platforms' imports before it's switched on
+                    if (turningOn) guardImports(id, entry.module.info.name, ::switch) else switch()
                 }
                 Spacer(Modifier.height(10.dp))
                 UsedInCard(id) { slot -> navController.navigate(com.mochyy.mochymusic.ui.screens.settings.appmanager.appManagerRoute(slot)) }
@@ -152,6 +161,8 @@ fun ModuleScreen(navController: NavController, id: String, viewModel: ModulesVie
                     OpenIntegrationCard(onClick = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.integrations.integrationManageRoute(id)) })
                 }
                 if (entry.adds(ModuleFeature.AudioSource)) DataSaverCard(entry)
+                if (id == com.mochyy.mochymusic.module.monochrome.MonochromeModule.Id) SupportMonochromeCard()
+                PlaylistPermissions(entry)
                 ModuleOptions(
                     entry = entry,
                     onPick = { choice, option -> viewModel.setPick(id, choice, option) },
@@ -269,6 +280,36 @@ internal fun BackButton(onClick: () -> Unit) {
         Icon(
             painterResource(R.drawable.arrow_back_ios), stringResource(R.string.back_content_desc),
             tint = Color.White, modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+// monochrome is free but its servers aren't, so its page always has a way to help
+@Composable
+private fun SupportMonochromeCard() {
+    Spacer(Modifier.height(10.dp))
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White.copy(alpha = 0.1f), com.mochyy.mochymusic.ui.theme.RoundedCornerShape(22.dp))
+            .clickable { com.mochyy.mochymusic.modules.MonochromeSupport.asked.value = true }
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+    ) {
+        Icon(
+            painterResource(R.drawable.monochrome_mark),
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            stringResource(R.string.monochrome_support_open),
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 15.sp,
+            color = Color.White,
+            modifier = Modifier.weight(1f),
         )
     }
 }

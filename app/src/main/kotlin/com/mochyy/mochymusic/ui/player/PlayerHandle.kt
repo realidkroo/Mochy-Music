@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.view.PixelCopy
 import android.view.Window
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -215,46 +217,63 @@ fun PlayerHandle(
     )
 }
 
-// whether what's behind the handle is light so the handle should be black, read off the window itself from a small strip just under the bar while the player is open every so often, a few dozen pixels copied on the render thread
+// shared background handler thread for pixelcopy callbacks so luminance probes stay off the main looper
+private object HandleCopyThread {
+    private val thread = HandlerThread("MochyHandleProbe").apply {
+        isDaemon = true
+        start()
+    }
+    val handler: Handler = Handler(thread.looper)
+}
+
+private const val HandleSlowPollMs = 6000L
+
+// samples the strip behind the handle when the player opens or changes song so renderthread avoids stalling every second
 @Composable
 private fun rememberOnLightBehind(sheet: BottomSheetState, targetBounds: FloatArray): State<Boolean> {
     val onLight = remember { mutableStateOf(false) }
     val view = LocalView.current
     val density = LocalDensity.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(view, sheet, density) {
+    val playerConnection = com.mochyy.mochymusic.LocalPlayerConnection.current
+    val mediaId = playerConnection?.mediaMetadata?.collectAsState()?.value?.id
+    LaunchedEffect(view, sheet, density, mediaId) {
         val window = view.context.findActivity()?.window ?: return@LaunchedEffect
         val bitmap = Bitmap.createBitmap(SampleBitmapWidth, SampleBitmapHeight, Bitmap.Config.ARGB_8888)
         val pixels = IntArray(SampleBitmapWidth * SampleBitmapHeight)
-        val handler = Handler(Looper.getMainLooper())
+        val handler = HandleCopyThread.handler
         val halfBar = with(density) { HandleLength.toPx() } / 2f
         val below = with(density) { SampleBelowCentre.toPx() }
         val height = with(density) { SampleHeight.toPx() }
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            snapshotFlow { sheet.isExpanded }.collectLatest { open ->
-                if (!open) return@collectLatest
-                while (true) {
-                    val cx = (targetBounds[0] + targetBounds[2]) / 2f
-                    val cy = (targetBounds[1] + targetBounds[3]) / 2f
-                    val rect = android.graphics.Rect(
-                        (cx - halfBar).toInt(),
-                        (cy + below).toInt(),
-                        (cx + halfBar).toInt(),
-                        (cy + below + height).toInt(),
-                    )
-                    if (rect.width() > 0 && rect.height() > 0 && copyWindow(window, rect, bitmap, handler)) {
-                        bitmap.getPixels(pixels, 0, SampleBitmapWidth, 0, 0, SampleBitmapWidth, SampleBitmapHeight)
-                        var sum = 0f
-                        for (c in pixels) {
-                            sum += 0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)
+        try {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                snapshotFlow { sheet.isExpanded }.collectLatest { open ->
+                    if (!open) return@collectLatest
+                    delay(280L)
+                    while (true) {
+                        val cx = (targetBounds[0] + targetBounds[2]) / 2f
+                        val cy = (targetBounds[1] + targetBounds[3]) / 2f
+                        val rect = android.graphics.Rect(
+                            (cx - halfBar).toInt(),
+                            (cy + below).toInt(),
+                            (cx + halfBar).toInt(),
+                            (cy + below + height).toInt(),
+                        )
+                        if (rect.width() > 0 && rect.height() > 0 && copyWindow(window, rect, bitmap, handler)) {
+                            bitmap.getPixels(pixels, 0, SampleBitmapWidth, 0, 0, SampleBitmapWidth, SampleBitmapHeight)
+                            var sum = 0f
+                            for (c in pixels) {
+                                sum += 0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)
+                            }
+                            val luminance = sum / (pixels.size * 255f)
+                            onLight.value = if (onLight.value) luminance > 0.52f else luminance > 0.66f
                         }
-                        val luminance = sum / (pixels.size * 255f)
-                        // Apart, so a backdrop sitting near the line doesn't flip it back and forth.
-                        onLight.value = if (onLight.value) luminance > 0.52f else luminance > 0.66f
+                        delay(HandleSlowPollMs)
                     }
-                    delay(HandleSampleIntervalMs)
                 }
             }
+        } finally {
+            bitmap.recycle()
         }
     }
     return onLight

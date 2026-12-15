@@ -14,6 +14,8 @@ class ListQueue(
     val playlistId: String? = null,
     /** When true (sequential play of a Mix It playlist), turns off persistent shuffle so authored track pairs play in order. */
     val disableShuffle: Boolean = false,
+    /** The sender already ordered and filtered these items. Keep the transferred queue intact. */
+    val exactHandoff: Boolean = false,
 ) : Queue {
     override val preloadItem: MediaMetadata? = null
 

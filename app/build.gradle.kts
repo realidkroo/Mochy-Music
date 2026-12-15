@@ -34,8 +34,8 @@ extensions.configure<ApplicationExtension> {
         applicationId = "com.mochy.mochymusic"
         minSdk = 24
         targetSdk = 37
-        versionCode = 81
-        versionName = "10.2.1 build#1321"
+        versionCode = 83
+        versionName = "10.3.0 build#1323"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -479,7 +479,6 @@ dependencies {
     implementation(libs.room.ktx)
 
     implementation(libs.hilt)
-    implementation(libs.jsoup)
     ksp(libs.hilt.compiler)
 
     implementation(project(":providers:lastfm"))

@@ -66,19 +66,11 @@ fun AudioFxScreen(
     viewModel: AudioLabViewModel = hiltViewModel(),
 ) {
     ListenToAudio()
-    val reverb by viewModel.reverb.collectAsState()
-    val loudness by viewModel.loudness.collectAsState()
-    val spatial by viewModel.spatial.collectAsState()
-    val eightD by viewModel.eightD.collectAsState()
-    val playback by viewModel.playback.collectAsState()
-    val volume by viewModel.volume.collectAsState()
-    val stage by viewModel.stage.collectAsState()
-    val effects = activeEffects(reverb, loudness, spatial, eightD, playback, volume, stage)
 
     AudioLabPage(
         title = LabTitle(stringResource(R.string.fx_title_audio), "FX", firstSize = 40.sp, secondSize = 84.sp, firstDim = true),
         onBack = { navController.navigateUp() },
-        art = { hidden -> FxCardStack(effects, hidden) },
+        art = { hidden -> FxHeaderArt(viewModel, hidden) },
     ) {
         FxPresetsSection(viewModel)
         Spacer(Modifier.height(24.dp))
@@ -103,8 +95,24 @@ fun AudioFxScreen(
         VolumeCard(viewModel)
     }
 }
+/**gagal kau wok gagal udah turun aja wowok anjingggg negara kontollll */
 
-/** the shape every effect takes: picture, switch, then its options */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.FxHeaderArt(
+    viewModel: AudioLabViewModel,
+    hidden: androidx.compose.runtime.State<Boolean>,
+) {
+    val reverb by viewModel.reverb.collectAsState()
+    val loudness by viewModel.loudness.collectAsState()
+    val spatial by viewModel.spatial.collectAsState()
+    val eightD by viewModel.eightD.collectAsState()
+    val playback by viewModel.playback.collectAsState()
+    val volume by viewModel.volume.collectAsState()
+    val stage by viewModel.stage.collectAsState()
+    val effects = activeEffects(reverb, loudness, spatial, eightD, playback, volume, stage)
+    FxCardStack(effects, hidden)
+}
+
 @Composable
 internal fun EffectCard(
     picture: @Composable () -> Unit,
@@ -127,7 +135,7 @@ internal fun EffectCard(
 
 internal fun pct(v: Float) = "${(v * 100).roundToInt()}%"
 
-// ---- loudness ------------------------------------------------------------------------------
+// loudness
 
 @Composable
 private fun LoudnessCard(viewModel: AudioLabViewModel) {
@@ -217,7 +225,7 @@ private fun LoudnessCard(viewModel: AudioLabViewModel) {
     )
 }
 
-// ---- spatial -------------------------------------------------------------------------------
+// spatial shi
 
 private class CrossfeedLevel(val key: String, @StringRes val label: Int, val cutoff: Float, val feed: Float)
 

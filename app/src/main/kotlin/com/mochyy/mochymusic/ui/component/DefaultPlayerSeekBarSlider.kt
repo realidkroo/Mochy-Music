@@ -25,9 +25,11 @@ fun DefaultPlayerSeekBarSlider(
     steps: Int = 0,
     enabled: Boolean = true,
 ) {
+    val haptics = LocalMochyHaptics.current
     val interactionSource = remember { MutableInteractionSource() }
     val isDragged by interactionSource.collectIsDraggedAsState()
     val isPressed by interactionSource.collectIsPressedAsState()
+    val lastBucket = remember { intArrayOf(Int.MIN_VALUE) }
     val activeColor = if (enabled) MaterialTheme.colorScheme.onSurface else
         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     val inactiveColor = if (enabled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.20f) else
@@ -35,7 +37,20 @@ fun DefaultPlayerSeekBarSlider(
 
     Slider(
         value = value,
-        onValueChange = onValueChange,
+        onValueChange = { next ->
+            val span = valueRange.endInclusive - valueRange.start
+            if (span > 0f) {
+                val buckets = if (steps > 0) steps + 1 else 20
+                val bucket = (((next - valueRange.start) / span).coerceIn(0f, 1f) * buckets).toInt()
+                if (lastBucket[0] != Int.MIN_VALUE && bucket != lastBucket[0]) {
+                    val cue = if (bucket == 0 || bucket == buckets) HapticCue.EDGE_BUMP else HapticCue.TICK
+                    haptics.play(cue)
+                }
+                lastBucket[0] = bucket
+            }
+            onValueChange(next)
+        },
+        onValueChangeFinished = { lastBucket[0] = Int.MIN_VALUE },
         valueRange = valueRange,
         steps = steps,
         enabled = enabled,

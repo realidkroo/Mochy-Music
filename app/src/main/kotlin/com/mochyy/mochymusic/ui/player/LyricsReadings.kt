@@ -305,6 +305,12 @@ class ShownLyric(
 @Composable
 fun rememberShownLyric(entry: LyricsEntry): ShownLyric {
     val (asMain) = rememberPreference(com.mochyy.mochymusic.constants.LyricsRomanizeAsMainKey, defaultValue = false)
+    return rememberShownLyric(entry, asMain)
+}
+
+// hoisted overload for list screens so each visible lyric row doesn't attach its own preference collector
+@Composable
+fun rememberShownLyric(entry: LyricsEntry, asMain: Boolean): ShownLyric {
     val romanized by entry.romanizedTextFlow.collectAsState()
     val romanizedWords by entry.romanizedWordsFlow.collectAsState()
     val ruby by entry.rubyFlow.collectAsState()

@@ -1,0 +1,13 @@
+{
+  "name": "official rooms only let in discord server members, with the name the server knows them by",
+  "room": { "size": 3, "roomBased": false, "official": true },
+  "steps": [
+    { "open": "host", "knock": { "userId": "u1", "name": "Roo", "avatar": "https://cdn.discordapp.com/avatars/u1/x.png", "member": true } },
+    { "send": "host", "msg": { "t": "hello", "v": 1, "hostKey": "HOSTKEY", "name": "Fake Name" } },
+    { "expect": "host", "msg": { "t": "welcome", "room": { "members": [{ "name": "Roo", "avatar": "https://cdn.discordapp.com/avatars/u1/x.png" }] } } },
+    { "open": "outsider", "knock": { "userId": "u9", "name": "Eve", "avatar": null, "member": false } },
+    { "send": "outsider", "msg": { "t": "hello", "v": 1 } },
+    { "expect": "outsider", "msg": { "t": "error", "code": "not_member" } },
+    { "closed": "outsider", "code": 4003 }
+  ]
+}

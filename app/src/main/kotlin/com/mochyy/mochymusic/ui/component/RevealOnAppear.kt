@@ -123,7 +123,7 @@ fun <T : Any> RevealWhenLoaded(
     }
 }
 
-// fades and slides an item up the first time it shows for its key, enabled holds it hidden until something else is ready like a screen transition settling without losing the only once part, and with cascade items that appear together take turns
+// fades and slides an item up the first time it shows for its key, skipping new reveal coroutines during active fling scroll when requested
 @Composable
 fun Modifier.revealOnAppear(
     key: String,
@@ -131,8 +131,18 @@ fun Modifier.revealOnAppear(
     enabled: Boolean = true,
     delayMillis: Int = 0,
     cascade: Boolean = false,
+    skipNow: (() -> Boolean)? = null,
 ): Modifier {
-    val alreadySeen = remember(key) { seenState.hasSeen(key) }
+    val alreadySeen = remember(key) {
+        if (seenState.hasSeen(key)) {
+            true
+        } else if (skipNow?.invoke() == true) {
+            seenState.markSeen(key)
+            true
+        } else {
+            false
+        }
+    }
     if (alreadySeen) return this
 
     val progress = remember(key) { Animatable(0f) }

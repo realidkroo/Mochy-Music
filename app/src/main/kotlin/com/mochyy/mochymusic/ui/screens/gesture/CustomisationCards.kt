@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -244,6 +245,9 @@ private val SliderTitleStyle: TextStyle get() = SliderTitleStyleCache.current()
 // the big cover corner tucked into the card's top right, with the white arc hugging its bend
 @Composable
 private fun RoundingSwatch(radiusPx: Float, modifier: Modifier) {
+    val path = remember { Path() }
+    val strokeWidthPx = with(androidx.compose.ui.platform.LocalDensity.current) { 4.5.dp.toPx() }
+    val stroke = remember(strokeWidthPx) { Stroke(width = strokeWidthPx, cap = StrokeCap.Round) }
     Canvas(modifier = modifier) {
         val r = radiusPx.coerceIn(0f, MaxCoverRadius).dp.toPx()
         val left = size.width - SwatchWidth.toPx()
@@ -261,18 +265,17 @@ private fun RoundingSwatch(radiusPx: Float, modifier: Modifier) {
         val arcR = r + gap
         val x = left - gap
         val y = bottom + gap
-        val path = Path().apply {
-            moveTo(x, y - arcR - tail)
-            lineTo(x, y - arcR)
-            arcTo(
-                rect = Rect(left = x, top = y - arcR * 2f, right = x + arcR * 2f, bottom = y),
-                startAngleDegrees = 180f,
-                sweepAngleDegrees = -90f,
-                forceMoveTo = false,
-            )
-            lineTo(x + arcR + tail, y)
-        }
-        drawPath(path = path, color = Color.White, style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round))
+        path.reset()
+        path.moveTo(x, y - arcR - tail)
+        path.lineTo(x, y - arcR)
+        path.arcTo(
+            rect = Rect(left = x, top = y - arcR * 2f, right = x + arcR * 2f, bottom = y),
+            startAngleDegrees = 180f,
+            sweepAngleDegrees = -90f,
+            forceMoveTo = false,
+        )
+        path.lineTo(x + arcR + tail, y)
+        drawPath(path = path, color = Color.White, style = stroke)
     }
 }
 
@@ -394,7 +397,7 @@ private fun StyleCard(
     onClick: () -> Unit,
     preview: @Composable BoxScope.() -> Unit,
 ) {
-    val ring by animateColorAsState(
+    val ring = animateColorAsState(
         targetValue = if (highlighted) HighlightColor else Color.Transparent,
         animationSpec = tween(220),
         label = "styleHighlight",
@@ -426,7 +429,25 @@ private fun StyleCard(
                 .align(Alignment.BottomStart)
                 .padding(start = CardTextInset, bottom = 24.dp, end = PreviewWidth + 28.dp),
         )
-        // drawn last so the outline runs over the preview's edge too
-        Box(modifier = Modifier.matchParentSize().border(2.dp, ring, CardShape))
+        // drawn last so the outline runs over the preview's edge too without recomposing the card
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .drawBehind {
+                    val c = ring.value
+                    if (c.alpha > 0.001f) {
+                        val sw = 2.dp.toPx()
+                        val half = sw / 2f
+                        val r = 22.dp.toPx() - half
+                        drawRoundRect(
+                            color = c,
+                            topLeft = Offset(half, half),
+                            size = Size(size.width - sw, size.height - sw),
+                            cornerRadius = CornerRadius(r, r),
+                            style = Stroke(width = sw),
+                        )
+                    }
+                },
+        )
     }
 }

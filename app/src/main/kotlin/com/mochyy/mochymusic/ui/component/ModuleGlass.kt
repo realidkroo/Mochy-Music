@@ -8,9 +8,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -23,13 +25,48 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.modules.skin.ActiveGlass
+import kotlin.math.abs
 import kotlin.math.ceil
+
+// compiled shaders kept per surface so sheet pill remounts never recompile agsl on the ui thread
+internal object ModuleGlassShaderCache {
+    private val UniformPattern = Regex("""\buniform\s+\w+\s+(\w+)\b""")
+    private val shaders = HashMap<Pair<String, ChromeSurface>, Any>()
+    private val uniformsBySource = HashMap<String, Set<String>>()
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    fun shaderFor(glass: ActiveGlass, surface: ChromeSurface): Any? {
+        val src = glass.shaderSource ?: return glass.shader
+        val key = src to surface
+        return synchronized(shaders) {
+            shaders[key] ?: createAgslShader(src).also {
+                if (shaders.size >= 12) shaders.clear()
+                shaders[key] = it
+            }
+        }
+    }
+
+    fun declaredUniforms(glass: ActiveGlass): Set<String>? {
+        val src = glass.shaderSource ?: return null
+        return synchronized(uniformsBySource) {
+            uniformsBySource[src] ?: UniformPattern.findAll(src).map { it.groupValues[1] }.toHashSet().also {
+                if (uniformsBySource.size >= 8) uniformsBySource.clear()
+                uniformsBySource[src] = it
+            }
+        }
+    }
+
+    fun clear() {
+        synchronized(shaders) { shaders.clear() }
+        synchronized(uniformsBySource) { uniformsBySource.clear() }
+    }
+}
 
 /** the effect a bar last built from a glass, kept while nothing it depends on changes */
 private class GlassEffectCache {
@@ -59,6 +96,7 @@ internal fun ModuleChromeGlass(
     surface: ChromeSurface,
     modifier: Modifier = Modifier,
     pill: ((Size) -> ChromePill?)? = null,
+    obscured: (() -> Boolean)? = null,
 ) {
     val density = LocalDensity.current
     val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary.toArgb()
@@ -68,20 +106,44 @@ internal fun ModuleChromeGlass(
     // the shader may read this far past the bar, and the blur needs room past that so the edge isn't made up
     val margin = ceil(with(density) { glass.marginDp.dp.toPx() } + blurPx * 2f + 2f).toInt()
     val chrome = (if (pureBlack) Color.Black else GlassChromeColor).toArgb()
-    var position by remember { mutableStateOf(Offset.Zero) }
+    var relPosition by remember(state) { mutableStateOf(Offset.Zero) }
+    val ownCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val currentObscured by rememberUpdatedState(obscured)
+    DisposableEffect(state) {
+        val refresh = {
+            val coords = ownCoords[0]
+            if (coords != null && coords.isAttached && currentObscured?.invoke() != true) {
+                val rel = state.relativeOffsetOf(coords)
+                if (abs(rel.x - relPosition.x) > 0.5f || abs(rel.y - relPosition.y) > 0.5f) {
+                    relPosition = rel
+                }
+            }
+        }
+        state.addPositionListener(refresh)
+        onDispose { state.removePositionListener(refresh) }
+    }
     val cache = remember { GlassEffectCache() }
-    // each surface owns its RuntimeShader: uniforms are mutable, so sharing one lets nav/mini overwrite each other
-    val shader = remember(glass) { glass.shaderSource?.let(::createAgslShader) ?: glass.shader }
+    // each surface owns a cached RuntimeShader so nav and mini never overwrite each other or recompile on remount
+    val shader = remember(glass, surface) { ModuleGlassShaderCache.shaderFor(glass, surface) }
+    val declared = remember(glass) { ModuleGlassShaderCache.declaredUniforms(glass) }
 
     Box(
         modifier = modifier
             .bleed { margin }
-            .onGloballyPositioned { position = it.positionInWindow() },
+            .onGloballyPositioned { coords ->
+                ownCoords[0] = coords
+                if (currentObscured?.invoke() == true) return@onGloballyPositioned
+                val rel = state.relativeOffsetOf(coords)
+                if (abs(rel.x - relPosition.x) > 0.5f || abs(rel.y - relPosition.y) > 0.5f) {
+                    relPosition = rel
+                }
+            },
     ) {
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
+                    if (currentObscured?.invoke() == true) return@graphicsLayer
                     clip = true
                     // read here, so the pill's slide and lift only rebuild the effect while they move and never recompose
                     val lit = if (glass.drawsPill) pill?.invoke(Size(size.width - margin * 2f, size.height - margin * 2f)) else null
@@ -89,7 +151,7 @@ internal fun ModuleChromeGlass(
                         cache.margin != margin || cache.low != low || cache.chrome != chrome || cache.accent != accent ||
                         cache.pillRect != lit?.rect || cache.pillShown != (lit?.shown ?: 0f) || cache.pillLift != (lit?.lift ?: 0f) || cache.kind != surface.kind || cache.density != density.density || cache.blur != blurPx
                     ) {
-                        cache.effect = glassEffect(glass, shader, size, margin.toFloat(), density.density, low, chrome, accent, surface.kind, blurPx, lit)
+                        cache.effect = glassEffect(glass, shader, declared, size, margin.toFloat(), density.density, low, chrome, accent, surface.kind, blurPx, lit)
                         cache.pillRect = lit?.rect
                         cache.pillShown = lit?.shown ?: 0f
                         cache.pillLift = lit?.lift ?: 0f
@@ -107,14 +169,15 @@ internal fun ModuleChromeGlass(
                     renderEffect = cache.effect
                 },
         ) {
-            // reading generation makes discard/resume redraw instead of leaving a transparent bar
-            state.drawGeneration
+            if (currentObscured?.invoke() == true) return@Canvas
+            // reading resetGeneration redraws after a discard without churning every normal frame
+            state.resetGeneration
             val node = state.renderNode
             if (node == null || !glassNodeHasContent(node)) {
                 drawRect(Color(chrome).copy(alpha = 0.78f))
                 return@Canvas
             }
-            translate(left = -(position.x - state.rootPosition.x), top = -(position.y - state.rootPosition.y)) {
+            translate(left = -relPosition.x, top = -relPosition.y) {
                 drawIntoCanvas { it.nativeCanvas.drawGlassNode(node) }
             }
             // a coloured page's wash goes in under the shader, so the glass bends it like everything else
@@ -124,11 +187,12 @@ internal fun ModuleChromeGlass(
     }
 }
 
-// mochy's uniforms first, then the module's own; a name the shader doesn't declare is skipped, so a shader only takes what it uses
+// mochy's uniforms first, then the module's own; a name the shader doesn't declare is skipped without throwing exceptions per frame
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun glassEffect(
     glass: ActiveGlass,
     surfaceShader: Any?,
+    declared: Set<String>?,
     size: Size,
     margin: Float,
     density: Float,
@@ -140,21 +204,23 @@ private fun glassEffect(
     pill: ChromePill?,
 ): RenderEffect {
     val shader = surfaceShader ?: return android.graphics.RenderEffect.createOffsetEffect(0f, 0f).asComposeRenderEffect()
-    fun set(block: () -> Unit) = runCatching(block)
-    set { shader.setAgslUniform("size", size.width, size.height) }
-    set { shader.setAgslUniform("margin", margin) }
-    set { shader.setAgslUniform("radius", (size.height / 2f - margin).coerceAtLeast(1f)) }
-    set { shader.setAgslUniform("density", density) }
-    set { shader.setAgslUniform("quality", if (low) 0f else 1f) }
-    set { shader.setAgslColorUniform("chrome", chrome) }
-    set { shader.setAgslColorUniform("accent", accent) }
-    set { shader.setAgslUniform("kind", kind) }
+    fun set(name: String, block: () -> Unit) {
+        if (declared == null || name in declared) runCatching(block)
+    }
+    set("size") { shader.setAgslUniform("size", size.width, size.height) }
+    set("margin") { shader.setAgslUniform("margin", margin) }
+    set("radius") { shader.setAgslUniform("radius", (size.height / 2f - margin).coerceAtLeast(1f)) }
+    set("density") { shader.setAgslUniform("density", density) }
+    set("quality") { shader.setAgslUniform("quality", if (low) 0f else 1f) }
+    set("chrome") { shader.setAgslColorUniform("chrome", chrome) }
+    set("accent") { shader.setAgslColorUniform("accent", accent) }
+    set("kind") { shader.setAgslUniform("kind", kind) }
     // the lit tab's pill in the picture's pixels, all zero on a bar without one so another bar's pill never shows through the shared shader
     val rect = pill?.rect?.translate(margin, margin)
-    set { shader.setAgslUniform("pill", rect?.left ?: 0f, rect?.top ?: 0f, rect?.right ?: 0f, rect?.bottom ?: 0f) }
-    set { shader.setAgslUniform("pillShown", pill?.shown ?: 0f) }
-    set { shader.setAgslUniform("pillLift", pill?.lift ?: 0f) }
-    glass.uniforms.forEach { (name, value) -> set { shader.setAgslUniform(name, value) } }
+    set("pill") { shader.setAgslUniform("pill", rect?.left ?: 0f, rect?.top ?: 0f, rect?.right ?: 0f, rect?.bottom ?: 0f) }
+    set("pillShown") { shader.setAgslUniform("pillShown", pill?.shown ?: 0f) }
+    set("pillLift") { shader.setAgslUniform("pillLift", pill?.lift ?: 0f) }
+    glass.uniforms.forEach { (name, value) -> set(name) { shader.setAgslUniform(name, value) } }
     val lens = agslRenderEffect(shader, "content")
     // the blur goes first, then the shader works on the blurred picture
     val effect = if (blur > 0.5f) {

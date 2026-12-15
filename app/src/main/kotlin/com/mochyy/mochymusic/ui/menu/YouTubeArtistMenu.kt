@@ -59,6 +59,12 @@ fun YouTubeArtistMenu(
     val playerConnection = LocalPlayerConnection.current ?: return
     val libraryArtist by remember(database, artist.id) { database.artist(artist.id) }.collectAsState(initial = null)
     val isPinned by remember(database, artist.id) { database.speedDialDao.isPinned(artist.id) }.collectAsState(initial = false)
+    val profileShare = com.mochyy.mochymusic.ui.screens.social.rememberProfileShare(
+        kind = "artist",
+        ref = artist.id.takeIf { it.startsWith("UC") },
+        title = artist.title,
+        cover = artist.thumbnail,
+    )
     val coroutineScope = rememberCoroutineScope()
 
     SheetHeader(
@@ -177,7 +183,8 @@ fun YouTubeArtistMenu(
 
         item {
             Material3MenuGroup(
-                items = listOf(
+                items = listOfNotNull(
+                    profileShare?.let { com.mochyy.mochymusic.ui.screens.social.profileShareItem(it, onDismiss) },
                     Material3MenuItemData(
                         title = {
                             Text(text = if (libraryArtist?.artist?.bookmarkedAt != null) stringResource(R.string.subscribed) else stringResource(R.string.subscribe))

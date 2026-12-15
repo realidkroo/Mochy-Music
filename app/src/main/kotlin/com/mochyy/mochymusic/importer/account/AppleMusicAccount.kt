@@ -15,6 +15,7 @@ import com.mochyy.mochymusic.module.ServiceIds
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import java.util.Base64
 
 private const val HOST = "https://amp-api.music.apple.com"
 private const val SERVICE = "Apple Music"
@@ -26,10 +27,12 @@ object AppleMusicConnector : AccountConnector {
     suspend fun fromExistingModule(): AccountLibrary? =
         ServiceIntegrationAccountLibrary.fromModule(ServiceIntegrationBackend.module(ServiceIds.APPLE_MUSIC))
 
+    @Volatile private var cachedWebDevToken: String? = null
+
     override suspend fun connect(credentials: CapturedCredentials): AccountLibrary? {
         val userToken = credentials.appleUserToken ?: return null
         val developerTokens = credentials.untriedBearers("apple.com").ifEmpty {
-            listOfNotNull(credentials.newestBearer("apple.com"))
+            listOfNotNull(credentials.newestBearer("apple.com") ?: fetchWebDeveloperToken())
         }
         for (developerToken in developerTokens) {
             val pairKey = "$developerToken|$userToken"
@@ -51,6 +54,41 @@ object AppleMusicConnector : AccountConnector {
             }
         }
         return null
+    }
+
+    // falls back to apple's public web-player developer jwt when the user-token cookie lands before any api bearer header
+    private suspend fun fetchWebDeveloperToken(): String? {
+        cachedWebDevToken?.takeIf { jwtExpiryMs(it) > System.currentTimeMillis() + 60_000L }?.let { return it }
+        val webHeaders = mapOf("User-Agent" to DESKTOP_USER_AGENT, "Accept-Language" to "en-US,en;q=0.9")
+        val page = runCatching { AccountHttp.get("https://music.apple.com/us/new", webHeaders, SERVICE) }.getOrNull()
+            ?.takeIf { it.status in 200..299 } ?: return null
+        val scripts = Regex("""/assets/index(?:-legacy)?[~-][a-zA-Z0-9_-]+\.js""").findAll(page.body).map { it.value }.distinct()
+        for (path in scripts) {
+            val script = runCatching { AccountHttp.get("https://music.apple.com$path", webHeaders, SERVICE) }.getOrNull()
+                ?.takeIf { it.status in 200..299 } ?: continue
+            val token = Regex("""eyJ[a-zA-Z0-9_-]+\.eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+""").findAll(script.body)
+                .map { it.value }
+                .filter { jwtExpiryMs(it) > System.currentTimeMillis() + 60_000L }
+                .sortedByDescending { jwtPayload(it)?.contains("AMPWebPlay") == true }
+                .firstOrNull()
+            if (token != null) {
+                cachedWebDevToken = token
+                return token
+            }
+        }
+        return null
+    }
+
+    private fun jwtPayload(jwt: String): String? {
+        val part = jwt.split('.').getOrNull(1) ?: return null
+        val padded = part + "=".repeat((4 - part.length % 4) % 4)
+        return runCatching { String(Base64.getUrlDecoder().decode(padded), Charsets.UTF_8) }.getOrNull()
+    }
+
+    private fun jwtExpiryMs(jwt: String): Long {
+        val payload = jwtPayload(jwt) ?: return 0L
+        val exp = Regex(""""exp"\s*:\s*(\d+)""").find(payload)?.groupValues?.get(1)?.toLongOrNull() ?: return 0L
+        return exp * 1000L
     }
 
     fun appleHeaders(developerToken: String, userToken: String) = mapOf(

@@ -1,0 +1,19 @@
+{
+  "name": "a spectator (the web room page) watches without a seat and isn't counted",
+  "room": { "size": 2, "roomBased": true },
+  "steps": [
+    { "open": "host" },
+    { "send": "host", "msg": { "t": "hello", "v": 1, "hostKey": "HOSTKEY", "name": "Roo" } },
+    { "open": "web" },
+    { "send": "web", "msg": { "t": "hello", "v": 1, "spectate": true } },
+    { "expect": "web", "msg": { "t": "welcome", "you": { "spectator": true, "memberId": null }, "room": { "members": [{ "name": "Roo" }] } } },
+    { "send": "web", "msg": { "t": "seat", "index": 0 } },
+    { "expect": "web", "msg": { "t": "error", "code": "spectator" } },
+    { "open": "a" },
+    { "send": "a", "msg": { "t": "hello", "v": 1, "name": "Ann" } },
+    { "expect": "a", "msg": { "t": "welcome" } },
+    { "expect": "web", "msg": { "t": "members", "members": [{ "name": "Roo" }, { "name": "Ann" }] } },
+    { "send": "web", "msg": { "t": "ping", "t0": 42 } },
+    { "expect": "web", "msg": { "t": "pong", "t0": 42, "ts": "$now" } }
+  ]
+}

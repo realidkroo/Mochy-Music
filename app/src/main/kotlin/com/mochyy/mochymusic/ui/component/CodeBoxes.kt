@@ -38,6 +38,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -62,6 +63,7 @@ fun CodeBoxes(
     masked: Boolean = false,
     splitAfter: Int = 0,
     boxColor: Color = Color(0xFF2A2A2E),
+    outlined: Boolean = true,
     enabled: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
@@ -110,6 +112,7 @@ fun CodeBoxes(
                     active = enabled && focused && index == code.length,
                     masked = masked,
                     color = boxColor,
+                    outlined = outlined,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -120,7 +123,7 @@ fun CodeBoxes(
 private val SplitGap: Dp = 10.dp
 
 @Composable
-private fun CodeBox(digit: Char?, active: Boolean, masked: Boolean, color: Color, modifier: Modifier) {
+private fun CodeBox(digit: Char?, active: Boolean, masked: Boolean, color: Color, outlined: Boolean, modifier: Modifier) {
     val ring by animateFloatAsState(if (active) 1f else 0f, tween(180), label = "codeBoxRing")
     val pop by animateFloatAsState(
         targetValue = if (digit != null) 1f else 0f,
@@ -128,12 +131,13 @@ private fun CodeBox(digit: Char?, active: Boolean, masked: Boolean, color: Color
         label = "codeBoxPop",
     )
     val boxShape = RoundedCornerShape(14.dp)
+    val fill = if (outlined) color else lerp(color, Color.White, 0.09f * ring)
     Box(
         modifier
             .aspectRatio(0.8f)
             .clip(boxShape)
-            .background(color)
-            .border(1.5.dp, Color.White.copy(alpha = 0.06f + 0.68f * ring), boxShape),
+            .background(fill)
+            .then(if (outlined) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.06f + 0.68f * ring), boxShape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         if (digit != null) {

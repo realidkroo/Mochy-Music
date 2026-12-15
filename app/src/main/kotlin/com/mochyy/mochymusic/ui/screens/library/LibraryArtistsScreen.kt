@@ -41,6 +41,7 @@ fun LibraryArtistsScreen(
             when (shelf) {
                 LibraryShelfKind.Local -> R.string.lib_artists_local_subtitle
                 LibraryShelfKind.Cached -> R.string.lib_artists_cached_subtitle
+                LibraryShelfKind.Downloaded -> R.string.lib_artists_downloaded_subtitle
                 null -> R.string.lib_artists_all_subtitle
             },
         ),
@@ -53,6 +54,7 @@ fun LibraryArtistsScreen(
             when (shelf) {
                 LibraryShelfKind.Local -> resources.getString(R.string.lib_count_on_device, count)
                 LibraryShelfKind.Cached -> resources.getString(R.string.lib_count_cached, count)
+                LibraryShelfKind.Downloaded -> resources.getString(R.string.lib_count_downloaded, count)
                 null -> count
             }
         },

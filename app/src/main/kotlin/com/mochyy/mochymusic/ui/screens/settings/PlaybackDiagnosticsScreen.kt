@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -26,10 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.component.LazySubSettingsScaffold
 import com.mochyy.mochymusic.ui.component.SettingsGroup
 import com.mochyy.mochymusic.ui.component.SettingsGroupStyle
 import com.mochyy.mochymusic.ui.component.SettingsItem
-import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.utils.PlaybackLogEntry
@@ -49,101 +50,112 @@ fun PlaybackDiagnosticsScreen(navController: NavController) {
     val lastValidated = remember(logs) { logs.lastOrNull { it.message == "Stream validated" } }
     val hasPoToken = CatalogBackend.hasSessionToken
 
-    SubSettingsScaffold(
+    LazySubSettingsScaffold(
         title = stringResource(R.string.playback_diagnostics_title),
         onBack = { navController.navigateUp() },
     ) {
-        Card(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            colors =
-                CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text =
-                        if (hasPoToken) {
-                            stringResource(
-                                R.string.playback_potoken_ready,
-                            )
-                        } else {
-                            stringResource(R.string.playback_no_potoken)
-                        },
-                    style = MaterialTheme.typography.titleMedium,
-                    color =
-                        if (hasPoToken) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        },
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                DiagnosticsRow(stringResource(R.string.playback_last_stream), lastValidated?.details ?: "—")
-            }
-        }
-
-        SettingsGroup(
-            style = SettingsGroupStyle.Grouped,
-            items =
-                listOf(
-                    SettingsItem(
-                        title = { Text(stringResource(R.string.playback_copy_logs_title)) },
-                        icon = painterResource(R.drawable.key),
-                        iconShape = CircleShape,
-                        onClick = {
-                            copyLogs(context, logs)
-                            Toast.makeText(context, context.getString(R.string.playback_logs_copied_toast), Toast.LENGTH_SHORT).show()
-                        },
-                    ),
-                    SettingsItem(
-                        title = { Text(stringResource(R.string.playback_clear_logs_title)) },
-                        icon = painterResource(R.drawable.delete),
-                        iconShape = CircleShape,
-                        onClick = { PlaybackLogManager.clearLogs() },
-                    ),
-                ),
-        )
-
-        if (recent.isEmpty()) {
-            Text(
-                text = stringResource(R.string.playback_logs_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-            )
-        }
-
-        recent.forEach { entry ->
-            Column(
+        item(key = "diag_summary") {
+            Card(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 4.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
             ) {
-                Text(
-                    text = "${entry.timestamp}  ${entry.message}",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = entry.level.tint(),
-                )
-                entry.details?.let {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text =
+                            if (hasPoToken) {
+                                stringResource(
+                                    R.string.playback_potoken_ready,
+                                )
+                            } else {
+                                stringResource(R.string.playback_no_potoken)
+                            },
+                        style = MaterialTheme.typography.titleMedium,
+                        color =
+                            if (hasPoToken) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
                     )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    DiagnosticsRow(stringResource(R.string.playback_last_stream), lastValidated?.details ?: "—")
                 }
             }
         }
 
-        Spacer(Modifier.height(24.dp))
+        item(key = "diag_actions") {
+            SettingsGroup(
+                style = SettingsGroupStyle.Grouped,
+                items =
+                    listOf(
+                        SettingsItem(
+                            title = { Text(stringResource(R.string.playback_copy_logs_title)) },
+                            icon = painterResource(R.drawable.key),
+                            iconShape = CircleShape,
+                            onClick = {
+                                copyLogs(context, logs)
+                                Toast.makeText(context, context.getString(R.string.playback_logs_copied_toast), Toast.LENGTH_SHORT).show()
+                            },
+                        ),
+                        SettingsItem(
+                            title = { Text(stringResource(R.string.playback_clear_logs_title)) },
+                            icon = painterResource(R.drawable.delete),
+                            iconShape = CircleShape,
+                            onClick = { PlaybackLogManager.clearLogs() },
+                        ),
+                    ),
+            )
+        }
+
+        if (recent.isEmpty()) {
+            item(key = "diag_empty") {
+                Text(
+                    text = stringResource(R.string.playback_logs_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                )
+            }
+        } else {
+            itemsIndexed(
+                items = recent,
+                key = { idx, entry -> "${idx}_${entry.timestamp}_${entry.message.hashCode()}" },
+            ) { _, entry ->
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = "${entry.timestamp}  ${entry.message}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = entry.level.tint(),
+                    )
+                    entry.details?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "diag_spacer") {
+            Spacer(Modifier.height(24.dp))
+        }
     }
 }
 

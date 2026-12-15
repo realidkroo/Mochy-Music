@@ -5,6 +5,7 @@ package com.mochyy.mochymusic.link
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import com.mochyy.mochymusic.constants.PlayerStyle
@@ -12,10 +13,12 @@ import com.mochyy.mochymusic.constants.PlayerStyleKey
 import com.mochyy.mochymusic.extensions.metadata
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.extensions.togglePlayPause
+import com.mochyy.mochymusic.link.remote.RemoteControlEntryPoint
 import com.mochyy.mochymusic.playback.PlayerConnection
 import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.ui.player.info.streamCardsNow
 import com.mochyy.mochymusic.utils.dataStore
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -32,6 +35,18 @@ internal class LinkControlRoutes(
     private val context = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val settings = LinkSettings(context)
+    private var incomingHandoff: Pair<String, Long>? = null
+    private var stagedHandoff: StagedHandoff? = null
+
+    private data class StagedHandoff(
+        val token: String, val song: String, val index: Int, val size: Int, val position: Long, val deadline: Long,
+    ) {
+        fun ready(player: Player): Boolean =
+            SystemClock.elapsedRealtime() <= deadline && player.currentMediaItem?.mediaId == song &&
+                player.currentMediaItemIndex == index && player.mediaItemCount == size &&
+                player.playbackState == Player.STATE_READY && !player.playWhenReady &&
+                player.currentPosition in (position - 500L)..(position + 500L)
+    }
 
     // asked of the system, so worked out on the first call instead of while the app starts
     private val styles by lazy { LinkSettings.stylesOn(this.context) }
@@ -41,22 +56,51 @@ internal class LinkControlRoutes(
         val body = if (request.method == "POST") runCatching { JSONObject(request.bodyText()) }.getOrNull() ?: JSONObject() else JSONObject()
         return when (request.path) {
             "/now" -> LinkResponse.json(now(connection).toString())
+            "/playback" -> LinkResponse.json(now(connection, fullQueue = true).toString())
             "/play" -> {
                 val songs = LinkSongs.listFromJson(body.optJSONArray("songs"))
                 if (songs.isEmpty()) return LinkResponse.status(400)
                 val start = body.optInt("index").coerceIn(0, songs.lastIndex)
+                val token = body.optString("handoff")
+                val stage = body.optBoolean("stage") && token.isNotBlank() && !context.isTelevision()
+                val position = body.optLong("position").coerceAtLeast(0L)
                 onMain {
+                    stagedHandoff = if (stage) {
+                        StagedHandoff(token, songs[start].id, start, songs.size, position, SystemClock.elapsedRealtime() + 30_000L)
+                    } else null
+                    if (!stage && token.isNotBlank() && !context.isTelevision()) {
+                        incomingHandoff = songs[start].id to SystemClock.elapsedRealtime() + 20_000L
+                    } else {
+                        incomingHandoff = null
+                    }
                     connection.service.playQueue(
                         ListQueue(
                             title = body.optString("title").ifBlank { null },
                             items = songs.map { it.toMediaItem() },
                             startIndex = start,
-                            position = body.optLong("position"),
+                            position = position,
+                            exactHandoff = stage,
                         ),
+                        playWhenReady = !stage,
                     )
                     onOpenPlayer()
                 }
                 ok()
+            }
+            "/handoff" -> {
+                var committed = false
+                onMainAndWait {
+                    val staged = stagedHandoff
+                    if (staged != null && staged.token == body.optString("handoff") && staged.ready(connection.player)) {
+                        stagedHandoff = null
+                        val remote = EntryPointAccessors.fromApplication(context, RemoteControlEntryPoint::class.java).remoteControl()
+                        remote.stop()
+                        connection.seekToHere(body.optLong("position", staged.position).coerceAtLeast(0L))
+                        connection.player.playWhenReady = body.optBoolean("playing")
+                        committed = true
+                    }
+                }
+                if (committed) ok() else LinkResponse.status(409)
             }
             "/next" -> {
                 val songs = LinkSongs.listFromJson(body.optJSONArray("songs"))
@@ -122,7 +166,17 @@ internal class LinkControlRoutes(
                 when (action) {
                     "toggle" -> connection.player.togglePlayPause()
                     "play" -> connection.playHere()
-                    "pause" -> connection.pauseHere()
+                    "pause" -> {
+                        val player = connection.player
+                        if (body.isNull("expectedSong")) {
+                            connection.pauseHere()
+                        } else if (body.optString("expectedSong") == player.currentMediaItem?.mediaId &&
+                            (body.isNull("expectedIndex") || body.optInt("expectedIndex") == player.currentMediaItemIndex)) {
+                            // The manual pause fades out and rewinds afterwards. A handoff needs one stable position.
+                            connection.service.transport.cancel()
+                            player.pause()
+                        }
+                    }
                     "next" -> connection.seekToNextHere()
                     "previous" -> connection.seekToPreviousHere()
                     "seek" -> if (position >= 0) connection.seekToHere(position)
@@ -162,13 +216,24 @@ internal class LinkControlRoutes(
     }
 
     // what this device is playing and what comes after it, read on the main thread where the player lives
-    private fun now(connection: PlayerConnection): JSONObject {
+    private fun now(connection: PlayerConnection, fullQueue: Boolean = false): JSONObject {
         var json = JSONObject()
         onMainAndWait {
             val player = connection.player
             val song = connection.localMetadata
+            incomingHandoff?.let { (expected, deadline) ->
+                if (SystemClock.elapsedRealtime() > deadline) {
+                    incomingHandoff = null
+                } else if (song?.id == expected && player.isPlaying) {
+                    incomingHandoff = null
+                    EntryPointAccessors.fromApplication(context, RemoteControlEntryPoint::class.java)
+                        .remoteControl().stop()
+                }
+            }
             json = JSONObject()
-                .put("playing", connection.isPlaying.value)
+                .put("playing", player.isPlaying)
+                .put("playWhenReady", player.playWhenReady && player.playbackState != Player.STATE_ENDED)
+                .put("handoffVersion", 1)
                 .put("shuffle", player.shuffleModeEnabled)
                 .put("repeat", player.repeatMode)
                 .put("position", player.currentPosition.coerceAtLeast(0L))
@@ -177,6 +242,18 @@ internal class LinkControlRoutes(
                 .put("volume", volumeOf(connection))
                 .put("upNext", upNext(player))
                 .apply { song?.let { put("song", LinkSongs.toJson(it)) } }
+            stagedHandoff?.let { staged ->
+                if (SystemClock.elapsedRealtime() > staged.deadline) {
+                    stagedHandoff = null
+                } else {
+                    json.put("handoff", staged.token).put("ready", staged.ready(player))
+                    player.playerError?.message?.let { json.put("handoffError", it) }
+                }
+            }
+            if (fullQueue) {
+                val queue = player.handoffQueue()
+                json.put("songs", LinkSongs.listToJson(queue.songs)).put("queueIndex", queue.index)
+            }
         }
         val songId = json.optJSONObject("song")?.optString("id")
         val liked = songId?.let { id -> runCatching { connection.database.getSongByIdBlocking(id)?.song?.liked }.getOrNull() } == true

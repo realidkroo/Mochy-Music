@@ -116,9 +116,10 @@ fun OnlinePlaylistScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val coroutineScope = rememberCoroutineScope()
 
-    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
-    val queueTitle by playerConnection.queueTitle.collectAsState()
+    // read playback states only in the header and track rows so song changes skip recomposing the screen
+    val isPlayingState = playerConnection.isEffectivelyPlaying.collectAsState()
+    val mediaMetadataState = playerConnection.mediaMetadata.collectAsState()
+    val queueTitleState = playerConnection.queueTitle.collectAsState()
 
     val playlist by viewModel.playlist.collectAsState()
     val songs by viewModel.playlistSongs.collectAsState()
@@ -164,8 +165,11 @@ fun OnlinePlaylistScreen(
     }
 
     LaunchedEffect(filteredSongs) {
+        if (selection.isEmpty()) return@LaunchedEffect
+        val validIds = HashSet<String>(filteredSongs.size)
+        filteredSongs.forEach { validIds.add(it.second.id) }
         selection.fastForEachReversed { songId ->
-            if (filteredSongs.find { it.second.id == songId } == null) {
+            if (songId !in validIds) {
                 selection.remove(songId)
             }
         }
@@ -265,7 +269,7 @@ fun OnlinePlaylistScreen(
         if (!isSearching) {
             item(key = "playlist_header") {
                 // read here, not at the top of the screen: a new queue then only redraws the header
-                val isThisQueue = queueTitle == currentPlaylist.title
+                val isThisQueue = queueTitleState.value == currentPlaylist.title
                 val isEditableRemote = currentPlaylist.id == "LM" || currentPlaylist.isEditable
                 PlaylistHeader(
                     onSearchClick = { isSearching = true },
@@ -274,7 +278,7 @@ fun OnlinePlaylistScreen(
                         currentPlaylist.author?.let { CreatorUi(name = it.name, artistId = it.id) }
                     ),
                     stats = playlistStats(context.resources.getQuantityString(R.plurals.n_song, songs.size, songs.size), totalSeconds),
-                    isPlaying = isThisQueue && isPlaying,
+                    isPlaying = isThisQueue && isPlayingState.value,
                     onPlayClick = {
                         if (isThisQueue) {
                             playerConnection.togglePlayPause()
@@ -316,29 +320,34 @@ fun OnlinePlaylistScreen(
                 if (it) selection.add(songItem.id) else selection.remove(songItem.id)
             }
 
+            val subtitle = remember(songItem.id, songItem.artists, songItem.duration) {
+                "${songItem.artists.joinToString { it.name }} • ${makeTimeString(songItem.duration?.times(1000L))}"
+            }
+
             SongSwipeBox(
                 modifier = Modifier.animateItem(),
                 enabled = !inSelectMode,
                 library = { librarySwipeAction(songItem) },
                 queue = { queueSwipeAction { songItem.toMediaItem() } },
             ) {
-                val active = mediaMetadata?.id == songItem.id
+                val active = mediaMetadataState.value?.id == songItem.id
                 PlaylistTrackRow(
                     thumbnailUrl = songItem.thumbnail,
                     songId = songItem.id,
                     title = songItem.title,
-                    subtitle = "${songItem.artists.joinToString { it.name }} • ${makeTimeString(songItem.duration?.times(1000L))}",
+                    subtitle = subtitle,
                     isActive = active,
-                    isPlaying = active && isPlaying,
+                    isPlaying = active && isPlayingState.value,
                     modifier = Modifier.revealOnAppear(
                         key = "track_${songItem.id}",
                         seenState = revealSeen,
-                        delayMillis = minOf(position, 8) * 28,
+                        delayMillis = if (position < 9) position * 28 else 0,
+                        skipNow = { lazyListState.isScrollInProgress },
                     ),
                     onClick = {
                         if (inSelectMode) {
                             onCheckedChange(songItem.id !in selection)
-                        } else if (songItem.id == mediaMetadata?.id) {
+                        } else if (songItem.id == mediaMetadataState.value?.id) {
                             playerConnection.togglePlayPause()
                         } else {
                             playerConnection.playQueue(

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome's own mark from provider_monochrome (monochrome/images/monochrome_icon.svg) without its black tile, for drawing on a dark sheet -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="6"
+    android:viewportHeight="6">
+    <path android:fillColor="#FFFFFF" android:pathData="M2,0h4v2h-4z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M4,2h2v2h-2z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M0,2h2v2h-2z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M0,4h4v2h-4z" />
+</vector>

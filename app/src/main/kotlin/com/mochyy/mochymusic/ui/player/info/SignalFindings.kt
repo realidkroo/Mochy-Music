@@ -25,7 +25,7 @@ data class PassFacts(
     val status: AudioPass.Status = AudioPass.Status.Off,
     /** the phone's music volume from 0 to 1, only read while an aaudio exclusive stream plays */
     val androidVolume: Float? = null,
-    /** direct usb's own volume on the dac */
+    /** direct usb's own volume on the dac, or the one mochy sets on bit-perfect output */
     val dacVolumeDb: Double? = null,
 )
 
@@ -127,6 +127,9 @@ internal class SignalRead(val input: StatsInput, val pass: PassFacts) {
     // aaudio multiplies its samples by android's music volume whenever the hardware can't take the volume itself
     val androidScales = playing?.via?.usesAAudio == true && (pass.androidVolume ?: 1f) < FullVolume
 
+    // bit-perfect output below its own full volume has its samples scaled by mochy
+    val mochyScales = playing?.via == AudioPassMode.BIT_PERFECT && (pass.dacVolumeDb ?: 0.0) < 0.0
+
     val effectsOn = effects.equalizerBands != null || effects.spatial || effects.mono || effects.reverb || effects.loudness ||
         effects.volumeCurve || effects.transitions != null || effects.skipSilence || effects.haptics
 
@@ -173,7 +176,11 @@ internal class SignalRead(val input: StatsInput, val pass: PassFacts) {
         if (p != null) {
             return when (p.via) {
                 // android hands bit-perfect playback's volume to the dac's own hardware
-                AudioPassMode.BIT_PERFECT -> SignalFound(SignalFinding.VOLUME_DAC)
+                AudioPassMode.BIT_PERFECT -> if (mochyScales) {
+                    SignalFound(SignalFinding.VOLUME_MOCHY, listOf(percent(AudioPass.levelOf(AudioPass.SoftVolume.copy(currentDb = pass.dacVolumeDb ?: 0.0)))))
+                } else {
+                    SignalFound(SignalFinding.VOLUME_DAC)
+                }
                 AudioPassMode.DIRECT_USB -> pass.dacVolumeDb?.let { SignalFound(SignalFinding.VOLUME_DAC_LEVEL, listOf(it)) }
                     ?: SignalFound(SignalFinding.VOLUME_FIXED)
                 AudioPassMode.EXCLUSIVE_USB, AudioPassMode.EXCLUSIVE_DAC ->

@@ -82,6 +82,8 @@ internal fun TvLibraryScreen(viewModel: LibraryHomeViewModel = hiltViewModel()) 
     val playlists by viewModel.playlists.collectAsState()
     val imported by viewModel.importedSources.collectAsState()
     val onDevice by viewModel.local.songs.collectAsState(initial = emptyList())
+    // downloads left the local list for the offline tab, so they're read on their own here
+    val downloads by viewModel.downloaded.songs.collectAsState(initial = emptyList())
     val cached by viewModel.cached.songs.collectAsState(initial = emptyList())
     val phoneFiles by PhoneFiles.files.collectAsState()
 
@@ -99,8 +101,8 @@ internal fun TvLibraryScreen(viewModel: LibraryHomeViewModel = hiltViewModel()) 
             TvShelfCard("cached", stringResource(R.string.tv_cached), songCount(cached.size), R.drawable.cached, cached.take(2).map { it.song.thumbnailUrl }, "${TvRoutes.Songs}/cached", wide = true),
         )
         TvLibraryTab.Local -> buildList {
-            val downloaded = onDevice.filter { !it.song.isLocal }
-            val files = onDevice.filter { it.song.isLocal }
+            val downloaded = downloads
+            val files = onDevice
             add(TvShelfCard("downloaded", stringResource(R.string.tv_downloaded_here), songCount(downloaded.size), R.drawable.offline, downloaded.take(2).map { it.song.thumbnailUrl }, "${TvRoutes.Songs}/downloaded"))
             add(TvShelfCard("local", stringResource(R.string.tv_local_files), songCount(files.size), R.drawable.music_note, files.take(2).map { it.song.thumbnailUrl }, "${TvRoutes.Songs}/local"))
             if (phoneFiles.isNotEmpty()) {

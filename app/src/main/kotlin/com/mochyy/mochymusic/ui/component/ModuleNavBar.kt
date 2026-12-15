@@ -3,9 +3,13 @@
 package com.mochyy.mochymusic.ui.component
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,14 +27,23 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.LaunchedEffect
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.Layout
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -46,20 +59,27 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.LocalGlassState
+import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.modules.skin.ActiveBar
+import com.mochyy.mochymusic.modules.skin.BarCollapseConfig
 import com.mochyy.mochymusic.modules.skin.BarLabels
 import com.mochyy.mochymusic.modules.skin.BarTarget
 import com.mochyy.mochymusic.modules.skin.GradientKind
@@ -72,6 +92,7 @@ import com.mochyy.mochymusic.ui.player.styles.PoseSum
 import com.mochyy.mochymusic.ui.player.styles.ScaledContent
 import com.mochyy.mochymusic.ui.screens.Screens
 import com.mochyy.mochymusic.ui.screens.settings.modules.modulePageRoute
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 
 /** one tab as the bar draws it: what it opens, and the mochy tab behind it when it's one of those */
@@ -113,22 +134,68 @@ internal fun ModuleNavBar(
     val glassState = LocalGlassState.current ?: remember { GlassState() }
     val accentWash = rememberChromeAccentWash()
     val accent = MaterialTheme.colorScheme.primary
-    val pill = rememberNavPill(selectedIndex)
     val density = LocalDensity.current
-    val glassPill = remember(pill, slots.size, density) {
-        { size: Size -> pill.forGlass(size, with(density) { NavRowPadding.toPx() }, slots.size, density) }
+
+    val collapseCfg = bar.collapse?.takeIf { it.condition?.holdsFor(active.values) != false }
+    val scrollCollapse = LocalChromeScrollCollapse.current
+    val isCollapsed = collapseCfg != null && collapseCfg.onScroll && scrollCollapse?.collapsed == true
+
+    val standaloneIdx = remember(slots, collapseCfg) {
+        val target = collapseCfg?.standalone ?: return@remember -1
+        slots.indexOfFirst { it.tab.target == target }
     }
-    val onTab: (Int) -> Unit = { index ->
-        val slot = slots.getOrNull(index)
+    val detachWhileExpanded = collapseCfg != null && !collapseCfg.mergeWhenExpanded && standaloneIdx >= 0 && slots.size > 1
+    val mainSlots = remember(slots, standaloneIdx, detachWhileExpanded) {
+        if (detachWhileExpanded) slots.filterIndexed { i, _ -> i != standaloneIdx } else slots
+    }
+    val mainSelectedIndex = remember(mainSlots, selectedIndex, slots) {
+        val selSlot = slots.getOrNull(selectedIndex) ?: return@remember -1
+        mainSlots.indexOf(selSlot)
+    }
+
+    val pill = rememberNavPill(mainSelectedIndex)
+    val glassPill = remember(pill, mainSlots.size, density) {
+        { size: Size -> pill.forGlass(size, with(density) { NavRowPadding.toPx() }, mainSlots.size, density) }
+    }
+    val onSlot: (BarSlot, Boolean) -> Unit = { slot, alreadySelected ->
+        scrollCollapse?.expand()
         when {
-            slot == null -> Unit
-            slot.screen != null -> onItemClick(slot.screen, index == selectedIndex)
+            slot.screen != null -> onItemClick(slot.screen, alreadySelected)
             else -> when (val target = slot.tab.target) {
                 is BarTarget.Page -> onOpenRoute(modulePageRoute(moduleId, target.id))
                 is BarTarget.Route -> onOpenRoute(target.route)
                 is BarTarget.Tab -> Unit
             }
         }
+    }
+    val onMainTab: (Int) -> Unit = { index ->
+        mainSlots.getOrNull(index)?.let { onSlot(it, index == mainSelectedIndex) }
+    }
+
+    // one spring folds the bar into its current tab's orb, buds the standalone tab off its right end and reshapes the mini player into the gap; it's the scroll state's own, so the real mini player folds on the same frames
+    val foldState = scrollCollapse?.fold
+    LaunchedEffect(foldState, isCollapsed) {
+        foldState?.animateTo(if (isCollapsed) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 300f))
+    }
+    val foldProgress: () -> Float = remember(foldState) { { foldState?.value ?: 0f } }
+    // both rows are there only while it moves, read through derived flags so the spring's frames don't recompose the bar
+    val showFull by remember(foldState) { derivedStateOf { foldProgress() < 0.999f } }
+    val showFolded by remember(foldState) { derivedStateOf { foldProgress() > 0.001f } }
+    val foldedHeightPx = with(density) { (collapseCfg?.collapsedHeight ?: height).toPx() }
+    // the bar's width before it folds, so the tabs inside keep their places while it narrows round them
+    val fullBarWidth = remember { IntArray(1) }
+    val rowPaddingPx = with(density) { NavRowPadding.toPx() }
+    // the lens has no place on a bar that's folding, so the glass draws it only while open
+    val foldingPill = remember(glassPill, foldState) { { size: Size -> if (foldProgress() > 0.01f) null else glassPill(size) } }
+    // where mochy's own mini player pill sits, in this row's pixels, so the folded capsule grows out of exactly that
+    val miniFrame = LocalMiniPillFrame.current
+    val miniFrom = with(density) {
+        MiniFrom(
+            left = (miniFrame.start - bar.side).toPx(),
+            right = (miniFrame.end - bar.side).toPx(),
+            top = -(8.dp + miniFrame.height).toPx(),
+            height = miniFrame.height.toPx(),
+        )
     }
 
     Box(modifier = modifier) {
@@ -138,40 +205,125 @@ internal fun ModuleNavBar(
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
                 .padding(horizontal = bar.side, vertical = 8.dp)
                 .align(Alignment.TopCenter)
-                .height(height)
-                .press3D(maxTilt = 4f, pressedScale = 0.985f)
-                .then(if (bar.shadow) Modifier.dropShadow(shape, ChromeShadow) else Modifier)
-                .clip(shape)
-                .drawWithContent {
-                    drawContent()
-                    if (bar.outline) drawChromeOutline(Offset.Zero, size, cornerRadius = bar.corner?.toPx()?.times(factor) ?: (size.height / 2f))
+                // a scroll heading for the fold squeezes the bar a little first, and the squeeze gives way as it folds
+                .graphicsLayer {
+                    val squeeze = (scrollCollapse?.squeeze ?: 0f) * (1f - foldProgress())
+                    val s = 1f - ChromeSqueezeAmount * squeeze
+                    scaleX = s
+                    scaleY = s
                 },
         ) {
-            if (bar.glass) FrostedChromeGlass(state = glassState, pureBlack = pureBlack, accentWash = accentWash, modifier = Modifier.fillMaxSize(), pill = glassPill, fallbackBlur = true, obscured = obscured)
-            if (bar.fill.isNotEmpty()) Box(Modifier.fillMaxSize().background(barBrush(bar, accent, active.values)))
-            if (active.program != null) {
-                BarShader(active, pill, slots.size, accent, pureBlack, obscured)
+            if (showFolded && collapseCfg != null) {
+                CollapsedInlineBar(
+                    progress = foldProgress,
+                    rowHeight = height,
+                    miniFrom = miniFrom,
+                    active = active,
+                    bar = bar,
+                    cfg = collapseCfg,
+                    activeSlot = slots.getOrNull(selectedIndex) ?: slots.firstOrNull(),
+                    // on the standalone tab itself the left orb already shows it, so a second one would only repeat it
+                    standaloneSlot = slots.getOrNull(standaloneIdx)?.takeIf { selectedIndex != standaloneIdx },
+                    standaloneSelected = standaloneIdx >= 0 && selectedIndex == standaloneIdx,
+                    glassState = glassState,
+                    accentWash = accentWash,
+                    accent = accent,
+                    pureBlack = pureBlack,
+                    obscured = obscured,
+                    onExpand = { scrollCollapse?.expand() },
+                    onStandaloneTap = { slot -> onSlot(slot, standaloneIdx == selectedIndex) },
+                    onSearchDoubleTap = onSearchDoubleTap,
+                )
             }
-            ScaledContent(factor) {
+            if (showFull) {
                 Row(
+                    // held at the bar's height so the glass narrows and shortens round its own middle while it folds
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = NavRowPadding)
-                        .barIndicator(bar, pill, slots.size, accent, active.values)
-                        .then(if (bar.drag) Modifier.navPillDrag(pill, slots.size, selectedIndex) { onTab(it) } else Modifier),
+                        .fillMaxWidth()
+                        .height(height),
+                    horizontalArrangement = Arrangement.spacedBy(collapseCfg?.gap ?: 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
                 ) {
-                    slots.forEachIndexed { index, slot ->
-                        BarTabView(
-                            slot = slot,
+                    val moduleGlass = rememberChromeModuleGlass()
+                    val overflowGlass = bar.glass && bar.pillOverflow && moduleGlass?.drawsPill == true
+                    val hideFlatIndicator = bar.glass && moduleGlass?.drawsPill == true
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(height)
+                            .foldInto(foldProgress, foldedHeightPx, fullBarWidth)
+                            .press3D(maxTilt = 4f, pressedScale = 0.985f)
+                            .then(if (bar.shadow) Modifier.dropShadow(shape, ChromeShadow) else Modifier)
+                            // a lens may bulge past the bar while it's open, but a folding bar keeps its tabs inside
+                            .then(
+                                if (overflowGlass) {
+                                    Modifier.graphicsLayer {
+                                        clip = foldProgress() > 0f
+                                        this.shape = shape
+                                    }
+                                } else {
+                                    Modifier.clip(shape)
+                                },
+                            )
+                            .drawWithContent {
+                                drawContent()
+                                if (bar.outline && !overflowGlass) drawChromeOutline(Offset.Zero, size, cornerRadius = bar.corner?.toPx()?.times(factor) ?: (size.height / 2f))
+                            },
+                    ) {
+                        if (bar.glass) FrostedChromeGlass(state = glassState, pureBlack = pureBlack, accentWash = accentWash, modifier = Modifier.fillMaxSize(), pill = foldingPill, fallbackBlur = true, obscured = obscured)
+                        if (bar.fill.isNotEmpty()) Box(Modifier.fillMaxSize().clip(shape).background(barBrush(bar, accent, active.values)))
+                        if (active.program != null) {
+                            Box(Modifier.fillMaxSize().clip(shape)) {
+                                BarShader(active, pill, mainSlots.size, accent, pureBlack, obscured)
+                            }
+                        }
+                        ScaledContent(factor) {
+                            Row(
+                                modifier = Modifier
+                                    .keepTabsWhileFolding(foldProgress, fullBarWidth, mainSelectedIndex, mainSlots.size, rowPaddingPx)
+                                    .fillMaxSize()
+                                    .padding(horizontal = NavRowPadding)
+                                    .then(if (hideFlatIndicator) Modifier else Modifier.barIndicator(bar, pill, mainSlots.size, accent, active.values))
+                                    .then(if (bar.drag) Modifier.navPillDrag(pill, mainSlots.size, mainSelectedIndex) { onMainTab(it) } else Modifier),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                mainSlots.forEachIndexed { index, slot ->
+                                    BarTabView(
+                                        slot = slot,
+                                        bar = bar,
+                                        active = active,
+                                        lit = index == mainSelectedIndex,
+                                        // the tab under the lifted lens lights up live as the lens slides over it
+                                        hover = { pill.hoverOver(index) },
+                                        fold = foldProgress,
+                                        accent = accent,
+                                        obscured = obscured,
+                                        onTap = { onMainTab(index) },
+                                        onDoubleTap = onSearchDoubleTap.takeIf { slot.screen == Screens.Search },
+                                        onLongPress = if (bar.settingsInHeader && slot.screen == Screens.Home) {
+                                            { onOpenRoute("mochy_settings") }
+                                        } else null,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (detachWhileExpanded) {
+                        val detachedSlot = slots[standaloneIdx]
+                        StandaloneGlassOrb(
+                            slot = detachedSlot,
                             bar = bar,
                             active = active,
-                            lit = index == selectedIndex,
+                            size = height,
+                            lit = selectedIndex == standaloneIdx,
+                            glassState = glassState,
+                            accentWash = accentWash,
                             accent = accent,
+                            pureBlack = pureBlack,
                             obscured = obscured,
-                            onTap = { onTab(index) },
-                            onDoubleTap = onSearchDoubleTap.takeIf { slot.screen == Screens.Search },
+                            onTap = { onSlot(detachedSlot, selectedIndex == standaloneIdx) },
+                            onDoubleTap = onSearchDoubleTap.takeIf { detachedSlot.screen == Screens.Search },
                         )
                     }
                 }
@@ -180,7 +332,325 @@ internal fun ModuleNavBar(
     }
 }
 
+/** compact scroll-collapsed row: the current tab's orb, the mini player as a capsule and the standalone tab's orb, each placed by the fold's progress */
+@Composable
+private fun CollapsedInlineBar(
+    // 0 open to 1 folded, read only while laying out and drawing
+    progress: () -> Float,
+    // the open bar's height, so this row's middle is the bar's middle
+    rowHeight: Dp,
+    // where mochy's own mini player pill sits, the capsule grows out of it
+    miniFrom: MiniFrom,
+    active: ActiveBar,
+    bar: SkinBar,
+    cfg: BarCollapseConfig,
+    activeSlot: BarSlot?,
+    standaloneSlot: BarSlot?,
+    standaloneSelected: Boolean,
+    glassState: GlassState,
+    accentWash: (() -> Color)?,
+    accent: Color,
+    pureBlack: Boolean,
+    obscured: () -> Boolean,
+    onExpand: () -> Unit,
+    onStandaloneTap: (BarSlot) -> Unit,
+    onSearchDoubleTap: (() -> Unit)?,
+) {
+    val pillHeight = cfg.collapsedHeight
+    val connection = LocalPlayerConnection.current
+    val sheetState = LocalPlayerBottomSheetState.current
+    val media by (connection?.mediaMetadata ?: EmptyNavMetaFlow).collectAsState()
+    val playing by (connection?.isPlaying ?: EmptyNavBoolFlow).collectAsState()
+    val showInlineMini = cfg.mergeMini && media != null
+    val density = LocalDensity.current
+    val capsuleFinalWidth = remember { IntArray(1) }
+
+    Layout(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(rowHeight),
+        content = {
+            // the folding bar becomes this orb on its last frame, so it only shows once the fold has landed
+            Box(Modifier.graphicsLayer { alpha = if (progress() >= 0.999f) 1f else 0f }) {
+                if (activeSlot != null) {
+                    StandaloneGlassOrb(
+                        slot = activeSlot,
+                        bar = bar,
+                        active = active,
+                        size = pillHeight,
+                        lit = true,
+                        glassState = glassState,
+                        accentWash = accentWash,
+                        accent = accent,
+                        pureBlack = pureBlack,
+                        obscured = obscured,
+                        onTap = onExpand,
+                        onDoubleTap = null,
+                    )
+                }
+            }
+            Box {
+                if (showInlineMini && media != null) {
+                    val current = media!!
+                    val shape = RoundedCornerShape(50)
+                    val ink = bar.active?.onChrome(accent, active.values) ?: Color.White
+                    val muted = bar.color?.onChrome(accent, active.values) ?: Color.White.copy(alpha = 0.65f)
+                    Box(
+                        modifier = Modifier
+                            .press3D(maxTilt = 3f, pressedScale = 0.985f)
+                            .then(if (bar.shadow) Modifier.dropShadow(shape, ChromeShadow) else Modifier)
+                            .clip(shape)
+                            .drawWithContent {
+                                drawContent()
+                                if (bar.outline) drawChromeOutline(Offset.Zero, size, cornerRadius = size.height / 2f)
+                            }
+                            .pointerInput(connection) {
+                                var totalDx = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { totalDx = 0f },
+                                    onHorizontalDrag = { _, dragAmount -> totalDx += dragAmount },
+                                    onDragEnd = {
+                                        if (totalDx < -56.dp.toPx()) connection?.seekToNext()
+                                        else if (totalDx > 56.dp.toPx()) connection?.seekToPrevious()
+                                        totalDx = 0f
+                                    },
+                                )
+                            }
+                            .clickable {
+                                onExpand()
+                                sheetState?.expandSoft()
+                            },
+                    ) {
+                        if (bar.glass) {
+                            FrostedChromeGlass(
+                                state = glassState,
+                                pureBlack = pureBlack,
+                                accentWash = accentWash,
+                                surface = ChromeSurface.MiniPlayer,
+                                modifier = Modifier.fillMaxSize(),
+                                fallbackBlur = true,
+                                obscured = obscured,
+                            )
+                        }
+                        if (bar.fill.isNotEmpty()) Box(Modifier.fillMaxSize().background(barBrush(bar, accent, active.values)))
+                        Row(
+                            modifier = Modifier
+                                // laid out at the capsule's final width and pinned to its left, so the words don't squeeze while it reshapes
+                                .atLeastWidth(capsuleFinalWidth)
+                                .fillMaxSize()
+                                .padding(start = 8.dp, end = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        ) {
+                            AsyncImage(
+                                model = current.thumbnailUrl,
+                                contentDescription = current.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(Color.White.copy(alpha = 0.08f)),
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = current.title,
+                                    color = ink,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val artistLine = current.artists.joinToString(", ") { it.name }
+                                if (artistLine.isNotBlank()) {
+                                    Text(
+                                        text = artistLine,
+                                        color = muted,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .clickable { connection?.togglePlayPause() },
+                            ) {
+                                Icon(
+                                    painter = painterResource(if (playing) R.drawable.pause else R.drawable.play),
+                                    contentDescription = null,
+                                    tint = ink,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Box {
+                if (standaloneSlot != null) {
+                    StandaloneGlassOrb(
+                        slot = standaloneSlot,
+                        bar = bar,
+                        active = active,
+                        size = pillHeight,
+                        lit = standaloneSelected,
+                        glassState = glassState,
+                        accentWash = accentWash,
+                        accent = accent,
+                        pureBlack = pureBlack,
+                        obscured = obscured,
+                        onTap = { onStandaloneTap(standaloneSlot) },
+                        onDoubleTap = onSearchDoubleTap.takeIf { standaloneSlot.screen == Screens.Search },
+                    )
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val c = progress()
+        val e = c * c * (3f - 2f * c)
+        val width = constraints.maxWidth
+        val height = rowHeight.roundToPx()
+        val orb = pillHeight.toPx()
+        val gap = cfg.gap.toPx()
+        val middle = (height - orb) / 2f
+        // the standalone tab buds off the bar's right end, a sliver at first, a full circle once the bar has pulled away
+        val bud = ((c - 0.05f) / 0.7f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+        val budWidth = orb * bud
+        val rightOrbWidth = if (standaloneSlot != null) budWidth else 0f
+        val rightEdgeAfterOrb = if (standaloneSlot != null) width - orb - gap else width.toFloat()
+        // the capsule reshapes from the mini player's own pill above the bar into the gap between the orbs
+        val capLeft = lerpPx(miniFrom.left, orb + gap, e)
+        val capRight = lerpPx(width - miniFrom.right, rightEdgeAfterOrb, e)
+        val capTop = lerpPx(miniFrom.top, middle, e)
+        val capHeight = lerpPx(miniFrom.height, orb, e)
+        capsuleFinalWidth[0] = (rightEdgeAfterOrb - orb - gap).roundToInt()
+
+        val left = measurables[0].measure(Constraints.fixed(orb.roundToInt(), orb.roundToInt()))
+        val capW = (capRight - capLeft).roundToInt().coerceAtLeast(0)
+        val capsule = if (showInlineMini && capW > 0) {
+            measurables[1].measure(Constraints.fixed(capW, capHeight.roundToInt().coerceAtLeast(1)))
+        } else null
+        val right = if (rightOrbWidth >= 1f) {
+            measurables[2].measure(Constraints.fixed(rightOrbWidth.roundToInt(), orb.roundToInt()))
+        } else null
+        layout(width, height) {
+            left.place(0, middle.roundToInt())
+            capsule?.place(capLeft.roundToInt(), capTop.roundToInt())
+            right?.place((width - rightOrbWidth).roundToInt(), middle.roundToInt())
+        }
+    }
+}
+
+/** where mochy's own mini player pill sits, in the bar row's pixels: its gap to each end of the row, its top (above the row, so negative) and its height */
+private class MiniFrom(val left: Float, val right: Float, val top: Float, val height: Float)
+
+private fun lerpPx(start: Float, stop: Float, fraction: Float): Float = start + (stop - start) * fraction
+
+// folding, the bar's own box narrows toward its left end into the orb, so the glass reshapes instead of fading
+private fun Modifier.foldInto(progress: () -> Float, foldedPx: Float, fullWidth: IntArray): Modifier = layout { measurable, constraints ->
+    val c = progress()
+    if (constraints.hasBoundedWidth) fullWidth[0] = constraints.maxWidth
+    if (c <= 0f || !constraints.hasBoundedWidth || !constraints.hasBoundedHeight) {
+        val placeable = measurable.measure(constraints)
+        return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+    val e = c * c * (3f - 2f * c)
+    val w = lerpPx(constraints.maxWidth.toFloat(), foldedPx, e).roundToInt().coerceAtLeast(1)
+    val h = lerpPx(constraints.maxHeight.toFloat(), foldedPx, e).roundToInt().coerceAtLeast(1)
+    val placeable = measurable.measure(Constraints.fixed(w, h))
+    layout(w, h) { placeable.place(0, 0) }
+}
+
+// while the bar folds, its tabs keep their full width and slide so the lit one stays in the middle of the narrowing glass
+private fun Modifier.keepTabsWhileFolding(progress: () -> Float, fullWidth: IntArray, litIndex: Int, tabCount: Int, rowPaddingPx: Float): Modifier =
+    layout { measurable, constraints ->
+        val full = fullWidth[0]
+        if (progress() <= 0f || full <= constraints.maxWidth || tabCount == 0 || litIndex < 0) {
+            val placeable = measurable.measure(constraints)
+            return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        }
+        val placeable = measurable.measure(Constraints.fixed(full, constraints.maxHeight))
+        val slot = (full - rowPaddingPx * 2f) / tabCount
+        val litMiddle = rowPaddingPx + (litIndex + 0.5f) * slot
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placeable.place((constraints.maxWidth / 2f - litMiddle).roundToInt(), 0)
+        }
+    }
+
+// the capsule's row is laid out at least this wide and pinned left, so its words keep their size while the capsule grows
+private fun Modifier.atLeastWidth(width: IntArray): Modifier = layout { measurable, constraints ->
+    val wanted = width[0]
+    if (wanted <= constraints.maxWidth || !constraints.hasBoundedHeight) {
+        val placeable = measurable.measure(constraints)
+        return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+    val placeable = measurable.measure(Constraints.fixed(wanted, constraints.maxHeight))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
+}
+
+// how far a tab's picture drops as its word fades on a folding bar, so it lands in the middle like the orb's
+private val FoldLabelShift = 6.dp
+
+/** circular floating glass button for a standalone tab (e.g. Search) or collapsed active tab */
+@Composable
+private fun StandaloneGlassOrb(
+    slot: BarSlot,
+    bar: SkinBar,
+    active: ActiveBar,
+    size: Dp,
+    lit: Boolean,
+    glassState: GlassState,
+    accentWash: (() -> Color)?,
+    accent: Color,
+    pureBlack: Boolean,
+    obscured: () -> Boolean,
+    onTap: () -> Unit,
+    onDoubleTap: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val viewConfiguration = LocalViewConfiguration.current
+    val haptics = LocalMochyHaptics.current
+    val interaction = remember { MutableInteractionSource() }
+    val lastTap = remember { longArrayOf(0L) }
+    val litness = animateFloatAsState(if (lit) 1f else 0f, tween(200), label = "orb_lit")
+    val unlit = bar.color?.onChrome(accent, active.values) ?: Color.White.copy(alpha = UnlitAlpha)
+    val shown = bar.active?.onChrome(accent, active.values) ?: Color.White
+    val label = slot.tab.label ?: slot.screen?.let { stringResource(it.titleId) }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(size)
+            .press3D(maxTilt = 4f, pressedScale = 0.94f)
+            .then(if (bar.shadow) Modifier.dropShadow(CircleShape, ChromeShadow) else Modifier)
+            .clip(CircleShape)
+            .drawWithContent {
+                drawContent()
+                if (bar.outline) drawChromeOutline(Offset.Zero, this.size, cornerRadius = this.size.height / 2f)
+            }
+            .clickable(interactionSource = interaction, indication = RemoteFocus) {
+                tabTapped(lastTap, viewConfiguration.doubleTapTimeoutMillis, onDoubleTap, haptics, onTap)
+            },
+    ) {
+        if (bar.glass) {
+            FrostedChromeGlass(
+                state = glassState,
+                pureBlack = pureBlack,
+                accentWash = accentWash,
+                modifier = Modifier.fillMaxSize(),
+                fallbackBlur = true,
+                obscured = obscured,
+            )
+        }
+        if (bar.fill.isNotEmpty()) Box(Modifier.fillMaxSize().background(barBrush(bar, accent, active.values)))
+        TabPicture(slot, bar, active, { litness.value }, unlit, shown, label)
+    }
+}
+
 /** one tab: its picture (the module's, or mochy's own), its words, and the keyframes it plays when pressed, lit and while lit */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RowScope.BarTabView(
     slot: BarSlot,
@@ -191,11 +661,17 @@ private fun RowScope.BarTabView(
     obscured: () -> Boolean,
     onTap: () -> Unit,
     onDoubleTap: (() -> Unit)?,
+    onLongPress: (() -> Unit)? = null,
+    hover: () -> Float = { 0f },
+    fold: () -> Float = { 0f },
 ) {
     val viewConfiguration = LocalViewConfiguration.current
+    val haptics = LocalMochyHaptics.current
     val interaction = remember { MutableInteractionSource() }
     val lastTap = remember { longArrayOf(0L) }
-    val litness = animateFloatAsState(if (lit) 1f else 0f, tween(200), label = "module_tab_lit")
+    val litness = animateFloatAsState(if (lit) 1f else 0f, tween(180), label = "module_tab_lit")
+    // lit or under the lens, whichever is more, read only while drawing
+    val glow = { maxOf(litness.value, hover()) }
     val press = rememberOneShot(bar.press, trigger = null)
     val select = rememberOneShot(bar.select, trigger = lit.takeIf { it })
     val idle = rememberLoop(bar.idle, running = lit, obscured = obscured)
@@ -209,22 +685,34 @@ private fun RowScope.BarTabView(
             .weight(1f)
             .fillMaxHeight()
             .then(if (bar.idle != null && lit) Modifier.damageBoundary() else Modifier)
-            .pressBounce(interaction, pressedScale = 0.85f)
-            .clickable(interactionSource = interaction, indication = RemoteFocus) {
-                press.play()
-                tabTapped(lastTap, viewConfiguration.doubleTapTimeoutMillis, onDoubleTap, onTap)
-            },
+            .pressBounce(interaction, pressedScale = 0.88f)
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = RemoteFocus,
+                onClick = {
+                    press.play()
+                    tabTapped(lastTap, viewConfiguration.doubleTapTimeoutMillis, onDoubleTap, haptics, onTap)
+                },
+                onLongClick = onLongPress?.let { longPress ->
+                    {
+                        haptics.play(HapticCue.LONG_PRESS)
+                        longPress()
+                    }
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
             modifier = Modifier.graphicsLayer {
                 pose.reset()
                 press.addTo(pose)
                 select.addTo(pose)
                 idle.addTo(pose)
                 translationX = pose.x.dp.toPx()
-                translationY = pose.y.dp.toPx()
+                // folding, the picture drops into the middle where the orb shows it alone
+                translationY = pose.y.dp.toPx() + (if (showLabel) fold() * FoldLabelShift.toPx() else 0f)
                 scaleX = pose.scaleX
                 scaleY = pose.scaleY
                 rotationZ = pose.rotate
@@ -232,16 +720,32 @@ private fun RowScope.BarTabView(
                 transformOrigin = TransformOrigin.Center
             },
         ) {
-            TabPicture(slot, bar, active, { litness.value }, unlit, shown, label)
+            TabPicture(slot, bar, active, glow, unlit, shown, label)
             if (showLabel) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    label,
-                    color = if (lit) shown else unlit,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
+                Spacer(Modifier.height(1.dp))
+                // the word in both colours, the lit one fading over the other, so it can follow the lens without recomposing
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.graphicsLayer { alpha = (1f - fold() / 0.5f).coerceIn(0f, 1f) }) {
+                    Text(
+                        label,
+                        color = unlit,
+                        fontSize = 10.sp,
+                        lineHeight = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                        modifier = Modifier.fading { 1f - glow() },
+                    )
+                    Text(
+                        label,
+                        color = shown,
+                        fontSize = 10.sp,
+                        lineHeight = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                        modifier = Modifier.fading(glow),
+                    )
+                }
             }
         }
     }
@@ -393,3 +897,5 @@ private fun routeFallbackIcon(target: BarTarget): Int = when (target) {
 // the tallest a bar can be and still fit the room mochy keeps for it
 private val MaxBarHeight: Dp = 64.dp
 private const val UnlitAlpha = 0.7f
+private val EmptyNavMetaFlow = kotlinx.coroutines.flow.MutableStateFlow<com.mochyy.mochymusic.models.MediaMetadata?>(null)
+private val EmptyNavBoolFlow = kotlinx.coroutines.flow.MutableStateFlow(false)

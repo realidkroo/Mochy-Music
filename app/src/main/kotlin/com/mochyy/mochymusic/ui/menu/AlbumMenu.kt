@@ -103,6 +103,14 @@ fun AlbumMenu(
     val scope = rememberCoroutineScope()
     val libraryAlbum by remember(database, originalAlbum.id) { database.album(originalAlbum.id) }.collectAsState(initial = originalAlbum)
     val album = libraryAlbum ?: originalAlbum
+    // only youtube albums, since that's what opens on someone else's phone
+    val profileShare = com.mochyy.mochymusic.ui.screens.social.rememberProfileShare(
+        kind = "album",
+        ref = album.album.id.takeIf { it.startsWith("MPREb") },
+        title = album.album.title,
+        subtitle = album.artists.joinToString(", ") { it.name },
+        cover = album.album.thumbnailUrl,
+    )
     var songs by remember {
         mutableStateOf(emptyList<Song>())
     }
@@ -403,6 +411,9 @@ fun AlbumMenu(
                 modifier = Modifier.padding(bottom = 12.dp),
                 columns = if (false) 1 else 3
             )
+        }
+        profileShare?.let { share ->
+            item { Material3MenuGroup(items = listOf(com.mochyy.mochymusic.ui.screens.social.profileShareItem(share, onDismiss))) }
         }
         item {
             Material3MenuGroup(

@@ -12,17 +12,22 @@
     </plurals>
     <string name="lib_count_on_device">%1$s on this device</string>
     <string name="lib_count_cached">%1$s cached</string>
+    <string name="lib_count_downloaded">%1$s downloaded</string>
+    <string name="lib_downloaded_liked">Downloaded liked songs</string>
 
     <!-- Albums / artists / playlists / songs screens -->
     <string name="lib_albums_local_subtitle">Albums with music on this device.</string>
     <string name="lib_albums_cached_subtitle">Albums with songs in your cache.</string>
+    <string name="lib_albums_downloaded_subtitle">Albums with songs you downloaded.</string>
     <string name="lib_artists_local_subtitle">Artists with music on this device.</string>
     <string name="lib_artists_cached_subtitle">Artists with songs in your cache.</string>
+    <string name="lib_artists_downloaded_subtitle">Artists with songs you downloaded.</string>
     <string name="lib_artists_all_subtitle">All the artists in your library are listed here.</string>
     <string name="lib_artists_search">Find an artist by name</string>
     <string name="lib_playlists_imported_subtitle">Playlists imported from %1$s.</string>
     <string name="lib_playlists_local_subtitle">Playlists with music on this device.</string>
     <string name="lib_playlists_cached_subtitle">Playlists with songs in your cache.</string>
+    <string name="lib_playlists_downloaded_subtitle">Playlists with songs you downloaded.</string>
     <string name="lib_playlists_all_subtitle">All the playlists in your library are listed here.</string>
     <string name="lib_playlists_search">Find a playlist by its name</string>
     <string name="lib_songs_subtitle">All the songs in your library are listed here.</string>
@@ -147,4 +152,45 @@
     <string name="lib_added_when">Added %1$s</string>
     <string name="lib_added_earlier">Earlier</string>
     <string name="lib_nothing_matches">Nothing here matches \"%1$s\"</string>
+
+    <!-- the local tab's folders, the folder pages and the offline tab -->
+    <string name="library_tab_offline">Offline</string>
+    <string name="library_offline_search">Search offline music</string>
+    <string name="lib_local_your_folders">Your folders</string>
+    <string name="lib_local_add_folder">Add folder</string>
+    <string name="lib_local_view_tree">Tree</string>
+    <string name="lib_local_view_every">Every folder</string>
+    <string name="lib_local_view_label">Show folders as</string>
+    <string name="lib_local_open_folder">Open %1$s</string>
+    <string name="menu_go_to_folder">Go to folder</string>
+    <string name="lib_move_to_local">Move to Local</string>
+    <plurals name="lib_moved_to_local">
+        <item quantity="one">Moved %d song to Local</item>
+        <item quantity="other">Moved %d songs to Local</item>
+    </plurals>
+    <string name="lib_local_manage_folders">Manage folders</string>
+    <string name="lib_folder_phone">Phone</string>
+    <string name="lib_folder_sd_card">SD card</string>
+    <string name="lib_folder_other_files">Other files</string>
+    <string name="lib_folder_folders">Folders</string>
+    <string name="lib_folder_search">Search %1$s</string>
+    <string name="lib_folder_subtitle">%1$s · %2$s</string>
+    <plurals name="lib_folder_count">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d folders</item>
+    </plurals>
+    <plurals name="lib_folder_song_count">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
+    <string name="lib_folder_add_to_queue">Add the folder to the queue</string>
+    <string name="lib_format_khz">%1$s kHz</string>
+    <string name="lib_format_kbps">%1$d kbps</string>
+    <string name="lib_folder_queued">Added %1$s to the queue</string>
+    <string name="lib_offline_just_downloaded">Just downloaded</string>
+    <string name="lib_offline_empty">Nothing saved for offline yet</string>
+    <string name="music_folders_title">Music folders</string>
+    <string name="music_folders_scan_here">Scan here</string>
+    <string name="music_folders_options">Folders</string>
+    <string name="music_folders_whole_phone">Look through the whole phone</string>
 </resources>

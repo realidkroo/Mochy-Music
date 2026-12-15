@@ -182,6 +182,13 @@ fun AlbumScreen(
 
     val lazyListState = rememberLazyListState()
     val revealSeen = rememberRevealSeenState()
+    var tracksReady by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!tracksReady) {
+            androidx.compose.runtime.withFrameNanos { }
+            tracksReady = true
+        }
+    }
     val album = albumWithSongs
     val totalSeconds = remember(filteredSongs) { filteredSongs.sumOf { it.song.duration } }
     val featuredArtists = rememberFeaturedArtists(filteredSongs, { filteredSongs.flatMap { it.artists } }, id = { it.id }, name = { it.name })
@@ -303,6 +310,8 @@ fun AlbumScreen(
             )
         }
 
+        if (!tracksReady) return@PlaylistDetailScaffold
+
         itemsIndexed(
             items = shownSongs,
             key = { _, song -> song.id },
@@ -310,6 +319,9 @@ fun AlbumScreen(
         ) { position, song ->
             val onCheckedChange: (Boolean) -> Unit = {
                 if (it) selection.add(song.id) else selection.remove(song.id)
+            }
+            val subtitle = remember(song.id, song.artists, song.song.duration) {
+                "${song.artists.joinToString { it.name }} • ${makeTimeString(song.song.duration * 1000L)}"
             }
             SongSwipeBox(
                 modifier = Modifier.animateItem(),
@@ -322,13 +334,14 @@ fun AlbumScreen(
                     thumbnailUrl = song.song.thumbnailUrl,
                     songId = song.id,
                     title = song.song.title,
-                    subtitle = "${song.artists.joinToString { it.name }} • ${makeTimeString(song.song.duration * 1000L)}",
+                    subtitle = subtitle,
                     isActive = active,
                     isPlaying = active && isPlaying,
                     modifier = Modifier.revealOnAppear(
                         key = "track_${song.id}",
                         seenState = revealSeen,
-                        delayMillis = minOf(position, 8) * 28,
+                        delayMillis = if (position < 9) position * 28 else 0,
+                        skipNow = { lazyListState.isScrollInProgress },
                     ),
                     onClick = {
                         if (inSelectMode) {

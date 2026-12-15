@@ -1,0 +1,30 @@
+{
+  "name": "when the host drops or leaves, host moves down the line until nobody is left and then the room ends",
+  "room": { "size": 4, "roomBased": false },
+  "steps": [
+    { "open": "host" },
+    { "send": "host", "msg": { "t": "hello", "v": 1, "hostKey": "HOSTKEY", "name": "Roo" } },
+    { "open": "a" },
+    { "send": "a", "msg": { "t": "hello", "v": 1, "name": "Ann" } },
+    { "open": "b" },
+    { "send": "b", "msg": { "t": "hello", "v": 1, "name": "Ben" } },
+    { "open": "spec" },
+    { "send": "spec", "msg": { "t": "hello", "v": 1, "spectate": true } },
+    { "close": "host" },
+    { "advance": 14000 },
+    { "none": "a", "t": "host" },
+    { "advance": 1001 },
+    { "expect": "a", "msg": { "t": "host", "hostKey": "$save:k2" } },
+    { "expect": "b", "msg": { "t": "members", "members": [{ "name": "Ann", "host": true }, { "name": "Ben", "host": false }] } },
+    { "send": "a", "msg": { "t": "leave" } },
+    { "expect": "a", "msg": { "t": "bye", "reason": "left" } },
+    { "expect": "b", "msg": { "t": "host", "hostKey": "$save:k3" } },
+    { "expect": "b", "msg": { "t": "members", "members": [{ "name": "Ben", "host": true }] } },
+    { "close": "b" },
+    { "advance": 59000 },
+    { "none": "spec", "t": "bye" },
+    { "advance": 1001 },
+    { "expect": "spec", "msg": { "t": "bye", "reason": "host_left" } },
+    { "closed": "spec", "code": 1000 }
+  ]
+}

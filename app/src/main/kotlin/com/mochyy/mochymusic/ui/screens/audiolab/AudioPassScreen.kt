@@ -474,6 +474,7 @@ private fun PassthroughCard(
 @Composable
 internal fun statusLine(status: AudioPass.Status?): String? {
     val scaled = rememberAndroidScales(status)
+    val turnedDown = rememberMochyTurnsDown(status)
     return when (status) {
         null, AudioPass.Status.Off -> null
         AudioPass.Status.Waiting -> stringResource(R.string.audiopass_now_waiting)
@@ -483,6 +484,7 @@ internal fun statusLine(status: AudioPass.Status?): String? {
                 R.string.audiopass_now_converted, status.device, khz(status.resampledFrom), khz(status.sampleRate), status.bits.toString(),
             )
             scaled -> stringResource(R.string.audiopass_now_scaled, status.device, khz(status.sampleRate), status.bits.toString())
+            turnedDown -> stringResource(R.string.audiopass_now_turned_down, status.device, khz(status.sampleRate), status.bits.toString())
             !status.exact -> stringResource(R.string.audiopass_now_inexact, status.device)
             status.lossless -> stringResource(R.string.audiopass_now_bitperfect, status.device, khz(status.sampleRate), status.bits.toString())
             else -> stringResource(R.string.audiopass_now_untouched, status.device, khz(status.sampleRate), status.bits.toString())
@@ -496,6 +498,15 @@ internal fun rememberAndroidScales(status: AudioPass.Status?): Boolean {
     val playing = status as? AudioPass.Status.Playing ?: return false
     if (!playing.via.usesAAudio) return false
     return rememberMusicVolume(listening = true).shown < FullVolume
+}
+
+/** true while bit-perfect output plays below its own full volume, which mochy sets by scaling the samples */
+@Composable
+internal fun rememberMochyTurnsDown(status: AudioPass.Status?): Boolean {
+    val playing = status as? AudioPass.Status.Playing
+    val pass = LocalPlayerConnection.current?.service?.audioPass
+    val volume by remember(pass) { pass?.dacVolume ?: MutableStateFlow(null) }.collectAsState()
+    return playing?.via == AudioPassMode.BIT_PERFECT && (volume?.currentDb ?: 0.0) < 0.0
 }
 
 // ---- direct usb --------------------------------------------------------------------------

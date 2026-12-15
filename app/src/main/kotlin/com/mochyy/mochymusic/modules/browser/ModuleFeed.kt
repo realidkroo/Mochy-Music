@@ -65,6 +65,8 @@ data class FeedModule(
     /** the hub tile and the row inside it, as the feed read them from the manifest and the post's flairs */
     val category: String? = null,
     val subcategory: String? = null,
+    /** a free zip's copy on mochy's cdn, fetched without asking the feed; null until the feed has copied it, and always for paid ones */
+    val zipUrl: String? = null,
 )
 
 /** how the store gets a module: its post's zip, a link added like a pasted one, a web page it opens, or a pack of several */
@@ -80,6 +82,8 @@ data class PackItem(
     val size: Long?,
     val icon: String?,
     val link: String?,
+    /** this zip's copy on mochy's cdn, like [FeedModule.zipUrl] */
+    val zipUrl: String? = null,
 )
 
 enum class FeedKind { Look, Player, Source, Other }
@@ -240,15 +244,20 @@ class ModuleFeed @Inject constructor(
         // a build without the official key and signature would only be turned away, so it doesn't ask; experimental can pretend to be one, to see what a fork gets
         if (!isAllowed()) return@withContext FeedResult.Unofficial
         val session = _session.value ?: return@withContext FeedResult.SignedOut
+        val added = prefs.getStringSet(DirectAddsKey, emptySet()).orEmpty()
+        val request = Request.Builder().url("$FeedUrl/modules")
+        if (added.isNotEmpty()) request.header("X-Mochy-Added", added.joinToString(","))
         val response = try {
-            call(Request.Builder().url("$FeedUrl/modules"), session) ?: return@withContext FeedResult.Unofficial
+            call(request, session) ?: return@withContext FeedResult.Unofficial
         } catch (e: IOException) {
             return@withContext FeedResult.Offline
         }
         response.use {
             val body = runCatching { JSONObject(it.body.string()) }.getOrNull() ?: JSONObject()
             when (it.code) {
-                200 -> modulesPage(body)
+                200 -> modulesPage(body).also { _ ->
+                    if (added.isNotEmpty()) prefs.edit { putStringSet(DirectAddsKey, prefs.getStringSet(DirectAddsKey, emptySet()).orEmpty() - added) }
+                }
                 401 -> FeedResult.SignedOut.also { forgetSession() }
                 403 -> if (body.optString("error") == "unofficial_build") {
                     forgetSession()
@@ -269,6 +278,16 @@ class ModuleFeed @Inject constructor(
         val session = _session.value ?: return@withContext null
         val folder = File(context.cacheDir, "module_browser").apply { mkdirs() }
         val file = File(folder, if (item != null) "$postId-$item.zip" else "$postId.zip")
+        // a free zip comes straight from the cdn when the list gave its address; the feed is only asked when that fails, like right after an /update
+        directZipUrl(postId, item)?.let { direct ->
+            val saved = runCatching {
+                client.newCall(Request.Builder().url(direct).build()).execute().use { res -> if (res.isSuccessful) saveCapped(res, file) else null }
+            }.getOrNull()
+            if (saved != null) {
+                rememberDirectDownload(postId)
+                return@withContext saved
+            }
+        }
         val url = if (item != null) "$FeedUrl/modules/$postId/zip?item=${Uri.encode(item)}" else "$FeedUrl/modules/$postId/zip"
         runCatching {
             val response = call(Request.Builder().url(url), session) ?: return@runCatching null
@@ -279,28 +298,44 @@ class ModuleFeed @Inject constructor(
                     return@use null
                 }
                 if (!res.isSuccessful) return@use null
-                // cap zip downloads so a busted or shady response can't nuke storage
-                val buffer = ByteArray(16 * 1024)
-                var written = 0L
-                val ok = file.outputStream().use { out ->
-                    val input = res.body.byteStream()
-                    while (true) {
-                        val n = input.read(buffer)
-                        if (n < 0) return@use true
-                        written += n
-                        if (written > MaxZipBytes) return@use false
-                        out.write(buffer, 0, n)
-                    }
-                    @Suppress("UNREACHABLE_CODE")
-                    false
-                }
-                if (!ok) {
-                    file.delete()
-                    return@use null
-                }
-                file
+                saveCapped(res, file)
             }
         }.getOrNull()
+    }
+
+    // the cdn copy from the last list this phone got, if that list is still in memory
+    private fun directZipUrl(postId: String, item: String?): String? {
+        val module = lastModules?.page?.modules?.firstOrNull { it.id == postId } ?: return null
+        return if (item != null) module.pack.firstOrNull { it.id == item }?.zipUrl else module.zipUrl
+    }
+
+    // the feed never sees a download from the cdn, so it's told on the next visit to the list and still counts for popular
+    private fun rememberDirectDownload(postId: String) {
+        val pending = prefs.getStringSet(DirectAddsKey, emptySet()).orEmpty()
+        prefs.edit { putStringSet(DirectAddsKey, (pending + postId).toList().takeLast(MaxDirectAdds).toSet()) }
+    }
+
+    // cap zip downloads so a busted or shady response can't nuke storage
+    private fun saveCapped(res: Response, file: File): File? {
+        val buffer = ByteArray(16 * 1024)
+        var written = 0L
+        val ok = file.outputStream().use { out ->
+            val input = res.body.byteStream()
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) return@use true
+                written += n
+                if (written > MaxZipBytes) return@use false
+                out.write(buffer, 0, n)
+            }
+            @Suppress("UNREACHABLE_CODE")
+            false
+        }
+        if (!ok) {
+            file.delete()
+            return null
+        }
+        return file
     }
 
     // every call carries the build's native signature over what it asks for, and never goes out unsigned
@@ -353,6 +388,7 @@ class ModuleFeed @Inject constructor(
             size = item.optLong("size", -1).takeIf { it >= 0 && !item.isNull("size") },
             icon = item.optString("icon").takeIf { it.startsWith("https://") },
             link = item.optString("link").takeIf { it.startsWith("https://") },
+            zipUrl = item.optString("zip").takeIf(OwnZipPattern::matches),
         )
     }
 
@@ -398,6 +434,7 @@ class ModuleFeed @Inject constructor(
                 downloads = item.optInt("downloads", 0).coerceAtLeast(0),
                 category = item.optString("category").takeIf { it.isNotBlank() && !item.isNull("category") },
                 subcategory = item.optString("subcategory").takeIf { it.isNotBlank() && !item.isNull("subcategory") },
+                zipUrl = item.optString("zip").takeIf(OwnZipPattern::matches),
             )
         }
     }
@@ -415,6 +452,10 @@ class ModuleFeed @Inject constructor(
         private const val CacheMs = 60_000L
         // posts whose linked or web module this phone already said it added
         private const val ReportedKey = "reported_adds"
+        // posts whose zip came from the cdn, waiting to ride along on the next visit to the list
+        private const val DirectAddsKey = "direct_adds"
+        // the feed reads at most this many per visit
+        private const val MaxDirectAdds = 20
         private const val PrefsName = "module_browser"
         private const val StateKey = "state"
         private const val StateTtlMs = 15 * 60_000L
@@ -424,6 +465,9 @@ class ModuleFeed @Inject constructor(
         private val ItemIdPattern = Regex("^[A-Za-z0-9_-]{1,128}$")
         // only the feed's own icon and picture addresses, never anything else on its host
         private val OwnPicturePattern = Regex("^(" + Regex.escape(FeedUrl) + "|" + Regex.escape(AssetsUrl) + ")/(icons/\\d+|pictures/\\d+/\\w+)$")
+
+        // only the cdn's copies of store zips, so a changed list can't point a download anywhere else
+        private val OwnZipPattern = Regex("^" + Regex.escape(AssetsUrl) + "/zips/\\d+/[0-9a-f]{32}/[\\w.-]+$")
 
         /** true for a store icon, banner or preview the feed serves itself; modules stay locked out of the feed, but the store still shows these */
         fun isOwnPicture(url: String?): Boolean = url != null && FeedUrl.isNotBlank() && OwnPicturePattern.matches(url)

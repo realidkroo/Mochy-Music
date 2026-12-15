@@ -43,8 +43,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -548,11 +552,28 @@ private fun SkinCover(block: SkinBlock.Cover, context: SkinContext, modifier: Mo
     // the module's shader runs over the picture, its video and its frame together, in the theme's colours while one is on
     val effect = block.effect?.let { source -> ActiveSkin.shader(context.skin.moduleId, source.file)?.let { it to source.uniforms } }
     val theme = ActiveSkin.theme
+    // the open player's cover is where the mini player's flies to; previews, the mini row and the lock screen sit out
+    val slotCorner = when (block.shape) {
+        CoverShape.Circle -> 1000.dp
+        CoverShape.Square -> 0.dp
+        CoverShape.Rounded -> block.corner
+    }
+    val outOfSlot = context.preview || context.lockScreen || context.landscape || context.layout.id == "mini"
+    val cacheStaticBleed = block.bleed && turn == null && block.media.isEmpty() && effect == null
     Box(
         modifier = modifier
             .coverSize(block)
-            // a turning cover redraws every frame, so it's kept to its own box and nothing else repaints with it
-            .then(if (turn != null) Modifier.damageBoundary() else Modifier)
+            .moduleCoverSlot(slotCorner, outOfSlot)
+            // isolate turning or bleeding covers and cache static bleed into one texture so backdrop ticks never re-blur it
+            .then(
+                when {
+                    cacheStaticBleed -> Modifier
+                        .damageBoundary()
+                        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                    turn != null || block.bleed -> Modifier.damageBoundary()
+                    else -> Modifier
+                },
+            )
             .then(
                 if (effect != null) {
                     Modifier.shaderEffect(
@@ -562,8 +583,24 @@ private fun SkinCover(block: SkinBlock.Cover, context: SkinContext, modifier: Mo
                         paper = theme?.color { background } ?: Color.Black,
                     )
                 } else Modifier,
-            ),
+            )
     ) {
+        // a bleeding cover is recorded once, its foot is drawn again through a growing blur, and only its last stretch fades into the player's background
+        val bleedLayer = if (block.bleed) androidx.compose.ui.graphics.rememberGraphicsLayer() else null
+        Box(
+            modifier = if (bleedLayer == null) {
+                Modifier.matchParentSize()
+            } else {
+                Modifier
+                    .matchParentSize()
+                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        bleedLayer.record { this@drawWithContent.drawContent() }
+                        drawLayer(bleedLayer)
+                        drawRect(brush = CoverFootFade, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                    }
+            },
+        ) {
         CarouselPictures(
             carousel = context.carousel,
             fallbackUrl = context.track.artwork,
@@ -600,8 +637,40 @@ private fun SkinCover(block: SkinBlock.Cover, context: SkinContext, modifier: Mo
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        }
+        if (bleedLayer != null) CoverFootBlur(bleedLayer)
     }
 }
+
+// the sharp cover holds until near its foot, then gives way to the blur drawn over it
+private val CoverFootFade = androidx.compose.ui.graphics.Brush.verticalGradient(0.7f to Color.Black, 1f to Color.Transparent)
+
+// the lower half of a bleeding cover again, blurred more the lower it goes and easing out at the very bottom, so the art frosts into the player instead of just fading
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.CoverFootBlur(layer: androidx.compose.ui.graphics.layer.GraphicsLayer) {
+    // high quality on android 13+ grows the blur in one pass; elsewhere it's the cheaper fixed blur under the same mask
+    val smooth = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+        com.mochyy.mochymusic.ui.component.LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.HIGH
+    com.mochyy.mochymusic.ui.component.DownscaledBlur(
+        radius = { com.mochyy.mochymusic.ui.component.BlurEffectCache.effectiveRadius(34f) },
+        tileMode = android.graphics.Shader.TileMode.CLAMP,
+        mask = CoverFootMask,
+        growDown = if (smooth) true else null,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .fillMaxHeight(0.5f),
+    ) { fullSize ->
+        translate(top = fullSize.height - layer.size.height.toFloat()) { drawLayer(layer) }
+    }
+}
+
+private val CoverFootMask = androidx.compose.ui.graphics.Brush.verticalGradient(
+    0f to Color.Transparent,
+    0.45f to Color.Black.copy(alpha = 0.9f),
+    0.82f to Color.Black.copy(alpha = 0.9f),
+    1f to Color.Transparent,
+)
 
 // fixed in dp when the layout gives a width or height, else its share of the width, always at its own ratio
 private fun Modifier.coverSize(block: SkinBlock.Cover): Modifier {
@@ -705,20 +774,32 @@ private fun SkinProgress(block: SkinBlock.Progress, context: SkinContext, modifi
     val interactive = LocalStyleInteractive.current
     val played = context.color(block.color)
     val rest = context.color(block.track)
-    val thickness = when (block.style) {
+    // where a drag holds the bar, so it follows the finger instead of the song until it's let go
+    val held = remember { mutableFloatStateOf(-1f) }
+    val dragging = held.floatValue >= 0f
+    val dynamicThickness by androidx.compose.animation.core.animateDpAsState(
+        targetValue = when (block.style) {
+            ProgressStyle.Line -> 3.dp
+            ProgressStyle.Thick -> 7.dp
+            ProgressStyle.Pill -> 14.dp
+            ProgressStyle.Thin -> if (dragging) 12.dp else 7.dp
+        },
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 420f),
+        label = "skinProgressThickness",
+    )
+    val baseHeight = when (block.style) {
         ProgressStyle.Line -> 3.dp
         ProgressStyle.Thick -> 7.dp
         ProgressStyle.Pill -> 14.dp
+        ProgressStyle.Thin -> 12.dp
     }
-    // where a drag holds the bar, so it follows the finger instead of the song until it's let go
-    val held = remember { mutableFloatStateOf(-1f) }
     val duration = context.duration
     val seekable = block.seek && !context.preview && connection != null
     Column(modifier.fillMaxWidth()) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(thickness + 20.dp)
+                .height(baseHeight + 20.dp)
                 .then(
                     if (!seekable) Modifier else Modifier
                         .pointerInput(duration) {
@@ -747,7 +828,7 @@ private fun SkinProgress(block: SkinBlock.Progress, context: SkinContext, modifi
                 .drawBehind {
                     val fraction = held.floatValue.takeIf { it >= 0f }
                         ?: (context.position.positionMs().toFloat() / duration).coerceIn(0f, 1f)
-                    val stroke = thickness.toPx()
+                    val stroke = dynamicThickness.toPx()
                     val y = size.height / 2f
                     val start = stroke / 2f
                     val end = size.width - stroke / 2f

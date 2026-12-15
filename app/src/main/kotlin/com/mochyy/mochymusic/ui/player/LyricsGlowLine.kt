@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -304,8 +305,8 @@ fun LyricsGlowLine(
     val rowCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val tapPadPx = with(androidx.compose.ui.platform.LocalDensity.current) { LyricsTapPadH.toPx() }
 
-    // a derived flag reading waveAmplitudeState.value, so the fade doesn't recompose the line on every frame
-    val waveLingers by remember(waveAmplitudeState) { derivedStateOf { waveAmplitudeState.value > 0.01f } }
+    // match HiddenCopyAlpha so lit and boosted layers stay allocated until softLightLine stops drawing the lit copy, preventing active->past flicker
+    val waveLingers by remember(waveAmplitudeState) { derivedStateOf { waveAmplitudeState.value > HiddenCopyAlpha } }
     val sweepActive = !words.isNullOrEmpty() && (state == LyricsLineState.ACTIVE || waveLingers)
     val karaokeActive = sweepActive && leadText.isNotEmpty()
     val litOrLingering = state == LyricsLineState.ACTIVE || waveLingers
@@ -920,6 +921,17 @@ half4 main(float2 coord) {
 """
 
 
+// unit width dst in gradient reused on every karaoke frame to avoid per frame brush allocations
+private val KaraokeEdgeFadePaint = android.graphics.Paint().apply {
+    shader = android.graphics.LinearGradient(
+        0f, 0f, 1f, 0f,
+        android.graphics.Color.BLACK,
+        android.graphics.Color.TRANSPARENT,
+        android.graphics.Shader.TileMode.CLAMP,
+    )
+    xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+}
+
 // where the sweep is for a caller that has to follow it, written from draw so reading it costs nothing
 internal class SweepProbe {
     /** The sweep's x in the text's own coordinates, 0 before it starts. */
@@ -1076,33 +1088,43 @@ internal fun KaraokeSweepText(
                             }
                             val toX = headX + EdgeLeadPx * flow
 
-                            sung.rewind()
-                            for (line in 0..headLine) {
-                                var left = layout.getLineLeft(line) - reach
-                                var right = layout.getLineRight(line) + reach
-                                // the head's own line is lit from where it starts up to the head
-                                if (line == headLine && headOffset < len) {
-                                    if (rtl) left = maxOf(toX, left) else right = minOf(toX, right)
+                            // use hardware scissor clip rects instead of a path clip so skia allocates zero msaa stencils per lyric line
+                            if (headLine > 0) {
+                                clipRect(
+                                    left = -reach,
+                                    top = topOf(0),
+                                    right = size.width + reach,
+                                    bottom = bottomOf(headLine - 1),
+                                ) {
+                                    this@drawWithContent.drawContent()
                                 }
-                                if (right > left) {
-                                    sung.addRect(Rect(left, topOf(line), right, bottomOf(line)))
+                            }
+                            var headLeft = layout.getLineLeft(headLine) - reach
+                            var headRight = layout.getLineRight(headLine) + reach
+                            if (headOffset < len) {
+                                if (rtl) headLeft = maxOf(toX, headLeft) else headRight = minOf(toX, headRight)
+                            }
+                            if (headRight > headLeft) {
+                                clipRect(
+                                    left = headLeft,
+                                    top = lineTop,
+                                    right = headRight,
+                                    bottom = lineBottom,
+                                ) {
+                                    this@drawWithContent.drawContent()
                                 }
                             }
 
-                            clipPath(sung) { this@drawWithContent.drawContent() }
-
                             if (headOffset < len) {
-                                drawRect(
-                                    brush = Brush.horizontalGradient(
-                                        0f to Color.Black,
-                                        1f to Color.Transparent,
-                                        startX = fromX,
-                                        endX = toX,
-                                    ),
-                                    topLeft = Offset(minOf(fromX, toX), lineTop),
-                                    size = Size(kotlin.math.abs(toX - fromX), lineBottom - lineTop),
-                                    blendMode = BlendMode.DstIn,
-                                )
+                                val native = drawContext.canvas.nativeCanvas
+                                val span = toX - fromX
+                                if (kotlin.math.abs(span) > 0.001f) {
+                                    val saved = native.save()
+                                    native.translate(fromX, lineTop)
+                                    native.scale(span, lineBottom - lineTop)
+                                    native.drawRect(0f, 0f, 1f, 1f, KaraokeEdgeFadePaint)
+                                    native.restoreToCount(saved)
+                                }
                             }
                         },
                 )

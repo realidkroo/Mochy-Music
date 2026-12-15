@@ -321,7 +321,7 @@ private fun FlyingCard(controller: ProfileSheetController, origin: OriginHolder)
         }
 
         // 3) Morphing circular avatar: glides & shrinks smoothly from the card's circle to the row's 50dp circle
-        val avatarPicture = look.photo ?: active?.avatarPath?.let { "file://$it" }
+        val avatarPicture = look.photo ?: active?.avatarPath?.let { if (it.contains("://")) it else "file://$it" }
         val avatarLetter = displayName.trim().take(1).uppercase()
         Box(
             contentAlignment = Alignment.Center,

@@ -156,10 +156,20 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
                     header.animateTo(1f, OpenSpring)
                 }
             } else {
-                // From the other page: the header stays, the pages trade places.
+                // from the other page keep the header steady and pre warm the target page for two frames before crossfading
                 if (linked != PlayerPage.NONE) {
                     animatableOf(linked).snapTo(header.value.coerceIn(0f, 1f))
                     linked = PlayerPage.NONE
+                }
+                val needsPrewarm = animatableOf(target).value < 0.001f
+                if (needsPrewarm) {
+                    preparing = target
+                    try {
+                        withFrameNanos { }
+                        withFrameNanos { }
+                    } finally {
+                        preparing = PlayerPage.NONE
+                    }
                 }
                 coroutineScope {
                     launch { header.animateTo(1f, OpenSpring) }
@@ -237,6 +247,7 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
         dragValue = header.value
         dragging = true
         linked = target
+        preparing = target
         job = scope.launch {
             lyrics.snapTo(0f)
             queue.snapTo(0f)
@@ -258,6 +269,7 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
     fun dragBy(delta: Float) {
         if (!dragging) return
         dragValue = (dragValue + delta).coerceIn(0f, 1f)
+        if (dragValue > 0.001f && preparing != PlayerPage.NONE) preparing = PlayerPage.NONE
         val value = dragValue
         // a snap still queued when the finger lifts would cancel the release spring and leave the page stuck, so it only lands while the drag is on
         scope.launch(start = CoroutineStart.UNDISPATCHED) { if (dragging) header.snapTo(value) }
@@ -267,6 +279,7 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
     fun release(velocity: Float) {
         if (!dragging) return
         dragging = false
+        preparing = PlayerPage.NONE
         val projected = dragValue + velocity * ReleaseProjectionSec
         val open = if (kotlin.math.abs(velocity) > FlingDecides) velocity > 0f else projected > OpenThreshold
         val target = linked

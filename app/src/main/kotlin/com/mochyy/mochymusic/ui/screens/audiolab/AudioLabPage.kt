@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -112,80 +111,78 @@ fun AudioLabPage(
     val statusTop = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
     val bottomInset = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
 
-    BoxWithConstraints(
+    // single subcompose pass without an outer box with constraints so opening audio lab skips a nested layout pass
+    SubcomposeLayout(
         modifier = modifier
             .fillMaxSize()
-            // what shows round the backdrop's edges as it shrinks back
             .background(Color.Black),
-    ) {
+    ) { constraints ->
+        val maxWidth = constraints.maxWidth.toDp()
+        val viewport = constraints.maxHeight.toDp()
         val wide = maxWidth > ContentMaxWidth + SideMargin * 2
         // on a tablet the title lines up with the sheet's content, not the screen's edge
         val inset = if (wide) (maxWidth - ContentMaxWidth) / 2 + SideMargin else SideMargin
         val titleScale = (maxWidth / 400.dp).coerceIn(1f, 1.6f)
-        val viewport = maxHeight
+        val loose = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
+        // measured on its own first, to know where the sheet starts; the one drawn is in the backdrop
+        val headerHeight = subcompose("measure") {
+            LabHeader(title, subtitle, inset, statusTop, titleScale)
+        }.maxOfOrNull { it.measure(loose).height } ?: 0
+        val headerDp = headerHeight.toDp()
 
-        SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
-            val loose = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
-            // measured on its own first, to know where the sheet starts; the one drawn is in the backdrop
-            val headerHeight = subcompose("measure") {
-                LabHeader(title, subtitle, inset, statusTop, titleScale)
-            }.maxOfOrNull { it.measure(loose).height } ?: 0
-            val headerDp = headerHeight.toDp()
-
-            val backdrop = subcompose("backdrop") {
-                LabBackdrop(scroll, headerHeight) {
-                    if (art != null) {
-                        // mostly covered and blurred: it stops animating there
-                        val hidden = remember(headerHeight) { derivedStateOf { scroll.value >= headerHeight * 0.6f } }
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .fillMaxWidth(if (wide) 0.4f else 0.5f)
-                                // past the header's bottom, so what stands in it dips under the sheet
-                                .height(headerDp + LabArtOverhang)
-                                .padding(top = statusTop + 24.dp),
-                        ) { art(hidden) }
-                    }
-                    LabHeader(title, subtitle, inset, statusTop, titleScale)
+        val backdrop = subcompose("backdrop") {
+            LabBackdrop(scroll, headerHeight) {
+                if (art != null) {
+                    // mostly covered and blurred: it stops animating there
+                    val hidden = remember(headerHeight) { derivedStateOf { scroll.value >= headerHeight * 0.6f } }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .fillMaxWidth(if (wide) 0.4f else 0.5f)
+                            // past the header's bottom, so what stands in it dips under the sheet
+                            .height(headerDp + LabArtOverhang)
+                            .padding(top = statusTop + 24.dp),
+                    ) { art(hidden) }
                 }
-            }.map { it.measure(constraints) }
+                LabHeader(title, subtitle, inset, statusTop, titleScale)
+            }
+        }.map { it.measure(constraints) }
 
-            val body = subcompose("body") {
-                val settingsScroll = remember(scroll, statusTop) { SettingsScroll(scroll, statusTop + 88.dp) }
-                // its own layer: scrolling repaints the sheet, not the backdrop and title behind it
-                Box(Modifier.fillMaxSize().graphicsLayer()) {
-                    CompositionLocalProvider(LocalSettingsScroll provides settingsScroll) {
-                        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                            Spacer(Modifier.height(headerDp))
+        val body = subcompose("body") {
+            val settingsScroll = remember(scroll, statusTop) { SettingsScroll(scroll, statusTop + 88.dp) }
+            // its own layer: scrolling repaints the sheet, not the backdrop and title behind it
+            Box(Modifier.fillMaxSize().graphicsLayer()) {
+                CompositionLocalProvider(LocalSettingsScroll provides settingsScroll) {
+                    Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                        Spacer(Modifier.height(headerDp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                // black to the bottom even when there's little on the page
+                                .heightIn(min = viewport - headerDp + SheetCorner)
+                                // drawn round, never clipped: a two-corner clip is a path, and compose drops every touch past 8192 px down a path
+                                .background(SheetColor, SheetShape),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
                             Column(
                                 modifier = Modifier
+                                    .widthIn(max = ContentMaxWidth)
                                     .fillMaxWidth()
-                                    // black to the bottom even when there's little on the page
-                                    .heightIn(min = viewport - headerDp + SheetCorner)
-                                    // drawn round, never clipped: a two-corner clip is a path, and compose drops every touch past 8192 px down a path
-                                    .background(SheetColor, SheetShape),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .widthIn(max = ContentMaxWidth)
-                                        .fillMaxWidth()
-                                        .padding(horizontal = SideMargin)
-                                        .padding(top = 30.dp, bottom = bottomInset + 32.dp),
-                                    content = content,
-                                )
-                            }
+                                    .padding(horizontal = SideMargin)
+                                    .padding(top = 30.dp, bottom = bottomInset + 32.dp),
+                                content = content,
+                            )
                         }
                     }
-                    TopScrim(scroll, headerHeight, statusTop)
-                    LabBackButton(onBack, Modifier.padding(start = inset, top = statusTop + 14.dp))
                 }
-            }.map { it.measure(constraints) }
-
-            layout(constraints.maxWidth, constraints.maxHeight) {
-                backdrop.forEach { it.place(0, 0) }
-                body.forEach { it.place(0, 0) }
+                TopScrim(scroll, headerHeight, statusTop)
+                LabBackButton(onBack, Modifier.padding(start = inset, top = statusTop + 14.dp))
             }
+        }.map { it.measure(constraints) }
+
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            backdrop.forEach { it.place(0, 0) }
+            body.forEach { it.place(0, 0) }
         }
     }
 }
@@ -241,13 +238,16 @@ fun LabSheetTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+private val LabGroupShape = RoundedCornerShape(30.dp)
+private val TopScrimBrush = Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = 0.85f), Color.Transparent))
+
 /** the rounded group a section's rows sit in */
 @Composable
 fun LabGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(30.dp))
+            .clip(LabGroupShape)
             .background(Color(0xFF1A1A1C))
             .padding(12.dp),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
@@ -354,7 +354,7 @@ private fun TopScrim(scroll: ScrollState, headerHeight: Int, statusTop: Dp) {
                 val reach = headerHeight - (statusTop + 64.dp).toPx()
                 alpha = ((scroll.value - reach) / 48.dp.toPx()).coerceIn(0f, 1f)
             }
-            .background(Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = 0.85f), Color.Transparent))),
+            .background(TopScrimBrush),
     )
 }
 

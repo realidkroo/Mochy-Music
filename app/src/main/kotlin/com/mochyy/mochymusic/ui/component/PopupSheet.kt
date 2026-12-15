@@ -491,7 +491,9 @@ private fun BoxWithConstraintsScope.PopupSheetFrame(
     hostOrigin: Offset,
 ) {
     val scope = rememberCoroutineScope()
+    val haptics = LocalMochyHaptics.current
     val motion = remember(frame) { FrameMotion(frame, scope) }
+    val closeHapticPlayed = remember(frame) { booleanArrayOf(false) }
 
     // the front frame is the topmost one that isn't leaving, everything else is inert with no drag, back or taps through
     val isFront = state.frames.lastOrNull { !it.closing } === frame
@@ -508,7 +510,13 @@ private fun BoxWithConstraintsScope.PopupSheetFrame(
 
     fun travelPx(): Float = currentMetrics.travel(frame.heightPx).coerceAtLeast(1f)
 
-    fun close(velocity: Float = 0f) = motion.exit(velocity) { state.remove(frame) }
+    fun close(velocity: Float = 0f) {
+        if (!closeHapticPlayed[0]) {
+            closeHapticPlayed[0] = true
+            haptics.play(HapticCue.SHEET_CLOSE)
+        }
+        motion.exit(velocity) { state.remove(frame) }
+    }
 
     // true while a finger pulls the sheet down, so its bar folds into an arrow; letting go settles it flat again
     var pulling by remember(frame) { mutableStateOf(false) }
@@ -558,7 +566,10 @@ private fun BoxWithConstraintsScope.PopupSheetFrame(
         withFrameNanos { }
         // the remote goes to the sheet's first button, unless the content already picked one
         if (currentRemote && !frame.closing && !holdsFocus) runCatching { sheetFocus.requestFocus() }
-        if (!frame.closing) motion.animateTo(0f)
+        if (!frame.closing) {
+            haptics.play(HapticCue.SHEET_OPEN)
+            motion.animateTo(0f)
+        }
     }
 
     // dismiss() (a Done button, the backdrop, a peek tap) only flags the frame; this plays the exit.

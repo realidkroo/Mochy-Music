@@ -202,6 +202,7 @@ internal fun SheetPillButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val haptics = LocalMochyHaptics.current
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -214,7 +215,10 @@ internal fun SheetPillButton(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = RemoteFocus,
-                onClick = onClick,
+                onClick = {
+                    haptics.play(HapticCue.TAP)
+                    onClick()
+                },
             )
             .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
@@ -244,6 +248,7 @@ internal fun SheetOptionRow(
     leading: @Composable () -> Unit,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
+    val haptics = LocalMochyHaptics.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -255,7 +260,10 @@ internal fun SheetOptionRow(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = RemoteFocus,
-                onClick = onClick,
+                onClick = {
+                    onClick()
+                    haptics.play(HapticCue.TAP)
+                },
             )
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {

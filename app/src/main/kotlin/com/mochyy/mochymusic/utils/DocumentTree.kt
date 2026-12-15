@@ -31,8 +31,8 @@ class DocumentTree(private val resolver: ContentResolver, private val tree: Uri)
         return id
     }
 
-    // writes a file called [name] inside [parentId], replacing one that's already there so an export run twice stays tidy
-    fun write(parentId: String, name: String, block: (OutputStream) -> Unit) {
+    // writes a file called [name] inside [parentId], replacing one that's already there so an export run twice stays tidy, and gives back the file's link
+    fun write(parentId: String, name: String, block: (OutputStream) -> Unit): Uri {
         val children = childrenOf(parentId)
         val key = name.lowercase()
         children.remove(key)?.let { old -> runCatching { DocumentsContract.deleteDocument(resolver, documentUri(old)) } }
@@ -53,6 +53,7 @@ class DocumentTree(private val resolver: ContentResolver, private val tree: Uri)
             throw error
         }
         children[key] = DocumentsContract.getDocumentId(uri)
+        return uri
     }
 
     private fun documentUri(id: String): Uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)

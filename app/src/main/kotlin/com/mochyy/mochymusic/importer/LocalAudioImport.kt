@@ -50,12 +50,17 @@ suspend fun importLocalAudio(
 
     val isAlac = withContext(Dispatchers.IO) { isMp4(metadata.mimeType) && holdsAlac(context, uri) }
 
+    // dated by when the file landed on the phone, so a batch keeps the phone's order and later files come in as the newest
+    val addedAt = withContext(Dispatchers.IO) { LocalFileDates.addedAt(context, uri) } ?: LocalDateTime.now()
+
     val songId = "LOCAL_${UUID.randomUUID()}"
     // the picture inside the file, else the one beside it
     val thumbnailUrl = withContext(Dispatchers.IO) {
         (metadata.embeddedArtwork ?: coverFile?.let { LocalSidecars.readCover(context, it) })
             ?.let { LocalArtwork.save(context, it) }
     }
+    // the folder the file sits in, so the local tab can show it there right away
+    val folder = localFolderOf(context, uri.toString())
     val albumTitle = metadata.album?.trim()?.takeIf { it.isNotEmpty() }
     val albumArtist = metadata.albumArtist?.trim()?.takeIf { it.isNotEmpty() } ?: metadata.artist
 
@@ -69,9 +74,10 @@ suspend fun importLocalAudio(
                     thumbnailUrl = thumbnailUrl,
                     albumName = metadata.album,
                     isLocal = true,
-                    inLibrary = LocalDateTime.now(),
+                    inLibrary = addedAt,
                     localUri = uri.toString(),
                     genre = metadata.genre.orEmpty(),
+                    localFolder = folder,
                 ),
             )
 

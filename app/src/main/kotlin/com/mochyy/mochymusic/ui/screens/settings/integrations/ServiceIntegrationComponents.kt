@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import com.mochyy.mochymusic.importer.ServiceSyncEngine
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.module.AccountState
@@ -89,6 +90,7 @@ internal fun ServiceIntegrationPage(
     val playerConnection = LocalPlayerConnection.current
     val state by viewModel.state.collectAsState()
     var confirmSignOut by remember { mutableStateOf(false) }
+    val guardImports = rememberImportSyncGuard()
 
     LaunchedEffect(serviceId) {
         viewModel.bind(serviceId)
@@ -96,14 +98,16 @@ internal fun ServiceIntegrationPage(
 
     fun startSignIn() {
         val mod = viewModel.module(serviceId) ?: return
-        overlay.showModuleSignInSheet(mod, modulesViewModel) { result ->
-            val msg = when (result) {
-                is AccountState.SignedIn -> context.getString(R.string.module_signed_in, title)
-                is AccountState.Expired -> context.getString(R.string.module_sign_in_refused, title, result.reason)
-                AccountState.SignedOut -> context.getString(R.string.module_sign_in_refused, title, "")
+        guardImports(serviceId, title) {
+            overlay.showModuleSignInSheet(mod, modulesViewModel) { result ->
+                val msg = when (result) {
+                    is AccountState.SignedIn -> context.getString(R.string.module_signed_in, title)
+                    is AccountState.Expired -> context.getString(R.string.module_sign_in_refused, title, result.reason)
+                    AccountState.SignedOut -> context.getString(R.string.module_sign_in_refused, title, "")
+                }
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                viewModel.onSignedInComplete()
             }
-            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-            viewModel.onSignedInComplete()
         }
     }
 
@@ -140,24 +144,18 @@ internal fun ServiceIntegrationPage(
             // Primary sign-in or Sync + Refresh/Verify/Sign-out bar
             if (!isSignedIn) {
                 if (customSignInContent != null) {
-                    customSignInContent { viewModel.onSignedInComplete() }
-                } else {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                            .clickable(onClick = ::startSignIn),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.svc_integration_sign_in, title),
-                            color = Color.Black,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                    // a sign in form of its own only shows once the import question, if there is one, has its answer
+                    var importsAnswered by remember(serviceId) { mutableStateOf<Boolean?>(null) }
+                    LaunchedEffect(serviceId) {
+                        importsAnswered = ServiceSyncEngine.from(context)?.needsImportChoice(serviceId) != true
                     }
+                    when (importsAnswered) {
+                        true -> customSignInContent { viewModel.onSignedInComplete() }
+                        false -> SignInPill(title) { guardImports(serviceId, title) { importsAnswered = true } }
+                        null -> Unit
+                    }
+                } else {
+                    SignInPill(title, onClick = ::startSignIn)
                 }
             } else if (syncs) {
                 val syncing = state.syncStatus.running
@@ -429,4 +427,25 @@ private fun hasContentForTab(state: ServiceIntegrationUiState): Boolean = when (
     IntegrationTab.Playlists -> state.playlists.isNotEmpty()
     IntegrationTab.Albums -> state.albums.isNotEmpty()
     IntegrationTab.History -> state.archivedHistory.isNotEmpty() || state.history.isNotEmpty()
+}
+
+// the white sign in button at the top of a service's page
+@Composable
+private fun SignInPill(title: String, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .clip(CircleShape)
+            .background(Color.White)
+            .clickable(onClick = onClick),
+    ) {
+        Text(
+            text = stringResource(R.string.svc_integration_sign_in, title),
+            color = Color.Black,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
 }

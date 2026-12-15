@@ -1,22 +1,22 @@
-// audio lab's quality page: streaming tiers per provider, download quality, and the orders songs play and download in
+// settings > audio quality: the streaming switches, the streaming and download orders, and each provider's quality in a sheet
 
 package com.mochyy.mochymusic.ui.screens.audiolab
 
 import android.content.Context
 import android.net.ConnectivityManager
-import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,236 +25,338 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavController
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.compose.runtime.collectAsState
-import com.mochyy.mochymusic.module.AccountState
-import com.mochyy.mochymusic.module.ModuleFeature
-import com.mochyy.mochymusic.module.jiosaavn.JioSaavnModule
+import androidx.navigation.NavController
+import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.constants.FastStartUpgradeKey
+import com.mochyy.mochymusic.constants.ProviderWaitDefaultSeconds
+import com.mochyy.mochymusic.constants.ProviderWaitKey
+import com.mochyy.mochymusic.constants.ProviderWaitMaxSeconds
+import com.mochyy.mochymusic.constants.ProviderWaitMinSeconds
+import com.mochyy.mochymusic.ui.component.DefaultPlayerSeekBarSlider
+import com.mochyy.mochymusic.ui.component.SettingsItem
+import com.mochyy.mochymusic.ui.screens.settings.ValueTitle
+import kotlin.math.roundToInt
+import com.mochyy.mochymusic.constants.StudioForVideosKey
 import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
 import com.mochyy.mochymusic.modules.SourceModules
-import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
-import com.mochyy.mochymusic.viewmodels.ModulesViewModel
-import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.constants.AudioQuality
-import com.mochyy.mochymusic.constants.AudioQualityKey
-import com.mochyy.mochymusic.eq.audio.AudioTap
+import com.mochyy.mochymusic.modules.graph.QualityView
+import com.mochyy.mochymusic.modules.graph.Slot
+import com.mochyy.mochymusic.modules.graph.StackRow
+import com.mochyy.mochymusic.ui.component.HapticCue
+import com.mochyy.mochymusic.ui.component.LocalMochyHaptics
+import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
+import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
+import com.mochyy.mochymusic.ui.component.SubSettingsSearchBar
+import com.mochyy.mochymusic.ui.component.rememberLogoPainter
+import com.mochyy.mochymusic.ui.screens.settings.SettingsSection
+import com.mochyy.mochymusic.ui.screens.settings.matching
+import com.mochyy.mochymusic.ui.screens.settings.modules.moduleRoute
+import com.mochyy.mochymusic.ui.screens.settings.switchItem
+import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
-import com.mochyy.mochymusic.utils.rememberEnumPreference
-import kotlin.math.exp
-import kotlin.math.roundToInt
-import kotlin.math.sin
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.utils.rememberPreference
+import com.mochyy.mochymusic.viewmodels.AppManagerViewModel
+import com.mochyy.mochymusic.viewmodels.ModulesViewModel
 
-private class QualityOption(
-    val quality: AudioQuality,
-    @StringRes val title: Int,
-    @StringRes val description: Int,
-    @StringRes val format: Int,
-)
-
-private val YouTubeOptions = listOf(
-    QualityOption(AudioQuality.AUTO, R.string.aq_quality_auto, R.string.aq_desc_auto, R.string.aq_fmt_adaptive),
-    QualityOption(AudioQuality.HIGH, R.string.aq_quality_high, R.string.aq_desc_high, R.string.aq_fmt_high),
-    QualityOption(AudioQuality.MEDIUM, R.string.aq_quality_medium, R.string.aq_desc_medium, R.string.aq_fmt_medium),
-    QualityOption(AudioQuality.LOW, R.string.aq_quality_low, R.string.aq_desc_low, R.string.aq_fmt_low),
-)
-
-/** what the picture shows: the quality of whichever provider plays first */
-private class Effective(val quality: AudioQuality, val title: String, val format: String)
+private val PlusButtonBg = Color(0xFF232327)
 
 @Composable
 fun AudioQualityScreen(
     navController: NavController,
     modules: ModulesViewModel = hiltViewModel(),
-    appManager: com.mochyy.mochymusic.viewmodels.AppManagerViewModel = hiltViewModel(),
+    appManager: AppManagerViewModel = hiltViewModel(),
 ) {
-    val (stored, onQuality) = rememberEnumPreference(AudioQualityKey, defaultValue = AudioQuality.AUTO)
-    val (downloadQuality, onDownloadQuality) = rememberEnumPreference(
-        com.mochyy.mochymusic.constants.DownloadQualityKey,
-        defaultValue = com.mochyy.mochymusic.constants.DownloadQuality.HIGH,
-    )
-    // the tiers Monochrome used to serve from here belong to its module now
-    val quality = if (stored.usesMonochrome) AudioQuality.HIGH else stored
+    var query by remember { mutableStateOf("") }
+    val (studioOnly, setStudioOnly) = rememberPreference(StudioForVideosKey, defaultValue = false)
+    val (fastStartUpgrade, setFastStartUpgrade) = rememberPreference(FastStartUpgradeKey, defaultValue = true)
+    val (providerWait, setProviderWait) = rememberPreference(ProviderWaitKey, defaultValue = ProviderWaitDefaultSeconds)
+
     val entries by modules.entries.collectAsState()
-    val order by modules.order.collectAsState()
     val youTubeOn by modules.youTubeEnabled.collectAsState()
+    val slots by appManager.slots.collectAsState()
+    val overlay = LocalZoomOutOverlayState.current
+    val haptics = LocalMochyHaptics.current
     val context = LocalContext.current
-    val statusSignIn = stringResource(R.string.aq_status_sign_in)
-    val statusSignInAgain = stringResource(R.string.aq_status_sign_in_again)
-    val statusOn = stringResource(R.string.aq_status_on)
-    val statusOffTap = stringResource(R.string.aq_status_off_tap)
-    val moduleStatus = { entry: com.mochyy.mochymusic.modules.ModuleEntry ->
-        when {
-            entry.account is AccountState.SignedOut -> statusSignIn
-            entry.account is AccountState.Expired -> statusSignInAgain
-            entry.enabled -> statusOn
-            else -> statusOffTap
-        }
-    }
-    val metered = remember { (context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.isActiveNetworkMetered == true }
-
-    val usable = { id: String ->
-        if (id == SourceModules.YouTubeId) youTubeOn
-        else entries.any { it.module.info.id == id && it.enabled && it.account is AccountState.SignedIn }
-    }
-    // a module that's switched off isn't part of this page at all, only youtube and the modules that are on show up
-    val shownModules = entries.filter { it.enabled && it.adds(ModuleFeature.AudioSource) }
-    // the first provider in the order that's on plays everything it has
-    val first = order.firstOrNull(usable)
-    val effective = when (first) {
-        null -> Effective(AudioQuality.LOW, stringResource(R.string.aq_nothing_on), stringResource(R.string.aq_turn_provider_on))
-        MonochromeModule.Id -> Effective(AudioQuality.LOSSLESS, "Monochrome", "FLAC · lossless")
-        ServiceIds.APPLE_MUSIC -> {
-            val pick = entries.firstOrNull { it.module.info.id == first }?.picks?.get("quality")
-            if (pick == "he64") Effective(AudioQuality.MEDIUM, "Apple Music", "HE-AAC 64")
-            else Effective(AudioQuality.HIGH, "Apple Music", "AAC 256")
-        }
-        ServiceIds.NAVIDROME -> {
-            val pick = entries.firstOrNull { it.module.info.id == first }?.picks?.get("quality")
-            when (pick) {
-                "opus192" -> Effective(AudioQuality.HIGH, "Navidrome", "Opus 192")
-                "mp3_320" -> Effective(AudioQuality.HIGH, "Navidrome", "MP3 320")
-                "mp3_192" -> Effective(AudioQuality.MEDIUM, "Navidrome", "MP3 192")
-                "flac" -> Effective(AudioQuality.LOSSLESS, "Navidrome", "FLAC · lossless")
-                else -> Effective(AudioQuality.LOSSLESS, "Navidrome", "Original · lossless")
-            }
-        }
-        JioSaavnModule.Id -> {
-            val pick = entries.firstOrNull { it.id == first }?.picks?.get(JioSaavnModule.ChoiceQuality) ?: JioSaavnModule.Option320
-            Effective(if (pick == JioSaavnModule.Option96) AudioQuality.MEDIUM else AudioQuality.HIGH, "JioSaavn", "AAC $pick")
-        }
-        SourceModules.YouTubeId -> {
-            val tier = if (quality == AudioQuality.AUTO) (if (metered) AudioQuality.MEDIUM else AudioQuality.HIGH) else quality
-            val option = YouTubeOptions.first { it.quality == tier }
-            Effective(tier, stringResource(R.string.aq_youtube_tier, stringResource(option.title)), stringResource(option.format))
-        }
-        // a module added from a link: its name, and the stream it picked when it offers a choice
-        else -> {
-            val entry = entries.firstOrNull { it.id == first }
-            val choice = entry?.module?.choices?.firstOrNull { it.id == "quality" }
-            val picked = choice?.options?.firstOrNull { it.id == entry.picks[choice.id] } ?: choice?.options?.firstOrNull()
-            Effective(AudioQuality.HIGH, entry?.module?.info?.name ?: first, picked?.label ?: stringResource(R.string.quality_module_stream))
-        }
+    val metered = remember {
+        (context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.isActiveNetworkMetered == true
     }
 
-    AudioLabPage(
-        title = LabTitle(stringResource(R.string.aq_title_first), stringResource(R.string.aq_title_second), firstSize = 40.sp, secondSize = 64.sp),
+    val streamSlot = slots[Slot.Stream]
+    val downloadSlot = slots[Slot.Download]
+    val streamRows = remember(streamSlot) { streamSlot?.rows.orEmpty().filterNot { it.paused } }
+    val downloadRows = remember(downloadSlot) { downloadSlot?.rows.orEmpty().filterNot { it.paused } }
+
+    val openModule = { id: String -> navController.navigate(moduleRoute(id)) }
+
+    val openQualityPicker = { slot: Slot, row: StackRow ->
+        val view = slots[slot]?.qualities?.get(row.id)
+        overlay.showProviderQualitySheet(
+            row = row,
+            slot = slot,
+            qualityView = view,
+            metered = metered,
+            onPick = { optionId ->
+                if (row.id == SourceModules.YouTubeId && !youTubeOn) {
+                    modules.setEnabled(SourceModules.YouTubeId, true)
+                }
+                appManager.pickQuality(slot, row.id, optionId)
+            },
+            onOpenModule = openModule,
+        )
+    }
+
+    val openAddPicker = { slot: Slot ->
+        val candidates = buildAddableProviders(
+            slotRows = slots[slot]?.rows.orEmpty(),
+            entries = entries,
+            youTubeOn = youTubeOn,
+            signInHint = context.getString(R.string.aq_status_sign_in),
+            offHint = context.getString(R.string.aq_status_off_tap),
+        )
+        overlay.showAddProviderSheet(
+            slot = slot,
+            candidates = candidates,
+            onAdd = { item ->
+                if (item.needsEnable) modules.setEnabled(item.id, true)
+                appManager.setPaused(slot, item.id, false)
+            },
+            onBrowseModules = { navController.navigate("modules") },
+        )
+    }
+
+    val streamingOptionItems = listOf(
+        switchItem(
+            key = "Use only studio version",
+            title = stringResource(R.string.aq_studio_only),
+            icon = painterResource(R.drawable.music_note),
+            checked = studioOnly,
+            onCheckedChange = setStudioOnly,
+        ),
+        switchItem(
+            key = "Play low quality first to replace loading lossless file",
+            title = stringResource(R.string.aq_fast_start_upgrade),
+            icon = painterResource(R.drawable.speed),
+            checked = fastStartUpgrade,
+            onCheckedChange = setFastStartUpgrade,
+        ),
+        // a slow provider like Monochrome's quick check can be given longer before mochy moves on, up to a minute
+        SettingsItem(
+            title = { ValueTitle(stringResource(R.string.aq_provider_wait), stringResource(R.string.settings_seconds_short, providerWait)) },
+            highlightKey = "Provider wait",
+            searchText = stringResource(R.string.aq_provider_wait),
+            description = {
+                DefaultPlayerSeekBarSlider(
+                    value = providerWait.toFloat(),
+                    onValueChange = { setProviderWait(it.roundToInt().coerceIn(ProviderWaitMinSeconds, ProviderWaitMaxSeconds)) },
+                    valueRange = ProviderWaitMinSeconds.toFloat()..ProviderWaitMaxSeconds.toFloat(),
+                    steps = (ProviderWaitMaxSeconds - ProviderWaitMinSeconds) / 5 - 1,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            },
+            icon = painterResource(R.drawable.timer),
+            iconShape = CircleShape,
+        ),
+    ).matching(query)
+
+    val streamTitle = stringResource(R.string.aq_streaming_order)
+    val streamSub = stringResource(R.string.aq_streaming_order_sub)
+    val downloadTitle = stringResource(R.string.aq_download_order)
+    val downloadSub = stringResource(R.string.aq_download_order_sub)
+
+    val showStreamOrder = query.isBlank() ||
+        streamTitle.contains(query, ignoreCase = true) ||
+        streamSub.contains(query, ignoreCase = true) ||
+        streamRows.any { it.name.contains(query, ignoreCase = true) }
+
+    val showDownloadOrder = query.isBlank() ||
+        downloadTitle.contains(query, ignoreCase = true) ||
+        downloadSub.contains(query, ignoreCase = true) ||
+        downloadRows.any { it.name.contains(query, ignoreCase = true) }
+
+    SubSettingsScaffold(
+        title = stringResource(R.string.aq_page_title),
         onBack = { navController.navigateUp() },
-        subtitle = "${effective.title} · ${effective.format}",
+        searchBar = { SubSettingsSearchBar(query = query, onQueryChange = { query = it }) },
     ) {
-        LabSheetTitle(stringResource(R.string.aq_section_streaming))
-        LabGroup {
-            ProviderCaption(
-                logo = R.drawable.provider_youtube_music,
-                name = "YouTube Music",
-                status = when {
-                    youTubeOn -> stringResource(R.string.aq_youtube_status_on)
-                    order.none(usable) -> stringResource(R.string.aq_youtube_status_off_none)
-                    else -> stringResource(R.string.aq_youtube_status_off)
-                },
-                on = youTubeOn,
-            )
-            YouTubeOptions.forEach { option ->
-                QualityRow(stringResource(option.title), stringResource(option.description), selected = quality == option.quality, enabled = youTubeOn) { onQuality(option.quality) }
-            }
+        SettingsSection(
+            title = stringResource(R.string.aq_section_streaming_options),
+            items = streamingOptionItems,
+        )
 
-            // each module's own qualities, under its name
-            shownModules.forEach { entry ->
-                val id = entry.module.info.id
-                val active = entry.enabled && entry.account is AccountState.SignedIn
-                Spacer(Modifier.height(6.dp))
-                ProviderCaption(logo = providerLogo(id), name = entry.module.info.name, status = moduleStatus(entry), on = active)
-                val qualityChoice = entry.module.choices.firstOrNull { it.id == "quality" }
-                if (qualityChoice != null) {
-                    val picked = entry.picks[qualityChoice.id]?.takeIf { p -> qualityChoice.options.any { it.id == p } }
-                        ?: qualityChoice.options.first().id
-                    qualityChoice.options.forEach { option ->
-                        QualityRow(option.label, option.description, selected = picked == option.id, enabled = active) {
-                            modules.setPick(id, qualityChoice.id, option.id)
-                        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val sideBySide = maxWidth >= 680.dp && showStreamOrder && showDownloadOrder
+            if (sideBySide) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    ProviderOrderSection(
+                        title = streamTitle,
+                        subtitle = streamSub,
+                        slot = Slot.Stream,
+                        rows = streamRows,
+                        qualities = streamSlot?.qualities.orEmpty(),
+                        metered = metered,
+                        onAddClick = {
+                            haptics.play(HapticCue.TAP)
+                            openAddPicker(Slot.Stream)
+                        },
+                        onReorder = { ids -> appManager.reorder(Slot.Stream, ids) },
+                        onDelete = { row -> appManager.setPaused(Slot.Stream, row.id, true) },
+                        onOpenQuality = { row -> openQualityPicker(Slot.Stream, row) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ProviderOrderSection(
+                        title = downloadTitle,
+                        subtitle = downloadSub,
+                        slot = Slot.Download,
+                        rows = downloadRows,
+                        qualities = downloadSlot?.qualities.orEmpty(),
+                        metered = metered,
+                        onAddClick = {
+                            haptics.play(HapticCue.TAP)
+                            openAddPicker(Slot.Download)
+                        },
+                        onReorder = { ids -> appManager.reorder(Slot.Download, ids) },
+                        onDelete = { row -> appManager.setPaused(Slot.Download, row.id, true) },
+                        onOpenQuality = { row -> openQualityPicker(Slot.Download, row) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            } else {
+                Column(Modifier.fillMaxWidth()) {
+                    if (showStreamOrder) {
+                        ProviderOrderSection(
+                            title = streamTitle,
+                            subtitle = streamSub,
+                            slot = Slot.Stream,
+                            rows = streamRows,
+                            qualities = streamSlot?.qualities.orEmpty(),
+                            metered = metered,
+                            onAddClick = {
+                                haptics.play(HapticCue.TAP)
+                                openAddPicker(Slot.Stream)
+                            },
+                            onReorder = { ids -> appManager.reorder(Slot.Stream, ids) },
+                            onDelete = { row -> appManager.setPaused(Slot.Stream, row.id, true) },
+                            onOpenQuality = { row -> openQualityPicker(Slot.Stream, row) },
+                        )
+                        Spacer(Modifier.height(24.dp))
                     }
-                } else if (id == MonochromeModule.Id) {
-                    QualityRow(stringResource(R.string.aq_quality_lossless), stringResource(R.string.aq_desc_monochrome_lossless), selected = true, enabled = active) {}
-                }
-                LabTextAction(stringResource(R.string.aq_module_settings, entry.module.info.name), R.drawable.navigate_next) {
-                    navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.moduleRoute(id))
-                }
-            }
-        }
-
-        // what a download from youtube is saved as; the download order below picks where each download comes from
-        Spacer(Modifier.height(24.dp))
-        LabSheetTitle(stringResource(R.string.aq_section_download))
-        LabGroup {
-            com.mochyy.mochymusic.constants.DownloadQuality.entries.forEach { option ->
-                val (titleRes, descRes) = when (option) {
-                    com.mochyy.mochymusic.constants.DownloadQuality.HIGH -> R.string.aq_quality_high to R.string.aq_dl_desc_high
-                    com.mochyy.mochymusic.constants.DownloadQuality.MEDIUM -> R.string.aq_quality_medium to R.string.aq_dl_desc_medium
-                    com.mochyy.mochymusic.constants.DownloadQuality.LOW -> R.string.aq_quality_low to R.string.aq_dl_desc_low
-                }
-                QualityRow(stringResource(titleRes), stringResource(descRes), selected = downloadQuality == option, enabled = true) {
-                    onDownloadQuality(option)
+                    if (showDownloadOrder) {
+                        ProviderOrderSection(
+                            title = downloadTitle,
+                            subtitle = downloadSub,
+                            slot = Slot.Download,
+                            rows = downloadRows,
+                            qualities = downloadSlot?.qualities.orEmpty(),
+                            metered = metered,
+                            onAddClick = {
+                                haptics.play(HapticCue.TAP)
+                                openAddPicker(Slot.Download)
+                            },
+                            onReorder = { ids -> appManager.reorder(Slot.Download, ids) },
+                            onDelete = { row -> appManager.setPaused(Slot.Download, row.id, true) },
+                            onOpenQuality = { row -> openQualityPicker(Slot.Download, row) },
+                        )
+                    }
                 }
             }
         }
-        Footnote(stringResource(R.string.quality_download_footnote))
 
-        // the stream and download stacks are the app graph's, the same rows its nodes show
-        val slots by appManager.slots.collectAsState()
-        val openModule = { id: String -> navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.moduleRoute(id)) }
-        Spacer(Modifier.height(24.dp))
-        LabSheetTitle(stringResource(R.string.aq_section_provider))
-        com.mochyy.mochymusic.ui.screens.settings.appmanager.StackList(
-            rows = slots[com.mochyy.mochymusic.modules.graph.Slot.Stream]?.rows.orEmpty(),
-            ordered = true,
-            onReorder = modules::setVisibleOrder,
-            onPause = { row, paused -> appManager.setPaused(com.mochyy.mochymusic.modules.graph.Slot.Stream, row.id, paused) },
-            // youtube switches right here; a module's switch is on its own page, switching it off here would make it vanish under the finger
-            onTap = { row -> if (row.id == SourceModules.YouTubeId) modules.setEnabled(row.id, !youTubeOn) else openModule(row.id) },
-        )
-        Footnote(stringResource(R.string.quality_provider_footnote))
-
-        Spacer(Modifier.height(24.dp))
-        LabSheetTitle(stringResource(R.string.quality_download_order))
-        com.mochyy.mochymusic.ui.screens.settings.appmanager.StackList(
-            rows = slots[com.mochyy.mochymusic.modules.graph.Slot.Download]?.rows.orEmpty(),
-            ordered = true,
-            onReorder = modules::setVisibleDownloadOrder,
-            onPause = { row, paused -> appManager.setPaused(com.mochyy.mochymusic.modules.graph.Slot.Download, row.id, paused) },
-            // youtube is always there for downloads, so only a module's row has somewhere to go
-            onTap = { row -> if (row.id != SourceModules.YouTubeId) openModule(row.id) },
-        )
-        Footnote(stringResource(R.string.quality_download_order_footnote))
-        LabTextAction(stringResource(R.string.slot_open_graph), R.drawable.navigate_next) {
-            navController.navigate(com.mochyy.mochymusic.ui.screens.settings.appmanager.appManagerRoute(com.mochyy.mochymusic.modules.graph.Slot.Stream))
-        }
+        Spacer(Modifier.height(120.dp))
     }
 }
 
 @Composable
-private fun Footnote(text: String) {
-    Text(
-        text,
-        fontFamily = InterFontFamily, fontSize = 12.sp, lineHeight = 16.sp, color = LabColors.Secondary,
-        modifier = Modifier.padding(top = 10.dp, start = 6.dp, end = 6.dp),
-    )
+private fun ProviderOrderSection(
+    title: String,
+    subtitle: String,
+    slot: Slot,
+    rows: List<StackRow>,
+    qualities: Map<String, QualityView>,
+    metered: Boolean,
+    onAddClick: () -> Unit,
+    onReorder: (List<String>) -> Unit,
+    onDelete: (StackRow) -> Unit,
+    onOpenQuality: (StackRow) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 2.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = Color.White,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    fontFamily = InterFontFamily,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = MutedText,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(PlusButtonBg)
+                    .clickable(onClick = onAddClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.add),
+                    contentDescription = stringResource(R.string.aq_add_provider),
+                    tint = Color.White.copy(alpha = 0.90f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+
+        ProviderOrderBoard(
+            slot = slot,
+            rows = rows,
+            qualities = qualities,
+            metered = metered,
+            onReorder = onReorder,
+            onDelete = onDelete,
+            onOpenQuality = onOpenQuality,
+            onEmptyClick = onAddClick,
+        )
+    }
 }
 
 internal fun providerLogo(id: String): Int? = when (id) {
@@ -265,22 +367,6 @@ internal fun providerLogo(id: String): Int? = when (id) {
     else -> null
 }
 
-/** a provider's name over its qualities in the streaming group, dimmed while it's off */
-@Composable
-private fun ProviderCaption(logo: Int?, name: String, status: String, on: Boolean) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.graphicsLayer { alpha = if (on) 1f else 0.45f }) { ProviderLogo(logo, size = 24, name = name) }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(name, fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
-            Text(status, fontFamily = InterFontFamily, fontSize = 11.sp, lineHeight = 14.sp, color = LabColors.Secondary)
-        }
-    }
-}
-
 // a provider with no logo of its own (jiosaavn, a module from a link) shows its first letter instead of a blank tile
 @Composable
 internal fun ProviderLogo(logo: Int?, size: Int, name: String? = null) {
@@ -289,13 +375,20 @@ internal fun ProviderLogo(logo: Int?, size: Int, name: String? = null) {
         contentAlignment = Alignment.Center,
     ) {
         if (logo != null) {
-            androidx.compose.foundation.Image(
-                com.mochyy.mochymusic.ui.component.rememberLogoPainter(logo), null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            Image(
+                rememberLogoPainter(logo),
+                null,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier.size(size.dp),
             )
         } else if (name != null) {
-            Text(name.take(1).uppercase(), fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = (size * 0.44f).sp, color = Color.Black.copy(alpha = 0.7f))
+            Text(
+                name.take(1).uppercase(),
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = (size * 0.44f).sp,
+                color = Color.Black.copy(alpha = 0.7f),
+            )
         }
     }
 }

@@ -1,0 +1,26 @@
+{
+  "name": "the host can kick someone and end the room; a guest can leave",
+  "room": { "size": 4, "roomBased": false },
+  "steps": [
+    { "open": "host" },
+    { "send": "host", "msg": { "t": "hello", "v": 1, "hostKey": "HOSTKEY", "name": "Roo" } },
+    { "open": "a" },
+    { "send": "a", "msg": { "t": "hello", "v": 1, "name": "Ann" } },
+    { "expect": "a", "msg": { "t": "welcome", "you": { "memberId": "$save:a" } } },
+    { "open": "b" },
+    { "send": "b", "msg": { "t": "hello", "v": 1, "name": "Ben" } },
+    { "send": "b", "msg": { "t": "kick", "memberId": "$a" } },
+    { "expect": "b", "msg": { "t": "error", "code": "not_host" } },
+    { "send": "host", "msg": { "t": "kick", "memberId": "$a" } },
+    { "expect": "a", "msg": { "t": "bye", "reason": "kicked" } },
+    { "closed": "a", "code": 4003 },
+    { "expect": "b", "msg": { "t": "members", "members": [{ "name": "Roo" }, { "name": "Ben" }] } },
+    { "send": "b", "msg": { "t": "leave" } },
+    { "expect": "host", "msg": { "t": "members", "members": [{ "name": "Roo" }] } },
+    { "open": "c" },
+    { "send": "c", "msg": { "t": "hello", "v": 1, "name": "Cat" } },
+    { "send": "host", "msg": { "t": "end" } },
+    { "expect": "c", "msg": { "t": "bye", "reason": "ended" } },
+    { "expect": "host", "msg": { "t": "bye", "reason": "ended" } }
+  ]
+}

@@ -69,7 +69,7 @@ internal fun TvProfilePicker(onPick: (TvProfile) -> Unit, onAdd: () -> Unit) {
                         onClick = { onPick(profile) },
                     ) {
                         if (profile.avatarPath != null) {
-                            AsyncImage(model = "file://${profile.avatarPath}", contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            AsyncImage(model = if (profile.avatarPath.contains("://")) profile.avatarPath else "file://${profile.avatarPath}", contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         } else {
                             Text(profile.name.take(1).uppercase(), style = TvText.Hero.copy(fontSize = 48.sp, color = Color.Black))
                         }

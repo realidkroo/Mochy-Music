@@ -64,6 +64,7 @@ import com.mochyy.mochymusic.LocalDownloadUtil
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.LocalSyncUtils
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.importer.LocalSongRemoval
 import com.mochyy.mochymusic.constants.ListItemHeight
 import com.mochyy.mochymusic.constants.ListThumbnailSize
 import com.mochyy.mochymusic.db.entities.ArtistEntity
@@ -114,6 +115,13 @@ fun SongMenu(
     val playerConnection = LocalPlayerConnection.current ?: return
     val songState = remember(database, originalSong.id) { database.song(originalSong.id) }.collectAsState(initial = originalSong)
     val song = songState.value ?: originalSong
+    val roomSuggest = com.mochyy.mochymusic.ui.screens.together.rememberRoomSuggest(
+        id = song.id,
+        title = song.song.title,
+        artists = song.artists.map { it.name },
+        durationSeconds = song.song.duration,
+        thumbnail = song.song.thumbnailUrl,
+    )
     val downloadUtil = LocalDownloadUtil.current
 
     val download by remember(downloadUtil, originalSong.id) {
@@ -331,6 +339,11 @@ fun SongMenu(
 
         item { Spacer(modifier = Modifier.height(10.dp)) }
 
+        roomSuggest?.let { suggest ->
+            item { Material3MenuGroup(items = listOf(com.mochyy.mochymusic.ui.screens.together.roomSuggestItem(suggest, onDismiss))) }
+            item { Spacer(modifier = Modifier.height(10.dp)) }
+        }
+
         item {
             Material3MenuGroup(
                 items = listOfNotNull(
@@ -519,7 +532,23 @@ fun SongMenu(
                             }
                         )
                     )
-                    add(
+                    // a file from the phone is in the local list as long as its row is there, so it gets the list's own remove instead of the library toggle
+                    if (LocalSongRemoval.isPhoneFile(song.id)) add(
+                        Material3MenuItemData(
+                            title = { Text(text = stringResource(R.string.lib_picker_remove_from_list)) },
+                            description = { Text(text = stringResource(R.string.lib_picker_files_stay)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.delete),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                LocalSongRemoval.remove(context, listOf(song.id))
+                                onDismiss()
+                            }
+                        )
+                    ) else add(
                         Material3MenuItemData(
                             title = {
                                 Text(
@@ -650,6 +679,25 @@ fun SongMenu(
                                 },
                                 onClick = {
                                     menuState.showChooseVersionSheet(match, onChosen = onDismiss)
+                                }
+                            )
+                        )
+                    }
+                    // a local file opens the folder it sits in, on the local tab
+                    val folder = song.song.localFolder?.takeIf { song.song.isLocal }
+                    if (folder != null) {
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(text = stringResource(R.string.menu_go_to_folder)) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.folder),
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    onDismiss()
+                                    navController.navigate(com.mochyy.mochymusic.ui.screens.library.localFolderRoute(folder))
                                 }
                             )
                         )

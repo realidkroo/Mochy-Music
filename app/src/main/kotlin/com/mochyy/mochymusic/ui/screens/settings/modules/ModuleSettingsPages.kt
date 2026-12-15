@@ -23,12 +23,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
-import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.AsyncImage
+import com.mochyy.mochymusic.di.ModulesEntryPoint
 import com.mochyy.mochymusic.ui.component.containerTransformSource
 import com.mochyy.mochymusic.ui.screens.settings.SettingsGridCardCornerRadius
 import com.mochyy.mochymusic.ui.screens.settings.settingsCardTransformKey
@@ -36,36 +37,39 @@ import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
-import com.mochyy.mochymusic.viewmodels.ModulesViewModel
+import dagger.hilt.android.EntryPointAccessors
 
 private val BubbleColor = Color(0xFF1C1C1E)
 private val SelectedBubbleColor = Color(0xFF3A3A3E)
 private val GridCardColor = Color(0xFF171718)
 private val GridSelectedCardColor = Color(0xFF2B2B2F)
 private val GridCardShape by squarable { RoundedCornerShape(SettingsGridCardCornerRadius) }
+private val BubbleShape by squarable { RoundedCornerShape(22.dp) }
+private val GridIconShape by squarable { RoundedCornerShape(16.dp) }
 
 @Composable
-fun ModuleSettingsPages(open: (String) -> Unit, selected: String? = null, viewModel: ModulesViewModel = hiltViewModel()) {
-    val rows = rememberModuleSettingsRows(viewModel)
+fun ModuleSettingsPages(open: (String) -> Unit, selected: String? = null) {
+    val rows = rememberModuleSettingsRows()
     rows.forEach { row ->
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .clip(RoundedCornerShape(22.dp))
+                .clip(BubbleShape)
                 .background(if (selected == row.route) SelectedBubbleColor else BubbleColor)
                 .clickable { open(row.route) }
                 .padding(horizontal = 16.dp),
         ) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF333338)), contentAlignment = Alignment.Center) {
+                ModuleLogo(row.moduleId, row.moduleName, size = 40, corner = 0.5f)
                 if (row.icon != null) {
-                    SubcomposeAsyncImage(
-                        model = artModel(row.icon), contentDescription = null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(40.dp), error = { ModuleLogo(row.moduleId, row.moduleName, size = 40, corner = 0.5f) },
+                    AsyncImage(
+                        model = artModel(row.icon),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(40.dp),
                     )
-                } else {
-                    ModuleLogo(row.moduleId, row.moduleName, size = 40, corner = 0.5f)
                 }
             }
             Spacer(Modifier.width(12.dp))
@@ -82,9 +86,8 @@ fun ModuleSettingsGridPages(
     open: (String) -> Unit,
     selected: String? = null,
     enableExpandTransform: Boolean = false,
-    viewModel: ModulesViewModel = hiltViewModel(),
 ) {
-    val rows = rememberModuleSettingsRows(viewModel)
+    val rows = rememberModuleSettingsRows()
     rows.forEach { row ->
         val transformKey = if (enableExpandTransform) settingsCardTransformKey(row.route) else null
         Box(
@@ -107,16 +110,17 @@ fun ModuleSettingsGridPages(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .size(56.dp)
-                    .clip(RoundedCornerShape(16.dp)),
+                    .clip(GridIconShape),
                 contentAlignment = Alignment.Center,
             ) {
+                ModuleLogo(row.moduleId, row.moduleName, size = 56, corner = 0.28f)
                 if (row.icon != null) {
-                    SubcomposeAsyncImage(
-                        model = artModel(row.icon), contentDescription = null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(56.dp), error = { ModuleLogo(row.moduleId, row.moduleName, size = 56, corner = 0.28f) },
+                    AsyncImage(
+                        model = artModel(row.icon),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(56.dp),
                     )
-                } else {
-                    ModuleLogo(row.moduleId, row.moduleName, size = 56, corner = 0.28f)
                 }
             }
             Column(modifier = Modifier.align(Alignment.BottomStart).padding(end = 72.dp)) {
@@ -143,11 +147,17 @@ fun ModuleSettingsGridPages(
 }
 
 @Composable
-private fun rememberModuleSettingsRows(viewModel: ModulesViewModel): List<SettingsPageRow> {
-    val entries by viewModel.entries.collectAsState()
+private fun rememberModuleSettingsRows(): List<SettingsPageRow> {
+    //this shi is vibecoded bruh the module registry is a dagger entry point, so we can get it from the application context and then read its entries to find the modules that have pages in settings
+    val context = LocalContext.current
+    val registry = remember(context) {
+        EntryPointAccessors.fromApplication(context.applicationContext, ModulesEntryPoint::class.java).moduleRegistry()
+    }
+    val entries by registry.entries.collectAsState()
+    //prabowo anjingggggg
     return remember(entries) {
         entries.filter { it.active }.flatMap { entry ->
-            val skin = viewModel.skinOf(entry.id)
+            val skin = (registry.module(entry.id) as? com.mochyy.mochymusic.modules.skin.SkinSource)?.skin
             skin?.pages.orEmpty().filter { it.inSettings }.map { page ->
                 // the page's own icon, else its module's
                 val icon = page.icon?.let { path -> skin?.resolve(path)?.let { if (it is java.io.File) it.path else it.toString() } } ?: entry.icon

@@ -4,6 +4,7 @@ package com.mochyy.mochymusic.modules.skin
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 @Immutable
 data class SkinBar(
@@ -36,6 +37,28 @@ data class SkinBar(
     val outline: Boolean,
     val shadow: Boolean,
     val size: SkinSize,
+    /** optional scroll-reactive collapse & detached standalone pill configuration */
+    val collapse: BarCollapseConfig? = null,
+    /** when true, lets a glass shader's lifted selection lens bulge outside the bar's pill clip */
+    val pillOverflow: Boolean = false,
+    /** when true, omits forcing a dedicated Settings tab in the bar (Settings stays reachable via header profile & Home long-press) */
+    val settingsInHeader: Boolean = false,
+)
+
+/** scroll-reactive compact bottom bar behavior: folds tabs into an active-tab circle + inline mini player + optional detached tab pill */
+@Immutable
+data class BarCollapseConfig(
+    val onScroll: Boolean = true,
+    val condition: SkinCondition? = null,
+    val thresholdDp: Dp = 50.dp,
+    /** optional tab target separated into its own circular glass button (e.g. search) */
+    val standalone: BarTarget? = null,
+    /** when true, the standalone tab merges into the main pill while expanded and splits out when collapsed */
+    val mergeWhenExpanded: Boolean = true,
+    /** when true, folds a compact inline mini-player into the center of the collapsed row */
+    val mergeMini: Boolean = true,
+    val collapsedHeight: Dp = 48.dp,
+    val gap: Dp = 12.dp,
 )
 
 /** one tab: one of mochy's pages or one of the module's own, its pictures (unlit and lit) and its words */

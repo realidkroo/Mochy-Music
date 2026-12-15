@@ -123,6 +123,7 @@ fun HomeSectionTitle(
     thumbnail: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
+    val haptics = LocalMochyHaptics.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -133,7 +134,10 @@ fun HomeSectionTitle(
                     Modifier.clickable(
                         interactionSource = null,
                         indication = SectionTitleHighlight,
-                        onClick = onClick,
+                        onClick = {
+                            haptics.play(HapticCue.TAP)
+                            onClick()
+                        },
                     )
                 } else {
                     Modifier
@@ -380,9 +384,11 @@ fun HomeTrackRow(
     coverModifier: Modifier = Modifier,
     /** A song's id: marks the row when the song is downloaded or an imported file. */
     songId: String? = null,
+    /** something small at the end of the row, like a local file's format */
+    trailing: (@Composable () -> Unit)? = null,
 ) = HomeTrackRow(
     thumbnailUrl, title, subtitle, isActive, { isPlaying }, onClick, onLongClick, onMoreClick, modifier,
-    rank, coverShape, coverModifier, songId,
+    rank, coverShape, coverModifier, songId, trailing,
 )
 
 // isPlaying is read only inside the cover's indicator, so a play or pause doesn't recompose every row
@@ -402,7 +408,9 @@ fun HomeTrackRow(
     coverShape: Shape = RoundedCornerShape((HomeCardCornerRadius * 0.56f).coerceIn(0.dp, 20.dp)),
     coverModifier: Modifier = Modifier,
     songId: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
+    val haptics = LocalMochyHaptics.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -410,8 +418,14 @@ fun HomeTrackRow(
             .combinedClickable(
                 interactionSource = null,
                 indication = TrackRowHighlight,
-                onClick = onClick,
-                onLongClick = onLongClick,
+                onClick = {
+                    haptics.play(HapticCue.TAP)
+                    onClick()
+                },
+                onLongClick = {
+                    haptics.play(HapticCue.LONG_PRESS)
+                    onLongClick()
+                },
             ),
     ) {
         if (rank != null) {
@@ -458,12 +472,16 @@ fun HomeTrackRow(
                 )
             }
         }
+        trailing?.invoke()
         if (onMoreClick != null) Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(38.dp)
                 .clip(CircleShape)
-                .clickable(onClick = onMoreClick),
+                .clickable {
+                    haptics.play(HapticCue.TAP)
+                    onMoreClick()
+                },
         ) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -531,6 +549,7 @@ fun HomeHopInCard(
     sharedElementKey: String? = null,
     cover: (@Composable (Dp, Shape) -> Unit)? = null,
 ) {
+    val haptics = LocalMochyHaptics.current
     val radius = (HomeCardCornerRadius * 0.65f).coerceIn(0.dp, 18.dp)
     val shape = RoundedCornerShape(radius)
 
@@ -541,8 +560,14 @@ fun HomeHopInCard(
             .clip(shape)
             .lookFill(LookTheme.cardFill(HopInCardBg), shape)
             .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
+                onClick = {
+                    haptics.play(HapticCue.TAP)
+                    onClick()
+                },
+                onLongClick = {
+                    haptics.play(HapticCue.LONG_PRESS)
+                    onLongClick()
+                },
             ),
     ) {
         Box(

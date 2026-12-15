@@ -81,7 +81,7 @@ constructor(
                         ) { history, userRecs ->
                             SearchSuggestionViewState(
                                 history = history,
-                                recommendedSongs = userRecs.take(8),
+                                recommendedSongs = userRecs.take(EmptyRecommendations),
                                 isLoading = false,
                             )
                         }
@@ -166,8 +166,8 @@ constructor(
                                 .filterVideoSongs(hideVideoSongs)
 
                             val suggestedSongs = rawItems.filterIsInstance<SongItem>()
-                            // Ensure up to 2 crisp top-match songs via the active pack when live suggestions have fewer than 2 songs
-                            val extraSongMatches = if (parsedUrl == null && suggestedSongs.size < 2) {
+                            // the live suggestions often carry fewer songs than the top matches show, so a real song search fills the rest
+                            val extraSongMatches = if (parsedUrl == null && suggestedSongs.size < TopMatchCount) {
                                 withContext(Dispatchers.IO) {
                                     CatalogBackend.search(query, SearchFilter.FILTER_SONG).getOrNull()?.items
                                         ?.filterIsInstance<SongItem>()
@@ -181,14 +181,14 @@ constructor(
                             }
 
                             val allMatchedSongs = (suggestedSongs + extraSongMatches).distinctBy { it.id }
-                            val topMatches = allMatchedSongs.take(2)
+                            val topMatches = allMatchedSongs.take(TopMatchCount)
                             val topMatchIds = topMatches.mapTo(HashSet()) { it.id }
-                            val recSongs = (allMatchedSongs.drop(2) + UserRecommendationsCache.songs.value)
+                            val recSongs = (allMatchedSongs.drop(TopMatchCount) + UserRecommendationsCache.songs.value)
                                 .distinctBy { it.id }
                                 .filter { it.id !in topMatchIds }
                                 .filterExplicit(hideExplicit)
                                 .filterVideoSongs(hideVideoSongs)
-                                .take(6)
+                                .take(TypingRecommendations)
                             val nonSongItems = rawItems.filterNot { it is SongItem && it.id in topMatchIds }
 
                             database
@@ -247,3 +247,8 @@ data class SearchSuggestionViewState(
 
 /** how many of each kind offline search shows */
 private const val OfflinePreviewSize = 8
+
+// while typing the top is the songs that match and the suggestions; recommendations are a short extra at the bottom
+private const val TopMatchCount = 3
+private const val TypingRecommendations = 3
+private const val EmptyRecommendations = 5

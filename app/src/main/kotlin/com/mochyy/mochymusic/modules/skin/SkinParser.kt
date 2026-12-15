@@ -55,6 +55,10 @@ internal object SkinParser {
         val parsedGlass = (glass as? JsonObject)?.let(::glass)?.takeIf { fromZip }
         val parsedBar = (bar as? JsonObject)?.let { SkinBarParser.bar(it, fromZip = fromZip) }
         val parsedMini = (mini as? JsonObject)?.let { SkinPlayerParser.mini(it, moduleName, fromZip = fromZip) }
+        // a slimmer or wider pill than mochy's own 64dp with 24dp sides
+        val parsedMiniPill = (mini as? JsonObject)?.takeIf { it["height"] != null || it["side"] != null }?.let {
+            SkinMiniPill(height = (it.float("height") ?: 64f).coerceIn(44f, 72f).dp, side = (it.float("side") ?: 24f).coerceIn(8f, 40f).dp)
+        }
         val parsedFloating = SkinExtrasParser.floating(floating)
         val parsedSheet = SkinExtrasParser.sheetStyle(sheet)
         val parsedAppBg = SkinExtrasParser.appBackground(appBackground ?: background, fromZip, ::pageBackground)
@@ -83,6 +87,7 @@ internal object SkinParser {
             glass = parsedGlass,
             bar = parsedBar,
             mini = parsedMini,
+            miniPill = parsedMiniPill,
             surface = surface,
             floating = parsedFloating,
             sheet = parsedSheet,
@@ -98,6 +103,14 @@ internal object SkinParser {
     private fun glass(o: JsonObject): SkinGlass? {
         val shader = o.string("shader")?.takeIf { name -> ShaderKinds.any { name.endsWith(it, ignoreCase = true) } } ?: return null
         val change = glassChange(o)
+        val blurKey = o.string("blur")?.trim()?.takeIf { it.startsWith("$") }?.removePrefix("$")?.takeIf { it.isNotBlank() }?.take(60)
+        val blurBy = o.string("blurBy")?.trim()?.removePrefix("$")?.takeIf { it.isNotBlank() }?.take(60)
+        val blurRangeArr = o["blurRange"] as? JsonArray
+        val blurRange = if (blurRangeArr != null && blurRangeArr.size >= 2) {
+            val a = (blurRangeArr[0] as? JsonPrimitive)?.contentOrNull?.toFloatOrNull()?.coerceIn(0f, 40f)
+            val b = (blurRangeArr[1] as? JsonPrimitive)?.contentOrNull?.toFloatOrNull()?.coerceIn(0f, 40f)
+            if (a != null && b != null) a to b else null
+        } else null
         // a glass that draws its own edge can turn off mochy's hairline and shadow, or the bars get two edges
         return SkinGlass(
             shader = shader,
@@ -107,6 +120,10 @@ internal object SkinParser {
             outline = o.bool("outline") ?: true,
             shadow = o.bool("shadow") ?: true,
             fallback = glassFallback(o["fallback"]),
+            bindings = shaderUniformBindings(o["uniforms"], MochyUniforms),
+            blurKey = blurKey,
+            blurRange = blurRange,
+            blurBy = blurBy,
         )
     }
 
@@ -170,10 +187,22 @@ internal object SkinParser {
             size = SkinSize.of(o),
             header = o.bool("header") ?: true,
             layers = extraLayers.take(MaxPageLayers),
+            edgeToEdge = o.bool("edgeToEdge") ?: o.bool("fullBleed") ?: false,
         )
     }
 
     // "album" or ["local_playlist", "online_playlist"]: the names of mochy's pages this one opens in place of
+    // read raw, since "" is a real answer here: show no note at all when there's nothing
+    private fun emptyNote(o: JsonObject): String? = (o["empty"] as? JsonPrimitive)?.contentOrNull?.take(80)
+
+    // "labels": { "topPicks": "Picks for you" }: a block's headings in the module's own words, plain text only, short and few
+    private fun pageLabels(o: JsonObject): Map<String, String> =
+        (o["labels"] as? JsonObject).orEmpty().entries
+            .filter { (key, _) -> LabelKey.matches(key) }
+            .mapNotNull { (key, value) -> (value as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let { key to it.take(60) } }
+            .take(24)
+            .toMap()
+
     private fun replaces(element: JsonElement?): List<String> {
         val list = (element as? JsonArray)?.toList() ?: listOfNotNull(element)
         return list.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase()?.takeIf { name -> PageName.matches(name) } }.distinct().take(MaxReplaces)
@@ -205,6 +234,7 @@ internal object SkinParser {
                 dim = (o.float("dim") ?: 0.45f).coerceIn(0f, 0.9f),
             )
             "ambient" -> PageBackground.Ambient(dim = (o.float("dim") ?: 0.3f).coerceIn(0f, 0.9f))
+            "palette", "subjectpalette", "artworkpalette" -> PageBackground.SubjectPalette(wash = (o.float("wash") ?: 0.85f).coerceIn(0.2f, 1f))
             "shader" -> pageShader(o, fromZip)?.let { PageBackground.Shader(it, colors.ifEmpty { listOf(SkinColor.Fixed(Color.Black)) }) }
                 ?: colors.takeIf { it.isNotEmpty() }?.let { PageBackground.Fill(it, gradient) }
             else -> colors.takeIf { it.isNotEmpty() }?.let { PageBackground.Fill(it, gradient) }
@@ -268,7 +298,10 @@ internal object SkinParser {
         "album" -> ModuleSanitizer.safeNavArg(o.string("id"))?.let { PageBlock.Album(it, o.string("title")?.take(80) ?: it, o.string("subtitle")?.take(80)) }
         "artist" -> ModuleSanitizer.safeNavArg(o.string("id"))?.let { PageBlock.Artist(it, o.string("title")?.take(80) ?: it) }
         "search" -> o.string("query")?.take(120)?.let { PageBlock.Search(it, o.string("title")?.take(80) ?: it) }
-        "setting" -> o.string("key")?.take(60)?.let(PageBlock::Setting)
+        "setting" -> o.string("key")?.take(60)?.let { key ->
+            val style = o.string("style")?.lowercase()?.takeIf { it in setOf("default", "segmented", "grouped") } ?: "default"
+            PageBlock.Setting(key, style)
+        }
         // container blocks enforce a strict depth cap, and cards cannot hold nested cards
         "card", "box", "panel" -> if (inCard || depth >= MaxPageDepth) null else pageBlocks(o["blocks"], fromZip, depth + 1, inCard = true).takeIf { it.isNotEmpty() }?.let { inside ->
             PageBlock.Card(
@@ -340,8 +373,9 @@ internal object SkinParser {
             layout = SkinExtrasParser.mediaListLayout(o.string("layout")),
             searchable = o.bool("searchable") ?: o.bool("search") ?: false,
             showMenu = o.bool("showMenu") ?: o.bool("menu") ?: true,
-            empty = o.string("empty")?.take(80),
+            empty = emptyNote(o),
             glass = pageGlass(o),
+            cleanDividers = o.bool("cleanDividers") ?: o.bool("clean") ?: false,
         )
         "playlists" -> PageBlock.Playlists(
             source = SkinExtrasParser.playlistSource(o.string("source")),
@@ -352,7 +386,7 @@ internal object SkinParser {
             corner = (o.float("corner") ?: 14f).coerceIn(0f, 32f).dp,
             showCount = o.bool("showCount") ?: true,
             showMenu = o.bool("showMenu") ?: o.bool("menu") ?: true,
-            empty = o.string("empty")?.take(80),
+            empty = emptyNote(o),
         )
         "albums" -> PageBlock.Albums(
             source = SkinExtrasParser.mediaSource(o.string("source")),
@@ -361,14 +395,15 @@ internal object SkinParser {
             columns = (o.float("columns")?.toInt() ?: 2).coerceIn(2, 4),
             corner = (o.float("corner") ?: 14f).coerceIn(0f, 32f).dp,
             showMenu = o.bool("showMenu") ?: o.bool("menu") ?: true,
-            empty = o.string("empty")?.take(80),
+            empty = emptyNote(o),
+            cards = o.bool("cards") ?: true,
         )
         "artists" -> PageBlock.Artists(
             source = SkinExtrasParser.mediaSource(o.string("source")),
             layout = SkinExtrasParser.mediaListLayout(o.string("layout"), default = MediaListLayout.Row),
             limit = (o.float("limit")?.toInt() ?: 20).coerceIn(1, 100),
             columns = (o.float("columns")?.toInt() ?: 3).coerceIn(2, 4),
-            empty = o.string("empty")?.take(80),
+            empty = emptyNote(o),
         )
         "nowplaying" -> PageBlock.NowPlaying(
             glass = pageGlass(o),
@@ -445,7 +480,7 @@ internal object SkinParser {
             columns = (o.float("columns")?.toInt() ?: 3).coerceIn(2, 4),
             limit = (o.float("limit")?.toInt() ?: 9).coerceIn(1, 24),
             corner = (o.float("corner") ?: 14f).coerceIn(0f, 32f).dp,
-            empty = o.string("empty")?.take(80),
+            empty = emptyNote(o),
         )
         "stats", "listeningstats" -> PageBlock.Stats(
             glass = pageGlass(o),
@@ -468,6 +503,66 @@ internal object SkinParser {
             if (key != null && items.size >= 2) {
                 PageBlock.Tabs(key, items, glass = pageGlass(o), corner = (o.float("corner") ?: 20f).coerceIn(0f, 40f).dp)
             } else null
+        }
+        "homefeed", "feed" -> PageBlock.HomeFeed(
+            heroFirst = o.bool("heroFirst") ?: o.bool("hero") ?: true,
+            quickPicksRows = (o.float("quickPicksRows")?.toInt() ?: 4).coerceIn(2, 6),
+            showChips = o.bool("showChips") ?: true,
+            showMoods = o.bool("showMoods") ?: true,
+            cardWidth = (o.float("cardWidth") ?: 150f).coerceIn(110f, 220f).dp,
+            cardCorner = (o.float("cardCorner") ?: 12f).coerceIn(0f, 32f).dp,
+            hideTopPicksKey = o.string("hideTopPicks")?.removePrefix("$")?.take(60),
+            hideRecentsKey = o.string("hideRecents")?.removePrefix("$")?.take(60),
+            hideMoodsKey = o.string("hideMoods")?.removePrefix("$")?.take(60),
+            hideVideosKey = o.string("hideVideos")?.removePrefix("$")?.take(60),
+            labels = pageLabels(o),
+        )
+        "exploregrid", "moodgrid", "explore" -> PageBlock.ExploreGrid(
+            columns = (o.float("columns")?.toInt() ?: 2).coerceIn(2, 4),
+            corner = (o.float("corner") ?: 18f).coerceIn(0f, 32f).dp,
+            aspect = (o.float("aspect") ?: 1.72f).coerceIn(1f, 2.5f),
+            showNewReleases = o.bool("showNewReleases") ?: true,
+            cardWidth = (o.float("cardWidth") ?: 150f).coerceIn(110f, 220f).dp,
+            labels = pageLabels(o),
+        )
+        "searchlive", "livesearch" -> PageBlock.SearchLive(
+            placeholder = o.string("placeholder")?.take(60),
+            corner = (o.float("corner") ?: 22f).coerceIn(8f, 32f).dp,
+            glass = o.bool("glass") ?: true,
+            showSourceSwitcher = o.bool("showSourceSwitcher") ?: true,
+            showFilters = o.bool("showFilters") ?: true,
+            showHistory = o.bool("showHistory") ?: true,
+            labels = pageLabels(o),
+        )
+        "floatingbar", "topbar" -> PageBlock.FloatingBar(
+            title = o.string("title")?.take(60),
+            showBack = o.bool("showBack") ?: o.bool("back") ?: false,
+            actions = (o["actions"] as? JsonArray).orEmpty()
+                .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase()?.take(20) }
+                .distinct()
+                .take(5),
+        )
+        "detailheader", "releaseheader" -> PageBlock.DetailHeader(
+            fullBleedKey = o.string("fullBleed")?.removePrefix("$")?.take(60),
+            showAbout = o.bool("showAbout") ?: true,
+            showBookmark = o.bool("showBookmark") ?: true,
+            showDownload = o.bool("showDownload") ?: true,
+            showSearchFilter = o.bool("showSearchFilter") ?: true,
+            labels = pageLabels(o),
+        )
+        "artistshowcase", "artistdetail" -> PageBlock.ArtistShowcase(
+            motion = o.bool("motion") ?: true,
+            showLatestRelease = o.bool("showLatestRelease") ?: true,
+            showBio = o.bool("showBio") ?: true,
+            showStats = o.bool("showStats") ?: true,
+            labels = pageLabels(o),
+        )
+        "librarylinks", "librarymenu" -> {
+            val items = (o["items"] as? JsonArray).orEmpty()
+                .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase()?.take(24) }
+                .distinct()
+                .take(10)
+            PageBlock.LibraryLinks(items.ifEmpty { listOf("playlists", "artists", "albums", "songs", "downloaded") }, labels = pageLabels(o))
         }
         "play", "shuffle", "original", "use" -> control(o, type)
         "control" -> o.string("action")?.lowercase()?.let { control(o, it) }
@@ -558,5 +653,6 @@ internal object SkinParser {
     // what mochy hands every page shader itself
     val PageUniforms = setOf("size", "time", "density", "touch", "pressed", "accent")
     // what mochy hands every glass shader itself
+    private val LabelKey = Regex("[A-Za-z][A-Za-z0-9]{0,23}")
     val MochyUniforms = setOf("content", "size", "margin", "radius", "density", "quality", "chrome", "accent", "kind", "pill", "pillShown", "pillLift")
 }

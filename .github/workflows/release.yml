@@ -1,33 +1,83 @@
 name: Release
 
-# a tag like mochy-10.0.0 builds the signed release and leaves it as a draft; started by hand without a tag it builds one apk to download, no release
+# a tag like mochy-10.0.0 builds the signed release and leaves it as a draft; started by hand without a tag it builds apks to download, no release
 on:
   push:
     tags: [ 'mochy-*' ]
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to release, like mochy-10.0.0. Leave empty to only build an apk to download'
+        description: 'Tag to release, like mochy-10.0.0. Leave empty to only build apks to download'
         required: false
         default: ''
       build:
         description: 'What to build when there is no tag'
         type: choice
-        options: [ release-arm64, debug-arm64, release-universal ]
+        options: [ release-arm64, release-both, release-universal, debug-arm64 ]
         default: release-arm64
 
 permissions:
   contents: write
 
 jobs:
-  release:
-    name: Build signed APKs
+  plan:
+    name: Work out what to build
     runs-on: ubuntu-latest
     # forks never get the keys, and a build without them would be signed with a throwaway one
     if: github.repository == 'realidkroo/Mochy-Music'
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      variant: ${{ steps.plan.outputs.variant }}
+      abis: ${{ steps.plan.outputs.abis }}
     env:
       TAG: ${{ github.event.inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
       BUILD: ${{ github.event.inputs.build || 'release-arm64' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+          sparse-checkout: app/build.gradle.kts
+          sparse-checkout-cone-mode: false
+
+      - id: plan
+        run: |
+          version=$(grep 'versionName =' app/build.gradle.kts | head -n 1 | sed 's/.*versionName = "\(.*\)".*/\1/; s/ build#.*//')
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -n "$TAG" ]; then
+            if [ "$TAG" != "mochy-$version" ]; then
+              echo "::error::tag $TAG doesn't match versionName $version in app/build.gradle.kts"
+              exit 1
+            fi
+            echo 'variant=release' >> "$GITHUB_OUTPUT"
+            echo 'abis=["arm64","universal"]' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case "$BUILD" in
+            release-arm64) echo 'variant=release' >> "$GITHUB_OUTPUT"; echo 'abis=["arm64"]' >> "$GITHUB_OUTPUT" ;;
+            release-both) echo 'variant=release' >> "$GITHUB_OUTPUT"; echo 'abis=["arm64","universal"]' >> "$GITHUB_OUTPUT" ;;
+            release-universal) echo 'variant=release' >> "$GITHUB_OUTPUT"; echo 'abis=["universal"]' >> "$GITHUB_OUTPUT" ;;
+            debug-arm64) echo 'variant=debug' >> "$GITHUB_OUTPUT"; echo 'abis=["arm64"]' >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::don't know how to build $BUILD"; exit 1 ;;
+          esac
+
+  build:
+    name: Build ${{ matrix.abi }}
+    needs: plan
+    runs-on: ubuntu-latest
+    # each apk builds on its own runner at the same time, so arm64 and universal together take as long as one
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: ${{ fromJson(needs.plan.outputs.abis) }}
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      VARIANT: ${{ needs.plan.outputs.variant }}
+      ABI: ${{ matrix.abi }}
+      # the module packs are the same for every apk, so only the first apk's runner builds them
+      PACKS: ${{ matrix.abi == fromJson(needs.plan.outputs.abis)[0] }}
       # sha-256 of mochy's release certificate; the 8.5.x updater only hands over to an apk signed with exactly this
       RELEASE_CERT_SHA256: 76660fe9afde54a5850c1ea32753d3d49e9f5667dc7af09feaa1fd823de7da6a
       # the debug key from the dev mac, so these debug builds install over the ones built there
@@ -37,36 +87,20 @@ jobs:
         with:
           ref: ${{ env.TAG }}
 
-      - name: Work out what to build
-        run: |
-          version=$(grep 'versionName =' app/build.gradle.kts | head -n 1 | sed 's/.*versionName = "\(.*\)".*/\1/; s/ build#.*//')
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          if [ -n "$TAG" ]; then
-            if [ "$TAG" != "mochy-$version" ]; then
-              echo "::error::tag $TAG doesn't match versionName $version in app/build.gradle.kts"
-              exit 1
-            fi
-            echo "VARIANT=release" >> "$GITHUB_ENV"
-            echo "ABIS=arm64 universal" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          case "$BUILD" in
-            release-arm64) echo "VARIANT=release" >> "$GITHUB_ENV"; echo "ABIS=arm64" >> "$GITHUB_ENV" ;;
-            debug-arm64) echo "VARIANT=debug" >> "$GITHUB_ENV"; echo "ABIS=arm64" >> "$GITHUB_ENV" ;;
-            release-universal) echo "VARIANT=release" >> "$GITHUB_ENV"; echo "ABIS=universal" >> "$GITHUB_ENV" ;;
-            *) echo "::error::don't know how to build $BUILD"; exit 1 ;;
-          esac
-
       - name: Set up JDK 21
         uses: actions/setup-java@v5
         with:
           java-version: '21'
           distribution: 'temurin'
 
+      # downloaded libraries and the wrapper are kept between runs, never gradle's build cache: its compiled BuildConfig holds the api keys, and pull request runs can read this repo's caches
       - name: Set Up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          cache-disabled: true
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && env.TAG == '' }}
+          gradle-home-cache-excludes: |
+            caches/build-cache-1
+            caches/transforms-4
 
       - name: Put the signing key in place
         env:
@@ -108,7 +142,7 @@ jobs:
           done
           true
 
-      - name: Build the APKs
+      - name: Build the APK
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -126,35 +160,34 @@ jobs:
           suffix="FossRelease"
           packCap="Release"
           [ "$VARIANT" = "debug" ] && suffix="FossDebug" && packCap="Debug"
-          tasks=""
-          for abi in $ABIS; do
-            case "$abi" in
-              arm64) tasks="$tasks :app:assembleArm64$suffix" ;;
-              universal) tasks="$tasks :app:assembleUniversal$suffix" ;;
-            esac
-          done
-          tasks="$tasks :modules:spotify-pack:compileMochyPack$packCap :modules:applemusic-pack:compileMochyPack$packCap :modules:navidrome-pack:compileMochyPack$packCap"
+          case "$ABI" in
+            arm64) tasks=":app:assembleArm64$suffix" ;;
+            universal) tasks=":app:assembleUniversal$suffix" ;;
+            *) echo "::error::don't know the $ABI apk"; exit 1 ;;
+          esac
+          if [ "$PACKS" = "true" ]; then
+            tasks="$tasks :modules:spotify-pack:compileMochyPack$packCap :modules:applemusic-pack:compileMochyPack$packCap :modules:navidrome-pack:compileMochyPack$packCap"
+          fi
           ./gradlew $tasks --no-configuration-cache --console=plain --warning-mode summary
 
-      - name: Check the APKs carry the right key
+      - name: Check the APK carries the right key
         run: |
           expected="$RELEASE_CERT_SHA256"
           [ "$VARIANT" = "debug" ] && expected="$DEBUG_CERT_SHA256"
           apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner
           mkdir -p out
-          for abi in $ABIS; do
-            apk=$(find app/build/outputs/apk -name "app-$abi-foss-$VARIANT.apk" | head -n 1)
-            if [ -z "$apk" ]; then
-              echo "::error::no $abi $VARIANT apk was built"
-              exit 1
-            fi
-            digest=$("$apksigner" verify --print-certs "$apk" | grep 'certificate SHA-256 digest' | head -n 1 | awk '{print $NF}')
-            if [ "$digest" != "$expected" ]; then
-              echo "::error::$abi apk is signed with $digest, not mochy's $VARIANT key"
-              exit 1
-            fi
-            cp "$apk" out/
-          done
+          apk=$(find app/build/outputs/apk -name "app-$ABI-foss-$VARIANT.apk" | head -n 1)
+          if [ -z "$apk" ]; then
+            echo "::error::no $ABI $VARIANT apk was built"
+            exit 1
+          fi
+          digest=$("$apksigner" verify --print-certs "$apk" | grep 'certificate SHA-256 digest' | head -n 1 | awk '{print $NF}')
+          if [ "$digest" != "$expected" ]; then
+            echo "::error::$ABI apk is signed with $digest, not mochy's $VARIANT key"
+            exit 1
+          fi
+          cp "$apk" out/
+          [ "$PACKS" = "true" ] || exit 0
           packSuffix=""
           [ "$VARIANT" = "debug" ] && packSuffix="-debug"
           for svc in spotify applemusic navidrome; do
@@ -172,25 +205,36 @@ jobs:
             cp "$packFile" out/
           done
 
-      - name: Keep the apk on the run to download
-        if: env.TAG == ''
+      - name: Keep the apk on the run
         uses: actions/upload-artifact@v4
         with:
-          name: mochy-${{ env.VERSION }}-${{ env.BUILD }}
+          name: mochy-${{ env.VERSION }}-${{ env.VARIANT }}-${{ env.ABI }}
           path: out/*
           retention-days: 14
-
-      - name: Make the draft release
-        if: env.TAG != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" out/* --clobber
-          else
-            gh release create "$TAG" out/* --draft --title "Mochy $VERSION" --notes "Mochy $VERSION"
-          fi
 
       - name: Remove the keys from the runner
         if: always()
         run: rm -f app/keystore/release.keystore ~/.android/debug.keystore
+
+  release:
+    name: Make the draft release
+    needs: [ plan, build ]
+    if: needs.plan.outputs.tag != ''
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mochy-*
+          path: out
+          merge-multiple: true
+
+      - run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" out/* --draft --title "Mochy $VERSION" --notes "Mochy $VERSION" -R "$GITHUB_REPOSITORY"
+          fi

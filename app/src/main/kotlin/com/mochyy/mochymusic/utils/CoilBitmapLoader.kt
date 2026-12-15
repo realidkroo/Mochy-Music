@@ -81,7 +81,7 @@ class CoilBitmapLoader(
                 is SuccessResult -> {
                     try {
                         val bitmap = result.image.toBitmap()
-                        bitmap.copyIfNeeded()
+                        bitmap.copyIfNeeded().also { if (it !== bitmap) bitmap.recycle() }
                     } catch (e: Exception) {
                         Timber.tag("CoilBitmapLoader").w(e, "Failed to convert image to bitmap")
                         createFallbackBitmap()

@@ -280,6 +280,7 @@ fun WideBarExtras(
 // one of the pill's player toggles: bright with a dot under it while on, dim while off
 @Composable
 private fun RowScope.WideBarToggle(icon: Int, on: Boolean, label: String, onClick: () -> Unit) {
+    val haptics = LocalMochyHaptics.current
     val interaction = remember { MutableInteractionSource() }
     val lit by animateFloatAsState(if (on) 1f else 0f, tween(200), label = "wideBarToggle")
     Box(
@@ -287,7 +288,10 @@ private fun RowScope.WideBarToggle(icon: Int, on: Boolean, label: String, onClic
             .weight(1f)
             .fillMaxHeight()
             .pressBounce(interaction, pressedScale = 0.85f)
-            .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = RemoteFocus) {
+                haptics.play(if (on) HapticCue.TOGGLE_OFF else HapticCue.TOGGLE_ON)
+                onClick()
+            },
         contentAlignment = Alignment.Center,
     ) {
         Icon(

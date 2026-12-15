@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.AlbumSortType
 import com.mochyy.mochymusic.constants.AlbumsFromLikedSongsKey
+import com.mochyy.mochymusic.constants.HiddenLocalFoldersKey
 import com.mochyy.mochymusic.constants.ArtistSortType
 import com.mochyy.mochymusic.constants.PlaylistSortType
 import com.mochyy.mochymusic.constants.SongSortType
@@ -19,6 +20,8 @@ import com.mochyy.mochymusic.importer.ImportProgress
 import com.mochyy.mochymusic.importer.ImportSource
 import com.mochyy.mochymusic.importer.MusicImportService
 import com.mochyy.mochymusic.importer.LocalSongRepair
+import com.mochyy.mochymusic.importer.LocalFolderPaths
+import com.mochyy.mochymusic.importer.fillLocalFolders
 import com.mochyy.mochymusic.importer.groupLocalAlbums
 import com.mochyy.mochymusic.importer.readLocalGenres
 import com.mochyy.mochymusic.playback.CachedSongs
@@ -130,9 +133,9 @@ constructor(
         .map { rows -> rows.mapNotNull { row -> ImportSource.fromKey(row.source)?.let { row.playlistId to it } }.toMap() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    // everything that plays from this device, songs downloaded for offline and audio files imported from storage, newest first, so a song that's only in the library or only liked never shows on the local tab
+    // the user's own audio files, newest first, minus the folders switched off on the music folders page; downloads live on the offline tab
     val local = LibraryShelf(
-        source = database.onDeviceSongs(SongSortType.CREATE_DATE, true),
+        source = database.localFilesShown(context, SongSortType.CREATE_DATE, true),
         libraryPlaylists = playlists,
         database = database,
         scope = viewModelScope,
@@ -147,26 +150,35 @@ constructor(
         refreshArtists = ::refreshArtistImages,
     )
 
+    /** The local tab's folders, worked out off the main thread from the same songs the tab counts. */
+    val localFolders: StateFlow<LocalFolders> = local.songs
+        .map { songs -> LocalFolderTree(songs).let { LocalFolders(it.roots(), it.flat(), it) } }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LocalFolders.Empty)
+
+    // songs downloaded for offline, newest first, split into the same cards the local tab used to give them on the offline tab
+    val downloaded = LibraryShelf(
+        source = database.downloadedSongs(SongSortType.CREATE_DATE, true),
+        libraryPlaylists = playlists,
+        database = database,
+        scope = viewModelScope,
+    )
+
     fun shelf(kind: LibraryShelfKind): LibraryShelf = when (kind) {
         LibraryShelfKind.Local -> local
         LibraryShelfKind.Cached -> cached
+        LibraryShelfKind.Downloaded -> downloaded
     }
 
+    // tracks which artists we already checked this session so database updates never loop artist lookups
+    private val attemptedArtistIds = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
     init {
-        // imports made before library songs had their own place left them in a playlist or out of the library entirely, so put them where they belong, once since it finds nothing to do after
+        // stagger one-time library repair sweeps behind first paint so cold start stays light
         viewModelScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(1_500L)
             runCatching { importService.repairEarlierImports() }
                 .onFailure { timber.log.Timber.w(it, "Repairing earlier imports failed") }
-        }
-
-        // a song's album is only stored once opened, so this makes sure every library song's album has a row to show
-        viewModelScope.launch(Dispatchers.IO) {
-            database.librarySongCount().distinctUntilChanged().collect { database.addMissingLibraryAlbums() }
-        }
-
-        // files imported before local albums existed get theirs here, after that it finds nothing to do
-        viewModelScope.launch(Dispatchers.IO) {
-            // songs titled by their link ("1234") get their real name first, and once after an update the covers and lyrics beside them
             runCatching { LocalSongRepair.repairOnOpen(context, database) }
                 .onSuccess { fixed ->
                     if (fixed > 0) TopToaster.show(context.resources.getQuantityString(R.plurals.lib_local_repaired, fixed, fixed), iconRes = R.drawable.library_music)
@@ -176,21 +188,28 @@ constructor(
                 .onFailure { timber.log.Timber.w(it, "Grouping local albums failed") }
             runCatching { readLocalGenres(context, database) }
                 .onFailure { timber.log.Timber.w(it, "Reading local genres failed") }
+            runCatching { fillLocalFolders(context, database) }
+                .onFailure { timber.log.Timber.w(it, "Finding local folders failed") }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(800L)
+            database.librarySongCount().distinctUntilChanged().collect { database.addMissingLibraryAlbums() }
         }
 
-        // local artists are included, a downloaded song that never went into the library has artists the library's lsit doesn't know about and the local tab shows them too
         viewModelScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(2_000L)
             combine(artists, local.artists) { library, local -> (library + local).distinctBy { it.id } }
                 .collect { refreshArtistImages(it) }
         }
     }
 
-    // artist rows have no picture until something fetches one since nothing resolves the thumbnail as a side effect of reading the table, so refresh anything missing a picture or over ten days old because artists change thier images
     private suspend fun refreshArtistImages(list: List<Artist>) {
         list.map { it.artist }
             .filter {
-                it.thumbnailUrl == null ||
-                    Duration.between(it.lastUpdateTime, LocalDateTime.now()) > Duration.ofDays(10)
+                attemptedArtistIds.add(it.id) && (
+                    it.thumbnailUrl == null ||
+                        Duration.between(it.lastUpdateTime, LocalDateTime.now()) > Duration.ofDays(10)
+                    )
             }
             .forEach { artist ->
                 val preferred = ArtistImageResolver.resolveThumbnail(artist)
@@ -214,7 +233,6 @@ constructor(
             }
     }
 
-    /** Deletes these songs from the cache; they stream again the next time they play. */
     fun removeFromCache(songIds: Collection<String>) = cachedSongs.remove(songIds)
 
     fun clearCache() = cachedSongs.clear()
@@ -247,16 +265,22 @@ data class ImportedSourceCard(
     val covers: List<String>,
 )
 
-// downloads and imported files as one list sorted as the sort type says, from two queries because they're two columns, a download is dated by when it finished and an imported file by when it was imported
-internal fun MusicDatabase.onDeviceSongs(sortType: SongSortType, descending: Boolean): Flow<List<Song>> =
+// the user's own files sorted as the sort type says, leaving out the folders switched off on the music folders page
+internal fun MusicDatabase.localFilesShown(context: Context, sortType: SongSortType, descending: Boolean): Flow<List<Song>> =
     combine(
-        downloadedSongs(SongSortType.CREATE_DATE, false),
-        localSongs(SongSortType.CREATE_DATE, false),
-    ) { downloaded, imported ->
-        (downloaded + imported)
-            .distinctBy { it.id }
-            .sortedForSongSort(sortType, descending) { merged -> merged.sortedBy { it.song.dateDownload ?: it.song.inLibrary } }
+        localSongs(sortType, descending),
+        context.dataStore.data.map { hiddenLocalFolders(it[HiddenLocalFoldersKey]) }.distinctUntilChanged(),
+    ) { songs, hidden ->
+        if (hidden.isEmpty()) {
+            songs
+        } else {
+            songs.filterNot { song -> song.song.localFolder?.let { folder -> hidden.any { LocalFolderPaths.contains(it, folder) } } == true }
+        }
     }.flowOn(Dispatchers.Default)
+
+/** the switched off folders as a set, from the one-path-a-line preference */
+fun hiddenLocalFolders(raw: String?): Set<String> =
+    raw?.lineSequence()?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet().orEmpty()
 
 // a song list in the order the song sort asks for, what date added means depends on where the songs came from so oldestfirst puts them in date order
 internal fun List<Song>.sortedForSongSort(

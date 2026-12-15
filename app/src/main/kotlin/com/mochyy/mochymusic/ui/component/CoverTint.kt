@@ -71,10 +71,27 @@ fun Modifier.coverTintBackground(
     val top = animateColorAsState(tintStop(tint, fallback, darkening, 0), tween(800), label = "cardTintTop")
     val middle = animateColorAsState(tintStop(tint, fallback, darkening, 1), tween(800), label = "cardTintMiddle")
     val bottom = animateColorAsState(tintStop(tint, fallback, darkening, 2), tween(800), label = "cardTintBottom")
+    val cache = remember { CoverTintBrushCache() }
 
-    // read in draw only, so the tint fading in repaints the card instead of recomposing it every frame
+    // read in draw only and reuse the brush while settled so scrolling allocates nothing
     return drawBehind {
-        drawRect(Brush.verticalGradient(listOf(top.value, middle.value, bottom.value)))
+        drawRect(cache.get(top.value, middle.value, bottom.value))
+    }
+}
+
+private class CoverTintBrushCache {
+    private var c0 = Color.Unspecified
+    private var c1 = Color.Unspecified
+    private var c2 = Color.Unspecified
+    private var brush: Brush? = null
+
+    fun get(top: Color, mid: Color, bot: Color): Brush {
+        val prev = brush
+        if (prev != null && c0 == top && c1 == mid && c2 == bot) return prev
+        c0 = top
+        c1 = mid
+        c2 = bot
+        return Brush.verticalGradient(listOf(top, mid, bot)).also { brush = it }
     }
 }
 

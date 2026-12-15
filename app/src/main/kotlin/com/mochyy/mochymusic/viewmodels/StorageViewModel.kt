@@ -181,6 +181,9 @@ class StorageViewModel @Inject constructor(
 
     fun exportToFolder(root: File, choice: ExportChoice) = exporter.startToFolder(root, choice)
 
+    /** writes the downloads out into the picked folder, then they play from there on the local tab and their downloads go */
+    fun moveToLocal(tree: android.net.Uri, choice: ExportChoice) = exporter.startMove(tree, choice)
+
     fun clearExport() = exporter.clear()
 
     private fun runBusy(block: suspend () -> Unit) {
