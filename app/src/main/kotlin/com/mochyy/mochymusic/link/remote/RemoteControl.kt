@@ -3,19 +3,23 @@
 package com.mochyy.mochymusic.link.remote
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.di.ApplicationScope
 import com.mochyy.mochymusic.extensions.metadata
+import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.link.LinkPlayer
 import com.mochyy.mochymusic.link.LinkSongs
 import com.mochyy.mochymusic.link.isTelevision
+import com.mochyy.mochymusic.link.handoffQueue
 import com.mochyy.mochymusic.link.phone.LiveDevice
 import com.mochyy.mochymusic.link.phone.PairedDevice
 import com.mochyy.mochymusic.link.phone.PhoneLinkHost
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.playback.queues.Queue
+import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.ui.component.TopToaster
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -35,8 +39,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -61,6 +69,7 @@ class RemoteControl @Inject constructor(
 
     private val _reachable = MutableStateFlow(true)
     val reachable: StateFlow<Boolean> = _reachable.asStateFlow()
+    private val handoff = Mutex()
 
     // the volume slider's latest spot; only the newest waits while one is on its way, so a drag isn't a request every frame
     private val wantedVolume = MutableSharedFlow<Float>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -94,11 +103,21 @@ class RemoteControl @Inject constructor(
 
     // steer a device from here on; this phone goes quiet since its player now shows the device, and when asked what it played moves there first
     fun start(device: PairedDevice, handOver: Boolean) {
-        _target.value = RemoteTarget(device.id, device.name, device.kind)
+        if (handoff.isLocked) return
+        val target = RemoteTarget(device.id, device.name, device.kind)
+        val connection = LinkPlayer.connection
+        if (handOver && connection?.player?.currentMediaItem?.metadata != null) {
+            sendPlayback(target)
+            return
+        }
+        selectTarget(target)
+        if (connection?.player?.isPlaying == true) connection.pauseHere()
+    }
+
+    private fun selectTarget(target: RemoteTarget) {
+        _target.value = target
         _now.value = null
-        _reachable.value = host.liveDevice(device.id) != null
-        val playing = LinkPlayer.connection?.isPlaying?.value == true
-        if (handOver && playing) handOver() else if (playing) LinkPlayer.connection?.pauseHere()
+        _reachable.value = host.liveDevice(target.id) != null
     }
 
     fun stop() {
@@ -242,16 +261,132 @@ class RemoteControl @Inject constructor(
     // what this phone plays moves to the steered device, at the same spot, and the phone goes quiet
     fun handOver() {
         val target = _target.value ?: return
-        val connection = LinkPlayer.connection ?: return
+        sendPlayback(target)
+    }
+
+    private fun sendPlayback(target: RemoteTarget) {
+        scope.launch(Dispatchers.Main.immediate) {
+            if (!handoff.tryLock()) return@launch
+            try {
+                val coordinated = call(target, "/now", null)?.optInt("handoffVersion") == 1
+                val connection = LinkPlayer.connection ?: return@launch
+                val player = connection.player
+                val current = player.currentMediaItem?.metadata ?: return@launch
+                val queue = player.handoffQueue()
+                if (queue.songs.getOrNull(queue.index)?.id != current.id) return@launch
+                val paused = !player.playWhenReady
+                val position = player.currentPosition.coerceAtLeast(0L)
+                val token = UUID.randomUUID().toString()
+                val body = JSONObject().put("songs", LinkSongs.listToJson(queue.songs)).put("index", queue.index)
+                    .put("position", position).put("paused", paused)
+                if (coordinated) {
+                    body.put("handoff", token).put("sourceIndex", player.currentMediaItemIndex)
+                }
+                val started = SystemClock.elapsedRealtime()
+                val sent = call(target, "/play", body)
+                val confirmed = if (sent == null) null else withTimeoutOrNull(15_000L) {
+                    while (true) {
+                        val now = call(target, "/now", null)
+                        if (now != null && now.optJSONObject("song")?.optString("id") == current.id &&
+                            (!coordinated || now.optString("handoff") == token) &&
+                            now.optBoolean("playing") == !paused &&
+                            now.optLong("position") in (position - 500L)..(position + 2_000L + SystemClock.elapsedRealtime() - started) &&
+                            (paused || !now.has("ready") || now.optBoolean("ready"))) {
+                            return@withTimeoutOrNull now
+                        }
+                        delay(PollMs)
+                    }
+                    @Suppress("UNREACHABLE_CODE")
+                    null
+                }
+                if (confirmed != null) {
+                    if (!coordinated) connection.pauseHere()
+                    selectTarget(target)
+                }
+                announce(target, confirmed, R.string.tv_menu_sent, current)
+            } finally {
+                handoff.unlock()
+            }
+        }
+    }
+
+    // "Play on this phone" while steering a PC fetches the PC queue and position.
+    fun bringPlaybackHere() {
+        scope.launch(Dispatchers.Main.immediate) {
+            val target = _target.value ?: return@launch
+            if (!handoff.tryLock()) return@launch
+            try {
+                if (!receivePlayback(target)) {
+                    TopToaster.error(context.getString(R.string.tv_menu_unreachable, target.name))
+                }
+            } finally {
+                handoff.unlock()
+            }
+        }
+    }
+
+    private suspend fun receivePlayback(target: RemoteTarget): Boolean {
+        val connection = LinkPlayer.connection ?: return false
+        val now = call(target, "/playback", null) ?: call(target, "/now", null) ?: return false
+        val current = now.optJSONObject("song")?.let(LinkSongs::fromJson)
+        if (current == null) {
+            stop()
+            return true
+        }
+        val fullQueue = now.optJSONArray("songs")
+        val queueIndex = if (fullQueue != null) now.optInt("queueIndex", -1) else 0
+        val songs = if (fullQueue != null) LinkSongs.listFromJson(fullQueue) else {
+            val next = now.optJSONArray("upNext") ?: JSONArray()
+            listOf(current) + (0 until next.length()).mapNotNull { i ->
+                next.optJSONObject(i)?.optJSONObject("song")?.let(LinkSongs::fromJson)
+            }
+        }
+        if (songs.getOrNull(queueIndex)?.id != current.id) return false
+        val position = now.optLong("position").coerceAtLeast(0L)
+        val index = now.optInt("index", -1)
         val player = connection.player
-        val from = player.currentMediaItemIndex.coerceAtLeast(0)
-        val songs = (from until minOf(player.mediaItemCount, from + MaxSent)).mapNotNull { player.getMediaItemAt(it).metadata }
-        if (songs.isEmpty()) return
-        val body = JSONObject().put("songs", LinkSongs.listToJson(songs)).put("index", 0).put("position", player.currentPosition)
-        scope.launch {
-            val sent = ask("/play", body)
-            if (sent != null) withContext(Dispatchers.Main) { connection.pauseHere() }
-            announce(target, sent, R.string.tv_menu_sent, songs.first())
+        var activated = false
+        try {
+            connection.service.playQueue(
+                ListQueue(items = songs.map { it.toMediaItem() }, startIndex = queueIndex, position = position, exactHandoff = fullQueue != null),
+                playWhenReady = false,
+            )
+            val localReady = withTimeoutOrNull(18_000L) {
+                delay(125)
+                while (player.currentMediaItem?.mediaId != current.id ||
+                    (fullQueue != null && (player.mediaItemCount != songs.size || player.currentMediaItemIndex != queueIndex)) ||
+                    player.playbackState != Player.STATE_READY ||
+                    player.playWhenReady || player.currentPosition !in (position - 500L)..(position + 500L)) {
+                    if (_target.value != target || player.playerError != null) return@withTimeoutOrNull false
+                    delay(125)
+                }
+                true
+            } == true
+            if (!localReady || _target.value != target) return false
+            val latest = call(target, "/now", null) ?: return false
+            fun sameSong(state: JSONObject) = state.optJSONObject("song")?.optString("id") == current.id &&
+                state.optInt("index", -1) == index
+            if (!sameSong(latest)) return false
+            val playing = latest.optBoolean("playing")
+            val stopped = if (!playing) latest else {
+                call(target, "/control", JSONObject().put("action", "pause").put("expectedSong", current.id)
+                    .put("expectedIndex", index)) ?: return false
+                withTimeoutOrNull(4_000L) {
+                    var state = call(target, "/now", null) ?: return@withTimeoutOrNull null
+                    while (sameSong(state) && state.optBoolean("playing")) {
+                        delay(150)
+                        state = call(target, "/now", null) ?: return@withTimeoutOrNull null
+                    }
+                    state.takeIf(::sameSong)
+                } ?: return false
+            }
+            connection.seekToHere(stopped.optLong("position", position).coerceAtLeast(0L))
+            stop()
+            player.playWhenReady = playing
+            activated = true
+            return true
+        } finally {
+            if (!activated) connection.pauseHere()
         }
     }
 
@@ -288,6 +423,10 @@ class RemoteControl @Inject constructor(
     // one call to the steered device: a get without a body, a post with one
     private suspend fun ask(path: String, body: JSONObject?): JSONObject? {
         val target = _target.value ?: return null
+        return call(target, path, body)
+    }
+
+    private suspend fun call(target: RemoteTarget, path: String, body: JSONObject?): JSONObject? {
         val live = host.liveDevice(target.id)
         if (live == null) {
             _reachable.value = false

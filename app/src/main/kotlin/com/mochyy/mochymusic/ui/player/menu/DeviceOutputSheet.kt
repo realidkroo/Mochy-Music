@@ -197,7 +197,7 @@ fun DeviceOutputSheet(onDismiss: () -> Unit) {
                     selected = !anyChosen && playingHere,
                     onClick = {
                         if (isCasting) cast?.disconnect()
-                        if (steeringId != null) link.remote.stop()
+                        if (steeringId != null) link.remote.bringPlaybackHere()
                         service?.setPreferredAudioDevice(null)
                     },
                 )
@@ -211,7 +211,7 @@ fun DeviceOutputSheet(onDismiss: () -> Unit) {
                         playing = device.isActive && playingHere,
                         onClick = {
                             if (isCasting) cast?.disconnect()
-                            if (steeringId != null) link.remote.stop()
+                            if (steeringId != null) link.remote.bringPlaybackHere()
                             service?.setPreferredAudioDevice(device.id)
                         },
                     )
