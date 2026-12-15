@@ -408,6 +408,12 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                                     onClick = { open("audio_lab") }
                                 )
                                 CategoryBubble(
+                                    title = stringResource(R.string.lab_audio_quality),
+                                    iconRes = R.drawable.graphic_eq,
+                                    selected = selected == "audio_quality",
+                                    onClick = { open("audio_quality") }
+                                )
+                                CategoryBubble(
                                     title = stringResource(R.string.settings_playback_category),
                                     iconRes = R.drawable.play,
                                     selected = selected == PlaybackSettingsRoute,

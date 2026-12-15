@@ -35,6 +35,7 @@ internal data class SettingsCategoryDef(
 
 internal val SettingsCategoriesCatalog: List<SettingsCategoryDef> = listOf(
     SettingsCategoryDef("audio_lab", "audio_lab", R.string.settings_audio_lab_category, R.drawable.equalizer),
+    SettingsCategoryDef("audio_quality", "audio_quality", R.string.aq_page_title, R.drawable.graphic_eq),
     SettingsCategoryDef("playback", PlaybackSettingsRoute, R.string.settings_playback_category, R.drawable.play),
     SettingsCategoryDef("now_playing", NowPlayingSettingsRoute, R.string.settings_now_playing, R.drawable.lyrics),
     SettingsCategoryDef("behaviour", "general_settings", R.string.settings_app_behaviour, R.drawable.settings),
@@ -51,6 +52,7 @@ internal fun findSettingsCategory(raw: String): SettingsCategoryDef? {
     val clean = raw.trim().lowercase().replace('-', '_')
     val mapped = when (clean) {
         "audio", "audiolab", "audio_lab" -> "audio_lab"
+        "audio_quality", "audioquality", "quality" -> "audio_quality"
         "playback", "playback_settings" -> "playback"
         "now_playing", "nowplaying", "now_playing_settings", "lyrics" -> "now_playing"
         "behaviour", "behavior", "general", "general_settings", "app_behaviour" -> "behaviour"
@@ -106,6 +108,11 @@ internal val LocalizedSettingsTitles = mapOf(
     "Hi-res output" to R.string.playback_hires,
     "Hi-fi resampler" to R.string.playback_hifi,
     "Audio Lab" to R.string.settings_audio_lab_category,
+    "Audio Quality" to R.string.aq_page_title,
+    "Use only studio version" to R.string.aq_studio_only,
+    "Play low quality first to replace loading lossless file" to R.string.aq_fast_start_upgrade,
+    "Streaming Order" to R.string.aq_streaming_order,
+    "Download Order" to R.string.aq_download_order,
     "Modules" to R.string.settings_modules_category,
     "Storage" to R.string.storage,
     "App behaviour" to R.string.settings_app_behaviour,
@@ -133,6 +140,7 @@ internal val LocalizedSettingsPages = mapOf(
     "Storage" to R.string.storage,
     "Security & privacy" to R.string.security_settings,
     "Audio Lab" to R.string.settings_audio_lab_category,
+    "Audio Quality" to R.string.aq_page_title,
     "Modules" to R.string.settings_modules_category,
     "Integrations" to R.string.integrations,
 )
@@ -213,13 +221,19 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Sharpest animated covers", "Now playing", NowPlayingSettingsRoute, "canvas animated cover motion apple music quality hd 4k sharp resolution", R.string.canvas_best_quality),
     SettingsEntry("Keep animated covers", "Now playing", NowPlayingSettingsRoute, "canvas animated cover keep cache save storage data spotify apple music offline", R.string.canvas_keep),
 
+    // Audio Quality
+    SettingsEntry("Audio Quality", "Audio Quality", "audio_quality", "bitrate stream high low medium auto lossless hi-res flac opus monochrome download order quality"),
+    SettingsEntry("Use only studio version", "Audio Quality", "audio_quality", "music video mv omv audio studio album version skit official", R.string.aq_studio_only),
+    SettingsEntry("Play low quality first to replace loading lossless file", "Audio Quality", "audio_quality", "fast start upgrade opus flac crossfade seamless lossless auto upgrade streaming", R.string.aq_fast_start_upgrade),
+    SettingsEntry("Streaming Order", "Audio Quality", "audio_quality", "source provider order apple music monochrome youtube navidrome priority reorder", R.string.aq_streaming_order),
+    SettingsEntry("Download Order", "Audio Quality", "audio_quality", "download source provider order unavailable fallback reorder", R.string.aq_download_order),
+
     // Audio Lab
-    SettingsEntry("Audio Lab", "Audio Lab", "audio_lab", "sound effects equalizer fx quality"),
+    SettingsEntry("Audio Lab", "Audio Lab", "audio_lab", "sound effects equalizer fx"),
     SettingsEntry("Transition", "Audio Lab", "crossmix_settings", "crossfade crossmix automix transition gapless blend"),
     SettingsEntry("Blend skips", "Audio Lab", "crossmix_settings", "skip next previous back crossfade seamless preload transition fade blend"),
     SettingsEntry("Equalizer", "Audio Lab", "equalizer", "eq bass treble band parametric graph autoeq headphones correction preset"),
     SettingsEntry("AutoEQ", "Audio Lab", "equalizer", "headphones earbuds correction harman database model"),
-    SettingsEntry("Audio Quality", "Audio Lab", "audio_quality", "bitrate stream high low lossless hi-res flac monochrome"),
     SettingsEntry("Audio Pass", "Audio Lab", "audio_pass", "dac usb output headphones bluetooth codec bit perfect exclusive"),
     SettingsEntry("Prefer USB DAC", "Audio Lab", "audio_pass", "usb dac headphones output external audio"),
     SettingsEntry("USB DAC passthrough", "Audio Lab", "audio_pass", "bit perfect bitperfect passthrough sample rate dac usb resample"),
@@ -238,8 +252,8 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Apple Music", "Module Manager", "module/applemusic", "apple music itunes subscription stream aac playlists albums history"),
     SettingsEntry("Spotify", "Module Manager", "module/spotify", "spotify module import playlists albums canvas links"),
     SettingsEntry("Monochrome", "Module Manager", "module/monochrome", "monochrome lossless flac hi-res tidal"),
-    SettingsEntry("Provider order", "Audio Lab", "audio_quality", "source order apple music monochrome youtube priority"),
-    SettingsEntry("YouTube Music", "Audio Lab", "audio_quality", "youtube turn off disable provider only monochrome apple music"),
+    SettingsEntry("Provider order", "Audio Quality", "audio_quality", "source order apple music monochrome youtube priority"),
+    SettingsEntry("YouTube Music", "Audio Quality", "audio_quality", "youtube turn off disable provider only monochrome apple music"),
 
     // Integrations
     SettingsEntry("YouTube Music", "Integrations", YouTubeSyncRoute, "youtube ytm sync account sign in likes library playlists history"),

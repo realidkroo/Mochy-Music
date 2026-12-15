@@ -12,13 +12,6 @@
     <string name="lab_transition_auto">Auto</string>
     <string name="lab_transition_manual">Manual</string>
     <string name="lab_transition_crossmix">CrossMix</string>
-    <string name="lab_quality_monochrome">Monochrome · Lossless</string>
-    <string name="lab_quality_apple_music">Apple Music · AAC</string>
-    <string name="lab_quality_youtube">YouTube · %1$s</string>
-    <string name="lab_quality_low">Low</string>
-    <string name="lab_quality_medium">Medium</string>
-    <string name="lab_quality_high">High</string>
-    <string name="lab_quality_auto">Auto</string>
     <string name="lab_effects_and_more">%1$s and %2$d more</string>
     <string name="lab_effect_reverb">Reverb</string>
     <string name="lab_effect_loudness">Loudness</string>

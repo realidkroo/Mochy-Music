@@ -56,8 +56,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.constants.AudioQuality
-import com.mochyy.mochymusic.constants.AudioQualityKey
 import com.mochyy.mochymusic.constants.CrossmixMode
 import com.mochyy.mochymusic.constants.CrossmixModeKey
 import com.mochyy.mochymusic.constants.DefaultTransitionMode
@@ -71,7 +69,6 @@ import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.AudioLabViewModel
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val Sketch = Color(0xFF6A6A70)
@@ -89,16 +86,6 @@ fun AudioLabScreen(
     val eightD by viewModel.eightD.collectAsState()
     val playback by viewModel.playback.collectAsState()
     val volume by viewModel.volume.collectAsState()
-    val (quality) = rememberEnumPreference(AudioQualityKey, defaultValue = AudioQuality.AUTO)
-    val order by viewModel.sources.order.collectAsState()
-    val modules by viewModel.sources.entries.collectAsState()
-    val youTubeOn by viewModel.sources.youTubeEnabled.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.sources.refresh() }
-    // whichever provider plays first sets what "quality" means
-    val firstProvider = order.firstOrNull { id ->
-        if (id == com.mochyy.mochymusic.modules.SourceModules.YouTubeId) youTubeOn
-        else modules.any { it.module.info.id == id && it.enabled && it.account is com.mochyy.mochymusic.module.AccountState.SignedIn }
-    }
     val (mode) = rememberEnumPreference(CrossmixModeKey, defaultValue = DefaultTransitionMode)
 
     val stage by viewModel.stage.collectAsState()
@@ -125,14 +112,6 @@ fun AudioLabScreen(
                 onClick = { navController.navigate("audio_fx") },
                 modifier = modifier,
             ) { FxSketch(active = effects.isNotEmpty()) }
-        }
-        val qualityCard: @Composable (Modifier) -> Unit = { modifier ->
-            SmallHubCard(
-                title = stringResource(R.string.lab_audio_quality),
-                status = qualityName(quality, firstProvider),
-                onClick = { navController.navigate("audio_quality") },
-                modifier = modifier,
-            ) { QualitySketch(quality, firstProvider) }
         }
         val transition: @Composable (Modifier) -> Unit = { modifier ->
             SmallHubCard(
@@ -173,7 +152,6 @@ fun AudioLabScreen(
                         effect(Modifier.weight(1f).fillMaxHeight())
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-                        qualityCard(Modifier.weight(1f).fillMaxHeight())
                         transition(Modifier.weight(1f).fillMaxHeight())
                         pass(Modifier.weight(1f).fillMaxHeight())
                     }
@@ -182,7 +160,6 @@ fun AudioLabScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     equalizer(Modifier)
                     effect(Modifier)
-                    qualityCard(Modifier)
                     transition(Modifier)
                     pass(Modifier)
                 }
@@ -209,24 +186,6 @@ private fun equalizerStatus(eq: EqSettings, userPresets: Map<String, String>): S
     val curve = eq.presetId?.let { id -> EqPresets.BuiltIn.firstOrNull { it.id == id }?.name ?: userPresets[id] } ?: custom
     val correction = eq.correction?.takeIf { eq.correctionEnabled }?.model
     return (if (correction != null) "$curve · $correction" else curve).uppercase()
-}
-
-@Composable
-private fun qualityName(q: AudioQuality, firstProvider: String?): String = when (firstProvider) {
-    com.mochyy.mochymusic.module.monochrome.MonochromeModule.Id -> stringResource(R.string.lab_quality_monochrome)
-    com.mochyy.mochymusic.module.ServiceIds.APPLE_MUSIC -> stringResource(R.string.lab_quality_apple_music)
-    com.mochyy.mochymusic.module.ServiceIds.NAVIDROME -> "Navidrome · Lossless"
-    else -> stringResource(
-        R.string.lab_quality_youtube,
-        stringResource(
-            when (q) {
-                AudioQuality.LOW -> R.string.lab_quality_low
-                AudioQuality.MEDIUM -> R.string.lab_quality_medium
-                AudioQuality.HIGH -> R.string.lab_quality_high
-                else -> R.string.lab_quality_auto
-            },
-        ),
-    )
 }
 
 /** the equalizer's and effects' card, a green dot and the state in small type with the name under it */
@@ -401,33 +360,6 @@ private fun BoxScope.FxSketch(active: Boolean) {
                 }
             },
     )
-}
-
-@Composable
-private fun BoxScope.QualitySketch(quality: AudioQuality, firstProvider: String?) {
-    val fine = when {
-        firstProvider == com.mochyy.mochymusic.module.monochrome.MonochromeModule.Id -> 1f
-        firstProvider == com.mochyy.mochymusic.module.ServiceIds.NAVIDROME -> 1f
-        firstProvider == com.mochyy.mochymusic.module.ServiceIds.APPLE_MUSIC -> 0.65f
-        quality == AudioQuality.LOW -> 0f
-        quality == AudioQuality.MEDIUM -> 0.35f
-        else -> 0.65f
-    }
-    val resolution = animateFloatAsState(fine, tween(600), label = "res")
-    Canvas(Modifier.fillMaxHeight().width(120.dp).align(Alignment.CenterEnd).padding(end = 14.dp)) {
-        val res = resolution.value
-        val step = (5f - 3.6f * res).dp.toPx()
-        val levels = (3 + 12 * res).roundToInt()
-        var x = 0f
-        while (x < size.width) {
-            val p = x / size.width
-            val a = (0.35f + 0.35f * sin(p * 23f) + 0.3f * sin(p * 57f + 1f)).coerceIn(0f, 1f) * (1f - p * 0.6f)
-            val q = (a * levels).roundToInt() / levels.toFloat()
-            val half = q * size.height * 0.32f
-            drawLine(Sketch, Offset(x, size.height / 2 - half), Offset(x, size.height / 2 + half), (step * 0.55f).coerceAtLeast(1.dp.toPx()))
-            x += step
-        }
-    }
 }
 
 /** a usb-c plug on its cable, brighter while a dac is plugged in */

@@ -170,27 +170,38 @@ internal fun LazyListScope.settingsGridItems(
                 text = stringResource(R.string.settings_grid_section_audio),
                 topPadding = if (recommendations.isNotEmpty()) 22.dp else 2.dp,
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(SettingsGridGap),
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(SettingsGridGap)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(SettingsGridGap),
+                ) {
+                    SettingsGridCard(
+                        title = stringResource(R.string.settings_audio_lab_category),
+                        iconRes = R.drawable.equalizer,
+                        selected = selected == "audio_lab",
+                        transformKey = if (enableExpandTransform) settingsCardTransformKey("audio_lab") else null,
+                        onClick = { openFromGridCard("audio_lab") },
+                        modifier = Modifier.weight(1f),
+                        artwork = { AudioLabCardArtwork() },
+                    )
+                    SettingsGridCard(
+                        title = stringResource(R.string.settings_playback_category),
+                        iconRes = R.drawable.play,
+                        selected = selected == PlaybackSettingsRoute,
+                        transformKey = if (enableExpandTransform) settingsCardTransformKey(PlaybackSettingsRoute) else null,
+                        onClick = { openFromGridCard(PlaybackSettingsRoute) },
+                        modifier = Modifier.weight(1f),
+                        artwork = { PlaybackCardArtwork() },
+                    )
+                }
                 SettingsGridCard(
-                    title = stringResource(R.string.settings_audio_lab_category),
-                    iconRes = R.drawable.equalizer,
-                    selected = selected == "audio_lab",
-                    transformKey = if (enableExpandTransform) settingsCardTransformKey("audio_lab") else null,
-                    onClick = { openFromGridCard("audio_lab") },
-                    modifier = Modifier.weight(1f),
-                    artwork = { AudioLabCardArtwork() },
-                )
-                SettingsGridCard(
-                    title = stringResource(R.string.settings_playback_category),
-                    iconRes = R.drawable.play,
-                    selected = selected == PlaybackSettingsRoute,
-                    transformKey = if (enableExpandTransform) settingsCardTransformKey(PlaybackSettingsRoute) else null,
-                    onClick = { openFromGridCard(PlaybackSettingsRoute) },
-                    modifier = Modifier.weight(1f),
-                    artwork = { PlaybackCardArtwork() },
+                    title = stringResource(R.string.lab_audio_quality),
+                    iconRes = R.drawable.graphic_eq,
+                    selected = selected == "audio_quality",
+                    transformKey = if (enableExpandTransform) settingsCardTransformKey("audio_quality") else null,
+                    onClick = { openFromGridCard("audio_quality") },
+                    modifier = Modifier.fillMaxWidth(),
+                    artwork = { AudioQualityCardArtwork() },
                 )
             }
         }
@@ -856,6 +867,35 @@ private fun BoxScope.AudioLabCardArtwork() {
                             color = barColor,
                             topLeft = Offset(baseX + gap, -18.dp.toPx()),
                             size = Size(barW, 74.dp.toPx()),
+                            cornerRadius = corner,
+                        )
+                    }
+                }
+            },
+    )
+}
+
+@Composable
+private fun BoxScope.AudioQualityCardArtwork() {
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .drawWithCache {
+                val accent = Color(0xFF334957)
+                val muted = Color(0xFF263540)
+                val barW = 7.dp.toPx()
+                val gap = 12.dp.toPx()
+                val corner = CornerRadius(barW / 2f, barW / 2f)
+                val heights = floatArrayOf(0.26f, 0.48f, 0.72f, 0.42f, 0.86f, 0.62f, 0.34f, 0.56f, 0.30f)
+                val startX = size.width - (heights.size * gap) - 18.dp.toPx()
+                val midY = size.height * 0.5f
+                onDrawBehind {
+                    heights.forEachIndexed { index, frac ->
+                        val h = size.height * frac
+                        drawRoundRect(
+                            color = if (index % 2 == 0) accent else muted,
+                            topLeft = Offset(startX + index * gap, midY - h / 2f),
+                            size = Size(barW, h),
                             cornerRadius = corner,
                         )
                     }
