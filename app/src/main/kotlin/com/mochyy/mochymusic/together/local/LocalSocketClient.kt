@@ -8,7 +8,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.io.BufferedInputStream
-import java.io.OutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -24,7 +23,7 @@ class LocalSocketClient(
     private val onDrop: (code: Int, reason: String) -> Unit,
 ) : RoomLink {
     @Volatile private var socket: Socket? = null
-    @Volatile private var output: OutputStream? = null
+    @Volatile private var writer: WsWriter? = null
     private val dropped = AtomicBoolean(false)
 
     override fun open() {
@@ -32,10 +31,10 @@ class LocalSocketClient(
             try {
                 val address = InetAddress.getByName(host)
                 if (!LanHttpClient.isLocalOrLoopbackAddress(address)) return@thread drop(-1, "not_local")
-                val s = Socket().apply {
-                    connect(InetSocketAddress(address, port), 5_000)
-                    soTimeout = 60_000
-                }
+                // not inside apply: "port" would be the new socket's own there, which is 0
+                val s = Socket()
+                s.connect(InetSocketAddress(address, port), 5_000)
+                s.soTimeout = 60_000
                 socket = s
                 val input = BufferedInputStream(s.getInputStream())
                 val out = s.getOutputStream()
@@ -44,13 +43,13 @@ class LocalSocketClient(
                 out.flush()
                 val (status, headers) = WsFrames.readHead(input) ?: return@thread drop(-1, "no_answer")
                 if (!status.contains(" 101 ") || headers["sec-websocket-accept"] != WsFrames.acceptFor(key)) return@thread drop(4004, "no_room")
-                output = out
+                writer = WsWriter(out, masked = true)
                 onOpen()
                 while (true) {
                     val frame = WsFrames.read(input)
                     when (frame.opcode) {
                         WsFrames.Text -> runCatching { Json.parseToJsonElement(frame.payload.toString(Charsets.UTF_8)).jsonObject }.getOrNull()?.let(onMessage)
-                        WsFrames.Ping -> write(WsFrames.Pong, frame.payload)
+                        WsFrames.Ping -> writer?.send(WsFrames.Pong, frame.payload)
                         WsFrames.Close -> return@thread drop(1000, "closed")
                     }
                 }
@@ -60,24 +59,26 @@ class LocalSocketClient(
         }
     }
 
-    override fun send(message: JsonObject): Boolean = write(WsFrames.Text, message.toString().toByteArray())
+    override fun send(message: JsonObject): Boolean = writer?.send(WsFrames.Text, message.toString().toByteArray()) ?: false
 
     override fun close() {
         dropped.set(true)
-        write(WsFrames.Close, byteArrayOf(0x03, 0xE8.toByte()))
-        runCatching { socket?.close() }
+        val line = socket
+        val writer = writer
         socket = null
-        output = null
-    }
-
-    @Synchronized
-    private fun write(opcode: Int, payload: ByteArray): Boolean {
-        val out = output ?: return false
-        return runCatching { WsFrames.write(out, opcode, payload, masked = true) }.isSuccess
+        this.writer = null
+        if (writer == null) {
+            runCatching { line?.close() }
+            return
+        }
+        // after the goodbye, so the room hears this phone left
+        writer.send(WsFrames.Close, byteArrayOf(0x03, 0xE8.toByte()))
+        writer.finish { runCatching { line?.close() } }
     }
 
     private fun drop(code: Int, reason: String) {
         runCatching { socket?.close() }
+        writer?.finish()
         if (dropped.compareAndSet(false, true)) onDrop(code, reason)
     }
 }
