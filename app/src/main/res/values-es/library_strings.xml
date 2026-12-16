@@ -147,4 +147,56 @@
     <string name="lib_added_when">Añadido %1$s</string>
     <string name="lib_added_earlier">Anteriormente</string>
     <string name="lib_nothing_matches">Nada por aquí coincide con \"%1$s\"</string>
+    <string name="lib_transfer_failed_offline">Sin conexión a internet</string>
+    <string name="lib_transfer_failed_no_source">No hay fuente de descarga disponible</string>
+    <string name="lib_transfer_failed_unavailable">La transmisión expiró o no está disponible</string>
+    <string name="lib_transfer_failed_storage">No hay suficiente espacio de almacenamiento</string>
+    <string name="lib_transfer_failed_unplugged">Las descargas están desconectadas en el Administrador de apps</string>
+    <string name="lib_count_downloaded">%1$s descargadas</string>
+    <string name="lib_downloaded_liked">Canciones que te gustan descargadas</string>
+    <string name="lib_albums_downloaded_subtitle">Álbumes con canciones que descargaste.</string>
+    <string name="lib_artists_downloaded_subtitle">Artistas con canciones que descargaste.</string>
+    <string name="lib_playlists_downloaded_subtitle">Playlists con canciones que descargaste.</string>
+    <string name="library_tab_offline">Sin conexión</string>
+    <string name="library_offline_search">Buscar música sin conexión</string>
+    <string name="lib_local_your_folders">Tus carpetas</string>
+    <string name="lib_local_add_folder">Agregar carpeta</string>
+    <string name="lib_local_view_tree">Árbol</string>
+    <string name="lib_local_view_every">Todas las carpetas</string>
+    <string name="lib_local_view_label">Mostrar carpetas como</string>
+    <string name="lib_local_open_folder">Abrir %1$s</string>
+    <string name="menu_go_to_folder">Ir a la carpeta</string>
+    <string name="lib_move_to_local">Mover a Local</string>
+    <plurals name="lib_moved_to_local">
+        <item quantity="one">Se movió %d canción a Local</item>
+        <item quantity="many">Se movieron %d canciones a Local</item>
+        <item quantity="other">Se movieron %d canciones a Local</item>
+    </plurals>
+    <string name="lib_local_manage_folders">Administrar carpetas</string>
+    <string name="lib_folder_phone">Teléfono</string>
+    <string name="lib_folder_sd_card">Tarjeta SD</string>
+    <string name="lib_folder_other_files">Otros archivos</string>
+    <string name="lib_folder_folders">Carpetas</string>
+    <string name="lib_folder_search">Buscar en %1$s</string>
+    <string name="lib_folder_subtitle">%1$s · %2$s</string>
+    <plurals name="lib_folder_count">
+        <item quantity="one">%d carpeta</item>
+        <item quantity="many">%d carpetas</item>
+        <item quantity="other">%d carpetas</item>
+    </plurals>
+    <plurals name="lib_folder_song_count">
+        <item quantity="one">%d canción</item>
+        <item quantity="many">%d canciones</item>
+        <item quantity="other">%d canciones</item>
+    </plurals>
+    <string name="lib_folder_add_to_queue">Agregar la carpeta a la cola</string>
+    <string name="lib_format_khz">%1$s kHz</string>
+    <string name="lib_format_kbps">%1$d kbps</string>
+    <string name="lib_folder_queued">Se agregó %1$s a la cola</string>
+    <string name="lib_offline_just_downloaded">Recién descargadas</string>
+    <string name="lib_offline_empty">Todavía no hay nada guardado sin conexión</string>
+    <string name="music_folders_title">Carpetas de música</string>
+    <string name="music_folders_scan_here">Buscar aquí</string>
+    <string name="music_folders_options">Carpetas</string>
+    <string name="music_folders_whole_phone">Buscar en todo el teléfono</string>
 </resources>

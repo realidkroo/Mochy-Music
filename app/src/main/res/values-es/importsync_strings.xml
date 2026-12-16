@@ -16,7 +16,7 @@
     <string name="import_sync_import_title">Importar</string>
     <string name="import_sync_sync_title">Sincronización</string>
     <string name="import_sync_sync_desc_connected">Cuenta de YouTube conectada: listas, me gusta e historial</string>
-    <string name="import_sync_tunemymusic_title">TuneMyMusic CSV</string>
+    <string name="import_sync_tunemymusic_title">CSV de TuneMyMusic</string>
     <string name="import_sync_backup_title">Copia de seguridad</string>
     <string name="import_sync_export_csv_title">Exportar a Mochy CSV</string>
     <string name="import_sync_exporting">Exportando…</string>

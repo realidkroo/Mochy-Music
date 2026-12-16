@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="libexpose_title">Acceso a playlists</string>
+    <string name="libexpose_explain">%1$s puede enviar a su servicio los nombres, los ID de canciones, los títulos y los artistas de las playlists que elijas. El acceso de edición también le permite renombrar una playlist y cambiar o quitar canciones. Los cambios se aplican al instante.</string>
+    <string name="libexpose_startup">Sincronizar al abrir la app</string>
+    <string name="libexpose_empty">Todavía no hay playlists locales editables.</string>
+    <string name="libexpose_read">Lectura</string>
+    <string name="libexpose_edit">Edición</string>
+    <string name="libexpose_revoke">Revocar todo</string>
+</resources>
