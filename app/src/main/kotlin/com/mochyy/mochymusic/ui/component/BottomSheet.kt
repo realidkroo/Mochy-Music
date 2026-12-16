@@ -774,7 +774,7 @@ fun BottomSheet(
         }
     }
 
-// isolates the expanded flag read so settling open or starting close never recomposes the whole sheet
+// isolates the expanded flag read so settling open or starting close never recomposes the whole sheet, and keeps expandedModifier attached across a pull-down drag so detaching it mid-drag doesn't cancel the gesture
 @Composable
 private fun SheetExpandedHost(
     state: BottomSheetState,
@@ -784,7 +784,7 @@ private fun SheetExpandedHost(
 ) {
     Box(
         modifier = modifier
-            .then(if (state.isExpanded) expandedModifier else Modifier)
+            .then(if (state.isExpandedOrExpanding) expandedModifier else Modifier)
             .fillMaxSize()
             .nestedScroll(remember(state) { state.preUpPostDownNestedScrollConnection }),
         content = content,
