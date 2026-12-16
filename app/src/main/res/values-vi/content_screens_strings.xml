@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="about_app">Giới thiệu ứng dụng</string>
-    <string name="about_app_description">Mochy Music là một ứng dụng nghe nhạc,\nnhưng khá là thú vị đấy.</string>
+    <string name="about_app_description">Dragon Music là một ứng dụng nghe nhạc,\nnhưng khá là thú vị đấy.</string>
     <string name="about_actions">Hành động</string>
     <string name="about_support_me">Ủng hộ mình với nhé :3 \u2192</string>
-    <string name="about_github">GitHub của Mochy Music \u2192</string>
+    <string name="about_github">GitHub của Dragon Music \u2192</string>
     <string name="about_meet_lead_dev">Đội ngũ phát triển chính</string>
     <string name="about_we_wont_exist">Ứng dụng sẽ không tồn tại nếu thiếu họ</string>
     <string name="about_and_more">Và nhiều người khác \u2192</string>
