@@ -54,7 +54,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-// on a day monochrome played its fifteenth song the sheet comes up once, a moment after the player is closed, and whenever someone taps "Support Monochrome"
+// on a day monochrome played its fourth and fifteenth songs the sheet comes up, a moment after the player is closed, and whenever someone taps "Support Monochrome"
 @Composable
 fun MonochromeSupportPrompt(playerOpen: () -> Boolean) {
     val context = LocalContext.current

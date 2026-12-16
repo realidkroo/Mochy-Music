@@ -1434,10 +1434,11 @@ val AmazonMusicInstancesKey = stringPreferencesKey("amazon_music_instances_list"
 val StreamingInstancesKey = stringPreferencesKey("streamingInstances")
 val QobuzInstancesKey = stringPreferencesKey("qobuzInstances")
 val MonochromeInstancesKey = stringPreferencesKey("monochromeInstances")
-// the monochrome support sheet: songs played from it on the day counted, that day, and the day the sheet last came up
+// the monochrome support sheet: songs played from it on the day counted, that day, and the day & play milestone the sheet last came up for
 val MonochromeSongsTodayKey = intPreferencesKey("monochromeSongsToday")
 val MonochromeSongsDayKey = longPreferencesKey("monochromeSongsDay")
 val MonochromeSupportShownDayKey = longPreferencesKey("monochromeSupportShownDay")
+val MonochromeSupportShownCountKey = intPreferencesKey("monochromeSupportShownCount")
 
 val MusicHapticsEnabledKey = booleanPreferencesKey("musicHapticsEnabled")
 val MusicHapticsSensitivityKey = stringPreferencesKey("musicHapticsSensitivity")
