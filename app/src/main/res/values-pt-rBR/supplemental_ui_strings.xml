@@ -1,8 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="supplemental_support_enjoying">Está gostando do Mochy Music?</string>
+    <string name="supplemental_support_enjoying">Está gostando do Dragon Music?</string>
     <string name="supplemental_support_title">Apoie o desenvolvimento do Mochy!</string>
-    <string name="supplemental_support_body">obrigado por experimentar! Ah, e o Mochy Music sempre será gratuito, para sempre! &lt;3\n\nSeria muito útil se você apoiasse o desenvolvedor, não importa o valor!! &lt;3\nDeixar uma estrela no repositório do Mochy já ajuda bastante. E obrigado novamente!</string>
+    <string name="supplemental_support_body">obrigado por experimentar! Ah, e o Dragon Music sempre será gratuito, para sempre! &lt;3\n\nSeria muito útil se você apoiasse o desenvolvedor, não importa o valor!! &lt;3\nDeixar uma estrela no repositório do Mochy já ajuda bastante. E obrigado novamente!</string>
     <string name="supplemental_support_donate">Faça uma doação!</string>
     <string name="supplemental_support_star">Deixe uma estrela no repositório!</string>
     <string name="supplemental_support_dismiss">Tirem esses pedintes daqui, não!</string>
