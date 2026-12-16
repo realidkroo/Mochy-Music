@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="about_app">Uygulama hakkında</string>
-    <string name="about_mochy_music_version">Mochy Music | %1$s</string>
-    <string name="about_app_description">Mochy Music bir müzik uygulaması ama\nbiraz da havalı.</string>
+    <string name="about_mochy_music_version">Dragon Music | %1$s</string>
+    <string name="about_app_description">Dragon Music bir müzik uygulaması ama\nbiraz da havalı.</string>
     <string name="about_actions">Eylemler</string>
     <string name="about_support_me">Lütfen beni destekle :3 →</string>
-    <string name="about_github">Mochy Music github →</string>
+    <string name="about_github">Dragon Music github →</string>
     <string name="about_meet_lead_dev">Baş geliştiriciyle tanış</string>
     <string name="about_we_wont_exist">Onlar olmasaydı var olamazdık</string>
     <string name="about_and_more">Ve daha fazlası →</string>
