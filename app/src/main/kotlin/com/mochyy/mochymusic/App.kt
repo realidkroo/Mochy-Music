@@ -345,7 +345,7 @@ class App : Application(), SingletonImageLoader.Factory {
                 add(SvgDecoder.Factory())
                 add(com.mochyy.mochymusic.utils.ImageRetry)
             }
-            crossfade(160)
+            crossfade(300)
             allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
             allowRgb565(true)
 

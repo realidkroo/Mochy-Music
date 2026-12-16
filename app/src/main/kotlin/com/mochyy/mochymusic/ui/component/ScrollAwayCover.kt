@@ -183,8 +183,8 @@ fun ScrollAwayCover(
                     ),
                 content = content,
             )
-            val appObscured = com.mochyy.mochymusic.LocalAppContentObscured.current
             if (needsBlurLayer && highQuality) {
+                // high quality: the same recording blurred more as it scrolls; fading a fixed blur over the sharp frame made its text bloom
                 DownscaledBlur(
                     radius = {
                         val p = progress()
@@ -192,7 +192,6 @@ fun ScrollAwayCover(
                     },
                     tileMode = Shader.TileMode.CLAMP,
                     mask = null,
-                    obscured = { appObscured.value },
                     modifier = Modifier
                         .matchParentSize()
                         .graphicsLayer {
@@ -203,6 +202,7 @@ fun ScrollAwayCover(
                     drawLayer(frame)
                 }
             } else if (needsBlurLayer) {
+                // low quality: one fixed blur at downscaled resolution faded in, saving 4x pixels over a full-res cover blur
                 DownscaledBlur(
                     radius = {
                         val p = progress()
@@ -210,7 +210,6 @@ fun ScrollAwayCover(
                     },
                     tileMode = Shader.TileMode.CLAMP,
                     mask = null,
-                    obscured = { appObscured.value },
                     modifier = Modifier
                         .matchParentSize()
                         .graphicsLayer {

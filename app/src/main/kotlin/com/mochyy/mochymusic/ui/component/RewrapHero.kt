@@ -40,7 +40,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.LocalDatabase
@@ -153,8 +152,7 @@ internal fun RewrapHeroPage(
     onShare: (RewrapHeroCard) -> Unit,
 ) {
     val peek = LocalHeroPeek.current
-    // stop ticking the rewrap clock when swiped offscreen, scrolled away, or covered by the player
-    val seconds = rememberHeroClock(running = { !held() && kotlin.math.abs(pageOffset()) < 0.999f })
+    val seconds = rememberHeroClock(running = { !held() })
     PageWipe(pageOffset = pageOffset, curve = wipeCurve, blur = transitionBlur, peek = peek) {
         Box(
             modifier = Modifier
@@ -245,23 +243,20 @@ private fun RewrapHeroArt(card: RewrapHeroCard, seconds: () -> Float) {
     }
 }
 
+// the card's own clock; it stands still while home is covered or moving, so nothing redraws under the player
 @Composable
 private fun rememberHeroClock(running: () -> Boolean): () -> Float {
     val time = remember { mutableFloatStateOf(0f) }
-    val currentRunning by androidx.compose.runtime.rememberUpdatedState(running)
-    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
-            var last = -1L
-            while (isActive) {
-                if (!currentRunning()) {
-                    snapshotFlow { currentRunning() }.first { it }
-                    last = -1L
-                }
-                withInfiniteAnimationFrameNanos { now ->
-                    if (last >= 0L) time.floatValue += ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
-                    last = now
-                }
+    LaunchedEffect(Unit) {
+        var last = -1L
+        while (isActive) {
+            if (!running()) {
+                snapshotFlow { running() }.first { it }
+                last = -1L
+            }
+            withInfiniteAnimationFrameNanos { now ->
+                if (last >= 0L) time.floatValue += ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
+                last = now
             }
         }
     }

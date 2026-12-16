@@ -1902,7 +1902,6 @@ fun HomeScreen(
                             foundationColor = backgroundColor,
                             direction = BlurDirection.BottomToTop,
                             steps = 3,
-                            obscured = { obscuredState.value },
                             modifier = Modifier.fillMaxSize()
                         )
                     }

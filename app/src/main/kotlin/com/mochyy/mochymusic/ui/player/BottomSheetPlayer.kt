@@ -463,12 +463,13 @@ private fun PlayerSheet(
     }
     // collect studio requests inside an effect so settings triggers skip root recomposition
     val handledStudioRequest = remember { androidx.compose.runtime.mutableLongStateOf(playerConnection.studioRequests.value) }
+    val currentSheetState by androidx.compose.runtime.rememberUpdatedState(state)
     LaunchedEffect(playerConnection) {
         playerConnection.studioRequests.collect { studioRequest ->
             if (studioRequest == handledStudioRequest.longValue) return@collect
             handledStudioRequest.longValue = studioRequest
-            state.expandSoft()
-            androidx.compose.runtime.snapshotFlow { state.isExpanded }.first { it }
+            currentSheetState.expandSoft()
+            androidx.compose.runtime.snapshotFlow { currentSheetState.isExpanded }.first { it }
             kotlinx.coroutines.delay(180)
             openStudio()
         }

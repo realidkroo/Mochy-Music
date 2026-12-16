@@ -124,7 +124,7 @@ private val PlaylistQuadAlignments = listOf(
     Alignment.BottomEnd,
 )
 
-// cap decode size and stamp a canonical memory cache key so shared transitions hit ram directly
+// caps decode size for both online urls and local file covers so scrolling never decodes full-res art
 @Composable
 private fun rememberThumbnailRequest(url: String?, sizePx: Int): Any? {
     if (url == null) return null
@@ -133,7 +133,6 @@ private fun rememberThumbnailRequest(url: String?, sizePx: Int): Any? {
         val resized = url.resize(sizePx, sizePx)
         ImageRequest.Builder(context)
             .data(resized)
-            .memoryCacheKey("$resized@$sizePx")
             .size(sizePx)
             .build()
     }

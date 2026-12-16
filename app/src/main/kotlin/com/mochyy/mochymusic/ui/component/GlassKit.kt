@@ -235,8 +235,7 @@ fun Modifier.glassRoot(state: GlassState, isActive: () -> Boolean = { true }): M
             glassNodeFor(state.renderNode, width, height)
         } else null
 
-        // skip redundant state writes when the same render node is reused
-        if (state.renderNode !== node) state.renderNode = node
+        state.renderNode = node
         var wasRecording = false
 
         onDrawWithContent {
@@ -307,8 +306,8 @@ internal fun glassDownscale(effectiveRadius: Float, low: Boolean = false): Int =
     else -> 1
 }
 
-// blur quality chosen in appearance, scoped so changes only recompose glass readers
-val LocalBlurQuality = androidx.compose.runtime.compositionLocalOf { DefaultBlurQuality }
+/** The blur quality chosen in Appearance, for every glass surface under it. */
+val LocalBlurQuality = androidx.compose.runtime.staticCompositionLocalOf { DefaultBlurQuality }
 
 // flagship chips that don't always declare a performance class; anything else waits for one
 private val StrongGlassChips = listOf(

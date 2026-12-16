@@ -267,8 +267,8 @@ fun <A> rememberFeaturedArtists(key: Any?, artists: () -> List<A>, id: (A) -> St
     return featured
 }
 
-// composition local scoped to playlist header so resolving cover url never recomposes the whole detail scaffold
-internal val LocalPlaylistFramedCover = androidx.compose.runtime.compositionLocalOf<(@Composable (Modifier) -> Unit)?> { null }
+// passes the scaffold's cover composable down to PlaylistHeader when classic or minimal style draws a framed cover
+internal val LocalPlaylistFramedCover = staticCompositionLocalOf<(@Composable (Modifier) -> Unit)?> { null }
 
 /** the cover band at the top of a playlist, shared by the header item and the backdrop behind it */
 @Composable
@@ -541,13 +541,11 @@ private fun PlaylistCoverBackdrop(
     background: State<Color>,
 ) {
     val context = LocalContext.current
-    // cap backdrop decode size and match canonical placeholder key from list cards so transitions hit ram directly
+    // the card already holds the 544px copy in memory, so that shows instantly while the sharp one loads
     val request = remember(coverUrl) {
-        val placeholderUrl = coverUrl?.resize(544, 544)
         ImageRequest.Builder(context)
-            .data(coverUrl?.resize(800, 800))
-            .size(800, 800)
-            .placeholderMemoryCacheKey(placeholderUrl?.let { "$it@544" })
+            .data(coverUrl?.resize(1200, 1200))
+            .placeholderMemoryCacheKey(coverUrl?.resize(544, 544))
             .build()
     }
     // before android 12 the whole frame can't blur, so the picture alone goes soft from a copy blurred once off the main thread
@@ -744,8 +742,8 @@ internal fun PlaylistTopBar(
         .padding(start = 26.dp, end = 30.dp)
 
     Box(modifier = Modifier.fillMaxWidth()) {
-        val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
         if (showChrome) {
+            // the theme colour underneath keeps the sharp rows from showing through the frost
             ProgressiveGlassBackground(
                 state = glassState,
                 maxBlurRadius = { 34f },
@@ -753,7 +751,6 @@ internal fun PlaylistTopBar(
                 foundationColor = background.value,
                 direction = BlurDirection.BottomToTop,
                 steps = 3,
-                obscured = { obscured.value },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(statusBarTop + 96.dp)
@@ -1037,13 +1034,11 @@ private fun BackPill(
 // the frosted fill of the collapsed back pill; clipped and bordered by the parent so its blur target never resizes
 @Composable
 private fun BoxScope.BackPillGlass(glassState: GlassState, tint: State<Color>) {
-    val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
     GlassPillBackground(
         state = glassState,
         blurRadius = { 28f },
         tint = Color.White.copy(alpha = 0.12f),
         foundationColor = tint.value,
-        obscured = { obscured.value },
         modifier = Modifier.matchParentSize()
     )
 }
@@ -1304,9 +1299,7 @@ internal fun PlayPill(isPlaying: Boolean, onClick: () -> Unit) {
     val contentTint = if (LookTheme.pureOutline) LookTheme.ink ?: Color.White else PillContent
     val initialPlaying = remember { isPlaying }
     var everToggled by remember { mutableStateOf(false) }
-    androidx.compose.runtime.SideEffect {
-        if (isPlaying != initialPlaying && !everToggled) everToggled = true
-    }
+    if (isPlaying != initialPlaying && !everToggled) everToggled = true
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -1610,10 +1603,9 @@ fun PlaylistTrackRow(
     liked: Boolean? = null,
     onLikeClick: (() -> Unit)? = null,
 ) {
+    // only allocate selection animatable and coroutine scope once a row is actually selected
     var everSelected by remember { mutableStateOf(selected) }
-    androidx.compose.runtime.SideEffect {
-        if (selected && !everSelected) everSelected = true
-    }
+    if (selected && !everSelected) everSelected = true
     val bandModifier = if (everSelected) {
         val band = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(if (selected) 1f else 0f, tween(180))
         Modifier.selectedRowBand { band.value }
@@ -1851,7 +1843,7 @@ fun FeaturedArtistsRow(
             contentPadding = PaddingValues(horizontal = PlaylistInset),
             horizontalArrangement = Arrangement.spacedBy(15.dp),
         ) {
-            items(items = artists, key = { it.id }, contentType = { "featuredArtist" }) { artist ->
+            items(items = artists, key = { it.id }) { artist ->
                 val looked = rememberArtistThumbnail(artist.id.takeIf { artist.thumbnailUrl == null }, artist.name)
                 val thumbnail = artist.thumbnailUrl ?: looked.value
                 Column(

@@ -1,3 +1,5 @@
+// DataStore.kt
+
 package com.mochyy.mochymusic.utils
 
 import android.content.Context
@@ -7,7 +9,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -16,19 +17,19 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.mochyy.mochymusic.extensions.toEnum
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.properties.ReadOnlyProperty
 
 private val Context.settingsFile: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 @Volatile private var sealedSettings: SecretPreferences? = null
 
-// global settings store with secrets encrypted on disk and decrypted once in memory
+// the settings store everyone reads and writes, with the secrets in it sealed on disk by the vault
 val Context.dataStore: DataStore<Preferences>
     get() = sealedSettings ?: synchronized(SecretPreferences) {
         sealedSettings ?: SecretPreferences(applicationContext.settingsFile).also { sealedSettings = it }
@@ -36,11 +37,10 @@ val Context.dataStore: DataStore<Preferences>
 
 object PreferencesCache {
 
-    // per-key states isolate preference writes so changing one key never invalidates unrelated readers
-    private val keyStates = ConcurrentHashMap<Preferences.Key<*>, MutableState<Any?>>()
     private val snapshotState = mutableStateOf(emptyPreferences())
     private val lock = Any()
 
+    // raw prefs last heard from disk plus any local writes still flushing so toggles move on the very next frame
     private var diskPrefs: Preferences = emptyPreferences()
     private val pending = HashMap<Preferences.Key<*>, Pair<Any?, Long>>()
     private var writeSeq = 0L
@@ -55,13 +55,6 @@ object PreferencesCache {
 
     val snapshot: State<Preferences> get() = snapshotState
 
-    @PublishedApi
-    @Suppress("UNCHECKED_CAST")
-    internal fun <T> stateFor(key: Preferences.Key<T>): State<T?> {
-        val state = keyStates.computeIfAbsent(key) { mutableStateOf(plain[key]) }
-        return state as State<T?>
-    }
-
     @Suppress("UNCHECKED_CAST")
     private fun applyPendingLocked(base: Preferences): Preferences {
         if (pending.isEmpty()) return base
@@ -74,34 +67,14 @@ object PreferencesCache {
         return mutable.toPreferences()
     }
 
-    // apply only changed key values inside a coordinated snapshot so compose readers stay thread-safe and narrow
     private fun publishLocked(merged: Preferences) {
-        val prev = plain
         plain = merged
-        val changed = ArrayList<Pair<MutableState<Any?>, Any?>>()
-        if (keyStates.isNotEmpty()) {
-            for ((key, state) in keyStates) {
-                val next = merged[key]
-                if (prev[key] != next || state.value != next) {
-                    changed.add(state to next)
-                }
-            }
-        }
-        val snapshotChanged = prev != merged
-        if (changed.isEmpty() && !snapshotChanged) return
-        Snapshot.withMutableSnapshot {
-            for (i in 0 until changed.size) {
-                changed[i].first.value = changed[i].second
-            }
-            if (snapshotChanged) {
-                snapshotState.value = merged
-            }
-        }
+        snapshotState.value = merged
     }
 
     fun start(context: Context, scope: CoroutineScope) {
         val store = context.applicationContext.dataStore
-        scope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
             store.data.collect { prefs ->
                 synchronized(lock) {
                     diskPrefs = prefs
@@ -133,6 +106,7 @@ object PreferencesCache {
             next
         }
         writeScope.launch {
+            // drop intermediate slider writes that a newer drag step already replaced before disk ran
             val stillLatest = synchronized(lock) { pending[key]?.second == ticket }
             if (!stillLatest) return@launch
             var updated: Preferences? = null
@@ -142,6 +116,8 @@ object PreferencesCache {
                 synchronized(lock) {
                     if (pending[key]?.second == ticket) {
                         if (updated != null) {
+                            // patch diskPrefs with this committed key so snapshotState cannot
+                            // transiently revert before store.data delivers the matching emission
                             val patched = (if (warm) diskPrefs else updated).toMutablePreferences()
                             patched[key] = value
                             diskPrefs = patched.toPreferences()
@@ -185,19 +161,19 @@ fun <T> rememberPreference(
 
     PreferencesCache.current(store)
 
-    val rawState = remember(key) { PreferencesCache.stateFor(key) }
+    val valueState = remember(key, defaultValue) {
+        derivedStateOf { PreferencesCache.snapshot.value[key] ?: defaultValue }
+    }
 
-    return remember(key, store, rawState, defaultValue) {
-        // cache setter lambda once so destructured callbacks keep stable identity across recompositions
-        val setter: (T) -> Unit = { PreferencesCache.set(store, key, it) }
+    return remember(key, store, valueState) {
         object : MutableState<T> {
             override var value: T
-                get() = rawState.value ?: defaultValue
+                get() = valueState.value
                 set(value) = PreferencesCache.set(store, key, value)
 
             override fun component1() = value
 
-            override fun component2(): (T) -> Unit = setter
+            override fun component2(): (T) -> Unit = { value = it }
         }
     }
 }
@@ -210,13 +186,11 @@ inline fun <reified T : Enum<T>> rememberEnumPreference(
     val store = LocalContext.current.applicationContext.dataStore
     PreferencesCache.current(store)
 
-    val rawState = remember(key) { PreferencesCache.stateFor(key) }
-    val valueState = remember(rawState, defaultValue) {
-        derivedStateOf { rawState.value.toEnum(defaultValue) }
+    val valueState = remember(key, defaultValue) {
+        derivedStateOf { PreferencesCache.snapshot.value[key].toEnum(defaultValue) }
     }
 
     return remember(key, store, valueState) {
-        val setter: (T) -> Unit = { PreferencesCache.set(store, key, it.name) }
         object : MutableState<T> {
             override var value: T
                 get() = valueState.value
@@ -224,7 +198,7 @@ inline fun <reified T : Enum<T>> rememberEnumPreference(
 
             override fun component1() = value
 
-            override fun component2(): (T) -> Unit = setter
+            override fun component2(): (T) -> Unit = { value = it }
         }
     }
 }

@@ -65,11 +65,11 @@ fun LibraryScaffold(
             .fillMaxSize()
             .background(SearchColors.page(pureBlack)),
     ) {
-        val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
+        // only the list is recorded, the top bar draws this recording as its glass so recording the bar too made the node draw itself and crashed natively when a scroll settled with the title collapsed, and it's recorded while scrolling so the blur stays up
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .glassRoot(glassState, isActive = { collapseProvider() > 0.01f && !obscured.value }),
+                .glassRoot(glassState, isActive = { collapseProvider() > 0.01f }),
         ) {
             LazyColumn(
                 state = listState,

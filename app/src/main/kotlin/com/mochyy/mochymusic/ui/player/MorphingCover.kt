@@ -747,15 +747,15 @@ fun MorphingCover(
     // it leaves with the canvas as the sheet closes, so the picture and its own mirror take over together
     val canvasMirrorAlpha = remember(canvasMirrorOn) { { canvasMirrorOn.value * canvasSheetFade(progressProvider()) } }
 
-    // gate glass recording to where frost and seam blur actually start drawing so early spring frames stay fast
+    // the mini player's press tilt is the sheet's own now, so it tilts the pill's outline with what's in it and eases out into the open
     Box(
         modifier = modifier
             .glassRoot(
                 glassState,
                 isActive = {
-                    !alternateStyle && !appObscured.value && (
-                        (editMode && progressProvider() > 0.001f && glassActiveInEdit()) ||
-                            (!editMode && progressProvider() > 0.48f && coverStyle == PlayerCoverStyle.EDGE_TO_EDGE && glassBlur && lyricsProgressProvider() < 1f)
+                    !alternateStyle && !appObscured.value && progressProvider() > 0.001f && (
+                        (editMode && glassActiveInEdit()) ||
+                            (!editMode && coverStyle == PlayerCoverStyle.EDGE_TO_EDGE && glassBlur && lyricsProgressProvider() < 1f)
                         )
                 },
             )
@@ -2067,14 +2067,15 @@ private const val MergedGlassInBy = 0.06f
 private fun sheetBackdropAlpha(p: Float): Float =
     FastOutSlowInEasing.transform((p / BackdropSolidAt).coerceIn(0f, 1f))
 
-// measure once on open instead of re-measuring every spring frame by reading a boolean expansion state
+// uses the resting pill size when collapsed and one fixed size while expanding up to unmount, letting the parent sheet clip it instead of allocating 20 different-sized blur render targets during the morph
 private fun Modifier.sheetShapeLayout(
-    expandingProvider: () -> Boolean,
+    progressProvider: () -> Float,
     endpointsPx: MorphEndpointsPx,
     startPx: Float,
     endPx: Float,
 ) = this.layout { measurable, constraints ->
-    val expanding = expandingProvider()
+    val p = progressProvider()
+    val expanding = p > 0.001f
     val left = if (expanding) 0 else kotlin.math.floor(startPx).toInt()
     val right = if (expanding) kotlin.math.ceil(endpointsPx.fullWidthPx).toInt() else kotlin.math.ceil(endpointsPx.fullWidthPx - endPx).toInt()
     val height = if (expanding) {
@@ -2120,15 +2121,12 @@ private fun SheetPillGlass(
         }
     }
     if (!mounted) return
-    val expandingState = remember(currentProgress) {
-        derivedStateOf { currentProgress() > 0.001f }
-    }
     val density = LocalDensity.current
     val startPx = with(density) { pillFrame.start.toPx() }
     val endPx = with(density) { pillFrame.end.toPx() }
     Box(
         modifier = Modifier
-            .sheetShapeLayout({ expandingState.value }, endpointsPx, startPx, endPx)
+            .sheetShapeLayout(progressProvider, endpointsPx, startPx, endPx)
             .then(
                 if (merged) Modifier.graphicsLayer { alpha = smoothstep(progressProvider() / MergedGlassInBy) }
                 else Modifier

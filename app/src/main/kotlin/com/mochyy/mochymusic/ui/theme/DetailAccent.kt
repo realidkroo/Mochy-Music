@@ -87,19 +87,9 @@ class DetailAccentState {
         return fallback?.resolvedScrim(baseColor) ?: baseColor
     }
 
-    // avoid reading transition weight state when no active route has reported an accent color
-    private fun hasAnyAccent(): Boolean {
-        for (i in 0 until entries.size) {
-            val entry = entries[i]
-            if (entry.reported.value != null || (entry.animating && entry.presence.value > 0f) || entry.hasBoundMorph()) {
-                return true
-            }
-        }
-        return false
-    }
-
+    // blended colour for the bottom nav scrim, read during draw so transitions never recompose the scaffold
     fun scrimColor(baseColor: Color): Color {
-        if (LookTheme.noCoverTint || !hasAnyAccent()) return baseColor
+        if (LookTheme.noCoverTint) return baseColor
         val morphEntry = findActiveMorph()
         if (morphEntry != null) {
             val t = morphEntry.activeMorphWeight().coerceIn(0f, 1f)
@@ -121,8 +111,9 @@ class DetailAccentState {
         return if (totalW <= 0f) baseColor else acc
     }
 
+    // blended glass wash for the nav pill and mini player, keeps pure hue while fading out instead of greying through black
     fun chromeWashColor(maxAlpha: Float): Color {
-        if (LookTheme.noCoverTint || !hasAnyAccent()) return Color.Transparent
+        if (LookTheme.noCoverTint) return Color.Transparent
         val morphEntry = findActiveMorph()
         if (morphEntry != null) {
             val t = morphEntry.activeMorphWeight().coerceIn(0f, 1f)
@@ -217,8 +208,6 @@ internal class DetailAccentEntry(
             morphCoverage = null
         }
     }
-
-    internal fun hasBoundMorph(): Boolean = morphActive != null
 
     fun currentHue(): Color =
         if (!animating) reported.value ?: Color.Black else hue.value

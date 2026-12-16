@@ -691,8 +691,8 @@ fun BottomSheet(
                         }
                 ) {
 
-                    val showBackground by remember(state) { derivedStateOf { !state.isDismissed } }
-                    val showControls by remember(state) { derivedStateOf { !state.isDismissed } }
+                    val showBackground by remember { derivedStateOf { !state.isDismissed } }
+                    val showControls by remember { derivedStateOf { !state.isDismissed } }
 
                     if (showBackground && background != null) {
                         Box(
@@ -922,23 +922,16 @@ class BottomSheetState(
     private val coroutineScope: CoroutineScope,
     private val animatable: Animatable<Dp, AnimationVector1D>,
     private val onAnchorChanged: (Int) -> Unit,
-    dismissedBound: Dp,
-    collapsedBound: Dp,
-    expandedBound: Dp,
-    collapsePullPx: Float = 24f,
-    densityPx: Float = 3f,
+    val dismissedBound: Dp,
+    val collapsedBound: Dp,
+    val expandedBound: Dp,
+    /** How far a list pulled past its top drags the sheet closed, px (see the nested scroll). */
+    private val collapsePullPx: Float = 24f,
+    private val densityPx: Float = 3f,
+    // where the sheet was last sent, kept across the new states made when the bounds change so it holds through a resize while the value catches up
     private val anchor: () -> Int = { -1 },
 ) : DraggableState by draggableState {
-    // bounds stay mutable on one stable instance so resizing never restarts sheet gestures or effects
-    var dismissedBound by mutableStateOf(dismissedBound)
-        internal set
-    var collapsedBound by mutableStateOf(collapsedBound)
-        internal set
-    var expandedBound by mutableStateOf(expandedBound)
-        internal set
-    internal var collapsePullPx: Float = collapsePullPx
-    internal var densityPx: Float = densityPx
-
+    /** Optional handler run before collapsing on Back (e.g. closing Lyrics or Queue first). */
     var backInterceptor: (() -> Boolean)? = null
 
     val value by animatable.asState()
@@ -1108,9 +1101,8 @@ class BottomSheetState(
     // whether a list scrolled past its top drags the sheet closed, the player turns it off while its queue is open so pulling down only stretches the list
     var collapseOnNestedOverscroll: Boolean = true
 
-    // cached per sheet state so nested scroll modifiers stay structurally equal across recompositions
-    val preUpPostDownNestedScrollConnection: NestedScrollConnection =
-        object : NestedScrollConnection {
+    val preUpPostDownNestedScrollConnection
+        get() = object : NestedScrollConnection {
             var isTopReached = false
             // pulled past the list's top so far, summed because a fast screen hands the pull over in moves too small to pass the per move bar
             var pulled = 0f
@@ -1189,15 +1181,11 @@ fun rememberBottomSheetState(
     val safeDismissed = dismissedBound.coerceAtMost(safeExpanded)
     val safeCollapsed = collapsedBound.coerceIn(safeDismissed, safeExpanded)
 
-    val collapsePullPx = with(density) { SheetSwipeCommit.toPx() }
-    val densityPx = density.density.coerceAtLeast(1f)
-
-    // keep one state object across bound changes so gestures and derived states never hold a stale copy
-    val state = remember(coroutineScope) {
+    val state = remember(safeDismissed, safeExpanded, safeCollapsed, coroutineScope) {
         BottomSheetState(
             draggableState = DraggableState { delta ->
                 coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    animatable.snapTo(animatable.value - (delta / densityPx).dp)
+                    animatable.snapTo(animatable.value - with(density) { delta.toDp() })
                 }
             },
             onAnchorChanged = { previousAnchor = it },
@@ -1206,18 +1194,10 @@ fun rememberBottomSheetState(
             dismissedBound = safeDismissed,
             collapsedBound = safeCollapsed,
             expandedBound = safeExpanded,
-            collapsePullPx = collapsePullPx,
-            densityPx = densityPx,
+            collapsePullPx = with(density) { SheetSwipeCommit.toPx() },
+            densityPx = density.density.coerceAtLeast(1f),
             anchor = { previousAnchor },
         )
-    }
-
-    androidx.compose.runtime.SideEffect {
-        state.dismissedBound = safeDismissed
-        state.collapsedBound = safeCollapsed
-        state.expandedBound = safeExpanded
-        state.collapsePullPx = collapsePullPx
-        state.densityPx = densityPx
     }
 
     LaunchedEffect(safeDismissed, safeExpanded, safeCollapsed) {

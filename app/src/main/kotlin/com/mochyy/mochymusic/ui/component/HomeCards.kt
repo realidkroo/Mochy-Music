@@ -240,7 +240,6 @@ fun HomeCoverCard(
                     isActive = isActive,
                     isPlaying = isPlaying,
                     shape = shape,
-                    imageSizePx = 192,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -587,7 +586,6 @@ fun HomeHopInCard(
                     isActive = isActive,
                     isPlaying = isPlaying,
                     shape = shape,
-                    imageSizePx = 192,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
