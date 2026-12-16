@@ -3,7 +3,7 @@
     <!-- l'application TV -->
     <string name="tv_hii">salut !</string>
     <string name="tv_tap_anything">Appuyez sur n\'importe quelle touche pour continuer</string>
-    <string name="tv_welcome">bienvenue\nsur Mochy Music</string>
+    <string name="tv_welcome">bienvenue\nsur Dragon Music</string>
     <string name="tv_lets_sync">Synchronisons avec votre téléphone</string>
     <string name="tv_skip_phone">Utiliser Mochy sans téléphone</string>
     <string name="tv_whats_your_name">Comment doit-on vous appeler ?</string>
