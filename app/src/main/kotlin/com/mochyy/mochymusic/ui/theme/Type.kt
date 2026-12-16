@@ -77,6 +77,11 @@ internal fun globalTextStyle(base: TextStyle): RoleTextStyle = RoleTextStyle(Fon
 private val GlobalFontWeight = FontWeight.SemiBold
 private val GlobalLetterSpacing = (-0.05).em
 
+// the tight tracking is tuned for inter's wide default spacing; a custom font already carries its
+// own metrics, so squeezing it further is what makes imported fonts look cramped
+private fun trackingFor(resolved: ResolvedRoleFont) =
+    if (resolved.fontId.startsWith("custom:")) 0.em else GlobalLetterSpacing
+
 /** the app's text styles in [font], kept for callers that pass a single family */
 fun appTypography(font: FontFamily): Typography {
     val single = ResolvedRoleFont(fontId = BuiltinInterId, family = font, isDefaultInter = font === BundledInter)
@@ -91,7 +96,7 @@ internal fun appTypography(resolved: ResolvedFonts): Typography {
             fontWeight = GlobalFontWeight,
             fontSize = sizeSp.sp,
             lineHeight = lineSp.sp,
-            letterSpacing = GlobalLetterSpacing,
+            letterSpacing = trackingFor(resolved.heading),
         ),
     )
 
@@ -101,7 +106,7 @@ internal fun appTypography(resolved: ResolvedFonts): Typography {
             fontWeight = GlobalFontWeight,
             fontSize = sizeSp.sp,
             lineHeight = lineSp.sp,
-            letterSpacing = GlobalLetterSpacing,
+            letterSpacing = trackingFor(resolved.subheading),
         ),
     )
 
@@ -111,7 +116,7 @@ internal fun appTypography(resolved: ResolvedFonts): Typography {
             fontWeight = GlobalFontWeight,
             fontSize = sizeSp.sp,
             lineHeight = lineSp.sp,
-            letterSpacing = GlobalLetterSpacing,
+            letterSpacing = trackingFor(resolved.global),
         ),
     )
 
