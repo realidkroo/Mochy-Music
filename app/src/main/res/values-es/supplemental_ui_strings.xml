@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="supplemental_support_enjoying">¿Disfrutas Mochy Music?</string>
+    <string name="supplemental_support_enjoying">¿Disfrutas Dragon Music?</string>
     <string name="supplemental_support_title">¡Apoya el desarrollo de Mochy!</string>
-    <string name="supplemental_support_body">¡Gracias por probar la app! Mochy Music siempre será gratuita. Sería de gran ayuda si apoyas al desarrollador. Con darle una estrella al repositorio de Mochy es más que suficiente. ¡Gracias de nuevo!</string>
+    <string name="supplemental_support_body">¡Gracias por probar la app! Dragon Music siempre será gratuita. Sería de gran ayuda si apoyas al desarrollador. Con darle una estrella al repositorio de Mochy es más que suficiente. ¡Gracias de nuevo!</string>
     <string name="supplemental_support_donate">¡Dónanos!</string>
     <string name="supplemental_support_star">¡Dar estrella al repo!</string>
     <string name="supplemental_support_dismiss">¡Ahora no!</string>
