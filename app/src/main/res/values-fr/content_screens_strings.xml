@@ -2,11 +2,11 @@
 <resources>
     <!-- About Sheet -->
     <string name="about_app">À propos de l\'application</string>
-    <string name="about_mochy_music_version">Mochy Music | %1$s</string>
-    <string name="about_app_description">Mochy Music est une application de musique\nmais plutôt cool.</string>
+    <string name="about_mochy_music_version">Dragon Music | %1$s</string>
+    <string name="about_app_description">Dragon Music est une application de musique\nmais plutôt cool.</string>
     <string name="about_actions">Actions</string>
     <string name="about_support_me">Soutenez-moi s\'il vous plaît :3 \u2192</string>
-    <string name="about_github">GitHub de Mochy Music \u2192</string>
+    <string name="about_github">GitHub de Dragon Music \u2192</string>
     <string name="about_meet_lead_dev">Rencontrer le développeur principal</string>
     <string name="about_we_wont_exist">Nous n\'existerions pas sans eux</string>
     <string name="about_and_more">Et plus encore \u2192</string>
