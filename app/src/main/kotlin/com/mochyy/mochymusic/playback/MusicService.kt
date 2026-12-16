@@ -460,10 +460,13 @@ class MusicService :
 
     private lateinit var audioQuality: com.mochyy.mochymusic.constants.AudioQuality
 
-    // the catalog's quality node unplugged on a split stream: it streams at its own auto pick
+    // respects Data Saver first, then the app graph's quality node, falling back to AUTO if unplugged
     private val streamQuality: com.mochyy.mochymusic.constants.AudioQuality
-        get() = if (com.mochyy.mochymusic.modules.graph.AppRoutes.usesQuality(com.mochyy.mochymusic.modules.graph.Slot.Stream, com.mochyy.mochymusic.modules.SourceModules.YouTubeId)) audioQuality
-        else com.mochyy.mochymusic.constants.AudioQuality.AUTO
+        get() = when {
+            com.mochyy.mochymusic.utils.DataSaver.isActive(this) -> com.mochyy.mochymusic.constants.AudioQuality.LOW
+            com.mochyy.mochymusic.modules.graph.AppRoutes.usesQuality(com.mochyy.mochymusic.modules.graph.Slot.Stream, com.mochyy.mochymusic.modules.SourceModules.YouTubeId) -> audioQuality
+            else -> com.mochyy.mochymusic.constants.AudioQuality.AUTO
+        }
     private lateinit var ipVersion: IpVersion
 
     private var currentQueue: Queue = EmptyQueue
@@ -920,7 +923,9 @@ class MusicService :
     private var retryCount = 0
     private var silenceSkipJob: Job? = null
 
-    private val songUrlCache = HashMap<String, Pair<String, Long>>()
+    private data class CachedSongUrl(val url: String, val expiresAtMs: Long, val tierKey: String)
+
+    private val songUrlCache = java.util.concurrent.ConcurrentHashMap<String, CachedSongUrl>()
 
     // headers each stream request needs, because googlevideo rejects a cached url sent withot them
     private val songStreamHeaders = java.util.concurrent.ConcurrentHashMap<String, Map<String, String>>()
@@ -1038,11 +1043,9 @@ class MusicService :
                 keepIds.add(player.getMediaItemAt(next).mediaId)
             }
         }
-        synchronized(songUrlCache) {
-            songUrlCache.entries.removeIf { (id, entry) -> id !in keepIds && entry.second <= now }
-            if (songUrlCache.size > 64) {
-                songUrlCache.keys.retainAll(keepIds)
-            }
+        songUrlCache.entries.removeIf { (id, entry) -> id !in keepIds && entry.expiresAtMs <= now }
+        if (songUrlCache.size > 64) {
+            songUrlCache.keys.retainAll(keepIds)
         }
         songStreamHeaders.keys.retainAll(keepIds)
         moduleStreamHeaders.keys.removeIf { key -> keepIds.none { key.endsWith("|$it") || key == it } }
@@ -1341,6 +1344,10 @@ class MusicService :
 
                     Timber.tag("MusicService").i("QUALITY CHANGED: $oldQuality -> $newQuality")
 
+                    // drop every cached URL from the previous quality tier so queued tracks also fetch at the new tier
+                    songUrlCache.clear()
+                    songStreamHeaders.clear()
+
                     val mediaId = player.currentMediaItem?.mediaId ?: return@collect
                     // a downloaded song plays its own file, so the new quality only applies to what streams from now on
                     if (isFullyDownloaded(mediaId)) return@collect
@@ -1350,7 +1357,6 @@ class MusicService :
 
                     Timber.tag("MusicService").i("RELOADING STREAM: $mediaId at position ${currentPosition}ms")
 
-                    songUrlCache.remove(mediaId)
                     bypassCacheForQualityChange.add(mediaId)
 
                     // stop first, dropping the spans under a running loader blocked the main thread
@@ -4642,19 +4648,38 @@ class MusicService :
                 return@Factory dataSpec
             }
 
+            val metered = connectivityManager.isActiveNetworkMetered
+            val dataSaverOn = com.mochyy.mochymusic.utils.DataSaver.isActive(this)
+            val effectiveTier = StreamCacheQuality.effectiveTier(streamQuality, metered, dataSaverOn)
+            val tierKey = StreamCacheQuality.urlTierKey(streamQuality, metered, dataSaverOn)
+
             if (!shouldBypassCache) {
-                if (holdsWhole(downloadCache, mediaId, dataSpec) || holdsWhole(playerCache, mediaId, dataSpec)) {
+                if (holdsWhole(downloadCache, mediaId, dataSpec)) {
                     scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
                     return@Factory dataSpec
+                }
+                if (holdsWhole(playerCache, mediaId, dataSpec)) {
+                    val offline = com.mochyy.mochymusic.utils.OfflineMode.isOn || !isNetworkConnected.value
+                    val cachedFormat = if (offline || dataSpec.position > 0L) null else runCatching {
+                        runBlocking(Dispatchers.IO) { database.format(mediaId).first() }
+                    }.getOrNull()
+                    if (dataSpec.position > 0L || StreamCacheQuality.isAcceptableForTier(cachedFormat, effectiveTier, offline)) {
+                        scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
+                        return@Factory dataSpec
+                    }
+                    Timber.tag("MusicService").i(
+                        "Dropping lower-quality cached stream for $mediaId (itag=${cachedFormat?.itag}, br=${cachedFormat?.bitrate}) for tier $effectiveTier",
+                    )
+                    runCatching { playerCache.removeResource(mediaId) }
                 }
 
                 // offline mode doesn't fetch what isn't on the device, onplayererror moves on to the next song that is
                 if (com.mochyy.mochymusic.utils.OfflineMode.isOn) throw com.mochyy.mochymusic.backend.OfflineModeException()
 
-                songUrlCache[mediaId]?.takeIf { it.second > System.currentTimeMillis() }?.let { cached ->
+                songUrlCache[mediaId]?.takeIf { it.expiresAtMs > System.currentTimeMillis() && it.tierKey == tierKey }?.let { cached ->
                     scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
                     return@Factory dataSpec
-                        .withUri(cached.first.toUri())
+                        .withUri(cached.url.toUri())
                         .withRequestHeaders(dataSpec.httpRequestHeaders + songStreamHeaders[mediaId].orEmpty())
                 }
             } else {
@@ -4733,8 +4758,16 @@ class MusicService :
 
                 val streamUrl = nonNullPlayback.streamUrl
 
-                songUrlCache[mediaId] =
-                    streamUrl to System.currentTimeMillis() + (nonNullPlayback.expiresInSeconds * 1000L)
+                // do not pin emergency 360p progressive fallback (itag 18) in songUrlCache
+                if (nonNullPlayback.itag != StreamCacheQuality.ProgressiveFallbackItag) {
+                    songUrlCache[mediaId] = CachedSongUrl(
+                        url = streamUrl,
+                        expiresAtMs = System.currentTimeMillis() + (nonNullPlayback.expiresInSeconds * 1000L),
+                        tierKey = tierKey,
+                    )
+                } else {
+                    songUrlCache.remove(mediaId)
+                }
                 songStreamHeaders[mediaId] = nonNullPlayback.headers
                 if (nonNullPlayback.fromStudio) {
                     Handler(Looper.getMainLooper()).post {
