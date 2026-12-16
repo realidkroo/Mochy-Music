@@ -100,6 +100,7 @@ import com.mochyy.mochymusic.ui.player.flagship.ControlsShade
 import com.mochyy.mochymusic.ui.player.flagship.CoverFrost
 import com.mochyy.mochymusic.ui.player.flagship.flagshipBarFootprint
 import com.mochyy.mochymusic.ui.player.flagship.rememberAmbientColors
+import com.mochyy.mochymusic.ui.theme.GlobalTrackAuraState
 import androidx.activity.compose.BackHandler
 import com.mochyy.mochymusic.ui.component.BottomSheet
 import com.mochyy.mochymusic.ui.component.BottomSheetState
@@ -380,6 +381,16 @@ private fun PlayerSheet(
     var transportLayout by rememberEnumPreference(FlagshipTransportLayoutKey, FlagshipTransportLayout.THREE)
     // the colours the flagship's backdrop and cover fade drift between
     val ambient = rememberAmbientColors()
+    androidx.compose.runtime.LaunchedEffect(ambient) {
+        runCatching {
+            val props = ambient::class.java.declaredFields.mapNotNull {
+                it.isAccessible = true
+                it.get(ambient) as? androidx.compose.ui.graphics.Color
+            }
+            if (props.size >= 2) GlobalTrackAuraState.updateColors(props[0], props[1])
+            else if (props.size == 1) GlobalTrackAuraState.updateColors(props[0])
+        }
+    }
     // what sits under the play buttons: the card deck or the volume bar
     val (barStyle, onBarStyle) = rememberEnumPreference(FlagshipBottomBarStyleKey, PlayerBottomBarStyle.STACK)
     val cardLook = FlagshipCardLook
