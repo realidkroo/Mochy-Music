@@ -85,7 +85,11 @@ class LibraryImportViewModel @Inject constructor(
         if (!withMediaStore) return uris.toSet()
         return uris.toHashSet().apply {
             uris.filter { it.startsWith("content://") && !it.startsWith("content://media/") }.forEach { uri ->
-                LocalFolders.mediaStoreUri(context, Uri.parse(uri))?.let { add(it.toString()) }
+                LocalFolders.mediaStoreUri(context, Uri.parse(uri))?.let { mapped ->
+                    add(mapped.toString())
+                    // the scan asks in the generic external form as well, so a folder song counts whichever volume form it was stored under
+                    LocalFolders.externalMediaUri(mapped)?.let { add(it.toString()) }
+                }
             }
         }
     }
