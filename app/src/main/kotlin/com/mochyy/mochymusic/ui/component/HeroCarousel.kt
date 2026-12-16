@@ -611,6 +611,8 @@ fun HeroCarousel(
         progress = heroScrollProgressProvider,
         follow = 0.2f,
         softFrom = HeroStillFrom,
+        // solid fade avoids allocating a full-screen offscreen dst-in layer while scrolling home
+        fadeColor = { com.mochyy.mochymusic.ui.theme.LookTheme.background ?: Color.Black },
         modifier = modifier
             .heroTuck()
             .fillMaxWidth()
@@ -655,8 +657,9 @@ private fun HeroPager(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val nowPlaying by playerConnection.mediaMetadata.collectAsState()
+    // keep playback flows as state holders so play or track updates never recompose the entire hero pager
+    val isPlayingState = playerConnection.isPlaying.collectAsState()
+    val nowPlayingState = playerConnection.mediaMetadata.collectAsState()
 
     // with one card an infinite pager wraps onto itself and auto advances against nothing, so a single card is a static hero
     val isSingleItem = items.size == 1
@@ -753,9 +756,11 @@ private fun HeroPager(
                 (navTransition.currentState == EnterExitState.Visible && navTransition.targetState == EnterExitState.Visible)
         }
     }
-    // the same goes for the gacha drift and auto advance, any of them moving whlie home sinks behind a page made the whole cached picture render again every frame
+    // pause hero animations whenever covered by the player, in nav transitions, or scrolled out of view
     val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
-    val heroHeld = remember(obscured, navSettledState) { { !navSettledState.value || obscured.value } }
+    val heroHeld = remember(obscured, navSettledState, heroScrollProgressProvider) {
+        { !navSettledState.value || obscured.value || heroScrollProgressProvider() > HeroStillFrom }
+    }
 
     val dragging by pagerState.interactionSource.collectIsDraggedAsState()
     val heroLifecycle = LocalLifecycleOwner.current.lifecycle
@@ -780,8 +785,8 @@ private fun HeroPager(
             }
         }
 
-        // warm the next cover so a swipe never fades in from an empty page
         LaunchedEffect(pagerState.currentPage, items) {
+            if (heroHeld()) return@LaunchedEffect
             items[(pagerState.currentPage + 1).mod(items.size)].thumbnailUrl?.let { url ->
                 context.imageLoader.enqueue(
                     ImageRequest.Builder(context).data(url.resize(800, 800)).size(800, 800).build()
@@ -842,30 +847,40 @@ private fun HeroPager(
                     onSummon = onSummonSpeedDial,
                 )
             } else if (item is GachaItem) {
-                GachaPage(
-                    state = gacha,
-                    pageOffset = { pagerState.offsetOf(page) },
-                    isResultPlaying = isPlaying && gacha.result != null && nowPlaying?.id == gacha.result?.id,
-                    wipeCurve = { wipeCurveState.value },
-                    transitionBlur = edgeBlur,
-                    held = heroHeld,
-                    onShown = { sounds.prepare() },
-                    onRoll = onRoll,
-                )
+                com.mochyy.mochymusic.ui.utils.OwnScope {
+                    val resultPlaying = isPlayingState.value && gacha.result != null && nowPlayingState.value?.id == gacha.result?.id
+                    GachaPage(
+                        state = gacha,
+                        pageOffset = { pagerState.offsetOf(page) },
+                        isResultPlaying = resultPlaying,
+                        wipeCurve = { wipeCurveState.value },
+                        transitionBlur = edgeBlur,
+                        held = heroHeld,
+                        onShown = { sounds.prepare() },
+                        onRoll = onRoll,
+                    )
+                }
             } else {
+                val pageIsActive = remember(pagerState, page) {
+                    derivedStateOf { pagerState.currentPage == page }
+                }
+                val isThisPlayingState = remember(item.mediaId) {
+                    derivedStateOf { isPlayingState.value && nowPlayingState.value?.id == item.mediaId }
+                }
                 HeroPage(
                     item = item,
                     pageOffset = { pagerState.offsetOf(page) },
-                    isThisPlaying = isPlaying && nowPlaying?.id == item.mediaId,
+                    isThisPlayingState = isThisPlayingState,
                     wipeCurve = { wipeCurveState.value },
                     isPagerMoving = { pagerState.isScrollInProgress },
                     canvasAttached = canvasAttached,
-                    // a peeking card holds its canvas still, so only the one in front decodes video
-                    canvasMayPlay = { navSettledState.value && (!peek || pagerState.settledPage == page) },
+                    isCurrentPage = pageIsActive,
+                    // only the settled front card decodes canvas video on phones and tablets alike
+                    canvasMayPlay = { navSettledState.value && pagerState.settledPage == page && !heroHeld() },
                     edgeBlur = edgeBlur,
                     heroScrollProgressProvider = heroScrollProgressProvider,
                     onPrimaryClick = {
-                        if (isPlaying && nowPlaying?.id == item.mediaId) {
+                        if (isThisPlayingState.value) {
                             playerConnection.pause()
                         } else {
                             item.onPlay(playerConnection, navController)
@@ -887,9 +902,10 @@ private fun HeroPage(
     item: HeroCarouselItem,
     pageOffset: () -> Float,
     wipeCurve: () -> Float,
-    isThisPlaying: Boolean,
+    isThisPlayingState: androidx.compose.runtime.State<Boolean>,
     isPagerMoving: () -> Boolean,
     canvasAttached: Boolean,
+    isCurrentPage: androidx.compose.runtime.State<Boolean>,
     canvasMayPlay: () -> Boolean,
     edgeBlur: Boolean,
     heroScrollProgressProvider: () -> Float,
@@ -897,18 +913,19 @@ private fun HeroPage(
 ) {
     val peek = LocalHeroPeek.current
     val tv = isTvLayout()
-    PageWipe(pageOffset = pageOffset, curve = wipeCurve, blur = edgeBlur, peek = peek) {
+    PageWipe(pageOffset = pageOffset, curve = wipeCurve, blur = transitionBlur(edgeBlur), peek = peek) {
         HeroMedia(
             item = item,
             modifier = Modifier.pageMediaDrift(pageOffset, peek),
+            pageOffset = pageOffset,
             edgeBlur = edgeBlur,
             isPagerMoving = isPagerMoving,
             canvasAttached = canvasAttached,
+            isCurrentPage = isCurrentPage,
             canvasMayPlay = canvasMayPlay,
             heroScrollProgressProvider = heroScrollProgressProvider,
         )
 
-        // per page and under the text: drawn once over the whole pager it would dim the titles too
         if (tv) TvHeroScrims() else HeroScrims()
 
         Box(
@@ -916,31 +933,38 @@ private fun HeroPage(
                 .matchParentSize()
                 .pageTextDrift(pageOffset, peek)
         ) {
-            HeroText(
-                label = item.label(isThisPlaying),
-                title = if (item.subText.isNotEmpty()) "${item.mainText} - ${item.subText}" else item.mainText,
-                pill = when {
-                    item.opensPage -> HeroPillKind.View
-                    isThisPlaying -> HeroPillKind.Pause
-                    else -> HeroPillKind.Play
-                },
-                onPillClick = onPrimaryClick,
-                // on a tv the words stop short of the cover at the right
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .then(if (tv) Modifier.padding(end = heroHeight() * TvCoverFraction + TvCoverEndInset) else Modifier)
-            )
+            // read playing state inside this leaf scope so play toggles never recompose hero media or blur bands
+            com.mochyy.mochymusic.ui.utils.OwnScope {
+                val isThisPlaying = isThisPlayingState.value
+                HeroText(
+                    label = item.label(isThisPlaying),
+                    title = if (item.subText.isNotEmpty()) "${item.mainText} - ${item.subText}" else item.mainText,
+                    pill = when {
+                        item.opensPage -> HeroPillKind.View
+                        isThisPlaying -> HeroPillKind.Pause
+                        else -> HeroPillKind.Play
+                    },
+                    onPillClick = onPrimaryClick,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .then(if (tv) Modifier.padding(end = heroHeight() * TvCoverFraction + TvCoverEndInset) else Modifier)
+                )
+            }
         }
     }
 }
+
+private fun transitionBlur(edgeBlur: Boolean): Boolean = edgeBlur
 
 @Composable
 private fun HeroMedia(
     item: HeroCarouselItem,
     modifier: Modifier = Modifier,
+    pageOffset: () -> Float,
     edgeBlur: Boolean,
     isPagerMoving: () -> Boolean,
     canvasAttached: Boolean,
+    isCurrentPage: androidx.compose.runtime.State<Boolean>,
     canvasMayPlay: () -> Boolean,
     heroScrollProgressProvider: () -> Float,
 ) {
@@ -949,13 +973,15 @@ private fun HeroMedia(
     val canvasWifiOnly by rememberPreference(CanvasWifiOnlyKey, defaultValue = true)
     var canvasArtwork by remember(item.mediaId) { mutableStateOf<CanvasArtwork?>(null) }
 
-    LaunchedEffect(item.mediaId, canvasEnabled, canvasWifiOnly) {
+    // only fetch canvas metadata for the active page instead of firing lookups for offscreen neighbors
+    val pageFront = isCurrentPage.value
+    LaunchedEffect(item.mediaId, canvasEnabled, canvasWifiOnly, pageFront) {
+        if (!pageFront) return@LaunchedEffect
         val id = item.mediaId ?: return@LaunchedEffect
         if (!canvasEnabled) return@LaunchedEffect
 
         val connectivityManager = context.getSystemService<android.net.ConnectivityManager>()
         if (canvasWifiOnly && connectivityManager?.isActiveNetworkMetered == true) return@LaunchedEffect
-        // data saver keeps the cover still, a canvas is a video loop
         if (com.mochyy.mochymusic.utils.DataSaver.isActive(context)) return@LaunchedEffect
 
         CanvasArtworkPlaybackCache.get(id)?.let {
@@ -975,38 +1001,48 @@ private fun HeroMedia(
         }
     }
 
-    // derived so scrolling only recomposes when the hero starts moving, and the video stpos then so the scroll blur works from a still frame
-    val heroAtRest by remember { derivedStateOf { heroScrollProgressProvider() < HeroStillFrom } }
+    val heroAtRest by remember(heroScrollProgressProvider) { derivedStateOf { heroScrollProgressProvider() < HeroStillFrom } }
 
     val imageRequest = remember(item.thumbnailUrl, context) {
         ImageRequest.Builder(context)
             .data(item.thumbnailUrl?.resize(800, 800))
             .size(800, 800)
-            .crossfade(300)
+            .crossfade(160)
             .build()
     }
     val mediaLayer = rememberGraphicsLayer()
     val appObscured = com.mochyy.mochymusic.LocalAppContentObscured.current
     val sharedScope = LocalSharedTransitionScope.current
     val navTransition = LocalNavAnimatedContentScope.current?.transition
-    val heroInTransition by remember(sharedScope, navTransition) {
+    val heroInTransitionState = remember(sharedScope, navTransition) {
         derivedStateOf {
             sharedScope?.isTransitionActive == true ||
                 (navTransition != null && (navTransition.currentState != androidx.compose.animation.EnterExitState.Visible ||
                     navTransition.targetState != androidx.compose.animation.EnterExitState.Visible))
         }
     }
+    val bandObscured = remember(appObscured, heroInTransitionState, pageOffset, heroScrollProgressProvider) {
+        {
+            appObscured.value ||
+                heroInTransitionState.value ||
+                kotlin.math.abs(pageOffset()) >= 0.999f ||
+                heroScrollProgressProvider() >= 0.85f
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // the page's media is recorded once and drawn again blurred into the edge bands below, as siblings so the layer never draws itself
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
                     if (edgeBlur) {
                         Modifier.drawWithContent {
-                            mediaLayer.record { this@drawWithContent.drawContent() }
-                            drawLayer(mediaLayer)
+                            if (bandObscured()) {
+                                drawContent()
+                            } else {
+                                mediaLayer.record { this@drawWithContent.drawContent() }
+                                drawLayer(mediaLayer)
+                            }
                         }
                     } else Modifier
                 )
@@ -1020,25 +1056,26 @@ private fun HeroMedia(
                         modifier = Modifier.lookCover().fillMaxSize()
                     )
 
-                    // release the hero video player and mediacodec whenever the player covers home or the hero scrolls away
-                    if (canvasAttached && canvasEnabled && heroAtRest && !appObscured.value && canvasArtwork?.preferredAnimationUrl != null) {
-                        CanvasArtworkPlayer(
-                            primaryUrl = canvasArtwork?.preferredAnimationUrl,
-                            fallbackUrl = null,
-                            isPlaying = canvasMayPlay() && !isPagerMoving() && !heroInTransition,
-                            maxSizePx = 720,
-                            modifier = Modifier.lookCover().fillMaxSize()
-                        )
+                    // mount canvas decoder only on the front page so neighbor pager items never allocate extra mediacodecs
+                    com.mochyy.mochymusic.ui.utils.OwnScope {
+                        if (pageFront && canvasAttached && canvasEnabled && heroAtRest && !appObscured.value && canvasArtwork?.preferredAnimationUrl != null) {
+                            CanvasArtworkPlayer(
+                                primaryUrl = canvasArtwork?.preferredAnimationUrl,
+                                fallbackUrl = null,
+                                isPlaying = canvasMayPlay() && !isPagerMoving() && !heroInTransitionState.value,
+                                maxSizePx = 720,
+                                modifier = Modifier.lookCover().fillMaxSize()
+                            )
+                        }
                     }
                 }
             }
             if (isTvLayout()) TvHeroArt(item, art) else art(Modifier.fillMaxSize())
         }
 
-        // on a tv the words sit on the wash beside the cover, and a band there would only blur the cover's lower half
         if (edgeBlur && !isTvLayout()) {
-            HeroBlurBand(mediaLayer, atTop = true, heightFraction = 0.46f, radius = 22f)
-            HeroBlurBand(mediaLayer, atTop = false, heightFraction = 0.5f, radius = 30f)
+            HeroBlurBand(mediaLayer, atTop = true, heightFraction = 0.46f, radius = 22f, obscured = bandObscured)
+            HeroBlurBand(mediaLayer, atTop = false, heightFraction = 0.5f, radius = 30f, obscured = bandObscured)
         }
     }
 }
@@ -1088,6 +1125,7 @@ private fun BoxScope.HeroBlurBand(
     atTop: Boolean,
     heightFraction: Float,
     radius: Float,
+    obscured: () -> Boolean,
 ) {
     val mask = remember(atTop) {
         if (atTop) {
@@ -1096,17 +1134,6 @@ private fun BoxScope.HeroBlurBand(
             Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Black.copy(alpha = 0.85f), 1f to Color.Black)
         }
     }
-    // pause re-blurring while home is scaling back in a cover transition so hwui doesn't re-run render effects at every intermediate scale
-    val sharedScope = LocalSharedTransitionScope.current
-    val navTransition = LocalNavAnimatedContentScope.current?.transition
-    val bandObscured = remember(sharedScope, navTransition) {
-        {
-            sharedScope?.isTransitionActive == true ||
-                (navTransition != null && (navTransition.currentState != androidx.compose.animation.EnterExitState.Visible ||
-                    navTransition.targetState != androidx.compose.animation.EnterExitState.Visible))
-        }
-    }
-    // one layer per band at the resolution the blur picks for its radius, with the mask inside the blur's effect, on high with android 13+ one pass grows the blur because a faded fixed blur bloomed
     val smooth = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
         LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.HIGH
     DownscaledBlur(
@@ -1114,7 +1141,7 @@ private fun BoxScope.HeroBlurBand(
         tileMode = Shader.TileMode.CLAMP,
         mask = mask,
         growDown = if (smooth) !atTop else null,
-        obscured = bandObscured,
+        obscured = obscured,
         modifier = Modifier
             .align(if (atTop) Alignment.TopCenter else Alignment.BottomCenter)
             .fillMaxWidth()

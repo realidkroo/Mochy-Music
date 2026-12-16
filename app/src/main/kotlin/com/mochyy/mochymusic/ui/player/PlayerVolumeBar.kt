@@ -49,6 +49,9 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.SeekBarStyle
 import com.mochyy.mochymusic.ui.component.SeekBarTrack
 import com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** the bar's own height, from the volume line to the bottom of its buttons */
@@ -195,13 +198,13 @@ private fun Modifier.speakerLight(held: State<Float>): Modifier = graphicsLayer 
     compositingStrategy = CompositingStrategy.ModulateAlpha
 }
 
-// the phone's music volume as 0 to 1, a drag shows exactly where the finger is since the phone only has a few steps and letting go settles on the step the phone actually took
+// music volume holder marked stable so volume controls skip cleanly on parent recompositions
+@androidx.compose.runtime.Stable
 internal class MusicVolume(private val audio: AudioManager) {
     private val steps = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
     private var level by mutableFloatStateOf(read())
     private var dragging by mutableStateOf<Float?>(null)
 
-    // the step last handed to the phone during a drag, so it's only told when the finger crosses into a new one
     private var sentStep = -1
 
     val shown: Float get() = dragging ?: level
@@ -214,13 +217,15 @@ internal class MusicVolume(private val audio: AudioManager) {
         level = read()
     }
 
+    internal fun applyLevel(next: Float) {
+        level = next
+    }
+
     fun drag(fraction: Float) {
         dragging = fraction
-        // the call is slow on some phones, and made on every move of the finger it made the drag lag
         val step = (fraction * steps).roundToInt()
         if (step == sentStep) return
         sentStep = step
-        // some phones refuse volume changes in Do Not Disturb; the line just stays where it is
         runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, step, 0) }
     }
 
@@ -231,30 +236,91 @@ internal class MusicVolume(private val audio: AudioManager) {
     }
 }
 
-/** the music volume, following the volume keys while [listening] */
+// single shared volume listener so mounting player controls never runs broadcast receiver binder ipc on the ui thread
+private object SharedMusicVolume {
+    private val lock = Any()
+    private val scope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
+    )
+    private var instance: MusicVolume? = null
+    private var appContext: Context? = null
+    private var listenerCount = 0
+    private var registered = false
+
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val stream = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1)
+            if (stream != AudioManager.STREAM_MUSIC) return
+            val target = synchronized(lock) { instance } ?: return
+            target.refresh()
+        }
+    }
+
+    fun obtain(context: Context): MusicVolume {
+        val app = context.applicationContext
+        return synchronized(lock) {
+            appContext = app
+            instance ?: MusicVolume(app.getSystemService(Context.AUDIO_SERVICE) as AudioManager).also {
+                instance = it
+            }
+        }
+    }
+
+    fun retain(volume: MusicVolume) {
+        val (app, shouldRegister) = synchronized(lock) {
+            listenerCount++
+            appContext to (listenerCount == 1 && !registered)
+        }
+        if (app == null) return
+        scope.launch {
+            val fresh = volume.read()
+            withContext(Dispatchers.Main.immediate) {
+                volume.applyLevel(fresh)
+            }
+            if (shouldRegister) {
+                val registerNow = synchronized(lock) {
+                    if (listenerCount > 0 && !registered) {
+                        registered = true
+                        true
+                    } else false
+                }
+                if (registerNow) {
+                    runCatching {
+                        ContextCompat.registerReceiver(
+                            app,
+                            receiver,
+                            IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
+                            ContextCompat.RECEIVER_NOT_EXPORTED,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun release() {
+        val (app, shouldUnregister) = synchronized(lock) {
+            listenerCount = (listenerCount - 1).coerceAtLeast(0)
+            val unregister = listenerCount == 0 && registered
+            if (unregister) registered = false
+            appContext to unregister
+        }
+        if (app != null && shouldUnregister) {
+            scope.launch {
+                runCatching { app.unregisterReceiver(receiver) }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun rememberMusicVolume(listening: Boolean): MusicVolume {
     val context = LocalContext.current
-    val volume = remember(context) {
-        MusicVolume(context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
-    }
+    val volume = remember(context) { SharedMusicVolume.obtain(context) }
     DisposableEffect(volume, listening) {
         if (!listening) return@DisposableEffect onDispose { }
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                val stream = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1)
-                if (stream == AudioManager.STREAM_MUSIC) volume.refresh()
-            }
-        }
-        // the volume keys may have moved it while the bar was away
-        volume.refresh()
-        ContextCompat.registerReceiver(
-            context,
-            receiver,
-            IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
-            ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
-        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+        SharedMusicVolume.retain(volume)
+        onDispose { SharedMusicVolume.release() }
     }
     return volume
 }

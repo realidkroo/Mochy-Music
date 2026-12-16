@@ -29,9 +29,15 @@ object AppMemory {
     fun onTrimMemory(context: Context, level: Int, scope: CoroutineScope) {
         val imageCache = SingletonImageLoader.get(context).memoryCache
         when {
-            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> {
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> {
                 imageCache?.clear()
-                GlFallbackEngine.trimMemory(releasePrograms = level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+                GlFallbackEngine.trimMemory(releasePrograms = true)
+                releaseHiddenUi(scope)
+            }
+            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> {
+                // keep a quarter of recent thumbnails warm so quick app switches avoid re-decoding visible grids
+                imageCache?.trimToSize(imageCache.size / 4)
+                GlFallbackEngine.trimMemory(releasePrograms = false)
                 releaseHiddenUi(scope)
             }
             level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
@@ -45,10 +51,9 @@ object AppMemory {
         listeners.forEach { runCatching { it(level) } }
     }
 
-    // miui never sends the ui-hidden trim while music keeps the service in front, so the activity calls this when it stops
     fun onWindowHidden(context: Context, scope: CoroutineScope) {
         val imageCache = SingletonImageLoader.get(context).memoryCache
-        imageCache?.trimToSize(imageCache.size / 8)
+        imageCache?.trimToSize(imageCache.size / 2)
         releaseHiddenUi(scope)
         listeners.forEach { runCatching { it(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) } }
     }

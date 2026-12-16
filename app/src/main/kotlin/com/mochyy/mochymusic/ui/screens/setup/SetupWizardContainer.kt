@@ -71,6 +71,12 @@ fun SetupWizardContainer(
     }
 
     val showOverlay by remember { derivedStateOf { overlayProgress.value > 0f } }
+    // skip the extra root graphics layer once onboarding is dismissed so normal app rendering has zero overhead
+    if (!isVisible && !showOverlay) {
+        content()
+        return
+    }
+
     fun effectiveProgress(): Float {
         val dragProgress = (1f - (dragOffsetY / 1200f)).coerceIn(0f, 1f)
         return overlayProgress.value * dragProgress

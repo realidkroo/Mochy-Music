@@ -328,19 +328,27 @@ constructor(
         }
 
     init {
-        val result = mutableMapOf<String, Download>()
-        val initialStates = mutableMapOf<String, Int>()
-        // close the sqlite cursor once the initial download map is loaded
-        downloadManager.downloadIndex.getDownloads().use { cursor ->
-            while (cursor.moveToNext()) {
-                val download = cursor.download
-                result[download.request.id] = download
-                initialStates[download.request.id] = download.state
+        // load initial download index off the main thread so activity creation skips a full sqlite cursor scan
+        scope.launch(Dispatchers.IO) {
+            val result = mutableMapOf<String, Download>()
+            val initialStates = mutableMapOf<String, Int>()
+            runCatching {
+                downloadManager.downloadIndex.getDownloads().use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val download = cursor.download
+                        result[download.request.id] = download
+                        initialStates[download.request.id] = download.state
+                    }
+                }
             }
-        }
-        downloads.value = result
-        Snapshot.withMutableSnapshot {
-            downloadStates.putAll(initialStates)
+            downloads.update { live ->
+                if (live.isEmpty()) result else result + live
+            }
+            Snapshot.withMutableSnapshot {
+                for ((id, st) in initialStates) {
+                    if (id !in downloadStates) downloadStates[id] = st
+                }
+            }
         }
 
         // drop expired stream urls and stale retry state when the ui hides and nothing is downloading

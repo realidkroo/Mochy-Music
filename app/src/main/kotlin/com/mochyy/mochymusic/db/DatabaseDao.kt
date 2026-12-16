@@ -182,6 +182,15 @@ interface DatabaseDao {
     @Query("SELECT * FROM song WHERE liked ORDER BY likedDate")
     fun likedSongsByCreateDateAsc(): Flow<List<Song>>
 
+    // bounded one-shot liked queries so home and recommender never pull every liked row into memory
+    @Transaction
+    @Query("SELECT * FROM song WHERE liked ORDER BY likedDate DESC LIMIT :limit")
+    suspend fun recentLikedSongs(limit: Int): List<Song>
+
+    @Transaction
+    @Query("SELECT * FROM song WHERE liked ORDER BY RANDOM() LIMIT :limit")
+    suspend fun randomLikedSongs(limit: Int): List<Song>
+
     @Transaction
     @Query("SELECT * FROM song WHERE liked ORDER BY title")
     fun likedSongsByNameAsc(): Flow<List<Song>>
@@ -307,6 +316,7 @@ interface DatabaseDao {
     @Query("SELECT COALESCE(SUM(playTime), 0) FROM event WHERE timestamp >= :from AND timestamp < :to")
     suspend fun listeningTimeBetweenMs(from: LocalDateTime, to: LocalDateTime): Long
 
+    @Transaction
     @Query(
         """
         SELECT s.*
@@ -427,30 +437,26 @@ interface DatabaseDao {
         toTimeStamp: Long? = LocalDateTime.now().toInstant(ZoneOffset.UTC).toEpochMilli(),
     ): Flow<List<SongWithStats>>
 
+    // aggregate play stats in one grouped join and preserve ordering across offset pages
     @Transaction
     @RewriteQueriesToDropUnusedColumns
     @Query(
         """
         SELECT song.*,
-               (SELECT COUNT(1)
-                FROM event
-                WHERE songId = song.id
-                  AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS songCountListened,
-               (SELECT SUM(event.playTime)
-                FROM event
-                WHERE songId = song.id
-                  AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS timeListened
+               agg.songCountListened,
+               agg.timeListened
         FROM song
-        JOIN (SELECT songId
-                     FROM event
-                     WHERE timestamp > :fromTimeStamp
-                     AND timestamp <= :toTimeStamp
-                     GROUP BY songId
-                     ORDER BY SUM(playTime) DESC
-                     LIMIT :limit)
-        ON song.id = songId
-        LIMIT :limit
-        OFFSET :offset
+        JOIN (SELECT songId,
+                     COUNT(1) AS songCountListened,
+                     SUM(playTime) AS timeListened
+              FROM event
+              WHERE timestamp > :fromTimeStamp
+                AND timestamp <= :toTimeStamp
+              GROUP BY songId
+              ORDER BY timeListened DESC
+              LIMIT :limit OFFSET :offset) AS agg
+          ON song.id = agg.songId
+        ORDER BY agg.timeListened DESC
     """,
     )
     fun mostPlayedSongs(
@@ -766,11 +772,13 @@ interface DatabaseDao {
     @Query("SELECT * FROM set_video_id WHERE videoId = :videoId")
     suspend fun getSetVideoId(videoId: String): SetVideoIdEntity?
 
-    @Transaction
     @Query("SELECT * FROM format WHERE id = :id")
     fun format(id: String?): Flow<FormatEntity?>
 
-    @Transaction
+    // direct lookup for audio cache checks without creating a room flow observer
+    @Query("SELECT * FROM format WHERE id = :id")
+    fun formatBlocking(id: String?): FormatEntity?
+
     @Query("SELECT * FROM lyrics WHERE id = :id")
     fun lyrics(id: String?): Flow<LyricsEntity?>
 
@@ -1434,6 +1442,11 @@ interface DatabaseDao {
     @Transaction
     @Query("SELECT * FROM event ORDER BY rowId DESC")
     fun events(): Flow<List<EventWithSong>>
+
+    // indexed time-window query so home recommender skips scanning play history older than the window
+    @Transaction
+    @Query("SELECT * FROM event WHERE timestamp >= :fromTimeStamp ORDER BY timestamp DESC")
+    suspend fun eventsSince(fromTimeStamp: Long): List<EventWithSong>
 
     /** The newest [limit] plays, for callers that only need the head of [events]. */
     @Transaction

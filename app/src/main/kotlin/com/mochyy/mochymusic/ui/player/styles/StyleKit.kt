@@ -174,18 +174,23 @@ fun rememberLivePosition(animated: Boolean = true): LivePosition {
     val connection = LocalPlayerConnection.current
     val tick = remember { mutableLongStateOf(0L) }
     val showing = rememberStyleShowing()
+    // keep the frame clock uninterrupted while playing instead of cancelling it on every progress poll tick
     LaunchedEffect(connection, animated, showing) {
         val ui = connection?.uiState ?: return@LaunchedEffect
         combine(
             ui.transportState.map { it.isPlaying }.distinctUntilChanged(),
-            ui.progressState.map { it.position }.distinctUntilChanged(),
-            snapshotFlow { showing() },
-        ) { playing, _, shown -> playing to shown }
+            snapshotFlow { showing() }.distinctUntilChanged(),
+        ) { playing, shown -> playing to shown }
             .collectLatest { (playing, shown) ->
                 if (!shown) return@collectLatest
-                // a seek or a pause still moves the boundary once; playing, it moves every frame
-                tick.longValue++
-                while (playing && animated) withFrameMillis { tick.longValue = it }
+                if (playing && animated) {
+                    tick.longValue++
+                    while (true) withFrameMillis { tick.longValue = it }
+                } else {
+                    ui.progressState.map { it.position }.distinctUntilChanged().collect {
+                        tick.longValue++
+                    }
+                }
             }
     }
     return remember(connection) {

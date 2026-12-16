@@ -541,14 +541,14 @@ internal fun FollowingLyrics(
             return@Box
         }
 
-        // kept as state rather than read here, so 15 hz position ticks only recalculate the derived line indices
+        // keep progress and offset as state holders so derived line indices stay live without recomposing on ticks
         val progress = connection.progressState.collectAsState()
-        val offsetMs by connection.lyricsOffsetMs.collectAsState()
+        val offsetState = connection.lyricsOffsetMs.collectAsState()
         val currentIndex by remember(lines, unsynced) {
-            derivedStateOf { if (unsynced) -1 else LyricsUtils.findCurrentLineIndex(lines, progress.value.position + offsetMs) }
+            derivedStateOf { if (unsynced) -1 else LyricsUtils.findCurrentLineIndex(lines, progress.value.position + offsetState.value) }
         }
         val anchorIndex by remember(lines, unsynced) {
-            derivedStateOf { if (unsynced) -1 else lyricAnchorIndex(lines, progress.value.position + offsetMs) }
+            derivedStateOf { if (unsynced) -1 else lyricAnchorIndex(lines, progress.value.position + offsetState.value) }
         }
         val rows = remember(lines) { buildLyricRows(lines) }
         val rowOfLine = remember(rows, lines) {
@@ -557,7 +557,7 @@ internal fun FollowingLyrics(
             }
         }
         val activeInterlude by remember(lines, rows) {
-            derivedStateOf { activeInterludeOf(rows, progress.value.position + offsetMs) }
+            derivedStateOf { activeInterludeOf(rows, progress.value.position + offsetState.value) }
         }
         val useAgents = remember(lines) { usesAgentAlignment(lines) }
         val anchorRow by remember(rowOfLine) { derivedStateOf { rowOfLine.getOrNull(anchorIndex) ?: -1 } }

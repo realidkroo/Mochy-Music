@@ -174,20 +174,14 @@ private const val UnlitIconAlpha = 0.7f
 @Composable
 fun AppNavigationBar(
     navigationItems: List<Screens>,
-    currentRoute: String?,
-    /** from [owningTab]: the tab the page on screen belongs to */
     selectedTabRoute: String,
     onItemClick: (Screens, Boolean) -> Unit,
     modifier: Modifier = Modifier,
     pureBlack: Boolean = false,
     slimNav: Boolean = false,
-    /** a second quick tap on Search: straight into typing */
     onSearchDoubleTap: (() -> Unit)? = null,
-    /** "module/page" while one of a module's pages is on screen, so a look's bar can light its tab */
     currentPage: String? = null,
-    /** opens a look's own tab page */
     onOpenRoute: (String) -> Unit = {},
-    /** the player is over the app, so a look's moving bar can rest */
     obscured: () -> Boolean = { false },
 ) {
     // a look with a nav bar of its own draws it in this one's place

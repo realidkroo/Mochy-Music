@@ -124,7 +124,7 @@ private val PlaylistQuadAlignments = listOf(
     Alignment.BottomEnd,
 )
 
-// caps decode size for both online urls and local file/content covers so fast scrolling never decodes full-res art
+// cap decode size and stamp a canonical memory cache key so shared transitions hit ram directly
 @Composable
 private fun rememberThumbnailRequest(url: String?, sizePx: Int): Any? {
     if (url == null) return null
@@ -133,6 +133,7 @@ private fun rememberThumbnailRequest(url: String?, sizePx: Int): Any? {
         val resized = url.resize(sizePx, sizePx)
         ImageRequest.Builder(context)
             .data(resized)
+            .memoryCacheKey("$resized@$sizePx")
             .size(sizePx)
             .build()
     }
@@ -160,11 +161,12 @@ fun currentGridThumbnailHeight(): Dp {
 
 val LocalGridItemPadding = compositionLocalOf { 12.dp }
 
+// non-inline so compose can skip unchanged list rows during scrolling and playback updates
 @Composable
-inline fun ListItem(
+fun ListItem(
     modifier: Modifier = Modifier,
     title: String,
-    noinline subtitle: (@Composable RowScope.() -> Unit)? = null,
+    subtitle: (@Composable RowScope.() -> Unit)? = null,
     thumbnailContent: @Composable () -> Unit,
     trailingContent: @Composable RowScope.() -> Unit = {},
     isSelected: Boolean? = false,
@@ -326,7 +328,7 @@ fun GridItem(
     title: @Composable () -> Unit,
     subtitle: @Composable () -> Unit,
     badges: @Composable RowScope.() -> Unit = {},
-    thumbnailContent: @Composable BoxWithConstraintsScope.() -> Unit,
+    thumbnailContent: @Composable BoxScope.() -> Unit,
     thumbnailRatio: Float = 1f,
     fillMaxWidth: Boolean = false,
 ) {
@@ -343,7 +345,8 @@ fun GridItem(
                 .width(gridHeight * thumbnailRatio)
         }
     ) {
-        BoxWithConstraints(
+        // plain box avoids paying a subcompose layout pass on every grid card during scrolling
+        Box(
             contentAlignment = Alignment.Center,
             modifier = if (fillMaxWidth) {
                 Modifier.fillMaxWidth()
@@ -373,7 +376,7 @@ fun GridItem(
     title: String,
     subtitle: String,
     badges: @Composable RowScope.() -> Unit = {},
-    thumbnailContent: @Composable BoxWithConstraintsScope.() -> Unit,
+    thumbnailContent: @Composable BoxScope.() -> Unit,
     thumbnailRatio: Float = 1f,
     fillMaxWidth: Boolean = false,
 ) = GridItem(
@@ -398,6 +401,7 @@ fun GridItem(
             overflow = TextOverflow.Ellipsis,
         )
     },
+    badges = badges,
     thumbnailContent = thumbnailContent,
     thumbnailRatio = thumbnailRatio,
     fillMaxWidth = fillMaxWidth
@@ -837,41 +841,42 @@ fun PlaylistGridItem(
     },
     badges = badges,
     thumbnailContent = {
-        val width = maxWidth
-        if (playlist.playlist.name == stringResource(R.string.liked)) {
-            LikedSongsThumbnail(size = width, modifier = Modifier.homeSharedElement(sharedElementKey, ThumbnailCornerRadius))
-        } else {
-            PlaylistThumbnail(
-                thumbnails = playlist.thumbnails,
-                size = width,
-                modifier = Modifier.homeSharedElement(
-                    sharedElementKey,
-                    com.mochyy.mochymusic.constants.GridThumbnailCornerRadius,
-                    coverUrl = playlist.thumbnails.firstOrNull(),
-                ),
-                placeHolder = {
-                val painter = when (playlist.playlist.name) {
-                    stringResource(R.string.liked) -> R.drawable.favorite_border
-                    stringResource(R.string.offline) -> R.drawable.offline
-                    stringResource(R.string.cached_playlist) -> R.drawable.cached
-
-                    stringResource(R.string.uploaded_playlist) -> R.drawable.backup
-                    else -> if (autoPlaylist) R.drawable.trending_up else R.drawable.queue_music
-                }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Icon(
-                        painter = painterResource(painter),
-                        contentDescription = null,
-                        tint = LocalContentColor.current.copy(alpha = 0.8f),
-                        modifier = Modifier.size(width / 2)
-                    )
-                }
-            },
-            shape = RoundedCornerShape(com.mochyy.mochymusic.constants.GridThumbnailCornerRadius)
-        )
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val width = maxWidth
+            if (playlist.playlist.name == stringResource(R.string.liked)) {
+                LikedSongsThumbnail(size = width, modifier = Modifier.homeSharedElement(sharedElementKey, ThumbnailCornerRadius))
+            } else {
+                PlaylistThumbnail(
+                    thumbnails = playlist.thumbnails,
+                    size = width,
+                    modifier = Modifier.homeSharedElement(
+                        sharedElementKey,
+                        com.mochyy.mochymusic.constants.GridThumbnailCornerRadius,
+                        coverUrl = playlist.thumbnails.firstOrNull(),
+                    ),
+                    placeHolder = {
+                        val painter = when (playlist.playlist.name) {
+                            stringResource(R.string.liked) -> R.drawable.favorite_border
+                            stringResource(R.string.offline) -> R.drawable.offline
+                            stringResource(R.string.cached_playlist) -> R.drawable.cached
+                            stringResource(R.string.uploaded_playlist) -> R.drawable.backup
+                            else -> if (autoPlaylist) R.drawable.trending_up else R.drawable.queue_music
+                        }
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Icon(
+                                painter = painterResource(painter),
+                                contentDescription = null,
+                                tint = LocalContentColor.current.copy(alpha = 0.8f),
+                                modifier = Modifier.size(width / 2)
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(com.mochyy.mochymusic.constants.GridThumbnailCornerRadius)
+                )
+            }
         }
     },
     fillMaxWidth = fillMaxWidth,

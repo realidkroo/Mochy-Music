@@ -1,10 +1,11 @@
 package com.mochyy.mochymusic.ui.theme
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
 
-// a small material 3 style palette derived from the cover art, seeded from the artwork instead of the wallpaper so every material surface in the player follows the song, a tonal palette whose on colours are chosen by contrast so text stays legible over a cover of any brightness
+@Immutable
 data class ArtworkPalette(
     val accent: Color,
     val onAccent: Color,

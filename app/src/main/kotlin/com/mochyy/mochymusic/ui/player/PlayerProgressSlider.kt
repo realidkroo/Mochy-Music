@@ -170,12 +170,12 @@ fun PlayerProgressSlider(
         com.mochyy.mochymusic.ui.component.SeekBarStyle.DEFAULT,
     )
 
-    // the material 3 bars follow the artwork palette while the plain and default bars stay white so they keep working over any cover
-    val artworkColor = com.mochyy.mochymusic.LocalArtworkColor.current
+    // only subscribe to artwork color when using a material 3 seek bar style
     val isM3Bar = seekBarStyle == com.mochyy.mochymusic.ui.component.SeekBarStyle.M3_EXPRESSIVE ||
         seekBarStyle == com.mochyy.mochymusic.ui.component.SeekBarStyle.M3_EXPRESSIVE_LINE
     val barActiveColor = if (isM3Bar) {
-        com.mochyy.mochymusic.ui.theme.ArtworkPalette.from(artworkColor).accent
+        val artworkColor = com.mochyy.mochymusic.LocalArtworkColor.current
+        remember(artworkColor) { com.mochyy.mochymusic.ui.theme.ArtworkPalette.from(artworkColor).accent }
     } else {
         Color.White
     }
@@ -191,17 +191,30 @@ fun PlayerProgressSlider(
     // Held back a moment, so a short rebuffer after a seek doesn't flash the bar.
     val showBuffering by rememberSettled(buffering)
     val showLoading by rememberSettled(loadingTrack)
-    // the time strings change once a second, so only their texts recompose on a tick
-    val elapsedText = remember {
-        derivedStateOf { makeTimeString(sliderPosition ?: pendingSeek ?: progress.value.position) }
+    // quantize progress to whole seconds so timestamps format once a second instead of every poll tick
+    val elapsedSeconds = remember {
+        derivedStateOf { (sliderPosition ?: pendingSeek ?: progress.value.position).coerceAtLeast(0L) / 1000L }
     }
-    val endText = remember(showLoading, endTimestamp) {
+    val elapsedText = remember {
+        derivedStateOf { makeTimeString(elapsedSeconds.value * 1000L) }
+    }
+    val endSeconds = remember(showLoading, endTimestamp) {
         derivedStateOf {
             when {
-                !durationKnown || showLoading -> ""
+                !durationKnown || showLoading -> -1L
                 endTimestamp == com.mochyy.mochymusic.constants.PlayerEndTimestamp.TIME_LEFT ->
-                    "-" + makeTimeString((progress.value.duration - (sliderPosition ?: pendingSeek ?: progress.value.position)).coerceAtLeast(0L))
-                else -> makeTimeString(progress.value.duration)
+                    (progress.value.duration - (sliderPosition ?: pendingSeek ?: progress.value.position)).coerceAtLeast(0L) / 1000L
+                else -> progress.value.duration.coerceAtLeast(0L) / 1000L
+            }
+        }
+    }
+    val endText = remember(endTimestamp, endSeconds) {
+        derivedStateOf {
+            val sec = endSeconds.value
+            when {
+                sec < 0L -> ""
+                endTimestamp == com.mochyy.mochymusic.constants.PlayerEndTimestamp.TIME_LEFT -> "-" + makeTimeString(sec * 1000L)
+                else -> makeTimeString(sec * 1000L)
             }
         }
     }
