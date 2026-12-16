@@ -226,7 +226,7 @@
     <string name="enable_proxy">Activar «proxy»</string>
     <string name="proxy_type">Tipo de «proxy»</string>
     <string name="proxy_url">URL del «proxy»</string>
-    <string name="restart_to_take_effect">Reinicie para aplicar los cambios</string>
+    <string name="restart_to_take_effect">Reinicia para aplicar los cambios</string>
     <string name="player_and_audio">Reproductor y sonido</string>
     <string name="audio_quality">Calidad de sonido</string>
     <string name="audio_quality_auto">Automática</string>
