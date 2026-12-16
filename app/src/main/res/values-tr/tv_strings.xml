@@ -2,7 +2,7 @@
 <resources>
     <string name="tv_hii">merhaba!</string>
     <string name="tv_tap_anything">Devam etmek için herhangi bir tuşa bas</string>
-    <string name="tv_welcome">Mochy Music\'e\nhoş geldin</string>
+    <string name="tv_welcome">Dragon Music\'e\nhoş geldin</string>
     <string name="tv_lets_sync">Telefonunla senkronize edelim</string>
     <string name="tv_skip_phone">Mochy\'yi telefonsuz kullan</string>
     <string name="tv_whats_your_name">Sana ne diyelim?</string>
