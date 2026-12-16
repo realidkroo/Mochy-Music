@@ -426,7 +426,10 @@ fun NavGraphBuilder.navigationBuilder(
     ) { backStackEntry ->
         val sectionId = backStackEntry.arguments?.getString("sectionId") ?: return@coverSourceComposable
 
-        val homeViewModel: HomeViewModel = hiltViewModel(navController.getBackStackEntry(Screens.Home.route))
+        val homeEntry = remember(backStackEntry) {
+            runCatching { navController.getBackStackEntry(Screens.Home.route) }.getOrNull()
+        }
+        val homeViewModel: HomeViewModel = if (homeEntry != null) hiltViewModel(homeEntry) else hiltViewModel()
         SectionDetailScreen(
             navController = navController,
             sectionId = sectionId,

@@ -35,11 +35,14 @@ fun CoverVeil(
 
 @Composable
 private fun VeilPage(url: String?, live: AmbientColors?, alpha: () -> Float) {
-    // the song's own colours, worked out from its picture before it ever slides in
-    val own = rememberAmbientColors()
-    FollowPicture(own, url)
-    // the live colours take over only once a video or animated cover is really feeding them, so a song change never jumps
-    val colors = if (live != null && live.isLive) live else own
+    // reuse the playing track ambient colors directly instead of spawning a duplicate tracker
+    val colors = if (live != null) {
+        live
+    } else {
+        val own = rememberAmbientColors()
+        FollowPicture(own, url, animateWhenVisible = { alpha() > 0.004f })
+        own
+    }
     Spacer(
         modifier = Modifier
             .fillMaxSize()

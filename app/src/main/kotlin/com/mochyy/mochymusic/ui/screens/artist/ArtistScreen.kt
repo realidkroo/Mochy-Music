@@ -341,11 +341,10 @@ fun ArtistScreen(
             .fillMaxSize()
             .drawBehind { drawRect(background.value) }
     ) {
-        // the bar's frost samples the banner and the list; it sits beside this box, never in it
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .glassRoot(glassState, isActive = { morph.value > 0.01f })
+                .glassRoot(glassState, isActive = { morph.value > 0.01f && !obscured.value })
         ) {
             ArtistBanner(
                 photoUrl = photo?.resize(800, 800),

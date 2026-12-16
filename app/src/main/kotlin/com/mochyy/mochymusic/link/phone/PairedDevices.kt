@@ -103,7 +103,12 @@ internal object PairedDeviceStore {
         return devices
     }
 
+    // cache paired status in memory so volume key presses and ui reads skip shared preferences lookups
+    @Volatile
+    private var cachedHasAny: Boolean? = null
+
     fun write(prefs: SharedPreferences, list: List<PairedDevice>) {
+        cachedHasAny = list.isNotEmpty()
         SecretGuard.register("link_devices", *list.map { it.key }.toTypedArray())
         val array = JSONArray(
             list.map {
@@ -127,8 +132,11 @@ internal object PairedDeviceStore {
     }
 
     fun hasAny(prefs: SharedPreferences): Boolean {
+        cachedHasAny?.let { return it }
         val saved = prefs.getString(ListKey, null)
-        return !saved.isNullOrBlank() && saved != "[]"
+        val result = !saved.isNullOrBlank() && saved != "[]"
+        cachedHasAny = result
+        return result
     }
 
     // checks without unsealing keys whether any paired device can actually use the link in the background

@@ -23,41 +23,11 @@ import kotlinx.coroutines.withContext
 
 // a screen's theme colour taken from its cover, the colour most of the cover's bottom is made of pushed dark, sampling the bottom and not the whole image is what lets the cover fade into the background without a visible seam
 object CoverThemeColor {
-    private val cache = LruCache<String, Int>(96)
+    fun cached(url: String?): Color? = ArtworkPaletteRepository.cached(url)?.coverBottomThemeColor
 
-    fun cached(url: String?): Color? = url?.let { cache.get(it) }?.let { Color(it) }
+    suspend fun extract(context: Context, url: String): Color? =
+        ArtworkPaletteRepository.load(context, url)?.coverBottomThemeColor
 
-    suspend fun extract(context: Context, url: String): Color? {
-        cached(url)?.let { return it }
-        return try {
-            withContext(Dispatchers.IO) {
-                val request = ImageRequest.Builder(context)
-                    .data(url)
-                    .size(112, 112)
-                    .allowHardware(false)
-                    .memoryCachePolicy(coil3.request.CachePolicy.DISABLED)
-                    .build()
-                val bitmap = context.imageLoader.execute(request).image?.toBitmap() ?: return@withContext null
-                val argb = withContext(Dispatchers.Default) {
-                    val palette = Palette.from(bitmap)
-                        .setRegion(0, (bitmap.height * 0.62f).toInt(), bitmap.width, bitmap.height)
-                        .maximumColorCount(12)
-                        .generate()
-                    val dominant = palette.swatches.maxByOrNull { it.population }?.rgb
-                        ?: return@withContext null
-                    darken(dominant)
-                } ?: return@withContext null
-                cache.put(url, argb)
-                Color(argb)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    // keep the hue, cap the lightness so white text always reads, and never fall to flat black
     internal fun darken(argb: Int): Int {
         val hsl = FloatArray(3)
         ColorUtils.colorToHSL(argb, hsl)

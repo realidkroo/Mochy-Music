@@ -94,10 +94,14 @@ class HomeRecommender(
 
     suspend fun profile(signals: ListeningSignals): TasteProfile {
         val now = LocalDateTime.now()
-        val events = database.events().first()
-        val liked = database.likedSongsByCreateDateAsc().first()
+        val ninetyDaysAgoMs = System.currentTimeMillis() - 86400000L * 90
+        // fetch only the 90-day event window and 50 newest likes in parallel instead of loading entire history tables
+        val (events, liked) = coroutineScope {
+            val eventsDeferred = async { database.eventsSince(ninetyDaysAgoMs) }
+            val likedDeferred = async { database.recentLikedSongs(50) }
+            eventsDeferred.await() to likedDeferred.await()
+        }
 
-        // a play today counts 1, two weeks ago about a third, three months ago next to nothing
         val scores = HashMap<String, Double>()
         val songs = HashMap<String, Song>()
         events.forEach { event ->
@@ -106,8 +110,7 @@ class HomeRecommender(
             scores.merge(event.song.id, exp(-ageDays / 14.0), Double::plus)
             songs[event.song.id] = event.song
         }
-        // a like says more than a play; the newest likes count
-        liked.takeLast(50).forEach { song ->
+        liked.forEach { song ->
             scores.merge(song.id, 1.5, Double::plus)
             songs.putIfAbsent(song.id, song)
         }

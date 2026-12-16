@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.playback
 
 import androidx.annotation.OptIn
+import androidx.compose.runtime.Immutable
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
@@ -10,7 +11,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import com.mochyy.mochymusic.db.entities.FormatEntity
 
-/** What a song is actually playing as, for the player's format badge. */
+@Immutable
 data class StreamFacts(
     /** "OPUS", "AAC", "FLAC"...: the decoder's own format once it's known, the provider's before */
     val codec: String? = null,

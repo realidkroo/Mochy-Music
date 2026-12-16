@@ -165,18 +165,21 @@ internal object AppFonts {
     var state by mutableStateOf(State())
         private set
 
+    // resolved fonts held separately from ready/options so startup probe skips recomposing the theme when fonts stay default
+    private var defaultResolved by mutableStateOf(buildResolved(State(), null))
+
     private val lock = Mutex()
     private val loadedFamilies = HashMap<String, Pair<String, FontFamily>>()
     private var probedSystemCaps: BuiltinSystemCaps? = null
 
-    // cached resolved bundle keyed on state + look font so composition reads do zero allocations
     @Volatile private var lastResolvedState: State? = null
     @Volatile private var lastResolvedLook: FontFamily? = null
     @Volatile private var cachedResolved: ResolvedFonts = buildResolved(State(), null)
 
     fun resolvedFonts(): ResolvedFonts {
-        val currentState = state
         val currentLook = LookFont.family
+        if (currentLook == null) return defaultResolved
+        val currentState = state
         if (currentState === lastResolvedState && currentLook === lastResolvedLook) {
             return cachedResolved
         }
@@ -392,12 +395,15 @@ internal object AppFonts {
                 )
             }
         }
-        state = State(
+        val nextState = State(
             config = cleanedConfig,
             options = options,
             families = families,
             ready = true,
         )
+        state = nextState
+        val resolved = buildResolved(nextState, null)
+        if (defaultResolved != resolved) defaultResolved = resolved
     }
 
     private fun buildResolved(current: State, lookFamily: FontFamily?): ResolvedFonts {

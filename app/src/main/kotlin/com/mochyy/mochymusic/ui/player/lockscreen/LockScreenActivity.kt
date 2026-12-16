@@ -162,17 +162,9 @@ class LockScreenActivity : ComponentActivity() {
                             artworkColor = DefaultThemeColor
                             return@collectLatest
                         }
-                        val extracted = withContext(Dispatchers.IO) {
-                            runCatching {
-                                val req = ImageRequest.Builder(this@LockScreenActivity)
-                                    .data(url)
-                                    .size(96, 96)
-                                    .allowHardware(false)
-                                    .memoryCachePolicy(CachePolicy.DISABLED)
-                                    .build()
-                                imageLoader.execute(req).image?.toBitmap()?.extractThemeColor()
-                            }.getOrNull()
-                        }
+                        val extracted = com.mochyy.mochymusic.ui.theme.ArtworkPaletteRepository
+                            .load(this@LockScreenActivity, url)
+                            ?.themeColor
                         if (extracted != null) artworkColor = extracted
                     }
                 }

@@ -329,10 +329,9 @@ fun PopupSheetHost(
                     scaleY = scale
                     shape = PopupBackdropShapes[(p * PopupBackdropMaxStep + 0.5f).toInt()]
                     clip = p > 0f
-                    // while the sheet moves the app behind is drawn once into a layer and the zoom moves that, zoomed live it drew the whole app again every frame, and not over the open player whose backdrop animates anyway
+                    // only check player progress while a popup sheet is actually moving
                     val moving = p > 0f && p < 1f
-                    val overPlayer = (playerSheet?.progress ?: 0f) > 0.001f
-                    compositingStrategy = if (moving && !overPlayer) {
+                    compositingStrategy = if (moving && (playerSheet?.progress ?: 0f) <= 0.001f) {
                         androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                     } else {
                         androidx.compose.ui.graphics.CompositingStrategy.Auto

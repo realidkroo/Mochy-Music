@@ -126,7 +126,6 @@ private fun Modifier.heightPlus(height: Dp, extra: () -> Float): Modifier = layo
 
 @Composable
 internal fun PlayerBottomCardStack(
-    glassState: GlassState,
     progressProvider: () -> Float,
     deck: PlayerDeckState,
     transition: PlayerPageTransition,
