@@ -2,7 +2,7 @@
 <resources>
     <string name="tv_hii">안녕하세요!</string>
     <string name="tv_tap_anything">아무 버튼이나 눌러 계속하세요</string>
-    <string name="tv_welcome">Mochy Music에\n오신 것을 환영합니다</string>
+    <string name="tv_welcome">Dragon Music에\n오신 것을 환영합니다</string>
     <string name="tv_lets_sync">휴대전화와 동기화해 보세요</string>
     <string name="tv_skip_phone">휴대전화 없이 Mochy 사용</string>
     <string name="tv_whats_your_name">어떤 이름으로 부를까요?</string>
