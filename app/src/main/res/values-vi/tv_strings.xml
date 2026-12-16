@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tv_tap_anything">Nhấn nút bất kỳ để tiếp tục</string>
-    <string name="tv_welcome">chào mừng\nđến với Mochy Music</string>
+    <string name="tv_welcome">chào mừng\nđến với Dragon Music</string>
     <string name="tv_lets_sync">Đồng bộ với điện thoại của bạn nhé</string>
     <string name="tv_skip_phone">Dùng Mochy mà không cần điện thoại</string>
     <string name="tv_whats_your_name">Chúng mình nên gọi bạn là gì?</string>
