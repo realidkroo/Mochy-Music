@@ -381,12 +381,10 @@ private fun PlayerSheet(
     var transportLayout by rememberEnumPreference(FlagshipTransportLayoutKey, FlagshipTransportLayout.THREE)
     // the colours the flagship's backdrop and cover fade drift between
     val ambient = rememberAmbientColors()
-    androidx.compose.runtime.LaunchedEffect(ambient) {
-        runCatching {
-            val props = ambient::class.java.declaredFields.mapNotNull {
-                it.isAccessible = true
-                it.get(ambient) as? androidx.compose.ui.graphics.Color
-            }
+    val liveSeamColor = ambient.seam()
+    androidx.compose.runtime.LaunchedEffect(liveSeamColor) {
+        GlobalTrackAuraState.updateColors(liveSeamColor, liveSeamColor.copy(alpha = 0.45f))
+    }
             if (props.size >= 2) GlobalTrackAuraState.updateColors(props[0], props[1])
             else if (props.size == 1) GlobalTrackAuraState.updateColors(props[0])
         }
