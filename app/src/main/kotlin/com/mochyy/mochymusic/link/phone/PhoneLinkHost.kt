@@ -157,7 +157,13 @@ class PhoneLinkHost @Inject constructor(
     private val streamLocks = StreamLocks(context, scope)
 
     init {
-        instantiated.value = true
+        // Defer off the constructor stack so Dispatchers.Main.immediate collectors never re-enter Dagger's DoubleCheck.get() recursively.
+        val mainLooper = runCatching { android.os.Looper.getMainLooper() }.getOrNull()
+        if (mainLooper != null) {
+            android.os.Handler(mainLooper).post { instantiated.value = true }
+        } else {
+            scope.launch { instantiated.value = true }
+        }
     }
 
     // where the link server listens, -1 while it's down

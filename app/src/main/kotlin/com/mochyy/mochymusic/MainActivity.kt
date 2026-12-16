@@ -1760,6 +1760,7 @@ class MainActivity : ComponentActivity() {
                     is com.mochyy.mochymusic.social.SharedResult.Refused -> com.mochyy.mochymusic.ui.component.TopToaster.error(
                         getString(
                             when (result.code) {
+                                com.mochyy.mochymusic.social.OfficialApp.UnofficialCode -> R.string.socials_unofficial
                                 "playlist_full" -> R.string.playlist_join_full
                                 "invite_expired", "no_such_invite" -> R.string.playlist_join_expired
                                 "signed_out" -> R.string.playlist_join_signed_out

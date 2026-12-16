@@ -75,7 +75,7 @@ internal suspend fun ShareRequest.sendTo(app: ShareApp) {
         setPackage(target)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    context.startActivity(send)
+    runCatching { context.startActivity(send) }
 }
 
 // meta's add to story: the background as the story, the card as a sticker on it, the link behind the sticker
@@ -99,8 +99,7 @@ private suspend fun ShareRequest.openStory(app: ShareApp, target: String): Boole
             context.grantUriPermission(target, stickerUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     }
-    context.startActivity(story)
-    return true
+    return runCatching { context.startActivity(story) }.isSuccess
 }
 
 // keeps a copy in the gallery, then opens the phone's own share sheet with it and the link
@@ -113,9 +112,11 @@ internal suspend fun ShareRequest.exportAndShare(): Boolean {
         putExtra(Intent.EXTRA_TEXT, caption(context, session))
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(
-        Intent.createChooser(send, context.getString(R.string.song_share_chooser_title)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-    )
+    runCatching {
+        context.startActivity(
+            Intent.createChooser(send, context.getString(R.string.song_share_chooser_title)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
     return saved
 }
 

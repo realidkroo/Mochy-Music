@@ -480,7 +480,7 @@ constructor(
             if (stored?.stillStands() == true) return
             val song = database.song(songId).first() ?: return
             val found = runCatching { lyricsHelper.getLyrics(song.toMediaMetadata()) }.getOrNull() ?: return
-            if (found.provider == LyricsHelper.NoConnectionProvider) return
+            if (!LyricsHelper.shouldCache(found)) return
             database.query { upsert(LyricsEntity.fromLookup(songId, found.lyrics, found.provider)) }
         }
     }

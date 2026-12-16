@@ -109,11 +109,20 @@ object PreferencesCache {
             // drop intermediate slider writes that a newer drag step already replaced before disk ran
             val stillLatest = synchronized(lock) { pending[key]?.second == ticket }
             if (!stillLatest) return@launch
+            var updated: Preferences? = null
             try {
-                store.edit { it[key] = value }
+                updated = store.edit { it[key] = value }
             } finally {
                 synchronized(lock) {
                     if (pending[key]?.second == ticket) {
+                        if (updated != null) {
+                            // patch diskPrefs with this committed key so snapshotState cannot
+                            // transiently revert before store.data delivers the matching emission
+                            val patched = (if (warm) diskPrefs else updated).toMutablePreferences()
+                            patched[key] = value
+                            diskPrefs = patched.toPreferences()
+                            warm = true
+                        }
                         pending.remove(key)
                         if (warm) publishLocked(applyPendingLocked(diskPrefs))
                     }

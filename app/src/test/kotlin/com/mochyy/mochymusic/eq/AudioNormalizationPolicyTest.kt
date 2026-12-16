@@ -91,4 +91,53 @@ class AudioNormalizationPolicyTest {
             assertEquals(exp, out.getShort())
         }
     }
+
+    @Test
+    fun `audio lab activeEffects reflects normalization state`() {
+        val withNorm = com.mochyy.mochymusic.ui.screens.audiolab.activeEffects(
+            reverb = ReverbSettings(),
+            loudness = LoudnessSettings(),
+            spatial = SpatialSettings(),
+            eightD = EightDSettings(),
+            playback = PlaybackSettings(),
+            volume = VolumeSettings(),
+            stage = com.mochyy.mochymusic.eq.stage.StageSettings(),
+            normalize = true,
+        )
+        assertTrue(withNorm.any { it.key == "normalization" })
+
+        val withoutNorm = com.mochyy.mochymusic.ui.screens.audiolab.activeEffects(
+            reverb = ReverbSettings(),
+            loudness = LoudnessSettings(),
+            spatial = SpatialSettings(),
+            eightD = EightDSettings(),
+            playback = PlaybackSettings(),
+            volume = VolumeSettings(),
+            stage = com.mochyy.mochymusic.eq.stage.StageSettings(),
+            normalize = false,
+        )
+        assertTrue(withoutNorm.none { it.key == "normalization" })
+    }
+
+    @Test
+    fun `lyrics cache policy skips transient NotReady and NoConnection results`() {
+        val notReady = com.mochyy.mochymusic.lyrics.LyricsWithProvider(
+            com.mochyy.mochymusic.db.entities.LyricsEntity.LYRICS_NOT_FOUND,
+            com.mochyy.mochymusic.lyrics.LyricsHelper.NotReadyProvider,
+        )
+        val noConn = com.mochyy.mochymusic.lyrics.LyricsWithProvider(
+            com.mochyy.mochymusic.db.entities.LyricsEntity.LYRICS_NOT_FOUND,
+            com.mochyy.mochymusic.lyrics.LyricsHelper.NoConnectionProvider,
+        )
+        val notFound = com.mochyy.mochymusic.lyrics.LyricsWithProvider(
+            com.mochyy.mochymusic.db.entities.LyricsEntity.LYRICS_NOT_FOUND,
+            "NotFound",
+        )
+        val valid = com.mochyy.mochymusic.lyrics.LyricsWithProvider("[00:01.00]Hello", "YouLyPlus")
+
+        org.junit.Assert.assertFalse(com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(notReady))
+        org.junit.Assert.assertFalse(com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(noConn))
+        assertTrue(com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(notFound))
+        assertTrue(com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(valid))
+    }
 }

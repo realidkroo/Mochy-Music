@@ -3,6 +3,10 @@
 package com.mochyy.mochymusic.lyrics
 
 import com.mochyy.mochymusic.constants.PreferredLyricsProvider
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 object LyricsProviderRegistry {
 
@@ -12,12 +16,17 @@ object LyricsProviderRegistry {
     @Volatile
     private var packProviders: LinkedHashMap<String, PackLyricsProvider> = linkedMapOf()
 
+    private val _version = MutableStateFlow(0)
+    /** Bumped every time pack/module lyrics providers are published so UI and App Manager always react immediately. */
+    val version: StateFlow<Int> = _version.asStateFlow()
+
     fun setModuleProviders(providers: List<ModuleLyricsProvider>, packEntries: List<PackLyricsProvider> = emptyList()) {
         moduleProviders = providers.associateBy { it.name }
         val sortedPack = packEntries.sortedBy { it.descriptor.defaultOrder }
         val map = LinkedHashMap<String, PackLyricsProvider>(sortedPack.size)
         for (p in sortedPack) map[p.name] = p
         packProviders = map
+        _version.update { it + 1 }
     }
 
     val hasOnlineProviders: Boolean get() = moduleProviders.isNotEmpty() || packProviders.isNotEmpty()

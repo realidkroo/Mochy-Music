@@ -29,7 +29,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,6 +43,7 @@ class LyricsHelper
 constructor(
     @ApplicationContext private val context: Context,
     private val networkConnectivity: NetworkConnectivityObserver,
+    private val moduleRegistry: dagger.Lazy<com.mochyy.mochymusic.modules.ModuleRegistry>,
 ) {
 
     private suspend fun resolveLyricsProviders(): List<LyricsProvider> {
@@ -61,10 +65,18 @@ constructor(
     private val bestCache = LruCache<String, LyricsWithProvider>(BEST_CACHE_SIZE)
     private var currentLyricsJob: Job? = null
 
-    // the lookup running for each song, so a second caller waits on it instead of asking every source again
-    private val inFlight = ConcurrentHashMap<String, Deferred<LyricsWithProvider>>()
+    private class InFlightEntry(
+        val job: Deferred<LyricsWithProvider>,
+        val forced: Boolean,
+        val waiters: AtomicInteger = AtomicInteger(0),
+    )
 
-    // lookups outlive the caller that started them, a caller that stops waiting doesn't throw away an answer already on its way
+    // the lookup running for each song, shared across concurrent callers and cancelled automatically once all callers drop out (e.g. rapid skips)
+    private val inFlight = ConcurrentHashMap<String, InFlightEntry>()
+
+    // caps concurrent online lyrics waterfalls app-wide so burst callers cannot hammer volunteer servers
+    private val lookupGate = Semaphore(permits = MAX_CONCURRENT_LOOKUPS)
+
     private val lookupScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     // picks the best lyrics from the enabled providers by script, timing, features and provider order, forcerefresh skips the cache so a refetch can't get back the result it threw away
@@ -75,15 +87,51 @@ constructor(
         val id = mediaMetadata.id
         if (forceRefresh) {
             bestCache.remove(id)
-            return lookup(mediaMetadata)
+        } else {
+            bestCache.get(id)?.let { return it }
         }
-        bestCache.get(id)?.let { return it }
-        val job = inFlight.computeIfAbsent(id) {
-            lookupScope.async(start = CoroutineStart.LAZY) { lookup(mediaMetadata) }
+        val entry = acquireEntry(id, mediaMetadata, forceRefresh)
+        entry.job.start()
+        return try {
+            entry.job.await()
+        } finally {
+            if (entry.waiters.decrementAndGet() <= 0 && entry.job.isActive) {
+                if (inFlight.remove(id, entry)) {
+                    entry.job.cancel()
+                }
+            }
         }
-        job.invokeOnCompletion { inFlight.remove(id, job) }
-        job.start()
-        return job.await()
+    }
+
+    private fun acquireEntry(id: String, mediaMetadata: MediaMetadata, forceRefresh: Boolean): InFlightEntry {
+        while (true) {
+            val existing = inFlight[id]
+            if (existing != null && existing.job.isActive && (!forceRefresh || existing.forced)) {
+                existing.waiters.incrementAndGet()
+                if (inFlight[id] === existing && existing.job.isActive) return existing
+                existing.waiters.decrementAndGet()
+                continue
+            }
+            lateinit var created: InFlightEntry
+            val job = lookupScope.async(start = CoroutineStart.LAZY) {
+                try {
+                    lookup(mediaMetadata)
+                } finally {
+                    inFlight.remove(id, created)
+                }
+            }
+            created = InFlightEntry(job = job, forced = forceRefresh, waiters = AtomicInteger(1))
+            val placed = if (existing == null) {
+                inFlight.putIfAbsent(id, created) == null
+            } else {
+                inFlight.replace(id, existing, created)
+            }
+            if (placed) {
+                if (existing != null && existing.job.isActive) existing.job.cancel()
+                return created
+            }
+            job.cancel()
+        }
     }
 
     private suspend fun lookup(mediaMetadata: MediaMetadata): LyricsWithProvider {
@@ -107,30 +155,40 @@ constructor(
             return LyricsWithProvider(LYRICS_NOT_FOUND, NoConnectionProvider)
         }
 
+        // wait for preinstalled packs (mochy-essentials) to finish booting before concluding there are no lyrics providers
+        if (!LyricsProviderRegistry.hasOnlineProviders) {
+            withTimeoutOrNull(StartupWaitMs) {
+                runCatching { moduleRegistry.get().awaitStartup() }
+            }
+        }
+
         val providers = resolveLyricsProviders()
-        if (providers.isEmpty()) return LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
-        val orderFirst = isOrderOverridden()
-        // last-resort sources (such as auto-captions from a pack) only run when nothing else answered
-        val (lastResort, regular) = providers.withIndex()
-            .partition { LyricsProviderRegistry.isLastResort(it.value.name) }
-        // the first few sources together, then one at a time, and no more once what's in hand will do: asking all of them for every song flooded small community servers
-        var candidates = fetchIndexed(mediaMetadata, regular.take(FIRST_WAVE))
-        // picking parses every candidate's lyrics, so it runs off the main thread the player calls from
-        var best = withContext(Dispatchers.Default) { pickBest(mediaMetadata, candidates, providers.size, orderFirst) }
-        for ((order, provider) in regular.drop(FIRST_WAVE)) {
-            if (isSettled(mediaMetadata, best)) break
-            val found = fetchCandidate(mediaMetadata, provider, order) ?: continue
-            candidates = candidates + found
-            best = withContext(Dispatchers.Default) { pickBest(mediaMetadata, candidates, providers.size, orderFirst) }
+        // never return a cacheable "Unknown" when no providers are loaded or enabled, or cold-start races poison the 7-day miss cache
+        if (providers.isEmpty()) return LyricsWithProvider(LYRICS_NOT_FOUND, NotReadyProvider)
+        return lookupGate.withPermit {
+            val orderFirst = isOrderOverridden()
+            // last-resort sources (such as auto-captions from a pack) only run when nothing else answered
+            val (lastResort, regular) = providers.withIndex()
+                .partition { LyricsProviderRegistry.isLastResort(it.value.name) }
+            // ask the top provider first and stop as soon as a synced match lands, so fast hits never hit additional volunteer servers
+            var candidates = fetchIndexed(mediaMetadata, regular.take(FIRST_WAVE))
+            // picking parses every candidate's lyrics, so it runs off the main thread the player calls from
+            var best = withContext(Dispatchers.Default) { pickBest(mediaMetadata, candidates, providers.size, orderFirst) }
+            for ((order, provider) in regular.drop(FIRST_WAVE)) {
+                if (isSettled(mediaMetadata, best)) break
+                val found = fetchCandidate(mediaMetadata, provider, order) ?: continue
+                candidates = candidates + found
+                best = withContext(Dispatchers.Default) { pickBest(mediaMetadata, candidates, providers.size, orderFirst) }
+            }
+            if (best == null && lastResort.isNotEmpty()) {
+                candidates = candidates + fetchIndexed(mediaMetadata, lastResort)
+                best = withContext(Dispatchers.Default) { pickBest(mediaMetadata, candidates, providers.size, orderFirst) }
+            }
+            if (best == null) return@withPermit LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
+            val result = LyricsWithProvider(best.lyrics, best.providerName)
+            bestCache.put(mediaMetadata.id, result)
+            result
         }
-        if (best == null && lastResort.isNotEmpty()) {
-            candidates = candidates + fetchIndexed(mediaMetadata, lastResort)
-            best = withContext(Dispatchers.Default) { pickBest(mediaMetadata, candidates, providers.size, orderFirst) }
-        }
-        if (best == null) return LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
-        val result = LyricsWithProvider(best.lyrics, best.providerName)
-        bestCache.put(mediaMetadata.id, result)
-        return result
     }
 
     // one provider's answer graded, used by the source picker to show which providers have lyrics for this song before the user picks
@@ -387,11 +445,13 @@ constructor(
     ): List<ProviderCandidate> {
         val (chinese, rest) = candidates.partition { it.providerName in ChineseSources }
         val (captions, main) = rest.partition { LyricsProviderRegistry.isLastResort(it.providerName) }
-        val wordTimedOriginals = chinese.filter { c ->
-            c.sync == LyricsUtils.SyncKind.WORD && c.script != LyricsUtils.Script.HAN &&
-                songLanguage != null && languageKey(c, songLanguage) == songLanguage
+        val mainHasTimed = main.any { it.sync >= LyricsUtils.SyncKind.LINE }
+        val timedOriginals = chinese.filter { c ->
+            val goodSync = c.sync == LyricsUtils.SyncKind.WORD || (!mainHasTimed && c.sync >= LyricsUtils.SyncKind.LINE)
+            goodSync && c.script != LyricsUtils.Script.HAN &&
+                (songLanguage == null || languageKey(c, songLanguage) == songLanguage)
         }
-        return (if (chineseSong) main + chinese else main + wordTimedOriginals)
+        return (if (chineseSong) main + chinese else main + timedOriginals)
             .ifEmpty { chinese.filter { it.script != LyricsUtils.Script.HAN } }
             .ifEmpty { captions }
     }
@@ -487,11 +547,24 @@ constructor(
         // the picked lyrics of the last songs, so going back to one doesn't ask anyone
         private const val BEST_CACHE_SIZE = 50
 
-        // the top of the user's order asked together, these carry the word timing and duets
-        private const val FIRST_WAVE = 3
+        // ask the top provider first before touching secondary volunteer servers
+        private const val FIRST_WAVE = 1
+
+        // caps simultaneous online lyrics waterfalls across background & foreground callers
+        private const val MAX_CONCURRENT_LOOKUPS = 2
+
+        // maximum wait for ModuleRegistry startup when cold-starting playback before packs finish loading
+        private const val StartupWaitMs = 8_000L
 
         // the provider of a lookup that couldn't go online, its not found isn't an answer and saved it would stay the song's lyrics after the network came back, so callers don't save it
         const val NoConnectionProvider = "NoConnection"
+
+        // returned when no lyrics providers are registered/live yet so cold-start races never poison the 7-day miss cache
+        const val NotReadyProvider = "NotReady"
+
+        /** False for transient non-answers (offline or providers not loaded yet) that must never be persisted to Room. */
+        fun shouldCache(result: LyricsWithProvider): Boolean =
+            result.provider != NoConnectionProvider && result.provider != NotReadyProvider
 
         // one hung provider must not hold the whole lookup hostage, kept above the providers' own http timeouts since apple music alone allows 25s and it's the main source of duet tags
         private const val ProviderTimeoutMs = 35_000L

@@ -15,10 +15,12 @@ import com.mochyy.mochymusic.ui.screens.devices.icon
 // the paired devices around right now that this phone may steer, the ones the change playback sheet can move the song to
 @Composable
 internal fun rememberLinkOutputs(link: DevicesLink): List<PairedDevice> {
-    val live by link.host.live.collectAsState()
-    val devices by link.host.devices.collectAsState()
+    val hostStarted by com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.collectAsState()
+    val host = remember(link, hostStarted) { link.hostOrNull } ?: return emptyList()
+    val live by host.live.collectAsState()
+    val devices by host.devices.collectAsState()
     return remember(live, devices) {
-        link.host.liveDevices().mapNotNull { around -> devices.firstOrNull { it.id == around.id && it.remoteControl } }
+        host.liveDevices().mapNotNull { around -> devices.firstOrNull { it.id == around.id && it.remoteControl } }
     }
 }
 

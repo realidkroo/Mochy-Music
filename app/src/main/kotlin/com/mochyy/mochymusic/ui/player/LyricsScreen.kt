@@ -862,7 +862,8 @@ fun LyricsScreen(
                     // where the lyrics came from after the last line, unknown and no connection aren't sources so they get no credit
                     val provider = lyricsEntity?.provider
                     if (provider != null && provider != "Unknown" &&
-                        provider != com.mochyy.mochymusic.lyrics.LyricsHelper.NoConnectionProvider
+                        provider != com.mochyy.mochymusic.lyrics.LyricsHelper.NoConnectionProvider &&
+                        provider != com.mochyy.mochymusic.lyrics.LyricsHelper.NotReadyProvider
                     ) {
                         item(key = "source", contentType = "source") {
                             LyricsSourceFooter(

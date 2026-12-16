@@ -119,7 +119,7 @@ class AppManagerViewModel @Inject constructor(
         registry.entries,
         combine(modules.order, modules.downloadOrder) { a, b -> a to b },
         prefs,
-        combine(ServiceIntegrationBackend.stateVersion, CatalogBackend.isAvailable, AppRoutes.plan) { _, _, _ -> Unit },
+        combine(ServiceIntegrationBackend.stateVersion, CatalogBackend.isAvailable, AppRoutes.plan, LyricsProviderRegistry.version) { _, _, _, _ -> Unit },
     ) { graph, entries, orders, prefs, _ ->
         if (graph == null) return@combine emptyMap()
         SlotRows.build(

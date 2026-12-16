@@ -5,7 +5,9 @@ package com.mochyy.mochymusic.ui.screens.search
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -27,6 +29,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -48,10 +52,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -62,6 +70,13 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.runtime.mutableStateMapOf
+import com.mochyy.mochymusic.ui.component.RevealSeenState
+import com.mochyy.mochymusic.ui.utils.MochyMotion
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -185,6 +200,13 @@ fun searchTopBarHeight(
     return statusBar + SearchTopClearance +
         (if (showTitle) titleBlockHeight else 0.dp) +
         SearchFieldHeight + extra + 32.dp
+}
+
+/** Tight top clearance directly beneath the collapsed search pill so suggestions & recommendations sit fixed at the top. */
+@Composable
+fun searchActiveTopPadding(): Dp {
+    val statusBar = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
+    return statusBar + SearchTopClearance + SearchFieldHeight + 12.dp
 }
 
 @Composable
@@ -456,13 +478,31 @@ fun SearchField(
 
     val fieldShape = RoundedCornerShape(50)
     val fieldBorder = LookTheme.border
+    val pillBackground by animateColorAsState(
+        targetValue = if (focused) SearchColors.FieldFocused else SearchColors.Field,
+        animationSpec = tween(220),
+        label = "searchPillBackground",
+    )
+    val focusGlow by animateFloatAsState(
+        targetValue = if (focused) 1f else 0f,
+        animationSpec = MochyMotion.Snappy,
+        label = "searchPillGlow",
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(SearchFieldHeight)
             .clip(fieldShape)
-            .background(if (focused) SearchColors.FieldFocused else SearchColors.Field)
-            .then(if (fieldBorder != null) Modifier.border(fieldBorder, fieldShape) else Modifier)
+            .background(pillBackground)
+            .then(
+                if (fieldBorder != null) {
+                    Modifier.border(fieldBorder, fieldShape)
+                } else if (focusGlow > 0.01f) {
+                    Modifier.border(1.dp, Color.White.copy(alpha = 0.14f * focusGlow), fieldShape)
+                } else {
+                    Modifier
+                }
+            )
             .then(
                 if (readOnlyClick != null) {
                     Modifier.clickable(
@@ -729,19 +769,92 @@ fun SearchCategoryRow(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyRow(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = SearchHorizontalPadding),
+    val scrollState = rememberScrollState()
+    val chipBounds = remember(categories) { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    val pillX = remember { Animatable(0f) }
+    val pillW = remember { Animatable(0f) }
+    var initialized by remember(categories) { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val horizontalPaddingPx = with(density) { SearchHorizontalPadding.toPx() }
+    val tileColor = SearchColors.Tile
+
+    val targetBounds = chipBounds[selectedIndex]
+    LaunchedEffect(selectedIndex, targetBounds) {
+        val (left, width) = targetBounds ?: return@LaunchedEffect
+        if (width <= 0f) return@LaunchedEffect
+        if (!initialized) {
+            initialized = true
+            pillX.snapTo(left)
+            pillW.snapTo(width)
+        } else {
+            launch { pillX.animateTo(left, MochyMotion.Morph) }
+            launch { pillW.animateTo(width, MochyMotion.Morph) }
+        }
+        // gently keep the selected category pill visible when scrolling horizontally
+        val chipStart = (left + horizontalPaddingPx).toInt()
+        val chipEnd = chipStart + width.toInt()
+        val viewport = scrollState.viewportSize
+        if (viewport > 0) {
+            val margin = horizontalPaddingPx.toInt()
+            val desired = when {
+                chipStart - margin < scrollState.value -> (chipStart - margin).coerceAtLeast(0)
+                chipEnd + margin > scrollState.value + viewport -> (chipEnd + margin - viewport).coerceAtMost(scrollState.maxValue)
+                else -> scrollState.value
+            }
+            if (desired != scrollState.value) {
+                launch { scrollState.animateScrollTo(desired) }
+            }
+        }
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(scrollState)
+            .padding(horizontal = SearchHorizontalPadding)
+            .drawBehind {
+                val radius = CornerRadius(size.height / 2f, size.height / 2f)
+                for (i in categories.indices) {
+                    val b = chipBounds[i] ?: continue
+                    drawRoundRect(
+                        color = tileColor,
+                        topLeft = Offset(b.first, 0f),
+                        size = Size(b.second, size.height),
+                        cornerRadius = radius,
+                    )
+                }
+                val w = pillW.value
+                if (w > 1f) {
+                    drawRoundRect(
+                        color = Color.White,
+                        topLeft = Offset(pillX.value, 0f),
+                        size = Size(w, size.height),
+                        cornerRadius = radius,
+                    )
+                }
+            },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        itemsIndexed(categories) { index, label ->
+        categories.forEachIndexed { index, label ->
             val selected = index == selectedIndex
+            val labelColor by animateColorAsState(
+                targetValue = if (selected) Color.Black else SearchColors.Primary,
+                animationSpec = tween(220),
+                label = "categoryLabelColor_$index",
+            )
             Box(
                 modifier = Modifier
                     .height(34.dp)
+                    .onPlaced { coords ->
+                        val next = coords.positionInParent().x to coords.size.width.toFloat()
+                        if (chipBounds[index] != next) chipBounds[index] = next
+                    }
                     .clip(RoundedCornerShape(50))
-                    .background(if (selected) Color.White else SearchColors.Tile)
-                    .clickable { onSelect(index) }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = RemoteFocus,
+                    ) { onSelect(index) }
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -751,10 +864,70 @@ fun SearchCategoryRow(
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                     ),
-                    color = if (selected) Color.Black else SearchColors.Primary,
+                    color = labelColor,
                     maxLines = 1,
                 )
             }
+        }
+    }
+}
+
+/** Morphs a search result or suggestion row out of a compact pill shape into its full row on first appearance. */
+@Composable
+fun Modifier.pillMorphIn(
+    key: String,
+    seenState: RevealSeenState,
+    cascade: Boolean = true,
+    delayMillis: Int = 0,
+): Modifier {
+    val alreadySeen = remember(key) { seenState.hasSeen(key) }
+    if (alreadySeen) return this
+
+    val progress = remember(key) { Animatable(0f) }
+    LaunchedEffect(key) {
+        seenState.markSeen(key)
+        val wait = delayMillis + if (cascade) seenState.nextBurstDelay() else 0
+        if (wait > 0) delay(wait.toLong())
+        progress.animateTo(1f, MochyMotion.Morph)
+    }
+
+    val slidePx = with(LocalDensity.current) { 18.dp.toPx() }
+    val maxCornerPx = with(LocalDensity.current) { 24.dp.toPx() }
+    return graphicsLayer {
+        val p = progress.value.coerceIn(0f, 1f)
+        alpha = (p * 1.35f).coerceIn(0f, 1f)
+        scaleX = 0.91f + 0.09f * p
+        scaleY = 0.85f + 0.15f * p
+        translationY = -(1f - p) * slidePx
+        transformOrigin = TransformOrigin(0.5f, 0f)
+        if (p < 0.98f) {
+            shape = androidx.compose.foundation.shape.RoundedCornerShape((1f - p) * maxCornerPx)
+            clip = true
+        } else {
+            clip = false
+        }
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+    }
+}
+
+/** Compact loading pill shown directly beneath the search header before morphing into result rows. */
+@Composable
+fun SearchPillLoader(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 24.dp, bottom = 24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(SearchColors.Tile)
+                .searchCardBorder(50.dp)
+                .padding(horizontal = 24.dp, vertical = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            SearchLoadingDots()
         }
     }
 }

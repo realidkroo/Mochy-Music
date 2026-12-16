@@ -19,9 +19,14 @@ import coil3.compose.AsyncImage
 import kotlin.math.max
 import kotlin.math.min
 
-// drawn fitted and scaled up in the layer, so zoom 0 shows the whole picture, 1 crops to fill, and it can move every frame
+// drawn fitted and scaled up in the layer, so zoom 0 shows the whole picture inside the visible cover box, 1 crops to fill, and it can move every frame
 @Composable
-fun ZoomedCover(model: Any?, zoom: () -> Float, modifier: Modifier = Modifier) {
+fun ZoomedCover(
+    model: Any?,
+    zoom: () -> Float,
+    modifier: Modifier = Modifier,
+    visibleBox: ((Size) -> Size)? = null,
+) {
     var picture by remember(model) { mutableStateOf(Size.Unspecified) }
     Box(modifier = modifier.clipToBounds()) {
         AsyncImage(
@@ -32,7 +37,8 @@ fun ZoomedCover(model: Any?, zoom: () -> Float, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val scale = 1f + (fillScale(picture, size) - 1f) * zoom().coerceIn(0f, 1f)
+                    val visible = visibleBox?.invoke(size) ?: size
+                    val scale = zoomScale(picture, size, visible, zoom())
                     scaleX = scale
                     scaleY = scale
                 },
@@ -47,4 +53,17 @@ internal fun fillScale(picture: Size, box: Size): Float {
     val fit = min(box.width / picture.width, box.height / picture.height)
     val crop = max(box.width / picture.width, box.height / picture.height)
     return crop / fit
+}
+
+/** layer scale that fits [picture] inside [visible] at zoom 0 and fills [visible] at zoom 1, when AsyncImage draws ContentScale.Fit inside [layer] */
+internal fun zoomScale(picture: Size, layer: Size, visible: Size, zoom: Float): Float {
+    if (!picture.isSpecified || picture.width <= 0f || picture.height <= 0f) return 1f
+    if (layer.width <= 0f || layer.height <= 0f) return 1f
+    if (visible.width <= 0f || visible.height <= 0f) return 1f
+    val layerFit = min(layer.width / picture.width, layer.height / picture.height)
+    if (layerFit <= 0f) return 1f
+    val fitScale = min(visible.width / picture.width, visible.height / picture.height) / layerFit
+    val cropScale = max(visible.width / picture.width, visible.height / picture.height) / layerFit
+    val z = zoom.coerceIn(0f, 1f)
+    return fitScale + (cropScale - fitScale) * z
 }

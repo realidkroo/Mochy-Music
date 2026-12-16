@@ -293,7 +293,9 @@ internal class LinkControlRoutes(
             connection.service.playerVolume.value = value.toFloat()
             return
         }
-        player.setDeviceVolume(info.minVolume + kotlin.math.round(value * range).toInt(), C.VOLUME_FLAG_SHOW_UI)
+        runCatching {
+            player.setDeviceVolume(info.minVolume + kotlin.math.round(value * range).toInt(), C.VOLUME_FLAG_SHOW_UI)
+        }
     }
 
     // one of the device's own volume steps, what its remote's volume key does
@@ -305,7 +307,9 @@ internal class LinkControlRoutes(
             volume.value = (volume.value + if (up) AppVolumeStep else -AppVolumeStep).coerceIn(0f, 1f)
             return
         }
-        if (up) player.increaseDeviceVolume(C.VOLUME_FLAG_SHOW_UI) else player.decreaseDeviceVolume(C.VOLUME_FLAG_SHOW_UI)
+        runCatching {
+            if (up) player.increaseDeviceVolume(C.VOLUME_FLAG_SHOW_UI) else player.decreaseDeviceVolume(C.VOLUME_FLAG_SHOW_UI)
+        }
     }
 
     // the songs still to play, in the order they will, shuffle included

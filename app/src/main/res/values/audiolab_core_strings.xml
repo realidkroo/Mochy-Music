@@ -15,6 +15,8 @@
     <string name="lab_effects_and_more">%1$s and %2$d more</string>
     <string name="lab_effect_reverb">Reverb</string>
     <string name="lab_effect_loudness">Loudness</string>
+    <string name="lab_effect_normalization">Normalization</string>
+    <string name="lab_effect_eight_d">8D Audio</string>
     <string name="lab_effect_spatial">Spatial</string>
     <string name="lab_effect_surround">Surround</string>
     <string name="lab_effect_mono">Mono</string>

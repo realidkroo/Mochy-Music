@@ -86,7 +86,12 @@ fun SearchSidePane(
 
     val suggestionViewModel: OnlineSearchSuggestionViewModel = hiltViewModel()
     val suggestionState by suggestionViewModel.viewState.collectAsState()
-    LaunchedEffect(query.text) { suggestionViewModel.query.value = query.text }
+    val peopleViewModel: com.mochyy.mochymusic.viewmodels.PeopleSearchViewModel = hiltViewModel()
+    val peopleState by peopleViewModel.state.collectAsState()
+    LaunchedEffect(query.text) {
+        suggestionViewModel.query.value = query.text
+        peopleViewModel.query.value = query.text
+    }
 
     val listState = rememberLazyListState()
     val glassState = remember { GlassState() }
@@ -153,6 +158,9 @@ fun SearchSidePane(
                 },
                 navController = navController,
                 topPadding = searchTopBarHeight(withTitle = true),
+                people = peopleState.people,
+                myId = peopleState.myId,
+                onToggleFollow = peopleViewModel::toggleFollow,
             )
         }
 

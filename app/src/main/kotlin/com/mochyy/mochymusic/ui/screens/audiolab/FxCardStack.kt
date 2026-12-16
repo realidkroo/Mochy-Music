@@ -59,10 +59,12 @@ internal fun activeEffects(
     playback: PlaybackSettings,
     volume: VolumeSettings,
     stage: StageSettings,
+    normalize: Boolean = false,
 ): List<ActiveEffect> = buildList {
     if (stage.enabled) add(ActiveEffect("stage", "3D Sims"))
     if (reverb.enabled) add(ActiveEffect("reverb", "Reverb"))
     if (loudness.enabled) add(ActiveEffect("loudness", "Loudness"))
+    if (normalize) add(ActiveEffect("normalization", "Normalization"))
     if (spatial.enabled) add(ActiveEffect("spatial", "Spatial"))
     if (eightD.enabled) add(ActiveEffect("eight_d", "8D Audio"))
     if (spatial.surround) add(ActiveEffect("surround", "Surround"))
@@ -76,6 +78,8 @@ internal fun activeEffects(
 internal fun effectLabelRes(key: String): Int = when (key) {
     "reverb" -> R.string.lab_effect_reverb
     "loudness" -> R.string.lab_effect_loudness
+    "normalization" -> R.string.lab_effect_normalization
+    "eight_d" -> R.string.lab_effect_eight_d
     "spatial" -> R.string.lab_effect_spatial
     "surround" -> R.string.lab_effect_surround
     "mono" -> R.string.lab_effect_mono

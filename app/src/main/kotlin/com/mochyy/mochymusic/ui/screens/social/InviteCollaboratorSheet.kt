@@ -63,6 +63,7 @@ private fun InviteCollaboratorContent(makeInvite: suspend () -> SocialReply<Invi
         state = when (reply) {
             is SocialReply.Ok -> InviteState.Ready(reply.value.url)
             is SocialReply.Refused -> when (reply.code) {
+                com.mochyy.mochymusic.social.OfficialApp.UnofficialCode -> InviteState.Failed(R.string.socials_unofficial)
                 "signed_out" -> InviteState.Failed(R.string.playlist_share_signed_out, signedOut = true)
                 "playlist_full" -> InviteState.Failed(R.string.playlist_invite_full)
                 else -> InviteState.Failed(R.string.playlist_invite_failed)

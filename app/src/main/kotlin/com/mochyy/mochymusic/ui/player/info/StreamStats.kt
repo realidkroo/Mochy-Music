@@ -86,7 +86,7 @@ private fun formatCard(c: Context, input: StatsInput): StatCard {
             c.t(R.string.pc_stat_media_id) to input.mediaId,
             input.from?.matchedId?.let { c.t(R.string.pc_stat_matched_as) to "${input.from.name} #$it" },
             c.t(R.string.pc_stat_volume) to "${(input.playerVolume * 100).roundToInt()}%",
-            input.youtubeFormat?.loudnessDb?.let { c.t(R.string.pc_stat_loudness) to String.format(Locale.US, "%+.1f dB", it) },
+            input.youtubeFormat?.loudnessDb?.let { c.t(R.string.pc_stat_source_loudness) to String.format(Locale.US, "%+.1f dB", it) },
             fileSize?.let { c.t(R.string.pc_stat_file_size) to megabytes(it) },
         ),
     )
@@ -193,7 +193,7 @@ private fun dspCard(c: Context, input: StatsInput): StatCard {
             d.outputSampleRate?.let { c.t(R.string.pc_stat_sample_rate) to kHz(it) },
             c.t(R.string.pc_stat_effects) to chain.joinToString(", ").ifEmpty { c.t(R.string.pc_stat_effects_none) },
             line(c.t(R.string.pc_stat_dither), c.t(R.string.pc_stat_dither_tpdf).takeIf { d.dithered }),
-            line(c.t(R.string.pc_stat_normalization), c.t(R.string.pc_stat_on).takeIf { e.normalize }),
+            c.t(R.string.pc_stat_normalization) to c.t(if (e.normalize) R.string.pc_stat_on else R.string.pc_stat_off),
             when {
                 floatPath -> c.t(R.string.pc_stat_hires_path) to c.t(R.string.pc_stat_hires_float)
                 e.hiResWanted && !e.floatAllowed -> c.t(R.string.pc_stat_hires_path) to c.t(R.string.pc_stat_hires_paused)

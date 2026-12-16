@@ -96,6 +96,7 @@ fun SocialPeopleScreen(navController: NavController, viewModel: SocialPeopleView
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                     when {
                         state.loading -> CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(26.dp))
+                        state.unofficial -> SocialText(stringResource(R.string.socials_unofficial), 14.sp, color = SocialColors.Soft, weight = FontWeight.Medium, maxLines = 3)
                         state.closed -> SocialText(stringResource(R.string.social_private_list), 14.sp, color = SocialColors.Soft, weight = FontWeight.Medium)
                         state.offline -> SocialText(stringResource(R.string.socials_offline), 14.sp, color = SocialColors.Soft, weight = FontWeight.Medium, maxLines = 3, modifier = Modifier.clickable(onClick = viewModel::loadMore))
                         state.people.isEmpty() -> SocialText(stringResource(empty), 14.sp, color = SocialColors.Soft, weight = FontWeight.Medium)

@@ -109,7 +109,8 @@ private fun androidx.compose.foundation.layout.BoxScope.FxHeaderArt(
     val playback by viewModel.playback.collectAsState()
     val volume by viewModel.volume.collectAsState()
     val stage by viewModel.stage.collectAsState()
-    val effects = activeEffects(reverb, loudness, spatial, eightD, playback, volume, stage)
+    val (normalize) = rememberPreference(AudioNormalizationKey, defaultValue = true)
+    val effects = activeEffects(reverb, loudness, spatial, eightD, playback, volume, stage, normalize = normalize)
     FxCardStack(effects, hidden)
 }
 

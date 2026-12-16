@@ -82,8 +82,10 @@ fun SongDetailsSheet(
     }.collectAsState(initial = false)
     // while this phone steers a device the song plays there, so the stream info is the one that device sent
     val devicesLink = rememberDevicesLink()
-    val steering by devicesLink.remote.target.collectAsState()
-    val steeredNow by devicesLink.remote.now.collectAsState()
+    val hostStarted by com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.collectAsState()
+    val remote = remember(devicesLink, hostStarted) { devicesLink.remoteOrNull }
+    val steering by remember(remote) { remote?.target ?: kotlinx.coroutines.flow.MutableStateFlow(null) }.collectAsState()
+    val steeredNow by remember(remote) { remote?.now ?: kotlinx.coroutines.flow.MutableStateFlow(null) }.collectAsState()
     val remoteStream = steeredNow?.stream?.takeIf { steering != null && it.songId == song.id }
     val database = LocalDatabase.current
     val context = LocalContext.current

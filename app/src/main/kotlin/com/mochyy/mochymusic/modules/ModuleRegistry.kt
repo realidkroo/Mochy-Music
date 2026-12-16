@@ -426,6 +426,8 @@ class ModuleRegistry @Inject constructor(
         val installed = SlotCandidates.installed(list)
         graphStore.placeNew(installed)
         val plan = graphStore.graph.value?.let { GraphCompiler.compile(it, installed) } ?: RoutePlan.Unread
+        // publish routes/backends (including LyricsProviderRegistry) before notifying plan/entries observers so App Manager and LyricsHelper never observe an empty registry
+        RoutePublisher.publish(list, plan)
         AppRoutes.publish(plan)
         // the looks that are on, highest first: where two bring the same setting, player, font or glass, the higher one wins; the graph can pause one or unplug them all
         val looks = plan.arrange(Slot.Looks, list.filter { it.active && restyles(it.module) }) { it.id }
@@ -454,7 +456,6 @@ class ModuleRegistry @Inject constructor(
             scope,
         )
         syncLooks(looks)
-        RoutePublisher.publish(list, plan)
         ModuleMenu.publish(list.filter { it.active }.mapNotNull { (it.module as? SkinSource)?.skin })
         publishAudio(list, plan)
     }

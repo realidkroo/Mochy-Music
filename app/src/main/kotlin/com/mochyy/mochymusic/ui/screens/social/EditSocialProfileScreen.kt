@@ -436,6 +436,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 
 @StringRes
 private fun bannerProblemFor(code: String): Int = when (code) {
+    com.mochyy.mochymusic.social.OfficialApp.UnofficialCode -> R.string.socials_unofficial
     "banner_expiring_link" -> R.string.social_banner_expiring
     "banner_too_big" -> R.string.social_banner_too_big
     "banner_not_a_picture" -> R.string.social_banner_not_picture

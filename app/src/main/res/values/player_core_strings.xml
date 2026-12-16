@@ -166,6 +166,7 @@
     <string name="pc_stat_matched_as">Matched as</string>
     <string name="pc_stat_volume">Volume</string>
     <string name="pc_stat_loudness">Loudness</string>
+    <string name="pc_stat_source_loudness">Source loudness</string>
     <string name="pc_stat_file_size">File size</string>
     <string name="pc_stat_decoder">Decoder</string>
     <string name="pc_stat_decoder_name">Decoder name</string>
@@ -215,6 +216,7 @@
     <string name="pc_stat_dither_tpdf">TPDF, to 16-bit</string>
     <string name="pc_stat_normalization">Normalization</string>
     <string name="pc_stat_on">On</string>
+    <string name="pc_stat_off">Off</string>
     <string name="pc_stat_hires_path">Hi-res path</string>
     <string name="pc_stat_hires_float">32-bit float, straight through</string>
     <string name="pc_stat_hires_paused">Paused while an effect is on</string>

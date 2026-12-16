@@ -272,6 +272,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -437,7 +438,7 @@ class MusicService :
         }
     }
 
-    private var scope = CoroutineScope(Dispatchers.Main) + Job()
+    private var scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     private val binder = MusicBinder()
 
@@ -741,7 +742,7 @@ class MusicService :
         val found = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
             runCatching { lyricsHelper.getLyrics(metadata) }.getOrNull()
         } ?: return@withContext null
-        if (found.provider == com.mochyy.mochymusic.lyrics.LyricsHelper.NoConnectionProvider) return@withContext null
+        if (!com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(found)) return@withContext null
         runCatching {
             database.query { upsert(LyricsEntity.fromLookup(metadata.id, found.lyrics, found.provider)) }
         }
@@ -958,6 +959,9 @@ class MusicService :
     /** true while in a listen 2gather room: the position is read finely and silence is never skipped, since either would pull this phone off the room's time */
     val roomMode = MutableStateFlow(false)
 
+    /** true while following a host as a guest in a listen 2gather room: disables local autoplay, crossfade/crossmix, skip-on-failure, and deferred transport transitions so the guest stays locked to the room's single track */
+    val roomGuestMode = MutableStateFlow(false)
+
     /** a tiny speed change (0.985 to 1.015) that pulls this phone back in step with the room; 1 outside a room */
     val roomSpeedNudge = MutableStateFlow(1f)
     // lyrics in the notification rest while nobody can see them
@@ -1138,6 +1142,7 @@ class MusicService :
         audioOutputs.preferUsb = dataStore.get(PreferUsbDacKey, false)
         audioOutputs.passthrough = dataStore.get(UsbPassthroughKey, false)
         audioOutputs.resampler = dataStore.get(HiFiResamplerKey, false)
+        audioFx.normalize = dataStore.get(AudioNormalizationKey, true)
         audioOutputs.start()
         audioPass.start()
         player = createExoPlayer()
@@ -1456,9 +1461,11 @@ class MusicService :
             if (visible && showLyrics && mediaMetadata != null && database.lyrics(mediaMetadata.id)
                     .first()?.stillStands() != true
             ) {
+                // brief debounce so rapid track skips cancel before hitting any lyrics server
+                delay(350)
                 val lyricsWithProvider = lyricsHelper.getLyrics(mediaMetadata)
-                // offline: nothing was found because nothing was asked; try again when online
-                if (lyricsWithProvider.provider != com.mochyy.mochymusic.lyrics.LyricsHelper.NoConnectionProvider) {
+                // offline or packs still loading: nothing was asked; try again once ready
+                if (com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(lyricsWithProvider)) {
                     database.query {
                         upsert(LyricsEntity.fromLookup(mediaMetadata.id, lyricsWithProvider.lyrics, lyricsWithProvider.provider))
                     }
@@ -1889,7 +1896,7 @@ class MusicService :
                 val offload = prefs[AudioOffload] ?: false
                 val transitions = transitionModeOf(prefs) != CrossmixMode.OFF || activePlaylistMixItEnabled
                 setOffloadEnabled(if (transitions) false else offload)
-                skipSilenceEnabled = prefs[SkipSilenceKey] ?: false
+                skipSilenceEnabled = (prefs[SkipSilenceKey] ?: false) && !roomMode.value
                 addAnalyticsListener(PlaybackStatsListener(false, this@MusicService).also { playerStats[this] = it })
 
             }
@@ -2196,6 +2203,10 @@ class MusicService :
 
     /** Moves past a stream that never came back, unless it has failed too many times in a row. */
     private fun skipAfterFailure() {
+        if (roomGuestMode.value) {
+            player.pause()
+            return
+        }
         consecutivePlaybackErr += 2
         val nextWindowIndex = player.nextMediaItemIndex
 
@@ -2279,6 +2290,7 @@ class MusicService :
             }
             return
         }
+        if (roomGuestMode.value) return
         if (player.nextMediaItemIndex == C.INDEX_UNSET) return
 
         val timeoutMs = dataStore.get(StreamFailureTimeoutKey, 6).coerceIn(5, 20) * 1000L
@@ -2486,7 +2498,7 @@ class MusicService :
         queue: Queue,
         playWhenReady: Boolean = true,
     ) {
-        if (!scope.isActive) scope = CoroutineScope(Dispatchers.Main) + Job()
+        if (!scope.isActive) scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
         if (!playerInitialized.value) {
             Timber.tag(TAG).w("playQueue called before player initialization, queuing request")
@@ -2497,8 +2509,9 @@ class MusicService :
             return
         }
 
-        // a song picked while another plays crosses over with blend skips on; otherwise the old one dips while the new one is read and fetched, then makes way
-        if (playWhenReady) {
+        // guests in a listen 2gather room load immediately on a single-track queue without deferred transport fades or blend skips
+        val isExactRoomLoad = roomGuestMode.value || (queue as? ListQueue)?.exactHandoff == true
+        if (playWhenReady && !isExactRoomLoad) {
             var status: Queue.Status? = null
             transport.startQueue(
                 song = queue.firstSongId,
@@ -2506,7 +2519,12 @@ class MusicService :
                 blend = { blendIntoQueue(queue) },
             ) { startQueue(queue, playWhenReady = true, read = status) }
         } else {
-            startQueue(queue, playWhenReady = false)
+            transport.cancel()
+            crossfadeTriggerJob?.cancel()
+            crossfadeJob?.cancel()
+            if (crossmixDirectorInit) crossmixDirector.onItemChanged()
+            cancelQualityUpgrade()
+            startQueue(queue, playWhenReady = playWhenReady)
         }
     }
 
@@ -2574,12 +2592,12 @@ class MusicService :
         }
         scope.launch(SilentHandler) {
             try {
-                loadInitialQueue(queue, generation, playWhenReady, blend, read, if (listQueue?.exactHandoff == true) emptyList() else manual)
+                loadInitialQueue(queue, generation, playWhenReady, blend, read, if (listQueue?.exactHandoff == true || roomGuestMode.value) emptyList() else manual)
             } finally {
                 if (generation == queueGeneration) {
                     initialQueueLoading = false
                     // Even if the initial load failed or came back short, make sure there's something next.
-                    ensureQueueRunway()
+                    if (!roomGuestMode.value) ensureQueueRunway()
                 }
             }
         }
@@ -2670,6 +2688,7 @@ class MusicService :
         isInfiniteQueueEnabled() || (!com.mochyy.mochymusic.utils.OfflineMode.isOn && (radioByChoice || currentQueue.isSongRadio))
 
     private fun isInfiniteQueueEnabled(): Boolean {
+        if (roomGuestMode.value) return false
         // its songs come from the app graph's queue stack, which is empty when it's unplugged
         if (com.mochyy.mochymusic.utils.OfflineMode.isOn) return false
         if (!com.mochyy.mochymusic.modules.graph.AppRoutes.isLive(com.mochyy.mochymusic.modules.graph.Slot.Queue)) return false
@@ -2806,6 +2825,7 @@ class MusicService :
     // keeps a few songs queued ahead, from the queue's own pages first then from a radio, and resumes if playback already ended
     private fun ensureQueueRunway() {
         if (!playerInitialized.value) return
+        if (roomGuestMode.value) return
         if (initialQueueLoading || runwayJob?.isActive == true) return
         if (player.mediaItemCount == 0) return
         if ((currentQueue as? ListQueue)?.exactHandoff == true && player.playbackState != Player.STATE_ENDED) return
@@ -3423,6 +3443,8 @@ class MusicService :
         // release any old loudness enhancer, attaching one made some android 11 phones ignore the accessibility audio balance
         if (loudnessEnhancer != null) releaseLoudnessEnhancer()
         updateTrackLevel(player)
+        secondaryPlayer?.let(::updateTrackLevel)
+        fadingPlayer?.let(::updateTrackLevel)
     }
 
     // even out this player's own song, the main one or a mix's next one, without touching the other
@@ -3435,7 +3457,7 @@ class MusicService :
                 }
 
                 val normalizeAudio = withContext(Dispatchers.IO) {
-                    dataStore.data.map { it[AudioNormalizationKey] ?: true }.first()
+                    com.mochyy.mochymusic.utils.PreferencesCache.current(dataStore)[AudioNormalizationKey] ?: true
                 }
                 audioFx.normalize = normalizeAudio
 
@@ -3647,7 +3669,7 @@ class MusicService :
         // IDLE is where a failed stream sits; anything else means it's loading or playing again
         if (playbackState != Player.STATE_IDLE) clearStreamFailure()
 
-        if (playbackState == Player.STATE_ENDED) {
+        if (playbackState == Player.STATE_ENDED && !roomGuestMode.value) {
             val repeatMode = dataStore.get(RepeatModeKey, REPEAT_MODE_OFF)
             if (repeatMode == REPEAT_MODE_ALL && player.mediaItemCount > 0) {
                 player.seekTo(0, 0)
@@ -3979,7 +4001,7 @@ class MusicService :
         }
 
         // offline mode refused a song before anything went out, so there's nothing to retry, go on to the next song on the device
-        if (com.mochyy.mochymusic.utils.OfflineMode.isOn &&
+        if (!roomGuestMode.value && com.mochyy.mochymusic.utils.OfflineMode.isOn &&
             generateSequence<Throwable>(error) { it.cause }.any { it is com.mochyy.mochymusic.backend.OfflineModeException }
         ) {
             val next = nextOfflineIndex()
@@ -3995,7 +4017,7 @@ class MusicService :
         // read before the cache clear below, which can take a cached song off the phone
         val onPhone = player.currentMediaItem?.let(::playsOffline) == true
         // no internet and this song needs it: waiting stopped the queue for good, so go on to the next song that's on the phone
-        if (!onPhone && !connectivityObserver.isCurrentlyConnected()) {
+        if (!roomGuestMode.value && !onPhone && !connectivityObserver.isCurrentlyConnected()) {
             val next = nextOfflineIndex()
             if (next != C.INDEX_UNSET) {
                 Timber.tag(TAG).i("No internet for ${player.currentMediaItem?.mediaId}, moving on to the next song on the phone")
@@ -5610,6 +5632,11 @@ class MusicService :
     }
 
     private fun scheduleCrossfade() {
+        if (roomGuestMode.value) {
+            crossfadeTriggerJob?.cancel()
+            crossfadeTriggerJob = null
+            return
+        }
         // crossmix plans its own hand-overs, but not mid-blend: standing down then wiped the new song's effect, so it's asked again once the blend is over
         if (!isCrossfading) crossmixDirector.schedule()
         crossfadeTriggerJob?.cancel()
@@ -5669,7 +5696,7 @@ class MusicService :
 
     // "blend skips" can cross over right now: it's on, a song is really playing, and nothing else is mixing or casting; crossmix still gets the song endings
     private fun canBlendSkip(): Boolean =
-        skipBlend && !isCrossfading && !crossmixDirector.isTransitioning &&
+        !roomGuestMode.value && skipBlend && !isCrossfading && !crossmixDirector.isTransitioning &&
             castConnectionHandler?.isCasting?.value != true && player.isPlaying
 
     // the blend lasts as long as the fade's Length slider says, not a fixed second and a half
@@ -5824,7 +5851,8 @@ class MusicService :
         val savedRepeatMode = dataStore.get(RepeatModeKey, REPEAT_MODE_OFF)
         val savedShuffleEnabled = dataStore.get(ShuffleModeKey, false)
 
-        secondaryPlayer = createExoPlayer()
+        // publish only during performCrossfadeSwap after load(secPlayer) has sought to targetIndex, so listeners never observe index 0 first
+        secondaryPlayer = createExoPlayer(publish = false)
         val secPlayer = secondaryPlayer!!
         secPlayer.addListener(secondaryPlayerListener)
 
@@ -6254,6 +6282,7 @@ class MusicService :
 
     // a song fast start began on youtube moves over to its lossless copy once it's playing
     private fun maybeStartQualityUpgrade(mediaId: String) {
+        if (roomMode.value) return
         if (!fastStartUpgrade || player.currentMediaItem?.mediaId != mediaId) return
         if (_playingFrom.value[mediaId]?.providerId != com.mochyy.mochymusic.modules.SourceModules.YouTubeId) return
         if (forcedRoutes.containsKey(mediaId) || missedRecently(mediaId) || !fastStartAllowed()) return
@@ -6772,6 +6801,7 @@ class MusicService :
 
         override fun crossmixBlocker(hasCustomTransition: Boolean): String? {
             when {
+                roomGuestMode.value -> return "Following Listen 2gather host"
                 isCrossfading -> return "A plain crossfade is running"
                 player.repeatMode == REPEAT_MODE_ONE -> return "Repeat one plays the song straight round"
                 castConnectionHandler?.isCasting?.value == true -> return "Casting: Crossmix waits until you're back"
@@ -6821,7 +6851,7 @@ class MusicService :
             val found = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
                 runCatching { lyricsHelper.getLyrics(metadata) }.getOrNull()
             } ?: return@withContext null
-            if (found.provider == com.mochyy.mochymusic.lyrics.LyricsHelper.NoConnectionProvider) return@withContext null
+            if (!com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(found)) return@withContext null
             runCatching {
                 database.query { upsert(LyricsEntity.fromLookup(metadata.id, found.lyrics, found.provider)) }
             }

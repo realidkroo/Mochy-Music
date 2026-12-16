@@ -81,7 +81,9 @@ internal fun TvSongInfoPanel(
     val firstFocus = remember { FocusRequester() }
     val lyricsFocus = remember { FocusRequester() }
     var aboutOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(current.id) { lyricsViewModel.checkSources(current) }
+    LaunchedEffect(current.id, start) {
+        if (start == TvInfoStart.Lyrics) lyricsViewModel.checkSources(current)
+    }
     LaunchedEffect(start) {
         val target = when (start) {
             TvInfoStart.Lyrics -> lyricsFocus
