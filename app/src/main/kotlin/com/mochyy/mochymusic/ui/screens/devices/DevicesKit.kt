@@ -68,17 +68,24 @@ interface DevicesEntryPoint {
 
 // lazily resolves link singletons so opening settings or player never starts the phone link accept thread until needed
 @Immutable
-class DevicesLink(private val entry: DevicesEntryPoint) {
+class DevicesLink(
+    private val appContext: android.content.Context,
+    private val entry: DevicesEntryPoint,
+) {
     val host: PhoneLinkHost get() = entry.phoneLinkHost()
     val remote: RemoteControl get() = entry.remoteControl()
     val pairing: PhonePairing get() = entry.phonePairing()
+
+    val isActive: Boolean get() = PhoneLinkHost.instantiated.value || PhoneLinkHost.hasPairedDevices(appContext)
+    val hostOrNull: PhoneLinkHost? get() = if (isActive) entry.phoneLinkHost() else null
+    val remoteOrNull: RemoteControl? get() = if (isActive) entry.remoteControl() else null
 }
 
 @Composable
 fun rememberDevicesLink(): DevicesLink {
     val context = LocalContext.current.applicationContext
     return remember(context) {
-        DevicesLink(EntryPointAccessors.fromApplication(context, DevicesEntryPoint::class.java))
+        DevicesLink(context, EntryPointAccessors.fromApplication(context, DevicesEntryPoint::class.java))
     }
 }
 

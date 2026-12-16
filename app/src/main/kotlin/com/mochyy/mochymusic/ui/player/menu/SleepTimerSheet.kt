@@ -76,29 +76,29 @@ private val PresetMinutes = listOf(1, 5, 10, 15, 25, 30, 45, 60)
 fun SleepTimerSheet(onDismiss: () -> Unit) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val sleepTimer = playerConnection.service.sleepTimer
-    val remote = rememberDevicesLink().remote
+    val devicesLink = rememberDevicesLink()
 
     // what start uses while nothing is set; the -1 / +1 buttons nudge it until then
     var idleMinutes by remember { mutableIntStateOf(30) }
 
     fun startMinutes(minutes: Int) {
         sleepTimer.start(minutes)
-        if (remote.target.value != null) remote.setSleepTimer(seconds = minutes * 60L)
+        devicesLink.remoteOrNull?.let { if (it.target.value != null) it.setSleepTimer(seconds = minutes * 60L) }
     }
 
     fun startSeconds(seconds: Long) {
         sleepTimer.startSeconds(seconds)
-        if (remote.target.value != null) remote.setSleepTimer(seconds = seconds)
+        devicesLink.remoteOrNull?.let { if (it.target.value != null) it.setSleepTimer(seconds = seconds) }
     }
 
     fun startEndOfSong() {
         sleepTimer.start(-1)
-        if (remote.target.value != null) remote.setSleepTimer(endOfSong = true)
+        devicesLink.remoteOrNull?.let { if (it.target.value != null) it.setSleepTimer(endOfSong = true) }
     }
 
     fun clearTimer() {
         sleepTimer.clear()
-        if (remote.target.value != null) remote.setSleepTimer(clear = true)
+        devicesLink.remoteOrNull?.let { if (it.target.value != null) it.setSleepTimer(clear = true) }
     }
 
     MenuSheetSurface(onDismiss = onDismiss, halfDetent = 0.72f, fullDetent = 0.94f) { _ ->

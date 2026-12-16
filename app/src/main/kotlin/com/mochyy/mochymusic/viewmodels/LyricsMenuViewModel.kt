@@ -21,8 +21,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withPermit
 import javax.inject.Inject
 
 @HiltViewModel
@@ -95,8 +97,8 @@ constructor(
         viewModelScope.launch(Dispatchers.IO) {
             // force refresh or the helper's in memory cache hands back the exact result being replaced and the refetch becomes a no op
             val lyricsWithProvider = lyricsHelper.getLyrics(mediaMetadata, forceRefresh = true)
-            // offline, a refetch would replace the lyrics there are with "not found"
-            if (lyricsWithProvider.provider == com.mochyy.mochymusic.lyrics.LyricsHelper.NoConnectionProvider) return@launch
+            // offline or packs not ready yet: a refetch must not replace existing lyrics with a transient miss
+            if (!com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(lyricsWithProvider)) return@launch
             database.query {
                 upsert(LyricsEntity.fromLookup(mediaMetadata.id, lyricsWithProvider.lyrics, lyricsWithProvider.provider))
             }
@@ -116,27 +118,62 @@ constructor(
     private var sourcesJob: Job? = null
     private var sourcesFor: String? = null
 
-    // asks every source for this song at once and reports each as it answers so the picker can say which ones have lyrics before the user taps one, results are kept for the song so a pick applies the lyrics already fetched instead of searching again
+    // probes enabled, non-paused sources with bounded concurrency and reuses any already-cached Room lyrics so opening the picker doesn't flood volunteer servers
     fun checkSources(mediaMetadata: MediaMetadata) {
         if (sourcesFor == mediaMetadata.id && _sources.value.isNotEmpty()) return
         sourcesJob?.cancel()
         sourcesFor = mediaMetadata.id
-        _sources.value = LyricsProviderRegistry.providerNames.associateWith { SourceState.Checking }
+        val activeProviders = LyricsProviderRegistry.providerNames
+        _sources.value = activeProviders.associateWith { name ->
+            if (com.mochyy.mochymusic.modules.graph.AppRoutes.isPaused(com.mochyy.mochymusic.modules.graph.Slot.Lyrics, name)) {
+                SourceState.Off
+            } else {
+                SourceState.Checking
+            }
+        }
         sourcesJob = viewModelScope.launch(Dispatchers.IO) {
+            val existing = runCatching { database.lyrics(mediaMetadata.id).first() }.getOrNull()
+                ?.takeIf {
+                    it.lyrics.isNotBlank() &&
+                        it.lyrics != LyricsEntity.LYRICS_NOT_FOUND &&
+                        it.provider != "Unknown" &&
+                        it.provider != USER_EDITED &&
+                        it.provider != com.mochyy.mochymusic.lyrics.EmbeddedLyrics.Provider
+                }
             val providers = lyricsHelper.orderedProviders()
+            val regular = providers.filterNot { LyricsProviderRegistry.isLastResort(it.name) }
+            val lastResort = providers.filter { LyricsProviderRegistry.isLastResort(it.name) }
+            val gate = kotlinx.coroutines.sync.Semaphore(permits = 2)
+            // mark any providers outside orderedProviders (e.g. paused in App Manager) as Off without making network calls
             val listed = providers.map { it.name }.toSet()
-            // Sources missing from a saved order (added after it was saved) are still checked.
-            val all = providers + LyricsProviderRegistry.providerNames
-                .filter { it !in listed }
-                .mapNotNull { LyricsProviderRegistry.getProviderByName(it) }
-            all.forEachIndexed { order, provider ->
+            for (name in activeProviders) {
+                if (name !in listed) _sources.update { it + (name to SourceState.Off) }
+            }
+            val probeList = regular + lastResort
+            probeList.forEachIndexed { order, provider ->
+                if (existing != null && existing.provider == provider.name) {
+                    val cachedCandidate = LyricsHelper.ProviderCandidate(
+                        providerName = provider.name,
+                        lyrics = existing.lyrics,
+                        order = order,
+                        sync = com.mochyy.mochymusic.lyrics.LyricsUtils.syncKind(existing.lyrics),
+                        script = com.mochyy.mochymusic.lyrics.LyricsUtils.lyricsScript(existing.lyrics),
+                        language = com.mochyy.mochymusic.lyrics.LyricsUtils.latinLanguage(existing.lyrics),
+                        hasDuet = com.mochyy.mochymusic.lyrics.LyricsUtils.hasDistinctVoices(existing.lyrics),
+                        hasBackground = com.mochyy.mochymusic.lyrics.LyricsUtils.hasBackgroundVocals(existing.lyrics),
+                    )
+                    _sources.update { it + (provider.name to SourceState.Available(cachedCandidate)) }
+                    return@forEachIndexed
+                }
                 launch {
                     val state = if (!lyricsHelper.isProviderEnabled(provider)) {
                         SourceState.Off
                     } else {
-                        lyricsHelper.fetchCandidate(mediaMetadata, provider, order)
-                            ?.let { SourceState.Available(it) }
-                            ?: SourceState.Unavailable
+                        gate.withPermit {
+                            lyricsHelper.fetchCandidate(mediaMetadata, provider, order)
+                                ?.let { SourceState.Available(it) }
+                                ?: SourceState.Unavailable
+                        }
                     }
                     _sources.update { it + (provider.name to state) }
                 }

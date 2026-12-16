@@ -84,6 +84,7 @@ internal class TogetherPlayback(private val together: Together, private val scop
         connection = conn
         latency = OutputLatency(conn.service)
         conn.service.roomMode.value = true
+        conn.service.roomGuestMode.value = !isHost
         val player = { conn.player }
         val roomListener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -173,6 +174,7 @@ internal class TogetherPlayback(private val together: Together, private val scop
         if (conn != null) {
             conn.service.roomSpeedNudge.value = 1f
             conn.service.roomMode.value = false
+            conn.service.roomGuestMode.value = false
         }
         listOf(driftJob, heartbeatJob, startJob, readyJob, barrierWatchdogJob).forEach { it?.cancel() }
         connection = null
@@ -184,6 +186,12 @@ internal class TogetherPlayback(private val together: Together, private val scop
         pendingWelcome = null
     }
 
+    fun syncRole(host: Boolean) {
+        val conn = connection ?: return
+        conn.service.roomGuestMode.value = !host
+        if (host) conn.service.roomSpeedNudge.value = 1f
+    }
+
     // joining a room that's already playing: load its song where it is now and go
     fun onWelcome(roomState: RoomPlayState) {
         val conn = connection
@@ -192,6 +200,7 @@ internal class TogetherPlayback(private val together: Together, private val scop
             attach()
             return
         }
+        conn.service.roomGuestMode.value = !isHost
         if (isHost) {
             val currentItem = conn.player.currentMediaItem
             if (roomState.track == null && currentItem != null) {
@@ -202,7 +211,11 @@ internal class TogetherPlayback(private val together: Together, private val scop
             return
         }
         val track = roomState.track ?: return
-        if (!roomState.waiting) {
+        if (roomState.waiting) {
+            if (load(track, roomState.positionMs, playWhenReady = false)) {
+                waitReadyThenSend(roomState.rev, expectedMediaId = track.yt)
+            }
+        } else {
             val pos = if (roomState.playing) expectedPosition(roomState) ?: roomState.positionMs else roomState.positionMs
             load(track, pos, playWhenReady = roomState.playing)
         }
@@ -230,7 +243,7 @@ internal class TogetherPlayback(private val together: Together, private val scop
     // every phone presses play at one server moment; a phone that's late jumps ahead by however late it is
     fun onStart(rev: Int, atServerMs: Long, positionMs: Long) {
         barrierWatchdogJob?.cancel()
-        val player = connection?.player ?: return
+        if (connection == null) return
         startJob?.cancel()
         startJob = scope.launch {
             val localAt = together.clock.localAt(atServerMs)
@@ -239,36 +252,47 @@ internal class TogetherPlayback(private val together: Together, private val scop
                 if (waitMs > 0) delay(waitMs)
             }
             if (state?.rev != rev) return@launch
+            val currentPlayer = { connection?.player }
 
             // host playing solo wasn't paused for guests, so leave smooth playback undisturbed
             if (isHost && !hostPausedForBarrier) {
-                if (player.playbackState == Player.STATE_IDLE) player.prepare()
-                if (!player.playWhenReady) {
+                val p = currentPlayer() ?: return@launch
+                if (p.playbackState == Player.STATE_IDLE) p.prepare()
+                if (!p.playWhenReady) {
                     quiet()
-                    player.play()
+                    p.play()
                 }
                 return@launch
             }
             hostPausedForBarrier = false
 
             // wait briefly if guest's async playQueue hasn't swapped to the target song yet
-            val wantedId = state?.track?.yt
-            if (!isHost && wantedId != null && player.currentMediaItem?.mediaId != wantedId) {
+            val roomTrack = state?.track
+            val wantedId = roomTrack?.yt
+            if (!isHost && wantedId != null && currentPlayer()?.currentMediaItem?.mediaId != wantedId) {
                 val until = SystemClock.elapsedRealtime() + 3_000L
-                while (player.currentMediaItem?.mediaId != wantedId && SystemClock.elapsedRealtime() < until) {
+                while (currentPlayer()?.currentMediaItem?.mediaId != wantedId && SystemClock.elapsedRealtime() < until) {
                     delay(40)
                 }
                 if (state?.rev != rev) return@launch
             }
+            val p = currentPlayer() ?: return@launch
+            val late = together.clock.serverNow()?.let { it - atServerMs } ?: 0L
+            val rawTarget = positionMs + max(0L, late) + if (isHost) 0L else latency.ms()
+            if (!isHost && wantedId != null && p.currentMediaItem?.mediaId != wantedId) {
+                // never press play on a stale track: trigger a guarded reload of the room's track instead
+                val inFlight = loadingTrackId == wantedId && (SystemClock.elapsedRealtime() - loadingStartedAt) < ReloadGuardMs
+                if (!inFlight) load(roomTrack, rawTarget, playWhenReady = true)
+                return@launch
+            }
             loadingTrackId = null
             quiet()
-            val late = together.clock.serverNow()?.let { it - atServerMs } ?: 0L
-            val target = positionMs + max(0L, late) + if (isHost) 0L else latency.ms()
-            if (abs(player.currentPosition - target) > SeekToleranceMs) {
-                player.seekTo(target)
+            val target = clampRoomPosition(rawTarget, p.duration, roomTrack?.durationMs)
+            if (abs(p.currentPosition - target) > SeekToleranceMs) {
+                p.seekTo(target)
             }
-            if (player.playbackState == Player.STATE_IDLE) player.prepare()
-            player.play()
+            if (p.playbackState == Player.STATE_IDLE) p.prepare()
+            p.play()
         }
     }
 
@@ -276,9 +300,17 @@ internal class TogetherPlayback(private val together: Together, private val scop
         if (isHost) return
         val player = connection?.player ?: return
         if (!roomState.playing && !roomState.waiting) {
+            val track = roomState.track
+            val targetId = track?.yt
+            if (targetId != null && player.currentMediaItem?.mediaId != targetId) {
+                val inFlight = loadingTrackId == targetId && (SystemClock.elapsedRealtime() - loadingStartedAt) < ReloadGuardMs
+                if (!inFlight) load(track, roomState.positionMs, playWhenReady = false)
+                return
+            }
             quiet()
             player.pause()
-            if (abs(player.currentPosition - roomState.positionMs) > 200) player.seekTo(roomState.positionMs)
+            val targetPos = clampRoomPosition(roomState.positionMs, player.duration, track?.durationMs)
+            if (abs(player.currentPosition - targetPos) > 200) player.seekTo(targetPos)
         } else {
             followRoom()
         }
@@ -293,6 +325,7 @@ internal class TogetherPlayback(private val together: Together, private val scop
     // clears guest drift nudging when host control is transferred to this phone
     fun onBecameHost() {
         val conn = connection ?: return
+        conn.service.roomGuestMode.value = false
         conn.service.roomSpeedNudge.value = 1f
         sentNextId = null
         loadingTrackId = null
@@ -344,8 +377,9 @@ internal class TogetherPlayback(private val together: Together, private val scop
                 if (hostPausedForBarrier && isHost) {
                     hostPausedForBarrier = false
                     quiet()
-                    if (player.playbackState == Player.STATE_IDLE) player.prepare()
-                    player.play()
+                    val active = connection?.player ?: return@launch
+                    if (active.playbackState == Player.STATE_IDLE) active.prepare()
+                    active.play()
                 }
             }
         }
@@ -363,7 +397,7 @@ internal class TogetherPlayback(private val together: Together, private val scop
             put("t", "state")
             put("rev", roomState.rev)
             put("positionMs", player.currentPosition.coerceAtLeast(0L))
-            put("playing", player.isPlaying || player.playWhenReady)
+            put("playing", player.playbackState != Player.STATE_ENDED && (player.isPlaying || player.playWhenReady))
             put("speed", player.playbackParameters.speed / (connection?.service?.roomSpeedNudge?.value ?: 1f))
         })
     }
@@ -407,6 +441,20 @@ internal class TogetherPlayback(private val together: Together, private val scop
             return
         }
         loadingTrackId = null
+        val desiredPos = clampRoomPosition(expected + latency.ms(), player.duration, track.durationMs)
+        if (player.playbackState == Player.STATE_ENDED) {
+            val dur = player.duration.takeIf { it != androidx.media3.common.C.TIME_UNSET && it > 0L }
+            // if the room's clock is already at the end of this track, rest here until the host moves on
+            if (dur != null && expected >= dur - EndHoldWindowMs) {
+                nudge.value = 1f
+                return
+            }
+            quiet()
+            player.seekTo(desiredPos)
+            player.play()
+            nudge.value = 1f
+            return
+        }
         if (player.playbackState == Player.STATE_IDLE) {
             quiet()
             player.prepare()
@@ -419,13 +467,13 @@ internal class TogetherPlayback(private val together: Together, private val scop
             nudge.value = 1f
             return
         }
-        val drift = expected + latency.ms() - player.currentPosition
+        val drift = desiredPos - player.currentPosition
         nudge.value = when {
             abs(drift) < SettledMs -> 1f
             abs(drift) < SeekPastMs -> 1f + sign(drift.toFloat()) * min(abs(drift) / 20_000f, MaxNudge)
             else -> {
                 quiet()
-                player.seekTo(expected + latency.ms())
+                player.seekTo(desiredPos)
                 1f
             }
         }
@@ -443,23 +491,28 @@ internal class TogetherPlayback(private val together: Together, private val scop
             together.problem(RoomProblem.CantPlay)
             return false
         }
+        val clampedPos = clampRoomPosition(positionMs, androidx.media3.common.C.TIME_UNSET, track.durationMs)
         loadingTrackId = track.yt
         loadingStartedAt = SystemClock.elapsedRealtime()
         quiet()
-        conn.service.playQueue(ListQueue(items = listOf(item), position = positionMs), playWhenReady = playWhenReady)
+        conn.service.playQueue(
+            ListQueue(items = listOf(item), position = clampedPos, exactHandoff = true, disableShuffle = true),
+            playWhenReady = playWhenReady,
+        )
         return true
     }
 
     private fun waitReadyThenSend(rev: Int, expectedMediaId: String?) {
-        val player = connection?.player ?: return
+        if (connection == null) return
         readyJob?.cancel()
         readyJob = scope.launch {
-            if (player.playbackState == Player.STATE_IDLE) player.prepare()
+            connection?.player?.let { if (it.playbackState == Player.STATE_IDLE) it.prepare() }
             // wait for the actual new song to be loaded and ready so we never trigger off the old song's state
             val until = SystemClock.elapsedRealtime() + ReadyWaitMs
             while (SystemClock.elapsedRealtime() < until) {
-                val idMatches = expectedMediaId == null || player.currentMediaItem?.mediaId == expectedMediaId
-                val stateReady = player.playbackState == Player.STATE_READY
+                val p = connection?.player
+                val idMatches = expectedMediaId == null || p?.currentMediaItem?.mediaId == expectedMediaId
+                val stateReady = p?.playbackState == Player.STATE_READY
                 if (idMatches && stateReady) break
                 delay(50)
             }
@@ -529,8 +582,19 @@ internal class TogetherPlayback(private val together: Together, private val scop
         const val ReloadGuardMs = 6_000L
         const val MaxStartLeadWaitMs = 2_500L
         const val BarrierWatchdogMs = 7_500L
+        const val EndHoldWindowMs = 1_500L
+        const val EndMarginMs = 250L
         val YouTubeId = Regex("^[A-Za-z0-9_-]{11}$")
     }
+}
+
+/** Keeps a room seek position inside [0, duration - 250ms] so an overshot clock never bounces a guest straight into EOS. */
+internal fun clampRoomPosition(positionMs: Long, playerDurationMs: Long, trackDurationMs: Long?): Long {
+    val safePos = positionMs.coerceAtLeast(0L)
+    val duration = playerDurationMs.takeIf { it != androidx.media3.common.C.TIME_UNSET && it > 0L }
+        ?: trackDurationMs?.takeIf { it > 0L }
+        ?: return safePos
+    return safePos.coerceAtMost((duration - 250L).coerceAtLeast(0L))
 }
 
 // how long the sound takes from the player to your ears; bluetooth adds a lot, wired and speaker very little

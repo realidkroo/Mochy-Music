@@ -29,6 +29,8 @@ fun rememberProfileShare(kind: String, ref: String?, title: String, subtitle: St
     val context = LocalContext.current
     val socials = remember { EntryPointAccessors.fromApplication(context.applicationContext, SocialsEntryPoint::class.java).socials() }
     val account by socials.account.collectAsState()
+    val (simulateFork) = com.mochyy.mochymusic.utils.rememberPreference(com.mochyy.mochymusic.constants.SimulateForkKey, false)
+    if (simulateFork || !com.mochyy.mochymusic.modules.browser.StoreSignature.isOfficial(context)) return null
     val me = (account as? SocialAccount.SignedIn)?.me ?: return null
     if (ref == null) return null
     val shelf = when (kind) {
@@ -62,6 +64,8 @@ fun rememberLocalPlaylistProfileShare(
     val socials = entry.socials()
     val sharedPlaylists = entry.sharedPlaylists()
     val account by socials.account.collectAsState()
+    val (simulateFork) = com.mochyy.mochymusic.utils.rememberPreference(com.mochyy.mochymusic.constants.SimulateForkKey, false)
+    if (simulateFork || !com.mochyy.mochymusic.modules.browser.StoreSignature.isOfficial(context)) return null
     val me = (account as? SocialAccount.SignedIn)?.me ?: return null
     val existingRef = remoteId ?: browseId?.takeIf { YouTubePlaylistRef.matches(it) }
     val on = existingRef != null && me.shares.playlists.any { it.ref == existingRef }

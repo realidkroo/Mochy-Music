@@ -100,7 +100,7 @@ class CarLyricsSource(
     // offline finds nothing because nothing was asked, so that isn't saved as "no lyrics" and the next try asks again; the floating lyrics fetch through here too
     suspend fun fetch(metadata: MediaMetadata): String? {
         val found = runCatching { lyricsHelper.getLyrics(metadata) }.getOrNull() ?: return null
-        if (found.provider == LyricsHelper.NoConnectionProvider) return null
+        if (!LyricsHelper.shouldCache(found)) return null
         database.query { upsert(LyricsEntity.fromLookup(metadata.id, found.lyrics, found.provider)) }
         return found.lyrics
     }

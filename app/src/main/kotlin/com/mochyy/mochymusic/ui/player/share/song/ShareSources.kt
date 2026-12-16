@@ -74,7 +74,7 @@ internal suspend fun loadShareLyrics(session: SongShareSession, database: MusicD
     val stored = withContext(Dispatchers.IO) { database.lyrics(id).first() }?.takeIf { it.stillStands() }
     val raw = stored?.lyrics ?: lyricsHelper?.let { helper ->
         val fetched = runCatching { helper.getLyrics(session.song) }.getOrNull()
-        if (fetched != null && fetched.provider != LyricsHelper.NoConnectionProvider) {
+        if (fetched != null && LyricsHelper.shouldCache(fetched)) {
             withContext(Dispatchers.IO) {
                 database.query { upsert(LyricsEntity.fromLookup(id, fetched.lyrics, fetched.provider)) }
             }

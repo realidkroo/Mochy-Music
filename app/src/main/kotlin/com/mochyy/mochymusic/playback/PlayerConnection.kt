@@ -54,9 +54,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.awaitClose
@@ -149,19 +152,33 @@ class PlayerConnection(
         if (context.isTelevision()) null
         else dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext, RemoteControlEntryPoint::class.java).remoteControl()
     }
-    // wait to build remote control until a device is paired or the host wakes up
+    // wait to build remote control until a device is paired or the host wakes up; dispatch non-immediately so we never re-enter Hilt's DoubleCheck synchronously
     private val steerTarget: StateFlow<RemoteTarget?> = when {
         context.isTelevision() -> MutableStateFlow(null)
         PhoneLinkHost.hasPairedDevices(context) || PhoneLinkHost.instantiated.value -> remote?.target ?: MutableStateFlow(null)
         else -> PhoneLinkHost.instantiated
-            .flatMapLatest { active -> if (active) remote?.target ?: flowOf(null) else flowOf(null) }
+            .flatMapLatest { active ->
+                if (!active) flowOf<RemoteTarget?>(null)
+                else flow<RemoteTarget?> {
+                    kotlinx.coroutines.yield()
+                    emitAll(remote?.target ?: flowOf(null))
+                }
+            }
+            .flowOn(kotlinx.coroutines.Dispatchers.Main)
             .stateIn(scope, SharingStarted.Lazily, null)
     }
     private val steerNow: StateFlow<RemoteNow?> = when {
         context.isTelevision() -> MutableStateFlow(null)
         PhoneLinkHost.hasPairedDevices(context) || PhoneLinkHost.instantiated.value -> remote?.now ?: MutableStateFlow(null)
         else -> PhoneLinkHost.instantiated
-            .flatMapLatest { active -> if (active) remote?.now ?: flowOf(null) else flowOf(null) }
+            .flatMapLatest { active ->
+                if (!active) flowOf<RemoteNow?>(null)
+                else flow<RemoteNow?> {
+                    kotlinx.coroutines.yield()
+                    emitAll(remote?.now ?: flowOf(null))
+                }
+            }
+            .flowOn(kotlinx.coroutines.Dispatchers.Main)
             .stateIn(scope, SharingStarted.Lazily, null)
     }
 

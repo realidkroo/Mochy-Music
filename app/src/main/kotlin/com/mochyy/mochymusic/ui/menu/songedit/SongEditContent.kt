@@ -163,7 +163,7 @@ private fun LyricsSection(state: SongEditState) {
 private fun LyricsSourceSelect(state: SongEditState) {
     val viewModel: LyricsMenuViewModel = hiltViewModel()
     val sources by viewModel.sources.collectAsState()
-    LaunchedEffect(state.songId) { viewModel.checkSources(state.metadata) }
+    var asked by remember(state.songId) { mutableStateOf(false) }
 
     val found = remember(sources) {
         sources.values
@@ -175,21 +175,33 @@ private fun LyricsSourceSelect(state: SongEditState) {
     val line = stringResource(R.string.song_edit_lyrics_line)
     val plain = stringResource(R.string.song_edit_lyrics_plain)
     val keep = stringResource(R.string.song_edit_lyrics_keep)
+    val checkOther = stringResource(R.string.song_edit_lyrics_check)
     val format = stringResource(R.string.song_edit_lyrics_source)
-    val options = listOf(keep) + found.map { candidate ->
-        val kind = when (candidate.sync) {
-            LyricsUtils.SyncKind.WORD -> word
-            LyricsUtils.SyncKind.LINE -> line
-            else -> plain
+    val options = if (!asked && found.isEmpty()) {
+        listOf(keep, checkOther)
+    } else {
+        listOf(keep) + found.map { candidate ->
+            val kind = when (candidate.sync) {
+                LyricsUtils.SyncKind.WORD -> word
+                LyricsUtils.SyncKind.LINE -> line
+                else -> plain
+            }
+            String.format(format, LyricsProviderRegistry.getDisplayName(candidate.providerName), kind)
         }
-        String.format(format, LyricsProviderRegistry.getDisplayName(candidate.providerName), kind)
     }
     val selected = state.lyricsSource?.let { pick -> found.indexOfFirst { it.providerName == pick.providerName } + 1 } ?: 0
 
     LabSelect(
         options = options,
         selectedIndex = selected.coerceAtLeast(0),
-        onSelect = { index -> state.lyricsSource = found.getOrNull(index - 1) },
+        onSelect = { index ->
+            if (!asked && found.isEmpty() && index == 1) {
+                asked = true
+                viewModel.checkSources(state.metadata)
+            } else {
+                state.lyricsSource = found.getOrNull(index - 1)
+            }
+        },
         contentDescription = stringResource(R.string.song_edit_lyrics_source_desc),
     )
 }

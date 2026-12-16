@@ -373,8 +373,9 @@ internal fun CreateRoomBody(
     val together = entry.together()
     val servers = entry.togetherServers()
     val selected by servers.selected.collectAsState()
-    var health by remember(selected) { mutableStateOf<ServerHealth?>(null) }
-    LaunchedEffect(selected, local) {
+    val (simulateFork) = com.mochyy.mochymusic.utils.rememberPreference(com.mochyy.mochymusic.constants.SimulateForkKey, false)
+    var health by remember(selected, simulateFork) { mutableStateOf<ServerHealth?>(null) }
+    LaunchedEffect(selected, local, simulateFork) {
         if (!local) health = servers.health(selected)
     }
 
@@ -478,8 +479,9 @@ internal fun JoinRoomBody(
     val together = entry.together()
     val servers = entry.togetherServers()
     val selected by servers.selected.collectAsState()
-    var health by remember(selected) { mutableStateOf<ServerHealth?>(null) }
-    LaunchedEffect(selected, local) {
+    val (simulateFork) = com.mochyy.mochymusic.utils.rememberPreference(com.mochyy.mochymusic.constants.SimulateForkKey, false)
+    var health by remember(selected, simulateFork) { mutableStateOf<ServerHealth?>(null) }
+    LaunchedEffect(selected, local, simulateFork) {
         if (!local) health = servers.health(selected)
     }
 

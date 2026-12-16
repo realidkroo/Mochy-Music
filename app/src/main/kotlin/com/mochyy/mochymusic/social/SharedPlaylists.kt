@@ -3,10 +3,13 @@
 package com.mochyy.mochymusic.social
 
 import android.content.Context
+import com.mochyy.mochymusic.backend.CatalogBackend
+import com.mochyy.mochymusic.backend.completed
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.entities.PlaylistEntity
 import com.mochyy.mochymusic.db.entities.PlaylistSongMap
 import com.mochyy.mochymusic.models.MediaMetadata
+import com.mochyy.mochymusic.module.catalog.SongItem
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,13 +47,13 @@ sealed interface SharedResult {
 
 @Singleton
 class SharedPlaylists @Inject constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val appContext: Context,
     private val api: SocialApi,
     private val socials: Socials,
     private val database: MusicDatabase,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val store = SharedPlaylistStore(context)
+    private val store = SharedPlaylistStore(appContext)
     private val locks = ConcurrentHashMap<String, Mutex>()
     private val pulledAt = ConcurrentHashMap<String, Long>()
     private val etags = ConcurrentHashMap<String, String>()
@@ -95,6 +98,7 @@ class SharedPlaylists @Inject constructor(
 
     // puts a playlist on mochy's server with its current songs; runs off main thread so room queries never crash
     suspend fun share(playlistId: String): SharedResult = withContext(Dispatchers.IO) {
+        if (!OfficialApp.isAllowed(appContext)) return@withContext SharedResult.Refused(OfficialApp.UnofficialCode)
         val session = socials.session ?: return@withContext SharedResult.Refused("signed_out")
         val playlist = database.playlistEntity(playlistId) ?: return@withContext SharedResult.Refused("no_such_playlist")
         if (playlist.remoteId != null) return@withContext SharedResult.Ready(playlistId, playlist.remoteId)
@@ -175,6 +179,78 @@ class SharedPlaylists @Inject constructor(
         }
     }
 
+    // publishes an unshared local playlist if needed and delivers its mochy.fun link on main so closing the menu doesn't cancel it
+    fun shareLinkSoon(playlistId: String, done: (url: String?, errorCode: String?) -> Unit) {
+        scope.launch {
+            val result = share(playlistId)
+            val (url, err) = when (result) {
+                is SharedResult.Ready -> {
+                    val rid = result.remoteId ?: database.playlistEntity(playlistId)?.remoteId
+                    if (rid != null) webUrl(rid) to null else null to "failed"
+                }
+                is SharedResult.Refused -> null to result.code
+                SharedResult.Offline -> null to "offline"
+            }
+            withContext(Dispatchers.Main) { done(url, err) }
+        }
+    }
+
+    // shares an online YouTube playlist on mochy's server (reusing any already-linked local copy) and delivers its mochy.fun link on main
+    fun shareOnlineLinkSoon(
+        title: String,
+        browseId: String,
+        songs: List<SongItem>,
+        done: (url: String?, errorCode: String?) -> Unit,
+    ) {
+        scope.launch {
+            val existing = database.playlistByBrowseId(browseId).first()?.playlist
+            if (existing?.remoteId != null) {
+                withContext(Dispatchers.Main) { done(webUrl(existing.remoteId), null) }
+                return@launch
+            }
+            if (!OfficialApp.isAllowed(appContext)) {
+                withContext(Dispatchers.Main) { done(null, OfficialApp.UnofficialCode) }
+                return@launch
+            }
+            val session = socials.session ?: run {
+                withContext(Dispatchers.Main) { done(null, "signed_out") }
+                return@launch
+            }
+            val resolvedSongs = songs.ifEmpty {
+                CatalogBackend.playlist(browseId).completed().getOrNull()?.songs.orEmpty()
+            }
+            val tracks = buildJsonArray {
+                resolvedSongs.take(MaxOpsPerPush).forEach { song ->
+                    val track = SharedTrack(
+                        yt = song.id.takeIf { YouTubeId.matches(it) },
+                        title = song.title,
+                        artists = song.artists.map { it.name },
+                        album = song.album?.name,
+                        durationMs = song.duration?.takeIf { it > 0 }?.let { it * 1000L },
+                        thumb = song.thumbnail.takeIf { it.startsWith("https://") },
+                    )
+                    add(buildJsonObject {
+                        put("entryId", newEntryId())
+                        put("track", api.json.encodeToJsonElement(SharedTrack.serializer(), track))
+                    })
+                }
+            }
+            val (url, err) = when (val reply = api.createPlaylist(session, title.ifBlank { "Playlist" }, "unlisted", tracks)) {
+                is SocialReply.Ok -> {
+                    val remote = reply.value
+                    if (existing != null) {
+                        database.withTransaction { update(link(existing, remote)) }
+                        store.write(existing.id, SharedSnapshot(entries = remote.tracks.mapTo(HashSet()) { it.entryId }))
+                    }
+                    webUrl(remote.id) to null
+                }
+                is SocialReply.Refused -> null to reply.code
+                SocialReply.Offline -> null to "offline"
+            }
+            withContext(Dispatchers.Main) { done(url, err) }
+        }
+    }
+
     // owners delete the shared copy, collaborators leave it, followers unlink; runs off main thread
     suspend fun stopSharing(playlistId: String): Boolean = withContext(Dispatchers.IO) {
         val playlist = database.playlistEntity(playlistId) ?: return@withContext false
@@ -186,7 +262,7 @@ class SharedPlaylists @Inject constructor(
             playlist.remoteRole == Editor -> api.leave(session, remoteId)
             else -> SocialReply.Ok(Unit)
         }
-        if (reply is SocialReply.Offline) return@withContext false
+        if (reply is SocialReply.Offline || (reply is SocialReply.Refused && reply.code == OfficialApp.UnofficialCode)) return@withContext false
         unlink(playlist)
         true
     }

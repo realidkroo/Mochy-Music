@@ -23,6 +23,7 @@ data class PeopleState(
     /** the profile is private and this isn't a mutual */
     val closed: Boolean = false,
     val offline: Boolean = false,
+    val unofficial: Boolean = false,
     val end: Boolean = false,
 )
 
@@ -47,14 +48,23 @@ class SocialPeopleViewModel @Inject constructor(
     fun loadMore() {
         val current = _state.value
         if (current.end || (current.loading && current.people.isNotEmpty())) return
-        _state.value = current.copy(loading = true, offline = false)
+        if ((socials.account.value as? SocialAccount.Failed)?.problem == com.mochyy.mochymusic.social.SocialProblem.Unofficial) {
+            _state.value = current.copy(people = emptyList(), loading = false, unofficial = true, end = true)
+            return
+        }
+        _state.value = current.copy(loading = true, offline = false, unofficial = false)
         viewModelScope.launch {
             _state.value = when (val reply = socials.follows(handle, kind, next)) {
                 is SocialReply.Ok -> {
                     next = reply.value.next
                     _state.value.copy(people = (_state.value.people + reply.value.people).distinctBy { it.id }, loading = false, end = next == null)
                 }
-                is SocialReply.Refused -> _state.value.copy(loading = false, closed = reply.code == "private_profile", end = true)
+                is SocialReply.Refused -> _state.value.copy(
+                    loading = false,
+                    closed = reply.code == "private_profile",
+                    unofficial = reply.code == com.mochyy.mochymusic.social.OfficialApp.UnofficialCode,
+                    end = true,
+                )
                 SocialReply.Offline -> _state.value.copy(loading = false, offline = true)
             }
         }

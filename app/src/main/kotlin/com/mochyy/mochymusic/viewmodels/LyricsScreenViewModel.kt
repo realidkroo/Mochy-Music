@@ -39,8 +39,11 @@ constructor(
             if (existing != null && existing.stillStands() && !staleSyllableSplit && !retiredSource) return@launch
 
             val lyricsWithProvider = lyricsHelper.getLyrics(mediaMetadata)
-            // nothing was asked: not a "not found" to keep
-            if (lyricsWithProvider.provider == com.mochyy.mochymusic.lyrics.LyricsHelper.NoConnectionProvider) return@launch
+            // nothing was asked (offline or packs still loading): allow retry next time and don't poison the 7-day miss cache
+            if (!com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(lyricsWithProvider)) {
+                requestedIds.remove(id)
+                return@launch
+            }
             database.query {
                 upsert(LyricsEntity.fromLookup(id, lyricsWithProvider.lyrics, lyricsWithProvider.provider))
             }

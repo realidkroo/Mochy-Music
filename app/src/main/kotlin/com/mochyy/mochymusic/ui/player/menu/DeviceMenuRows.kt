@@ -25,15 +25,17 @@ import org.json.JSONObject
 @Composable
 internal fun DeviceMenuRows(onDismiss: () -> Unit) {
     val link = rememberDevicesLink()
-    val shown by link.host.menuShown.collectAsState()
-    val live by link.host.live.collectAsState()
-    val devices by link.host.devices.collectAsState()
+    val hostStarted by com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.collectAsState()
+    val host = remember(link, hostStarted) { link.hostOrNull } ?: return
+    val shown by host.menuShown.collectAsState()
+    val live by host.live.collectAsState()
+    val devices by host.devices.collectAsState()
     val player = LocalPlayerConnection.current ?: return
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     // only devices that may be steered from here, the switch on each device's own sheet
     val around = remember(live, devices) {
-        link.host.liveDevices().mapNotNull { device -> devices.firstOrNull { it.id == device.id && it.remoteControl }?.let { device to it } }
+        host.liveDevices().mapNotNull { device -> devices.firstOrNull { it.id == device.id && it.remoteControl }?.let { device to it } }
     }
     if (!shown || around.isEmpty()) return
 

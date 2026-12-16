@@ -149,6 +149,45 @@ private class PillPress {
     var normalizedY = 0f
 }
 
+// immutable clip shape so Compose graphicsLayer always invalidates its RenderNode outline whenever sheet progress changes
+@androidx.compose.runtime.Immutable
+private data class SheetClipShape(
+    val left: Float,
+    val right: Float,
+    val visibleHeight: Float,
+    val cr: Float,
+) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density,
+    ): androidx.compose.ui.graphics.Outline = androidx.compose.ui.graphics.Outline.Rounded(
+        androidx.compose.ui.geometry.RoundRect(
+            left = left,
+            top = 0f,
+            right = size.width - right,
+            bottom = visibleHeight,
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(cr, cr),
+        )
+    )
+}
+
+private class SheetClipShapeCache {
+    private var cached = SheetClipShape(0f, 0f, 0f, 0f)
+
+    fun get(left: Float, right: Float, visibleHeight: Float, cr: Float): SheetClipShape {
+        val cur = cached
+        if (kotlin.math.abs(cur.left - left) < 0.01f &&
+            kotlin.math.abs(cur.right - right) < 0.01f &&
+            kotlin.math.abs(cur.visibleHeight - visibleHeight) < 0.01f &&
+            kotlin.math.abs(cur.cr - cr) < 0.01f
+        ) {
+            return cur
+        }
+        return SheetClipShape(left, right, visibleHeight, cr).also { cached = it }
+    }
+}
+
 /** Where the pill sheet sits, and its tilt under a press. The sheet and its shadow share this. */
 private fun androidx.compose.ui.graphics.GraphicsLayerScope.placeSheet(state: BottomSheetState, pillPress: PillPress, pillHeight: Dp) {
     translationY = (state.expandedBound - state.value).toPx()
@@ -356,30 +395,7 @@ fun BottomSheet(
                 else -> PillCornerRadius
             }
 
-            val sheetClipShape = remember {
-                object : androidx.compose.ui.graphics.Shape {
-                    var left = 0f
-                    var right = 0f
-                    var visibleHeight = 0f
-                    var cr = 0f
-
-                    override fun createOutline(
-                        size: androidx.compose.ui.geometry.Size,
-                        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-                        density: androidx.compose.ui.unit.Density
-                    ): androidx.compose.ui.graphics.Outline {
-                        return androidx.compose.ui.graphics.Outline.Rounded(
-                            androidx.compose.ui.geometry.RoundRect(
-                                left = left,
-                                top = 0f,
-                                right = size.width - right,
-                                bottom = visibleHeight,
-                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(cr, cr)
-                            )
-                        )
-                    }
-                }
-            }
+            val sheetClipCache = remember { SheetClipShapeCache() }
 
             // pressing the mini player tilts it toward the finger, in the sheet's own layer so the clip tilts with it and kept through the open so the tilt eases out instead of snapping flat
             val pillPress = remember { PillPress() }
@@ -400,12 +416,12 @@ fun BottomSheet(
                         .height(state.expandedBound)
                         .graphicsLayer {
                             val p = state.progress.coerceIn(0f, 1f)
-                            sheetClipShape.cr = androidx.compose.ui.unit.lerp(pillCorner, 0.dp, p).toPx()
-                            sheetClipShape.left = androidx.compose.ui.unit.lerp(pillFrame.start, 0.dp, p).toPx()
-                            sheetClipShape.right = androidx.compose.ui.unit.lerp(pillFrame.end, 0.dp, p).toPx()
-                            sheetClipShape.visibleHeight = androidx.compose.ui.unit.lerp(currentPillFrame.height, state.expandedBound, p).toPx()
-
-                            shape = sheetClipShape
+                            shape = sheetClipCache.get(
+                                left = androidx.compose.ui.unit.lerp(pillFrame.start, 0.dp, p).toPx(),
+                                right = androidx.compose.ui.unit.lerp(pillFrame.end, 0.dp, p).toPx(),
+                                visibleHeight = androidx.compose.ui.unit.lerp(currentPillFrame.height, state.expandedBound, p).toPx(),
+                                cr = androidx.compose.ui.unit.lerp(pillCorner, 0.dp, p).toPx(),
+                            )
                             clip = true
                             placeSheet(state, pillPress, currentPillFrame.height)
                         }

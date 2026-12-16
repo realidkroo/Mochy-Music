@@ -20,6 +20,7 @@
     <string name="lyrics_file_added">Now using your lyrics file</string>
     <string name="song_edit_lyrics_unreadable">Couldn\'t read that file. Try an .lrc or .txt file.</string>
     <string name="song_edit_lyrics_keep">Keep the lyrics it has</string>
+    <string name="song_edit_lyrics_check">Check other sources</string>
     <string name="song_edit_lyrics_source">%1$s · %2$s</string>
     <string name="song_edit_lyrics_word">word synced</string>
     <string name="song_edit_lyrics_line">line synced</string>

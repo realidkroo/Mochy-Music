@@ -84,10 +84,16 @@
     <string name="search_category_all">All</string>
     <string name="search_category_music">Music</string>
     <string name="search_category_artist">Artist</string>
+    <string name="search_category_users">Mochy Users</string>
     <string name="search_category_video">Video</string>
     <string name="search_category_album">Album</string>
     <string name="search_category_playlist">Playlist</string>
     <string name="search_category_featured">Featured</string>
+    <string name="search_users_sign_in">Sign in to Mochy Socials to search for users</string>
+    <string name="search_users_sign_in_action">Open Socials</string>
+    <string name="search_users_min_chars">Type at least 2 characters to search Mochy users</string>
+    <string name="search_users_empty">No Mochy users found</string>
+    <string name="search_users_see_all">See all</string>
     <string name="search_top_results">Top Results</string>
     <string name="search_exact_matches">Exact matches</string>
     <string name="search_no_results">No results</string>

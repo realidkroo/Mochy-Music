@@ -26,6 +26,7 @@ sealed interface ProfileLoad {
     data class Ready(val profile: SocialProfile) : ProfileLoad
     data object Missing : ProfileLoad
     data object Offline : ProfileLoad
+    data object Unofficial : ProfileLoad
 }
 
 enum class ProfileEvent { FollowFailed, SignInToFollow, Deleted, DeleteFailed, SignedOut }
@@ -43,6 +44,9 @@ class SocialProfileViewModel @Inject constructor(
 
     // your own profile follows the account (so edits show at once); anyone else's comes from the server
     val profile: StateFlow<ProfileLoad> = combine(socials.account, other) { account, loaded ->
+        if ((account as? SocialAccount.Failed)?.problem == com.mochyy.mochymusic.social.SocialProblem.Unofficial) {
+            return@combine ProfileLoad.Unofficial
+        }
         val me = (account as? SocialAccount.SignedIn)?.me
         when {
             me != null && isMine(me) -> ProfileLoad.Ready(me)
@@ -58,6 +62,10 @@ class SocialProfileViewModel @Inject constructor(
 
     fun load() {
         viewModelScope.launch {
+            if ((socials.account.value as? SocialAccount.Failed)?.problem == com.mochyy.mochymusic.social.SocialProblem.Unofficial) {
+                other.value = ProfileLoad.Unofficial
+                return@launch
+            }
             val me = (socials.account.value as? SocialAccount.SignedIn)?.me
             if (handle == MeHandle || (me != null && isMine(me))) {
                 socials.refreshMe()
@@ -65,7 +73,7 @@ class SocialProfileViewModel @Inject constructor(
             }
             other.value = when (val reply = socials.profile(handle)) {
                 is SocialReply.Ok -> ProfileLoad.Ready(reply.value)
-                is SocialReply.Refused -> ProfileLoad.Missing
+                is SocialReply.Refused -> if (reply.code == com.mochyy.mochymusic.social.OfficialApp.UnofficialCode) ProfileLoad.Unofficial else ProfileLoad.Missing
                 SocialReply.Offline -> ProfileLoad.Offline
             }
         }
