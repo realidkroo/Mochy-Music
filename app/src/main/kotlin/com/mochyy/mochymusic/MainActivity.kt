@@ -96,6 +96,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -1192,11 +1195,23 @@ class MainActivity : ComponentActivity() {
                                         }
 
                                         if (!hideAppChrome.value) {
+                                        // lift the expanding player above the fading nav bar and ignore stray taps on hidden chrome
+                                        val playerAboveChrome by remember(playerBottomSheetState) {
+                                            derivedStateOf { playerBottomSheetState.progress > 0.01f }
+                                        }
                                         // the bar slides away as the player opens, and freezes translation past 0.6 once alpha reaches 0 so invisible chrome stops moving and firing layout callbacks
                                         val barMotion = Modifier
                                             .align(Alignment.BottomCenter)
                                             .launchRise(order = 3)
                                             .height(bottomInset + navPadding)
+                                            .pointerInput(playerAboveChrome) {
+                                                if (!playerAboveChrome) return@pointerInput
+                                                awaitPointerEventScope {
+                                                    while (true) {
+                                                        awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                                                    }
+                                                }
+                                            }
                                             .graphicsLayer {
                                                 val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
                                                 val a = (1f - progress / 0.6f).coerceIn(0f, 1f)
@@ -1232,6 +1247,7 @@ class MainActivity : ComponentActivity() {
                                                 navController = navController,
                                                 pureBlack = pureBlack,
                                                 modifier = Modifier
+                                                    .zIndex(if (playerAboveChrome) 1f else 0f)
                                                     .launchRise(order = 3)
                                                     .then(
                                                         if (foldsMini) {
