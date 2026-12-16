@@ -143,6 +143,19 @@ class HomeViewModel @Inject constructor(
 
     val recentHistorySongs = MutableStateFlow<List<Song>?>(null)
 
+    // prepare the reel away from the first frame and only while the carousel needs it
+    val gachaPool = combine(
+        mostPlayedSongsForHome, forgottenFavorites, dailyDiscover, recentHistorySongs, keepListening,
+    ) { mostPlayed, favorites, discover, history, listening ->
+        buildList<MediaMetadata> {
+            mostPlayed?.forEach { add(it.toMediaMetadata()) }
+            favorites?.forEach { add(it.toMediaMetadata()) }
+            discover?.forEach { pick -> (pick.recommendation as? SongItem)?.let { add(it.toMediaMetadata()) } }
+            history?.forEach { add(it.toMediaMetadata()) }
+            listening?.forEach { if (it is Song) add(it.toMediaMetadata()) }
+        }.filter { !it.thumbnailUrl.isNullOrEmpty() }.distinctBy { it.id }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
     val artistListItems = MutableStateFlow<List<ArtistGroup>?>(null)
 
     val allTimeHits = MutableStateFlow<List<CatalogItem>?>(null)

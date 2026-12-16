@@ -1021,7 +1021,8 @@ fun MorphingCover(
                         scaleX = totalScale
                         scaleY = totalScale
 
-                        val settled = p <= 0.001f || p >= 0.999f
+                        // the moving fade mask already applies the pause filter on both the sheet and lyrics flights
+                        val settled = (p <= 0.001f || p >= 0.999f) && (lp <= 0.001f || lp >= 0.999f)
                         val clipped = !isDiscStyle ||
                             discWeight(progressProvider, lyricsProgressProvider) < 0.5f
                         val sat = animatedPauseSaturationState.value

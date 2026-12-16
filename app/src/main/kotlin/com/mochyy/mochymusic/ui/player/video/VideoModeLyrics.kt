@@ -158,7 +158,7 @@ internal class VideoLyricLook(
 internal fun rememberVideoLyrics(): VideoLyrics {
     val connection = LocalPlayerConnection.current ?: return remember { VideoLyrics(emptyList(), false, true) }
     val metadata by connection.mediaMetadata.collectAsState()
-    val entity by connection.currentLyrics.collectAsState(initial = null)
+    val entity = connection.currentLyrics.collectAsState().value?.takeIf { it.id == metadata?.id }
     // the flagship's card is what usually asks for a song's lyrics; here nothing else does
     val loader: LyricsScreenViewModel = hiltViewModel()
     LaunchedEffect(metadata?.id) { metadata?.let(loader::ensureLyricsLoaded) }
@@ -219,7 +219,6 @@ internal fun VideoLyricRow(
         state = state,
         blurStage = blurStage,
         positionProvider = positionProvider,
-        accentColor = Color.White,
         onClick = onClick,
         modifier = modifier,
         subLine = shown.subLine,

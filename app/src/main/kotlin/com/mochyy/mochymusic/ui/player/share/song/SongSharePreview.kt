@@ -257,8 +257,11 @@ private fun LoopingVideo(item: MediaItem, headers: Map<String, String>, playing:
             player.release()
         }
     }
-    LaunchedEffect(player, item) { player.load(item, currentPlaying) }
-    LaunchedEffect(player, playing) { player.setPlaying(playing) }
+    LaunchedEffect(player, item) { player.load(item) }
+    androidx.lifecycle.compose.LifecycleStartEffect(player, playing) {
+        player.setPlaying(playing)
+        onStopOrDispose { player.setPlaying(false) }
+    }
     LaunchedEffect(player, restartKey) { if (restartKey > 0) player.restart() }
     AndroidView(
         factory = { viewContext ->

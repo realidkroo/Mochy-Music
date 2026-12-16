@@ -474,6 +474,7 @@ class MusicService :
 
     // Bumped whenever the queue is replaced, so in-flight loads for an old queue don't append to the new one.
     private var queueGeneration = 0
+    private var pausedRestore: Queue? = null
     private var initialQueueLoading = false
     private var runwayJob: Job? = null
 
@@ -1720,6 +1721,7 @@ class MusicService :
                     withContext(Dispatchers.Main) {
                         if (!isActive) return@withContext
                         if (restoredQueue != null) {
+                            if (player.mediaItemCount == 0 && !player.playWhenReady) pausedRestore = restoredQueue
                             playQueue(
                                 queue = restoredQueue,
                                 playWhenReady = false,
@@ -2569,6 +2571,7 @@ class MusicService :
         read: Queue.Status? = null,
         manual: List<MediaItem> = upcomingManualItems(),
     ) {
+        if (queue !== pausedRestore || playWhenReady) pausedRestore = null
         currentQueue = queue
         radioByChoice = false
         val listQueue = queue as? ListQueue
@@ -2658,7 +2661,16 @@ class MusicService :
                 player.shuffleModeEnabled = shuffle
             } else {
                 player.setMediaItems(items, startIndex, initialStatus.position)
-                player.prepare()
+                // showing a saved song shouldn't start a network stream and chromium before the listener presses play
+                val saved = player.currentMetadata
+                if (queue === pausedRestore && player.playbackState == STATE_IDLE && !player.playWhenReady &&
+                    saved != null && saved.localUri == null && saved.duration > 0
+                ) {
+                    songLoadingSince = 0L
+                } else {
+                    pausedRestore = null
+                    player.prepare()
+                }
                 player.playWhenReady = playWhenReady
             }
         }
@@ -3670,6 +3682,11 @@ class MusicService :
     ) {
         updateEightDReverb(audioLab.eightD.value)
 
+        if (pausedRestore != null && playbackState != STATE_IDLE) {
+            pausedRestore = null
+            if (playbackState == Player.STATE_BUFFERING) songLoadingSince = android.os.SystemClock.elapsedRealtime()
+        }
+
         // IDLE is where a failed stream sits; anything else means it's loading or playing again
         if (playbackState != Player.STATE_IDLE) clearStreamFailure()
 
@@ -3736,6 +3753,10 @@ class MusicService :
         }
 
         if (playWhenReady) {
+            // direct play requests can bypass the transport's usual prepare step
+            if (pausedRestore != null && player.playbackState == STATE_IDLE && player.currentMediaItem != null) {
+                player.prepare()
+            }
             setupLoudnessEnhancer()
         }
     }
@@ -3781,6 +3802,8 @@ class MusicService :
 
         if (crossmixDirectorInit && events.containsAny(
                 Player.EVENT_IS_PLAYING_CHANGED,
+                Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                Player.EVENT_PLAYBACK_STATE_CHANGED,
                 Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
                 Player.EVENT_POSITION_DISCONTINUITY,
             )
@@ -6017,6 +6040,12 @@ class MusicService :
         var lastClock = android.os.SystemClock.elapsedRealtime()
         var lastPosition = player.currentPosition
         while (currentCoroutineContext().isActive && heardMs < durationMs) {
+            if (!player.playWhenReady && !player.isPlaying) {
+                // resume the ramp from the same gains even if the listener sought during a long pause
+                isPlayingFlow.first { it && player.isPlaying }
+                lastClock = android.os.SystemClock.elapsedRealtime()
+                lastPosition = player.currentPosition
+            }
             delay(CrossfadeFrameMs)
             val now = android.os.SystemClock.elapsedRealtime()
             val position = player.currentPosition

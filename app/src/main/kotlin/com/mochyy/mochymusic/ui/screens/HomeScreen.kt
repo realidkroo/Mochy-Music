@@ -74,6 +74,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -624,11 +625,11 @@ fun HomeScreen(
     // handed to the cards as a lambda so only the active cover's indicator reads it
     val isPlayingNow: () -> Boolean = remember(isPlayingState) { { isPlayingState.value } }
 
-    val forgottenFavorites by viewModel.forgottenFavorites.collectAsState()
-    val keepListening by viewModel.keepListening.collectAsState()
-    val accountPlaylists by viewModel.accountPlaylists.collectAsState()
-    val localPlaylists by viewModel.localPlaylists.collectAsState()
-    val libraryArtists by viewModel.libraryArtists.collectAsState()
+    val forgottenFavorites by viewModel.forgottenFavorites.collectAsStateWithLifecycle()
+    val keepListening by viewModel.keepListening.collectAsStateWithLifecycle()
+    val accountPlaylists by viewModel.accountPlaylists.collectAsStateWithLifecycle()
+    val localPlaylists by viewModel.localPlaylists.collectAsStateWithLifecycle()
+    val libraryArtists by viewModel.libraryArtists.collectAsStateWithLifecycle()
     // route playlist loading through viewmodel instead of querying room directly in composition
     val playlistPicks = remember(localPlaylists, viewModel, playerConnection) {
         localPlaylists.orEmpty()
@@ -657,7 +658,7 @@ fun HomeScreen(
             }
     }
     // a new install's hero, what was just imported or else a song from each artist picked in onboarding, or the artists themselves if their songs couldn't be fetched
-    val starterSongs by viewModel.starterSongs.collectAsState()
+    val starterSongs by viewModel.starterSongs.collectAsStateWithLifecycle()
     val starterItems = remember(localPlaylists, libraryArtists, starterSongs) {
         val imported = localPlaylists.orEmpty()
             .filter { it.songCount > 0 && it.id != "liked" }
@@ -691,50 +692,37 @@ fun HomeScreen(
             }
         }
     }
-    val homePage by viewModel.homePage.collectAsState()
-    val userRecommendedSongs by viewModel.userRecommendedSongs.collectAsState()
-    val promotedHomeSectionIndex by viewModel.promotedHomeSectionIndex.collectAsState()
-    val dailyDiscover by viewModel.dailyDiscover.collectAsState()
-    val similarRecommendations by viewModel.similarRecommendations.collectAsState()
-    val communityPlaylists by viewModel.communityPlaylists.collectAsState()
-    val recentlyPlayed by viewModel.recentlyPlayed.collectAsState()
-    val mostPlayedSongsForHome by viewModel.mostPlayedSongsForHome.collectAsState()
-    val recentHistorySongs by viewModel.recentHistorySongs.collectAsState()
-    val artistListItems by viewModel.artistListItems.collectAsState()
-    val allTimeHits by viewModel.allTimeHits.collectAsState()
-    val liveRow by viewModel.liveRow.collectAsState()
-    val musicVideoRow by viewModel.musicVideoRow.collectAsState()
-    val feedVideoKinds by viewModel.feedVideoKinds.collectAsState()
-    val feedVideoRows by viewModel.feedVideoRows.collectAsState()
-    val homeCategories by viewModel.homeCategories.collectAsState()
-    val activeHomeServiceName by viewModel.activeHomeServiceName.collectAsState()
+    val homePage by viewModel.homePage.collectAsStateWithLifecycle()
+    val userRecommendedSongs by viewModel.userRecommendedSongs.collectAsStateWithLifecycle()
+    val promotedHomeSectionIndex by viewModel.promotedHomeSectionIndex.collectAsStateWithLifecycle()
+    val dailyDiscover by viewModel.dailyDiscover.collectAsStateWithLifecycle()
+    val similarRecommendations by viewModel.similarRecommendations.collectAsStateWithLifecycle()
+    val communityPlaylists by viewModel.communityPlaylists.collectAsStateWithLifecycle()
+    val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
+    val mostPlayedSongsForHome by viewModel.mostPlayedSongsForHome.collectAsStateWithLifecycle()
+    val recentHistorySongs by viewModel.recentHistorySongs.collectAsStateWithLifecycle()
+    val artistListItems by viewModel.artistListItems.collectAsStateWithLifecycle()
+    val allTimeHits by viewModel.allTimeHits.collectAsStateWithLifecycle()
+    val liveRow by viewModel.liveRow.collectAsStateWithLifecycle()
+    val musicVideoRow by viewModel.musicVideoRow.collectAsStateWithLifecycle()
+    val feedVideoKinds by viewModel.feedVideoKinds.collectAsStateWithLifecycle()
+    val feedVideoRows by viewModel.feedVideoRows.collectAsStateWithLifecycle()
+    val homeCategories by viewModel.homeCategories.collectAsStateWithLifecycle()
+    val activeHomeServiceName by viewModel.activeHomeServiceName.collectAsStateWithLifecycle()
 
-    val speedDialItems by viewModel.speedDialItems.collectAsState()
-    val pinnedItems by viewModel.pinnedItems.collectAsState()
+    val speedDialItems by viewModel.speedDialItems.collectAsStateWithLifecycle()
+    val pinnedItems by viewModel.pinnedItems.collectAsStateWithLifecycle()
     // keep last played song as a state holder so starting a new track only updates the hero slot
-    val lastPlayedSongState = viewModel.lastPlayedSong.collectAsState()
+    val lastPlayedSongState = viewModel.lastPlayedSong.collectAsStateWithLifecycle()
 
-    val isLoading: Boolean by viewModel.isLoading.collectAsState()
-    val isLoadingMore by viewModel.isLoadingMore.collectAsState()
+    val isLoading: Boolean by viewModel.isLoading.collectAsStateWithLifecycle()
+    val isLoadingMore by viewModel.isLoadingMore.collectAsStateWithLifecycle()
     val catalogAvailable by com.mochyy.mochymusic.backend.CatalogBackend.isAvailable.collectAsState()
     // keeplistening stays null until the first local load lands, and right after a launch home shows its bones through the intro and reveals its content after
     val launchHold = rememberLaunchHold()
     ReportLaunchHomeComposed()
     val isFirstLoad = isLoading || keepListening == null || launchHold
     val revealSeen = rememberRevealSeenState()
-
-    // the gacha's reel, songs you play most, favourites you've drifted from, recommendations and recent plays mixed together, only ones with a cover so the reel nevr shows a blank
-    val gachaPool = remember(mostPlayedSongsForHome, forgottenFavorites, dailyDiscover, recentHistorySongs, keepListening) {
-        buildList {
-            mostPlayedSongsForHome?.forEach { add(it.toMediaMetadata()) }
-            forgottenFavorites?.forEach { add(it.toMediaMetadata()) }
-            dailyDiscover?.forEach { discover -> (discover.recommendation as? SongItem)?.let { add(it.toMediaMetadata()) } }
-            recentHistorySongs?.forEach { add(it.toMediaMetadata()) }
-            keepListening?.filterIsInstance<Song>()?.forEach { add(it.toMediaMetadata()) }
-        }
-            .filter { !it.thumbnailUrl.isNullOrEmpty() }
-            .distinctBy { it.id }
-    }
 
     val startListeningGridState = rememberTrackGridState()
     val quickPicksLazyGridState = rememberTrackGridState()
@@ -744,30 +732,8 @@ fun HomeScreen(
     val forgottenFavoritesLazyGridState = rememberTrackGridState()
     val homeStyle by rememberEnumPreference(HomeStyleKey, defaultValue = HomeStyle.MOCHYY)
 
-    val startListeningSongs = remember(keepListening, recentHistorySongs, mostPlayedSongsForHome, forgottenFavorites) {
-        buildList<Song> {
-            keepListening?.filterIsInstance<Song>()?.forEach { add(it) }
-            recentHistorySongs?.forEach { add(it) }
-            mostPlayedSongsForHome?.forEach { add(it) }
-            forgottenFavorites?.forEach { add(it) }
-        }
-            .distinctBy { it.id }
-            .take(18)
-    }
-
-    val hopInLocalItems = remember(recentlyPlayed, keepListening, localPlaylists, mostPlayedSongsForHome) {
-        buildList<LocalItem> {
-            recentlyPlayed?.forEach { add(it) }
-            keepListening?.forEach { add(it) }
-            localPlaylists?.filter { it.songCount > 0 }?.forEach { add(it) }
-            mostPlayedSongsForHome?.forEach { add(it) }
-        }
-            .distinctBy { "${it.javaClass.simpleName}_${it.id}" }
-            .take(6)
-    }
-
-    val accountName by viewModel.accountName.collectAsState()
-    val accountImageUrl by viewModel.accountImageUrl.collectAsState()
+    val accountName by viewModel.accountName.collectAsStateWithLifecycle()
+    val accountImageUrl by viewModel.accountImageUrl.collectAsStateWithLifecycle()
     val profilePicUri by rememberPreference(ProfilePicUriKey, "")
     val homeSectionOrder by rememberPreference(HomeSectionOrderKey, "")
     val homeHiddenSections by rememberPreference(HomeHiddenSectionsKey, "")
@@ -1391,6 +1357,7 @@ fun HomeScreen(
                 when (homeStyle) {
                     HomeStyle.MOCHYY -> {
                         item(key = "hero", contentType = "hero") {
+                            val gachaPool by viewModel.gachaPool.collectAsStateWithLifecycle()
                             HeroCarousel(
                                 keepListening = keepListening,
                                 lastPlayedSong = mediaMetadataState.value ?: lastPlayedSongState.value,
@@ -1418,6 +1385,16 @@ fun HomeScreen(
                     HomeStyle.LISTEN_NOW -> {
                         item(key = "hero_listen_now", contentType = "hero_compact") {
                             // no glow under the launch bones; it fades in with the songs
+                            val startListeningSongs = remember(keepListening, recentHistorySongs, mostPlayedSongsForHome, forgottenFavorites) {
+                                buildList<Song> {
+                                    keepListening?.filterIsInstance<Song>()?.forEach { add(it) }
+                                    recentHistorySongs?.forEach { add(it) }
+                                    mostPlayedSongsForHome?.forEach { add(it) }
+                                    forgottenFavorites?.forEach { add(it) }
+                                }
+                                    .distinctBy { it.id }
+                                    .take(18)
+                            }
                             val glowCoverUrls = remember(startListeningSongs, launchHold) {
                                 if (launchHold) emptyList() else startListeningSongs.mapNotNull { it.thumbnailUrl }.take(2)
                             }
@@ -1443,6 +1420,16 @@ fun HomeScreen(
                     HomeStyle.HOP_IN -> {
                         item(key = "hero_hop_in", contentType = "hero_compact") {
                             // a library playlist's own thumbnailUrl is always null; its covers live in thumbnails
+                            val hopInLocalItems = remember(recentlyPlayed, keepListening, localPlaylists, mostPlayedSongsForHome) {
+                                buildList<LocalItem> {
+                                    recentlyPlayed?.forEach { add(it) }
+                                    keepListening?.forEach { add(it) }
+                                    localPlaylists?.filter { it.songCount > 0 }?.forEach { add(it) }
+                                    mostPlayedSongsForHome?.forEach { add(it) }
+                                }
+                                    .distinctBy { "${it.javaClass.simpleName}_${it.id}" }
+                                    .take(6)
+                            }
                             val glowCoverUrls = remember(hopInLocalItems, launchHold) {
                                 if (launchHold) emptyList()
                                 else hopInLocalItems.mapNotNull { (it as? Playlist)?.thumbnails?.firstOrNull() ?: it.thumbnailUrl }.take(2)

@@ -180,7 +180,6 @@ fun LyricsGlowLine(
     state: LyricsLineState,
     blurStage: Int,
     positionProvider: () -> Long,
-    accentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     subLine: String? = null,

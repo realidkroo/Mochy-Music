@@ -325,7 +325,6 @@ internal fun LyricsStylePreview(style: LyricsMotionStyle) {
                             state = state,
                             blurStage = if (AppMotion.elementBlur) abs(distance).coerceAtMost(2) else 0,
                             positionProvider = position,
-                            accentColor = Color.White,
                             onClick = {},
                             waveEnabled = style.shaded,
                             highBloom = highBloom,

@@ -155,7 +155,7 @@ internal fun PlayerBottomCardStack(
         mediaMetadata?.let(lyricsViewModel::ensureLyricsLoaded)
     }
 
-    val lyricsEntity by playerConnection.currentLyrics.collectAsState(initial = null)
+    val lyricsEntity = playerConnection.currentLyrics.collectAsState().value?.takeIf { it.id == mediaMetadata?.id }
     // the queue in play order with the current song's place in it, the player's index is a different number once shuffled and showed a next song that wasn't the one about to play
     val queue by playerConnection.queueSnapshot.collectAsState()
 

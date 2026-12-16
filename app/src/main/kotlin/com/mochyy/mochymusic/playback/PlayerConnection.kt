@@ -331,22 +331,21 @@ class PlayerConnection(
         }
         // a music video shows its lyrics straight away, then they move onto the video's own timing once it's been listened to
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            isUiVisible
-                .flatMapLatest { visible ->
-                    if (visible) combine(mediaMetadata, currentLyrics) { metadata, lyrics -> metadata to lyrics }.distinctUntilChanged()
-                    else kotlinx.coroutines.flow.emptyFlow()
-                }
-                .collectLatest { (metadata, lyrics) ->
-                    if (metadata == null || lyrics == null) return@collectLatest
-                    // a song skipped straight past never asks youtube anything
-                    delay(VideoLyricsSyncDelayMs)
-                    runCatching {
-                        VideoLyricsSync.syncIfNeeded(context, database, metadata, lyrics) { albumSongId ->
-                            service.matchSongToVideo(albumSongId, metadata.id)
-                        }
+            isUiVisible.collectLatest { visible ->
+                if (!visible) return@collectLatest
+                // hiding the window also cancels a pending lookup for the last visible song
+                combine(mediaMetadata, currentLyrics) { metadata, lyrics -> metadata to lyrics }
+                    .distinctUntilChanged()
+                    .collectLatest sync@{ (metadata, lyrics) ->
+                        if (metadata == null || lyrics == null || metadata.id != lyrics.id) return@sync
+                        delay(VideoLyricsSyncDelayMs)
+                        runCatching {
+                            VideoLyricsSync.syncIfNeeded(context, database, metadata, lyrics) { albumSongId ->
+                                service.matchSongToVideo(albumSongId, metadata.id)
+                            }
+                        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it else reportException(it) }
                     }
-                        .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it else reportException(it) }
-                }
+            }
         }
     }
     val currentFormat: StateFlow<com.mochyy.mochymusic.db.entities.FormatEntity?> = currentMediaId
@@ -451,7 +450,7 @@ class PlayerConnection(
                             // held at the pause fade's anchor, so the bar doesn't run ahead of the pause
                             val anchor = service.transport.pauseAnchor
                             val position = anchor ?: p.currentPosition.coerceAtLeast(0L)
-                            val duration = p.duration.coerceAtLeast(0L)
+                            val duration = effectiveDurationMs
                             moving = anchor == null && (p.isPlaying || p.playbackState == Player.STATE_BUFFERING)
                             trySend(
                                 com.mochyy.mochymusic.ui.player.models.ProgressState(

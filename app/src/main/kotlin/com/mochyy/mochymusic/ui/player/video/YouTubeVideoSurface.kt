@@ -119,6 +119,10 @@ fun DriveYouTubeVideo(
     }
 
     val syncLifecycle = LocalLifecycleOwner.current.lifecycle
+    androidx.lifecycle.compose.LifecycleStartEffect(session) {
+        // a stopped window may never draw the frame that would pause the decoder
+        onStopOrDispose { session.sync(null, 1f, false) }
+    }
     LaunchedEffect(session, syncLifecycle) {
         syncLifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive) {
@@ -200,6 +204,9 @@ fun YouTubeVideoSurface(
             // pause PixelCopy GPU readbacks and pixel scanning whenever the app leaves the screen, hides, or settles with no colour listeners
             surfaceLifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (isActive) {
+                    if (!currentSampleActive() || (read && !playing)) {
+                        snapshotFlow { currentSampleActive() && (!read || playing) }.first { it }
+                    }
                     val needsAmbient = currentOnAmbient != null
                     val needsTones = currentOnFrameColors != null
                     val barsSettled = stableCount >= LetterboxSettledSamples
