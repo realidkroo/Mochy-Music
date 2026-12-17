@@ -84,11 +84,17 @@ object AppModule {
     @Singleton
     @Provides
     @PlayerCache
+    fun providePlayerCacheLimit(@ApplicationContext context: Context): Int =
+        context.dataStore[MaxSongCacheSizeKey] ?: 1024
+
+    @Singleton
+    @Provides
+    @PlayerCache
     fun providePlayerCache(
         @ApplicationContext context: Context,
         databaseProvider: DatabaseProvider,
+        @PlayerCache cacheSize: Int,
     ): SimpleCache {
-        val cacheSize = context.dataStore[MaxSongCacheSizeKey] ?: 1024
         return SimpleCache(
             com.mochyy.mochymusic.playback.StoragePlaces.dir(context, com.mochyy.mochymusic.playback.StoredKind.SongCache),
             when (cacheSize) {

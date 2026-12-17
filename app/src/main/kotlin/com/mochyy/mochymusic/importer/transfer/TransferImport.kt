@@ -228,7 +228,7 @@ class TransferImporter @Inject constructor(
 
     // copies the known entries into staging (routing files/download/* straight to an SD card when chosen), everything else in the zip is ignored
     private fun unpack(source: Uri, staging: File, downloadsStage: File?, total: Long, onProgress: (Float) -> Unit) {
-        val stream = context.contentResolver.openInputStream(source)
+        fun open() = context.contentResolver.openInputStream(source)
             ?: throw TransferException("Couldn't open that file. Try picking it again.")
         val root = staging.canonicalPath + File.separator
         val dlRoot = downloadsStage?.let { it.canonicalPath + File.separator }
@@ -237,46 +237,43 @@ class TransferImporter @Inject constructor(
         var copied = 0L
         var lastReported = 0f
         val buffer = ByteArray(128 * 1024)
-        ZipInputStream(stream.buffered(256 * 1024)).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                if (entry.isDirectory || !isWanted(entry.name)) continue
-                val toExternalDownloads = downloadsStage != null && entry.name.startsWith(dlPrefix)
-                val target = if (toExternalDownloads) {
-                    File(downloadsStage, entry.name.removePrefix(dlPrefix))
-                } else {
-                    File(staging, entry.name)
-                }
-                val expectedRoot = if (toExternalDownloads) dlRoot else root
-                // a crafted zip could point outside the folder with ../, this keeps every file inside it
-                if (expectedRoot == null || !target.canonicalPath.startsWith(expectedRoot)) continue
-                val isJsonMetadata = entry.name.endsWith(".json")
-                var entryWritten = 0L
-                target.parentFile?.mkdirs()
-                target.outputStream().buffered(256 * 1024).use { out ->
-                    while (true) {
-                        val read = zip.read(buffer)
-                        if (read < 0) break
-                        entryWritten += read
-                        copied += read
-                        if (isJsonMetadata && entryWritten > MaxJsonEntryBytes) {
-                            throw TransferException("This export contains an oversized settings file.")
-                        }
-                        if (copied > maxTotalBytes) {
-                            throw TransferException("This export expanded past its declared size.")
-                        }
-                        out.write(buffer, 0, read)
-                        if (total > 0) {
-                            val p = (copied.toDouble() / total).toFloat().coerceIn(0f, 0.97f)
-                            if (p - lastReported >= 0.01f) {
-                                lastReported = p
-                                onProgress(p)
-                            }
+        readTransferEntries(::open) { entry, input ->
+            if (entry.isDirectory || !isWanted(entry.name)) return@readTransferEntries
+            val toExternalDownloads = downloadsStage != null && entry.name.startsWith(dlPrefix)
+            val target = if (toExternalDownloads) {
+                File(downloadsStage, entry.name.removePrefix(dlPrefix))
+            } else {
+                File(staging, entry.name)
+            }
+            val expectedRoot = if (toExternalDownloads) dlRoot else root
+            // a crafted zip could point outside the folder with ../, this keeps every file inside it
+            if (expectedRoot == null || !target.canonicalPath.startsWith(expectedRoot)) return@readTransferEntries
+            val isJsonMetadata = entry.name.endsWith(".json")
+            var entryWritten = 0L
+            target.parentFile?.mkdirs()
+            target.outputStream().buffered(256 * 1024).use { out ->
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    entryWritten += read
+                    copied += read
+                    if (isJsonMetadata && entryWritten > MaxJsonEntryBytes) {
+                        throw TransferException("This export contains an oversized settings file.")
+                    }
+                    if (copied > maxTotalBytes) {
+                        throw TransferException("This export expanded past its declared size.")
+                    }
+                    out.write(buffer, 0, read)
+                    if (total > 0) {
+                        val p = (copied.toDouble() / total).toFloat().coerceIn(0f, 0.97f)
+                        if (p - lastReported >= 0.01f) {
+                            lastReported = p
+                            onProgress(p)
                         }
                     }
                 }
-                if (entry.time > 0) target.setLastModified(entry.time)
             }
+            if (entry.time > 0) target.setLastModified(entry.time)
         }
     }
 

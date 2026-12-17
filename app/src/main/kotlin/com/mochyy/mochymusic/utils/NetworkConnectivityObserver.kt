@@ -6,7 +6,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 
@@ -28,13 +27,10 @@ class NetworkConnectivityObserver(context: Context) {
     }
 
     init {
-        val request = NetworkRequest.Builder()
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
-            .build()
-
         try {
-            connectivityManager.registerNetworkCallback(request, networkCallback)
+            // Losing the old Wi-Fi network after cellular takes over must not
+            // mark playback offline until another network happens to arrive.
+            connectivityManager.registerDefaultNetworkCallback(networkCallback)
         } catch (e: Exception) {
 
             _networkStatus.trySend(true)

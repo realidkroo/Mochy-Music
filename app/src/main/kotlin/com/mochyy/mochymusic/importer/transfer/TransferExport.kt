@@ -180,8 +180,8 @@ class TransferExporter @Inject constructor(
             }
         }
         ZipOutputStream(buffered).use { zip ->
-            var currentLevel = Deflater.BEST_SPEED
-            zip.setLevel(currentLevel)
+            
+            zip.setLevel(Deflater.BEST_SPEED)
             zip.putText(TransferArchive.ManifestEntry, manifest.toJson().toString())
             zip.putText(TransferArchive.SettingsEntry, settings.toString())
             prefs.forEach { (name, json) -> zip.putText("${TransferArchive.PrefsPrefix}$name.json", json.toString()) }
@@ -189,12 +189,6 @@ class TransferExporter @Inject constructor(
             zip.putFile(TransferArchive.LibraryEntry, library, copyBuffer, report)
             if (hasMedia) zip.putFile(TransferArchive.MediaEntry, media, copyBuffer, report)
             for ((relative, file) in files) {
-                // songs are already squeezed, so they go in as they are and the export stays quick
-                val wantedLevel = if (relative.substringBefore('/') in TransferArchive.SongFolders) Deflater.NO_COMPRESSION else Deflater.BEST_SPEED
-                if (wantedLevel != currentLevel) {
-                    zip.setLevel(wantedLevel)
-                    currentLevel = wantedLevel
-                }
                 zip.putFile(TransferArchive.FilesPrefix + relative, file, copyBuffer, report)
             }
             zip.finish()
