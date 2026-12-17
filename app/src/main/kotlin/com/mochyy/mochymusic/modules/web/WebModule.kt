@@ -375,8 +375,12 @@ internal class WebModule(
             val id = t.string("id")?.takeIf { it.isNotBlank() && it.length <= 512 && it !in setOf(".", "..") } ?: return@mapNotNull null
             val duration = (t["duration"] as? JsonPrimitive)?.doubleOrNull?.takeIf { it > 0 && it.isFinite() }
                 ?.let { if (it > 10_000) it.toLong() else (it * 1000).toLong() }
+            val thumbnail = (t.string("artworkURL") ?: t.string("albumArtworkURL"))
+                ?.toHttpUrlOrNull()
+                ?.takeIf { it.isHttps && ModuleTraffic.permits(info.id, it) }
+                ?.toString()
             val track = CatalogTrack(id, t.string("title")?.take(300)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null,
-                t.string("artist").orEmpty().take(300), t.string("album")?.take(300), duration, t.string("isrc"))
+                t.string("artist").orEmpty().take(300), t.string("album")?.take(300), duration, t.string("isrc"), thumbnail)
             if (t.string("streamURL") != null) directStreams["$asked|$id"] = System.currentTimeMillis() to t
             if (t.marksAtmos()) atmosRows[id] = true else atmosRows.remove(id)
             val stream = streamOf(t.string("streamURL").orEmpty(), t, id in atmosRows)

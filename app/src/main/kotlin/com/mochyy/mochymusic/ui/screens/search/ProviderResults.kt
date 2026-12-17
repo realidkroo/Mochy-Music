@@ -105,6 +105,7 @@ internal fun ProviderResults(
                             id = ProviderCatalog.mediaId(provider, song.id), title = song.title,
                             artists = listOf(MediaMetadata.Artist(null, song.artist)),
                             duration = song.durationMs?.div(1000)?.toInt() ?: -1,
+                            thumbnailUrl = song.thumbnailUrl,
                             explicit = item.explicit,
                         ).toMediaItem()
                     }

@@ -17,6 +17,7 @@ class CatalogTrack(
     val album: String? = null,
     val durationMs: Long? = null,
     val isrc: String? = null,
+    val thumbnailUrl: String? = null,
 )
 
 /** finds the catalog recording that matches a track query across diacritics, featuring tags, punctuation, and version edits */
