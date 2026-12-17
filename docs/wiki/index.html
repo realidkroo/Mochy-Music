@@ -2927,6 +2927,8 @@ half4 main(float2 p) {
         { "type": "space", "size": 8 },
         { "type": "progress", "style": "thin" },
         { "type": "space", "size": 8 },
+        { "type": "lyrics", "style": "flow", "height": 170, "size": 13, "align": "start", "timestamps": true, "seek": true, "when": "@lyrics" },
+        { "type": "space", "size": 8, "when": "@lyrics" },
         { "type": "text", "text": "Start A {loopStart}", "size": 13, "when": "@loopAwaiting" },
         { "type": "text", "text": "Looping A {loopStart} · B {loopEnd}", "size": 13, "color": "accent", "when": "@looping" },
         { "type": "space", "size": 10 },

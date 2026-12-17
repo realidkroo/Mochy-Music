@@ -44,12 +44,15 @@ class SkinParserTest {
                   "look": "mochy",
                   "blocks": [
                     { "type": "progress", "style": "thin" },
+                    { "type": "lyrics", "style": "flow", "height": 170, "size": 13, "align": "start", "timestamps": true, "seek": true, "when": "@lyrics" },
                     { "type": "text", "text": "A {loopStart} · B {loopEnd}", "when": "@looping" },
                     { "type": "text", "text": "A {loopStart}", "when": "@loopAwaiting" },
                     { "type": "button", "action": "loopStart", "when": "!@loopSet" },
                     { "type": "button", "action": "loopEnd", "when": "@loopAwaiting" },
                     { "type": "button", "action": "loopClear", "when": "@loopSet" },
-                    { "type": "button", "action": "loopMark" }
+                    { "type": "button", "action": "loopMark" },
+                    { "type": "box", "seek": "1:30", "blocks": [{ "type": "text", "text": "1:30" }] },
+                    { "type": "box", "seekBy": -5000, "blocks": [{ "type": "text", "text": "-5s" }] }
                   ]
                 }
               }
@@ -67,11 +70,16 @@ class SkinParserTest {
         )
         val sheetLayout = parsed.sheets.single().layout
         assertTrue(sheetLayout.loop)
+        assertTrue(sheetLayout.lyrics)
         assertTrue(sheetLayout.playerFields)
-        assertEquals(setOf(SkinFlag.Looping, SkinFlag.LoopAwaiting, SkinFlag.LoopSet), sheetLayout.flags)
+        assertEquals(setOf(SkinFlag.Lyrics, SkinFlag.Looping, SkinFlag.LoopAwaiting, SkinFlag.LoopSet), sheetLayout.flags)
         assertEquals(
             listOf(ButtonKind.LoopStart, ButtonKind.LoopEnd, ButtonKind.LoopClear, ButtonKind.LoopMark),
             sheetLayout.all.filterIsInstance<SkinBlock.Button>().map { (it.target as SkinTarget.Control).kind },
+        )
+        assertEquals(
+            listOf(ActionTarget.Seek(90_000L, relative = false), ActionTarget.Seek(-5_000L, relative = true)),
+            sheetLayout.all.filterIsInstance<SkinBlock.Box>().mapNotNull { (it.target as? SkinTarget.Action)?.target },
         )
     }
 
