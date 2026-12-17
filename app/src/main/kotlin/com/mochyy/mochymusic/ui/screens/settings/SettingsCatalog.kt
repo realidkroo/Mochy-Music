@@ -304,24 +304,22 @@ private data class IndexedSetting(
     val localizedPage: String,
 )
 
-@Volatile
-private var cachedCatalogLocale: String? = null
+private data class CatalogIndex(val locale: String, val entries: List<IndexedSetting>)
 
 @Volatile
-private var cachedCatalogIndex: List<IndexedSetting>? = null
+private var cachedCatalogIndex: CatalogIndex? = null
 
 // resolve every setting's localized title and page name once per locale so typing never calls getString 200 times per keystroke
 private fun indexedSettings(context: Context): List<IndexedSetting> {
     val locale = context.resources.configuration.locales.toLanguageTags()
     val existing = cachedCatalogIndex
-    if (existing != null && cachedCatalogLocale == locale) return existing
+    if (existing?.locale == locale) return existing.entries
     val built = SettingsIndex.map { entry ->
         val locTitle = (entry.titleRes ?: LocalizedSettingsTitles[entry.title])?.let(context::getString).orEmpty()
         val locPage = (entry.pageRes ?: LocalizedSettingsPages[entry.page])?.let(context::getString).orEmpty()
         IndexedSetting(entry, locTitle, locPage)
     }
-    cachedCatalogLocale = locale
-    cachedCatalogIndex = built
+    cachedCatalogIndex = CatalogIndex(locale, built)
     return built
 }
 

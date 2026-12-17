@@ -590,23 +590,6 @@ fun GlassPillBackground(
         )
         return
     }
-    var relPosition by remember(state) { mutableStateOf(Offset.Zero) }
-    val ownCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    val currentObscured by rememberUpdatedState(obscured)
-    DisposableEffect(state) {
-        val refresh = {
-            val coords = ownCoords[0]
-            if (coords != null && coords.isAttached && currentObscured?.invoke() != true) {
-                val rel = state.relativeOffsetOf(coords)
-                if (abs(rel.x - relPosition.x) > 0.5f || abs(rel.y - relPosition.y) > 0.5f) {
-                    relPosition = rel
-                }
-            }
-        }
-        state.addPositionListener(refresh)
-        onDispose { state.removePositionListener(refresh) }
-    }
-
     val (blurStrengthPx) = rememberPreference(com.mochyy.mochymusic.constants.BlurStrengthPxKey, defaultValue = 25f)
 
     val currentBlurRadius by rememberUpdatedState(blurRadius)
@@ -632,6 +615,28 @@ fun GlassPillBackground(
             modifier = modifier.then(if (shape != null) Modifier.clip(shape) else Modifier),
         )
         return
+    }
+
+    var relPosition by remember(state) { mutableStateOf<Offset?>(null) }
+    val ownCoords = remember(state) { arrayOfNulls<LayoutCoordinates>(1) }
+    val currentObscured by rememberUpdatedState(obscured)
+    val refresh = remember(state) {
+        {
+            val coords = ownCoords[0]
+            if (currentObscured?.invoke() == true) {
+                // the bar can move while hidden, so the old offset is no longer safe on the first frame back
+                if (relPosition != null) relPosition = null
+            } else if (coords != null && coords.isAttached) {
+                val rel = state.relativeOffsetOf(coords)
+                val last = relPosition
+                if (last == null || abs(rel.x - last.x) > 0.5f || abs(rel.y - last.y) > 0.5f) relPosition = rel
+            }
+            Unit
+        }
+    }
+    DisposableEffect(state) {
+        state.addPositionListener(refresh)
+        onDispose { state.removePositionListener(refresh) }
     }
 
     // draw uniform accent wash outside the blur when unmasked so animated detail tints never re-blur frozen chrome
@@ -669,11 +674,7 @@ fun GlassPillBackground(
             )
             .onGloballyPositioned { coords ->
                 ownCoords[0] = coords
-                if (currentObscured?.invoke() == true) return@onGloballyPositioned
-                val rel = state.relativeOffsetOf(coords)
-                if (abs(rel.x - relPosition.x) > 0.5f || abs(rel.y - relPosition.y) > 0.5f) {
-                    relPosition = rel
-                }
+                refresh()
             },
     ) { fullSize ->
         if (foundationColor != null) {
@@ -682,7 +683,8 @@ fun GlassPillBackground(
         if (!disableBlur && radius() > 0.5f) {
             val node = state.renderNode
             if (node != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && state.hasBackdropContent && glassNodeHasContent(node)) {
-                translate(left = -relPosition.x, top = -relPosition.y) {
+                val offset = relPosition ?: ownCoords[0]?.takeIf { it.isAttached }?.let(state::relativeOffsetOf) ?: Offset.Zero
+                translate(left = -offset.x, top = -offset.y) {
                     drawIntoCanvas { it.nativeCanvas.drawGlassNode(node) }
                 }
             }

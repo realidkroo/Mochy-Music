@@ -786,9 +786,13 @@ class MainActivity : ComponentActivity() {
 
                 PlayerSystemBarsSync(playerBottomSheetState)
 
-                // the capsule and its backdrop should only switch off together once the bar is invisible
+                // stop blurring the capsule once the bar is invisible
                 val chromeHidden = remember(playerBottomSheetState) {
                     derivedStateOf { playerBottomSheetState.progress >= 0.6f }
+                }
+                // get a fresh backdrop just before the capsule starts coming back at sixty percent
+                val chromeCapturePaused = remember(playerBottomSheetState) {
+                    derivedStateOf { playerBottomSheetState.progress >= 0.65f }
                 }
                 val sharedBarRow = wideBar != null
                 val playerAwareWindowInsets = remember(
@@ -1366,7 +1370,7 @@ class MainActivity : ComponentActivity() {
                                                         !isHiddenChromeRoute(navController.currentDestination?.route) &&
                                                         // keep the same capture through the visible part of the swipe, including a reversed drag
                                                         (!glassState.hasBackdropContent ||
-                                                            (!chromeHidden.value && !this@SharedTransitionLayout.isTransitionActive))
+                                                            (!chromeCapturePaused.value && !this@SharedTransitionLayout.isTransitionActive))
                                                 },
                                             )
                                     ) {

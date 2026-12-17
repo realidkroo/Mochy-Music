@@ -135,6 +135,7 @@ import com.mochyy.mochymusic.module.catalog.CatalogItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -782,12 +783,20 @@ private fun HeroPager(
             }
         }
 
-        // warm the next cover so a swipe never fades in from an empty page
-        LaunchedEffect(pagerState.currentPage, items) {
-            items[(pagerState.currentPage + 1).mod(items.size)].thumbnailUrl?.let { url ->
-                context.imageLoader.enqueue(
-                    ImageRequest.Builder(context).data(url.resize(800, 800)).size(800, 800).build()
-                )
+        // follow the next cover's url so a feed update doesn't start the same image request again
+        LaunchedEffect(pagerState, heroLifecycle, context) {
+            heroLifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                snapshotFlow {
+                    val cards = latestItems
+                    if (cards.size < 2 || !canAdvance()) null
+                    else cards[(pagerState.settledPage + 1).mod(cards.size)].thumbnailUrl
+                }.collectLatest { url ->
+                    if (url != null) {
+                        context.imageLoader.execute(
+                            ImageRequest.Builder(context).data(url.resize(800, 800)).size(800, 800).build()
+                        )
+                    }
+                }
             }
         }
     }

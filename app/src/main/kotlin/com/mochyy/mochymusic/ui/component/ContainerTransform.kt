@@ -103,11 +103,22 @@ private object ContainerTransformRegistry {
         activeTargets[scoped] = (activeTargets[scoped] ?: 0) + 1
     }
 
-    fun unregisterTarget(scoped: String) {
+    // keep the source while its page is open, even when navigation drops the list behind it
+    fun forgetIfUnused(key: String, scoped: String) {
+        if (scoped in scopedOwners || scoped in activeTargets) return
+        sourceWidths.remove(scoped)
+        sourceHeights.remove(scoped)
+        sourceRadii.remove(scoped)
+        preferredOwnerIndex.remove(scoped)
+        if (key !in hosts && activeTargets.keys.none { it.startsWith("$key@") }) sourceCovers.remove(key)
+    }
+
+    fun unregisterTarget(key: String, scoped: String) {
         val next = (activeTargets[scoped] ?: 0) - 1
         if (next <= 0) {
             activeTargets.remove(scoped)
             preferredOwnerIndex.remove(scoped)
+            forgetIfUnused(key, scoped)
         } else {
             activeTargets[scoped] = next
         }
@@ -163,7 +174,7 @@ private class MorphingCornerClip(
     private val endRadiusPx: () -> Float,
     private val onBounds: ((Rect, Float) -> Unit)? = null,
 ) : SharedTransitionScope.OverlayClip {
-    private val path = Path()
+    private var clipPath: Path? = null
 
     override fun getClipPath(
         sharedContentState: SharedTransitionScope.SharedContentState,
@@ -186,6 +197,7 @@ private class MorphingCornerClip(
         onBounds?.invoke(bounds, t)
         val start = ContainerTransformRegistry.sourceRadii[key] ?: startRadius
         val radius = lerp(with(density) { start.toPx() }, endRadiusPx(), t)
+        val path = clipPath ?: Path().also { clipPath = it }
         path.rewind()
         path.addRoundRect(RoundRect(bounds, CornerRadius(radius)))
         return path
@@ -285,18 +297,19 @@ private class TransformOwner(
         }
         hostList.remove(screenId)
         if (hostList.isEmpty()) ContainerTransformRegistry.hosts.remove(key)
+        ContainerTransformRegistry.forgetIfUnused(key, scoped)
     }
 }
 
 // tracks an open destination page in the registry from its first frame until it leaves composition
-private class TargetRegistration(private val scoped: String) : RememberObserver {
+private class TargetRegistration(private val key: String, private val scoped: String) : RememberObserver {
     init {
         ContainerTransformRegistry.registerTarget(scoped)
     }
 
     override fun onRemembered() = Unit
-    override fun onForgotten() = ContainerTransformRegistry.unregisterTarget(scoped)
-    override fun onAbandoned() = ContainerTransformRegistry.unregisterTarget(scoped)
+    override fun onForgotten() = ContainerTransformRegistry.unregisterTarget(key, scoped)
+    override fun onAbandoned() = ContainerTransformRegistry.unregisterTarget(key, scoped)
 }
 
 // a finger went down at point in window pixels so any duplicate card under it takes primary before the tap lands
@@ -339,11 +352,13 @@ fun Modifier.containerTransformSource(
     if (!owner.isPrimary) return placed
 
     val cardOpacity = remember(scoped) { mutableFloatStateOf(0f) }
-    val onBounds = remember(scoped) {
+    val onBounds = remember(scoped, visibilityScope) {
         { _: Rect, remaining: Float ->
-            // blend the card over the solid page from 83% to 96% of the way home
-            val t = ((0.17f - remaining) / 0.13f).coerceIn(0f, 1f)
-            cardOpacity.floatValue = t * t * (3f - 2f * t)
+            // only the returning card blends over the page, from 83% to 96% of the way home
+            if (visibilityScope.transition.targetState == EnterExitState.Visible) {
+                val t = ((0.17f - remaining) / 0.13f).coerceIn(0f, 1f)
+                cardOpacity.floatValue = t * t * (3f - 2f * t)
+            }
         }
     }
     val clip = rememberMorphingCornerClip(scoped, cornerRadius, onBounds)
@@ -401,7 +416,7 @@ fun Modifier.containerTransformTarget(
     val hostId = savedHost.takeUnless { it == NO_HOST_SENTINEL }
     if (requireSource && hostId == null) return this
     val scoped = remember(key, hostId) { screenKey(key, hostId) }
-    remember(scoped) { TargetRegistration(scoped) }
+    remember(scoped) { TargetRegistration(key, scoped) }
     val detailAccent = LocalDetailAccentState.current
     val accentEntry = LocalDetailAccentEntry.current
     val morphCoverage = remember(scoped) { mutableFloatStateOf(Float.NaN) }

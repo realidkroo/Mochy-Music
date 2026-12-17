@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -157,20 +158,6 @@ fun SearchScreen(
         mutableStateOf(TextFieldValue())
     }
     var active by rememberSaveable { mutableStateOf(false) }
-
-    val suggestionViewModel: OnlineSearchSuggestionViewModel = hiltViewModel()
-    val suggestionState by suggestionViewModel.viewState.collectAsState()
-    val peopleViewModel: com.mochyy.mochymusic.viewmodels.PeopleSearchViewModel = hiltViewModel()
-    val peopleState by peopleViewModel.state.collectAsState()
-
-    LaunchedEffect(active, query.text) {
-        if (active) {
-            suggestionViewModel.query.value = query.text
-            peopleViewModel.query.value = query.text
-        } else {
-            peopleViewModel.query.value = ""
-        }
-    }
 
     val browseListState = rememberLazyListState()
     val activeListState = rememberLazyListState()
@@ -296,7 +283,21 @@ fun SearchScreen(
                     )
                 }
             }
-            if (showActive) {
+            // start suggestions on focus, before the first visible frame of the search field's move
+            if (active || showActive) {
+                val suggestionViewModel: OnlineSearchSuggestionViewModel = hiltViewModel()
+                val peopleViewModel: com.mochyy.mochymusic.viewmodels.PeopleSearchViewModel = hiltViewModel()
+                LaunchedEffect(active, query.text) {
+                    if (active) {
+                        suggestionViewModel.query.value = query.text
+                        peopleViewModel.query.value = query.text
+                    }
+                }
+                DisposableEffect(peopleViewModel) {
+                    onDispose { peopleViewModel.query.value = "" }
+                }
+                val suggestionState by suggestionViewModel.viewState.collectAsStateWithLifecycle()
+                val peopleState by peopleViewModel.state.collectAsStateWithLifecycle()
                 val density = androidx.compose.ui.platform.LocalDensity.current
                 val titleTravelPx = remember(density) { with(density) { SearchTitleBlockHeight.toPx() } }
                 Box(

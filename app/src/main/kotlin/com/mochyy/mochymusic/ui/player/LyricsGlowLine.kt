@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
@@ -935,7 +936,7 @@ private val KaraokeEdgeFadePaint = android.graphics.Paint().apply {
 internal class SweepProbe {
     /** The sweep's x in the text's own coordinates, 0 before it starts. */
     var headX = 0f
-    var textWidth = 0f
+    var textWidth by mutableFloatStateOf(0f)
 }
 
 @Composable
@@ -1378,6 +1379,10 @@ private fun rememberBackingExpand(
             lastSec = sec
             val offWindow = sec < firstStart - BackingLeadInSec - 0.25 || sec > lastEnd + BackingTailSec + 0.25
             // rest backing lines that are closed and out of range or paused instead of waking at 120 hz
+            if (!changed && paused && (positionProvider as? PlaybackClock)?.awaitIfPaused() == true) {
+                lastSec = Double.NaN
+                continue
+            }
             if (!changed && (offWindow || (paused && state.floatValue <= 0f))) {
                 val waitMs = if (!paused && sec < firstStart - BackingLeadInSec - 0.25) {
                     ((firstStart - BackingLeadInSec - 0.2 - sec) * 1000.0).toLong().coerceIn(32L, 180L)
@@ -1941,7 +1946,11 @@ private fun rememberKaraokeHead(
                     180L
                 }
                 lastFrameNanos = -1L
-                kotlinx.coroutines.delay(waitMs)
+                if (paused && (positionProvider as? PlaybackClock)?.awaitIfPaused() == true) {
+                    lastPosSec = Double.NaN
+                } else {
+                    kotlinx.coroutines.delay(waitMs)
+                }
             }
         }
     }

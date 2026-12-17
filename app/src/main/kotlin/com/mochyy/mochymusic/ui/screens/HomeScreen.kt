@@ -629,9 +629,10 @@ fun HomeScreen(
     val keepListening by viewModel.keepListening.collectAsStateWithLifecycle()
     val accountPlaylists by viewModel.accountPlaylists.collectAsStateWithLifecycle()
     val localPlaylists by viewModel.localPlaylists.collectAsStateWithLifecycle()
-    val libraryArtists by viewModel.libraryArtists.collectAsStateWithLifecycle()
+    val homeStyle by rememberEnumPreference(HomeStyleKey, defaultValue = HomeStyle.MOCHYY)
+    val usesHero = homeStyle == HomeStyle.MOCHYY
     // route playlist loading through viewmodel instead of querying room directly in composition
-    val playlistPicks = remember(localPlaylists, viewModel, playerConnection) {
+    val playlistPicks = if (!usesHero) emptyList() else remember(localPlaylists, viewModel, playerConnection) {
         localPlaylists.orEmpty()
             .filter { it.playlist.isEditable && it.songCount > 0 && it.id != "liked" }
             .shuffled()
@@ -658,9 +659,14 @@ fun HomeScreen(
             }
     }
     // a new install's hero, what was just imported or else a song from each artist picked in onboarding, or the artists themselves if their songs couldn't be fetched
-    val starterSongs by viewModel.starterSongs.collectAsStateWithLifecycle()
-    val starterItems = remember(localPlaylists, libraryArtists, starterSongs) {
-        val imported = localPlaylists.orEmpty()
+    val starterSongs = if (usesHero) viewModel.starterSongs.collectAsStateWithLifecycle().value else null
+    // only the fallback for a new library needs the artist list
+    val needsArtists = remember(starterSongs, localPlaylists) {
+        starterSongs?.isEmpty() == true && localPlaylists.orEmpty().none { it.songCount > 0 && it.id != "liked" }
+    }
+    val libraryArtists = if (needsArtists) viewModel.libraryArtists.collectAsStateWithLifecycle().value else emptyList()
+    val starterItems = if (!usesHero) emptyList() else remember(localPlaylists, libraryArtists, starterSongs) {
+        val imported = localPlaylists.orEmpty().asSequence()
             .filter { it.songCount > 0 && it.id != "liked" }
             .take(5)
             .map {
@@ -671,7 +677,7 @@ fun HomeScreen(
                     detail = "${it.songCount} songs",
                     thumbnailUrl = it.thumbnails.firstOrNull() ?: it.playlist.thumbnailUrl,
                 )
-            }
+            }.toList()
         val songs = starterSongs
         imported.ifEmpty {
             when {
@@ -730,7 +736,6 @@ fun HomeScreen(
     val accountPlaylistsRowState = rememberCardRowState()
     val recommendedForYouGridState = rememberTrackGridState()
     val forgottenFavoritesLazyGridState = rememberTrackGridState()
-    val homeStyle by rememberEnumPreference(HomeStyleKey, defaultValue = HomeStyle.MOCHYY)
 
     val accountName by viewModel.accountName.collectAsStateWithLifecycle()
     val accountImageUrl by viewModel.accountImageUrl.collectAsStateWithLifecycle()
@@ -971,10 +976,10 @@ fun HomeScreen(
     }
 
     // the year's story leads the hero from the 1st of december to the 6th of january, and opens from it
-    val rewrapCard = com.mochyy.mochymusic.ui.component.rememberRewrapHero()
+    val rewrapCard = if (usesHero) com.mochyy.mochymusic.ui.component.rememberRewrapHero() else null
 
     // the speed dial's covers for the hero card, and the sheet it summons
-    val speedDialCovers = remember(speedDialItems) {
+    val speedDialCovers = if (!usesHero) emptyList() else remember(speedDialItems) {
         speedDialItems.mapNotNull { it.thumbnail?.takeIf(String::isNotEmpty) }.distinct().take(16)
     }
     val speedDialOwner = accountName.takeUnless { it.isBlank() || it == "Guest" }
@@ -1191,29 +1196,31 @@ fun HomeScreen(
             addCategories(categories.size)
 
             // youtube's live and video shelves sit in the rows above, and its speed dial behind the hero when there is one
-            val homePageSections = homePage?.sections.orEmpty()
-                .mapIndexed { index, section -> index to section }
-                .filter { (index, section) ->
-                    index != promotedHomeSectionIndex &&
-                        feedVideoKinds[index] != FeedVideoKind.Live && feedVideoKinds[index] != FeedVideoKind.MusicVideos &&
-                        !(section.isSpeedDial && homeStyle == HomeStyle.MOCHYY)
-                }
-            homePageSections.firstOrNull()?.let { (index, section) -> list.add(HomeSection.HomePageSection(index, section.title)) }
-            if (allTimeHits?.isNotEmpty() == true) list.add(HomeSection.AllTimeHits)
-            homePageSections.drop(1).forEach { (index, section) ->
+            var insertedHits = false
+            val showHits = allTimeHits?.isNotEmpty() == true
+            homePage?.sections.orEmpty().forEachIndexed { index, section ->
+                val kind = feedVideoKinds[index]
+                if (index == promotedHomeSectionIndex || kind == FeedVideoKind.Live || kind == FeedVideoKind.MusicVideos ||
+                    (section.isSpeedDial && homeStyle == HomeStyle.MOCHYY)
+                ) return@forEachIndexed
                 list.add(HomeSection.HomePageSection(index, section.title))
+                if (showHits && !insertedHits) {
+                    list.add(HomeSection.AllTimeHits)
+                    insertedHits = true
+                }
             }
+            if (showHits && !insertedHits) list.add(HomeSection.AllTimeHits)
 
             applyHomeLayout(list, homeSectionOrder, homeHiddenSections)
         }
     }
 
-    LaunchedEffect(mostPlayedSongsForHome) {
-        quickPicksLazyGridState.scrollToItem(0)
+    // keep the restored row position on a tab switch, reset only when new picks arrive
+    LaunchedEffect(quickPicksLazyGridState) {
+        snapshotFlow { mostPlayedSongsForHome }.drop(1).collect { quickPicksLazyGridState.scrollToItem(0) }
     }
-
-    LaunchedEffect(forgottenFavorites) {
-        forgottenFavoritesLazyGridState.scrollToItem(0)
+    LaunchedEffect(forgottenFavoritesLazyGridState) {
+        snapshotFlow { forgottenFavorites }.drop(1).collect { forgottenFavoritesLazyGridState.scrollToItem(0) }
     }
 
     val baseTypography = MaterialTheme.typography

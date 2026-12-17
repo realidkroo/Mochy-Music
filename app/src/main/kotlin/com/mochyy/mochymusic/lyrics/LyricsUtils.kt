@@ -745,12 +745,15 @@ object LyricsUtils {
     ): Int {
         if (lines.isEmpty()) return -1
         if (position >= lyricsEndMs(lines)) return lines.size
-        for (index in lines.indices) {
-            if (lines[index].time >= position + LineLeadInMs) {
-                return index - 1
-            }
+        // both parsers sort by time, find the first matching timestamp so overlapping voices change together
+        val lead = position + LineLeadInMs
+        var low = 0
+        var high = lines.size
+        while (low < high) {
+            val mid = (low + high) ushr 1
+            if (lines[mid].time < lead) low = mid + 1 else high = mid
         }
-        return lines.lastIndex
+        return low - 1
     }
 
     // when a line stops being sung, the end of its last word if word synced, else the next line's start, else a guess

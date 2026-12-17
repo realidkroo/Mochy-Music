@@ -314,8 +314,8 @@ fun LyricsScreen(
 
     // What the card is showing: the page's copy of it (a line, or the dots of a gap) is what the card grows into.
     val cardSlot by remember(lines) { derivedStateOf { tickerSlot(lines, progress.value.position + lyricsOffsetMs.value) } }
-    val cardLine by remember { derivedStateOf { if (cardSlot.kind == TickerSlot.LINE) cardSlot.index else -1 } }
-    val cardGap by remember { derivedStateOf { if (cardSlot.kind == TickerSlot.GAP) cardSlot.index else NoCardGap } }
+    val cardLine by remember(lines) { derivedStateOf { if (cardSlot.kind == TickerSlot.LINE) cardSlot.index else -1 } }
+    val cardGap by remember(lines) { derivedStateOf { if (cardSlot.kind == TickerSlot.GAP) cardSlot.index else NoCardGap } }
     // its row, read only inside layers so the card moving on doesn't recompose every row
     val cardLineRow by remember(rowOfLine) { derivedStateOf { rowOfLine.getOrNull(cardLine) ?: -1 } }
     if (morph != null) {
@@ -806,6 +806,7 @@ fun LyricsScreen(
                                 provider = provider,
                                 onSwitchSource = onSwitchSource,
                                 rawLyrics = lyricsEntity?.lyrics,
+                                lines = lines,
                                 modifier = Modifier
                                     .graphicsLayer {
                                         translationY = stagger.lagOf(rows.size)
@@ -859,11 +860,15 @@ internal fun activeInterludeOf(rows: List<LyricRow>, positionMs: Long): Int =
     }?.let { (it as LyricRow.Interlude).afterIndex } ?: NoInterlude
 
 // left and right only mean something when the song really has more than one voice; untagged lines count as the lead, background ones don't count
-internal fun usesAgentAlignment(lines: List<LyricsEntry>): Boolean =
-    lines.filter { !it.isBackground }
-        .map { it.agent ?: "v1" }
-        .distinct()
-        .size > 1
+internal fun usesAgentAlignment(lines: List<LyricsEntry>): Boolean {
+    var first: String? = null
+    for (line in lines) {
+        if (line.isBackground) continue
+        val agent = line.agent ?: "v1"
+        if (first == null) first = agent else if (first != agent) return true
+    }
+    return false
+}
 
 // how a line looks right now: its state, and how blurred it is by its distance from the sung line
 internal data class LineLook(val state: LyricsLineState, val blurStage: Int)

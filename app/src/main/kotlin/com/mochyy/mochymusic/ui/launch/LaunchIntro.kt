@@ -283,18 +283,18 @@ fun LaunchIntroOverlay(
         val flightAt = SystemClock.uptimeMillis()
         var worstFrame = 0L
         coroutineScope {
-            val watch = launch {
+            val watch = if (com.mochyy.mochymusic.BuildConfig.DEBUG) launch {
                 var last = withFrameNanos { it }
                 while (true) {
                     val now = withFrameNanos { it }
                     worstFrame = maxOf(worstFrame, (now - last) / 1_000_000L)
                     last = now
                 }
-            }
+            } else null
             launch { state.rise.animateTo(1f, tween(RiseTotalMillis, RiseDelayMillis, LinearEasing)) }
             state.flight.animateTo(1f, tween(FlightMillis, easing = LinearEasing))
             state.landed = true
-            watch.cancel()
+            watch?.cancel()
         }
         Timber.tag("LaunchIntro").d(
             "landed %dms after take-off, worst frame %dms", SystemClock.uptimeMillis() - flightAt, worstFrame,

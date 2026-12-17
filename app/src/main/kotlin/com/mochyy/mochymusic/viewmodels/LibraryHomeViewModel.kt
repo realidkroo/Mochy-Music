@@ -33,6 +33,9 @@ import com.mochyy.mochymusic.module.catalog.CatalogItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,7 +48,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.Duration
 import java.text.Collator
 import java.time.LocalDateTime
 import java.util.Locale
@@ -69,6 +71,7 @@ constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val artists = database.artists(ArtistSortType.CREATE_DATE, true)
+        .withArtistRefresh(::refreshArtistImages)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // saved albums first, newest on top, then the ones your added songs come from, liked ones too when the old way is on
@@ -84,6 +87,7 @@ constructor(
                 (saved.sortedByDescending { it.album.bookmarkedAt } + library).distinctBy { it.id }
             }
         }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val playlists = database.playlists(PlaylistSortType.CREATE_DATE, true)
@@ -136,6 +140,7 @@ constructor(
     // the user's own audio files, newest first, minus the folders switched off on the music folders page; downloads live on the offline tab
     val local = LibraryShelf(
         source = database.localFilesShown(context, SongSortType.CREATE_DATE, true),
+        refreshArtists = ::refreshArtistImages,
         libraryPlaylists = playlists,
         database = database,
         scope = viewModelScope,
@@ -195,23 +200,16 @@ constructor(
             kotlinx.coroutines.delay(800L)
             database.librarySongCount().distinctUntilChanged().collect { database.addMissingLibraryAlbums() }
         }
-
-        viewModelScope.launch(Dispatchers.IO) {
-            kotlinx.coroutines.delay(2_000L)
-            combine(artists, local.artists) { library, local -> (library + local).distinctBy { it.id } }
-                .collect { refreshArtistImages(it) }
-        }
     }
 
     private suspend fun refreshArtistImages(list: List<Artist>) {
-        list.map { it.artist }
-            .filter {
-                attemptedArtistIds.add(it.id) && (
-                    it.thumbnailUrl == null ||
-                        Duration.between(it.lastUpdateTime, LocalDateTime.now()) > Duration.ofDays(10)
-                    )
-            }
-            .forEach { artist ->
+        val staleBefore = LocalDateTime.now().minusDays(10)
+        for (item in list) {
+            currentCoroutineContext().ensureActive()
+            val artist = item.artist
+            if (artist.thumbnailUrl != null && !artist.lastUpdateTime.isBefore(staleBefore)) continue
+            if (!attemptedArtistIds.add(artist.id)) continue
+            try {
                 val preferred = ArtistImageResolver.resolveThumbnail(artist)
                 CatalogBackend.artist(artist.id)
                     .onSuccess { page ->
@@ -230,7 +228,10 @@ constructor(
                             }
                         }
                     }
+            } finally {
+                if (!currentCoroutineContext().isActive) attemptedArtistIds.remove(artist.id)
             }
+        }
     }
 
     fun removeFromCache(songIds: Collection<String>) = cachedSongs.remove(songIds)
