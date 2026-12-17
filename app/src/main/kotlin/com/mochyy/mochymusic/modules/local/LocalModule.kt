@@ -26,7 +26,7 @@ import com.mochyy.mochymusic.modules.web.WebModuleManifest
 import com.mochyy.mochymusic.modules.web.resolveModuleArt
 import java.io.File
 
-internal class LocalModule(private val manifest: WebModuleManifest, files: File?) : LookModule, ModuleArt, ModuleFields, ModuleIdentity, SkinSource, FieldRanges, AudioModule {
+internal class LocalModule(val manifest: WebModuleManifest, files: File?) : LookModule, ModuleArt, ModuleFields, ModuleIdentity, SkinSource, FieldRanges, AudioModule {
 
     override val info = ModuleInfo(
         id = idFor(manifest),

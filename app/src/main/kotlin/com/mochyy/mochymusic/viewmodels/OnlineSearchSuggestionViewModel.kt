@@ -52,7 +52,7 @@ constructor(
     // cancel history and network work when the last search panel closes
     val viewState = query
         .flatMapLatest { query ->
-            if (query.isEmpty()) channelFlow {
+            val matches = if (query.isEmpty()) channelFlow {
                 // show history right away and give home a chance to finish before asking for its feed again
                 if (UserRecommendationsCache.songs.value.isEmpty() &&
                     !com.mochyy.mochymusic.utils.OfflineMode.isOn &&
@@ -216,6 +216,7 @@ constructor(
                         }
                 }
             }
+            matches.map { it.copy(forQuery = query) }
         }
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), SearchSuggestionViewState())
@@ -242,6 +243,7 @@ data class SearchSuggestionViewState(
     val items: List<CatalogItem> = emptyList(),
     val isFromLink: Boolean = false,
     val isLoading: Boolean = false,
+    val forQuery: String = "",
 )
 
 /** how many of each kind offline search shows */

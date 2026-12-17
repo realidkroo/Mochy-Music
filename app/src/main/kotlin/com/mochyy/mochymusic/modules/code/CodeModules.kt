@@ -82,7 +82,7 @@ internal object CodeModules {
         return loaded
     }
 
-    // code signed with someone else's key only starts while the person has allowed it in security & privacy
+    // community code belongs in an isolated pack, never in this class loader
     fun load(context: Context, folder: String, allowUnverified: Boolean = false): Loaded? = runCatching {
         val parts = folder.split('/')
         if (parts.size != 2) return null
@@ -92,7 +92,7 @@ internal object CodeModules {
         apk.setReadOnly()
         val info = context.packageManager.getPackageArchiveInfo(apk.path, SignatureFlags or PackageManager.GET_META_DATA)
         val verified = signedLikeMochy(context, info)
-        if (!verified && !allowUnverified) {
+        if (!verified) {
             Timber.tag(Tag).w("Skipping the module in $folder: not signed like Mochy")
             return null
         }

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.Dp
 import com.mochyy.mochymusic.ui.utils.isWideLayout
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
@@ -168,7 +169,8 @@ fun OnlineSearchResult(
 
     val searchFilter by viewModel.filter.collectAsState()
     var showingUsers by rememberSaveable(viewModel.query) { mutableStateOf(viewModel.query.trim().startsWith("@")) }
-    val activeServiceName = viewModel.activeServiceName
+    val web = viewModel.webProvider
+    val activeServiceName = web?.second ?: viewModel.activeServiceName
     val catalogAvailable by CatalogBackend.isAvailable.collectAsState()
     val summary = viewModel.summaryPage
     val serviceResult = viewModel.serviceResult
@@ -186,7 +188,8 @@ fun OnlineSearchResult(
     }
     var searchActive by rememberSaveable { mutableStateOf(false) }
     val suggestionViewModel: com.mochyy.mochymusic.viewmodels.OnlineSearchSuggestionViewModel = hiltViewModel()
-    val suggestionState by suggestionViewModel.viewState.collectAsState()
+    val suggestionState = if (searchActive && web == null) suggestionViewModel.viewState.collectAsState().value
+        else com.mochyy.mochymusic.viewmodels.SearchSuggestionViewState()
     val peopleViewModel: com.mochyy.mochymusic.viewmodels.PeopleSearchViewModel = hiltViewModel()
     val peopleState by peopleViewModel.state.collectAsState()
     val activeListState = rememberLazyListState()
@@ -208,10 +211,10 @@ fun OnlineSearchResult(
         { maxOf(collapse.value, searchActiveProgress.value) }
     }
 
-    LaunchedEffect(searchActive, query.text, viewModel.query) {
+    LaunchedEffect(searchActive, query.text, viewModel.query, web, showingUsers) {
         peopleViewModel.limit.value = if (searchActive) 5 else 20
         peopleViewModel.includeSelf.value = !searchActive
-        peopleViewModel.query.value = if (searchActive) query.text else viewModel.query
+        peopleViewModel.query.value = if (web != null || (!showingUsers && !searchActive)) "" else if (searchActive) query.text else viewModel.query
         if (searchActive) {
             suggestionViewModel.query.value = query.text
         }
@@ -225,7 +228,7 @@ fun OnlineSearchResult(
         }
     }
 
-    LaunchedEffect(searchFilter, showingUsers) { listState.scrollToItem(0) }
+    LaunchedEffect(searchFilter, showingUsers, viewModel.selectedSource) { listState.scrollToItem(0) }
 
     LaunchedEffect(listState, itemsPage) {
         snapshotFlow {
@@ -240,20 +243,21 @@ fun OnlineSearchResult(
     BackHandler {
         if (searchActive) {
             searchActive = false
+            query = TextFieldValue(viewModel.query, TextRange(viewModel.query.length))
             focusManager.clearFocus()
         } else {
             navController.navigateUp()
         }
     }
 
-    val submit: (String) -> Unit = remember(navController, pauseSearchHistory) {
+    val submit: (String) -> Unit = remember(navController, pauseSearchHistory, viewModel.selectedSource) {
         { raw ->
             val text = raw.trim()
             searchActive = false
             focusManager.clearFocus()
             if (text.isNotEmpty() && text != viewModel.query) {
-                navController.navigate(searchRoute(text)) {
-                    popUpTo(searchRoute(viewModel.query)) {
+                navController.navigate(searchRoute(text, viewModel.selectedSource)) {
+                    popUpTo(searchRoute(viewModel.query, viewModel.originalProvider)) {
                         inclusive = true
                     }
                 }
@@ -331,20 +335,17 @@ fun OnlineSearchResult(
             val revealSeen = remember(showingUsers, searchFilter?.value, viewModel.selectedSource) {
                 com.mochyy.mochymusic.ui.component.RevealSeenState()
             }
-            LazyColumn(
+            val rowsHeight = (if (viewModel.sources.size > 1) 42.dp else 0.dp) + (if (web == null) 42.dp else 0.dp)
+            val fixedTop = if (landscape) statusTop + SearchTopClearance + rowsHeight else
+                searchActiveTopPadding() + (if (rowsHeight > 0.dp) rowsHeight + 4.dp else 0.dp)
+            val expanded = if (landscape) 8.dp else searchTopBarHeight() - searchActiveTopPadding()
+            if (web != null) {
+                ProviderResults(web.first, viewModel.query, fixedTop, bottomInset, listState = listState, extra = expanded)
+            } else LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().padding(top = fixedTop).clipToBounds(),
                 contentPadding = PaddingValues(
-                    // with more than one source the header has a second 34dp chip row over the result kinds, plus the 8dp between them
-                    top = if (landscape) {
-                        statusTop + SearchTopClearance + 34.dp + 18.dp +
-                            if (viewModel.sources.size > 1) 42.dp else 0.dp
-                    } else {
-                        searchTopBarHeight(
-                            withTitle = true,
-                            extra = if (viewModel.sources.size > 1) 88.dp else 46.dp,
-                        )
-                    },
+                    top = expanded,
                     bottom = bottomInset + 24.dp,
                 ),
             ) {
@@ -843,7 +844,8 @@ fun OnlineSearchResult(
                                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
                             }
                     ) {
-                        SearchActiveContent(
+                        if (web != null) ProviderResults(web.first, query.text, searchActiveTopPadding(), bottomInset, typing = true)
+                        else SearchActiveContent(
                             listState = activeListState,
                             query = query.text,
                             state = suggestionState,
@@ -881,7 +883,7 @@ fun OnlineSearchResult(
                         modifier = anchorMod,
                     )
                 },
-                below = if (searchActive) null else {
+                below = if (searchActive || (web != null && viewModel.sources.size == 1)) null else {
                     {
                         val density = androidx.compose.ui.platform.LocalDensity.current
                         val dropPx = remember(density) { with(density) { 14.dp.toPx() } }
@@ -928,6 +930,7 @@ fun OnlineSearchResult(
                                 ) {
                                     if (searchActive) {
                                         searchActive = false
+                                        query = TextFieldValue(viewModel.query, TextRange(viewModel.query.length))
                                         focusManager.clearFocus()
                                     } else {
                                         navController.navigateUp()
@@ -1002,7 +1005,7 @@ private fun matchScore(item: CatalogItem, words: List<String>, typed: String): I
 }
 
 // lowercase words without accents, so "Beyoncé" and "beyonce" match
-private fun searchWords(text: String): List<String> =
+internal fun searchWords(text: String): List<String> =
     AccentMarks.replace(java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD), "")
         .split(WordBreaks)
         .filter { it.isNotEmpty() }
@@ -1570,7 +1573,7 @@ private fun SearchHeaderRows(
                 onSelect = { index -> viewModel.selectSource(sources[index].first) },
             )
         }
-        SearchCategoryRow(
+        if (viewModel.webProvider == null) SearchCategoryRow(
             categories = categories.map { stringResource(it.labelRes) },
             selectedIndex = selectedIndex,
             onSelect = onSelectCategory,
@@ -1579,7 +1582,7 @@ private fun SearchHeaderRows(
 }
 
 @Composable
-private fun SearchStatusMessage(
+internal fun SearchStatusMessage(
     message: String,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,

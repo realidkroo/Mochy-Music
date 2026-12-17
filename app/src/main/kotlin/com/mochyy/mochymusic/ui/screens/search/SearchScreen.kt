@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -149,6 +150,13 @@ fun SearchScreen(
         com.mochyy.mochymusic.viewmodels.ServiceHomeProvider.activeSearchModule()?.info?.name
     }
     // nothing in the search stack can answer (unplugged, emptied, or no catalog and no service): search stays on your library
+    val modules = playerConnection?.service?.sourceModules
+    val sourceEntries = modules?.entries?.collectAsState()?.value
+    val providers = remember(modules, sourceEntries, routePlan, offlineMode) {
+        if (offlineMode) emptyList() else modules?.searchable().orEmpty()
+    }
+    var preferred by rememberSaveable { mutableStateOf<String?>(null) }
+    val selected = providers.firstOrNull { it.first == preferred }
     val localOnlySearch = remember(offlineMode, routePlan, svcVersion, catalogAvailable) {
         offlineMode || com.mochyy.mochymusic.modules.graph.AppRoutes.searchSources().isEmpty()
     }
@@ -175,10 +183,16 @@ fun SearchScreen(
         { maxOf(collapse.value, activeProgress.value) }
     }
 
-    val commit: (String) -> Unit = remember(navController, pauseSearchHistory, localOnlySearch) {
+    val commit: (String) -> Unit = remember(navController, pauseSearchHistory, localOnlySearch, selected) {
         { raw ->
             val text = raw.trim()
-            if (localOnlySearch && text.isNotEmpty()) {
+            if (selected != null && text.isNotEmpty()) {
+                focusManager.clearFocus()
+                navController.navigate(searchRoute(text, selected.first))
+                if (!pauseSearchHistory) coroutineScope.launch(Dispatchers.IO) {
+                    database.query { insert(SearchHistory(query = text)) }
+                }
+            } else if (localOnlySearch && text.isNotEmpty()) {
                 // local-only mode: library matches stay on screen with zero online queries
                 focusManager.clearFocus()
             } else if (text.isNotEmpty()) {
@@ -285,52 +299,78 @@ fun SearchScreen(
             }
             // start suggestions on focus, before the first visible frame of the search field's move
             if (active || showActive) {
-                val suggestionViewModel: OnlineSearchSuggestionViewModel = hiltViewModel()
-                val peopleViewModel: com.mochyy.mochymusic.viewmodels.PeopleSearchViewModel = hiltViewModel()
-                LaunchedEffect(active, query.text) {
-                    if (active) {
-                        suggestionViewModel.query.value = query.text
-                        peopleViewModel.query.value = query.text
-                    }
-                }
-                DisposableEffect(peopleViewModel) {
-                    onDispose { peopleViewModel.query.value = "" }
-                }
-                val suggestionState by suggestionViewModel.viewState.collectAsStateWithLifecycle()
-                val peopleState by peopleViewModel.state.collectAsStateWithLifecycle()
-                val density = androidx.compose.ui.platform.LocalDensity.current
-                val titleTravelPx = remember(density) { with(density) { SearchTitleBlockHeight.toPx() } }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val p = activeProgress.value.coerceIn(0f, 1f)
-                            alpha = p
-                            // ride locked beneath the morphing search pill as it glides up to the top
-                            translationY = (1f - p) * titleTravelPx
-                            scaleX = 0.94f + 0.06f * p
-                            scaleY = 0.96f + 0.04f * p
-                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
-                        }
-                ) {
-                    SearchActiveContent(
-                        listState = activeListState,
-                        query = query.text,
-                        state = suggestionState,
-                        onFill = { text ->
-                            query = TextFieldValue(text, TextRange(text.length))
+                val top = searchActiveTopPadding()
+                val inset = if (providers.isEmpty()) top else top + 46.dp
+                if (providers.isNotEmpty()) {
+                    val defaultName = if (localOnlySearch) stringResource(R.string.filter_library) else
+                        activeServiceName ?: com.mochyy.mochymusic.backend.CatalogBackend.activeProviderName.value ?: stringResource(R.string.search)
+                    SearchCategoryRow(
+                        categories = listOf(defaultName) + providers.map { it.second },
+                        selectedIndex = providers.indexOf(selected) + 1,
+                        onSelect = { preferred = providers.getOrNull(it - 1)?.first },
+                        modifier = Modifier.padding(top = top).graphicsLayer {
+                            alpha = activeProgress.value.coerceIn(0f, 1f)
+                            translationY = (1f - alpha) * SearchTitleBlockHeight.toPx()
                         },
-                        onSubmit = commit,
-                        onDeleteHistory = { entry ->
-                            coroutineScope.launch(Dispatchers.IO) {
-                                database.query { delete(entry) }
-                            }
-                        },
-                        navController = navController,
-                        people = peopleState.people,
-                        myId = peopleState.myId,
-                        onToggleFollow = peopleViewModel::toggleFollow,
                     )
+                }
+                if (selected != null) {
+                    val bottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
+                    Box(Modifier.fillMaxSize().graphicsLayer {
+                        alpha = activeProgress.value.coerceIn(0f, 1f)
+                        translationY = (1f - alpha) * SearchTitleBlockHeight.toPx()
+                    }) {
+                        ProviderResults(selected.first, query.text, inset, bottom, typing = true)
+                    }
+                } else {
+                    val suggestionViewModel: OnlineSearchSuggestionViewModel = hiltViewModel()
+                    val peopleViewModel: com.mochyy.mochymusic.viewmodels.PeopleSearchViewModel = hiltViewModel()
+                    LaunchedEffect(active, query.text) {
+                        if (active) {
+                            suggestionViewModel.query.value = query.text
+                            peopleViewModel.query.value = query.text
+                        }
+                    }
+                    DisposableEffect(peopleViewModel) {
+                        onDispose { peopleViewModel.query.value = "" }
+                    }
+                    val suggestionState by suggestionViewModel.viewState.collectAsStateWithLifecycle()
+                    val peopleState by peopleViewModel.state.collectAsStateWithLifecycle()
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val titleTravelPx = remember(density) { with(density) { SearchTitleBlockHeight.toPx() } }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val p = activeProgress.value.coerceIn(0f, 1f)
+                                alpha = p
+                                // ride locked beneath the morphing search pill as it glides up to the top
+                                translationY = (1f - p) * titleTravelPx
+                                scaleX = 0.94f + 0.06f * p
+                                scaleY = 0.96f + 0.04f * p
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                            }
+                    ) {
+                        SearchActiveContent(
+                            listState = activeListState,
+                            topPadding = inset,
+                            query = query.text,
+                            state = suggestionState,
+                            onFill = { text ->
+                                query = TextFieldValue(text, TextRange(text.length))
+                            },
+                            onSubmit = commit,
+                            onDeleteHistory = { entry ->
+                                coroutineScope.launch(Dispatchers.IO) {
+                                    database.query { delete(entry) }
+                                }
+                            },
+                            navController = navController,
+                            people = peopleState.people,
+                            myId = peopleState.myId,
+                            onToggleFollow = peopleViewModel::toggleFollow,
+                        )
+                    }
                 }
             }
         }
@@ -359,7 +399,9 @@ fun SearchScreen(
                 value = query,
                 onValueChange = { query = it },
                 onSearch = commit,
-                placeholder = if (activeServiceName != null) {
+                placeholder = if (selected != null) {
+                    stringResource(R.string.search_service_placeholder, selected.second)
+                } else if (activeServiceName != null) {
                     stringResource(R.string.search_service_placeholder, activeServiceName)
                 } else {
                     stringResource(R.string.search_tracks_placeholder)
@@ -433,11 +475,12 @@ private fun SearchBrowseContent(
         .asPaddingValues()
         .calculateBottomPadding()
 
+    val fixedTop = minOf(searchActiveTopPadding(), topPadding)
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().padding(top = fixedTop).clipToBounds(),
         contentPadding = PaddingValues(
-            top = topPadding,
+            top = topPadding - fixedTop,
             bottom = bottomInset + 24.dp,
         ),
     ) {
@@ -540,6 +583,7 @@ internal fun SearchActiveContent(
     onDeleteHistory: (SearchHistory) -> Unit,
     navController: NavController,
     topPadding: Dp = searchActiveTopPadding(),
+    expandedTop: Dp = 0.dp,
     people: List<com.mochyy.mochymusic.social.SocialPerson> = emptyList(),
     myId: String? = null,
     onToggleFollow: ((com.mochyy.mochymusic.social.SocialPerson) -> Unit)? = null,
@@ -549,6 +593,10 @@ internal fun SearchActiveContent(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val offlineMode by rememberPreference(com.mochyy.mochymusic.constants.OfflineModeKey, defaultValue = false)
+    if (state.forQuery != query) {
+        Box(Modifier.fillMaxSize().padding(top = topPadding), contentAlignment = Alignment.TopCenter) { SearchPillLoader() }
+        return
+    }
     // offline the matches are library songs: they play from the phone, a youtube radio can't find their files and stopped at the first pause
     val playFromLibrary: (SongItem) -> Unit = { picked ->
         coroutineScope.launch {
@@ -597,9 +645,9 @@ internal fun SearchActiveContent(
 
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().padding(top = topPadding).clipToBounds(),
         contentPadding = PaddingValues(
-            top = topPadding,
+            top = expandedTop,
             bottom = bottomInset + 24.dp,
         ),
     ) {

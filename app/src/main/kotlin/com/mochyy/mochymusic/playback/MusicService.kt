@@ -2480,6 +2480,7 @@ class MusicService :
                 }
             }
         }
+        if (mediaId.startsWith(com.mochyy.mochymusic.modules.web.ProviderCatalog.prefix)) return
         if (!database.hasRelatedSongs(mediaId)) {
             val relatedEndpoint =
                 CatalogBackend.next(WatchEndpoint(videoId = mediaId)).getOrNull()?.relatedEndpoint
@@ -5181,6 +5182,14 @@ class MusicService :
         val historyDurationMs = dataStore[HistoryDuration]?.times(1000f) ?: 30000f
         // what the song played on its first copy before a quality swap took over
         val playTimeMs = playbackStats.totalPlayTimeMs + (carriedPlayTimeMs.remove(mediaItem.mediaId) ?: 0L)
+        if (playTimeMs >= historyDurationMs) {
+            val source = resolvedSourceIds[mediaItem.mediaId]
+            if (source != null && source != com.mochyy.mochymusic.modules.SourceModules.YouTubeId) {
+                scope.launch(Dispatchers.IO) {
+                    sourceModules.module(source)?.let { com.mochyy.mochymusic.modules.ModuleSupport.count(dataStore, it) }
+                }
+            }
+        }
         // a real listen streamed from monochrome counts toward the day's ask for support
         if (playTimeMs >= historyDurationMs && resolvedSourceIds[mediaItem.mediaId] == com.mochyy.mochymusic.module.monochrome.MonochromeModule.Id) {
             scope.launch(Dispatchers.IO) { com.mochyy.mochymusic.modules.MonochromeSupport.countSong(dataStore) }
@@ -6234,6 +6243,11 @@ class MusicService :
             // the picked provider doesn't have it any more: the usual order takes over
             forcedRoutes.remove(mediaId)
         }
+        if (mediaId.startsWith(com.mochyy.mochymusic.modules.web.ProviderCatalog.prefix)) {
+            val route = trackQueryOf(mediaId)?.let { sourceModules.exact(mediaId, it) }
+                ?: throw com.mochyy.mochymusic.playback.custom.NoProviderException("Selected stream unavailable")
+            return moduleStream(mediaId, route.module, route.stream)
+        }
         // imported files are never looked for online unless explicitly forced by the user
         if (mediaId.startsWith("LOCAL_")) return null
         val skip = recentFailures(mediaId)
@@ -6293,8 +6307,19 @@ class MusicService :
         providerName: String,
         stream: com.mochyy.mochymusic.module.SourceStream,
     ): com.mochyy.mochymusic.playback.custom.CustomStreamResult {
-        val cacheKey = "$ModuleCacheKeyPrefix$providerId|$mediaId"
-        moduleStreamHeaders[cacheKey] = stream.headers
+        val variant = listOf(stream.matched.id, stream.codec, stream.sampleRateHz, stream.qualityLabel).hashCode()
+        val cacheKey = "$ModuleCacheKeyPrefix$providerId|$variant|$mediaId"
+        val restricted = com.mochyy.mochymusic.modules.security.ModuleTraffic.restricted(providerId) ||
+            providerId == com.mochyy.mochymusic.module.monochrome.MonochromeModule.Id ||
+            providerId == com.mochyy.mochymusic.module.jiosaavn.JioSaavnModule.Id
+        if (!restricted) moduleStreamHeaders[cacheKey] = stream.headers
+        val guardedSource = if (restricted) {
+            val source = ModuleStreamFactory(providerId, stream.url, stream.headers)
+            if (stream.format == com.mochyy.mochymusic.module.StreamFormat.Progressive) {
+                CacheDataSource.Factory().setCache(playerCache).setUpstreamDataSourceFactory(source)
+                    .setFlags(FLAG_IGNORE_CACHE_ON_ERROR)
+            } else source
+        } else null
         return com.mochyy.mochymusic.playback.custom.CustomStreamResult(
             streamUrl = stream.url,
             isHls = stream.format == com.mochyy.mochymusic.module.StreamFormat.Hls,
@@ -6302,6 +6327,7 @@ class MusicService :
             source = "$providerName · ${stream.qualityLabel}",
             widevineLicense = (stream.drm as? com.mochyy.mochymusic.module.StreamDrm.Widevine)?.license,
             cacheKey = cacheKey,
+            guardedSource = guardedSource,
         )
     }
 
@@ -6329,7 +6355,7 @@ class MusicService :
         return sourceModules.order.value.takeWhile { it != youTube }.any { id ->
             val module = sourceModules.module(id)
             id !in skip && module != null && sourceModules.isUsableForStream(id) &&
-                QualityAutoUpgrade.isLosslessConfigured(module, sourceModules.picks(id))
+                QualityAutoUpgrade.isLosslessConfigured(module, sourceModules.playbackPicks(id, module))
         }
     }
 
@@ -6338,7 +6364,8 @@ class MusicService :
         val found = upgradedStreams[mediaId] ?: return null
         val module = sourceModules.module(found.providerId)
         val fresh = System.currentTimeMillis() - found.at < QualityAutoUpgrade.UpgradedMemoryMs
-        if (!fresh || module == null || found.providerId in skip || !sourceModules.isUsableForStream(found.providerId)) {
+        if (!fresh || module == null || found.providerId in skip || !sourceModules.isUsableForStream(found.providerId) ||
+            !QualityAutoUpgrade.isLosslessConfigured(module, sourceModules.playbackPicks(found.providerId, module))) {
             upgradedStreams.remove(mediaId)
             return null
         }
@@ -6364,11 +6391,10 @@ class MusicService :
         val skip = recentFailures(mediaId)
         if (!canFastStart(skip)) return null
         val track = trackQueryOf(mediaId) ?: return null
-        val route = sourceModules.route(track, skip) as? com.mochyy.mochymusic.modules.SourceModules.Route.Module ?: return null
+        val route = sourceModules.route(track, skip, startAtCd = true) as? com.mochyy.mochymusic.modules.SourceModules.Route.Module ?: return null
         val from = streamFacts.value[mediaId]?.codec ?: "OPUS"
         val to = QualityAutoUpgrade.codecOf(route.stream)
-        // the same codec again would only swap one copy for another just like it
-        if (to.equals(from, ignoreCase = true)) return null
+        if (to.equals(from, ignoreCase = true) || from.uppercase() in setOf("ALAC", "FLAC", "PCM")) return null
         return QualityUpgradeDirector.Found(
             mediaId = mediaId,
             providerId = route.module.info.id,
@@ -6431,6 +6457,22 @@ class MusicService :
         playingStreams[mediaId] = result
         resolvedStreamSources[mediaId] = result.source ?: found.providerName
         upgradedStreams[mediaId] = UpgradedStream(found.providerId, found.stream)
+        val actual = standby.audioFormat?.let { StreamFacts.codecOf(it.sampleMimeType) } ?: found.toCodec
+        com.mochyy.mochymusic.ui.component.TopToaster.show(
+            text = getString(R.string.module_upgraded, actual, found.providerName),
+            actionLabel = getString(R.string.undo),
+            durationMs = 9000L,
+            onAction = {
+                if (player.currentMediaItem?.mediaId == mediaId && upgradedStreams[mediaId]?.providerId == found.providerId) {
+                    cancelQualityUpgrade()
+                    upgradedStreams.remove(mediaId)
+                    upgradeMissedAt[mediaId] = System.currentTimeMillis()
+                    ProviderSwitchHost().switchTo(mediaId,
+                        ForcedRoute(com.mochyy.mochymusic.modules.SourceModules.YouTubeId, null),
+                        play = player.playWhenReady, fromStart = false)
+                }
+            },
+        )
         updateEightDReverb(audioLab.eightD.value)
         com.mochyy.mochymusic.utils.PlaybackLogManager.log(
             com.mochyy.mochymusic.utils.PlaybackLogLevel.INFO,
@@ -6500,7 +6542,11 @@ class MusicService :
         overrideQuery: com.mochyy.mochymusic.module.TrackQuery? = null,
     ): com.mochyy.mochymusic.module.SourceStream? {
         val track = overrideQuery ?: trackQueryOf(mediaId) ?: return null
-        val result = module.resolve(track, sourceModules.picks(module.info.id))
+        val exactId = overrideQuery?.videoId
+        if (exactId != null && com.mochyy.mochymusic.modules.web.ProviderCatalog.parse(exactId)?.first == module.info.id) {
+            return sourceModules.exact(exactId, track)?.stream
+        }
+        val result = module.resolve(track, sourceModules.playbackPicks(module.info.id, module))
         return (result as? com.mochyy.mochymusic.module.ResolveResult.Found)?.stream
             ?.let { com.mochyy.mochymusic.modules.security.ModuleUrlGuard.sanitizeStream(it, sourceModules.reachOf(module.info.id)) }
             ?.takeIf { com.mochyy.mochymusic.modules.DeviceDecoders.canPlay(it) }
@@ -6712,6 +6758,18 @@ class MusicService :
         override fun waitMs(): Long = com.mochyy.mochymusic.modules.ProviderWait.ms
 
         override suspend fun find(mediaId: String): QualityUpgradeDirector.Found? = findBetterCopy(mediaId)
+
+        override suspend fun higher(previous: QualityUpgradeDirector.Found): QualityUpgradeDirector.Found? {
+            val id = previous.providerId
+            val web = sourceModules.module(id) as? com.mochyy.mochymusic.modules.web.WebModule ?: return null
+            if (!sourceModules.isUsableForStream(id) || !fastStartAllowed()) return null
+            val picks = sourceModules.playbackPicks(id, web)
+            if (picks["quality"] != "hires") return null
+            val query = trackQueryOf(previous.mediaId) ?: return null
+            val stream = web.exact(previous.stream.matched.id, query, picks) ?: return null
+            if (stream.url == previous.stream.url || !com.mochyy.mochymusic.modules.DeviceDecoders.canPlay(stream)) return null
+            return QualityUpgradeDirector.Found(previous.mediaId, id, web.info.name, stream, previous.toCodec, "Hi-Res")
+        }
 
         override fun onMissed(mediaId: String) {
             upgradeMissedAt[mediaId] = System.currentTimeMillis()

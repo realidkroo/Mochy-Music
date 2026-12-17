@@ -162,7 +162,7 @@ private fun AddCheckedPackContent(prepared: PreparedPack, viewModel: ModulesView
             onInstall = { chosen ->
                 adding = true
                 scope.launch {
-                    val added = viewModel.installPack(prepared, chosen)
+                    val added = viewModel.installPack(prepared, chosen, reviewed = true)
                     val first = added?.providerIds?.firstOrNull()
                     if (first != null) return@launch onAdded(first)
                     adding = false
@@ -186,7 +186,7 @@ private fun AddCheckedContent(ready: LinkCheck.Ready, viewModel: ModulesViewMode
     fun doInstall(riskAccepted: Boolean = false) {
         adding = true
         scope.launch {
-            val id = viewModel.install(ready, riskAccepted)
+            val id = viewModel.install(ready, riskAccepted, reviewed = true)
             if (id != null) {
                 if (ready.code != null) viewModel.acknowledgeScriptWarning(id)
                 return@launch onAdded(id)
@@ -379,7 +379,7 @@ private fun FindModulesContent(
                     onInstall = { chosen ->
                         checking = true
                         scope.launch {
-                            val added = viewModel.installPack(confirmingPack, chosen)
+                            val added = viewModel.installPack(confirmingPack, chosen, reviewed = true)
                             val firstId = added?.providerIds?.firstOrNull()
                             if (firstId != null) {
                                 if (added.skipped.isNotEmpty()) {
@@ -407,7 +407,7 @@ private fun FindModulesContent(
                 fun doInstall(riskAccepted: Boolean = false) {
                     checking = true
                     scope.launch {
-                        val id = viewModel.install(confirming, riskAccepted)
+                        val id = viewModel.install(confirming, riskAccepted, reviewed = true)
                         if (id != null) {
                             if (confirming.code != null) viewModel.acknowledgeScriptWarning(id)
                             return@launch onAdded(id)
@@ -806,6 +806,11 @@ private fun ConfirmAdd(ready: LinkCheck.Ready, adding: Boolean, onAdd: () -> Uni
         }
         Spacer(Modifier.height(12.dp))
         FeatureChips(ready.adds)
+        val manifest = remember(ready) { com.mochyy.mochymusic.modules.web.WebModuleManifest.parse(ready.manifestText) }
+        val domains = manifest?.domains.orEmpty()
+        if (ready.needsReview) Text(stringResource(R.string.module_review_needed), color = Color.White)
+        manifest?.support?.let { Text(it.url.take(220), color = SearchColors.Secondary) }
+        if (domains.isNotEmpty()) Text(stringResource(R.string.module_domains, domains.joinToString()), color = Color.White)
         Spacer(Modifier.height(12.dp))
         Text(
             stringResource(if (ready.alreadyAdded) R.string.modules_confirm_update else R.string.modules_confirm_add),
@@ -872,6 +877,8 @@ private fun ConfirmAddPack(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(index.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                if (prepared.keyChanged) Text(stringResource(R.string.module_key_change, prepared.signerSha256.orEmpty()), color = badgeFg)
+                if (prepared.domains.isNotEmpty()) Text(stringResource(R.string.module_domains, prepared.domains.joinToString()), color = Color.White)
                 Text(
                     "${prepared.fileName} · v${index.version}" + index.author.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
                     color = SearchColors.Secondary,

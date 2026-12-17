@@ -127,11 +127,8 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       VARIANT: ${{ needs.plan.outputs.variant }}
       ABI: ${{ matrix.abi }}
-      # the module packs are the same for every apk, so only the first apk's runner builds them
       PACKS: ${{ matrix.abi == fromJson(needs.plan.outputs.abis)[0] }}
-      # sha-256 of mochy's release certificate; the 8.5.x updater only hands over to an apk signed with exactly this
       RELEASE_CERT_SHA256: 76660fe9afde54a5850c1ea32753d3d49e9f5667dc7af09feaa1fd823de7da6a
-      # the debug key from the dev mac, so these debug builds install over the ones built there
       DEBUG_CERT_SHA256: a0ed962891984c29e8b7cbc06349795841d52ab20c93ae2d5adf118384bb1ba2
     steps:
       - uses: actions/checkout@v5

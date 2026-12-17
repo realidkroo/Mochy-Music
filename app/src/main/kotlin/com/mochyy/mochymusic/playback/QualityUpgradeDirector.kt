@@ -42,6 +42,7 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
         fun waitMs(): Long
         // the better copy, asked of the providers ahead of youtube, off the main thread; null when none has it
         suspend fun find(mediaId: String): Found?
+        suspend fun higher(previous: Found): Found?
         fun onMissed(mediaId: String)
         // a muted, paused second player on the same queue and song, loading the found copy
         fun createStandby(found: Found, positionMs: Long): ExoPlayer
@@ -101,16 +102,16 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
         target = null
     }
 
-    private suspend fun run(mediaId: String) {
+    private suspend fun run(mediaId: String, previous: Found? = null) {
         val found = try {
-            withContext(Dispatchers.IO) { host.find(mediaId) }
+            withContext(Dispatchers.IO) { if (previous == null) host.find(mediaId) else host.higher(previous) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             null
         }
         if (found == null) {
-            host.onMissed(mediaId)
+            if (previous == null) host.onMissed(mediaId)
             return
         }
         var why = "it stopped"
@@ -132,6 +133,14 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
             if (!QualityAutoUpgrade.durationMatches(outgoing.duration, loading.duration)) return
             why = "the two copies couldn't be lined up"
             val alignment = lineUp(loading, outgoing, mediaId) ?: return
+            why = "the decoded audio did not improve"
+            val decoded = loading.audioFormat ?: return
+            val codec = StreamFacts.codecOf(decoded.sampleMimeType) ?: return
+            if (codec !in setOf("FLAC", "ALAC", "PCM")) return
+            if (previous != null && decoded.sampleRate <= maxOf(48000, outgoing.audioFormat?.sampleRate ?: 0)) return
+            if (host.currentPlayer !== outgoing || !host.canSwap() || !outgoing.isPlaying || !loading.isPlaying ||
+                outgoing.currentMediaItem?.mediaId != mediaId || loading.currentMediaItem?.mediaId != mediaId ||
+                abs(loading.currentPosition - outgoing.currentPosition - alignment.offsetMs) > 80L) return
             standby = null
             host.promote(loading, outgoing, found)
             promoted = true
@@ -141,10 +150,16 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
             if (promoted) host.finish(outgoing) else copy?.let(host::discard)
             if (_notice.value?.mediaId == mediaId) _notice.value = null
             // a copy that wouldn't load or line up isn't tried again on every seek; a skip isn't a miss
-            if (!promoted && currentCoroutineContext().isActive) {
+            if (previous == null && !promoted && currentCoroutineContext().isActive) {
                 host.onMissed(mediaId)
                 host.note(mediaId, "Stayed on ${found.fromCodec}: $why")
             }
+        }
+        if (previous == null && found.providerId.startsWith("web.") && (host.currentPlayer.audioFormat?.sampleRate ?: 0) <= 48000) {
+            delay(4500)
+            val player = host.currentPlayer
+            if (player === copy && player.currentMediaItem?.mediaId == mediaId && player.isPlaying && host.canSwap() &&
+                player.duration - player.currentPosition > host.tailReservedMs() + 20_000L) run(mediaId, found)
         }
     }
 
@@ -213,7 +228,17 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
         ) return null
 
         copy.play()
-        return Alignment(offsetMs, crossfade = false)
+        val position = copy.currentPosition
+        withTimeoutOrNull(DirectSwitchSeekTimeoutMs) {
+            while (!copy.isPlaying || copy.currentPosition <= position) {
+                if (copy.playerError != null || !main.isPlaying) return@withTimeoutOrNull null
+                delay(FrameMs)
+            }
+            true
+        } ?: return null
+        val drift = abs(copy.currentPosition - main.currentPosition - offsetMs)
+        if (drift > 80L) return null
+        return Alignment(offsetMs, crossfade = drift <= LooseToleranceMs)
     }
 
     // waits until the main is really playing and nothing else is using a second player, the copy held still meanwhile; false once the song or the player changed, or the song is too near its end

@@ -42,6 +42,9 @@ import com.mochyy.mochymusic.modules.graph.AppRoutes
 import com.mochyy.mochymusic.modules.graph.SlotItems
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -58,6 +61,7 @@ class OnlineSearchViewModel
 constructor(
     @ApplicationContext val context: Context,
     savedStateHandle: SavedStateHandle,
+    private val modules: com.mochyy.mochymusic.modules.SourceModules,
 ) : ViewModel() {
     // navigation already decoded it, decoding again turned a typed + into a space
     val query = savedStateHandle.get<String>("query").orEmpty()
@@ -80,12 +84,16 @@ constructor(
         private set
 
     /** every source search can switch between, from the app graph's search stack, the first one being where it opens */
-    val sources: List<Pair<String, String>> = AppRoutes.searchSources().map { id -> id to sourceName(id) }
+    private val audioProviders = modules.searchable()
+    val sources = (AppRoutes.searchSources().map { id -> id to sourceName(id) } + audioProviders).distinctBy { it.first }
+    val originalProvider = savedStateHandle.get<String>("provider")
+    val webProvider get() = audioProviders.firstOrNull { it.first == selectedSource }
 
-    var selectedSource by mutableStateOf(sources.firstOrNull()?.first ?: SlotItems.Catalog)
+    var selectedSource by mutableStateOf(originalProvider?.takeIf { id -> sources.any { it.first == id } } ?: sources.firstOrNull()?.first ?: SlotItems.Catalog)
         private set
 
     private var searchJob: Job? = null
+    private var pageJob: Job? = null
 
     init {
         start(selectedSource)
@@ -94,6 +102,11 @@ constructor(
     /** runs the same search on another source from the stack, the chips above the results */
     fun selectSource(id: String) {
         if (id == selectedSource) return
+        pageJob?.cancel()
+        filter.value = null
+        failedFilters.clear()
+        summaryFailed = false
+        serviceSearching = false
         selectedSource = id
         serviceResult = null
         summaryPage = null
@@ -107,6 +120,9 @@ constructor(
 
     private fun start(source: String) {
         searchJob?.cancel()
+        activeServiceId = null
+        activeServiceName = null
+        if (webProvider != null) return
         searchJob = viewModelScope.launch {
             val activeMod = if (AppRoutes.isService(source)) ServiceIntegrationBackend.module(source) else null
             if (activeMod != null) {
@@ -123,7 +139,7 @@ constructor(
             activeServiceId = null
             activeServiceName = null
 
-            filter.collect { activeFilter ->
+            filter.collectLatest { activeFilter ->
                 loadFilter(activeFilter)
             }
         }
@@ -137,16 +153,14 @@ constructor(
         } else {
             failedFilters[activeFilter.value] = false
         }
-        viewModelScope.launch {
-            loadFilter(activeFilter)
-        }
+        start(selectedSource)
     }
 
     private suspend fun loadFilter(activeFilter: com.mochyy.mochymusic.module.catalog.SearchFilter?) {
         if (activeFilter == null) {
             if (summaryPage != null || summaryFailed) return
             CatalogBackend
-                .searchSummary(query)
+                .searchSummary(query).also { currentCoroutineContext().ensureActive() }
                 .onSuccess {
                     val hideExplicit = context.dataStore.get(HideExplicitKey, false)
                     val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
@@ -164,7 +178,7 @@ constructor(
             val key = activeFilter.value
             if (viewStateMap[key] != null || failedFilters[key] == true) return
             CatalogBackend
-                .search(query, activeFilter)
+                .search(query, activeFilter).also { currentCoroutineContext().ensureActive() }
                 .onSuccess { result ->
                     val hideExplicit = context.dataStore.get(HideExplicitKey, false)
                     val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
@@ -193,9 +207,9 @@ constructor(
         copy(summaries = summaries.map { section -> section.copy(items = section.items.distinctBy { it.id }) })
 
     fun loadMore() {
-        if (activeServiceId != null) return
+        if (activeServiceId != null || webProvider != null || pageJob?.isActive == true) return
         val filter = filter.value?.value
-        viewModelScope.launch {
+        pageJob = viewModelScope.launch {
             if (filter == null) return@launch
             val viewState = viewStateMap[filter] ?: return@launch
             val continuation = viewState.continuation
@@ -205,13 +219,14 @@ constructor(
                 val hideExplicit = context.dataStore.get(HideExplicitKey, false)
                 val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
                 val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, true)
+                currentCoroutineContext().ensureActive()
                 val newItems = searchResult.items
                     .filterExplicit(hideExplicit)
                     .filterVideoSongs(hideVideoSongs)
                     .filterYoutubeShorts(hideYoutubeShorts)
                 viewStateMap[filter] = ItemsPage(
                     (viewState.items + newItems).distinctBy { it.id },
-                    searchResult.continuation
+                    searchResult.continuation.takeUnless { it == continuation }
                 )
             }
         }

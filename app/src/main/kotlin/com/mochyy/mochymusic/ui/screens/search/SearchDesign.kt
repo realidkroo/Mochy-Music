@@ -249,7 +249,10 @@ fun SearchGlassTopBar(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .graphicsLayer { alpha = progressProvider().coerceIn(0f, 1f) }
+                    .graphicsLayer {
+                        alpha = progressProvider().coerceIn(0f, 1f)
+                        if (effectiveTitle != null) translationY = -alpha * titleTravelPx
+                    }
             ) {
                 ProgressiveGlassBackground(
                     state = glassState,
@@ -268,6 +271,9 @@ fun SearchGlassTopBar(
             Box(
                 modifier = Modifier
                     .matchParentSize()
+                    .graphicsLayer {
+                        if (effectiveTitle != null) translationY = -progressProvider().coerceIn(0f, 1f) * titleTravelPx
+                    }
                     .drawWithCache {
                         // build the scrim brush once per size/theme and modulate its alpha while scrolling
                         val boost = if (blurActive) 1f else 1.12f
@@ -362,7 +368,7 @@ fun SearchGlassTopBar(
                     } else {
                         Modifier.layout { measurable, constraints ->
 
-                            val reserve = if (title == null) {
+                            val reserve = if (effectiveTitle == null) {
                                 avatarReservePx
                             } else {
                                 avatarReservePx * progressProvider().coerceIn(0f, 1f)
@@ -391,9 +397,9 @@ fun SearchGlassTopBar(
                     .align(Alignment.TopEnd)
                     .padding(top = statusBar + SearchTopClearance, end = SearchHorizontalPadding)
                     // as tall as this page's title block, taller on library pages with a subtitle, so the drop below lands its centre on the search field's centre
-                    .height(if (title == null) SearchFieldHeight else titleBlockHeight)
+                    .height(if (effectiveTitle == null) SearchFieldHeight else titleBlockHeight)
                     .graphicsLayer {
-                        if (title != null) {
+                        if (effectiveTitle != null) {
                             translationY = progressProvider().coerceIn(0f, 1f) * avatarDropPx
                         }
                     },

@@ -989,8 +989,13 @@ fun NavGraphBuilder.navigationBuilder(
     }
 
     composable(
-        route = "search/{query}",
+        route = "search/{query}?provider={provider}",
         arguments = listOf(
+            navArgument("provider") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            },
             navArgument("query") {
                 type = NavType.StringType
             },

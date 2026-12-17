@@ -141,7 +141,12 @@ fun ProviderSearchSheet(
         submittedQuery = query.trim()
     }
 
-    LaunchedEffect(selectedProviderId, submittedQuery) {
+    LaunchedEffect(selectedProviderId, submittedQuery, query) {
+        results = emptyList()
+        if (query.trim() != submittedQuery) {
+            searching = query.isNotBlank()
+            return@LaunchedEffect
+        }
         val pid = selectedProviderId
         val q = submittedQuery.trim()
         if (pid == null || q.isBlank()) {
@@ -150,7 +155,22 @@ fun ProviderSearchSheet(
             return@LaunchedEffect
         }
         searching = true
-        results = withContext(Dispatchers.IO) { searchForProvider(pid, q) }
+        results = withContext(Dispatchers.IO) {
+            try {
+                if (modules.searchable().any { it.first == pid }) {
+                    modules.searchCatalog(pid, q).take(20).map { row ->
+                        val track = row.track
+                        ProviderMatchCandidate(track.id, track.title, splitArtistNames(track.artist),
+                            album = track.album, durationMs = track.durationMs, isrc = track.isrc,
+                            videoId = com.mochyy.mochymusic.modules.web.ProviderCatalog.mediaId(pid, track.id))
+                    }
+                } else searchForProvider(pid, q)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
         searching = false
     }
 

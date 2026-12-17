@@ -1,0 +1,14 @@
+<resources>
+    <string name="module_domains">Network access to %1$s</string>
+    <string name="module_key_change">The signing key changed. Only continue if you trust the new fingerprint.\n%1$s</string>
+    <string name="module_search_failed">This provider could not load results.</string>
+    <string name="module_upgraded">Now playing %1$s from %2$s</string>
+    <string name="module_traffic">Recent network activity</string>
+    <string name="module_traffic_empty">No requests recorded this session</string>
+    <string name="module_support_title">Support %1$s</string>
+    <string name="module_support_visit">Visit %1$s</string>
+    <string name="module_support_mute">Stop reminders</string>
+    <string name="module_support_later">Maybe later</string>
+    <string name="module_review_needed">Review this module’s new permissions before updating.</string>
+    <string name="module_auto_web">Automatically apply approved updates</string>
+</resources>

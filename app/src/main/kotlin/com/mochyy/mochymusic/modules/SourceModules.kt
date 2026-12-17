@@ -3,6 +3,12 @@
 package com.mochyy.mochymusic.modules
 
 import android.content.Context
+import android.media.AudioDeviceInfo
+import com.mochyy.mochymusic.module.CatalogTrack
+import com.mochyy.mochymusic.module.jiosaavn.JioSaavnModule
+import com.mochyy.mochymusic.modules.web.ProviderRow
+import com.mochyy.mochymusic.modules.web.WebModule
+import com.mochyy.mochymusic.modules.web.ProviderCatalog
 import androidx.core.content.edit
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.AccountState
@@ -109,7 +115,65 @@ class SourceModules @Inject constructor(
     fun isUsableForStream(id: String): Boolean = isUsable(id) && !AppRoutes.isPaused(Slot.Stream, id)
 
     /** whether [id] can give a download: active catalog pack when available, or a module when on and signed in */
-    fun isUsableForDownload(id: String): Boolean = (id == YouTubeId && CatalogBackend.isAvailable.value) || isUsable(id)
+    fun isUsableForDownload(id: String): Boolean = (id == YouTubeId && CatalogBackend.isAvailable.value) ||
+        ((module(id) as? WebModule)?.manifest?.allowDownloads != false && isUsable(id))
+
+    internal fun searchable(): List<Pair<String, String>> {
+        if (com.mochyy.mochymusic.utils.OfflineMode.isOn || !AppRoutes.isLive(Slot.Search)) return emptyList()
+        if (!AppRoutes.isLive(Slot.Stream)) return emptyList()
+        return entries.value.mapNotNull { entry ->
+            val source = entry.module
+            val catalog = source is MonochromeModule || source is JioSaavnModule || (source is WebModule && source.manifest.playsSongs)
+            if (entry.enabled && catalog && !AppRoutes.isPaused(Slot.Search, entry.id) &&
+                !AppRoutes.isPaused(Slot.Stream, entry.id)) entry.id to source.info.name else null
+        }
+    }
+
+    internal suspend fun searchCatalog(id: String, query: String, page: Pair<String, String>? = null): List<ProviderRow> {
+        check(searchable().any { it.first == id })
+        val source = module(id) ?: return emptyList()
+        val tracks = when (source) {
+            is WebModule -> return source.search(query, playbackPicks(id, source), page)
+            is MonochromeModule -> source.searchCatalog(query)
+            is JioSaavnModule -> source.searchCatalog(query)
+            else -> return emptyList()
+        }
+        return tracks.map { ProviderRow(it, if (source is MonochromeModule) "FLAC" else "AAC", null, null, false) }
+    }
+
+    internal suspend fun exact(mediaId: String, track: TrackQuery, download: Boolean = false): Route.Module? {
+        val (id, row) = ProviderCatalog.parse(mediaId) ?: return null
+        val source = module(id) ?: return null
+        if (download) {
+            if (!isUsableForDownload(id) || AppRoutes.isPaused(Slot.Download, id)) return null
+        } else if (!isUsableForStream(id)) return null
+        val picks = if (download) downloadPicks(id) else playbackPicks(id, source)
+        val stream = when (source) {
+            is WebModule -> source.exact(row, track, picks)
+            is MonochromeModule -> source.catalogStream(CatalogTrack(row, track.title, track.artists.joinToString(),
+                track.album, track.durationMs, track.isrc), track)
+            is JioSaavnModule -> source.catalogStream(row, track, picks)
+            else -> null
+        } ?: return null
+        val safe = ModuleUrlGuard.sanitizeStream(stream, reachOf(id)) ?: return null
+        if (!DeviceDecoders.canPlay(safe) || (download && (safe.drm != null || safe.format != StreamFormat.Progressive))) return null
+        return Route.Module(source, safe)
+    }
+
+    private fun losslessOutput(): Boolean {
+        val audio = context.getSystemService(android.media.AudioManager::class.java) ?: return false
+        val devices = audio.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+        if (devices.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER }) return false
+        return devices.any {
+            when (it.type) {
+                AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_ACCESSORY,
+                AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_HDMI_ARC, AudioDeviceInfo.TYPE_LINE_DIGITAL -> true
+                else -> false
+            }
+        }
+    }
 
     fun nameOf(id: String): String = if (id == YouTubeId) {
         CatalogBackend.activeProviderName.value ?: "Catalog source"
@@ -130,8 +194,13 @@ class SourceModules @Inject constructor(
     suspend fun route(
         track: TrackQuery?,
         skip: Set<String>,
+        startAtCd: Boolean = false,
         onUndecodable: (id: String, stream: SourceStream) -> Unit = { _, _ -> },
-    ): Route = if (!AppRoutes.isLive(Slot.Stream)) Route.Exhausted else walk(Slot.Stream, _order.value, track, skip, ::isUsableForStream, ::playbackPicks) { id, stream ->
+    ): Route = if (!AppRoutes.isLive(Slot.Stream)) Route.Exhausted else walk(Slot.Stream, _order.value, track, skip, ::isUsableForStream, { id, module ->
+        val selected = playbackPicks(id, module)
+        if (startAtCd && module is WebModule && selected[QualityChoice] == "hires")
+            selected + (QualityChoice to "lossless") else selected
+    }) { id, stream ->
         // a stream this phone has no decoder for would play in silence: the next provider has it
         DeviceDecoders.canPlay(stream).also { playable ->
             if (!playable) {
@@ -241,6 +310,9 @@ class SourceModules @Inject constructor(
     fun playbackPicks(id: String, module: SourceModule): Map<String, String> {
         // its quality node unplugged on a split stream: the module plays at its own default
         val picks = picks(id).let { if (AppRoutes.usesQuality(Slot.Stream, id)) it else it - QualityChoice }
+        if (module is WebModule && module.manifest.checkValidLossless && !losslessOutput()) {
+            return picks + (QualityChoice to if (picks[QualityChoice] == "low") "low" else "high") + ("mix" to "stereo")
+        }
         if (!DataSaver.isActive(context)) return picks
         val quality = module.choices.firstOrNull { it.id == QualityChoice }?.options ?: return picks
         val cap = quality.indexOfFirst { it.id == SaverOption }.takeIf { it >= 0 } ?: 1

@@ -110,6 +110,17 @@ class DynamicResolvingMediaSource(
             builder.setMimeType(MimeTypes.APPLICATION_M3U8)
         }
 
+        result.guardedSource?.let { source ->
+            val factory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(source, androidx.media3.extractor.DefaultExtractorsFactory())
+            result.widevineLicense?.let { license ->
+                val manager = WidevineDrm.sessionManager(license)
+                factory.setDrmSessionManagerProvider { manager }
+                builder.setDrmConfiguration(MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID).setMultiSession(true).build())
+            }
+            prepareChild(gen, factory, builder.build())
+            return
+        }
+
         val widevine = result.widevineLicense
         if (widevine != null) {
             // a source module's Widevine stream: the device's CDM decrypts, the module licenses
