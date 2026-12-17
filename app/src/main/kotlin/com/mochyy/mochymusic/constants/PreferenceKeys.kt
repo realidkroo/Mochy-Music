@@ -16,6 +16,7 @@ import com.mochyy.mochymusic.module.catalog.IpVersion
 
 val IsFirstRunKey = booleanPreferencesKey("isFirstRun")
 val EnableHighRefreshRateKey = booleanPreferencesKey("enableHighRefreshRate")
+val PreloadAnimationsKey = booleanPreferencesKey("preloadAnimations")
 val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
 val SelectedThemeColorKey = intPreferencesKey("selectedThemeColor")
 val DarkModeKey = stringPreferencesKey("darkMode")

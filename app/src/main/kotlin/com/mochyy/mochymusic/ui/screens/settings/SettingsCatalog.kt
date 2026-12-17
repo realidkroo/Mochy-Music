@@ -78,6 +78,7 @@ internal val LocalizedSettingsTitles = mapOf(
     "Animation" to R.string.appearance_animation,
     "Lyrics animation" to R.string.appearance_lyrics_animation,
     "Larp mode" to R.string.larp_mode,
+    "Preload mochy" to R.string.settings_preload_animations,
     "Haptics" to R.string.settings_haptics,
     "Haptic sensitivity" to R.string.settings_haptics_sensitivity,
     "Disable App Updates notice" to R.string.settings_updates_notice,
@@ -172,6 +173,7 @@ internal val SettingsIndex = listOf(
     // App behaviour
     SettingsEntry("App behaviour", "App behaviour", "general_settings", "general app language updates network data library privacy"),
     SettingsEntry("Larp mode", "App behaviour", "general_settings", "larp 67 flac 768 khz wadax atlantis dac hi-res lossless bit-perfect flex"),
+    SettingsEntry("Preload mochy", "App behaviour", "general_settings", "preload motion startup loading smooth transitions blur performance", R.string.settings_preload_animations),
     SettingsEntry("App language", "App behaviour", "general_settings", "language bahasa locale device system indonesia english translate", R.string.app_language),
     SettingsEntry("Haptics", "App behaviour", "general_settings", "haptics vibration tactile feedback touch buzz click feel disable off", R.string.settings_haptics),
     SettingsEntry("Haptic sensitivity", "App behaviour", "general_settings", "haptic sensitivity strength gentle strong vibration tactile intensity", R.string.settings_haptics_sensitivity),

@@ -138,6 +138,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
     }
 
     val context = LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(context) { refreshPlaybackBatteryStatus(context) }
     // keep phone link dormant when nothing is paired so opening settings never spins up its server
     val linkLive by com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.collectAsState()
     val linkActive = remember(context, linkLive) {

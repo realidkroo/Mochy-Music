@@ -84,9 +84,8 @@ half4 main(float2 p) {
 """
 
 // compiled once on first use; every effect built from it keeps the uniforms it was built with
-private object VariableBlurShader {
-    var shader: Any? = null
-}
+@get:RequiresApi(Build.VERSION_CODES.TIRAMISU)
+internal val variableBlurShader: Any by lazy { createAgslShader(VariableBlurSource) }
 
 // the pre-blur against the taps' spacing: the taps sit a quarter sigma apart, and anything finer than that came out as a grid of stripes
 private const val PreBlurOfSigma = 0.15f
@@ -396,7 +395,7 @@ private fun variableBlurEffect(
     mask: Brush?,
 ): RenderEffect {
     val k = band.k.toFloat()
-    val shader = VariableBlurShader.shader ?: createAgslShader(VariableBlurSource).also { VariableBlurShader.shader = it }
+    val shader = variableBlurShader
     shader.setAgslUniform("size", layerSize.width.toFloat(), layerSize.height.toFloat())
     shader.setAgslUniform("origin", origin.x, origin.y)
     shader.setAgslUniform("full", full.width / k, full.height / k)

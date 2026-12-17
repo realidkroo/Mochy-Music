@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +44,8 @@ import com.mochyy.mochymusic.constants.StopPlaybackOnTaskRemovedKey
 import com.mochyy.mochymusic.constants.StreamFailureTimeoutKey
 import com.mochyy.mochymusic.ui.component.DefaultPlayerSeekBarSlider
 import com.mochyy.mochymusic.ui.component.SettingsItem
-import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
+import com.mochyy.mochymusic.ui.component.LazySubSettingsScaffold
+import com.mochyy.mochymusic.ui.component.SettingsHighlight
 import com.mochyy.mochymusic.ui.component.SubSettingsSearchBar
 import com.mochyy.mochymusic.ui.screens.settings.appmanager.showSlotSheet
 import com.mochyy.mochymusic.ui.theme.CircleShape
@@ -58,16 +58,27 @@ const val PlaybackSettingsRoute = "playback_settings"
 fun PlaybackSettingsScreen(navController: NavController) {
     var query by remember { mutableStateOf("") }
 
-    SubSettingsScaffold(
+    // search links need the requested row laid out immediately so it can scroll into view
+    val revealRow = remember { SettingsHighlight.pending != null }
+    LazySubSettingsScaffold(
         title = stringResource(R.string.settings_playback_category),
         onBack = { navController.navigateUp() },
         searchBar = { SubSettingsSearchBar(query = query, onQueryChange = { query = it }) },
     ) {
-        SettingsSection(stringResource(R.string.settings_section_listening), (listeningItems() + upNextItems(navController)).matching(query))
-        SettingsSection(stringResource(R.string.settings_section_failures), failureItems().matching(query))
-        SettingsSection(stringResource(R.string.settings_related), relatedItems(navController).matching(query))
-        Spacer(Modifier.height(140.dp))
+        //main playback settings.
+        item("listening") {
+            SettingsSection(stringResource(R.string.settings_section_listening), (listeningItems() + upNextItems(navController)).matching(query))
+            if (revealRow) PlaybackExtras(navController, query)
+        }
+        if (!revealRow) item("extras") { PlaybackExtras(navController, query) }
+        item("footer") { Spacer(Modifier.height(140.dp)) }
     }
+}
+
+@Composable
+private fun PlaybackExtras(navController: NavController, query: String) {
+    SettingsSection(stringResource(R.string.settings_section_failures), failureItems().matching(query))
+    SettingsSection(stringResource(R.string.settings_related), relatedItems(navController).matching(query))
 }
 
 // where up next comes from once the queue runs out: the app graph's queue slot, in its sheet
@@ -121,18 +132,10 @@ private fun listeningItems(): List<SettingsItem> {
     val (persistentShuffle, onPersistentShuffleChange) = rememberPreference(PersistentShuffleAcrossQueuesKey, defaultValue = true)
     val (skipSilence, onSkipSilenceChange) = rememberPreference(SkipSilenceKey, defaultValue = false)
     val context = LocalContext.current
-    var batteryUnrestricted by remember { mutableStateOf(true) }
     val batteryScope = rememberCoroutineScope()
-    LaunchedEffect(context) {
-        batteryUnrestricted = withContext(Dispatchers.IO) {
-            isBatteryUnrestricted(context)
-        }
-    }
     // asked again on the way back from android's prompt, so the row leaves once it's allowed
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        batteryScope.launch(Dispatchers.IO) {
-            batteryUnrestricted = isBatteryUnrestricted(context)
-        }
+        batteryScope.launch { refreshPlaybackBatteryStatus(context) }
     }
     return listOf(
         switchItem(
@@ -198,9 +201,14 @@ private fun listeningItems(): List<SettingsItem> {
     )
 }
 
-// unknown counts as allowed, so the row never nags where android can't say
-private fun isBatteryUnrestricted(context: Context): Boolean =
-    context.getSystemService<PowerManager>()?.isIgnoringBatteryOptimizations(context.packageName) != false
+// check from the settings grid so the battery row doesn't push other rows down mid transition
+private var batteryUnrestricted by mutableStateOf(true)
+
+internal suspend fun refreshPlaybackBatteryStatus(context: Context) {
+    batteryUnrestricted = withContext(Dispatchers.IO) {
+        context.getSystemService<PowerManager>()?.isIgnoringBatteryOptimizations(context.packageName) != false
+    }
+}
 
 // android's own allow prompt first, then the battery list or the app's page on phones that hide it
 @SuppressLint("BatteryLife")

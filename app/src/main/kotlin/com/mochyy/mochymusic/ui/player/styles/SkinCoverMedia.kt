@@ -2,7 +2,6 @@
 
 package com.mochyy.mochymusic.ui.player.styles
 
-import android.net.ConnectivityManager
 import android.net.Uri
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -23,7 +22,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.getSystemService
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.LocalAppContentObscured
 import com.mochyy.mochymusic.LocalPlayerConnection
@@ -33,16 +31,14 @@ import com.mochyy.mochymusic.constants.DisableVideoAutoplayKey
 import com.mochyy.mochymusic.constants.PlayVideoBackgroundKey
 import com.mochyy.mochymusic.modules.skin.CoverMedia
 import com.mochyy.mochymusic.modules.skin.ModuleSkin
-import com.mochyy.mochymusic.ui.player.CanvasArtworkPlaybackCache
 import com.mochyy.mochymusic.ui.player.CanvasArtworkPlayer
 import com.mochyy.mochymusic.ui.player.SongVideo
 import com.mochyy.mochymusic.ui.player.SongVideoLookup
 import com.mochyy.mochymusic.ui.player.YouTubeVideoBackground
-import com.mochyy.mochymusic.ui.player.findCanvasCached
+import com.mochyy.mochymusic.ui.player.findPlaybackCanvas
 import com.mochyy.mochymusic.ui.player.rememberSongVideoLookup
 import com.mochyy.mochymusic.utils.rememberDataSaverActive
 import com.mochyy.mochymusic.utils.rememberPreference
-import kotlinx.coroutines.delay
 import java.io.File
 import kotlin.math.abs
 
@@ -180,19 +176,18 @@ private fun rememberMediaKinds(media: List<CoverMedia>, songIsVideo: Boolean, da
 private fun rememberAnimatedCover(mediaId: String, title: String, artist: String, durationSec: Int?, enabled: Boolean): AnimatedLookup {
     val context = LocalContext.current
     val wifiOnly by rememberPreference(CanvasWifiOnlyKey, defaultValue = true)
-    var found by remember(mediaId, enabled) {
-        val cached = if (enabled) CanvasArtworkPlaybackCache.get(mediaId)?.preferredAnimationUrl else null
-        mutableStateOf(AnimatedLookup(cached, searching = enabled && cached == null))
+    var found by remember(mediaId, enabled, wifiOnly) {
+        mutableStateOf(AnimatedLookup(null, searching = enabled))
     }
     LaunchedEffect(mediaId, title, artist, enabled, wifiOnly) {
         if (!enabled || found.url != null) return@LaunchedEffect
-        val metered = context.getSystemService<ConnectivityManager>()?.isActiveNetworkMetered == true
-        if (mediaId.isBlank() || title.isBlank() || artist.isBlank() || (wifiOnly && metered)) {
+        if (mediaId.isBlank() || title.isBlank() || artist.isBlank()) {
             found = AnimatedLookup(null, searching = false)
             return@LaunchedEffect
         }
-        delay(AnimatedLookupSettleMs)
-        val url = findCanvasCached(context, mediaId, title, artist, durationSec)?.preferredAnimationUrl
+        val url = findPlaybackCanvas(
+            context, mediaId, title, artist, wifiOnly, durationSec, settleMillis = AnimatedLookupSettleMs,
+        )?.preferredAnimationUrl
         found = AnimatedLookup(url, searching = false)
     }
     return found

@@ -5799,7 +5799,7 @@ class MusicService :
         return true
     }
 
-    // the next song always gets its first seconds fetched ahead so a skip starts at once, and "blend skips" adds the one before and more coming up
+    // fetch the next song during playback, with extra neighbours for blend skips
     private fun prefetchNeighbours() {
         prefetchJob?.cancel()
         if (player.mediaItemCount == 0) return
@@ -5815,12 +5815,15 @@ class MusicService :
             .distinct()
         if (ids.isEmpty()) return
         prefetchJob = scope.launch(Dispatchers.IO) {
+            // a restored queue may sit paused for hours without needing a stream
+            isPlayingFlow.first { it }
             // asking a pack whether it's signed in is a call into its sandbox, so it's asked here and not on the main thread at every song change
             if (!canFetchAhead()) return@launch
             // the playing song's own start gets the network first
             delay(PrefetchDelayMs)
             for (id in ids) {
                 if (!isActive) break
+                isPlayingFlow.first { it }
                 if (onThePhone(id)) continue
                 runCatching { warmStart(id) }.onFailure { Timber.tag(TAG).d(it, "Couldn't fetch the start of $id ahead") }
             }

@@ -309,6 +309,7 @@ class MainActivity : ComponentActivity() {
 
     /** A fresh launch from the launcher plays the launch intro (ui/launch/LaunchIntro.kt). */
     private var introRequested = false
+    private var animationPreload: kotlinx.coroutines.Job? = null
 
     // keeps the app's animation speed following android's own animation scale while we're open
     private var systemScaleObserver: android.database.ContentObserver? = null
@@ -485,6 +486,11 @@ class MainActivity : ComponentActivity() {
         }
         introRequested = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN
         if (introRequested) LaunchGate.begin() else LaunchGate.skip()
+        if (introRequested) {
+            animationPreload = lifecycleScope.launch {
+                com.mochyy.mochymusic.ui.launch.preloadAnimations(applicationContext)
+            }
+        }
         // kept in step with the icon in use, in case it was switched some way other than customisation
         com.mochyy.mochymusic.utils.AppIcons.syncSplash(this)
         // the first start after an import says so once the intro is out of the way
@@ -780,6 +786,10 @@ class MainActivity : ComponentActivity() {
 
                 PlayerSystemBarsSync(playerBottomSheetState)
 
+                // the capsule and its backdrop should only switch off together once the bar is invisible
+                val chromeHidden = remember(playerBottomSheetState) {
+                    derivedStateOf { playerBottomSheetState.progress >= 0.6f }
+                }
                 val sharedBarRow = wideBar != null
                 val playerAwareWindowInsets = remember(
                     bottomInset,
@@ -1195,7 +1205,7 @@ class MainActivity : ComponentActivity() {
                                                 alpha = a
                                                 translationY = navBarTotalHeight.toPx() * progress.coerceAtMost(0.6f)
                                             }
-                                        val chromeObscured = remember(playerBottomSheetState) { { playerBottomSheetState.progress >= 0.6f } }
+                                        val chromeObscured = remember(chromeHidden) { { chromeHidden.value } }
                                         val withPlayerNow: (() -> Float)? = if (wideBar != null) {
                                             // the wide pill shrinks onto the tabs while nothing is playing, only allocated on tablets/landscape
                                             val withPlayer = animateFloatAsState(
@@ -1347,16 +1357,16 @@ class MainActivity : ComponentActivity() {
                                         Modifier
                                             .fillMaxSize()
                                             .windowInsetsPadding(WindowInsets.stableSystemBars.only(WindowInsetsSides.Horizontal))
-                                            // freeze the captured glass RenderNode during sheet or cover morph transitions so chrome keeps frosted glass without re-recording every frame
+                                            // the zoom moves the whole layer without recording it again for every finger position
                                             .glassRoot(
                                                 glassState,
                                                 isActive = {
                                                     !com.mochyy.mochymusic.ui.theme.LookTheme.noBlur &&
                                                         !hideAppChrome.value &&
                                                         !isHiddenChromeRoute(navController.currentDestination?.route) &&
-                                                        // with nothing captured (the app came back with the player open), one frame is recorded anyway, or the bars slid in sharp and the blur popped on as the player finished closing
+                                                        // keep the same capture through the visible part of the swipe, including a reversed drag
                                                         (!glassState.hasBackdropContent ||
-                                                            (playerBottomSheetState.progress <= 0.001f && !this@SharedTransitionLayout.isTransitionActive))
+                                                            (!chromeHidden.value && !this@SharedTransitionLayout.isTransitionActive))
                                                 },
                                             )
                                     ) {
@@ -1556,6 +1566,7 @@ class MainActivity : ComponentActivity() {
                     com.mochyy.mochymusic.ui.utils.OwnScope {
                         LaunchIntroOverlay(
                             state = launchIntro,
+                            animationPreload = animationPreload,
                             essentialsReady = playerConnection != null && themeSettled && !choosingProfile,
                             hold = choosingProfile,
                         )

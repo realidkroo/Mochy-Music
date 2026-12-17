@@ -522,10 +522,15 @@ fun CarouselPictures(
                         .fillMaxSize()
                         .graphicsLayer {
                             val o = carousel.offsetOf(slot)
-                            val stepW = pageWidth?.invoke(size.width) ?: size.width
-                            // off the row's visible part: kept, not drawn
-                            alpha = if (abs(o) >= 1f) 0f else 1f
-                            translationX = o * (stepW + cardGap.toPx())
+                            // keep neighbours ready without following the player's changing crop on every frame
+                            if (abs(o) >= 1f) {
+                                alpha = 0f
+                                return@graphicsLayer
+                            }
+                            if (o != 0f) {
+                                val stepW = pageWidth?.invoke(size.width) ?: size.width
+                                translationX = o * (stepW + cardGap.toPx())
+                            }
                             // each page shows only its own part of the row: unclipped, the parallax shift put a third of the next picture on screen the instant it came in
                             if (activeShapeProvider != null) shape = activeShapeProvider(size.width)
                             clip = true
@@ -536,8 +541,12 @@ fun CarouselPictures(
                         Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                val stepW = pageWidth?.invoke(size.width) ?: size.width
-                                translationX = -carousel.offsetOf(slot) * stepW * parallax
+                                val o = carousel.offsetOf(slot)
+                                if (abs(o) >= 1f) return@graphicsLayer
+                                if (o != 0f && parallax != 0f) {
+                                    val stepW = pageWidth?.invoke(size.width) ?: size.width
+                                    translationX = -o * stepW * parallax
+                                }
                                 // the playing cover fades through a blur as its song moves to another copy, the blur only there while it moves
                                 val swap = if (slot.step == carousel.step) carousel.sourceSwap else 0f
                                 alpha = 1f - SourceSwapFade * swap

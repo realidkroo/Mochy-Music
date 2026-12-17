@@ -64,6 +64,9 @@ import com.mochyy.mochymusic.viewmodels.LocalGenresViewModel
 import com.mochyy.mochymusic.viewmodels.LibraryImportViewModel
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.module.catalog.CatalogItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlin.math.ceil
 
 // the biggest a pinned cover gets before another one fits in its row
@@ -87,9 +90,6 @@ fun LibraryHomeScreen(
     val albums by viewModel.albums.collectAsState()
     val playlists by viewModel.playlists.collectAsState()
     val likedSongs by viewModel.likedSongs.collectAsState()
-    val importedSources by viewModel.importedSources.collectAsState()
-    val playlistSources by viewModel.playlistSources.collectAsState()
-    val importedAlbums by viewModel.importedAlbums.collectAsState()
     val importProgress by viewModel.importProgress.collectAsState()
     val downloads by importViewModel.downloads.collectAsState()
     val localImports by importViewModel.localImports.collectAsState()
@@ -99,7 +99,7 @@ fun LibraryHomeScreen(
     val shelfData = tab.shelf?.let { collectShelfTabData(viewModel, it) }
     // the offline tab is two shelves, the downloads above the cache
     val downloadedData = if (tab == LibraryTab.Offline) collectShelfTabData(viewModel, LibraryShelfKind.Downloaded) else null
-    val localActions = rememberLocalImportActions(importViewModel)
+    val localActions = if (tab == LibraryTab.Local) rememberLocalImportActions(importViewModel) else null
 
     // read inside the Cached and History tabs' rows only, so playback changes don't recompose this screen
     val nowPlaying = playerConnection?.mediaMetadata?.collectAsState()
@@ -166,9 +166,17 @@ fun LibraryHomeScreen(
             }
         }
     }
-    val services = remember(importedSources, playlists, playlistSources, importedAlbums) {
-        importedServices(importedSources, playlists, playlistSources, importedAlbums)
-    }
+    // only the imported tab needs the three import queries and the playlists grouped by source
+    val services = if (tab == LibraryTab.Imported) {
+        val grouped = remember(viewModel) {
+            combine(
+                viewModel.importedSources, viewModel.playlists, viewModel.playlistSources, viewModel.importedAlbums,
+                ::importedServices,
+            ).flowOn(Dispatchers.Default)
+        }
+        val initial = remember { importedServices(emptyList(), emptyList(), emptyMap(), emptyMap()) }
+        grouped.collectAsState(initial).value
+    } else emptyList()
 
     val listState = rememberLazyListState()
     val glassState = remember { GlassState() }
@@ -177,7 +185,7 @@ fun LibraryHomeScreen(
 
     val openImportSheet = { menuState.showLibraryImportSheet() }
     val openImportProgress = { navController.navigate(ImportProgressRoute) }
-    val resyncAll = rememberResyncAll(navController)
+    val resyncAll = if (tab == LibraryTab.Imported) rememberResyncAll(navController) else null
     val openTransfer = { kind: TransferKind -> menuState.showTransferSheet(kind, importViewModel) }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -276,6 +284,7 @@ fun LibraryHomeScreen(
                 }
 
                 LibraryTab.Local -> {
+                    val actions = localActions ?: return@LibraryScaffold
                     val local = shelfData ?: return@LibraryScaffold
                     libraryProgressCards(null, localImports, openTransfer)
                     libraryLocalTab(
@@ -285,10 +294,10 @@ fun LibraryHomeScreen(
                         onViewChange = { onFolderViewKeyChange(it.key) },
                         treeRows = treeRows,
                         onToggleFolder = { path -> toggledFolders = if (path in toggledFolders) toggledFolders - path else toggledFolders + path },
-                        hasStorageAccess = localActions.hasStorageAccess,
-                        onImport = localActions::importFromPhone,
-                        onScan = localActions::scanPhone,
-                        onAddFolder = localActions::pickFolder,
+                        hasStorageAccess = actions.hasStorageAccess,
+                        onImport = actions::importFromPhone,
+                        onScan = actions::scanPhone,
+                        onAddFolder = actions::pickFolder,
                         onManage = { navController.navigate(MusicFoldersRoute) },
                         navController = navController,
                     )
@@ -337,7 +346,7 @@ fun LibraryHomeScreen(
                         menuState.showManageImportsSheet(
                             sources = services.filterNot { it.isEmpty }.map { it.source },
                             viewModel = importViewModel,
-                            onResyncAll = resyncAll,
+                            onResyncAll = resyncAll ?: return@libraryImportedTab,
                         )
                     },
                 )

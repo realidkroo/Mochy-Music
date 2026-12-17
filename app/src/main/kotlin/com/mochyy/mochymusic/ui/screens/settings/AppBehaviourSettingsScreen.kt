@@ -141,6 +141,7 @@ private fun generalItems(): List<SettingsItem> {
     val overlay = LocalZoomOutOverlayState.current
     val haptics = LocalMochyHaptics.current
     val (hapticsEnabled, setHapticsEnabled) = rememberPreference(HapticsEnabledKey, defaultValue = true)
+    val (preloadAnimations, setPreloadAnimations) = rememberPreference(com.mochyy.mochymusic.constants.PreloadAnimationsKey, defaultValue = true)
     val (hapticStrength, setHapticStrength) = rememberEnumPreference(HapticStrengthKey, defaultValue = HapticStrength.GENTLE)
     val (noticeHidden, onNoticeHidden) = rememberPreference(HideUpdateNoticeKey, defaultValue = false)
     // the launch check's notification reads its own switch, so it follows this one too
@@ -150,6 +151,14 @@ private fun generalItems(): List<SettingsItem> {
     }
     return listOf(
         languageItem(),
+        switchItem(
+            key = "Preload mochy",
+            title = stringResource(R.string.settings_preload_animations),
+            description = stringResource(R.string.settings_preload_animations_desc),
+            icon = painterResource(R.drawable.speed),
+            checked = preloadAnimations,
+            onCheckedChange = setPreloadAnimations,
+        ),
         switchItem(
             key = "Haptics",
             title = stringResource(R.string.settings_haptics),

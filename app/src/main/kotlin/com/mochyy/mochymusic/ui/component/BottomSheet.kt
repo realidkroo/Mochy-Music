@@ -934,7 +934,12 @@ class BottomSheetState(
     /** Optional handler run before collapsing on Back (e.g. closing Lyrics or Queue first). */
     var backInterceptor: (() -> Boolean)? = null
 
-    val value by animatable.asState()
+    // the drag writes one position per input sample, the spring takes over only after lift
+    private var heldAt by mutableStateOf(0.dp)
+    var isHeld by mutableStateOf(false)
+        private set
+
+    val value: Dp get() = if (isHeld) heldAt else animatable.value
 
     val isDismissed by derivedStateOf {
         value == dismissedBound
@@ -956,7 +961,7 @@ class BottomSheetState(
         if (span <= 0.dp) {
             if (isExpandedOrExpanding) 1f else 0f
         } else {
-            val raw = 1f - (expandedBound - animatable.value) / span
+            val raw = 1f - (expandedBound - value) / span
             if (raw.isFinite()) raw else 0f
         }
     }
@@ -1023,16 +1028,9 @@ class BottomSheetState(
         }
     }
 
-    // where the held sheet is, ahead of the snaps that put it there, so quick moves add up exactly
-    private var heldAt: Dp = 0.dp
-
-    // a finger has the sheet: nothing may send it home under the finger (see the settle watchdog)
-    var isHeld by mutableStateOf(false)
-        private set
-
     // the finger takes the open sheet: whatever it was doing stops, and it follows from where it is
     fun hold() {
-        heldAt = animatable.value
+        heldAt = value
         isHeld = true
         coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) { animatable.stop() }
     }
@@ -1042,8 +1040,6 @@ class BottomSheetState(
         val low = minOf(collapsedBound, expandedBound)
         val high = maxOf(collapsedBound, expandedBound)
         heldAt = (heldAt - (deltaPx / density).dp).coerceIn(low, high)
-        val target = heldAt
-        coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) { animatable.snapTo(target) }
     }
 
     // lets the sheet go at the finger's speed (px/s, down positive): a fast flick lands fast, a slow one eases in slowly, never past the end
@@ -1052,16 +1048,24 @@ class BottomSheetState(
         onAnchorChanged(if (collapse) collapsedAnchor else expandedAnchor)
         // the sheet's value grows upward, the finger's speed is measured downward
         val velocity = -velocityPx / density
-        // a held sheet may still have a snap on its way, so it starts from where the finger left it
-        val from = if (isHeld) heldAt else animatable.value
-        isHeld = false
+        val from = value
         val distance = abs((target - from).value)
         val toward = if (target < from) -velocity else velocity
         // critically damped: at least as quick as the finger was going, so it never overshoots and never stalls
         val omega = maxOf(SettleOmega, if (distance > 0.5f && toward > 0f) toward / distance else 0f)
             .coerceAtMost(MaxSettleOmega)
         val spec = spring<Dp>(dampingRatio = 1f, stiffness = omega * omega, visibilityThreshold = 0.05.dp)
-        coroutineScope.launch { animatable.animateTo(target, spec, initialVelocity = velocity.dp) }
+        coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            if (isHeld) {
+                // transfer the final position before readers switch back to the spring
+                try {
+                    animatable.snapTo(from)
+                } finally {
+                    isHeld = false
+                }
+            }
+            animatable.animateTo(target, spec, initialVelocity = velocity.dp)
+        }
     }
 
     fun performFling(velocity: Float, onDismiss: (() -> Unit)?) {

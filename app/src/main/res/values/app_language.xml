@@ -5,6 +5,7 @@
     <string name="app_language_incomplete">Some text may still be in English</string>
     <string name="app_language_update_failed">Could not change the app language. Please try again.</string>
     <string name="general_app_settings">General app settings</string>
+    <string name="settings_preload_animations">Preload mochys</string>
     <string name="settings_haptics">Haptics</string>
     <string name="settings_haptics_desc">Tactile feedback when tapping buttons, tabs and controls</string>
     <string name="settings_haptics_sensitivity">Haptic sensitivity</string>

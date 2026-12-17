@@ -352,6 +352,59 @@ private fun Modifier.downscaledLayout(downscale: () -> Int, full: FullSize): Mod
     layout(fullWidth, fullHeight) { placeable.place(0, 0) }
 }
 
+// only the page behind a moving card is filtered, leaving the shared overlay sharp
+@Composable
+internal fun RecedingPage(progress: State<Float>?, content: @Composable () -> Unit) {
+    val enabled = progress != null && rememberGlassBlurAvailable()
+    val radius = if (enabled) with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() } else 0f
+    val fallback = if (enabled && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) remember { GlassState() } else null
+    val page = when {
+        fallback != null -> Modifier.glassRoot(fallback)
+        enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            Modifier.recedingBlur(radius, progress)
+        else -> Modifier
+    }
+    Box(Modifier.fillMaxSize().then(page)) { content() }
+    if (fallback != null && progress != null) {
+        GlassPillBackground(
+            state = fallback,
+            blurRadius = { radius * progress.value.coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+// keep the page at its real layout size and apply the animated radius to a smaller layer
+@RequiresApi(Build.VERSION_CODES.S)
+@Composable
+private fun Modifier.recedingBlur(radius: Float, progress: State<Float>): Modifier {
+    val (strength) = rememberPreference(com.mochyy.mochymusic.constants.BlurStrengthPxKey, defaultValue = 25f)
+    val peak = radius * (strength / 25f)
+    if (peak <= 0.5f) return this
+    val low = LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.LOW
+    val k = glassDownscale(peak, low)
+    val full = remember { FullSize() }
+    return clipToBounds()
+        .downscaledLayout({ k }, full)
+        .graphicsLayer {
+            transformOrigin = TransformOrigin(0f, 0f)
+            scaleX = k.toFloat()
+            scaleY = k.toFloat()
+            clip = true
+            renderEffect = BlurEffectCache.get(peak * progress.value.coerceIn(0f, 1f) / k)
+        }
+        .layout { measurable, constraints ->
+            val page = measurable.measure(Constraints.fixed(full.width, full.height))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                page.placeWithLayer(0, 0) {
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = 1f / k
+                    scaleY = 1f / k
+                }
+            }
+        }
+}
+
 /** The last masked glass effect, reused while its radius, size and mask stay the same. */
 private class MaskedEffectCache {
     var radius = -1f
@@ -628,7 +681,7 @@ fun GlassPillBackground(
         }
         if (!disableBlur && radius() > 0.5f) {
             val node = state.renderNode
-            if (node != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && glassNodeHasContent(node)) {
+            if (node != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && state.hasBackdropContent && glassNodeHasContent(node)) {
                 translate(left = -relPosition.x, top = -relPosition.y) {
                     drawIntoCanvas { it.nativeCanvas.drawGlassNode(node) }
                 }

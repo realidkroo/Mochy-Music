@@ -156,7 +156,6 @@ import com.mochyy.mochymusic.ui.component.HapticCue
 import com.mochyy.mochymusic.ui.component.LocalMochyHaptics
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.utils.rememberPreference
-import androidx.core.content.getSystemService
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 
 @Stable
@@ -747,24 +746,23 @@ fun MorphingCover(
     // it leaves with the canvas as the sheet closes, so the picture and its own mirror take over together
     val canvasMirrorAlpha = remember(canvasMirrorOn) { { canvasMirrorOn.value * canvasSheetFade(progressProvider()) } }
 
-    // the mini player's press tilt is the sheet's own now, so it tilts the pill's outline with what's in it and eases out into the open
-    Box(
-        modifier = modifier
-            .glassRoot(
-                glassState,
-                isActive = {
-                    !alternateStyle && !appObscured.value && progressProvider() > 0.001f && (
-                        (editMode && glassActiveInEdit()) ||
-                            (!editMode && coverStyle == PlayerCoverStyle.EDGE_TO_EDGE && glassBlur && lyricsProgressProvider() < 1f)
-                        )
-                },
+    // a change in capture visibility matters here, the sheet's changing position does not
+    val captureActive = androidx.compose.runtime.rememberUpdatedState {
+        !alternateStyle && !appObscured.value && progressProvider() > 0.001f && (
+            (editMode && glassActiveInEdit()) ||
+                (!editMode && coverStyle == PlayerCoverStyle.EDGE_TO_EDGE && glassBlur && lyricsProgressProvider() < 1f)
             )
+    }
+    val captureVisible = remember { derivedStateOf { captureActive.value() } }
+    Box(
+        modifier = modifier.glassRoot(glassState, isActive = { captureVisible.value })
     ) {
 
         SheetPillGlass(
             progressProvider = progressProvider,
             endpointsPx = endpointsPx,
             pureBlack = pureBlack,
+            glassBlur = glassBlur,
             isDismissedProvider = isDismissedProvider,
         )
 
@@ -1119,10 +1117,11 @@ fun MorphingCover(
                 if (frostedCover && isEdgeToEdge && coverBlur) {
                     com.mochyy.mochymusic.ui.utils.OwnScope {
                         val mountBlurredUnder by remember { derivedStateOf { progressProvider() > 0.001f } }
+                        val showBlurredUnder = remember { derivedStateOf { progressProvider() > 0.48f } }
                         if (mountBlurredUnder) Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer { alpha = if (progressProvider() > 0.48f) 1f else 0f }
+                                .graphicsLayer { alpha = if (showBlurredUnder.value) 1f else 0f }
                                 .coverMorphFade(
                                     sides = {
                                         coverMorphSideFade(progressProvider()) * (1f - lyricsProgressProvider()).coerceIn(0f, 1f)
@@ -1246,6 +1245,10 @@ fun MorphingCover(
                                 .fillMaxSize()
                                 .graphicsLayer {
                                     val o = carousel?.offsetOfSong(info.mediaId) ?: carousel?.playingOffset ?: 0f
+                                    if (kotlin.math.abs(o) >= 1f) {
+                                        alpha = 0f
+                                        return@graphicsLayer
+                                    }
                                     val currentShape = artShapeFor(size.width)
                                     val stepW = if (squaredCards) {
                                         size.width + SquaredCardGap.toPx()
@@ -1256,7 +1259,7 @@ fun MorphingCover(
                                     translationX = o * stepW
                                     // the playing canvas fades through the same blur as its cover when the song moves to another copy
                                     val swap = if (playing) carousel?.sourceSwap ?: 0f else 0f
-                                    alpha = if (kotlin.math.abs(o) >= 1f) 0f else 1f - 0.3f * swap
+                                    alpha = 1f - 0.3f * swap
                                     renderEffect = blurEffectForRadius(swap * 10.dp.toPx())
                                     if (squaredCards || !endpointsPx.boxedStage) shape = currentShape
                                     clip = true
@@ -2058,7 +2061,7 @@ private class SaturationFilterCache {
 /** The backdrop over the opening sheet is solid from this progress on, the sheet still little more than the pill. */
 private const val BackdropSolidAt = 0.18f
 
-// the pill's glass is dropped once the sheet is past the first mark and back under the second, both where the backdrop over it is already solid
+// custom glass and older phones mount their own surfaces while the backdrop is still opaque
 private const val PillGlassUnmountAbove = 0.21f
 private const val PillGlassMountBelow = 0.19f
 
@@ -2068,22 +2071,17 @@ private const val MergedGlassInBy = 0.06f
 private fun sheetBackdropAlpha(p: Float): Float =
     FastOutSlowInEasing.transform((p / BackdropSolidAt).coerceIn(0f, 1f))
 
-// uses the resting pill size when collapsed and one fixed size while expanding up to unmount, letting the parent sheet clip it instead of allocating 20 different-sized blur render targets during the morph
+// size the native frost once for the part of the opening where it can show through the sheet
 private fun Modifier.sheetShapeLayout(
-    progressProvider: () -> Float,
+    surfaceExtent: () -> Float,
     endpointsPx: MorphEndpointsPx,
     startPx: Float,
     endPx: Float,
 ) = this.layout { measurable, constraints ->
-    val p = progressProvider()
-    val expanding = p > 0.001f
-    val left = if (expanding) 0 else kotlin.math.floor(startPx).toInt()
-    val right = if (expanding) kotlin.math.ceil(endpointsPx.fullWidthPx).toInt() else kotlin.math.ceil(endpointsPx.fullWidthPx - endPx).toInt()
-    val height = if (expanding) {
-        kotlin.math.ceil(lerpF(endpointsPx.miniHeightPx, endpointsPx.fullHeightPx, PillGlassUnmountAbove)).toInt()
-    } else {
-        kotlin.math.ceil(endpointsPx.miniHeightPx).toInt()
-    }
+    val extent = surfaceExtent()
+    val left = kotlin.math.floor(startPx * (1f - extent)).toInt()
+    val right = kotlin.math.ceil(endpointsPx.fullWidthPx - endPx * (1f - extent)).toInt()
+    val height = kotlin.math.ceil(lerpF(endpointsPx.miniHeightPx, endpointsPx.fullHeightPx, extent)).toInt()
     val placeable = measurable.measure(
         Constraints.fixed((right - left).coerceAtLeast(1), height.coerceAtLeast(1))
     )
@@ -2095,6 +2093,7 @@ private fun SheetPillGlass(
     progressProvider: () -> Float,
     endpointsPx: MorphEndpointsPx,
     pureBlack: Boolean,
+    glassBlur: Boolean,
     isDismissedProvider: () -> Boolean = { false },
 ) {
     val glassState = LocalGlassState.current ?: remember { GlassState() }
@@ -2103,13 +2102,26 @@ private fun SheetPillGlass(
     val merged = pillFrame.merged
     val currentProgress by androidx.compose.runtime.rememberUpdatedState(progressProvider)
     val currentIsDismissed by androidx.compose.runtime.rememberUpdatedState(isDismissedProvider)
+    val fixedFrost = glassBlur && !merged && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+        com.mochyy.mochymusic.ui.component.rememberChromeModuleGlass() == null
+    val covered = remember { derivedStateOf { currentProgress() >= BackdropSolidAt } }
+    val surfaceExtent = remember(fixedFrost) {
+        derivedStateOf {
+            when {
+                fixedFrost -> BackdropSolidAt
+                currentProgress() > 0.001f -> PillGlassUnmountAbove
+                else -> 0f
+            }
+        }
+    }
     val mountedHolder = remember { booleanArrayOf(true) }
-    val mounted by remember(merged) {
+    val mounted by remember(merged, fixedFrost) {
         derivedStateOf {
             if (currentIsDismissed()) {
                 mountedHolder[0] = false
                 return@derivedStateOf false
             }
+            if (fixedFrost) return@derivedStateOf true
             val progress = currentProgress()
             val next = when {
                 merged && progress <= 0f -> false
@@ -2127,7 +2139,7 @@ private fun SheetPillGlass(
     val endPx = with(density) { pillFrame.end.toPx() }
     Box(
         modifier = Modifier
-            .sheetShapeLayout(progressProvider, endpointsPx, startPx, endPx)
+            .sheetShapeLayout({ surfaceExtent.value }, endpointsPx, startPx, endPx)
             .then(
                 if (merged) Modifier.graphicsLayer { alpha = smoothstep(progressProvider() / MergedGlassInBy) }
                 else Modifier
@@ -2139,6 +2151,7 @@ private fun SheetPillGlass(
             accentWash = accentWash,
             modifier = Modifier.fillMaxSize(),
             surface = com.mochyy.mochymusic.ui.component.ChromeSurface.MiniPlayer,
+            obscured = if (fixedFrost) remember(covered) { { covered.value } } else null,
         )
     }
 }
@@ -2177,13 +2190,23 @@ private fun SheetBackdrop(
     }
     if (!composed) return
     val containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
-    // parent bottom sheet clips to the animated pill height, so backdrop stays full size with zero per frame relayout
+    // the sheet only shows its top strip during the fade, keep the picture full size but blend just that strip
+    val currentProgress by androidx.compose.runtime.rememberUpdatedState(progressProvider)
+    val blending = remember { derivedStateOf { currentProgress() < BackdropSolidAt } }
+    val fadeHeight = kotlin.math.ceil(lerpF(endpointsPx.miniHeightPx, endpointsPx.fullHeightPx, BackdropSolidAt)).toInt()
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer {
-                alpha = sheetBackdropAlpha(progressProvider())
+            .layout { measurable, constraints ->
+                val height = if (blending.value) fadeHeight.coerceIn(0, constraints.maxHeight) else constraints.maxHeight
+                val strip = measurable.measure(Constraints.fixed(constraints.maxWidth, height))
+                layout(constraints.maxWidth, constraints.maxHeight) { strip.place(0, 0) }
             }
+            .graphicsLayer {
+                alpha = if (blending.value) sheetBackdropAlpha(currentProgress()) else 1f
+            }
+            .wrapContentHeight(Alignment.Top, unbounded = true)
+            .height(maxHeight)
             .background(containerColor)
     ) {
         // a song without art has no cover gradient, the crossfade would hold the last song's picture so it gets the plain surface
@@ -2267,38 +2290,17 @@ private fun CoverCanvasLayer(
     LaunchedEffect(feedsMenu, playingSide) { PlayerCanvasPlayback.report(sizeOwner, if (feedsMenu) playingSide else 0) }
     DisposableEffect(Unit) { onDispose { PlayerCanvasPlayback.report(sizeOwner, 0) } }
     val playerConnection = LocalPlayerConnection.current
-    var canvasArtwork by remember(trackInfo.mediaId) { mutableStateOf<CanvasArtwork?>(null) }
     val canvasEnabled = rememberPreference(CanvasThumbnailAnimationKey, defaultValue = true).value && !alternateStyle
     val canvasWifiOnly by rememberPreference(CanvasWifiOnlyKey, defaultValue = true)
+    var canvasArtwork by remember(trackInfo.mediaId, canvasEnabled, canvasWifiOnly) { mutableStateOf<CanvasArtwork?>(null) }
     LaunchedEffect(trackInfo.mediaId, trackInfo.title, trackInfo.artist, canvasEnabled, canvasWifiOnly) {
         val mediaId = trackInfo.mediaId
-        val titleStr = trackInfo.title
-        val artistStr = trackInfo.artist
-        if (!canvasEnabled || mediaId.isBlank() || titleStr.isBlank() || artistStr.isBlank()) return@LaunchedEffect
+        if (!canvasEnabled || mediaId.isBlank() || trackInfo.title.isBlank() || trackInfo.artist.isBlank()) return@LaunchedEffect
 
-        val connectivityManager = context.getSystemService<android.net.ConnectivityManager>()
-        if (canvasWifiOnly && connectivityManager?.isActiveNetworkMetered == true) return@LaunchedEffect
-        // data saver keeps the cover still, a canvas is a video loop
-        if (com.mochyy.mochymusic.utils.DataSaver.isActive(context)) return@LaunchedEffect
-
-        val cached = CanvasArtworkPlaybackCache.get(mediaId)
-        if (cached != null) {
-            canvasArtwork = cached
-            return@LaunchedEffect
-        }
-
-        val normTitle = normalizeCanvasSongTitle(titleStr)
-        val normArtist = normalizeCanvasArtistName(artistStr)
-        if (normTitle.length < 2 || normArtist.length < 2) return@LaunchedEffect
         // the song's length tells a studio recording from a live one with the same title
         val durationSec = playerConnection?.mediaMetadata?.value
             ?.takeIf { it.id == mediaId }?.duration?.takeIf { it > 0 }
-
-        val res = findCanvas(context, normTitle, normArtist, durationSec = durationSec)
-        if (res != null) {
-            CanvasArtworkPlaybackCache.put(mediaId, res)
-            canvasArtwork = res
-        }
+        canvasArtwork = findPlaybackCanvas(context, mediaId, trackInfo.title, trackInfo.artist, canvasWifiOnly, durationSec)
     }
 
     val mountedHolder = remember { booleanArrayOf(false) }

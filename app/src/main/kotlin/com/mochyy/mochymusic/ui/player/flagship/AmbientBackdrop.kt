@@ -31,7 +31,7 @@ import kotlin.math.floor
 import kotlin.math.sin
 
 // one shader for every ambient backdrop: each draw sets its own numbers first, so nothing compiles on a song change
-private val sharedAmbientShader: Any? by lazy {
+internal val sharedAmbientShader: Any? by lazy {
     if (Build.VERSION.SDK_INT >= 33) createAgslShader(AmbientShaderSource) else null
 }
 

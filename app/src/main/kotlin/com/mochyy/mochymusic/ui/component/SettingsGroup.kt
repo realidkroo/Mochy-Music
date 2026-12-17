@@ -90,6 +90,20 @@ fun SettingsGroup(
     }
 }
 
+// rows without a visibility condition never enter or leave, so they need no transition or extra layout
+@Composable
+private fun VisibleSettingsRow(visible: Boolean?, content: @Composable () -> Unit) {
+    if (visible == null) {
+        content()
+    } else {
+        AnimatedVisibility(
+            visible = visible,
+            enter = expandVertically(animationSpec = tween(300)) + fadeIn(animationSpec = tween(300)),
+            exit = shrinkVertically(animationSpec = tween(300)) + fadeOut(animationSpec = tween(300)),
+        ) { content() }
+    }
+}
+
 @Composable
 private fun ClassicItems(items: List<SettingsItem>) {
     Column(
@@ -98,11 +112,7 @@ private fun ClassicItems(items: List<SettingsItem>) {
     ) {
         val cardColor = LookTheme.cardFill(com.mochyy.mochymusic.ui.screens.search.SearchColors.Field)
         items.forEach { item ->
-            AnimatedVisibility(
-                visible = item.isVisible,
-                enter = expandVertically(animationSpec = tween(300)) + fadeIn(animationSpec = tween(300)),
-                exit = shrinkVertically(animationSpec = tween(300)) + fadeOut(animationSpec = tween(300))
-            ) {
+            VisibleSettingsRow(item.isVisible) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -151,11 +161,7 @@ private fun GroupedItems(items: List<SettingsItem>) {
     ) {
         Column(modifier = Modifier.padding(vertical = 6.dp)) {
             clusters.forEach { cluster ->
-                AnimatedVisibility(
-                    visible = cluster.parent.isVisible,
-                    enter = expandVertically(animationSpec = tween(300)) + fadeIn(animationSpec = tween(300)),
-                    exit = shrinkVertically(animationSpec = tween(300)) + fadeOut(animationSpec = tween(300))
-                ) {
+                VisibleSettingsRow(cluster.parent.isVisible) {
                     ClusterRows(cluster)
                 }
             }
@@ -170,7 +176,7 @@ private fun ClusterRows(cluster: ItemCluster) {
         SettingsItemRow(item = cluster.parent, style = SettingsGroupStyle.Grouped)
         return
     }
-    val hasVisibleSubs = cluster.subs.any { it.isVisible }
+    val hasVisibleSubs = cluster.subs.any { it.isVisible != false }
     val pillProgress = animateFloatOnChange(if (hasVisibleSubs) 1f else 0f, ClusterPillSpec)
     val pillBase = LookTheme.cardFill(Color(0xFF282830))
 
@@ -190,11 +196,7 @@ private fun ClusterRows(cluster: ItemCluster) {
         Column {
             SettingsItemRow(item = cluster.parent, style = SettingsGroupStyle.Grouped)
             cluster.subs.forEach { sub ->
-                AnimatedVisibility(
-                    visible = sub.isVisible,
-                    enter = expandVertically(animationSpec = tween(300)) + fadeIn(animationSpec = tween(300)),
-                    exit = shrinkVertically(animationSpec = tween(300)) + fadeOut(animationSpec = tween(300))
-                ) {
+                VisibleSettingsRow(sub.isVisible) {
                     SettingsItemRow(item = sub, style = SettingsGroupStyle.Grouped)
                 }
             }
@@ -208,27 +210,30 @@ private fun SettingsItemRow(
     item: SettingsItem,
     style: SettingsGroupStyle,
 ) {
-    // a row arrived at from search or a related link claims the request once, scrolls into view and flashes without spawning idle coroutines on every row
+    // only a requested row needs placement tracking, scrolling and a highlight animation
     val key = item.highlightKey
-    val highlightModifier = if (key != null) {
+    val highlighted = if (key != null) {
+        val requested by remember(key) { derivedStateOf { SettingsHighlight.pending == key || SettingsHighlight.active == key } }
+        val engaged = remember(key) { androidx.compose.runtime.mutableStateOf(false) }
+        if (requested && !engaged.value) androidx.compose.runtime.SideEffect { engaged.value = true }
+        requested || engaged.value
+    } else false
+    val highlightModifier = if (key != null && highlighted) {
         val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
         val settingsScroll = LocalSettingsScroll.current
         val density = androidx.compose.ui.platform.LocalDensity.current
         val placement = remember { SettingsPlacement() }
-        val isPending by remember(key) { derivedStateOf { SettingsHighlight.pending == key } }
         val isFlashing by remember(key) { derivedStateOf { SettingsHighlight.active == key } }
-        if (isPending) {
-            androidx.compose.runtime.LaunchedEffect(key) {
-                if (SettingsHighlight.pending != key) return@LaunchedEffect
-                SettingsHighlight.pending = null
-                SettingsHighlight.active = key
-                // let the page finish opening first, or it scrolls while still sliding in
-                kotlinx.coroutines.delay(320)
-                val target = placement.coords
-                if (settingsScroll != null && target != null) settingsScroll.reveal(target, density) else requester.bringIntoView()
-                kotlinx.coroutines.delay(2400)
-                if (SettingsHighlight.active == key) SettingsHighlight.active = null
-            }
+        androidx.compose.runtime.LaunchedEffect(key, SettingsHighlight.pending == key || isFlashing) {
+            if (SettingsHighlight.pending != key) return@LaunchedEffect
+            SettingsHighlight.pending = null
+            SettingsHighlight.active = key
+            // let the page finish opening first, or it scrolls while still sliding in
+            kotlinx.coroutines.delay(320)
+            val target = placement.coords
+            if (settingsScroll != null && target != null) settingsScroll.reveal(target, density) else requester.bringIntoView()
+            kotlinx.coroutines.delay(2400)
+            if (SettingsHighlight.active == key) SettingsHighlight.active = null
         }
         val highlightAlpha = animateFloatOnChange(if (isFlashing) 1f else 0f, HighlightFadeSpec)
         val highlightColor = MaterialTheme.colorScheme.primary
@@ -352,7 +357,7 @@ private fun SettingsItemRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            } else if (item.descriptionText == null) {
+            } else {
                 item.description?.let { desc ->
                     Spacer(modifier = Modifier.height(2.dp))
                     ProvideTextStyle(
@@ -385,7 +390,7 @@ data class SettingsItem(
     val tintIcon: Boolean = true,
     val iconShape: Shape? = null,
     val enabled: Boolean = true,
-    val isVisible: Boolean = true,
+    val isVisible: Boolean? = null,
     val isSubOption: Boolean = false,
     /** Identifier used by settings search to flash this row when the user arrives from a result. */
     val highlightKey: String? = null,

@@ -244,7 +244,12 @@ private class MarkPlacement(val origin: Offset, val unit: Float)
 
 // sits on top of the whole app for the intro, the black of the splash and the mark flying from the splash's spot into home's logo, the mark waits for the essentials before it moves
 @Composable
-fun LaunchIntroOverlay(state: LaunchIntroState, essentialsReady: Boolean, hold: Boolean = false) {
+fun LaunchIntroOverlay(
+    state: LaunchIntroState,
+    essentialsReady: Boolean,
+    hold: Boolean = false,
+    animationPreload: kotlinx.coroutines.Job? = null,
+) {
     if (state.done) return
     val ready by rememberUpdatedState(essentialsReady)
     val currentHold by rememberUpdatedState(hold)
@@ -262,6 +267,8 @@ fun LaunchIntroOverlay(state: LaunchIntroState, essentialsReady: Boolean, hold: 
         } != null
         // the system splash still covers us until the first frame is up, and flying unnder it would spend the start of the flight where nobody can see it
         LaunchGate.awaitSplashGone(SplashTimeoutMillis)
+        // a slow driver must never hold the mark still indefinitely
+        if (animationPreload?.isActive == true) withTimeoutOrNull(80L) { animationPreload.join() }
         Timber.tag("LaunchIntro").d(
             "take-off after %dms, essentials %s (player+theme=%b home=%b logo=%b)",
             SystemClock.uptimeMillis() - shownAt, if (inTime) "ready" else "timed out",

@@ -140,7 +140,7 @@ fun CrossmixSettingsScreen(navController: NavController) {
                     picture = { TransitionPicture(TransitionStyle.CrossMix, overlap = 0.42f, active = selected) },
                 ) {
                     CrossmixControls()
-                    LabCollapsible(crossmixTools.any { it.isVisible }) {
+                    LabCollapsible(crossmixTools.any { it.isVisible != false }) {
                         Spacer(Modifier.height(8.dp))
                         SettingsGroup(style = SettingsGroupStyle.Grouped, items = crossmixTools)
                     }

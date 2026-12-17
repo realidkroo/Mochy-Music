@@ -14,11 +14,8 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -32,14 +29,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
@@ -48,6 +46,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -67,21 +66,18 @@ const val ContainerOpenStiffness = 150f
 // the way back is a fixed length ease with zero landing slope so closing glides into the resting card without a sudden jump at the end
 const val ContainerCloseMillis = 600
 val ContainerCloseEasing = CubicBezierEasing(0.26f, 0.04f, 0.0f, 1.0f)
-private val ContainerCloseFadeOutEasing = CubicBezierEasing(0.22f, 0f, 0.08f, 1f)
-private val ContainerCloseFadeInEasing = CubicBezierEasing(0.2f, 0f, 0.08f, 1f)
 
-// both sides of a match animate their own bounds so they must pick the same spec, shrinking means closing
+internal val CardOpenSpec = spring(
+    dampingRatio = ContainerOpenDamping,
+    stiffness = ContainerOpenStiffness,
+    visibilityThreshold = Rect.VisibilityThreshold,
+)
+internal val CardCloseSpec = tween<Rect>(ContainerCloseMillis, easing = ContainerCloseEasing)
+
+// both sides follow the same spring or the same closing curve
 @OptIn(ExperimentalSharedTransitionApi::class)
 private val ContainerBoundsTransform = BoundsTransform { initial, target ->
-    if (target.width < initial.width || target.height < initial.height) {
-        tween(ContainerCloseMillis, easing = ContainerCloseEasing)
-    } else {
-        spring(
-            dampingRatio = ContainerOpenDamping,
-            stiffness = ContainerOpenStiffness,
-            visibilityThreshold = Rect.VisibilityThreshold,
-        )
-    }
+    if (target.width < initial.width || target.height < initial.height) CardCloseSpec else CardOpenSpec
 }
 
 // what each tapped card looked like by its screen's key plus the width and height an opened screen settles at, so both sides of the transition clip to the same outline, only touched on the main thread
@@ -170,7 +166,7 @@ private class MorphingCornerClip(
     private val path = Path()
 
     override fun getClipPath(
-        state: SharedTransitionScope.SharedContentState,
+        sharedContentState: SharedTransitionScope.SharedContentState,
         bounds: Rect,
         layoutDirection: LayoutDirection,
         density: Density,
@@ -225,6 +221,27 @@ private class TransformOwner(
     private val owners = ContainerTransformRegistry.scopedOwners.getOrPut(scoped) { mutableListOf() }.also { it += this }
     private val hostList = ContainerTransformRegistry.hosts.getOrPut(key) { mutableListOf() }.also { it += screenId }
     var coordinates: LayoutCoordinates? = null
+    private var lastSize = IntSize.Zero
+    private var lastRadius = Dp.Unspecified
+    private var lastCover: String? = null
+
+    fun place(at: LayoutCoordinates, radius: Dp, cover: String?) {
+        coordinates = at
+        // sliding the page changes placement but the card dimensions usually stay the same
+        if (at.size == lastSize && radius == lastRadius && cover == lastCover) return
+        lastSize = at.size
+        lastRadius = radius
+        lastCover = cover
+        if (isPrimary) publish()
+    }
+
+    private fun publish() {
+        if (lastSize == IntSize.Zero) return
+        ContainerTransformRegistry.sourceWidths[scoped] = lastSize.width.toFloat()
+        ContainerTransformRegistry.sourceHeights[scoped] = lastSize.height.toFloat()
+        ContainerTransformRegistry.sourceRadii[scoped] = lastRadius
+        lastCover?.let { ContainerTransformRegistry.sourceCovers[key] = it }
+    }
 
     // per-owner flag so claiming a duplicate card only recomposes the two affected owners
     var isPrimary by mutableStateOf(owners.size == 1)
@@ -243,6 +260,7 @@ private class TransformOwner(
         if (index >= 0) ContainerTransformRegistry.preferredOwnerIndex[scoped] = index
         if (owners.size > 1 && !isPrimary) {
             owners.forEach { it.isPrimary = (it === this) }
+            publish()
         }
     }
 
@@ -260,7 +278,10 @@ private class TransformOwner(
             ContainerTransformRegistry.scopedOwners.remove(scoped)
         } else if (wasPrimary) {
             // the card left (scrolled away, say), so the one still showing takes over instead of nobody
-            owners.first().isPrimary = true
+            owners.first().apply {
+                isPrimary = true
+                publish()
+            }
         }
         hostList.remove(screenId)
         if (hostList.isEmpty()) ContainerTransformRegistry.hosts.remove(key)
@@ -281,6 +302,8 @@ private class TargetRegistration(private val scoped: String) : RememberObserver 
 // a finger went down at point in window pixels so any duplicate card under it takes primary before the tap lands
 fun claimContainerTransformAt(point: Offset) {
     for (owners in ContainerTransformRegistry.scopedOwners.values) {
+        // only duplicates need a hit test, the sole card is already the primary
+        if (owners.size < 2) continue
         for (i in 0 until owners.size) {
             val owner = owners[i]
             if (owner.contains(point)) {
@@ -308,29 +331,52 @@ fun Modifier.containerTransformSource(
 
     val placed = this
         .onPlaced {
-            owner.coordinates = it
-            ContainerTransformRegistry.sourceWidths[scoped] = it.size.width.toFloat()
-            ContainerTransformRegistry.sourceHeights[scoped] = it.size.height.toFloat()
-            ContainerTransformRegistry.sourceRadii[scoped] = cornerRadius
-            if (coverUrl != null) ContainerTransformRegistry.sourceCovers[key] = coverUrl
+            owner.place(it, cornerRadius, coverUrl)
         }
         // on a tv the remote picks a card by focusing it
         .onFocusChanged { if (it.hasFocus) owner.claim() }
 
     if (!owner.isPrimary) return placed
 
-    val clip = rememberMorphingCornerClip(scoped, cornerRadius)
+    val cardOpacity = remember(scoped) { mutableFloatStateOf(0f) }
+    val onBounds = remember(scoped) {
+        { _: Rect, remaining: Float ->
+            // blend the card over the solid page from 83% to 96% of the way home
+            val t = ((0.17f - remaining) / 0.13f).coerceIn(0f, 1f)
+            cardOpacity.floatValue = t * t * (3f - 2f * t)
+        }
+    }
+    val clip = rememberMorphingCornerClip(scoped, cornerRadius, onBounds)
     return with(sharedScope) {
+        val state = rememberSharedContentState(scoped)
         placed.sharedBounds(
-            sharedContentState = rememberSharedContentState(scoped),
+            sharedContentState = state,
             animatedVisibilityScope = visibilityScope,
-            // the opened screen is drawn above the card so the card fades back in smoothly underneath while the page settles home
-            enter = fadeIn(tween(280, delayMillis = 110, easing = ContainerCloseFadeInEasing)),
-            exit = fadeOut(tween(220, delayMillis = 40)),
+            enter = EnterTransition.None,
+            exit = ExitTransition.None,
             boundsTransform = ContainerBoundsTransform,
-            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopCenter),
+            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillBounds),
+            zIndexInOverlay = 2f,
             clipInOverlayDuringTransition = clip,
-        )
+        ).drawWithCache {
+            var paint: Paint? = null
+            val bounds = Rect(Offset.Zero, size)
+            onDrawWithContent {
+                if (!state.isMatchFound || !sharedScope.isTransitionActive) {
+                    drawContent()
+                } else if (visibilityScope.transition.targetState == EnterExitState.Visible) {
+                    val opacity = cardOpacity.floatValue
+                    if (opacity >= 1f) {
+                        drawContent()
+                    } else if (opacity > 0f) {
+                        // group only the small card during the handoff so the page never needs a full size alpha layer
+                        val blend = paint ?: Paint().also { paint = it }
+                        blend.alpha = opacity
+                        drawContext.canvas.withSaveLayer(bounds, blend) { drawContent() }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -384,19 +430,6 @@ fun Modifier.containerTransformTarget(
     }
     val clip = rememberMorphingCornerClip(scoped, sourceCornerRadius, onBounds)
 
-    val morphAlpha = visibilityScope.transition.animateFloat(
-        transitionSpec = {
-            if (targetState == EnterExitState.Visible) {
-                tween(280)
-            } else {
-                tween(300, delayMillis = 140, easing = ContainerCloseFadeOutEasing)
-            }
-        },
-        label = "containerTargetFade",
-    ) { state ->
-        if (state == EnterExitState.Visible) 1f else 0f
-    }
-
     return with(sharedScope) {
         val sharedContentState = rememberSharedContentState(scoped)
         if (accentEntry != null) {
@@ -416,30 +449,20 @@ fun Modifier.containerTransformTarget(
                 }
             }
         }
-        // modulate alpha instead of fadein inside scaleToBounds so android 13 never allocates a new full-screen render target every frame
         this@containerTransformTarget
-            .onSizeChanged {
-                ContainerTransformRegistry.targetWidth = it.width.toFloat()
-                ContainerTransformRegistry.targetHeight = it.height.toFloat()
-            }
             .sharedBounds(
                 sharedContentState = sharedContentState,
                 animatedVisibilityScope = visibilityScope,
                 enter = EnterTransition.None,
                 exit = ExitTransition.None,
                 boundsTransform = ContainerBoundsTransform,
-                resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopCenter),
+                resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.Crop, Alignment.TopCenter),
                 zIndexInOverlay = 1f,
                 clipInOverlayDuringTransition = clip,
             )
-            .graphicsLayer {
-                if (sharedScope.isTransitionActive && sharedContentState.isMatchFound) {
-                    val a = morphAlpha.value
-                    if (a < 0.999f) {
-                        alpha = a
-                        compositingStrategy = CompositingStrategy.ModulateAlpha
-                    }
-                }
+            .onSizeChanged {
+                ContainerTransformRegistry.targetWidth = it.width.toFloat()
+                ContainerTransformRegistry.targetHeight = it.height.toFloat()
             }
     }
 }
