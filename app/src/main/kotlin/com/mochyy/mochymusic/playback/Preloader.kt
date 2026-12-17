@@ -1,7 +1,7 @@
 // gets the next songs ready while the current one plays, so a skip or a song change doesn't wait on the network
 //
 // what happens, in order, every time the song or the queue changes:
-//   1. wait a few seconds, the song that just started gets the network first
+//   1. wait until music is playing, then a few seconds more, the song that just started gets the network first
 //   2. for each of the next songs (the settings say how many), save its first seconds:
 //      from the first source module that has it, or from youtube when none does
 //      with fast start on, youtube's is also saved when the module's couldn't be, since the song then starts there
@@ -172,6 +172,8 @@ class Preloader(
         val player: ExoPlayer
         /** how many songs ahead "blend skips" wants, 0 while it's off */
         val blendAhead: Int
+        /** returns once music is playing, right away when it already is */
+        suspend fun awaitPlaying()
         fun openSource(): DataSource
         fun isOnPhone(mediaId: String): Boolean
         /** songs start on youtube: it's first, or fast start plays it until a module's copy is loaded. Not on the main thread. */
@@ -272,6 +274,8 @@ class Preloader(
     }
 
     private suspend fun run(songs: List<Song>, nextId: String?, seconds: Int) {
+        // a saved song waiting for play on app open loads nothing, so nothing is looked up for the next one either
+        host.awaitPlaying()
         if (OfflineMode.isOn) return
         // asking a pack whether it's signed in is a call into its sandbox, too slow for the main thread
         val askModules = settings.modules && !playsFromYouTubeFirst()

@@ -6590,6 +6590,7 @@ class MusicService :
         override val scope: CoroutineScope get() = this@MusicService.scope
         override val player: ExoPlayer get() = this@MusicService.player
         override val blendAhead: Int get() = if (skipBlend) this@MusicService.blendAhead else 0
+        override suspend fun awaitPlaying() { isPlayingFlow.first { it } }
         override fun openSource(): DataSource = createDataSourceFactory().createDataSource()
         override fun isOnPhone(mediaId: String): Boolean = onThePhone(mediaId)
         override fun startsOnYouTube(): Boolean = this@MusicService.startsOnYouTube()
