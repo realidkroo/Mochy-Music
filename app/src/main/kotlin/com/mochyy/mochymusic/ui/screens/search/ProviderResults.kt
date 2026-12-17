@@ -1,22 +1,29 @@
 package com.mochyy.mochymusic.ui.screens.search
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.HideExplicitKey
@@ -96,7 +103,9 @@ internal fun ProviderResults(
             query.isBlank() -> item { SearchStatusMessage(stringResource(R.string.search_service_placeholder, source.info.name)) }
             results == null -> item { SearchPillLoader() }
             results.isEmpty() -> item { SearchStatusMessage(stringResource(R.string.search_no_results)) }
-            else -> itemsIndexed(results, key = { _, row -> row.track.id }) { index, row ->
+            else -> {
+                val showThumbnails = results.any { !it.track.thumbnailUrl.isNullOrBlank() }
+                itemsIndexed(results, key = { _, row -> row.track.id }) { index, row ->
                 val track = row.track
                 Row(Modifier.fillMaxWidth().clickable {
                     val songs = results.map { item ->
@@ -111,6 +120,35 @@ internal fun ProviderResults(
                     }
                     connection.playQueue(ListQueue(title = title, items = songs, startIndex = index))
                 }.padding(horizontal = SearchHorizontalPadding, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (showThumbnails) {
+                        if (!track.thumbnailUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = track.thumbnailUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(SearchColors.TileHigh),
+                            )
+                        } else {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(SearchColors.TileHigh),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.music_note),
+                                    contentDescription = null,
+                                    tint = SearchColors.Secondary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                    }
                     Column(Modifier.weight(1f)) {
                         Text(track.title, color = SearchColors.Primary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Credit(track.artist, row.artistId) { title = track.artist; page = "artist" to it }
@@ -121,6 +159,7 @@ internal fun ProviderResults(
                     }
                 }
                 SearchRule(horizontalPadding = SearchHorizontalPadding)
+            }
             }
         }
     }

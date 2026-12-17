@@ -375,10 +375,7 @@ internal class WebModule(
             val id = t.string("id")?.takeIf { it.isNotBlank() && it.length <= 512 && it !in setOf(".", "..") } ?: return@mapNotNull null
             val duration = (t["duration"] as? JsonPrimitive)?.doubleOrNull?.takeIf { it > 0 && it.isFinite() }
                 ?.let { if (it > 10_000) it.toLong() else (it * 1000).toLong() }
-            val thumbnail = (t.string("artworkURL") ?: t.string("albumArtworkURL"))
-                ?.toHttpUrlOrNull()
-                ?.takeIf { it.isHttps && ModuleTraffic.permits(info.id, it) }
-                ?.toString()
+            val thumbnail = permittedWebImageUrl(info.id, t, "artworkURL", "albumArtworkURL", "artwork", "coverUrl", "cover")
             val track = CatalogTrack(id, t.string("title")?.take(300)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null,
                 t.string("artist").orEmpty().take(300), t.string("album")?.take(300), duration, t.string("isrc"), thumbnail)
             if (t.string("streamURL") != null) directStreams["$asked|$id"] = System.currentTimeMillis() to t
@@ -484,7 +481,7 @@ internal class WebModule(
             producers = o.list("producers"),
             label = o.string("label"),
             about = o.string("about") ?: o.string("description"),
-            coverUrl = (o.string("coverUrl") ?: o.string("cover") ?: o.string("artwork"))?.toHttpUrlOrNull()?.takeIf { ModuleTraffic.permits(info.id, it) }?.toString(),
+            coverUrl = permittedWebImageUrl(info.id, o, "coverUrl", "cover", "artwork", "artworkURL", "albumArtworkURL"),
             isrc = o.string("isrc"),
         )
         // an answer with nothing in it is the same as not knowing the song
@@ -549,3 +546,11 @@ internal class WebModule(
         val BitsLabel = Regex("""(\d{2})\s*-?\s*bit""", RegexOption.IGNORE_CASE)
     }
 }
+
+internal fun permittedWebImageUrl(moduleId: String, obj: JsonObject, vararg keys: String): String? =
+    keys.firstNotNullOfOrNull { key ->
+        (obj[key] as? JsonPrimitive)?.contentOrNull
+            ?.toHttpUrlOrNull()
+            ?.takeIf { it.isHttps && ModuleTraffic.permits(moduleId, it) }
+            ?.toString()
+    }
