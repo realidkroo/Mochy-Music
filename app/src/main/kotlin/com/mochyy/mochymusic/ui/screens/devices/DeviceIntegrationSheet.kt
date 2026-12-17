@@ -54,6 +54,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.link.phone.LiveDevice
 import com.mochyy.mochymusic.link.phone.PairedDevice
 import com.mochyy.mochymusic.link.phone.PhoneLinkHost
+import com.mochyy.mochymusic.link.remote.Steering
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
@@ -94,6 +95,7 @@ private fun ColumnScope.DeviceIntegrationContent(link: DevicesLink) {
     val devices by link.host.devices.collectAsState()
     val live by link.host.live.collectAsState()
     val target by link.remote.target.collectAsState()
+    val steeredBy by Steering.steeredBy.collectAsState()
     val notify by link.host.notifyShown.collectAsState()
     val menuShown by link.host.menuShown.collectAsState()
     var stays by remember { mutableStateOf(link.host.staysReachable) }
@@ -121,11 +123,16 @@ private fun ColumnScope.DeviceIntegrationContent(link: DevicesLink) {
 
         if (devices.isNotEmpty()) {
             GroupLabel(stringResource(R.string.devices_mine).uppercase())
+            steeredBy?.let {
+                SteeredByNotice(it.name)
+                Spacer(Modifier.height(10.dp))
+            }
             devices.forEach { device ->
                 DeviceRow(
                     device = device,
                     live = around[device.id],
                     steering = target?.id == device.id,
+                    steerable = steeredBy == null,
                     now = now,
                     onControl = {
                         if (link.remote.isSteering(device.id)) link.remote.stop() else link.remote.start(device, handOver = true)
@@ -195,6 +202,7 @@ private fun DeviceRow(
     device: PairedDevice,
     live: LiveDevice?,
     steering: Boolean,
+    steerable: Boolean,
     now: Long,
     onControl: () -> Unit,
     onOpen: () -> Unit,
@@ -233,7 +241,7 @@ private fun DeviceRow(
                 )
             }
         }
-        if (device.remoteControl) {
+        if (device.remoteControl && (steering || steerable)) {
             Spacer(Modifier.width(8.dp))
             PillButton(
                 stringResource(if (steering) R.string.devices_controlling_button else R.string.devices_control),

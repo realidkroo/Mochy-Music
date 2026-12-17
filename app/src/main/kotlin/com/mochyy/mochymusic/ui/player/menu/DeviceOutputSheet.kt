@@ -65,6 +65,8 @@ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.rememberPreference
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
+import com.mochyy.mochymusic.link.remote.Steering
+import com.mochyy.mochymusic.ui.screens.devices.SteeredByNotice
 import com.mochyy.mochymusic.ui.screens.devices.rememberDevicesLink
 
 /** "change playback": the volumes, then every output and paired device; picking one moves the song there, cast receivers and steered devices play it themselves */
@@ -122,10 +124,9 @@ fun DeviceOutputSheet(onDismiss: () -> Unit) {
 
     // a device this phone steers plays the song now, so its volume is the one that matters and picking an output here takes the song back
     val link = rememberDevicesLink()
-    val hostStarted by com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.collectAsState()
-    val remote = remember(link, hostStarted) { link.remoteOrNull }
-    val steering by remember(remote) { remote?.target ?: kotlinx.coroutines.flow.MutableStateFlow(null) }.collectAsState()
-    val steeredNow by remember(remote) { remote?.now ?: kotlinx.coroutines.flow.MutableStateFlow(null) }.collectAsState()
+    val steering by Steering.target.collectAsState()
+    val steeredNow by Steering.now.collectAsState()
+    val steeredBy by Steering.steeredBy.collectAsState()
     val linkOutputs = rememberLinkOutputs(link)
     val steeringId = steering?.id
     val playingHere = steeringId == null && !isCasting
@@ -226,7 +227,8 @@ fun DeviceOutputSheet(onDismiss: () -> Unit) {
                 Spacer(modifier = Modifier.height(22.dp))
                 SectionLabel(stringResource(R.string.ps_device_other_devices))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    linkOutputs.forEach { device -> LinkOutputRow(link, device, steered = device.id == steeringId) }
+                    steeredBy?.let { SteeredByNotice(it.name) }
+                    linkOutputs.filter { steeredBy == null || it.id == steeringId }.forEach { device -> LinkOutputRow(link, device, steered = device.id == steeringId) }
                     if (isCasting) {
                         DeviceRow(
                             label = castingTo ?: stringResource(R.string.ps_device_cast_device),

@@ -138,14 +138,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
     }
 
     val context = LocalContext.current
-    // keep phone link dormant when nothing is paired so opening settings never spins up its server
-    val linkLive by com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.collectAsState()
-    val linkActive = remember(context, linkLive) {
-        linkLive || com.mochyy.mochymusic.link.phone.PhoneLinkHost.hasPairedDevices(context)
-    }
-    val steeredDevice by remember(linkActive, devices) {
-        if (linkActive) devices.remote.target else kotlinx.coroutines.flow.MutableStateFlow(null)
-    }.collectAsState()
+    val steeredDevice by com.mochyy.mochymusic.link.remote.Steering.target.collectAsState()
     val steeredSections = steeredDevice?.let { com.mochyy.mochymusic.ui.screens.devices.rememberSteeredSections(it) } ?: emptyList()
     // picked off the main thread so opening settings never stalls on system ipc
     val recommendations = rememberRecommendations(context)
@@ -348,7 +341,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                     if (steered != null) {
                         item(key = "steered_categories") {
                             Column(modifier = contentItemModifier.fillMaxWidth()) {
-                                SteeringNote(devices)
+                                SteeringNote()
                                 com.mochyy.mochymusic.ui.screens.devices.SteeredSettingsCategories(
                                     sections = steeredSections,
                                     selected = selected,
@@ -613,14 +606,8 @@ internal fun CategoryBubble(
 
 // while this phone steers a device, the settings here win there too, so a line up top says so
 @Composable
-private fun SteeringNote(link: com.mochyy.mochymusic.ui.screens.devices.DevicesLink) {
-    val context = LocalContext.current
-    val linkLive by com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.collectAsState()
-    val linkActive = remember(context, linkLive) {
-        linkLive || com.mochyy.mochymusic.link.phone.PhoneLinkHost.hasPairedDevices(context)
-    }
-    if (!linkActive) return
-    val target by link.remote.target.collectAsState()
+private fun SteeringNote() {
+    val target by com.mochyy.mochymusic.link.remote.Steering.target.collectAsState()
     val steered = target ?: return
     Text(
         stringResource(R.string.remote_settings_follow, steered.name),

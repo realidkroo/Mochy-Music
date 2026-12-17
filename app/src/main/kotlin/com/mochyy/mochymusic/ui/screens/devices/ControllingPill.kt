@@ -44,8 +44,8 @@ import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.di.SocialsEntryPoint
-import com.mochyy.mochymusic.link.phone.PhoneLinkHost
 import com.mochyy.mochymusic.link.remote.RemoteTarget
+import com.mochyy.mochymusic.link.remote.Steering
 import com.mochyy.mochymusic.social.SocialAccount
 import com.mochyy.mochymusic.together.RoomUi
 import com.mochyy.mochymusic.ui.component.LocalMenuState
@@ -146,13 +146,9 @@ fun ControllingPill(
         return
     }
 
-    // stay completely dormant while no device is paired so opening the app never boots phone link
-    val hostLive by PhoneLinkHost.instantiated.collectAsState()
-    val hasLink = remember(context, hostLive) { hostLive || PhoneLinkHost.hasPairedDevices(context) }
-    if (!hasLink) return
     val link = rememberDevicesLink()
-    val target by link.remote.target.collectAsState()
-    val reachable by link.remote.reachable.collectAsState()
+    val target by Steering.target.collectAsState()
+    val reachable by Steering.reachable.collectAsState()
     // the icon stays put while the pill shrinks away
     var shown by remember { mutableStateOf<RemoteTarget?>(null) }
     LaunchedEffect(target) { target?.let { shown = it } }
