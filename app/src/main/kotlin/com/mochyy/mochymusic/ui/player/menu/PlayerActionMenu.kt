@@ -86,6 +86,7 @@ import com.mochyy.mochymusic.ui.component.SheetHeaderGap
 import com.mochyy.mochymusic.ui.component.SheetIcon
 import com.mochyy.mochymusic.ui.menu.AddToPlaylistDialog
 import com.mochyy.mochymusic.extensions.toMediaItem
+import com.mochyy.mochymusic.link.remote.Steering
 import com.mochyy.mochymusic.ui.screens.devices.rememberDevicesLink
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.rememberEnumPreference
@@ -149,10 +150,8 @@ fun PlayerActionMenu(
     val (videoBackgroundOn, setVideoBackgroundOn) = rememberPreference(PlayVideoBackgroundKey, defaultValue = false)
     val (canvasBestQuality, setCanvasBestQuality) = rememberPreference(CanvasBestQualityKey, defaultValue = true)
     val devicesLink = rememberDevicesLink()
-    val hostStarted by com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.collectAsState()
-    val remote = remember(devicesLink, hostStarted) { devicesLink.remoteOrNull }
-    val steered by remember(remote) { remote?.target ?: kotlinx.coroutines.flow.MutableStateFlow(null) }.collectAsState()
-    val steeredNow by remember(remote) { remote?.now ?: kotlinx.coroutines.flow.MutableStateFlow(null) }.collectAsState()
+    val steered by Steering.target.collectAsState()
+    val steeredNow by Steering.now.collectAsState()
 
     // only touched by the lyrics section, the flows are collected lazily so a menu opened from the player does no lyrics work at all
     val lyricsMenuViewModel: com.mochyy.mochymusic.viewmodels.LyricsMenuViewModel = hiltViewModel()

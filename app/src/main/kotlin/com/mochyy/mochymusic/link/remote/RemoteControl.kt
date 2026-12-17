@@ -30,9 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -61,14 +59,11 @@ class RemoteControl @Inject constructor(
     private val host: PhoneLinkHost,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
-    private val _target = MutableStateFlow<RemoteTarget?>(null)
-    val target: StateFlow<RemoteTarget?> = _target.asStateFlow()
-
-    private val _now = MutableStateFlow<RemoteNow?>(null)
-    val now: StateFlow<RemoteNow?> = _now.asStateFlow()
-
-    private val _reachable = MutableStateFlow(true)
-    val reachable: StateFlow<Boolean> = _reachable.asStateFlow()
+    private val _target = Steering.targetState
+    private val _now = Steering.nowState
+    private val _reachable = Steering.reachableState
+    val target: StateFlow<RemoteTarget?> = Steering.target
+    val reachable: StateFlow<Boolean> = Steering.reachable
     private val handoff = Mutex()
 
     // the volume slider's latest spot; only the newest waits while one is on its way, so a drag isn't a request every frame

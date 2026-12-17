@@ -83,22 +83,22 @@ fun SleepTimerSheet(onDismiss: () -> Unit) {
 
     fun startMinutes(minutes: Int) {
         sleepTimer.start(minutes)
-        devicesLink.remoteOrNull?.let { if (it.target.value != null) it.setSleepTimer(seconds = minutes * 60L) }
+        devicesLink.steering?.setSleepTimer(seconds = minutes * 60L)
     }
 
     fun startSeconds(seconds: Long) {
         sleepTimer.startSeconds(seconds)
-        devicesLink.remoteOrNull?.let { if (it.target.value != null) it.setSleepTimer(seconds = seconds) }
+        devicesLink.steering?.setSleepTimer(seconds = seconds)
     }
 
     fun startEndOfSong() {
         sleepTimer.start(-1)
-        devicesLink.remoteOrNull?.let { if (it.target.value != null) it.setSleepTimer(endOfSong = true) }
+        devicesLink.steering?.setSleepTimer(endOfSong = true)
     }
 
     fun clearTimer() {
         sleepTimer.clear()
-        devicesLink.remoteOrNull?.let { if (it.target.value != null) it.setSleepTimer(clear = true) }
+        devicesLink.steering?.setSleepTimer(clear = true)
     }
 
     MenuSheetSurface(onDismiss = onDismiss, halfDetent = 0.72f, fullDetent = 0.94f) { _ ->

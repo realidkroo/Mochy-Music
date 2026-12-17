@@ -883,12 +883,7 @@ private fun PlayerSheet(
                     val next = !seeVideo
                     playerHaptics.play(if (next) com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_ON else com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_OFF)
                     seeVideo = next
-                    if (com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.value ||
-                        com.mochyy.mochymusic.link.phone.PhoneLinkHost.hasPairedDevices(playerConnection.service)
-                    ) {
-                        val remote = devicesLink.remote
-                        if (remote.target.value != null) remote.setVideo(next)
-                    }
+                    devicesLink.steering?.setVideo(next)
                 }
                 com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.REPEAT -> {
                     playerHaptics.play(if (transportStateHolder.value.repeatMode == Player.REPEAT_MODE_ONE) com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_OFF else com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_ON)

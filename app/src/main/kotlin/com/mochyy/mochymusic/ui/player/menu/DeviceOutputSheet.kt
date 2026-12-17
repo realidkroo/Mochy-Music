@@ -65,6 +65,7 @@ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.rememberPreference
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
+import com.mochyy.mochymusic.link.remote.Steering
 import com.mochyy.mochymusic.ui.screens.devices.rememberDevicesLink
 
 /** "change playback": the volumes, then every output and paired device; picking one moves the song there, cast receivers and steered devices play it themselves */
@@ -122,10 +123,8 @@ fun DeviceOutputSheet(onDismiss: () -> Unit) {
 
     // a device this phone steers plays the song now, so its volume is the one that matters and picking an output here takes the song back
     val link = rememberDevicesLink()
-    val hostStarted by com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.collectAsState()
-    val remote = remember(link, hostStarted) { link.remoteOrNull }
-    val steering by remember(remote) { remote?.target ?: kotlinx.coroutines.flow.MutableStateFlow(null) }.collectAsState()
-    val steeredNow by remember(remote) { remote?.now ?: kotlinx.coroutines.flow.MutableStateFlow(null) }.collectAsState()
+    val steering by Steering.target.collectAsState()
+    val steeredNow by Steering.now.collectAsState()
     val linkOutputs = rememberLinkOutputs(link)
     val steeringId = steering?.id
     val playingHere = steeringId == null && !isCasting

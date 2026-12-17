@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.link.LinkSongs
+import com.mochyy.mochymusic.link.phone.PhoneLinkHost
 import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.screens.devices.rememberDevicesLink
 import kotlinx.coroutines.launch
@@ -24,18 +25,18 @@ import org.json.JSONObject
 // the player menu's device rows: move what's playing to a paired device that's around, line the song up there, or steer it from here
 @Composable
 internal fun DeviceMenuRows(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    // nothing paired: don't build the link just to list nothing
+    if (!remember(context) { PhoneLinkHost.hasPairedDevices(context) }) return
     val link = rememberDevicesLink()
-    val hostStarted by com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.collectAsState()
-    val host = remember(link, hostStarted) { link.hostOrNull } ?: return
-    val shown by host.menuShown.collectAsState()
-    val live by host.live.collectAsState()
-    val devices by host.devices.collectAsState()
+    val shown by link.host.menuShown.collectAsState()
+    val live by link.host.live.collectAsState()
+    val devices by link.host.devices.collectAsState()
     val player = LocalPlayerConnection.current ?: return
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     // only devices that may be steered from here, the switch on each device's own sheet
     val around = remember(live, devices) {
-        host.liveDevices().mapNotNull { device -> devices.firstOrNull { it.id == device.id && it.remoteControl }?.let { device to it } }
+        link.host.liveDevices().mapNotNull { device -> devices.firstOrNull { it.id == device.id && it.remoteControl }?.let { device to it } }
     }
     if (!shown || around.isEmpty()) return
 
