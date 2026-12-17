@@ -253,7 +253,12 @@ private fun LyricsReadingToggles(modifier: Modifier = Modifier) {
         com.mochyy.mochymusic.ui.screens.audiolab.LabToggleRow(
             title = stringResource(R.string.customise_lyrics_romanisation),
             checked = romanize,
-            onCheckedChange = { on -> languages.forEach { it.value = on } },
+            // on puts each language back to its default, so korean stays without romanisation for someone using the app in korean
+            onCheckedChange = { on ->
+                com.mochyy.mochymusic.ui.player.RomanizeLanguageKeys.zip(languages).forEach { (key, state) ->
+                    state.value = on && com.mochyy.mochymusic.constants.defaultRomanize(key)
+                }
+            },
         )
         com.mochyy.mochymusic.ui.screens.audiolab.LabToggleRow(
             title = stringResource(R.string.settings_romanize_as_main),
