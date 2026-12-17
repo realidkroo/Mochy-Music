@@ -10,6 +10,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.di.ApplicationScope
 import com.mochyy.mochymusic.extensions.metadata
 import com.mochyy.mochymusic.extensions.toMediaItem
+import com.mochyy.mochymusic.link.LinkIdentity
 import com.mochyy.mochymusic.link.LinkPlayer
 import com.mochyy.mochymusic.link.LinkSongs
 import com.mochyy.mochymusic.link.isTelevision
@@ -98,7 +99,7 @@ class RemoteControl @Inject constructor(
 
     // steer a device from here on; this phone goes quiet since its player now shows the device, and when asked what it played moves there first
     fun start(device: PairedDevice, handOver: Boolean) {
-        if (handoff.isLocked) return
+        if (handoff.isLocked || Steering.steeredBy.value != null) return
         val target = RemoteTarget(device.id, device.name, device.kind)
         val connection = LinkPlayer.connection
         if (handOver && connection?.player?.currentMediaItem?.metadata != null) {
@@ -452,17 +453,22 @@ class RemoteControl @Inject constructor(
 
     private fun autoControls(id: String) = host.devices.value.any { it.id == id && it.autoControl && it.remoteControl }
 
-    // a device that just turned up is taken over when it asked for that, nothing else is steered, and this phone isn't busy playing its own music
+    // a device that just turned up is taken over when it asked for that, nothing else is steered, no other phone steers this one, and this phone isn't busy playing its own music
     private fun onArrival(device: LiveDevice) {
-        if (_target.value != null || !autoControls(device.id)) return
-        if (LinkPlayer.connection?.isPlaying?.value == true) return
-        val paired = host.devices.value.firstOrNull { it.id == device.id } ?: return
-        start(paired, handOver = false)
-        TopToaster.show(context.getString(R.string.remote_controlling, paired.name), iconRes = R.drawable.cast_connected)
+        scope.launch(Dispatchers.Main.immediate) {
+            // the other phone may be steering this one, which shows within a second; when both want to start, one waits longer so only the first does
+            if (!device.kind.isTv) delay(if (LinkIdentity.id(context) > device.id) 2 * YieldMs else YieldMs)
+            if (_target.value != null || !autoControls(device.id) || Steering.steeredBy.value != null) return@launch
+            if (LinkPlayer.connection?.isPlaying?.value == true) return@launch
+            val paired = host.devices.value.firstOrNull { it.id == device.id } ?: return@launch
+            start(paired, handOver = false)
+            TopToaster.show(context.getString(R.string.remote_controlling, paired.name), iconRes = R.drawable.cast_connected)
+        }
     }
 
     private companion object {
         const val PollMs = 1_000L
+        const val YieldMs = 1_500L
         const val VolumeEveryMs = 120L
         const val MaxSent = 300
         const val MaxBefore = 50

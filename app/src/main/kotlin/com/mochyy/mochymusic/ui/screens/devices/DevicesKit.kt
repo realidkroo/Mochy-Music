@@ -139,6 +139,20 @@ internal fun GroupLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+// stands where the control buttons were while another phone steers this one, so the two never steer each other
+@Composable
+internal fun SteeredByNotice(name: String) {
+    Text(
+        stringResource(R.string.devices_steered_by, name),
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
+        color = Muted,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MenuRowSurface).padding(horizontal = 16.dp, vertical = 14.dp),
+    )
+}
+
 // a rounded pill with a word in it: white when it's the one that's on, grey otherwise
 @Composable
 internal fun PillButton(text: String, modifier: Modifier = Modifier, bright: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {

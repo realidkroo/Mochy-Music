@@ -25,11 +25,14 @@ import com.mochyy.mochymusic.link.LinkResponse
 import com.mochyy.mochymusic.link.LinkSkews
 import com.mochyy.mochymusic.link.LinkWire
 import com.mochyy.mochymusic.link.remote.RemoteControl
+import com.mochyy.mochymusic.link.remote.RemoteTarget
+import com.mochyy.mochymusic.link.remote.Steering
 import com.mochyy.mochymusic.playback.DownloadUtil
 import com.mochyy.mochymusic.utils.dataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,6 +81,9 @@ class PhoneLinkHost @Inject constructor(
     // a device that wasn't around a moment ago and just turned up, for "take control when it connects"
     private val _arrivals = MutableSharedFlow<LiveDevice>(extraBufferCapacity = 4)
     val arrivals: SharedFlow<LiveDevice> = _arrivals.asSharedFlow()
+
+    // forgets who steers this phone once it stops asking
+    private var steeredEnds: Job? = null
 
     // when computers were last caught up from the backup cloud
     @Volatile private var cloudCaughtUpAt = 0L
@@ -380,6 +386,18 @@ class PhoneLinkHost @Inject constructor(
     // this phone's id and the key it shares with one device, for signing a call to it
     private fun credentials(device: LiveDevice) = LinkCredentials(LinkIdentity.id(context), device.key, LinkSkews.of(device.id))
 
+    // a computer may ask what plays without steering, so it doesn't count
+    private fun steered(device: PairedDevice) = synchronized(Steering) {
+        val steeredBy = Steering.steeredByState
+        if (device.kind == DeviceKind.Desktop || (steeredBy.value?.id ?: device.id) != device.id) return@synchronized
+        steeredBy.value = RemoteTarget(device.id, device.name, device.kind)
+        steeredEnds?.cancel()
+        steeredEnds = scope.launch {
+            delay(SteeredForMs)
+            steeredBy.value = null
+        }
+    }
+
     // sends one call to a device that's around: a get without a body, a post with one; null when it couldn't be reached or said no
     suspend fun tell(device: LiveDevice, path: String, body: JSONObject? = null): JSONObject? = withContext(Dispatchers.IO) {
         runCatching {
@@ -522,6 +540,7 @@ class PhoneLinkHost @Inject constructor(
     private fun controlled(request: LinkRequest, device: PairedDevice): LinkResponse {
         if (device.kind.isTv) return LinkResponse.status(404)
         if (!device.remoteControl) return LinkResponse.status(403, "remote control is off on this phone")
+        if (request.path == "/now") steered(device)
         val connection = LinkPlayer.current() ?: return LinkResponse.status(409, "mochy isn't open on this phone")
         return control.handle(request, connection)
     }
@@ -610,6 +629,10 @@ class PhoneLinkHost @Inject constructor(
 
         // a device that hasn't said hello for this long is closed or gone
         const val LiveForMs = 70_000L
+
+        // a few missed asks on slow wi-fi don't mean it stopped steering
+        private const val SteeredForMs = 5_000L
+
         private const val MaxAvatarBytes = 10L * 1024 * 1024
 
         // read without hilt by the boot receiver and App.onCreate

@@ -42,6 +42,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.link.DeviceKind
 import com.mochyy.mochymusic.link.phone.ComputerFiles
 import com.mochyy.mochymusic.link.phone.PairedDevice
+import com.mochyy.mochymusic.link.remote.Steering
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.DefaultDialog
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
@@ -68,6 +69,7 @@ private fun ColumnScope.DeviceSheetContent(link: DevicesLink, deviceId: String, 
     val devices by link.host.devices.collectAsState()
     val live by link.host.live.collectAsState()
     val target by link.remote.target.collectAsState()
+    val steeredBy by Steering.steeredBy.collectAsState()
     val device = devices.firstOrNull { it.id == deviceId }
     if (device == null) {
         // unlinked, here or from the other side: nothing left to show
@@ -153,10 +155,15 @@ private fun ColumnScope.DeviceSheetContent(link: DevicesLink, deviceId: String, 
             }
             Spacer(Modifier.height(12.dp))
         }
+        val steering = target?.id == device.id
+        val blockedBy = steeredBy?.takeIf { device.remoteControl && !steering }
+        blockedBy?.let {
+            SteeredByNotice(it.name)
+            Spacer(Modifier.height(12.dp))
+        }
         Card {
             // the pill over the mini player opens this, so steering starts and stops here too
-            if (device.remoteControl) {
-                val steering = target?.id == device.id
+            if (device.remoteControl && blockedBy == null) {
                 ActionRow(stringResource(if (steering) R.string.remote_stop else R.string.devices_control), enabled = steering || around != null) {
                     if (steering) link.remote.stop() else link.remote.start(device, handOver = true)
                 }
