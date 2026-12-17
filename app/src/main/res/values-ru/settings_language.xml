@@ -28,7 +28,7 @@
     <string name="settings_up_next_from">Далее из</string>
     <string name="spotify_canvas_subtitle">Видео исполнителей на фоне треков</string>
     <string name="spotify_canvas_what_title">Что это?</string>
-    <string name="spotify_canvas_what">Spotify Canvas — это короткие зацикленные видео, которые исполнители добавляют к своим трекам. Войдите в Spotify, и Mochy сможет искать их там тоже, в порядке, заданном вами для источников Canvas. Для треков без видео сохранится обычная обложка.</string>
+    <string name="spotify_canvas_what">Spotify Canvas - это короткие зацикленные видео, которые исполнители добавляют к своим трекам. Войдите в Spotify, и Mochy сможет искать их там тоже, в порядке, заданном вами для источников Canvas. Для треков без видео сохранится обычная обложка.</string>
     <string name="spotify_canvas_account">Аккаунт</string>
     <string name="spotify_canvas_signed_in">Вход в Spotify выполнен</string>
     <string name="spotify_canvas_signed_out">Вход не выполнен</string>

@@ -118,7 +118,7 @@ object LinkImporter {
         }
     }
 
-    /** share sheets often paste "check out this playlist! https://…" — take just the url */
+    /** share sheets often paste "check out this playlist! https://…" - take just the url */
     private fun extractUrl(text: String): String? {
         if (text.startsWith("spotify:", ignoreCase = true)) return text
         return Regex("""https?://\S+""").find(text)?.value?.trimEnd('.', ',', ')', '"', '\'', '>', ']')
@@ -151,7 +151,7 @@ object LinkImporter {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        throw LinkImportException("Couldn't reach the server — check your connection.")
+        throw LinkImportException("Couldn't reach the server - check your connection.")
     }
 
     internal suspend fun getOk(url: String, what: String, extraHeaders: Map<String, String> = emptyMap()): String {
@@ -666,7 +666,7 @@ object LinkImporter {
         val normalized = playlistId.removePrefix("VL")
         // RDCLAK5uy_* are real curated YouTube Music playlists; only dynamic auto-mixes (RD..., RDAMVM...) are ephemeral
         if (normalized.startsWith("RD") && !normalized.startsWith("RDCLAK")) {
-            throw LinkImportException("That's a dynamic YouTube mix that changes every time — save it as a playlist first.")
+            throw LinkImportException("That's a dynamic YouTube mix that changes every time - save it as a playlist first.")
         }
         val page = CatalogBackend.playlist(normalized).completed().getOrElse {
             throw LinkImportException("Couldn't open that YouTube playlist. Is it public or unlisted?")

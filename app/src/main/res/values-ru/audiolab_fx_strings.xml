@@ -26,7 +26,7 @@
     <string name="fx_head_shadow">Акустическая тень головы</string>
     <string name="fx_amount">Степень</string>
     <string name="fx_speaker_angle">Угол колонок</string>
-    <string name="fx_speakers_note">Две виртуальные колонки перед моделью головы: дальнее ухо слышит каждую чуть позже и глуше, как в настоящей комнате. 30° — стандартная студийная расстановка.</string>
+    <string name="fx_speakers_note">Две виртуальные колонки перед моделью головы: дальнее ухо слышит каждую чуть позже и глуше, как в настоящей комнате. 30° - стандартная студийная расстановка.</string>
 
     <string name="fx_mono_title">Монозвук</string>
 

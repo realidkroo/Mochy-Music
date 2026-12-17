@@ -398,7 +398,7 @@
     <string name="eight_d_preset_extreme">Extrême</string>
     <string name="mixit_title">Mix It</string>
     <string name="mixit_beta">BÊTA</string>
-    <string name="mixit_menu_desc">Soyez votre propre DJ — personnalisez chaque transition</string>
+    <string name="mixit_menu_desc">Soyez votre propre DJ - personnalisez chaque transition</string>
     <string name="mixit_menu_active_desc">Activé · %1$d transitions personnalisées</string>
     <string name="mixit_menu_active_default_desc">Activé · %1$s pour les non configurées</string>
     <string name="mixit_editor_title">Éditeur de\ntransition</string>

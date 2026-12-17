@@ -620,7 +620,7 @@ class ServiceIntegrationViewModel @Inject constructor(
                     TopToaster.show(text = context.getString(R.string.svc_integration_no_tracks), iconRes = R.drawable.error)
                     return@launch
                 }
-                val title = if (album.artist.isNotBlank()) "${album.name} — ${album.artist}" else album.name
+                val title = if (album.artist.isNotBlank()) "${album.name} - ${album.artist}" else album.name
                 val parsed = ParsedImport(
                     likedSongs = emptyList(),
                     playlists = mapOf(title to tracks),

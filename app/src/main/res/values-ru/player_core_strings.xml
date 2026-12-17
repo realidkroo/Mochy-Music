@@ -3,7 +3,7 @@
     <string name="pc_audio_format_cd">Аудиоформат</string>
     <string name="pc_style_default">По умолчанию</string>
     <string name="pc_button_m3_expressive">Material 3 Expressive</string>
-    <string name="pc_button_m3_expressive_plain">Material 3 Expressive — без подписи</string>
+    <string name="pc_button_m3_expressive_plain">Material 3 Expressive - без подписи</string>
     <string name="pc_button_m3_tonal">Material 3 Tonal</string>
     <string name="pc_button_legacy">Android (классический)</string>
     <string name="pc_seek_m3_expressive_1">Material 3 Expressive 1</string>
@@ -277,10 +277,10 @@
         <item quantity="other">Поиск новых треков в %1$d плейлистах…</item>
     </plurals>
     <plurals name="pc_resync_need_link">
-        <item quantity="one">Для %1$d старого импорта нужна ссылка — синхронизируйте его заново из его меню.</item>
-        <item quantity="few">Для %1$d старых импортов нужна ссылка — синхронизируйте их заново из их меню.</item>
-        <item quantity="many">Для %1$d старых импортов нужна ссылка — синхронизируйте их заново из их меню.</item>
-        <item quantity="other">Для %1$d старых импортов нужна ссылка — синхронизируйте их заново из их меню.</item>
+        <item quantity="one">Для %1$d старого импорта нужна ссылка - синхронизируйте его заново из его меню.</item>
+        <item quantity="few">Для %1$d старых импортов нужна ссылка - синхронизируйте их заново из их меню.</item>
+        <item quantity="many">Для %1$d старых импортов нужна ссылка - синхронизируйте их заново из их меню.</item>
+        <item quantity="other">Для %1$d старых импортов нужна ссылка - синхронизируйте их заново из их меню.</item>
     </plurals>
     <string name="pc_lyrics_reading_source">Произношение</string>
     <string name="pc_lyrics_reading_in_hangul">%1$s, хангылем</string>

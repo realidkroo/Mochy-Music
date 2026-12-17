@@ -4,7 +4,7 @@
     <string name="playback_logs_clip_label">Логи воспроизведения</string>
 
     <!-- Панель управления загрузками -->
-    <string name="storage_manage_sort_by">Сортировка — </string>
+    <string name="storage_manage_sort_by">Сортировка - </string>
     <string name="storage_manage_sort_size">размер</string>
     <string name="storage_manage_sort_name">название</string>
     <string name="storage_manage_sort_recent">недавно скачанные</string>

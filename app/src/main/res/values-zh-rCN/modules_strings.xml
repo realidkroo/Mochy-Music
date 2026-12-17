@@ -300,7 +300,7 @@
     <string name="module_script_files_title">包含的文件</string>
     <string name="module_script_flags_title">需要再次确认的事项</string>
     <string name="module_script_warn_continue">我已知晓，继续</string>
-    <string name="module_script_blocked_title">已阻止——好险</string>
+    <string name="module_script_blocked_title">已阻止--好险</string>
     <string name="module_script_blocked_body">Mochy 已在运行前阻止了它，因为它试图访问受保护的数据、本地网络地址或应用内部内容。</string>
     <string name="module_script_blocked_reasons">拦截到的内容</string>
     <string name="modules_confirm_code_note">注意：此模块会运行自己的代码。添加前你会看到一次安全检查。</string>

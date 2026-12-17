@@ -807,7 +807,7 @@ object LyricsUtils {
             return SyncKind.NONE
         }
         if (entries.isEmpty()) {
-            // Parsed to nothing but has text in it — unsynced plain lyrics.
+            // Parsed to nothing but has text in it - unsynced plain lyrics.
             return if (rawLyrics.any(Char::isLetter)) SyncKind.PLAIN else SyncKind.NONE
         }
         // every line on the same stamp is plain text wearing lrc syntax, grading it as line synced let it beat genuinely timed lyrics
@@ -935,7 +935,7 @@ object LyricsUtils {
         return out.mapIndexed { i, piece -> if (i < out.lastIndex) piece.copy(text = piece.text + " ") else piece }
     }
 
-    /** Whether a payload carries `{agent:…}` voice tags — i.e. can drive left/right duet layout. */
+    /** Whether a payload carries `{agent:…}` voice tags - i.e. can drive left/right duet layout. */
     fun hasVoiceTags(rawLyrics: String): Boolean = rawLyrics.contains("{agent:")
 
     // lines tagged {bg} are the backing vocals the lyrics page draws small under the lead line

@@ -86,7 +86,7 @@ object TrackMatcher {
     fun core(title: String): String {
         var t = foldText(title)
         t = t.replace(Regex("""[(\[](?:feat|ft|featuring|with|prod)\.?\s[^)\]]*[)\]]"""), " ")
-        t = t.replace(Regex("""\s[-–—]\s.*\b(?:remaster(?:ed)?|official|video|audio|lyrics?|visuali[sz]er|mv|m/v|hd|4k|hq|topic)\b.*$"""), " ")
+        t = t.replace(Regex("""\s[-–-]\s.*\b(?:remaster(?:ed)?|official|video|audio|lyrics?|visuali[sz]er|mv|m/v|hd|4k|hq|topic)\b.*$"""), " ")
         t = t.replace(Regex("""[(\[][^)\]]*\b(?:remaster(?:ed)?|official|video|audio|lyrics?|visuali[sz]er|mv|m/v|explicit|clean|hd|4k|hq|bonus\s+track|deluxe(?:\s+edition)?)\b[^)\]]*[)\]]"""), " ")
         t = t.replace(Regex("""\b(?:feat|ft|featuring)\.?\s.*$"""), " ")
         return words(t).joinToString(" ")

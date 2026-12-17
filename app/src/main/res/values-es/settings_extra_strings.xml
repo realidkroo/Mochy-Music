@@ -20,7 +20,7 @@
     <string name="experimental_playback_diagnostics_title">Diagnóstico de reproducción</string>
     <string name="experimental_repeat_setup_title">Repetir configuración inicial</string>
     <string name="cipher_status_not_loaded">No cargado</string>
-    <string name="cipher_status_stale">Desactualizado — se actualiza en la próxima reproducción</string>
+    <string name="cipher_status_stale">Desactualizado - se actualiza en la próxima reproducción</string>
     <string name="cipher_status_ready">Listo</string>
     <string name="cipher_card_description">YouTube firma las URL de sus transmisiones con un script del reproductor que cambia periódicamente. mochy guarda ese script en caché y lo vuelve a descargar automáticamente.</string>
     <string name="cipher_player_id">ID del reproductor</string>
@@ -32,14 +32,14 @@
     <string name="cipher_refreshing">Actualizando…</string>
     <string name="cipher_refresh_now">Actualizar ahora</string>
     <string name="cipher_downloading_script">Descargando el último script del reproductor</string>
-    <string name="cipher_rate_limited">Límite de solicitudes alcanzado — inténtalo de nuevo en %1$s</string>
+    <string name="cipher_rate_limited">Límite de solicitudes alcanzado - inténtalo de nuevo en %1$s</string>
     <plurals name="cipher_manual_refreshes_left">
         <item quantity="one">Queda %1$d actualización manual</item>
         <item quantity="many">Quedan %1$d actualizaciones manuales</item>
         <item quantity="other">Quedan %1$d actualizaciones manuales</item>
     </plurals>
     <string name="cipher_updated_to_player">Actualizado al reproductor %1$s</string>
-    <string name="cipher_refresh_failed">Error al actualizar — revisa tu conexión e inténtalo de nuevo</string>
+    <string name="cipher_refresh_failed">Error al actualizar - revisa tu conexión e inténtalo de nuevo</string>
     <string name="cipher_clear_cached_title">Borrar script en caché</string>
     <string name="cipher_cache_cleared_msg">Script del reproductor en caché borrado</string>
     <string name="playback_diagnostics_title">Diagnóstico de reproducción</string>

@@ -82,7 +82,7 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
     }
 
     companion object {
-        // yt cookies, tokens, api keys — stuff nobody else should ever see
+        // yt cookies, tokens, api keys - stuff nobody else should ever see
         val SecretKeys: List<Preferences.Key<String>> = listOf(
             InnerTubeCookieKey,
             VisitorDataKey,

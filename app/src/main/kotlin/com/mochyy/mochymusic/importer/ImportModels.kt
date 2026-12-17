@@ -9,7 +9,7 @@ data class ImportedTrack(
     val artist: String,
     val album: String?,
     val durationMs: Long? = null,
-    /** exact youtube id when the source already knows it (mochy csv, youtube links) — no search needed */
+    /** exact youtube id when the source already knows it (mochy csv, youtube links) - no search needed */
     val videoId: String? = null,
     val thumbnailUrl: String? = null,
     /** full youtube item when the source is youtube itself, so nothing is lost converting back */
@@ -18,7 +18,7 @@ data class ImportedTrack(
     val addedAtMs: Long? = null,
     /** the track's own id on its service ("spotify:track:..."), which a hand-picked version is saved under */
     val sourceId: String? = null,
-    /** international standard recording code when provided by Spotify, Apple Music, Tidal, or Deezer — improves cross-country matching */
+    /** international standard recording code when provided by Spotify, Apple Music, Tidal, or Deezer - improves cross-country matching */
     val isrc: String? = null,
 )
 

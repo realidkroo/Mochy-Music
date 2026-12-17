@@ -118,7 +118,7 @@ enum class MixItEffect(
     }
 }
 
-/** How tempos align across a Mix It transition — plain English, no DJ jargon. */
+/** How tempos align across a Mix It transition - plain English, no DJ jargon. */
 enum class MixItBeatMatchMode(
     val label: String,
     val subtitle: String,

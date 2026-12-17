@@ -80,7 +80,7 @@ Updating works the same way: install the new apk over the old one and your libra
 <img width="1799" height="927" alt="Frame 332" src="https://github.com/user-attachments/assets/e8c2084f-68ec-4959-a881-03a3b93df292" />
 <img width="1799" height="927" alt="Frame 333" src="https://github.com/user-attachments/assets/50580702-6bc9-4204-8665-b7d6c6390f78" />
 
-——-
+---
 
 # FAQ
 

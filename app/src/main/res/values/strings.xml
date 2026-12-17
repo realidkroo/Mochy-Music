@@ -466,7 +466,7 @@
     <!-- Mix It DJ transitions -->
     <string name="mixit_title">Mix It</string>
     <string name="mixit_beta">BETA</string>
-    <string name="mixit_menu_desc">Be your own DJ — customize every song transition</string>
+    <string name="mixit_menu_desc">Be your own DJ - customize every song transition</string>
     <string name="mixit_menu_active_desc">Active · %1$d custom transitions</string>
     <string name="mixit_menu_active_default_desc">Active · Using %1$s for unconfigured</string>
     <string name="mixit_editor_title">Transition\nEditor</string>

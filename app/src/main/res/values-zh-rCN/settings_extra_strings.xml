@@ -24,7 +24,7 @@
     <string name="experimental_repeat_setup_title">重新进行初始设置</string>
     <string name="cipher_settings_title">Cipher</string>
     <string name="cipher_status_not_loaded">未加载</string>
-    <string name="cipher_status_stale">已过期——下次播放时刷新</string>
+    <string name="cipher_status_stale">已过期--下次播放时刷新</string>
     <string name="cipher_status_ready">就绪</string>
     <string name="cipher_card_description">YouTube 会用定期更换的播放器脚本对串流地址进行签名，Mochy 会缓存该脚本并自动重新下载。</string>
     <string name="cipher_player_id">播放器 ID</string>
@@ -37,13 +37,13 @@
     <string name="cipher_refreshing">正在刷新…</string>
     <string name="cipher_refresh_now">立即刷新</string>
     <string name="cipher_downloading_script">正在下载最新播放器脚本</string>
-    <string name="cipher_rate_limited">触发限流——请 %1$s 后再试</string>
+    <string name="cipher_rate_limited">触发限流--请 %1$s 后再试</string>
     <plurals name="cipher_manual_refreshes_left">
         <item quantity="one">还剩 %1$d 次手动刷新</item>
         <item quantity="other">还剩 %1$d 次手动刷新</item>
     </plurals>
     <string name="cipher_updated_to_player">已更新到播放器 %1$s</string>
-    <string name="cipher_refresh_failed">刷新失败——请检查网络后重试</string>
+    <string name="cipher_refresh_failed">刷新失败--请检查网络后重试</string>
     <string name="cipher_clear_cached_title">清除已缓存脚本</string>
     <string name="cipher_cache_cleared_msg">已清除缓存的播放器脚本</string>
     <string name="cipher_duration_hms">%1$d小时 %2$02d分 %3$02d秒</string>

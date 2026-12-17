@@ -360,7 +360,7 @@
           text("dlStatDate", dateOf(r.published_at));
         }
         var total = totalAndroidDownloads(state.list);
-        text("dlStatTotal", total ? total.toLocaleString("en-GB") : "—");
+        text("dlStatTotal", total ? total.toLocaleString("en-GB") : "-");
         text("dlTotal", total.toLocaleString("en-GB") + " downloads across " + state.list.length + " releases loaded");
 
         var pre = nightlyOn ? null : st.filter(isPre)[0];
@@ -376,8 +376,8 @@
       } else {
         text("dlStatVer", nightlyOn ? "Nightly" : (betaOn ? "Beta " + BETA_MAJOR : "Latest"));
         text("dlStatDate", loaded ? "On GitHub" : "Loading…");
-        text("dlStatTotal", "—");
-        text("dlTotal", loaded ? "Live stats temporarily unavailable — download directly on GitHub" : "Loading releases…");
+        text("dlStatTotal", "-");
+        text("dlTotal", loaded ? "Live stats temporarily unavailable - download directly on GitHub" : "Loading releases…");
         show("dlFallbackNote", !!loaded);
       }
 
@@ -431,7 +431,7 @@
   }
 
   // ------------------------------------------------------------------
-  // 3. DESKTOP DOWNLOAD PAGE (ryukeicii/Mochy-Desktop — OS auto-detect!)
+  // 3. DESKTOP DOWNLOAD PAGE (ryukeicii/Mochy-Desktop - OS auto-detect!)
   // ------------------------------------------------------------------
   function detectDesktopOS() {
     var ua = (navigator.userAgent || "").toLowerCase();

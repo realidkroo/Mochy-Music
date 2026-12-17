@@ -103,7 +103,7 @@
     <string name="import_progress_status_done">Готово</string>
     <string name="import_progress_status_no_import">Импорт не выполняется</string>
     <string name="import_progress_starting">Запуск…</string>
-    <string name="import_progress_background_hint">Вы можете покинуть эту страницу — импорт продолжится в фоне и отправит уведомление по завершении.</string>
+    <string name="import_progress_background_hint">Вы можете покинуть эту страницу - импорт продолжится в фоне и отправит уведомление по завершении.</string>
     <string name="import_progress_found_ytm">Найдено в YouTube Music</string>
     <string name="import_progress_fraction">%1$d из %2$d</string>
     <string name="import_progress_added_to">Добавлено в «%1$s»</string>
@@ -129,7 +129,7 @@
     <string name="import_component_playlists_summary_single">1 плейлист · %1$d треков</string>
     <string name="import_component_playlists_summary_multiple">плейлистов: %1$d · треков: %2$d</string>
     <string name="import_component_and_more"> и ещё %1$d</string>
-    <string name="import_component_search_notice">Каждый трек ищется в YouTube Music. Для больших библиотек это займёт несколько минут — вы можете закрыть эту страницу, пока идёт поиск.</string>
+    <string name="import_component_search_notice">Каждый трек ищется в YouTube Music. Для больших библиотек это займёт несколько минут - вы можете закрыть эту страницу, пока идёт поиск.</string>
     <string name="import_component_mirror_yt_title">Также создать в YouTube</string>
     <string name="import_component_mirror_yt_desc">Плейлисты и лайки также будут добавлены в ваш аккаунт YouTube.</string>
     <string name="import_component_mirror_yt_sync_likes">Синхронизация с YouTube поддерживает одинаковые лайки с обеих сторон, поэтому эти лайки всё равно добавятся в YouTube при следующей синхронизации.</string>

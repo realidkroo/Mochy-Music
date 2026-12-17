@@ -23,7 +23,7 @@
     <string name="experimental_repeat_setup_title">İlk kurulumu tekrarla</string>
     <string name="cipher_settings_title">Cipher</string>
     <string name="cipher_status_not_loaded">Yüklenmedi</string>
-    <string name="cipher_status_stale">Eski — sonraki oynatmada yenilenir</string>
+    <string name="cipher_status_stale">Eski - sonraki oynatmada yenilenir</string>
     <string name="cipher_status_ready">Hazır</string>
     <string name="cipher_card_description">YouTube akış URL\'lerini düzenli olarak değişen bir oynatıcı betiğiyle imzalar. mochy bu betiği önbelleğe alır ve kendiliğinden yeniden indirir.</string>
     <string name="cipher_player_id">Oynatıcı kimliği</string>
@@ -36,13 +36,13 @@
     <string name="cipher_refreshing">Yenileniyor…</string>
     <string name="cipher_refresh_now">Şimdi yenile</string>
     <string name="cipher_downloading_script">En son oynatıcı betiği indiriliyor</string>
-    <string name="cipher_rate_limited">İstek sınırı aşıldı — %1$s sonra tekrar dene</string>
+    <string name="cipher_rate_limited">İstek sınırı aşıldı - %1$s sonra tekrar dene</string>
     <plurals name="cipher_manual_refreshes_left">
         <item quantity="one">%1$d manuel yenileme hakkı kaldı</item>
         <item quantity="other">%1$d manuel yenileme hakkı kaldı</item>
     </plurals>
     <string name="cipher_updated_to_player">Oynatıcı %1$s sürümüne güncellendi</string>
-    <string name="cipher_refresh_failed">Yenileme başarısız — bağlantını kontrol edip tekrar dene</string>
+    <string name="cipher_refresh_failed">Yenileme başarısız - bağlantını kontrol edip tekrar dene</string>
     <string name="cipher_clear_cached_title">Önbellekteki betiği temizle</string>
     <string name="cipher_cache_cleared_msg">Önbellekteki oynatıcı betiği temizlendi</string>
     <string name="cipher_duration_hms">%1$ds %2$02ddk %3$02dsn</string>

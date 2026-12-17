@@ -45,7 +45,7 @@ fun parseImportCsv(text: String, fallbackPlaylistName: String = "Imported playli
         }
         val videoId = youtubeIdOrNull(cell(videoIdIdx))
         val artist = cell(artistIdx).orEmpty()
-        // without an artist, search is a guess — only keep those rows when the exact id is known
+        // without an artist, search is a guess - only keep those rows when the exact id is known
         if (artist.isEmpty() && videoId == null) continue
 
         val track = ImportedTrack(

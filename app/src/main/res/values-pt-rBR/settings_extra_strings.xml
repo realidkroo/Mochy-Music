@@ -25,7 +25,7 @@
     <!-- Cipher Settings -->
     <string name="cipher_settings_title">Cipher</string>
     <string name="cipher_status_not_loaded">Não carregado</string>
-    <string name="cipher_status_stale">Desatualizado — será atualizado na próxima reprodução</string>
+    <string name="cipher_status_stale">Desatualizado - será atualizado na próxima reprodução</string>
     <string name="cipher_status_ready">Pronto</string>
     <string name="cipher_card_description">O YouTube assina as URLs de transmissão usando um script do reprodutor que muda periodicamente. O Mochy armazena esse script em cache e faz o download novamente de forma automática.</string>
     <string name="cipher_player_id">ID do reprodutor</string>
@@ -38,13 +38,13 @@
     <string name="cipher_refreshing">Atualizando…</string>
     <string name="cipher_refresh_now">Atualizar agora</string>
     <string name="cipher_downloading_script">Baixando o script mais recente do reprodutor</string>
-    <string name="cipher_rate_limited">Limite de solicitações atingido — tente novamente em %1$s</string>
+    <string name="cipher_rate_limited">Limite de solicitações atingido - tente novamente em %1$s</string>
     <plurals name="cipher_manual_refreshes_left">
         <item quantity="one">Resta %1$d atualização manual</item>
         <item quantity="other">Restam %1$d atualizações manuais</item>
     </plurals>
     <string name="cipher_updated_to_player">Atualizado para o reprodutor %1$s</string>
-    <string name="cipher_refresh_failed">Falha na atualização — verifique sua conexão e tente novamente</string>
+    <string name="cipher_refresh_failed">Falha na atualização - verifique sua conexão e tente novamente</string>
     <string name="cipher_clear_cached_title">Limpar script em cache</string>
     <string name="cipher_cache_cleared_msg">Script do reprodutor removido do cache</string>
     <string name="cipher_duration_hms">%1$dh %2$02dm %3$02ds</string>

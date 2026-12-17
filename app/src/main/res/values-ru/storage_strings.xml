@@ -74,9 +74,9 @@
     <string name="storage_export_sheet_title">Экспорт скачанных треков</string>
     <string name="storage_export_note">Они копируются в папку mochy-preserve в выбранном вами месте. Ваши загрузки останутся там, где были.</string>
     <string name="storage_export_layout_playlists">Музыка и плейлисты</string>
-    <string name="storage_export_layout_playlists_detail">Отдельная папка для каждого плейлиста и любимых треков, остальное — в папке Music</string>
+    <string name="storage_export_layout_playlists_detail">Отдельная папка для каждого плейлиста и любимых треков, остальное - в папке Music</string>
     <string name="storage_export_layout_albums">Альбомы</string>
-    <string name="storage_export_layout_albums_detail">Отдельная папка для каждого альбома, треки без альбома — в папке Music</string>
+    <string name="storage_export_layout_albums_detail">Отдельная папка для каждого альбома, треки без альбома - в папке Music</string>
     <string name="storage_export_covers">Обложки</string>
     <string name="storage_export_lyrics">Тексты песен</string>
     <string name="storage_export_pick">Выбрать папку</string>

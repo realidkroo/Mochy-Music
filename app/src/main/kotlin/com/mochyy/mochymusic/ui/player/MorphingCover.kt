@@ -1620,7 +1620,7 @@ private fun MiniSongLines(title: String, artist: String, album: String, modifier
         val subtitle = remember(artist, album) {
             listOf(artist, album)
                 .filter { it.isNotBlank() }
-                .joinToString(" — ")
+                .joinToString(" - ")
         }
         if (subtitle.isNotBlank()) {
             Text(

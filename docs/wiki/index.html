@@ -408,7 +408,7 @@
 <tr><th>it adds</th><th>while it's on, mochy…</th></tr>
 <tr><td>a look</td><td>writes its values onto your settings and remembers what they were before. turn it off and your own come back, exactly how you had them. change something by hand while it's on and your change wins, even after it goes off.</td></tr>
 <tr><td>a player (or players)</td><td>adds every player and sub-style to the style picker and switches to the first one. off, your own style comes back.</td></tr>
-<tr><td>a bar or glass</td><td>draws the nav bar, the wide bar and the mini player with your shader or tabs (native agsl on android 13+, gpu fallback on android 10–12, optional static fallback on android 7–9 — see <a href="#modules-compat">android versions</a>).</td></tr>
+<tr><td>a bar or glass</td><td>draws the nav bar, the wide bar and the mini player with your shader or tabs (native agsl on android 13+, gpu fallback on android 10–12, optional static fallback on android 7–9 - see <a href="#modules-compat">android versions</a>).</td></tr>
 <tr><td>floating, sheets, menu, app background</td><td>applies your floating lyrics bubble skin, restyles native bottom sheets and bubble menus, opens your custom <code>sheets</code> over the player, and paints your app background behind non-sensitive screens.</td></tr>
 <tr><td>pages &amp; takeovers</td><td>lists your pages on the module's page, adds <code>inSettings</code> pages under settings, adds your <code>actions</code> to the player's menu, and opens any <code>replaces</code> page in place of mochy's own.</td></tr>
 <tr><td>audio effects</td><td>lists each liveprog script (or signed native processor) under <b>audio fx → mixer → add effect</b> so people can drop it onto any bus with knobs and presets.</td></tr>
@@ -418,7 +418,7 @@
 </table></div>
 
 <h2>Stacking several looks</h2>
-<p>you can have <b>as many look modules on at once as you want</b> — for example, one module for liquid glass, another for a custom font, and a third for a player style. the order in the looks section on the modules page decides who wins whenever two looks touch the same thing:</p>
+<p>you can have <b>as many look modules on at once as you want</b> - for example, one module for liquid glass, another for a custom font, and a third for a player style. the order in the looks section on the modules page decides who wins whenever two looks touch the same thing:</p>
 <ul>
   <li>turning a look on raises it to the top of the looks list so what it brings shows up straight away.</li>
   <li><b>the higher look wins</b> for each individual look setting, the app font, the glass shader, the custom nav bar, the mini player, the floating lyrics skin, the sheet style, the default bubble menu style and the app background.</li>
@@ -889,7 +889,7 @@ gh release upload v1.2 vinyl-night.mochyymodule.zip --clobber</code></pre>
   <span class="badge hi">android 10–12 gles 3.0 + dual-kawase</span>
   <span class="badge">android 7–9 static &amp; standalone shaders</span>
 </div>
-<p>for a long time custom shaders and liquid glass only ran on android 13 and up. now mochy automatically converts module agsl shaders into opengl es 3.0 and runs a lightweight gpu dual-kawase blur on older phones — so the same zip you write works across almost every android version, with <b>zero extra overhead</b> on android 13+.</p>
+<p>for a long time custom shaders and liquid glass only ran on android 13 and up. now mochy automatically converts module agsl shaders into opengl es 3.0 and runs a lightweight gpu dual-kawase blur on older phones - so the same zip you write works across almost every android version, with <b>zero extra overhead</b> on android 13+.</p>
 
 <h2>What runs where</h2>
 <div class="tbl"><table>
@@ -915,7 +915,7 @@ gh release upload v1.2 vinyl-night.mochyymodule.zip --clobber</code></pre>
 <p>mochy's transpiler translates standard agsl automatically: <code>float2..4</code> → <code>vec2..4</code>, <code>half..half4</code> → <code>float..vec4</code>, <code>float2x2..4x4</code> → <code>mat2..4</code>, <code>layout(color)</code>, <code>saturate()</code>, <code>unpremul()</code>, <code>sk_FragCoord</code>, and <code>content.eval(p)</code>. to make sure your shader compiles cleanly on both skia (13+) and gles 3.0 (7–12):</p>
 <ul>
   <li>always write your entry point as <code>half4 main(float2 p)</code> (or <code>float4 main(float2 p)</code>).</li>
-  <li>keep standalone shaders (player backgrounds, player blocks, nav bar shaders, page shaders) free of <code>uniform shader</code> inputs — only bar <code>glass</code> shaders receive <code>uniform shader content;</code>.</li>
+  <li>keep standalone shaders (player backgrounds, player blocks, nav bar shaders, page shaders) free of <code>uniform shader</code> inputs - only bar <code>glass</code> shaders receive <code>uniform shader content;</code>.</li>
   <li>stay within the <a href="#modules-sandbox">sandbox guard</a>: no <code>while</code>/<code>do</code> loops, at most 6 bounded <code>for</code> loops (≤ 128 iterations), at most 32 <code>.eval()</code> calls, no <code>#include</code>/<code>#pragma</code>/<code>#extension</code>/<code>#version</code>, and under 64 KB.</li>
   <li>if a shader fails to compile on either engine, mochy shows your <code>fallback</code> and prints the exact compiler line under <b>module info</b> on your module's page.</li>
 </ul>
@@ -1087,7 +1087,7 @@ gh release upload v1.2 vinyl-night.mochyymodule.zip --clobber</code></pre>
 ]}</code></pre>
 <p>a <code>text</code> block fills in placeholders. the song ones ride the swipe between songs like the title does:</p>
 <pre><code class="json">{ "type": "text", "text": "now spinning · {artist}", "upper": true }
-{ "type": "text", "text": "{title} — from {album}" }
+{ "type": "text", "text": "{title} - from {album}" }
 { "type": "text", "text": "mood: {$mood}" }</code></pre>
 <div class="tbl"><table>
 <tr><th>you write</th><th>it becomes</th></tr>
@@ -1611,7 +1611,7 @@ gh release upload v1.2 vinyl-night.mochyymodule.zip --clobber</code></pre>
 ]}</code></pre>
 <p>without an <code>image</code>, mochy picks a matching built-in icon automatically. <code>imageOn</code> swaps in while it's on: playing, liked, shuffling, repeating, downloaded, pinned, in library or floating lyrics active.</p>
 <h2>The chevron / bubble menu</h2>
-<p>the chevron at the top right opens the bubble popup menu. <code>menu</code> adds up to <b>10 items</b> of your own, each with any <a href="#modules-callers">caller</a> (including <code>openSheet</code> and <code>sheetPage</code>), optional <code>when</code> visibility condition (<code>@playing</code>, <code>@liked</code>, or your own setting) and optional <code>accent</code> colour. style the entire popup (<code>stack</code>, <code>pill</code>, <code>card</code> or <code>grid</code>, backdrop blur, glass items, bottom placement) with <code>menuStyle</code> — see <a href="#modules-bubble-and-sheets">bubble menu &amp; native sheets</a>:</p>
+<p>the chevron at the top right opens the bubble popup menu. <code>menu</code> adds up to <b>10 items</b> of your own, each with any <a href="#modules-callers">caller</a> (including <code>openSheet</code> and <code>sheetPage</code>), optional <code>when</code> visibility condition (<code>@playing</code>, <code>@liked</code>, or your own setting) and optional <code>accent</code> colour. style the entire popup (<code>stack</code>, <code>pill</code>, <code>card</code> or <code>grid</code>, backdrop blur, glass items, bottom placement) with <code>menuStyle</code> - see <a href="#modules-bubble-and-sheets">bubble menu &amp; native sheets</a>:</p>
 <pre><code class="json">"menuStyle": { "layout": "pill", "backdropBlur": 18, "glass": 20, "atBottom": false },
 "menu": [
   { "title": "Sleep timer", "sheet": "sleepTimer" },
@@ -1713,7 +1713,7 @@ half4 main(float2 p) {
     half4 b = half4(cover);
     return mix(a, b, glow) * (0.75 + 0.25 * bass);
 }</code></pre>
-<div class="note warn">keep it light. a background shader runs for every pixel of the screen, every frame the song plays, on slow phones too: no big loops, a handful of maths per pixel. it needs a zip: android 13+ runs native agsl, and android 7–12 automatically converts and runs standalone agsl shaders on opengl es 3.0 — see <a href="#modules-compat">android versions &amp; gpu fallback</a> for the portable agsl checklist. if it doesn't compile, the fallback shows and your module's page says why under module info.</div>
+<div class="note warn">keep it light. a background shader runs for every pixel of the screen, every frame the song plays, on slow phones too: no big loops, a handful of maths per pixel. it needs a zip: android 13+ runs native agsl, and android 7–12 automatically converts and runs standalone agsl shaders on opengl es 3.0 - see <a href="#modules-compat">android versions &amp; gpu fallback</a> for the portable agsl checklist. if it doesn't compile, the fallback shows and your module's page says why under module info.</div>
 </article>
 
 <article class="page" id="modules-player-surface" data-group="Your own player" data-title="Live surfaces">
@@ -1919,16 +1919,16 @@ half4 main(float2 p) {
 <article class="page" id="modules-player-lyrics" data-group="Your own player" data-title="Lyrics your way">
 <h1>Lyrics your way</h1>
 <p class="sub">four ways to show lyrics in your player: expressive, flowing, custom keyframes &amp; shaders, or mochy's own page</p>
-<p>the <code>lyrics</code> block isn't one fixed widget anymore — pick whichever style fits your player:</p>
+<p>the <code>lyrics</code> block isn't one fixed widget anymore - pick whichever style fits your player:</p>
 <div class="compare">
-  <div><span class="tag">"style": "flow"</span><b>Flowing lyrics</b><p>apple-music-style rolling lines with inactive blur, edge fade, karaoke sweep, translations and tap-to-seek — zero keyframes needed. works on pages too.</p></div>
+  <div><span class="tag">"style": "flow"</span><b>Flowing lyrics</b><p>apple-music-style rolling lines with inactive blur, edge fade, karaoke sweep, translations and tap-to-seek - zero keyframes needed. works on pages too.</p></div>
   <div><span class="tag">"style": "custom"</span><b>Custom poses &amp; shaders</b><p>full control over <code>current</code>/<code>past</code>/<code>next</code> poses, <code>lineEnter</code>, per-word <code>wordEnter</code> pop animations, and agsl <code>fill</code> / <code>effect</code> shaders.</p></div>
   <div><span class="tag">"style": "mochy"</span><b>Mochy's own lyrics</b><p>drops mochy's full native lyrics screen right into your player or <code>lyricsPage</code> with its own animations and scroll.</p></div>
 </div>
 <p class="aside">leaving <code>style</code> out gives the classic big expressive sung-through block (<code>height</code> 60–800, <code>size</code> 14–60, <code>color</code>).</p>
 
 <h2>Flowing lyrics (<code>"style": "flow"</code>)</h2>
-<p>flowing lyrics roll smoothly line by line with optional inactive-line blur, soft top/bottom edge fade, word-by-word karaoke sweep, translations and tap-to-seek — without writing keyframes or shaders. they also work inside <a href="#modules-page-blocks">custom pages</a>!</p>
+<p>flowing lyrics roll smoothly line by line with optional inactive-line blur, soft top/bottom edge fade, word-by-word karaoke sweep, translations and tap-to-seek - without writing keyframes or shaders. they also work inside <a href="#modules-page-blocks">custom pages</a>!</p>
 <pre><code class="json">{ "type": "lyrics", "style": "flow", "height": 260,
   "size": 19, "weight": "semibold", "color": "inkSoft", "active": "ink",
   "blur": 3, "pastBlur": 4.5, "nextBlur": 2,
@@ -2052,7 +2052,7 @@ half4 main(float2 p) {
 <tr><td><code>designWidth</code></td><td>the screen width in dp you laid it out on, 200–1600. the part grows or shrinks by screen ÷ this, kept between 0.6 and 1.8</td></tr>
 <tr><td><code>scale</code></td><td>its own size on top, 0.5–2 (1). <code>"$key"</code> (or <code>{ "value": 1, "setting": "key" }</code>) follows one of your settings, so people can resize it</td></tr>
 </table></div>
-<p>it works on a <b>player</b> (and each sub-style), the <b>nav bar</b> and <b>pages</b>. on a player, <code>designWidth</code> fits to the phone's <b>short side</b> so turning the phone sideways doesn't blow your blocks up. the lyrics block has its own <code>textScale</code> for the words. what has to line up with mochy — the screen's edges, the room for the chevron and the status bar — stays where it is; only your blocks scale.</p>
+<p>it works on a <b>player</b> (and each sub-style), the <b>nav bar</b> and <b>pages</b>. on a player, <code>designWidth</code> fits to the phone's <b>short side</b> so turning the phone sideways doesn't blow your blocks up. the lyrics block has its own <code>textScale</code> for the words. what has to line up with mochy - the screen's edges, the room for the chevron and the status bar - stays where it is; only your blocks scale.</p>
 <h2>Sliders</h2>
 <p>a setting with <code>"type": "slider"</code> is drawn as a slider on your module's page, in your customise sheet and on your pages. its value is a number, kept as text like any other setting, so <code>when</code>, <code>{$key}</code> and servers see it too.</p>
 <div class="tbl"><table>
@@ -2074,7 +2074,7 @@ half4 main(float2 p) {
 </div>
 
 <h2>Your own sheets (<code>sheets</code>)</h2>
-<p>put up to 12 sheets at the top level of your manifest under <code>sheets</code>, keyed by an id (<code>a–z</code>, <code>0–9</code>, <code>-</code> and <code>_</code>, up to 40 chars). open one with <code>"openSheet": "&lt;id&gt;"</code> from <a href="#modules-callers">any player caller</a>: a button, a tappable box, a header block, a chevron menu item, or a row in your top-level <code>actions</code>. any active module can bring sheets — it doesn't even need a player of its own — and they open over every player style.</p>
+<p>put up to 12 sheets at the top level of your manifest under <code>sheets</code>, keyed by an id (<code>a–z</code>, <code>0–9</code>, <code>-</code> and <code>_</code>, up to 40 chars). open one with <code>"openSheet": "&lt;id&gt;"</code> from <a href="#modules-callers">any player caller</a>: a button, a tappable box, a header block, a chevron menu item, or a row in your top-level <code>actions</code>. any active module can bring sheets - it doesn't even need a player of its own - and they open over every player style.</p>
 <pre><code class="json">"sheets": {
   "sound": {
     "look": "own",
@@ -2553,7 +2553,7 @@ half4 main(float2 p) {
 <tr><td><code>ambient</code></td><td>ambient tint wash following the current artwork</td><td><code>dim</code> 0–0.9 (0.3)</td></tr>
 <tr><td><code>shader</code></td><td>your agsl, zip only (native on android 13+, gpu fallback on android 7–12)</td><td><code>shader</code> · <code>uniforms</code> · <code>fallback</code>: one colour or a list if the shader can't run or compile</td></tr>
 </table></div>
-<p>add <code>"layers": [ { "type": "gradient", "colors": ["#33FF5CA8", "#00000000"], "opacity": 0.6 } ]</code> (up to 4 layers, opacity 0.05–1) — or pass a list directly to <code>background</code> — to stack grain, colour washes or shaders over your base. colours on pages accept <code>"#RRGGBB"</code> / <code>"#AARRGGBB"</code>, <code>"accent"</code>, or <code>"$settingKey|#fallback"</code>.</p>
+<p>add <code>"layers": [ { "type": "gradient", "colors": ["#33FF5CA8", "#00000000"], "opacity": 0.6 } ]</code> (up to 4 layers, opacity 0.05–1) - or pass a list directly to <code>background</code> - to stack grain, colour washes or shaders over your base. colours on pages accept <code>"#RRGGBB"</code> / <code>"#AARRGGBB"</code>, <code>"accent"</code>, or <code>"$settingKey|#fallback"</code>.</p>
 
 <h2>Core layout &amp; UI blocks</h2>
 <p>every block on a page accepts an optional <code>when</code> condition (<code>"tab=songs"</code>, <code>"!compact"</code>, <code>"showStats"</code>) tied to your module's settings so you can build multi-tab pages and hide sections cleanly.</p>
@@ -2618,7 +2618,7 @@ half4 main(float2 p) {
 ]}</code></pre>
 
 <h2>Menu rows (<code>actions</code>)</h2>
-<p>top-level <code>actions</code> adds up to <b>12 rows</b> to the player's ••• other menu, right under edit player, while your module is on. each row can use <a href="#modules-callers">any caller</a> — an https link, one of your pages, a modal <code>sheetPage</code>, your own player sheet (<code>openSheet</code>), a native <code>sheet</code>, a safe <code>route</code>, a search, a playback control, or a setting toggle:</p>
+<p>top-level <code>actions</code> adds up to <b>12 rows</b> to the player's ••• other menu, right under edit player, while your module is on. each row can use <a href="#modules-callers">any caller</a> - an https link, one of your pages, a modal <code>sheetPage</code>, your own player sheet (<code>openSheet</code>), a native <code>sheet</code>, a safe <code>route</code>, a search, a playback control, or a setting toggle:</p>
 <pre><code class="json">"actions": [
   { "title": "Find the lyrics on Genius", "icon": "images/genius.png", "link": "https://genius.com/search?q={artist}%20{title}" },
   { "title": "Sound mixer sheet", "openSheet": "sound" },
@@ -2637,7 +2637,7 @@ half4 main(float2 p) {
 <article class="page" id="modules-page-blocks" data-group="Interfaces" data-title="Media &amp; live blocks">
 <h1>Media &amp; live blocks</h1>
 <p class="sub">artist banners, live songs &amp; playlists, now playing cards, flowing lyrics, speed dial, stats and tabs</p>
-<p>these blocks pull live data straight from mochy's database, the current playback queue, or whatever playlist/album/artist your <a href="#modules-takeover">takeover page</a> replaced — complete with tap-to-play, long-press context menus, and glass support.</p>
+<p>these blocks pull live data straight from mochy's database, the current playback queue, or whatever playlist/album/artist your <a href="#modules-takeover">takeover page</a> replaced - complete with tap-to-play, long-press context menus, and glass support.</p>
 
 <h2>Editorial artist banner &amp; bio</h2>
 <p><code>artistBanner</code> drops mochy's full editorial artist header onto any page: apple music animated motion cover over the youtube photo, progressive edge blur, avatar, wordmark logo, subscriber/monthly listener stats, and play/like/subscribe buttons. leave <code>artistId</code> out on an <code>artist</code> takeover to follow that artist automatically, or pass a specific YouTube channel id to feature any artist on a custom page.</p>
@@ -2721,7 +2721,7 @@ half4 main(float2 p) {
 { "type": "playlists", "source": "all", "layout": "grid", "when": "libTab=playlists" },
 { "type": "songs", "source": "library", "searchable": true, "when": "libTab=songs" },
 { "type": "albums", "source": "library", "layout": "grid", "when": "libTab=albums" }</code></pre>
-<p><code>items</code> (or <code>tabs</code>) takes 2 to 8 entries — either plain strings or <code>{ "value", "label" }</code> objects. <code>setting</code> (or <code>key</code>) names the module setting to read and update.</p>
+<p><code>items</code> (or <code>tabs</code>) takes 2 to 8 entries - either plain strings or <code>{ "value", "label" }</code> objects. <code>setting</code> (or <code>key</code>) names the module setting to read and update.</p>
 
 <h2>Placeholders on pages</h2>
 <p>use these in any page's <code>title</code>, <code>heading</code>, <code>text</code>, <code>actionButton</code> text, <code>bio</code> title, <code>settingsLink</code> title/subtitle, or <code>link</code>/<code>search</code> template:</p>
@@ -2738,7 +2738,7 @@ half4 main(float2 p) {
 <article class="page" id="modules-custom-settings" data-group="Interfaces" data-title="Custom Settings pages">
 <h1>Custom Settings pages</h1>
 <p class="sub">restyle mochy's Settings hub and embed interactive safe toggles, sliders and pickers</p>
-<p>any module page can replace mochy's main Settings screen with <code>"replaces": ["mochy_settings"]</code> (or <code>"settings_hub"</code>) — or embed real interactive mochy settings anywhere on a regular module page or quick-control modal sheet.</p>
+<p>any module page can replace mochy's main Settings screen with <code>"replaces": ["mochy_settings"]</code> (or <code>"settings_hub"</code>) - or embed real interactive mochy settings anywhere on a regular module page or quick-control modal sheet.</p>
 <div class="note"><b>always safe to escape:</b> whenever a page takes over <code>mochy_settings</code>, mochy pins a small un-hideable native bar at the very top with one-tap <b>Modules</b> and <b>Original</b> buttons. <code>settingsCategories</code> also automatically keeps <b>Modules</b> in its list so a user can never get locked out.</div>
 
 <h2>Settings blocks</h2>
@@ -2779,7 +2779,7 @@ half4 main(float2 p) {
 <tr><th>category</th><th>keys (type &amp; values)</th></tr>
 <tr><td><code>blur</code></td><td><code>blur</code> (toggle, alias <code>disableBlur</code>) · <code>progressiveBlur</code> (toggle) · <code>blurQuality</code> (choice: <code>LOW</code>, <code>HIGH</code>) · <code>blurStrength</code> (slider 10–50 px, alias <code>blurStrengthPx</code>) · <code>elementBlur</code> (toggle) · <code>bottomBar</code> (choice: <code>FROSTED</code>, <code>MODULE</code>)</td></tr>
 <tr><td><code>customisation</code><br><span class="aside">(includes <code>blur</code> when used as a category)</span></td><td><code>pureBlack</code> (toggle) · <code>dynamicTheme</code> (toggle) · <code>playerStyle</code> (choice: <code>FLAGSHIP</code>, <code>TURNTABLE</code>, <code>POSTER</code>, <code>TIMELINE</code>, <code>LYRICS</code>, <code>IPOD</code>, <code>BEDSIDE_TILES</code>, <code>MODULE</code>) · <code>homeStyle</code> (choice: <code>MOCHYY</code>, <code>LISTEN_NOW</code>, <code>HOP_IN</code>) · <code>playlistStyle</code> (choice: <code>FLOW</code>, <code>CLASSIC</code>, <code>MINIMAL</code>) · <code>coverRounding</code> (slider 0–45 dp, alias <code>thumbnailCornerRadius</code>) · <code>playerBackground</code> &amp; <code>flagshipBackground</code> (choice: <code>AMBIENT</code>, <code>APPLE_MUSIC</code>, <code>COVER_GRADIENT</code>, <code>DARK_GRADIENT</code>, <code>SOLID</code>) · <code>animations</code> (toggle) · <code>animationSpeed</code> (slider 0.5–2×) · <code>slimNavBar</code> (toggle) · <code>playerStatusBar</code> (toggle) · <code>playerNavBar</code> (toggle) · <code>swipeDownAnywhere</code> (toggle) · <code>swipeUpFollows</code> (toggle) · <code>highRefreshRate</code> (toggle)</td></tr>
-<tr><td><code>lyrics</code></td><td><code>lyricsMotion</code> (choice: <code>MOTION</code>, <code>LEGACY</code>, <code>BORING</code>, <code>PLAIN</code>) · <code>lyricsBloom</code> (toggle) · <code>lyricsSoftLight</code> (toggle) · <code>lyricsGlow</code> (toggle) · <code>lyricsTextSize</code> (slider 14–44 sp) · <code>lyricsLineSpacing</code> (slider 0.8–2×) · <code>floatingLyrics</code> (toggle — requires overlay permission) · <code>carLyrics</code> (toggle) · <code>romanizeAsMain</code> (toggle) · <code>translateLyrics</code> (toggle) · <code>youtubeCaptionTranslation</code> (toggle) · <code>syncLyricsToVideo</code> (toggle)</td></tr>
+<tr><td><code>lyrics</code></td><td><code>lyricsMotion</code> (choice: <code>MOTION</code>, <code>LEGACY</code>, <code>BORING</code>, <code>PLAIN</code>) · <code>lyricsBloom</code> (toggle) · <code>lyricsSoftLight</code> (toggle) · <code>lyricsGlow</code> (toggle) · <code>lyricsTextSize</code> (slider 14–44 sp) · <code>lyricsLineSpacing</code> (slider 0.8–2×) · <code>floatingLyrics</code> (toggle - requires overlay permission) · <code>carLyrics</code> (toggle) · <code>romanizeAsMain</code> (toggle) · <code>translateLyrics</code> (toggle) · <code>youtubeCaptionTranslation</code> (toggle) · <code>syncLyricsToVideo</code> (toggle)</td></tr>
 <tr><td><code>now_playing</code><br><span class="aside">(includes <code>lyrics</code>, <code>canvas</code>, <code>video</code> as a category)</span></td><td><code>formatBadge</code> (toggle, alias <code>showFormatBadge</code>) · <code>formatSampleRate</code> (toggle)</td></tr>
 <tr><td><code>canvas</code></td><td><code>animatedCanvas</code> (toggle, alias <code>canvas</code>) · <code>canvasWifiOnly</code> (toggle) · <code>canvasBestQuality</code> (toggle)</td></tr>
 <tr><td><code>video</code></td><td><code>youtubeBackground</code> (toggle, alias <code>playVideoBackground</code>) · <code>disableVideoAutoplay</code> (toggle) · <code>studioForVideos</code> (toggle) · <code>videoQuality</code> (choice: <code>AUTO</code>, <code>Q2160</code>, <code>Q1440</code>, <code>Q1080</code>, <code>Q720</code>, <code>Q480</code>, <code>Q360</code>)</td></tr>
@@ -2820,7 +2820,7 @@ half4 main(float2 p) {
 <tr><td><code>album</code></td><td>an album</td><td>title, artists &amp; year, cover, songs</td></tr>
 <tr><td><code>artist</code></td><td>an artist</td><td>full editorial banner/motion/logo, avatar, bio, monthly listeners, subscribers, top songs, albums, playlists, similar artists, like &amp; subscribe</td></tr>
 <tr><td><code>search</code></td><td>family shorthand for search results and <code>search_input</code></td><td>the query as <code>{query}</code> on results</td></tr>
-<tr><td><code>mochy_settings</code> (or <code>settings_hub</code>)</td><td>mochy's main Settings hub (<a href="#modules-custom-settings">custom settings pages</a>)</td><td>interactive settings search, categories, safe toggles/sliders — always pinned under an un-hideable native safety bar (<b>Modules</b> + <b>Original</b>)</td></tr>
+<tr><td><code>mochy_settings</code> (or <code>settings_hub</code>)</td><td>mochy's main Settings hub (<a href="#modules-custom-settings">custom settings pages</a>)</td><td>interactive settings search, categories, safe toggles/sliders - always pinned under an un-hideable native safety bar (<b>Modules</b> + <b>Original</b>)</td></tr>
 <tr><td><code>home</code>, <code>library</code>, <code>library/songs</code>, <code>history</code>, <code>stats</code></td><td>core tabs &amp; activity screens</td><td><code>library</code>, <code>library/songs</code> and <code>history</code> carry live songs/title/count; pair with <a href="#modules-page-blocks">media &amp; live blocks</a></td></tr>
 <tr><td><code>explore</code>, <code>mood_and_genres</code>, <code>new_release</code>, <code>library/playlists</code>, <code>library/added</code>, <code>library/albums</code>, <code>library/artists</code>, <code>library/local/*</code>, <code>library/cached/*</code>, <code>library/imported/*</code>, <code>local_genre</code>, <code>section_detail</code></td><td>browse &amp; library sub-pages</td><td>route arguments as placeholders + all live blocks</td></tr>
 </table></div>
@@ -2848,8 +2848,8 @@ half4 main(float2 p) {
 
 <article class="page" id="modules-callers" data-group="Interfaces" data-title="Every caller">
 <h1>Every caller</h1>
-<p class="sub">buttons, boxes, bubble menu items, player menu rows &amp; custom pages — all wired to Mochy</p>
-<p>anywhere a module can react to a tap — a player <code>button</code>, a tappable <code>box</code>, a <code>menu</code> bubble item, a top-level <code>actions</code> menu row, a page <code>actionButton</code>, or a clickable page <code>card</code> — you can use <b>any</b> of Mochy's sandboxed callers. give one target field per item:</p>
+<p class="sub">buttons, boxes, bubble menu items, player menu rows &amp; custom pages - all wired to Mochy</p>
+<p>anywhere a module can react to a tap - a player <code>button</code>, a tappable <code>box</code>, a <code>menu</code> bubble item, a top-level <code>actions</code> menu row, a page <code>actionButton</code>, or a clickable page <code>card</code> - you can use <b>any</b> of Mochy's sandboxed callers. give one target field per item:</p>
 
 <h2>1. Playback &amp; app controls (<code>"action": "…"</code>)</h2>
 <div class="tbl"><table>
@@ -2863,7 +2863,7 @@ half4 main(float2 p) {
 </table></div>
 
 <h2>2. Native sheets &amp; modal module pages (<code>"sheet"</code> / <code>"sheetPage"</code>)</h2>
-<p>open any native Mochy bottom sheet — or pop open one of your own module pages inside Mochy's native <code>PopupSheet</code> (capped at 2 sheets deep):</p>
+<p>open any native Mochy bottom sheet - or pop open one of your own module pages inside Mochy's native <code>PopupSheet</code> (capped at 2 sheets deep):</p>
 <pre><code class="json">{ "type": "actionButton", "text": "Sleep timer", "sheet": "sleepTimer" }
 { "type": "actionButton", "text": "Quick studio", "sheetPage": "quick-controls" }
 { "type": "button", "sheet": "page:quick-controls" }</code></pre>
@@ -2908,7 +2908,7 @@ half4 main(float2 p) {
 { "type": "button", "toggleSetting": "blur" }
 { "type": "actionButton", "text": "Pure black", "toggleSetting": "pureBlack" }
 { "type": "actionButton", "text": "High quality blur", "setSetting": { "key": "blurQuality", "value": "HIGH" } }</code></pre>
-<p>over 70 allowlisted preference keys across 9 categories (<code>blur</code>, <code>customisation</code>, <code>now_playing</code>, <code>lyrics</code>, <code>canvas</code>, <code>video</code>, <code>playback</code>, <code>behaviour</code>, <code>audio_lab</code>) work here — see the full key-by-key table on <a href="#modules-custom-settings">custom Settings pages</a>. secrets, cookies, proxy, backup and developer flags are strictly unreachable.</p>
+<p>over 70 allowlisted preference keys across 9 categories (<code>blur</code>, <code>customisation</code>, <code>now_playing</code>, <code>lyrics</code>, <code>canvas</code>, <code>video</code>, <code>playback</code>, <code>behaviour</code>, <code>audio_lab</code>) work here - see the full key-by-key table on <a href="#modules-custom-settings">custom Settings pages</a>. secrets, cookies, proxy, backup and developer flags are strictly unreachable.</p>
 
 <h2>5. Pages, searches &amp; links</h2>
 <p><code>"page": "my-page"</code> opens your module page; <code>"search": "{artist} live"</code> searches in mochy; <code>"link": "https://…"</code> opens an external https URL (checked against SSRF and secret exfiltration before launch).</p>
@@ -2922,7 +2922,7 @@ half4 main(float2 p) {
 <p>both of these sit right at the top level of your <code>manifest.json</code> and follow the <a href="#modules-how">stacked looks order</a> (the highest active look that sets one wins).</p>
 
 <h2>Floating lyrics bubble (<code>floating</code>)</h2>
-<p>restyle mochy's system-overlay floating lyrics pill — its colours, gradient, corners, speech-bubble tail, cover shape, progress bar and real android 12+ window blur. try toggling a few of its fields below:</p>
+<p>restyle mochy's system-overlay floating lyrics pill - its colours, gradient, corners, speech-bubble tail, cover shape, progress bar and real android 12+ window blur. try toggling a few of its fields below:</p>
 <div class="demo">
   <div class="demo-row" data-group="fl-fill" style="margin-bottom:10px">
     <button class="opt on press" type="button" data-float-fill="grad">Gradient pill</button>
@@ -3014,7 +3014,7 @@ half4 main(float2 p) {
 <p class="sub">redesign the player's chevron popup menu and restyle mochy's native bottom sheets</p>
 
 <h2>Custom bubble menu (<code>menuStyle</code> / <code>menu</code>)</h2>
-<p>put <code>menuStyle</code> (aliases: <code>menuLook</code>, <code>bubbleMenu</code>) inside a <code>player</code> — or top-level <code>menu</code> to set a default for all players — to turn the player's chevron popup into a classic stack, wide pills, a frosted card, or a control-center tile grid. tap the buttons below to see each layout:</p>
+<p>put <code>menuStyle</code> (aliases: <code>menuLook</code>, <code>bubbleMenu</code>) inside a <code>player</code> - or top-level <code>menu</code> to set a default for all players - to turn the player's chevron popup into a classic stack, wide pills, a frosted card, or a control-center tile grid. tap the buttons below to see each layout:</p>
 <div class="demo">
   <div class="demo-row" data-group="ml" style="justify-content:center">
     <button class="opt on press" type="button" data-menu-layout="stack">stack</button>
@@ -3667,7 +3667,7 @@ half4 main(float2 p) {
 <h2>Network security &amp; domains</h2>
 <p>Starting in 10.3.2, Mochy restricts every web module to its own host plus the exact hostnames listed in <code>domains</code>, and requires HTTPS for public hosts. This protects listeners in three ways:</p>
 <ul>
-  <li><b>No silent third-party tracking or proxy abuse:</b> Previously, a module could return a stream/cover URL or a <code>302</code> redirect to any server on the internet without the user knowing—leaking IP addresses and listening history to undisclosed servers, or abusing the phone to probe arbitrary or local-network hosts.</li>
+  <li><b>No silent third-party tracking or proxy abuse:</b> Previously, a module could return a stream/cover URL or a <code>302</code> redirect to any server on the internet without the user knowing-leaking IP addresses and listening history to undisclosed servers, or abusing the phone to probe arbitrary or local-network hosts.</li>
   <li><b>No MITM or downgrade attacks:</b> Requiring HTTPS on public hosts and blocking <code>https://</code> → <code>http://</code> redirect downgrades keeps searches, settings, and audio streams from being intercepted or modified on public Wi-Fi or ISP networks.</li>
   <li><b>No cross-origin header or body leaks:</b> When a redirect crosses to another host, port, or scheme, Mochy strips all headers except <code>Accept</code>, <code>User-Agent</code>, and <code>Range</code>, and refuses to forward request bodies (except on <code>303</code>).</li>
 </ul>
@@ -3920,12 +3920,12 @@ export default {
 <p>an audio effects module brings effects straight into <b>audio fx → mixer</b>. while it's on, each processor appears under <b>add effect</b> grouped under your module's name, and people can drop it on any bus just like mochy's built-ins: same knob cards, presets, bypass, meters and reordering. turn the module off and its effects cleanly pass audio through until switched back on.</p>
 
 <div class="compare two">
-  <div><span class="tag">liveprog (.eel)</span><b>Script effects (any zip)</b><p>jamesdsp's eel2 language — one tiny text file per effect, runs sandboxed on any phone, no signing key needed, with an on-phone editor and console.</p></div>
+  <div><span class="tag">liveprog (.eel)</span><b>Script effects (any zip)</b><p>jamesdsp's eel2 language - one tiny text file per effect, runs sandboxed on any phone, no signing key needed, with an on-phone editor and console.</p></div>
   <div><span class="tag">native (.so)</span><b>Native C/C++ DSP (code modules)</b><p>heavy dsp via <code>mochy_fx.h</code>: custom meters, full surround channels, and raw bitstream access (like e-ac-3 objects). requires a signed code zip.</p></div>
 </div>
 
 <h2>The manifest</h2>
-<p>add an <code>audio</code> array (or <code>"audio": { "processors": [ ... ] }</code>) to any <code>manifest.json</code> — up to <b>32 processors</b> per module. a module can bring audio effects alongside a look, player, or song source in the same zip:</p>
+<p>add an <code>audio</code> array (or <code>"audio": { "processors": [ ... ] }</code>) to any <code>manifest.json</code> - up to <b>32 processors</b> per module. a module can bring audio effects alongside a look, player, or song source in the same zip:</p>
 <pre><code class="json">{
   "id": "warm-things",
   "name": "Warm things",
@@ -3959,7 +3959,7 @@ export default {
 </table></div>
 
 <h2>Writing a LiveProg (<code>.eel</code>) script</h2>
-<p>knobs are declared at the top of the file before the first <code>@section</code> — mochy turns them into real mixer sliders and pickers automatically:</p>
+<p>knobs are declared at the top of the file before the first <code>@section</code> - mochy turns them into real mixer sliders and pickers automatically:</p>
 <pre><code>desc: Tape warmth
 tags: colour
 
@@ -3998,7 +3998,7 @@ spl1 = tanh(spl1 * k) / k * (1 + t) * 0.5 + spl1 * (1 - t) * 0.5;</code></pre>
 <h2>Testing on your phone</h2>
 <ul>
   <li><b>skip zipping while iterating:</b> open <b>audio fx → mixer → add effect → open a script file</b> to load any <code>.eel</code> straight from storage.</li>
-  <li><b>built-in editor &amp; console:</b> tap <b>edit script</b> on the effect's card — <b>check</b> compiles it with the real engine and highlights the exact line of any error, and <b>show console</b> displays your <code>printf</code> output live.</li>
+  <li><b>built-in editor &amp; console:</b> tap <b>edit script</b> on the effect's card - <b>check</b> compiles it with the real engine and highlights the exact line of any error, and <b>show console</b> displays your <code>printf</code> output live.</li>
   <li><b>decay graph:</b> add <code>tags: reverb</code> or <code>tags: delay</code> at the top of a time-based effect to preview its impulse tail right on the card.</li>
 </ul>
 
@@ -4522,17 +4522,17 @@ unzip -l neon-night.mochyymodule.zip</code></pre>
 <tr><td>"Couldn't update …"</td><td>the same reasons as adding it, the message says which. if your new manifest has another <code>id</code>, it's a different module: keep the id</td></tr>
 <tr><td>my icon or banner doesn't show</td><td>paths are relative to manifest.json and case sensitive. png/jpg/webp/gif under 8 MB</td></tr>
 <tr><td>my settings don't show</td><td><code>settings</code> must be a list of objects, each with a <code>key</code>. <code>quality</code> and <code>atmos</code> show as mochy's own choices instead</td></tr>
-<tr><td>a setting doesn't change the look</td><td>the module has to be on and the option's <code>look</code> must use <a href="#modules-look">look keys</a>. several looks can stay on at once — if another look higher in your list sets the same key, that one wins (drag yours above it or turn the other off)</td></tr>
+<tr><td>a setting doesn't change the look</td><td>the module has to be on and the option's <code>look</code> must use <a href="#modules-look">look keys</a>. several looks can stay on at once - if another look higher in your list sets the same key, that one wins (drag yours above it or turn the other off)</td></tr>
 <tr><td>my player doesn't show up</td><td>your look has to be on, and the player needs at least one block mochy knows. then hold the player: yours is first in the picker</td></tr>
 <tr><td>a block is missing from my player</td><td>its <code>type</code> is misspelled, its <code>when</code> says no right now, it's more than four groups deep, or a required field (an image's <code>image</code>, a button's <code>action</code>, a path's <code>d</code>) is missing</td></tr>
 <tr><td>my path draws nothing</td><td><code>d</code> may only hold path commands and numbers (no <code>&lt;path&gt;</code> tag around it), and the <code>viewBox</code> has to be the one it was drawn in</td></tr>
 <tr><td>my glass box is just a tint</td><td>it blurs your player's background, so with the <code>tones</code> background there's nothing behind it. live blur runs natively on android 12+ and via gpu fallback on android 10–11 (<a href="#modules-compat">android versions &amp; gpu fallback</a>), and the preview in the style picker never blurs</td></tr>
 <tr><td>an animation doesn't move</td><td>loops only move while the song plays and the player is open (or add <code>"run": "always"</code>). check the keyframes name matches, and that the clock you picked has something in it (bass is 0 while paused)</td></tr>
 <tr><td>a state never switches</td><td>check the condition: <code>@paused</code> with the @, a setting's key spelled like in <code>settings</code>, and <code>key=value</code> without spaces around the value you expect</td></tr>
-<tr><td>blur doesn't show</td><td>per-block <code>blur</code> and floating-window blur need android 12+. frosted panels and bar glass work on android 10+, and background image blur works everywhere — full table on <a href="#modules-compat">android versions &amp; gpu fallback</a></td></tr>
+<tr><td>blur doesn't show</td><td>per-block <code>blur</code> and floating-window blur need android 12+. frosted panels and bar glass work on android 10+, and background image blur works everywhere - full table on <a href="#modules-compat">android versions &amp; gpu fallback</a></td></tr>
 <tr><td>my shader shows the fallback</td><td>it needs a zip. standalone shaders run natively on android 13+ and via opengl es 3.0 on android 7–12 (custom lyrics shaders need android 13). check your module's page under <b>module info</b> for the compiler error, and follow the <a href="#modules-compat">portable agsl checklist</a></td></tr>
 <tr><td>my glass doesn't show</td><td>module on? an option (or a look higher in your list) may have set <code>bottomBar</code> back to <code>FROSTED</code>. live glass shaders need android 10+, blur switched on, and a zip (android 7–9 uses your optional <code>glass.fallback</code> or mochy's frost). check <b>module info</b> if the shader failed</td></tr>
-<tr><td><code>openSheet</code> does nothing</td><td><code>openSheet</code> pops a sheet defined in top-level <code>"sheets"</code> over a player screen (not from standalone pages — use <code>sheetPage</code> on pages instead), and its <code>id</code> must match exactly (<a href="#modules-player-sheets">sheets, lyrics &amp; queue pages</a>)</td></tr>
+<tr><td><code>openSheet</code> does nothing</td><td><code>openSheet</code> pops a sheet defined in top-level <code>"sheets"</code> over a player screen (not from standalone pages - use <code>sheetPage</code> on pages instead), and its <code>id</code> must match exactly (<a href="#modules-player-sheets">sheets, lyrics &amp; queue pages</a>)</td></tr>
 <tr><td>floating lyrics skin or toggle doesn't appear</td><td>floating lyrics needs android's <b>display over other apps</b> overlay permission turned on in system settings</td></tr>
 <tr><td>my <code>route</code> or <code>appSetting</code> is ignored</td><td>only allowlisted safe routes (<a href="#modules-callers">every caller</a>) and safe keys (<a href="#modules-custom-settings">custom settings pages</a>) are permitted. login, backup, proxy, cipher and account keys are blocked by the <a href="#modules-sandbox">sandbox</a></td></tr>
 <tr><td>my page isn't in settings</td><td>it needs <code>"inSettings": true</code>, the module on, a valid <code>id</code> and at least one block</td></tr>

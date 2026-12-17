@@ -294,7 +294,7 @@
     <string name="module_script_files_title">Dentro de este paquete</string>
     <string name="module_script_flags_title">Cosas para revisar bien</string>
     <string name="module_script_warn_continue">Lo entiendo, continuar</string>
-    <string name="module_script_blocked_title">Bloqueado — buen intento</string>
+    <string name="module_script_blocked_title">Bloqueado - buen intento</string>
     <string name="module_script_blocked_body">Mochy lo detuvo antes de que se ejecutara porque intentó acceder a datos protegidos, direcciones de la red local o componentes internos de la app.</string>
     <string name="module_script_blocked_reasons">Lo que se detectó</string>
     <string name="modules_confirm_code_note">Ojo: este módulo ejecuta su propio código. Verás una revisión de seguridad antes de agregarlo.</string>

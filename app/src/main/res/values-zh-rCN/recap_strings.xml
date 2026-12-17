@@ -38,7 +38,7 @@
 
     <string name="rc_stats_dominant_genre">主要流派</string>
     <string name="rc_stats_genre_loading">正在整理你的流派…</string>
-    <string name="rc_stats_genre_unavailable">暂时无法确定你的流派——首次需要联网。</string>
+    <string name="rc_stats_genre_unavailable">暂时无法确定你的流派--首次需要联网。</string>
 
     <string name="rc_stats_artist_love">你真的很喜欢听这位音乐人</string>
     <plurals name="rc_stats_artist_row">

@@ -86,7 +86,7 @@ fun PlaybackDiagnosticsScreen(navController: NavController) {
 
                     Spacer(Modifier.height(8.dp))
 
-                    DiagnosticsRow(stringResource(R.string.playback_last_stream), lastValidated?.details ?: "—")
+                    DiagnosticsRow(stringResource(R.string.playback_last_stream), lastValidated?.details ?: "-")
                 }
             }
         }

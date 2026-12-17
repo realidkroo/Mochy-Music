@@ -569,7 +569,7 @@ private val RubyLineHeight = 13.sp
 // extra height for every text line to fit the reading, set through line height so wrapped lines get it too
 private const val RubyHeadroomSp = 14f
 
-/** Gap between the lyric's baseline and its reading. Small on purpose — they read as one unit. */
+/** Gap between the lyric's baseline and its reading. Small on purpose - they read as one unit. */
 private const val RubyBaselineGapPx = 2f
 
 // line height style that opens the gap on the correct side of the glyphs

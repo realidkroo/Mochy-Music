@@ -395,7 +395,7 @@ fun LocalPlaylistMenu(
                         onClick = {
                             val shareText = shareUrl ?: songs.joinToString("\n") { item ->
                                 val artists = item.song.artists.joinToString(", ") { it.name }
-                                if (artists.isNotBlank()) "${item.song.song.title} — $artists" else item.song.song.title
+                                if (artists.isNotBlank()) "${item.song.song.title} - $artists" else item.song.song.title
                             }
                             val sendIntent: Intent = Intent().apply {
                                 action = Intent.ACTION_SEND

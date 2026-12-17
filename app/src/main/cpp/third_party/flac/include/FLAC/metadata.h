@@ -1419,7 +1419,7 @@ FLAC_API FLAC__bool FLAC__metadata_object_application_set_data(FLAC__StreamMetad
 
 /** Resize the seekpoint array.
  *
- *  If the size shrinks, elements will truncated; if it grows, new placeholder
+ *  If the size shrinks, elements will truncated. if it grows, new placeholder
  *  points will be added to the end. If this function returns false, the
  *  object is left untouched.
  *

@@ -25,7 +25,7 @@
     <string name="car_lyrics">Текст</string>
     <string name="car_lyrics_on_player">На экране плеера</string>
     <string name="car_lyrics_none">Для этого трека нет текста.</string>
-    <string name="car_lyrics_player_on">текст песни теперь может отображаться в плеере во время поездки — пока в бете!</string>
+    <string name="car_lyrics_player_on">текст песни теперь может отображаться в плеере во время поездки - пока в бете!</string>
     <string name="car_lyrics_player_off">Отображение текста в плеере выключено.</string>
 
     <string name="car_pair_code">Код сопряжения</string>
