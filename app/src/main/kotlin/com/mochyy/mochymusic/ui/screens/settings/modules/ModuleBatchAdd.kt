@@ -6,7 +6,6 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +23,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,7 +93,7 @@ private val BatchItem.addable: Boolean get() = (result is LinkCheck.Ready && !re
 
 /** the list a batch shows before anything goes in: names that can be added, and plain reasons for the rest */
 @Composable
-internal fun ConfirmBatch(items: List<BatchItem>, adding: Boolean, onAdd: () -> Unit, onCancel: () -> Unit) {
+internal fun ConfirmBatch(items: List<BatchItem>, adding: Boolean, onAdd: () -> Unit) {
     val context = LocalContext.current
     val ready = items.count { it.addable }
     val hasCode = items.any { (it.result as? LinkCheck.Ready)?.let { r -> r.code != null && !r.unverified } == true }
@@ -125,18 +123,6 @@ internal fun ConfirmBatch(items: List<BatchItem>, adding: Boolean, onAdd: () -> 
         text = if (adding) stringResource(R.string.modules_batch_adding) else pluralStringResource(R.plurals.modules_batch_add, ready, ready),
         onClick = onAdd,
         enabled = !adding && ready > 0,
-    )
-    Text(
-        stringResource(R.string.modules_cancel),
-        color = SearchColors.Secondary,
-        fontSize = 14.sp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = !adding, onClick = onCancel)
-            .padding(vertical = 10.dp),
-        textAlign = TextAlign.Center,
     )
 }
 
@@ -180,6 +166,7 @@ private fun packLine(pack: PreparedPack): String = stringResource(
 
 /** a pack the checker turned down, said in words people can act on instead of the checker's own */
 internal fun plainPackProblem(context: Context, reason: String): String {
+    if (reason == context.getString(R.string.module_script_incompatible)) return reason
     val text = reason.lowercase()
     val api = Regex("module api (\\d+), mochy expects api (\\d+)").find(text)
     val id = when {

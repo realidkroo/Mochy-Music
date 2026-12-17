@@ -388,7 +388,7 @@
 
 <h2>Why it's safe</h2>
 <p>nothing from a look, a player, a page, a web module or a plain zip runs inside mochy as code. they only hand back json, stream links and look values, and mochy draws everything with its own parts. that's why anyone can make one and nobody has to trust it with the app.</p>
-<div class="note">the only exceptions: code modules (only loaded when they're signed with mochy's own key, so only i can make them), JS Modules scripts (sandboxed inside that module, no access to your phone or the app, only the internet through mochy), shaders, which run on the gpu and can only paint pixels, and <a href="#packs">packs</a>, which mochy checks byte by byte and only adds a community one after you say yes.</div>
+<div class="note">the only exceptions: code modules (see <a href="#modules-zip">ZIP security and review</a>), JS Modules scripts (sandboxed inside that module, no access to your phone or the app, only the internet through mochy), shaders, which run on the gpu and can only paint pixels, and <a href="#packs">packs</a>, which mochy checks byte by byte and only adds a community one after you say yes.</div>
 </article>
 
 <article class="page" id="modules-how" data-group="Modules" data-title="How modules work">
@@ -805,7 +805,7 @@ echo "built build/neon-night.mochyymodule.zip"</code></pre>
 <tr><td><code>github.com/you/vinyl/blob/main/manifest.json</code></td><td>not a release: treated as a normal link</td></tr>
 </table></div>
 <h2>Debug and release builds</h2>
-<p>a module with its own code has to be signed like the mochy it runs in. if your release has two zips with mochyymodule in the name, mochy takes the one with <code>debug</code> in its name on debug, fast and profileable builds, and the other one on a release build. so <code>js-modules-debug.mochyymodule.zip</code> next to <code>js-modules.mochyymodule.zip</code> just works, for installs and updates alike.</p>
+<p>Only code signed with a recognized Mochy key can run inside the app process. Other compatible <a href="#modules-zip">ZIP modules</a> require separate consent and run in isolation. if your release has two zips with mochyymodule in the name, mochy takes the one with <code>debug</code> in its name on debug, fast and profileable builds, and the other one on a release build. so <code>js-modules-debug.mochyymodule.zip</code> next to <code>js-modules.mochyymodule.zip</code> just works, for installs and updates alike.</p>
 <h2>Shipping an update</h2>
 <ol>
   <li>bump <code>version</code> in your manifest. keep the <code>id</code> the same, always.</li>
@@ -3665,13 +3665,16 @@ half4 main(float2 p) {
   <li>Use the same manifest for <a href="#modules-lyrics">lyrics</a>, <a href="#modules-metadata">credits and covers</a>, <a href="#modules-settings">settings</a> and <a href="#modules-theme">a theme</a>. Declare the resources you serve.</li>
 </ul>
 <h2>Network security &amp; domains</h2>
-<p>Starting in 10.3.2, Mochy restricts every web module to its own host plus the exact hostnames listed in <code>domains</code>, and requires HTTPS for public hosts. This protects listeners in three ways:</p>
+<p>From 10.3.2, web modules can request their own host and the exact hostnames in <code>domains</code>. Public requests require HTTPS.</p>
 <ul>
   <li><b>No silent third-party tracking or proxy abuse:</b> Previously, a module could return a stream/cover URL or a <code>302</code> redirect to any server on the internet without the user knowing-leaking IP addresses and listening history to undisclosed servers, or abusing the phone to probe arbitrary or local-network hosts.</li>
   <li><b>No MITM or downgrade attacks:</b> Requiring HTTPS on public hosts and blocking <code>https://</code> → <code>http://</code> redirect downgrades keeps searches, settings, and audio streams from being intercepted or modified on public Wi-Fi or ISP networks.</li>
   <li><b>No cross-origin header or body leaks:</b> When a redirect crosses to another host, port, or scheme, Mochy strips all headers except <code>Accept</code>, <code>User-Agent</code>, and <code>Range</code>, and refuses to forward request bodies (except on <code>303</code>).</li>
 </ul>
 <div class="note"><b>Module broken with 403 after 10.3.2?</b> Open the installed module’s page in Mochy to see which hostname was blocked, then add every external audio, CDN, or artwork hostname to <code>"domains": [...]</code> in your <code>manifest.json</code> (exact HTTPS hostnames, no wildcards).</div>
+<h3>Review a blocked website</h3>
+<p>Open the module’s page and check <b>Recent network activity</b>. If the developer supplied no website list, a blocked public HTTPS host can appear under <b>Allowed websites</b>. Verify the exact hostname with the developer, turn on its switch, then retry the action. Revoke access with the same switch. Allowing one host leaves its subdomains blocked.</p>
+<p>For a module that declares a list, the developer must add any missing hosts in an update. Include every host used for redirects, playlists, keys and audio segments. Never ask listeners to enable local HTTP to fix a public CDN.</p>
 <h2>Searching and browsing</h2>
 <p>When listeners choose your source, Mochy sends their search words in <code>q</code>. Give each recording a stable ID, including distinct IDs for alternate cuts. Selecting a track uses that ID directly. Search badges come from your metadata. The player separately checks the audio format for automatic upgrades.</p>
 <pre><code class="json">{
@@ -4033,7 +4036,7 @@ spl1 = tanh(spl1 * k) / k * (1 + t) * 0.5 + spl1 * (1 - t) * 0.5;</code></pre>
   <li><b>optional:</b> <code>latency(self)</code> (delay in samples) and <code>read_meters(self, out)</code> (fills one float per declared <code>mochy_fx_meter</code>).</li>
   <li><b>realtime rule:</b> each instance is only ever touched by one thread at a time, and <code>process</code> / <code>process_all</code> / <code>bitstream</code> must <b>never block, lock, or allocate</b>.</li>
 </ul>
-<p>like every code module, native audio libraries must be signed with mochy's own key. mochy itself ships no atmos object decoder; one built on third-party code keeps its licence in its own module.</p>
+<p>native audio libraries must be signed with mochy's own key. mochy itself ships no atmos object decoder; one built on third-party code keeps its licence in its own module.</p>
 <p class="sub">liveprog runs jamesdsp's eel2 engine by james fung, as packaged in jdsp4linux by tim schneeberger (thepbone).</p>
 </article>
 
@@ -4047,20 +4050,29 @@ spl1 = tanh(spl1 * k) / k * (1 + t) * 0.5 + spl1 * (1 - t) * 0.5;</code></pre>
 </ul>
 <pre><code class="json">{ "id": "my-flac", "name": "My FLAC", "icon": "icon.png", "url": "https://my-flac.example", "resources": ["search", "stream"] }</code></pre>
 <h2>Zips with their own code</h2>
-<p>a zip can also bring a whole module written in kotlin against <code>:modules:api</code>, the same kind as a built-in one. mochy only runs that code when it's <b>signed with mochy's own key</b>, so only i can make one.</p>
-<pre><code>js-modules.mochyymodule.zip
-├── manifest.json     // says "code": "module.apk"
-└── module.apk        // the module's code, signed like mochy, never installed</code></pre>
-<pre><code class="json">{ "id": "addons", "name": "JS Modules",
-  "description": "Your links and scripts in one place: songs, lyrics and song info.",
-  "resources": ["search", "stream", "lyrics", "metadata"], "code": "module.apk" }</code></pre>
-<ul>
-  <li><code>name</code> and <code>resources</code> only fill in the sheet before it's added. once it's in, the module says itself what it adds, its icon, banner and settings.</li>
-  <li>signed like your mochy: a debug mochy takes a zip built with the debug key, a release mochy one built with the release key. anything else gets "it has to be signed with the same key as your mochy".</li>
-  <li>it runs on its own copy of everything: its own kotlin, coroutines and libraries, in a class loader that only sees android, java and mochy's bridge. calls go across as json, so a different kotlin version can't break it.</li>
-  <li>a code zip can also ship a look, players, settings, pictures, unpacked data files, and a <code>SurfaceModule</code> to drive a <a href="#modules-player-surface">live surface</a> block right inside its player.</li>
-  <li>updating with the same id swaps the running copy straight away. switch, choices and settings stay. removing deletes its code and everything it kept.</li>
-</ul>
+<p>A ZIP can bundle a Kotlin module built against <code>:modules:api</code>. Only code signed with a recognized Mochy key can run inside the app process. Mochy blocks other executable ZIPs by default, including unsigned ones.</p>
+<h3>Review a community ZIP</h3>
+<ol>
+  <li>Check the developer and download source. A name in a manifest is a claim anyone can make. Compare the certificate fingerprint or unsigned file hash with a trusted copy from the developer.</li>
+  <li>In <b>Settings → Security &amp; privacy → Allow untrusted script modules</b>, choose <b>For one week</b> or <b>Until I turn it off</b>. Read the warning, type <code>allow scripts</code> and confirm.</li>
+  <li>Add one ZIP at a time. Review the module kind and requested websites. Tap the extra count to see all hosts. Only continue if you trust the module, then type <code>accept risk</code> and confirm.</li>
+  <li>Enable the module on its page. Review or revoke individual hosts under <b>Allowed websites</b>. Switching off script access also stops previously approved ZIP scripts. Turning it back on allows those copies to run again.</li>
+</ol>
+<div class="note">Mochy loads community ZIP code in its isolated Android service. A module can still send your searches, song details and information you give it to allowed hosts. Never enter your Mochy password. Each new code file needs review. The switch does not change <a href="#packs">pack signature requirements</a> or the separate <a href="#modules-js">JS Modules</a> importer.</div>
+<h3>Build a compatible ZIP</h3>
+<pre><code>community.mochyymodule.zip
+├── manifest.json
+└── module.apk</code></pre>
+<pre><code class="json">{
+  "id": "example.music",
+  "name": "Example Music",
+  "author": "Example Studio",
+  "resources": ["search", "stream", "lyrics", "metadata"],
+  "domains": ["music.example.org", "cdn.example.org"],
+  "code": "module.apk"
+}</code></pre>
+<p>Use the same unique ID in the manifest and the compiled provider. Declare every feature it implements. Include the module entry metadata and bridge in the APK. Community ZIPs need Android 8 or later, a single DEX on Android 8.0, at most 64 MiB of DEX in total, and no native libraries, mixer effects or account sign-in flow. Use a separate declarative ZIP for custom player assets.</p>
+<p>List exact HTTPS hosts as described in <a href="#modules-web">network security</a>. A community ZIP with no list starts without website access. Sign updates with a stable key so listeners can verify continuity. A changed key or a new unsigned file gets separate storage and website grants.</p>
 </article>
 
 <article class="page" id="modules-js" data-group="Songs, lyrics &amp; info" data-title="Scripts (JS Modules)">
@@ -4186,7 +4198,7 @@ module.exports = {
 <h1>Make your own pack</h1>
 <h2>Community signing and network access</h2>
 <p>Sign the provider APK with one stable certificate. Mochy reads the certificate from the APK, checks it against the approved installation and runs community providers in Android’s isolated process. A different key requires explicit review. An ordinary third-party APK in a module ZIP cannot run inside the app.</p>
-<p>Package <code>src/main/assets/mochy-domains.txt</code> in the signed provider APK. Enter up to 64 exact hostnames, one per line. A community pack without this list has no network destinations. Include streaming and redirect hosts too.</p>
+<p>Package <code>src/main/assets/mochy-domains.txt</code> in the signed provider APK. Enter up to 64 exact hostnames, one per line. A community pack without this list starts with no network destinations. Listeners can review blocked public HTTPS hosts individually on its page. Include streaming and redirect hosts too.</p>
 <pre><code>api.example.org
 audio.example.org
 art.example.org</code></pre>
@@ -4555,7 +4567,7 @@ unzip -l neon-night.mochyymodule.zip</code></pre>
 <p>giving modules full UI and audio power only works because every surface is declarative, bounded, and isolated. here is what mochy enforces automatically on every look, page, shader, script and caller:</p>
 <div class="tbl"><table>
 <tr><th>boundary</th><th>what mochy enforces</th></tr>
-<tr><td><b>No untrusted native code</b></td><td>look modules, pages, menus, floating skins, sheets and backgrounds are pure JSON + assets + validated AGSL shaders. executable code modules and native <code>.so</code> audio libraries require mochy's own signing key.</td></tr>
+<tr><td><b>No untrusted native code</b></td><td>look modules, pages, menus, floating skins, sheets and backgrounds are pure JSON + assets + validated AGSL shaders. native <code>.so</code> audio libraries require a recognized Mochy signing key. Compatible community ZIP code requires isolated execution and explicit approval.</td></tr>
 <tr><td><b>Shader GPU-DoS guard</b></td><td>before Skia (or the GLES 3.0 transpiler) compiles any <code>.agsl</code>/<code>.sksl</code> file, mochy blocks <code>while</code>/<code>do</code> loops, unbounded <code>for</code> loops, loop bounds above 128, more than 6 loops, more than 32 <code>.eval()</code> samples, <code>#include</code>/<code>#pragma</code>/<code>#extension</code>/<code>#version</code> directives, illegal control characters, and files over 64 KB.</td></tr>
 <tr><td><b>LiveProg audio sandbox</b></td><td><code>.eel</code> mixer scripts (up to 512 KB, max 32 processors) cannot access files, folders, threads or sleep. non-finite output (<code>NaN</code>/<code>Inf</code>) is silenced automatically, and scripts too slow for real time are paused with a resume button.</td></tr>
 <tr><td><b>Strict route allowlist</b></td><td><code>route</code> callers, <code>settingsLink</code> blocks and <code>bar</code> tabs only permit safe browsing, library, media and safe settings routes. <code>youtube_login</code>, <code>youtube_sync</code>, <code>backup</code>, <code>proxy_settings</code>, <code>cipher_settings</code>, <code>discord</code>, <code>scrobble_service</code>, <code>account_import</code>, <code>experimental_settings</code>, <code>playback_diagnostics</code>, path traversal (<code>..</code>), query strings and foreign URI schemes are rejected.</td></tr>

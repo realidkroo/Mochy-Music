@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,11 +26,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -56,7 +55,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -64,22 +62,23 @@ import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.modules.ModuleRegistry.LinkCheck
 import com.mochyy.mochymusic.modules.pack.PreparedPack
+import com.mochyy.mochymusic.modules.security.ModuleTraffic
+import com.mochyy.mochymusic.modules.web.WebModuleManifest
 import com.mochyy.mochymusic.pack.PackModuleEntry
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.SheetPillButton
 import com.mochyy.mochymusic.ui.component.TopToaster
-import com.mochyy.mochymusic.ui.component.sheetHandleRoom
+import com.mochyy.mochymusic.ui.component.rememberResourcePainter
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
 import com.mochyy.mochymusic.ui.screens.settings.devspace.openDevUrl
-import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
-import com.mochyy.mochymusic.ui.component.rememberResourcePainter
 import com.mochyy.mochymusic.viewmodels.ModulesViewModel
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal val ProblemColor = Color(0xFFFF8A80)
 private const val ModulesTroubleUrl = "https://mochy.fun/wiki/#modules-trouble"
@@ -91,12 +90,17 @@ internal val ZipTypes = arrayOf("*/*")
 fun PopupSheetState.showFindModulesSheet(
     viewModel: ModulesViewModel,
     onOpenStore: (() -> Unit)? = null,
+    onOpenSecurity: () -> Unit,
     onAdded: (String) -> Unit,
 ) {
     var sheet: PopupSheetHandle? = null
     sheet = showWithHandle {
         FindModulesContent(
             viewModel = viewModel,
+            onOpenSecurity = {
+                sheet?.dismiss()
+                onOpenSecurity()
+            },
             onOpenStore = onOpenStore?.let { open ->
                 {
                     sheet?.dismiss()
@@ -115,7 +119,7 @@ fun PopupSheetState.showFindModulesSheet(
 /** a module that's already been fetched and checked, from the module browser: the same last yes a pasted link gets */
 fun PopupSheetState.showAddCheckedSheet(ready: LinkCheck.Ready, viewModel: ModulesViewModel, onAdded: (String) -> Unit) {
     var sheet: PopupSheetHandle? = null
-    sheet = showWithHandle {
+    sheet = showWithHandle(onClosed = { ready.code?.delete() }) {
         AddCheckedContent(
             ready = ready,
             viewModel = viewModel,
@@ -153,7 +157,7 @@ private fun AddCheckedPackContent(prepared: PreparedPack, viewModel: ModulesView
     val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+    ModuleSheetBody(onGoBack = { if (!adding) onCancel() }) {
         ConfirmAddPack(
             prepared = prepared,
             adding = adding,
@@ -169,7 +173,6 @@ private fun AddCheckedPackContent(prepared: PreparedPack, viewModel: ModulesView
                     problem = context.getString(R.string.modules_code_broken)
                 }
             },
-            onCancel = onCancel,
         )
         problem?.let { ProblemText(it) }
     }
@@ -196,7 +199,7 @@ private fun AddCheckedContent(ready: LinkCheck.Ready, viewModel: ModulesViewMode
         }
     }
 
-    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+    ModuleSheetBody(onGoBack = { if (!adding) onCancel() }) {
         ConfirmAdd(
             ready = ready,
             adding = adding,
@@ -207,7 +210,6 @@ private fun AddCheckedContent(ready: LinkCheck.Ready, viewModel: ModulesViewMode
                     else -> doInstall()
                 }
             },
-            onCancel = onCancel,
         )
         if (ready.localNetwork || ready.phonePort != null) {
             Text(
@@ -238,6 +240,7 @@ private sealed interface AddStep {
 private fun FindModulesContent(
     viewModel: ModulesViewModel,
     onOpenStore: (() -> Unit)?,
+    onOpenSecurity: () -> Unit,
     onAdded: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -308,6 +311,12 @@ private fun FindModulesContent(
     val checkedBatch = batch
     val confirmingPack = readyPack
     val confirming = ready
+    androidx.compose.runtime.DisposableEffect(confirming, checkedBatch) {
+        onDispose {
+            confirming?.code?.delete()
+            checkedBatch?.forEach { (it.result as? LinkCheck.Ready)?.code?.delete() }
+        }
+    }
 
     BackHandler(enabled = checkedBatch == null && confirmingPack == null && confirming == null && step != AddStep.Home) {
         problem = null
@@ -319,22 +328,18 @@ private fun FindModulesContent(
     }
 
     if (checkedBatch != null || confirmingPack != null || confirming != null) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(top = sheetHandleRoom(), bottom = 12.dp),
-        ) {
-            Text(
-                stringResource(R.string.modules_add_new_title),
-                color = Color.White,
-                fontFamily = InterFontFamily,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.03).em,
-            )
-            Spacer(Modifier.height(16.dp))
-
+        fun cancelReview() {
+            if (checking) return
+            checkedBatch?.dropStaged()
+            confirmingPack?.stagedFile?.delete()
+            confirming?.code?.delete()
+            batch = null
+            readyPack = null
+            ready = null
+        }
+        BackHandler { cancelReview() }
+        ModuleSheetBody(::cancelReview) {
+            if (checkedBatch != null) ReviewTitle(stringResource(R.string.modules_add_new_title))
             if (checkedBatch != null) {
                 ConfirmBatch(
                     items = checkedBatch,
@@ -365,10 +370,6 @@ private fun FindModulesContent(
                             addAll()
                         }
                     },
-                    onCancel = {
-                        checkedBatch.dropStaged()
-                        batch = null
-                    },
                 )
             } else if (confirmingPack != null) {
                 ConfirmAddPack(
@@ -398,10 +399,6 @@ private fun FindModulesContent(
                             )
                         }
                     },
-                    onCancel = {
-                        confirmingPack.stagedFile.delete()
-                        readyPack = null
-                    },
                 )
             } else if (confirming != null) {
                 fun doInstall(riskAccepted: Boolean = false) {
@@ -430,7 +427,6 @@ private fun FindModulesContent(
                             else -> doInstall()
                         }
                     },
-                    onCancel = { ready = null },
                 )
             }
         }
@@ -478,6 +474,7 @@ private fun FindModulesContent(
                 creator = current.creator,
                 note = current.note,
                 showHelp = current.showHelp,
+                onOpenSecurity = if (!current.showHelp) onOpenSecurity else null,
                 onGoBack = {
                     problem = null
                     step = current.returnTo
@@ -496,12 +493,7 @@ private fun AddModuleHomeStep(
     onOpenStore: (() -> Unit)?,
     onGoBack: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(top = sheetHandleRoom() + 8.dp, bottom = 12.dp),
-    ) {
+    ModuleSheetBody(onGoBack) {
         Text(
             text = stringResource(R.string.modules_add_new_title),
             color = Color.White,
@@ -587,8 +579,6 @@ private fun AddModuleHomeStep(
             }
         }
 
-        Spacer(Modifier.height(42.dp))
-        ModuleGoBackButton(onClick = onGoBack)
     }
 }
 
@@ -642,12 +632,7 @@ private fun AddModuleByLinkStep(
 ) {
     val context = LocalContext.current
     val linkCount = linksIn(link).size
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(top = sheetHandleRoom() + 8.dp, bottom = 12.dp),
-    ) {
+    ModuleSheetBody(onGoBack) {
         Text(
             text = stringResource(R.string.modules_add_new_title),
             color = Color.White,
@@ -759,8 +744,6 @@ private fun AddModuleByLinkStep(
             lineHeight = 18.sp,
         )
 
-        Spacer(Modifier.height(32.dp))
-        ModuleGoBackButton(onClick = onGoBack)
     }
 }
 
@@ -786,62 +769,82 @@ internal fun ProblemText(text: String) {
     Text(text, color = ProblemColor, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 10.dp, start = 4.dp))
 }
 
-/** what the link turned out to be, and one last yes before it's added */
 @Composable
-private fun ConfirmAdd(ready: LinkCheck.Ready, adding: Boolean, onAdd: () -> Unit, onCancel: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(LabColors.Card)
-            .padding(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ModuleLogo(ready.from, ready.name, size = 46)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(ready.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text(ready.from, color = SearchColors.Secondary, fontSize = 12.sp)
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        FeatureChips(ready.adds)
-        val manifest = remember(ready) { com.mochyy.mochymusic.modules.web.WebModuleManifest.parse(ready.manifestText) }
-        val domains = manifest?.domains.orEmpty()
-        if (ready.needsReview) Text(stringResource(R.string.module_review_needed), color = Color.White)
-        manifest?.support?.let { Text(it.url.take(220), color = SearchColors.Secondary) }
-        if (domains.isNotEmpty()) Text(stringResource(R.string.module_domains, domains.joinToString()), color = Color.White)
-        Spacer(Modifier.height(12.dp))
+private fun ReviewTitle(title: String) {
+    Text(title, color = Color.White, fontFamily = InterFontFamily, fontSize = 26.sp,
+        fontWeight = FontWeight.Bold, letterSpacing = (-0.03).em)
+    Spacer(Modifier.height(20.dp))
+}
+
+@Composable
+private fun RequestedWebsites(hosts: Set<String>) {
+    var expanded by remember(hosts) { mutableStateOf(false) }
+    Spacer(Modifier.height(22.dp))
+    Text(stringResource(R.string.module_requested_access), color = Color.White, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(8.dp))
+    if (hosts.isEmpty()) {
+        Text(stringResource(R.string.module_no_network), color = SearchColors.Secondary, fontSize = 13.sp)
+    }
+    hosts.take(if (expanded) hosts.size else 3).forEach { host ->
         Text(
-            stringResource(if (ready.alreadyAdded) R.string.modules_confirm_update else R.string.modules_confirm_add),
-            color = SearchColors.Secondary,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
+            host, color = Color.White, fontSize = 13.sp,
+            modifier = Modifier.padding(bottom = 6.dp)
+                .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 12.dp, vertical = 6.dp),
         )
-        if (ready.code != null) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                stringResource(R.string.modules_confirm_code_note),
-                color = Color(0xFFFFB340),
-                fontSize = 12.5.sp,
-                lineHeight = 17.sp,
-            )
+    }
+    if (!expanded && hosts.size > 3) {
+        Text(
+            stringResource(R.string.module_more_hosts, hosts.size - 3),
+            color = Color.White, fontSize = 13.sp,
+            modifier = Modifier.clip(RoundedCornerShape(18.dp))
+                .background(Color.White.copy(alpha = 0.12f))
+                .clickable { expanded = true }.padding(horizontal = 14.dp, vertical = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun ConfirmAdd(ready: LinkCheck.Ready, adding: Boolean, onAdd: () -> Unit) {
+    val manifest = remember(ready) { WebModuleManifest.parse(ready.manifestText) }
+    val domains = remember(ready) {
+        setOfNotNull(ready.base?.toHttpUrlOrNull()?.host) + ModuleTraffic.domains(manifest?.domains.orEmpty())
+    }
+    ReviewTitle(stringResource(if (ready.alreadyAdded) R.string.module_review_update else R.string.module_review_add))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        ModuleLogo(ready.from, ready.name, size = 54)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(ready.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+            Text(listOfNotNull(ready.author ?: manifest?.author, ready.from).joinToString(" · "),
+                color = SearchColors.Secondary, fontSize = 13.sp, maxLines = 3)
         }
     }
+    Spacer(Modifier.height(22.dp))
+    Text(stringResource(R.string.module_kind), color = Color.White, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(8.dp))
+    FeatureChips(ready.adds)
+    if (ready.needsReview) Text(stringResource(R.string.module_review_needed), color = Color.White)
+    if (domains.isNotEmpty() || ready.unverified) RequestedWebsites(domains)
+    if (ready.unverified) {
+        Spacer(Modifier.height(14.dp))
+        Text(stringResource(R.string.module_script_isolated), color = Color.White, fontSize = 14.sp)
+        Spacer(Modifier.height(8.dp))
+        val fingerprint = ready.signer ?: ready.approvedHash.orEmpty()
+        val label = if (ready.signer == null) R.string.module_unsigned_hash else R.string.module_script_cert
+        Text(stringResource(label, fingerprint), color = SearchColors.Secondary, fontSize = 12.sp, lineHeight = 17.sp)
+        if (ready.keyChanged) Text(stringResource(R.string.module_identity_change), color = ProblemColor)
+    } else if (ready.code != null) {
+        Text(stringResource(R.string.modules_confirm_code_note), color = Color(0xFFFFB340), fontSize = 13.sp)
+    }
+    manifest?.support?.let { Text(it.url.take(220), color = SearchColors.Secondary) }
+    Spacer(Modifier.height(18.dp))
+    Text(
+        stringResource(if (ready.alreadyAdded) R.string.modules_confirm_update else R.string.modules_confirm_add),
+        color = SearchColors.Secondary, fontSize = 13.sp, lineHeight = 18.sp,
+    )
     Spacer(Modifier.height(16.dp))
     SheetPillButton(text = stringResource(if (adding) R.string.modules_adding else R.string.modules_add, ready.name), onClick = onAdd, enabled = !adding)
-    Text(
-        stringResource(R.string.modules_cancel),
-        color = SearchColors.Secondary,
-        fontSize = 14.sp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onCancel)
-            .padding(vertical = 10.dp),
-        textAlign = TextAlign.Center,
-    )
 }
 
 /** confirmation and trust consent card shown before installing any verified .mochypck pack */
@@ -852,8 +855,8 @@ private fun ConfirmAddPack(
     storeReady: Boolean,
     isTaken: (String?) -> Boolean,
     onInstall: (List<PackModuleEntry>) -> Unit,
-    onCancel: () -> Unit,
 ) {
+    ReviewTitle(stringResource(R.string.module_review_add))
     val index = prepared.index
     val context = LocalContext.current
     val problems = remember(prepared) { prepared.bundled.associate { it.entry to bundledProblem(context, it, storeReady, isTaken) } }
@@ -878,7 +881,6 @@ private fun ConfirmAddPack(
             Column(Modifier.weight(1f)) {
                 Text(index.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 if (prepared.keyChanged) Text(stringResource(R.string.module_key_change, prepared.signerSha256.orEmpty()), color = badgeFg)
-                if (prepared.domains.isNotEmpty()) Text(stringResource(R.string.module_domains, prepared.domains.joinToString()), color = Color.White)
                 Text(
                     "${prepared.fileName} · v${index.version}" + index.author.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
                     color = SearchColors.Secondary,
@@ -901,6 +903,7 @@ private fun ConfirmAddPack(
                 fontWeight = FontWeight.SemiBold,
             )
         }
+        if (!prepared.official) RequestedWebsites(prepared.domains)
         if (index.description.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
             Text(index.description, color = SearchColors.Secondary, fontSize = 13.sp, lineHeight = 18.sp)
@@ -957,17 +960,5 @@ private fun ConfirmAddPack(
         text = stringResource(if (adding) R.string.modules_adding else R.string.modules_add, index.name),
         onClick = { onInstall(prepared.bundled.map { it.entry }.filter { it in chosen && problems[it] == null }) },
         enabled = !adding,
-    )
-    Text(
-        stringResource(R.string.modules_cancel),
-        color = SearchColors.Secondary,
-        fontSize = 14.sp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onCancel)
-            .padding(vertical = 10.dp),
-        textAlign = TextAlign.Center,
     )
 }

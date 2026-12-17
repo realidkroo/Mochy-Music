@@ -427,6 +427,9 @@ internal fun rememberStoreAdd(viewModel: ModuleBrowserViewModel, modules: Module
                     }
                     when (val result = viewModel.fetch(module)) {
                         is LinkCheck.Ready -> overlay.showAddCheckedSheet(result, modules, added)
+                        is LinkCheck.NotSigned -> overlay.showUntrustedBlocked {
+                            navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute)
+                        }
                         is LinkCheck.ReadyPack -> overlay.showAddCheckedPackSheet(result.prepared, modules, added)
                         LinkCheck.Unreachable -> Toast.makeText(context, context.getString(R.string.module_browser_fetch_failed, module.name), Toast.LENGTH_LONG).show()
                         else -> linkProblem(context, result)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
@@ -456,6 +459,9 @@ internal fun rememberPackAdd(viewModel: ModuleBrowserViewModel, modules: Modules
                     }
                     when (val result = viewModel.fetchItem(module, item)) {
                         is LinkCheck.Ready -> overlay.showAddCheckedSheet(result, modules, added)
+                        is LinkCheck.NotSigned -> overlay.showUntrustedBlocked {
+                            navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute)
+                        }
                         is LinkCheck.ReadyPack -> overlay.showAddCheckedPackSheet(result.prepared, modules, added)
                         LinkCheck.Unreachable -> Toast.makeText(context, context.getString(R.string.module_browser_fetch_failed, item.name), Toast.LENGTH_LONG).show()
                         else -> linkProblem(context, result)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }

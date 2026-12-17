@@ -476,12 +476,25 @@ internal object MochyPackManager {
     private fun sandboxBridges(context: Context, packKey: String, apk: File): () -> ModuleBridge =
         { SandboxBridge(context, packKey) { dexEntries(apk) } }
 
+    fun isolatedZip(context: Context, apk: File, hash: String): ModuleBridge =
+        SandboxBridge(context, "zip@$hash", permitted = { com.mochyy.mochymusic.modules.security.UnverifiedCode.active() }) {
+            check(CodeModules.digest(apk) == hash)
+            dexEntries(apk)
+        }
+
     // classes.dex, classes2.dex and on, in the order android itself reads them
     private fun dexEntries(apk: File): List<ByteArray> = ZipFile(apk).use { zip ->
+        var remaining = 64L * 1024 * 1024
         zip.entries().asSequence()
             .filter { !it.isDirectory && DexName.matches(it.name) }
             .sortedBy { it.name.removePrefix("classes").removeSuffix(".dex").toIntOrNull() ?: 1 }
-            .map { entry -> zip.getInputStream(entry).use { it.readBytes() } }
+            .map { entry ->
+                require(entry.size in 1..remaining)
+                remaining -= entry.size
+                val bytes = ByteArray(entry.size.toInt())
+                java.io.DataInputStream(zip.getInputStream(entry)).use { it.readFully(bytes) }
+                bytes
+            }
             .toList()
     }
 

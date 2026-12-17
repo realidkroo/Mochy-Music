@@ -282,6 +282,7 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Passcode lock", "Security & privacy", SecuritySettingsRoute, "lock pin passcode password profile start open", R.string.security_passcode_lock),
     SettingsEntry("Hide from screenshots", "Security & privacy", SecuritySettingsRoute, "screenshot screen recording record black secure recents preview drm", R.string.disable_screenshot),
     SettingsEntry("Block audio recording", "Security & privacy", SecuritySettingsRoute, "audio record capture screen recorder rip drm internal sound", R.string.security_block_audio),
+    SettingsEntry("Allow untrusted script modules", "Security & privacy", SecuritySettingsRoute, "unsigned unverified script zip sandbox modules permission", R.string.security_allow_unverified),
     SettingsEntry("Allow HTTP", "Security & privacy", SecuritySettingsRoute, "http plain cleartext termux localhost 127.0.0.1 local server port home network lan nas tailscale self hosted module", R.string.security_allow_http),
     SettingsEntry("Local network & Tailscale", "Security & privacy", SecuritySettingsRoute, "local network lan tailscale nas home server navidrome self hosted module", R.string.module_local_network),
 

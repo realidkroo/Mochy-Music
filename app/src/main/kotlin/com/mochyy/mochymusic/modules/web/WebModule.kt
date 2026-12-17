@@ -152,7 +152,7 @@ internal class WebModule(
 
     override fun attach(host: ModuleHost) {
         this.host = host
-        com.mochyy.mochymusic.modules.security.ModuleTraffic.restrict(info.id, allowedHosts)
+        com.mochyy.mochymusic.modules.security.ModuleTraffic.restrict(info.id, allowedHosts, owner = base, legacy = manifest.domains.isEmpty())
     }
 
     fun supportIcon(url: String): ByteArray? {

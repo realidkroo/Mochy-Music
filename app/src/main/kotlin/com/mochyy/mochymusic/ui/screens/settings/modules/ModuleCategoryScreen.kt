@@ -90,6 +90,7 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
         overlay.showFindModulesSheet(
             viewModel = viewModel,
             onOpenStore = { navController.navigate(ModuleBrowserRoute) },
+            onOpenSecurity = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute) },
         ) { id -> navController.navigate(moduleRoute(id)) }
     }
     // an integration opens on its manage page, everything else on its module page

@@ -56,14 +56,62 @@ internal fun ProviderDetails(entry: ModuleEntry) {
             modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
                 .background(Color.White.copy(alpha = 0.1f)).clickable { ModuleSupport.open(entry.module) }.padding(18.dp))
     }
-    var expanded by remember(entry.id) { mutableStateOf(false) }
+    var expanded by remember(entry.module) { mutableStateOf(false) }
+    val overlay = com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState.current
+    var permissions by remember(entry.module) { mutableStateOf(ModuleTraffic.hosts(entry.id)) }
+    val policyKey = remember(entry.module) { ModuleTraffic.policyKey(entry.id) }
+    fun askToAllow(host: String) {
+        var sheet: com.mochyy.mochymusic.ui.component.PopupSheetHandle? = null
+        sheet = overlay.showWithHandle {
+            ModuleSheetBody(onGoBack = { sheet?.dismiss() }) {
+                WarningHeader(stringResource(R.string.module_allow_host, host))
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    stringResource(R.string.module_allow_host_detail, entry.module.info.name, host),
+                    color = Color.White.copy(alpha = 0.88f), fontSize = 14.sp, lineHeight = 20.sp,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(24.dp))
+                com.mochyy.mochymusic.ui.component.SheetPillButton(
+                    text = stringResource(R.string.module_approve_host),
+                    onClick = {
+                        ModuleTraffic.setAllowed(entry.id, host, true, policyKey)
+                        permissions = ModuleTraffic.hosts(entry.id)
+                        sheet?.dismiss()
+                    },
+                )
+            }
+        }
+    }
     Column(Modifier.padding(vertical = 10.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
-        .background(Color.White.copy(alpha = 0.08f)).clickable { expanded = !expanded }.padding(16.dp)) {
-        Text(stringResource(R.string.module_traffic), fontWeight = FontWeight.SemiBold, color = Color.White)
+        .background(Color.White.copy(alpha = 0.08f)).clickable {
+            expanded = !expanded
+            permissions = ModuleTraffic.hosts(entry.id)
+        }.padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.module_traffic), fontWeight = FontWeight.SemiBold, color = Color.White,
+                modifier = Modifier.weight(1f))
+            Text(if (expanded) "−" else "+", fontSize = 21.sp, color = Color.White)
+        }
         val hosts = ModuleTraffic.recent(entry.id)
         Text(if (hosts.isEmpty()) stringResource(R.string.module_traffic_empty)
             else hosts.take(if (expanded) 8 else 1).joinToString("\n"),
             fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
+        if (expanded && permissions.isNotEmpty()) {
+            Text(stringResource(R.string.module_network_permissions), color = Color.White,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))
+            permissions.forEach { (host, allowed) ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(host, modifier = Modifier.weight(1f), color = Color.White, fontSize = 14.sp)
+                    androidx.compose.material3.Switch(checked = allowed, onCheckedChange = { on ->
+                        if (on) askToAllow(host) else {
+                            ModuleTraffic.setAllowed(entry.id, host, false, policyKey)
+                            permissions = ModuleTraffic.hosts(entry.id)
+                        }
+                    })
+                }
+            }
+        }
     }
 }
 
