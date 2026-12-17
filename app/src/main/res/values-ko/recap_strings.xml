@@ -6,10 +6,10 @@
     <string name="rc_stats_year_recap">%1$d년 되돌아보기</string>
     <string name="rc_stats_collapse_all">모두 접기</string>
     <string name="rc_stats_expand_all">모두 펼치기</string>
-    <string name="rc_stats_empty_title">아직 %1$s에 재생한 곡이 없습니다.</string>
-    <string name="rc_stats_empty_hint">곡을 몇 개 재생하면 자동으로 채워집니다.</string>
+    <string name="rc_stats_empty_title">아직 %1$s에 재생한 곡이 없어요.</string>
+    <string name="rc_stats_empty_hint">곡을 몇 개 재생하면 자동으로 채워져요.</string>
     <string name="rc_stats_often">얼마나 자주 음악을 들었는지 살펴볼까요?</string>
-    <string name="rc_stats_privacy">이 통계는 앱 사용 기록으로 생성되며 외부 서버에 전송되지 않습니다! 장르 조회에는 아티스트 이름만 사용합니다.</string>
+    <string name="rc_stats_privacy">이 통계는 앱 사용 기록으로 생성되며 외부 서버에 전송되지 않아요! 장르 조회에는 아티스트 이름만 사용해요.</string>
     <string name="rc_stats_cd_profile">프로필</string>
     <string name="rc_stats_cd_collapse">접기</string>
     <string name="rc_stats_cd_expand">펼치기</string>
@@ -31,13 +31,13 @@
     </plurals>
     <string name="rc_stats_dominant_genre">가장 많이 들은 장르</string>
     <string name="rc_stats_genre_loading">장르 정리 중…</string>
-    <string name="rc_stats_genre_unavailable">지금은 장르를 확인할 수 없습니다. 처음 조회할 때는 인터넷 연결이 필요합니다.</string>
+    <string name="rc_stats_genre_unavailable">지금은 장르를 확인할 수 없어요. 처음 조회할 때는 인터넷 연결이 필요해요.</string>
     <string name="rc_stats_artist_love">이 아티스트의 음악을 정말 좋아하시네요</string>
     <plurals name="rc_stats_artist_row">
         <item quantity="other">%1$s · %2$d회 재생</item>
     </plurals>
     <plurals name="rc_stats_artist_summary">
-        <item quantity="other">%3$s의 음악을 %2$d회, 총 %1$s 재생했습니다</item>
+        <item quantity="other">%3$s의 음악을 %2$d회, 총 %1$s 재생했어요</item>
     </plurals>
     <string name="rc_stats_song_number_one">어느새 이 곡이 가장 많이 들은 곡이 되었네요</string>
     <plurals name="rc_stats_song_row">
@@ -45,7 +45,7 @@
     </plurals>
     <string name="rc_stats_song_from">%2$s의 %1$s</string>
     <plurals name="rc_stats_song_summary">
-        <item quantity="other">%2$d회, 총 %1$s 재생했습니다</item>
+        <item quantity="other">%2$d회, 총 %1$s 재생했어요</item>
     </plurals>
     <string name="rc_stats_weekday_month">이번 달 음악을 즐겨 들은 요일</string>
     <string name="rc_stats_weekday_year">올해 음악을 즐겨 들은 요일</string>
@@ -69,7 +69,7 @@
     <string name="rc_story_month_is">%1$s 기록</string>
     <string name="rc_story_out_of_100" formatted="false">전체 100% 중</string>
     <string name="rc_story_weekday_at_this_time">그리고 이 시간대에,</string>
-    <string name="rc_story_weekday_favourite">음악을 가장 즐겨 들은 요일입니다</string>
+    <string name="rc_story_weekday_favourite">음악을 가장 즐겨 들은 요일이에요</string>
     <plurals name="rc_story_hours">
         <item quantity="other">시간</item>
     </plurals>
@@ -96,12 +96,12 @@
     <string name="rc_stats_vs_same_so_far">같은 시점의 %1$s와 거의 같아요</string>
     <string name="rc_stats_repeat_title">이 곡은 도저히 멈출 수 없었죠</string>
     <plurals name="rc_stats_repeat_times">
-        <item quantity="one">%1$d time on %2$s</item>
+        <item quantity="one">%2$s에 %1$d번</item>
         <item quantity="other">%2$s에 %1$d번</item>
     </plurals>
     <string name="rc_stats_new_title">새로운 음악도 많이 만났어요</string>
     <plurals name="rc_stats_new_songs">
-        <item quantity="one">%1$d new song</item>
+        <item quantity="one">새로운 곡 %1$d개</item>
         <item quantity="other">새로운 곡 %1$d개</item>
     </plurals>
     <string name="rc_stats_new_share">들은 음악의 %1$d%%가 처음 듣는 곡이었어요</string>
@@ -112,7 +112,7 @@
     <string name="rc_stats_habit_days_average">하루 평균 약 %1$s</string>
     <string name="rc_stats_habit_streak">최장 연속 기록</string>
     <plurals name="rc_stats_habit_streak_value">
-        <item quantity="one">%1$d day</item>
+        <item quantity="one">%1$d일</item>
         <item quantity="other">%1$d일</item>
     </plurals>
     <string name="rc_stats_habit_streak_hint">연속으로 음악을 들은 날</string>
@@ -137,7 +137,7 @@
     <string name="rc_new_first_play">첫 재생</string>
     <string name="rc_new_your_fav_from">%1$s에서 가장 좋아한 곡</string>
     <plurals name="rc_new_plays_word">
-        <item quantity="one">Play</item>
+        <item quantity="one">재생</item>
         <item quantity="other">재생</item>
     </plurals>
     <string name="rc_new_top">Top</string>
@@ -177,11 +177,11 @@
     <string name="rw_biggest_day">가장 많이\n들은 날</string>
     <string name="rw_again_and_again">듣고 또 듣고\n\n이 아티스트를\n들었어요</string>
     <plurals name="rw_plays_this_year">
-        <item quantity="one">%1$s play this year</item>
+        <item quantity="one">올해 %1$s번 재생</item>
         <item quantity="other">올해 %1$s번 재생</item>
     </plurals>
     <plurals name="rw_minutes_count">
-        <item quantity="one">%1$s minute</item>
+        <item quantity="one">%1$s분</item>
         <item quantity="other">%1$s분</item>
     </plurals>
     <string name="rw_top_artists">나의 최애 아티스트</string>
@@ -189,20 +189,20 @@
     <string name="rw_streak_fav_in">%1$s의 최애</string>
     <string name="rw_songs_total_lead">모두 합쳐 들은 곡</string>
     <plurals name="rw_songs_this_year">
-        <item quantity="one">song this year</item>
+        <item quantity="one">곡, 올해</item>
         <item quantity="other">곡, 올해</item>
     </plurals>
     <string name="rw_became_fav">최애가 됐어요</string>
     <string name="rw_top_song">1위 곡</string>
     <plurals name="rw_song_plays">
-        <item quantity="one">%1$s Play</item>
+        <item quantity="one">%1$s회 재생</item>
         <item quantity="other">%1$s회 재생</item>
     </plurals>
     <string name="rw_by_artist">%1$s</string>
     <string name="rw_album_made_year">이 앨범이\n올해를 만들었어요</string>
     <string name="rw_top_album">1위 앨범</string>
     <plurals name="rw_album_plays">
-        <item quantity="one">%1$s play</item>
+        <item quantity="one">%1$s회 재생</item>
         <item quantity="other">%1$s회 재생</item>
     </plurals>
     <string name="rw_first_play">첫 재생: %1$s</string>
@@ -210,16 +210,27 @@
     <string name="rw_card_title">올해 카드</string>
     <string name="rw_card_sub">상위 곡, 아티스트, 앨범을 한 장에</string>
     <string name="rw_card_top_songs">TOP 곡</string>
+    <string name="rw_card_and_also">그리고</string>
     <string name="rw_card_top_artists">TOP 아티스트</string>
     <string name="rw_card_top_albums">TOP 앨범</string>
     <string name="rw_card_brand">rewrap</string>
     <string name="rw_card_share">공유</string>
     <string name="rw_card_sharing">공유하는 중…</string>
+    <string name="rw_rotate_prompt">Rewrap을 보려면 휴대전화를 돌려 주세요</string>
     <string name="rw_hero_title">올해의\nrewrap이 도착했어요</string>
     <string name="rw_hero_share">공유</string>
+    <string name="rw_banner_title">Rewrap %1$s”</string>
+    <string name="rw_banner_subtitle">이 도착했어요!</string>
     <string name="rw_outro_title">내년에\n또 만나요</string>
     <string name="rw_outro_hint">길게 눌러 공유하면\n깜짝 선물이 있어요!</string>
     <string name="rw_card_user_yearly">%1$s | 연간</string>
     <string name="rw_card_yearly">연간</string>
     <string name="rw_card_minutes_listened">분 감상</string>
+    <string name="rw_card_times_listened">번 들었어요</string>
+    <string name="rw_card_greeting">안녕, 나 %1$s야!</string>
+    <string name="rw_card_greeting_anon">안녕, 나야!</string>
+    <string name="rw_card_minutes_sentence">분, 올해 %1$s님이\n음악을 들은 시간!</string>
+    <string name="rw_card_minutes_sentence_anon">분, 올해\n음악을 들은 시간!</string>
+    <string name="rw_card_times_sentence">번, 올해 %1$s님이\n음악을 들은 횟수!</string>
+    <string name="rw_card_times_sentence_anon">번, 올해\n음악을 들은 횟수!</string>
 </resources>

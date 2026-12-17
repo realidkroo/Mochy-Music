@@ -19,9 +19,9 @@
     <string name="eqx_output">출력</string>
     <string name="eqx_preamp">프리앰프</string>
     <string name="eqx_auto_preamp">자동 프리앰프</string>
-    <string name="eqx_auto_preamp_lowering">%1$s dB 낮추며, 나머지 피크는 리미터가 제어합니다</string>
-    <string name="eqx_auto_preamp_nothing">낮출 필요가 없습니다. 피크는 리미터가 제어합니다</string>
-    <string name="eqx_auto_preamp_off">꺼짐 · 소리가 더 크지만 큰 소리의 곡에서 과도한 증폭이 억제됩니다</string>
+    <string name="eqx_auto_preamp_lowering">%1$s dB 낮추며, 나머지 피크는 리미터가 제어해요</string>
+    <string name="eqx_auto_preamp_nothing">낮출 필요가 없어요. 피크는 리미터가 제어해요</string>
+    <string name="eqx_auto_preamp_off">꺼짐 · 소리가 더 크지만 큰 소리의 곡에서 과도한 증폭이 억제돼요</string>
     <string name="eqx_bands_hint">슬라이더 위를 쓸어 곡선을 그리세요</string>
     <string name="eqx_graph_editor">그래프 편집기</string>
     <string name="eqx_freq_response">주파수 응답</string>
@@ -59,7 +59,7 @@
     <string name="eqx_database_desc">AutoEq · 리뷰어 측정 자료</string>
     <string name="eqx_models_count">모델 %1$s개</string>
     <string name="eqx_try_again">다시 시도</string>
-    <string name="eqx_no_match">“%1$s”에 해당하는 헤드폰이 없습니다</string>
+    <string name="eqx_no_match">“%1$s”에 해당하는 헤드폰이 없어요</string>
     <string name="eqx_search_hint">모델 검색(예: HD 600)</string>
     <string name="eqx_clear">지우기</string>
     <string name="eqx_profiles_count">프로필 %1$d개</string>

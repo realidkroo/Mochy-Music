@@ -10,4 +10,17 @@
     <string name="security_section_network">네트워크</string>
     <string name="security_allow_http">HTTP 허용</string>
     <string name="security_allow_http_desc">모듈이 이 휴대폰(예: Termux)이나 홈 네트워크, Tailscale에 있는 서버에 일반 http로 접속할 수 있게 해요. 인터넷 연결은 항상 https를 사용하며, 이 휴대폰의 모듈은 추가할 때 지정한 포트 하나에만 접속할 수 있어요.</string>
+    <string name="security_section_modules">모듈</string>
+    <string name="security_allow_unverified">신뢰할 수 없는 스크립트 모듈 허용</string>
+    <string name="security_allow_unverified_off">기본적으로 꺼져 있어요. Mochy가 확인할 수 없는 코드가 든 ZIP 모듈을 차단해요.</string>
+    <string name="security_allow_unverified_on">끌 때까지 켜져 있어요. 설치할 때마다 승인이 필요해요.</string>
+    <string name="security_allow_unverified_until">%1$s까지 켜져 있어요. 설치할 때마다 승인이 필요해요.</string>
+    <string name="unverified_sure_title">정말 진행할까요?</string>
+    <string name="module_isolated_warning">신뢰할 수 없는 스크립트는 검색어, 곡 정보, 설정을 허용한 웹사이트와 공유할 수 있어요. Mochy는 이 스크립트를 격리된 상태로 실행해요. 개발자를 믿을 수 있을 때만 계속하세요.</string>
+    <string name="unverified_for_a_week">1주일 동안</string>
+    <string name="module_until_disabled">직접 끌 때까지</string>
+    <string name="warning_type_this">입력: %1$s</string>
+    <string name="unverified_add_title">이 모듈은 신뢰할 수 없는 코드를 실행해요</string>
+    <string name="modules_blocked_not_signed_note">확인하려면 설정 → 보안 및 개인정보 → 신뢰할 수 없는 스크립트 모듈 허용을 여세요. 그런 다음 ZIP을 다시 추가하세요.</string>
+    <string name="modules_batch_unverified_alone">이 모듈은 따로 추가하세요. 먼저 위험에 동의해야 해요.</string>
 </resources>
