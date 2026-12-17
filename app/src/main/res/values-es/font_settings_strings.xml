@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="customise_font">Fuente</string>
+    <string name="customise_font_open_customizer">Abrir personalizador de fuente</string>
+    <string name="customise_font_default">Predeterminada</string>
+    <string name="customise_font_system">Del sistema</string>
+    <string name="customise_font_custom">Personalizada</string>
+    <string name="customise_font_sample">Reproduciendo ahora · ABC 123</string>
+    <string name="customise_font_import">Importar fuente</string>
+    <string name="customise_font_replace">Cambiar</string>
+    <string name="customise_font_remove">Eliminar</string>
+    <string name="customise_font_file_help">Elige un archivo .ttf u .otf de hasta 32 MB.</string>
+    <string name="customise_font_missing">La fuente importada no está disponible en este dispositivo. Importa una fuente para volver a usarla.</string>
+    <string name="customise_font_invalid">Este archivo no es una fuente compatible. Elige un archivo .ttf u .otf.</string>
+    <string name="customise_font_too_large">La fuente supera el límite de 32 MB.</string>
+    <string name="customise_font_storage_error">No se pudo abrir el selector de archivos ni guardar el ajuste de la fuente.</string>
+    <string name="customise_font_role_heading">Título</string>
+    <string name="customise_font_role_subheading">Subtítulo</string>
+    <string name="customise_font_follow_global">Igual que Global</string>
+    <string name="customise_font_picker_title">Fuente de %1$s</string>
+    <string name="customise_font_reset_role">Restablecer fuente de %1$s</string>
+    <string name="customise_font_style_bold">Negrita</string>
+    <string name="customise_font_style_italic">Cursiva</string>
+    <string name="customise_font_style_light">Ligera</string>
+    <string name="customise_font_kind_builtin">Integrada</string>
+    <string name="customise_font_kind_custom">Personalizada</string>
+    <string name="customise_font_single_style">Solo regular</string>
+    <string name="customise_font_summary_custom">%1$s · roles personalizados</string>
+    <string name="customise_font_preview_heading">Hola</string>
+    <string name="customise_font_preview_subheading">Reproducido recientemente</string>
+    <string name="customise_font_role_global">Global</string>
+    <string name="customise_font_following_value">%1$s · Global</string>
+    <string name="customise_font_kind_variable">Variable</string>
+    <string name="customise_font_meta_pair">%1$s · %2$s</string>
+    <string name="customise_font_preview_track_1">Midnight Echoes</string>
+    <string name="customise_font_preview_artist_1">Mochy Mix</string>
+    <string name="customise_font_preview_track_2">Velvet Horizon</string>
+    <string name="customise_font_preview_artist_2">Night Drive</string>
+    <string name="customise_font_preview_track_3">Soft Static</string>
+    <string name="customise_font_preview_artist_3">Lo-Fi Sessions</string>
+</resources>

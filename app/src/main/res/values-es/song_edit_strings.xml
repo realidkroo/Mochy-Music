@@ -21,9 +21,9 @@
     <string name="song_edit_lyrics_unreadable">No se pudo leer el archivo. Intenta con un .lrc o .txt.</string>
     <string name="song_edit_lyrics_keep">Conservar las letras actuales</string>
     <string name="song_edit_lyrics_source">%1$s · %2$s</string>
-    <string name="song_edit_lyrics_word">sincronizada por palabra</string>
-    <string name="song_edit_lyrics_line">sincronizada por línea</string>
-    <string name="song_edit_lyrics_plain">texto plano</string>
+    <string name="song_edit_lyrics_word">Sincronizada por palabra</string>
+    <string name="song_edit_lyrics_line">Sincronizada por línea</string>
+    <string name="song_edit_lyrics_plain">Texto plano</string>
     <string name="song_edit_lyrics_source_desc">Origen de las letras</string>
     <string name="song_edit_offset">Establecer desfase de letra</string>
     <string name="song_edit_offset_value">%1$s s</string>
@@ -71,4 +71,5 @@
     <string name="video_pick_next">Siguiente</string>
     <string name="video_wrong">¿Video incorrecto?</string>
     <string name="video_find">Buscar video</string>
+    <string name="song_edit_lyrics_check">Buscar en otras fuentes</string>
 </resources>

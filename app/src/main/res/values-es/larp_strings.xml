@@ -28,7 +28,7 @@
     <string name="larp_device">Dispositivo</string>
     <string name="larp_route">Ruta</string>
     <string name="larp_dac_mixer">Mezclador DAC</string>
-    <string name="larp_dac_mixer_value">Bit-perfect, %1$d kHz · %2$d-bit</string>
+    <string name="larp_dac_mixer_value">Bit-perfect, %1$d kHz · %2$d bits</string>
     <string name="larp_power">Alimentación</string>
     <string name="larp_jitter">Jitter</string>
     <string name="larp_buffer">Búfer</string>
