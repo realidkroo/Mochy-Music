@@ -3664,6 +3664,14 @@ half4 main(float2 p) {
   <li><code>checkValidLossless</code> defaults to false. When enabled, Mochy requests high stereo or lower unless Android reports a wired, USB or digital output. This is a device check. It cannot guarantee bit-perfect audio. Offer a lossy <code>high</code> option to save bandwidth.</li>
   <li>Use the same manifest for <a href="#modules-lyrics">lyrics</a>, <a href="#modules-metadata">credits and covers</a>, <a href="#modules-settings">settings</a> and <a href="#modules-theme">a theme</a>. Declare the resources you serve.</li>
 </ul>
+<h2>Network security &amp; domains</h2>
+<p>Starting in 10.3.2, Mochy restricts every web module to its own host plus the exact hostnames listed in <code>domains</code>, and requires HTTPS for public hosts. This protects listeners in three ways:</p>
+<ul>
+  <li><b>No silent third-party tracking or proxy abuse:</b> Previously, a module could return a stream/cover URL or a <code>302</code> redirect to any server on the internet without the user knowing—leaking IP addresses and listening history to undisclosed servers, or abusing the phone to probe arbitrary or local-network hosts.</li>
+  <li><b>No MITM or downgrade attacks:</b> Requiring HTTPS on public hosts and blocking <code>https://</code> → <code>http://</code> redirect downgrades keeps searches, settings, and audio streams from being intercepted or modified on public Wi-Fi or ISP networks.</li>
+  <li><b>No cross-origin header or body leaks:</b> When a redirect crosses to another host, port, or scheme, Mochy strips all headers except <code>Accept</code>, <code>User-Agent</code>, and <code>Range</code>, and refuses to forward request bodies (except on <code>303</code>).</li>
+</ul>
+<div class="note"><b>Module broken with 403 after 10.3.2?</b> Open the installed module’s page in Mochy to see which hostname was blocked, then add every external audio, CDN, or artwork hostname to <code>"domains": [...]</code> in your <code>manifest.json</code> (exact HTTPS hostnames, no wildcards).</div>
 <h2>Searching and browsing</h2>
 <p>When listeners choose your source, Mochy sends their search words in <code>q</code>. Give each recording a stable ID, including distinct IDs for alternate cuts. Selecting a track uses that ID directly. Search badges come from your metadata. The player separately checks the audio format for automatic upgrades.</p>
 <pre><code class="json">{
