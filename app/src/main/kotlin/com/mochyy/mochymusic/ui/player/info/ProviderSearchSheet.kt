@@ -161,7 +161,7 @@ fun ProviderSearchSheet(
                     modules.searchCatalog(pid, q).take(20).map { row ->
                         val track = row.track
                         ProviderMatchCandidate(track.id, track.title, splitArtistNames(track.artist),
-                            album = track.album, durationMs = track.durationMs, isrc = track.isrc,
+                            album = track.album, durationMs = track.durationMs, artworkUrl = track.thumbnailUrl, isrc = track.isrc,
                             videoId = com.mochyy.mochymusic.modules.web.ProviderCatalog.mediaId(pid, track.id))
                     }
                 } else searchForProvider(pid, q)
