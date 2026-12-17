@@ -22,6 +22,53 @@ object WidgetActions {
     const val PREVIOUS = "com.mochyy.mochymusic.widget.PREVIOUS"
     const val UPDATE_WIDGET = "com.mochyy.mochymusic.widget.UPDATE_WIDGET"
     const val REPEAT = "com.mochyy.mochymusic.widget.REPEAT"
+    const val SHUFFLE = "com.mochyy.mochymusic.widget.SHUFFLE"
+}
+
+// one request-code slot per action, so the idle card and the service never wire the same button differently
+internal fun slotFor(action: String): Int = when (action) {
+    WidgetActions.PREVIOUS -> 0
+    WidgetActions.PLAY_PAUSE -> 1
+    WidgetActions.NEXT -> 2
+    WidgetActions.LIKE -> 3
+    WidgetActions.REPEAT -> 4
+    WidgetActions.SHUFFLE -> 6
+    else -> 5
+}
+
+// the buttons of each 4x2 style, in one place so the idle card and the service wire the same views
+internal fun buttonsFor4x2(layout: Int): List<Pair<Int, String>> = when (layout) {
+    R.layout.widget_np_4x2 -> listOf(
+        R.id.widget_np_like to WidgetActions.LIKE,
+        R.id.widget_np_prev to WidgetActions.PREVIOUS,
+        R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
+        R.id.widget_np_next to WidgetActions.NEXT,
+    )
+    R.layout.widget_np_4x2_s4 -> listOf(
+        R.id.widget_np_like to WidgetActions.LIKE,
+        R.id.widget_np_shuffle to WidgetActions.SHUFFLE,
+        R.id.widget_np_repeat to WidgetActions.REPEAT,
+        R.id.widget_np_prev to WidgetActions.PREVIOUS,
+        R.id.widget_np_next to WidgetActions.NEXT,
+        R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
+    )
+    R.layout.widget_np_4x2_s5 -> listOf(
+        R.id.widget_np_shuffle to WidgetActions.SHUFFLE,
+        R.id.widget_np_repeat to WidgetActions.REPEAT,
+        R.id.widget_np_prev to WidgetActions.PREVIOUS,
+        R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
+        R.id.widget_np_next to WidgetActions.NEXT,
+    )
+    R.layout.widget_np_4x2_s3, R.layout.widget_np_4x2_s6 -> listOf(
+        R.id.widget_np_prev to WidgetActions.PREVIOUS,
+        R.id.widget_np_next to WidgetActions.NEXT,
+        R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
+    )
+    else -> listOf(
+        R.id.widget_np_prev to WidgetActions.PREVIOUS,
+        R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
+        R.id.widget_np_next to WidgetActions.NEXT,
+    )
 }
 
 // the three now playing widgets, each its own receiver so the launcher lists them apart; they share the other widgets' actions
@@ -39,9 +86,14 @@ abstract class NowPlayingWidgetReceiver : AppWidgetProvider() {
     protected fun bindIdle(context: Context, views: RemoteViews, layout: Int) {
         when (layout) {
             R.layout.widget_np_2x2 -> views.setTextViewText(R.id.widget_np_lyric_a, context.getString(R.string.not_playing))
-            R.layout.widget_np_art_2x2, R.layout.widget_np_art_2x2_s2, R.layout.widget_np_art_2x2_s3, R.layout.widget_np_art_4x2 -> {
+            R.layout.widget_np_art_2x2, R.layout.widget_np_art_2x2_s2, R.layout.widget_np_art_2x2_s3, R.layout.widget_np_art_4x2,
+            R.layout.widget_np_4x2_s2, R.layout.widget_np_4x2_s3, R.layout.widget_np_4x2_s4,
+            R.layout.widget_np_4x2_s5, R.layout.widget_np_4x2_s6 -> {
                 views.setTextViewText(R.id.widget_np_title, context.getString(R.string.not_playing))
                 views.setTextViewText(R.id.widget_np_artist, context.getString(R.string.tap_to_play))
+            }
+            R.layout.widget_np_4x1 -> {
+                views.setTextViewText(R.id.widget_np_title, context.getString(R.string.not_playing))
             }
             R.layout.widget_np_4x2 -> {
                 views.setTextViewText(R.id.widget_np_lyric_a, context.getString(R.string.not_playing))
@@ -74,10 +126,10 @@ abstract class NowPlayingWidgetReceiver : AppWidgetProvider() {
                 val views = RemoteViews(context.packageName, layout)
                 bindIdle(context, views, layout)
                 views.setOnClickPendingIntent(android.R.id.background, NowPlayingWidgetIntents.openApp(context))
-                buttonsFor(layout).forEachIndexed { index, (viewId, action) ->
+                buttonsFor(layout).forEach { (viewId, action) ->
                     views.setOnClickPendingIntent(
                         viewId,
-                        NowPlayingWidgetIntents.broadcast(context, this::class.java, action, index)
+                        NowPlayingWidgetIntents.broadcast(context, this::class.java, action, slotFor(action))
                     )
                 }
                 ids.forEach { appWidgetManager.updateAppWidget(it, views) }
@@ -117,7 +169,8 @@ abstract class NowPlayingWidgetReceiver : AppWidgetProvider() {
             WidgetActions.NEXT,
             WidgetActions.PREVIOUS,
             WidgetActions.LIKE,
-            WidgetActions.REPEAT -> {
+            WidgetActions.REPEAT,
+            WidgetActions.SHUFFLE -> {
                 val serviceIntent = Intent(context, MusicService::class.java).apply {
                     action = intent.action
                     putExtras(intent)
@@ -147,71 +200,6 @@ class NowPlaying2x2WidgetReceiver : NowPlayingWidgetReceiver() {
     }
 }
 
-class NowPlayingArt2x2WidgetReceiver : NowPlayingWidgetReceiver() {
-    override val layoutRes = R.layout.widget_np_art_2x2
-
-    override val styleLayouts = listOf(R.layout.widget_np_art_2x2, R.layout.widget_np_2x2, R.layout.widget_np_art_2x2_s2, R.layout.widget_np_art_2x2_s3)
-
-    override fun buttonsFor(layout: Int) = when (layout) {
-        R.layout.widget_np_2x2, R.layout.widget_np_art_2x2_s3 -> listOf(
-            R.id.widget_np_prev to WidgetActions.PREVIOUS,
-            R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
-            R.id.widget_np_next to WidgetActions.NEXT,
-        )
-        else -> listOf(R.id.widget_np_play to WidgetActions.PLAY_PAUSE)
-    }
-}
-
-class NowPlayingArt2x2S2WidgetReceiver : NowPlayingWidgetReceiver() {
-    override val layoutRes = R.layout.widget_np_art_2x2_s2
-
-    override val styleLayouts = listOf(R.layout.widget_np_art_2x2_s2, R.layout.widget_np_2x2, R.layout.widget_np_art_2x2, R.layout.widget_np_art_2x2_s3)
-
-    override fun buttonsFor(layout: Int) = when (layout) {
-        R.layout.widget_np_2x2, R.layout.widget_np_art_2x2_s3 -> listOf(
-            R.id.widget_np_prev to WidgetActions.PREVIOUS,
-            R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
-            R.id.widget_np_next to WidgetActions.NEXT,
-        )
-        else -> listOf(R.id.widget_np_play to WidgetActions.PLAY_PAUSE)
-    }
-}
-
-class NowPlayingArt2x2S3WidgetReceiver : NowPlayingWidgetReceiver() {
-    override val layoutRes = R.layout.widget_np_art_2x2_s3
-
-    override val styleLayouts = listOf(R.layout.widget_np_art_2x2_s3, R.layout.widget_np_2x2, R.layout.widget_np_art_2x2, R.layout.widget_np_art_2x2_s2)
-
-    override fun buttonsFor(layout: Int) = when (layout) {
-        R.layout.widget_np_2x2, R.layout.widget_np_art_2x2_s3 -> listOf(
-            R.id.widget_np_prev to WidgetActions.PREVIOUS,
-            R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
-            R.id.widget_np_next to WidgetActions.NEXT,
-        )
-        else -> listOf(R.id.widget_np_play to WidgetActions.PLAY_PAUSE)
-    }
-}
-
-class NowPlayingArt4x2WidgetReceiver : NowPlayingWidgetReceiver() {
-    override val layoutRes = R.layout.widget_np_art_4x2
-
-    override val styleLayouts = listOf(R.layout.widget_np_art_4x2, R.layout.widget_np_4x2)
-
-    override fun buttonsFor(layout: Int) = when (layout) {
-        R.layout.widget_np_4x2 -> listOf(
-            R.id.widget_np_prev to WidgetActions.PREVIOUS,
-            R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
-            R.id.widget_np_next to WidgetActions.NEXT,
-            R.id.widget_np_like to WidgetActions.LIKE,
-        )
-        else -> listOf(
-            R.id.widget_np_prev to WidgetActions.PREVIOUS,
-            R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
-            R.id.widget_np_next to WidgetActions.NEXT,
-        )
-    }
-}
-
 class NowPlaying4x1WidgetReceiver : NowPlayingWidgetReceiver() {
     override val layoutRes = R.layout.widget_np_4x1
 
@@ -229,21 +217,13 @@ class NowPlaying4x1WidgetReceiver : NowPlayingWidgetReceiver() {
 class NowPlaying4x2WidgetReceiver : NowPlayingWidgetReceiver() {
     override val layoutRes = R.layout.widget_np_4x2
 
-    override val styleLayouts = listOf(R.layout.widget_np_4x2, R.layout.widget_np_art_4x2)
+    override val styleLayouts = listOf(
+        R.layout.widget_np_4x2, R.layout.widget_np_art_4x2,
+        R.layout.widget_np_4x2_s2, R.layout.widget_np_4x2_s3, R.layout.widget_np_4x2_s4,
+        R.layout.widget_np_4x2_s5, R.layout.widget_np_4x2_s6,
+    )
 
-    override fun buttonsFor(layout: Int) = when (layout) {
-        R.layout.widget_np_art_4x2 -> listOf(
-            R.id.widget_np_prev to WidgetActions.PREVIOUS,
-            R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
-            R.id.widget_np_next to WidgetActions.NEXT,
-        )
-        else -> listOf(
-            R.id.widget_np_like to WidgetActions.LIKE,
-            R.id.widget_np_prev to WidgetActions.PREVIOUS,
-            R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
-            R.id.widget_np_next to WidgetActions.NEXT,
-        )
-    }
+    override fun buttonsFor(layout: Int) = buttonsFor4x2(layout)
 }
 
 // the pending intents the now playing widgets share, whether the receiver or the manager draws them

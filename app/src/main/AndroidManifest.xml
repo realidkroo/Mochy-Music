@@ -1229,45 +1229,6 @@
                 android:resource="@xml/np_2x2_widget_info" />
         </receiver>
 
-        <receiver
-            android:name=".widget.NowPlayingArt2x2WidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_np_art_2x2">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/np_art_2x2_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.NowPlayingArt2x2S2WidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_np_art_2x2_s2">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/np_art_2x2_s2_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.NowPlayingArt2x2S3WidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_np_art_2x2_s3">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/np_art_2x2_s3_widget_info" />
-        </receiver>
-
 
         <receiver
             android:name=".widget.NowPlaying4x1WidgetReceiver"
@@ -1293,19 +1254,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/np_4x2_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.NowPlayingArt4x2WidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_np_art_4x2">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/np_art_4x2_widget_info" />
         </receiver>
 
         <!-- Google Cast Options Provider -->

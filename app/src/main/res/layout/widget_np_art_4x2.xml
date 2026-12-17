@@ -15,37 +15,21 @@
         android:scaleType="centerCrop"
         android:src="@drawable/widget_np_art_placeholder" />
 
-    <ImageView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/widget_np_art_overlay"
-        android:importantForAccessibility="no" />
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingTop="16dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="16dp"
+        android:layout_margin="16dp"
         android:baselineAligned="false">
 
-        <FrameLayout
-            android:layout_width="128dp"
-            android:layout_height="128dp"
-            android:layout_gravity="center_vertical"
-            android:layout_marginStart="1dp">
-
-            <ImageView
-                android:id="@+id/widget_np_art"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:contentDescription="@string/album_art"
-                android:scaleType="centerCrop"
-                android:src="@drawable/widget_np_art_placeholder" />
-
-        </FrameLayout>
+        <ImageView
+            android:id="@+id/widget_np_art"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:adjustViewBounds="true"
+            android:contentDescription="@string/album_art"
+            android:scaleType="centerCrop"
+            android:src="@drawable/widget_np_art_placeholder" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -64,6 +48,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:layout_marginRight="6dp"
                     android:orientation="vertical">
 
                     <TextView
@@ -85,7 +70,8 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:text="@string/widget_np_preview_artist"
-                        android:textColor="#B3FFFFFF"
+                        android:textColor="#FFFFFF"
+                        android:alpha="0.7"
                         android:textSize="12sp"
                         android:textStyle="bold"/>
                 </LinearLayout>
@@ -106,19 +92,21 @@
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="38dp"
+                android:layout_height="40dp"
                 android:gravity="center"
                 android:orientation="horizontal">
 
                 <ImageButton
                     android:id="@+id/widget_np_prev"
-                    android:layout_width="46dp"
+                    android:layout_width="40dp"
                     android:layout_height="match_parent"
                     android:background="@null"
                     android:contentDescription="@string/widget_np_previous"
-                    android:padding="2dp"
+                    android:padding="0dp"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ic_np_prev" />
+                    android:scaleX="1.2"
+                    android:scaleY="1.5"
+                    android:src="@drawable/avd_skip_previous" />
 
                 <ImageButton
                     android:id="@+id/widget_np_play"
@@ -126,19 +114,22 @@
                     android:layout_height="match_parent"
                     android:background="@null"
                     android:contentDescription="@string/play_pause"
-                    android:padding="2dp"
+                    android:padding="4dp"
+                    android:layout_marginHorizontal="4dp"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ic_np_play" />
+                    android:src="@drawable/avd_play_to_pause" />
 
                 <ImageButton
                     android:id="@+id/widget_np_next"
-                    android:layout_width="46dp"
+                    android:layout_width="40dp"
                     android:layout_height="match_parent"
                     android:background="@null"
                     android:contentDescription="@string/widget_np_next"
-                    android:padding="2dp"
+                    android:padding="0dp"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ic_np_next" />
+                    android:scaleX="1.2"
+                    android:scaleY="1.5"
+                    android:src="@drawable/avd_skip_next" />
             </LinearLayout>
 
             <LinearLayout

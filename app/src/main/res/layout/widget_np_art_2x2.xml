@@ -16,12 +16,6 @@
         android:src="@drawable/widget_np_art_placeholder" />
 
     <ImageView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/widget_np_art_overlay"
-        android:importantForAccessibility="no" />
-
-    <ImageView
         android:id="@+id/widget_np_art"
         android:layout_width="56dp"
         android:layout_height="56dp"
@@ -42,9 +36,9 @@
         android:layout_marginEnd="7dp"
         android:background="@drawable/widget_np_play_disc"
         android:contentDescription="@string/play_pause"
-        android:padding="13dp"
+        android:padding="16dp"
         android:scaleType="fitCenter"
-        android:src="@drawable/ic_np_play" />
+        android:src="@drawable/avd_play_to_pause" />
 
     <LinearLayout
         android:layout_width="match_parent"
