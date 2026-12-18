@@ -92,11 +92,11 @@ enum class SkinFlag(val key: String) {
     Lossless("@lossless"),
     /** the song has a few words about it to show, from {about} */
     About("@about"),
-    /** an A-B section loop has start point A set (awaiting B or actively looping) */
+    /** a section loop's start marker is set */
     LoopSet("@loopSet"),
-    /** start point A is set and waiting for end point B */
+    /** the start marker is set and waiting for an end marker */
     LoopAwaiting("@loopAwaiting"),
-    /** an A-B section loop is actively looping */
+    /** a section loop is armed */
     Looping("@looping");
 
     companion object {

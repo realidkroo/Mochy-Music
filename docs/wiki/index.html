@@ -1462,7 +1462,7 @@ gh release upload v1.2 vinyl-night.mochyymodule.zip --clobber</code></pre>
 <tr><td><code>@hasNext</code>, <code>@hasPrev</code></td><td>there is a song coming up next, or one before this one in the queue (<code>@next</code> and <code>@prev</code> work too)</td></tr>
 <tr><td><code>@lossless</code></td><td>the stream playing now is lossless</td></tr>
 <tr><td><code>@about</code></td><td>the song has about text available so <code>{about}</code> isn't empty</td></tr>
-<tr><td><code>@loopSet</code>, <code>@loopAwaiting</code>, <code>@looping</code></td><td>an A–B section loop has A marked (either awaiting B or active), is awaiting B, or is actively looping</td></tr>
+<tr><td><code>@loopSet</code>, <code>@loopAwaiting</code>, <code>@looping</code></td><td>a section has a start marker, is waiting for its end marker, or has both markers and is armed. seeking past the end keeps the markers and disarms the loop until playback is sought back into the range.</td></tr>
 </table></div>
 <div class="tbl"><table>
 <tr><th>you write</th><th>holds while…</th></tr>
@@ -2912,38 +2912,15 @@ half4 main(float2 p) {
 { "type": "actionButton", "text": "High quality blur", "setSetting": { "key": "blurQuality", "value": "HIGH" } }</code></pre>
 <p>over 70 allowlisted preference keys across 9 categories (<code>blur</code>, <code>customisation</code>, <code>now_playing</code>, <code>lyrics</code>, <code>canvas</code>, <code>video</code>, <code>playback</code>, <code>behaviour</code>, <code>audio_lab</code>) work here - see the full key-by-key table on <a href="#modules-custom-settings">custom Settings pages</a>. secrets, cookies, proxy, backup and developer flags are strictly unreachable.</p>
 
-<h2>5. Timestamp seeking, pages, searches &amp; links</h2>
-<p><code>"seek": 45000</code> (milliseconds) or <code>"seek": "1:15.5"</code> jumps straight to a timestamp; <code>"seekBy": -5000</code> or <code>"seekBy": "+15s"</code> shifts relative to the current position. Combine <code>loopStart</code>, <code>loopEnd</code>, <code>loopClear</code> or <code>loopMark</code> with <code>@loopSet</code> / <code>@loopAwaiting</code> / <code>@looping</code> and <code>{loopStart}</code> / <code>{loopEnd}</code> inside any player, page or module sheet:</p>
-<pre><code class="json">{
-  "id": "section-loop",
-  "name": "A–B Loop",
-  "version": "1.0",
-  "actions": [{ "title": "Loop section", "openSheet": "ab-loop" }],
-  "sheets": {
-    "ab-loop": {
-      "look": "mochy",
-      "blocks": [
-        { "type": "text", "text": "Loop section", "size": 17, "weight": "semibold", "color": "ink" },
-        { "type": "space", "size": 8 },
-        { "type": "progress", "style": "thin" },
-        { "type": "space", "size": 8 },
-        { "type": "lyrics", "style": "flow", "height": 170, "size": 13, "align": "start", "timestamps": true, "seek": true, "when": "@lyrics" },
-        { "type": "space", "size": 8, "when": "@lyrics" },
-        { "type": "text", "text": "Start A {loopStart}", "size": 13, "when": "@loopAwaiting" },
-        { "type": "text", "text": "Looping A {loopStart} · B {loopEnd}", "size": 13, "color": "accent", "when": "@looping" },
-        { "type": "space", "size": 10 },
-        { "type": "row", "gap": 8, "blocks": [
-          { "type": "box", "fill": "#FFFFFFFF", "corner": 20, "padding": 12, "action": "loopStart", "when": "!@loopSet",
-            "blocks": [{ "type": "text", "text": "Set A", "size": 14, "weight": "semibold", "color": "#FF0B0B0C" }] },
-          { "type": "box", "fill": "#FFFFFFFF", "corner": 20, "padding": 12, "action": "loopEnd", "when": "@loopAwaiting",
-            "blocks": [{ "type": "text", "text": "Set B", "size": 14, "weight": "semibold", "color": "#FF0B0B0C" }] },
-          { "type": "box", "fill": "#22FFFFFF", "corner": 20, "padding": 12, "action": "loopClear", "when": "@loopSet",
-            "blocks": [{ "type": "text", "text": "Clear loop", "size": 14, "weight": "semibold", "color": "ink" }] }
-        ] }
-      ]
-    }
-  }
-}</code></pre>
+<h2>5. Timestamp seeking, section loops, pages, searches &amp; links</h2>
+<p><code>"seek": 45000</code> (milliseconds) or <code>"seek": "1:15.5"</code> jumps to a timestamp; <code>"seekBy": -5000</code> or <code>"seekBy": "+15s"</code> shifts relative to the current position (clamped to 24 hours and the song's duration). For repeating a section of the current local track, use <code>loopStart</code>, <code>loopEnd</code>, <code>loopClear</code>, or <code>loopMark</code> alongside <code>@loopSet</code> / <code>@loopAwaiting</code> / <code>@looping</code> and <code>{loopStart}</code> / <code>{loopEnd}</code> in player blocks or custom sheets:</p>
+<pre><code class="json">// relative or timestamp seek on any caller (actions, menu, player, sheet, page)
+{ "title": "Skip +15s", "seekBy": "+15s" }
+{ "type": "button", "seek": "1:15.5" }
+
+// section-loop controls and state inside a player layout or module sheet
+{ "type": "text", "text": "Looping {loopStart} – {loopEnd}", "when": "@looping" }
+{ "type": "button", "action": "loopMark" }</code></pre>
 <p><code>"page": "my-page"</code> opens your module page; <code>"search": "{artist} live"</code> searches in mochy; <code>"link": "https://…"</code> opens an external https URL (checked against SSRF and secret exfiltration before launch).</p>
 <h2>6. Your own sheets (<code>"openSheet"</code>)</h2>
 <p><code>"openSheet": "eq"</code> opens the sheet with that id from your top-level <code>sheets</code> over the player, from a button, a tappable box, a header block, a chevron item, or a row your module adds to the ••• other menu. see <a href="#modules-player-sheets">sheets, lyrics &amp; queue pages</a>. a sheet is made of player blocks, so it only opens over the player, not from a page.</p>

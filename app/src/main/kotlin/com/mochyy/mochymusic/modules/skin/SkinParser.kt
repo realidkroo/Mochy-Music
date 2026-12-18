@@ -273,7 +273,8 @@ internal object SkinParser {
             val text = o.string("text")?.take(60)
             val link = o.string("link")?.takeIf { ModuleUrlGuard.isSafeRemoteUrl(it) }
             val hasRichProps = o["sheet"] != null || o["sheetPage"] != null || o["route"] != null || o["page"] != null ||
-                o["search"] != null || o["action"] != null || o["toggle"] != null || o["set"] != null ||
+                o["search"] != null || o["action"] != null || o["seek"] != null || o["seekBy"] != null ||
+                o["toggle"] != null || o["set"] != null ||
                 o["toggleSetting"] != null || o["setSetting"] != null ||
                 o["icon"] != null || o["glass"] != null ||
                 o["colors"] != null || o["color"] != null || o["filled"] != null || o["corner"] != null
@@ -634,9 +635,9 @@ internal object SkinParser {
             val spec = SafeAppSettings.find(setObj.string("key") ?: setObj.string("setting"))
             if (spec != null) return ActionTarget.SetAppSetting(spec.id, setObj.string("value")?.take(60))
         }
+        SkinPlayerParser.buttonKind(o.string("action"))?.let { return ActionTarget.Control(it) }
         parseSeekMs(o["seek"])?.let { return ActionTarget.Seek(it, relative = false) }
         parseSeekOffsetMs(o["seekBy"])?.let { return ActionTarget.Seek(it, relative = true) }
-        SkinPlayerParser.buttonKind(o.string("action"))?.let { return ActionTarget.Control(it) }
         return null
     }
 
@@ -656,10 +657,10 @@ internal object SkinParser {
             val seconds = parts.last().toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 && it < 60.0 } ?: return null
             val mins = parts[parts.size - 2].toLongOrNull()?.takeIf { it >= 0L && (parts.size == 2 || it < 60L) } ?: return null
             val hours = if (parts.size == 3) parts[0].toLongOrNull()?.takeIf { it >= 0L } ?: return null else 0L
-            return ((hours * 3600L + mins * 60L) * 1000L + (seconds * 1000.0).toLong()).coerceIn(0L, MaxSeekMs)
+            return ((hours * 3600.0 + mins * 60.0 + seconds) * 1000.0).coerceAtMost(MaxSeekMs.toDouble()).toLong()
         }
-        val numeric = primitive.longOrNull ?: primitive.doubleOrNull?.takeIf { it.isFinite() }?.toLong() ?: return null
-        return numeric.takeIf { it >= 0L }?.coerceAtMost(MaxSeekMs)
+        val numeric = primitive.doubleOrNull?.takeIf { it.isFinite() && it >= 0.0 } ?: return null
+        return numeric.coerceAtMost(MaxSeekMs.toDouble()).toLong()
     }
 
     /** parses signed milliseconds (e.g. -5000, "+10s", "-2.5s") clamped to [-MaxSeekMs, MaxSeekMs], rejecting 0 */

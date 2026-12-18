@@ -680,7 +680,9 @@ class MusicService :
 
     private var sectionLoopRemoteJob: Job? = null
     private val sectionLoopRunsOnTv by lazy { isTelevision() }
-    private val sectionLoop = SectionLoop({ scope }, ::isLocalSectionPlayback, ::onSectionLoopChanged)
+    private val sectionLoop = SectionLoop({ scope }, ::isLocalSectionPlayback, ::onSectionLoopChanged) { loopPlayer, fade ->
+        playerCrossmixProcessors[loopPlayer]?.sectionLoopFade = fade
+    }
     internal val sectionLoopState = sectionLoop.state
 
     internal fun setSectionLoopStart(): Boolean = applySectionLoopAction { sectionLoop.setStart(player) }
@@ -688,7 +690,7 @@ class MusicService :
     internal fun setSectionLoopEnd(): Boolean = applySectionLoopAction { sectionLoop.setEnd(player) }
 
     internal fun markSectionLoop(): Boolean {
-        if (sectionLoop.isActive) {
+        if (sectionLoop.hasRange) {
             clearSectionLoop()
             return true
         }
@@ -721,13 +723,14 @@ class MusicService :
     internal fun clearSectionLoop() = clearSectionLoop(replan = true)
 
     private fun clearSectionLoop(replan: Boolean) {
+        if (sectionLoopState.value == SectionLoopState.Off && sectionLoopRemoteJob == null) return
         sectionLoopRemoteJob?.cancel()
         sectionLoopRemoteJob = null
         sectionLoop.clear(notify = replan)
     }
 
     private fun onSectionLoopChanged() {
-        if (sectionLoop.isActive) {
+        if (sectionLoop.holdsTrackEnd) {
             crossfadeTriggerJob?.cancel()
             crossfadeTriggerJob = null
             if (crossmixDirectorInit) crossmixDirector.onSettingsChanged()
@@ -1927,12 +1930,8 @@ class MusicService :
         val instantSkip = dataStore.get(SkipSilenceInstantKey, false)
         silenceProcessor.instantModeEnabled = skipSilence && instantSkip
 
-        // 15 s always, so a 24/192 dac stream keeps it even past the 6 mb cap, then up to 60 s while it fits under the cap so a weak signal doesn't stall the song
-        val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setBufferDurationsMs(15_000, 60_000, 1_500, 3_000)
-            .setTargetBufferBytes(6 * 1024 * 1024)
-            .setPrioritizeTimeOverSizeThresholds(true)
-            .build()
+        var loopPlayer: ExoPlayer? = null
+        val loadControl = SectionLoopLoadControl { sectionLoop.isRestarting(loopPlayer) }
 
         val chainProcessor = com.mochyy.mochymusic.playback.audio.AudioFxChainProcessor(
             eq = eqProcessor,
@@ -1962,6 +1961,7 @@ class MusicService :
             // wake the playback loop when the audio buffer needs more, not every 10 ms: it was a third of a core in the background
             .experimentalSetDynamicSchedulingEnabled(true)
             .build()
+        loopPlayer = player
 
         player.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
@@ -3791,6 +3791,9 @@ class MusicService :
     override fun onPlaybackStateChanged(
         @Player.State playbackState: Int,
     ) {
+        if (playbackState == Player.STATE_READY || playbackState == STATE_IDLE) {
+            sectionLoop.finishRestart(player)
+        }
         if (playbackState == Player.STATE_ENDED && player.playWhenReady && sectionLoop.wrapAtTrackEnd(player)) return
         updateEightDReverb(audioLab.eightD.value)
 
@@ -4548,7 +4551,8 @@ class MusicService :
             val silenceProcessor = playerSilenceProcessors[player] ?: return
             while (coroutineContext.isActive && instantSilenceSkipEnabled.value && silenceProcessor.isCurrentlySilent()) {
                 val current = player.currentPosition
-                val target = (current + INSTANT_SILENCE_SKIP_STEP_MS).coerceAtMost(duration - 500)
+                val end = minOf(duration - 500, sectionLoop.armedEndMs ?: duration)
+                val target = (current + INSTANT_SILENCE_SKIP_STEP_MS).coerceAtMost(end)
 
                 if (target <= current) break
 
@@ -4556,7 +4560,7 @@ class MusicService :
                 player.seekTo(target)
                 hops++
 
-                if (hops >= 80 || target >= duration - 500) break
+                if (hops >= 80 || target >= end) break
 
                 delay(INSTANT_SILENCE_SKIP_SETTLE_MS)
             }
@@ -5755,14 +5759,15 @@ class MusicService :
         newPosition: Player.PositionInfo,
         reason: Int
     ) {
-        if (reason == Player.DISCONTINUITY_REASON_SEEK) {
-            if (!isSilenceSkipping && !sectionLoop.isSelfSeeking) {
-                if (oldPosition.mediaItemIndex == newPosition.mediaItemIndex) {
-                    sectionLoop.onSeek(newPosition.positionMs)
-                }
-                crossmixDirector.onUserSeek()
-                scheduleCrossfade()
+        if (reason == Player.DISCONTINUITY_REASON_SEEK && player.playbackState == Player.STATE_READY) {
+            sectionLoop.finishRestart(player)
+        }
+        if (reason == Player.DISCONTINUITY_REASON_SEEK && !sectionLoop.isSelfSeeking) {
+            if (!isSilenceSkipping && oldPosition.mediaItemIndex == newPosition.mediaItemIndex) {
+                sectionLoop.onSeek(newPosition.positionMs)
             }
+            crossmixDirector.onUserSeek()
+            scheduleCrossfade()
         }
         // this comes before the song change itself, the last moment the old song's real end spot is known
         val sameSong = reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION &&
@@ -5784,7 +5789,7 @@ class MusicService :
     }
 
     private fun scheduleCrossfade() {
-        if (roomGuestMode.value || sectionLoop.isActive) {
+        if (roomGuestMode.value || sectionLoop.holdsTrackEnd) {
             crossfadeTriggerJob?.cancel()
             crossfadeTriggerJob = null
             return
@@ -5828,7 +5833,7 @@ class MusicService :
             delay((remainingMs() - fadeMs - 5_000L).coerceAtLeast(0L))
             fun valid() = player === outgoing && outgoing.isPlaying && outgoing.nextMediaItemIndex == nextIdx &&
                 outgoing.currentMediaItem?.mediaId == currentId && outgoing.getMediaItemAt(nextIdx).mediaId == nextId &&
-                !sectionLoop.isActive && !isCrossfading && !crossmixDirector.isTransitioning && !sleepTimer.pauseWhenSongEnd
+                !sectionLoop.holdsTrackEnd && !isCrossfading && !crossmixDirector.isTransitioning && !sleepTimer.pauseWhenSongEnd
             if (!valid() || secondaryPlayer != null) return@launch
             val incoming = createExoPlayer(publish = false)
             secondaryPlayer = incoming
@@ -5868,7 +5873,7 @@ class MusicService :
 
     // "blend skips" can cross over right now: it's on, a song is really playing, and nothing else is mixing or casting; crossmix still gets the song endings
     private fun canBlendSkip(): Boolean =
-        !sectionLoop.isActive && !roomGuestMode.value && skipBlend && !isCrossfading && !crossmixDirector.isTransitioning &&
+        !roomGuestMode.value && skipBlend && !isCrossfading && !crossmixDirector.isTransitioning &&
             castConnectionHandler?.isCasting?.value != true && player.isPlaying
 
     // the blend lasts as long as the fade's Length slider says, not a fixed second and a half
@@ -5885,6 +5890,7 @@ class MusicService :
             else -> player.nextMediaItemIndex
         }
         if (target == C.INDEX_UNSET) return false
+        clearSectionLoop(replan = false)
         crossfadeTriggerJob?.cancel()
         crossfadeTo(target, blendLengthMs(), skipCurve = true)
         return true
@@ -5893,6 +5899,7 @@ class MusicService :
     // a song tapped in the queue or swiped back to blends in the same way; it may not be fetched ahead, so the old song plays on until it starts
     private fun blendJump(index: Int): Boolean {
         if (!canBlendSkip() || index == C.INDEX_UNSET || index >= player.mediaItemCount || index == player.currentMediaItemIndex) return false
+        clearSectionLoop(replan = false)
         crossfadeTriggerJob?.cancel()
         crossfadeTo(index, blendLengthMs(), skipCurve = true)
         return true
@@ -5901,6 +5908,7 @@ class MusicService :
     // a song picked from a list: one the queue starts with crosses over at once, the rest of its queue loading in behind it
     private fun blendIntoQueue(queue: Queue): Boolean {
         if (!canBlendSkip()) return false
+        clearSectionLoop(replan = false)
         crossfadeTriggerJob?.cancel()
         // read before the players swap, so the user's queue comes across in the order it was in
         val manual = upcomingManualItems()
@@ -7031,7 +7039,7 @@ class MusicService :
 
         override fun crossmixBlocker(hasCustomTransition: Boolean): String? {
             when {
-                sectionLoop.isActive -> return "A section loop is active"
+                sectionLoop.holdsTrackEnd -> return "A section loop is active"
                 roomGuestMode.value -> return "Following Listen 2gather host"
                 isCrossfading -> return "A plain crossfade is running"
                 player.repeatMode == REPEAT_MODE_ONE -> return "Repeat one plays the song straight round"

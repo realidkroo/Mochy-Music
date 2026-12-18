@@ -167,7 +167,7 @@ private fun fillPlayer(text: String, context: SkinContext): String {
         val (start, end) = when (val loop = context.live.loopState) {
             SectionLoopState.Off -> "" to ""
             is SectionLoopState.AwaitingEnd -> loopMarker(loop.startMs) to ""
-            is SectionLoopState.Active -> loopMarker(loop.startMs) to loopMarker(loop.endMs)
+            is SectionLoopState.Range -> loopMarker(loop.startMs) to loopMarker(loop.endMs)
         }
         filled = filled
             .replace("{loopStart}", start, ignoreCase = true)

@@ -686,7 +686,15 @@ internal fun rememberPageActionRunner(page: PageContext): (ActionTarget) -> Unit
                     }
                     else -> page.onRequestSheet(target.kind)
                 }
-                is ActionTarget.Control -> if (connection?.runPlaybackControl(target.kind) != true) when (target.kind) {
+                is ActionTarget.Control -> when (target.kind) {
+                    ButtonKind.PlayPause -> connection?.player?.let { if (it.isPlaying) it.pause() else it.play() }
+                    ButtonKind.Play, ButtonKind.Pause, ButtonKind.Previous, ButtonKind.Next,
+                    ButtonKind.Like, ButtonKind.Shuffle, ButtonKind.Repeat, ButtonKind.Restart,
+                    ButtonKind.LoopMark, ButtonKind.LoopStart, ButtonKind.LoopEnd, ButtonKind.LoopClear -> connection?.runPlaybackControl(target.kind)
+                    ButtonKind.Forward -> connection?.let { it.seekTo((it.player.currentPosition + 10_000L).coerceAtLeast(0L)) }
+                    ButtonKind.Rewind -> connection?.let { it.seekTo((it.player.currentPosition - 10_000L).coerceAtLeast(0L)) }
+                    ButtonKind.Forward30 -> connection?.let { it.seekTo((it.player.currentPosition + 30_000L).coerceAtLeast(0L)) }
+                    ButtonKind.Rewind30 -> connection?.let { it.seekTo((it.player.currentPosition - 30_000L).coerceAtLeast(0L)) }
                     ButtonKind.OpenPlayer -> if (playing != null) playerSheet?.expandSoft()
                     ButtonKind.Close, ButtonKind.Back, ButtonKind.Unlock -> page.onDismissSheet?.invoke() ?: page.navController.navigateUp()
                     ButtonKind.Settings -> openRoute("mochy_settings")
@@ -752,7 +760,6 @@ internal fun rememberPageActionRunner(page: PageContext): (ActionTarget) -> Unit
                     ButtonKind.Lyrics, ButtonKind.Queue, ButtonKind.EditPlayer, ButtonKind.Customise, ButtonKind.Editor, ButtonKind.FullVideo, ButtonKind.Rotate -> {
                         if (playing != null) playerSheet?.expandSoft()
                     }
-                    else -> Unit
                 }
             }
         }

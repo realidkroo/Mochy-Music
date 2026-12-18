@@ -211,7 +211,7 @@ private fun rememberTargetOn(target: SkinTarget, context: SkinContext): Boolean 
         ButtonKind.LoopMark, ButtonKind.LoopStart ->
             connection.service.sectionLoopState.collectAsState().value != SectionLoopState.Off
         ButtonKind.LoopEnd ->
-            connection.service.sectionLoopState.collectAsState().value is SectionLoopState.Active
+            connection.service.sectionLoopState.collectAsState().value is SectionLoopState.Range
         else -> false
     }
 }
@@ -438,8 +438,11 @@ private val SafeLockScreenButtons = setOf(
 
 internal fun PlayerConnection.seekModuleTarget(target: ActionTarget.Seek) {
     val end = effectiveDurationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
-    val raw = if (target.relative) effectivePositionMs + target.positionMs else target.positionMs
-    seekTo(raw.coerceIn(0L, end))
+    val position = if (target.relative) {
+        val current = effectivePositionMs.coerceIn(0L, end)
+        current + target.positionMs.coerceIn(-current, end - current)
+    } else target.positionMs.coerceIn(0L, end)
+    seekTo(position)
 }
 
 internal fun PlayerConnection.runPlaybackControl(kind: ButtonKind): Boolean {
@@ -476,15 +479,23 @@ private fun runControl(
     context: SkinContext,
 ) {
     if (context.lockScreen && kind !in SafeLockScreenButtons) return
-    if (connection?.runPlaybackControl(kind) == true) return
     when (kind) {
         ButtonKind.PlayPause, ButtonKind.Play, ButtonKind.Pause,
         ButtonKind.Previous, ButtonKind.Next, ButtonKind.Like,
-        ButtonKind.Shuffle, ButtonKind.Repeat,
-        ButtonKind.Forward, ButtonKind.Rewind, ButtonKind.Forward30, ButtonKind.Rewind30, ButtonKind.Restart,
-        ButtonKind.LoopMark, ButtonKind.LoopStart, ButtonKind.LoopEnd, ButtonKind.LoopClear -> Unit
+        ButtonKind.Shuffle, ButtonKind.Repeat, ButtonKind.Restart,
+        ButtonKind.LoopMark, ButtonKind.LoopStart, ButtonKind.LoopEnd, ButtonKind.LoopClear -> connection?.runPlaybackControl(kind)
         ButtonKind.Lyrics -> context.actions.onLyrics?.invoke()
         ButtonKind.Queue -> context.actions.onQueue?.invoke()
+        ButtonKind.Forward -> {
+            val end = context.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+            connection?.seekTo((context.position.positionMs() + SeekStepMs).coerceAtMost(end))
+        }
+        ButtonKind.Rewind -> connection?.seekTo((context.position.positionMs() - SeekStepMs).coerceAtLeast(0L))
+        ButtonKind.Forward30 -> {
+            val end = context.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+            connection?.seekTo((context.position.positionMs() + SeekBigStepMs).coerceAtMost(end))
+        }
+        ButtonKind.Rewind30 -> connection?.seekTo((context.position.positionMs() - SeekBigStepMs).coerceAtLeast(0L))
         ButtonKind.OtherMenu -> context.actions.onOtherMenu()
         ButtonKind.Artist -> connection?.mediaMetadata?.value?.artists?.firstOrNull()?.id?.let(context.actions.onOpenArtist)
         ButtonKind.Album -> connection?.mediaMetadata?.value?.album?.id?.let(context.actions.onOpenAlbum)

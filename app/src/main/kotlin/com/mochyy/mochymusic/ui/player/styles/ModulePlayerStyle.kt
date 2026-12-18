@@ -196,7 +196,7 @@ internal class SkinContext(
         SkinFlag.About -> songInfo?.hasAbout == true
         SkinFlag.LoopSet -> live.loopState != SectionLoopState.Off
         SkinFlag.LoopAwaiting -> live.loopState is SectionLoopState.AwaitingEnd
-        SkinFlag.Looping -> live.loopState is SectionLoopState.Active
+        SkinFlag.Looping -> (live.loopState as? SectionLoopState.Range)?.armed == true
     }
 }
 

@@ -38,7 +38,12 @@ import com.mochyy.mochymusic.modules.skin.ActionTarget
 import com.mochyy.mochymusic.modules.skin.ActiveSkin
 import com.mochyy.mochymusic.modules.skin.ButtonKind
 import com.mochyy.mochymusic.modules.skin.ModuleMenu
+import com.mochyy.mochymusic.modules.skin.ModuleMenuAction
+import com.mochyy.mochymusic.modules.skin.PageBlock
 import com.mochyy.mochymusic.modules.skin.SheetKind
+import com.mochyy.mochymusic.modules.skin.SkinBlock
+import com.mochyy.mochymusic.modules.skin.SkinPlayer
+import com.mochyy.mochymusic.modules.skin.SkinTarget
 import com.mochyy.mochymusic.playback.SectionLoopState
 import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.component.RemoteFocus
@@ -60,11 +65,7 @@ internal fun ModuleMenuRows(song: MediaMetadata?, onDismiss: () -> Unit, onOpenR
     val loopState = service?.sectionLoopState?.collectAsState()?.value
     // A loop can outlive its module's menu row, or start from a module player or page.
     val offerClearLoop = loopState != null && loopState != SectionLoopState.Off &&
-        actions.none {
-            val target = it.action.target
-            target is ActionTarget.ModuleSheet ||
-                (target is ActionTarget.Control && (target.kind == ButtonKind.LoopClear || target.kind == ButtonKind.LoopMark))
-        }
+        actions.none { it.exposesLoopClear(rangeActive = loopState is SectionLoopState.Range) }
     // the look's player offers its customise sheet here too, next to the module's own rows
     val customise = ActiveSkin.style?.takeIf { it.player.customise != null && onCustomise != null }
     if (actions.isEmpty() && customise == null && !offerClearLoop) return
@@ -85,8 +86,11 @@ internal fun ModuleMenuRows(song: MediaMetadata?, onDismiss: () -> Unit, onOpenR
     actions.forEachIndexed { index, item ->
         if (index > 0 || customise != null || offerClearLoop) Spacer(Modifier.height(8.dp))
         val target = item.action.target
-        val needsRoute = target is ActionTarget.Page || target is ActionTarget.Search || target is ActionTarget.Route
-        val enabled = song != null && (!needsRoute || onOpenRoute != null)
+        val enabled = song != null && when (target) {
+            is ActionTarget.Seek, is ActionTarget.Control -> connection != null
+            is ActionTarget.ModuleSheet, is ActionTarget.Link -> true
+            else -> onOpenRoute != null
+        }
         ModuleMenuRow(item.action.title, item.skin.resolve(item.action.icon), enabled) {
             val now = song ?: return@ModuleMenuRow
             onDismiss()
@@ -186,4 +190,42 @@ private fun fill(template: String, song: MediaMetadata?, encode: Boolean): Strin
         .replace("{artist}", part(song?.artists?.joinToString(", ") { it.name }))
         .replace("{album}", part(song?.album?.title))
         .replace("{id}", part(song?.id))
+}
+
+private fun ModuleMenuAction.exposesLoopClear(rangeActive: Boolean): Boolean {
+    fun isClearKind(kind: ButtonKind): Boolean =
+        kind == ButtonKind.LoopClear || (rangeActive && kind == ButtonKind.LoopMark)
+
+    fun targetHasClear(target: ActionTarget?): Boolean =
+        target is ActionTarget.Control && isClearKind(target.kind)
+
+    fun layoutHasClear(layout: SkinPlayer?): Boolean = layout?.all?.any { block ->
+        val inner = (block as? SkinBlock.Styled)?.inner ?: block
+        when (val target = (inner as? SkinBlock.Button)?.target ?: (inner as? SkinBlock.Box)?.target) {
+            is SkinTarget.Control -> isClearKind(target.kind)
+            is SkinTarget.Action -> targetHasClear(target.target)
+            else -> false
+        }
+    } == true
+
+    fun pageBlocksHaveClear(blocks: List<PageBlock>): Boolean = blocks.any { block ->
+        when (block) {
+            is PageBlock.Conditional -> pageBlocksHaveClear(listOf(block.inner))
+            is PageBlock.ActionButton -> targetHasClear(block.target)
+            is PageBlock.Card -> targetHasClear(block.target) || pageBlocksHaveClear(block.blocks)
+            is PageBlock.Row -> pageBlocksHaveClear(block.blocks)
+            is PageBlock.Column -> pageBlocksHaveClear(block.blocks)
+            is PageBlock.Stack -> pageBlocksHaveClear(block.blocks)
+            else -> false
+        }
+    }
+
+    return when (val target = action.target) {
+        is ActionTarget.Control -> isClearKind(target.kind)
+        is ActionTarget.ModuleSheet -> layoutHasClear(skin.sheets.firstOrNull { it.id == target.id }?.layout)
+        is ActionTarget.Page -> skin.pages.firstOrNull { it.id == target.id }?.let { pageBlocksHaveClear(it.blocks) } == true
+        is ActionTarget.Sheet -> target.kind == SheetKind.ModulePage && target.pageId != null &&
+            skin.pages.firstOrNull { it.id == target.pageId }?.let { pageBlocksHaveClear(it.blocks) } == true
+        else -> false
+    }
 }
