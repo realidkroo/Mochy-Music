@@ -837,6 +837,10 @@ internal object SkinPlayerParser {
         "forward30", "seekforward30" -> ButtonKind.Forward30
         "rewind30", "back30", "seekback30" -> ButtonKind.Rewind30
         "restart", "replay", "seekstart" -> ButtonKind.Restart
+        "loopmark", "loopsection", "abloop", "markloop" -> ButtonKind.LoopMark
+        "loopstart", "setloopa", "loopa" -> ButtonKind.LoopStart
+        "loopend", "setloopb", "loopb" -> ButtonKind.LoopEnd
+        "loopclear", "clearloop" -> ButtonKind.LoopClear
         "othermenu", "more", "playermenu" -> ButtonKind.OtherMenu
         "artist" -> ButtonKind.Artist
         "album" -> ButtonKind.Album

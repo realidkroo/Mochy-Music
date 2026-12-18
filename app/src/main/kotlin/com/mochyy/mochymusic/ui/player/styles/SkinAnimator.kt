@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.media3.common.Player
+import com.mochyy.mochymusic.playback.SectionLoopState
 
 /** the player's own state the built-in conditions read; only the parts the layout uses are kept up to date */
 @Stable
@@ -56,10 +57,11 @@ internal class SkinLive {
     var repeat by mutableStateOf(false)
     var repeatOne by mutableStateOf(false)
     var singing by mutableStateOf(false)
+    var loopState by mutableStateOf<SectionLoopState>(SectionLoopState.Off)
 }
 
 @Composable
-internal fun rememberSkinLive(flags: Set<SkinFlag>, preview: Boolean, clock: LyricClock): SkinLive {
+internal fun rememberSkinLive(flags: Set<SkinFlag>, preview: Boolean, clock: LyricClock, loop: Boolean = false): SkinLive {
     val connection = LocalPlayerConnection.current
     // filled from what's true right now, so a state doesn't animate in on the frame the player opens
     val live = remember(connection) {
@@ -70,17 +72,19 @@ internal fun rememberSkinLive(flags: Set<SkinFlag>, preview: Boolean, clock: Lyr
             repeat = transport != null && transport.repeatMode != Player.REPEAT_MODE_OFF
             repeatOne = transport?.repeatMode == Player.REPEAT_MODE_ONE
             liked = connection?.uiState?.trackInfo?.value?.liked == true
+            loopState = connection?.service?.sectionLoopState?.value ?: SectionLoopState.Off
         }
     }
     val needsTransport = flags.any { it == SkinFlag.Playing || it == SkinFlag.Paused || it == SkinFlag.Shuffle || it == SkinFlag.Repeat || it == SkinFlag.RepeatOne }
     val needsLike = SkinFlag.Liked in flags
     val needsSinging = SkinFlag.Singing in flags
+    val needsLoop = loop || flags.any { it == SkinFlag.LoopSet || it == SkinFlag.LoopAwaiting || it == SkinFlag.Looping }
     // the clock reads the position every frame, but the flag only changes when a line starts or ends
     LaunchedEffect(clock, needsSinging, preview) {
         if (!needsSinging || preview) return@LaunchedEffect
         snapshotFlow { clock.singing() }.distinctUntilChanged().collect { live.singing = it }
     }
-    LaunchedEffect(connection, needsTransport, needsLike, preview) {
+    LaunchedEffect(connection, needsTransport, needsLike, needsLoop, preview) {
         if (connection == null || preview) return@LaunchedEffect
         coroutineScope {
             if (needsTransport) launch {
@@ -92,6 +96,7 @@ internal fun rememberSkinLive(flags: Set<SkinFlag>, preview: Boolean, clock: Lyr
                 }
             }
             if (needsLike) launch { connection.uiState.trackInfo.collect { live.liked = it.liked } }
+            if (needsLoop) launch { connection.service.sectionLoopState.collect { live.loopState = it } }
         }
     }
     return live

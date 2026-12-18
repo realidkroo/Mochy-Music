@@ -122,6 +122,8 @@ import com.mochyy.mochymusic.ui.player.styles.adjustVolume
 import com.mochyy.mochymusic.ui.player.styles.applySafeAppSetting
 import com.mochyy.mochymusic.ui.player.styles.iconForButton
 import com.mochyy.mochymusic.ui.player.styles.iconForSheet
+import com.mochyy.mochymusic.ui.player.styles.runPlaybackControl
+import com.mochyy.mochymusic.ui.player.styles.seekModuleTarget
 import com.mochyy.mochymusic.ui.player.video.VideoQualitySheet
 import com.mochyy.mochymusic.ui.player.video.YouTubeVideoSessions
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
@@ -566,6 +568,7 @@ private fun PageActionButtonBlock(block: PageBlock.ActionButton, page: PageConte
     val fallbackIcon = when (val t = block.target) {
         is ActionTarget.Control -> iconForButton(t.kind)
         is ActionTarget.Sheet -> iconForSheet(t.kind)
+        is ActionTarget.Seek -> if (t.relative && t.positionMs < 0L) R.drawable.replay else R.drawable.forward
         is ActionTarget.Search -> R.drawable.search_outline
         is ActionTarget.Route -> R.drawable.navigate_next
         is ActionTarget.SetField, is ActionTarget.SetAppSetting -> R.drawable.tune
@@ -649,6 +652,7 @@ internal fun rememberPageActionRunner(page: PageContext): (ActionTarget) -> Unit
                     page.onField(page.entry.id, target.key, next)
                 }
                 is ActionTarget.SetAppSetting -> scope.launch { applySafeAppSetting(context, target.key, target.value) }
+                is ActionTarget.Seek -> connection?.seekModuleTarget(target)
                 // a module sheet holds player blocks, so it only opens over the player, never from a page
                 is ActionTarget.ModuleSheet -> Unit
                 is ActionTarget.Sheet -> when (target.kind) {
@@ -682,20 +686,7 @@ internal fun rememberPageActionRunner(page: PageContext): (ActionTarget) -> Unit
                     }
                     else -> page.onRequestSheet(target.kind)
                 }
-                is ActionTarget.Control -> when (target.kind) {
-                    ButtonKind.PlayPause -> connection?.player?.let { if (it.isPlaying) it.pause() else it.play() }
-                    ButtonKind.Play -> connection?.player?.play()
-                    ButtonKind.Pause -> connection?.player?.pause()
-                    ButtonKind.Previous -> connection?.seekToPrevious()
-                    ButtonKind.Next -> connection?.seekToNext()
-                    ButtonKind.Like -> connection?.toggleLike()
-                    ButtonKind.Shuffle -> connection?.toggleShuffle()
-                    ButtonKind.Repeat -> connection?.toggleRepeat()
-                    ButtonKind.Forward -> connection?.let { it.seekTo((it.player.currentPosition + 10_000L).coerceAtLeast(0L)) }
-                    ButtonKind.Rewind -> connection?.let { it.seekTo((it.player.currentPosition - 10_000L).coerceAtLeast(0L)) }
-                    ButtonKind.Forward30 -> connection?.let { it.seekTo((it.player.currentPosition + 30_000L).coerceAtLeast(0L)) }
-                    ButtonKind.Rewind30 -> connection?.let { it.seekTo((it.player.currentPosition - 30_000L).coerceAtLeast(0L)) }
-                    ButtonKind.Restart -> connection?.seekTo(0L)
+                is ActionTarget.Control -> if (connection?.runPlaybackControl(target.kind) != true) when (target.kind) {
                     ButtonKind.OpenPlayer -> if (playing != null) playerSheet?.expandSoft()
                     ButtonKind.Close, ButtonKind.Back, ButtonKind.Unlock -> page.onDismissSheet?.invoke() ?: page.navController.navigateUp()
                     ButtonKind.Settings -> openRoute("mochy_settings")
@@ -761,6 +752,7 @@ internal fun rememberPageActionRunner(page: PageContext): (ActionTarget) -> Unit
                     ButtonKind.Lyrics, ButtonKind.Queue, ButtonKind.EditPlayer, ButtonKind.Customise, ButtonKind.Editor, ButtonKind.FullVideo, ButtonKind.Rotate -> {
                         if (playing != null) playerSheet?.expandSoft()
                     }
+                    else -> Unit
                 }
             }
         }

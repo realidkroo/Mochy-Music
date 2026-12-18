@@ -21,8 +21,75 @@ class SkinParserTest {
             "local.test", "Test", m.player, m.font, m.pages, files, base,
             m.actions, m.glass, m.players, m.bar, m.mini,
             floating = m.floating, background = m.background, appBackground = m.appBackground,
-            sheet = m.sheet, menu = m.menu,
+            sheet = m.sheet, menu = m.menu, sheets = m.sheets,
         )
+    }
+
+    @Test
+    fun `timestamp seek, relative seek, and section loop primitives parse for actions and sheets`() {
+        val parsed = requireNotNull(skin("""
+            {
+              "id": "section-loop",
+              "name": "A–B Loop",
+              "version": "1.0",
+              "actions": [
+                { "title": "Loop section", "openSheet": "ab-loop" },
+                { "title": "Best part", "seek": "1:15.5" },
+                { "title": "Intro", "seek": 45000 },
+                { "title": "Back 5s", "seekBy": -5000 },
+                { "title": "Skip 15s", "seekBy": "+15s" }
+              ],
+              "sheets": {
+                "ab-loop": {
+                  "look": "mochy",
+                  "blocks": [
+                    { "type": "progress", "style": "thin" },
+                    { "type": "text", "text": "A {loopStart} · B {loopEnd}", "when": "@looping" },
+                    { "type": "text", "text": "A {loopStart}", "when": "@loopAwaiting" },
+                    { "type": "button", "action": "loopStart", "when": "!@loopSet" },
+                    { "type": "button", "action": "loopEnd", "when": "@loopAwaiting" },
+                    { "type": "button", "action": "loopClear", "when": "@loopSet" },
+                    { "type": "button", "action": "loopMark" }
+                  ]
+                }
+              }
+            }
+        """.trimIndent()))
+        assertEquals(
+            listOf(
+                ActionTarget.ModuleSheet("ab-loop"),
+                ActionTarget.Seek(75_500L, relative = false),
+                ActionTarget.Seek(45_000L, relative = false),
+                ActionTarget.Seek(-5_000L, relative = true),
+                ActionTarget.Seek(15_000L, relative = true),
+            ),
+            parsed.actions.map { it.target },
+        )
+        val sheetLayout = parsed.sheets.single().layout
+        assertTrue(sheetLayout.loop)
+        assertTrue(sheetLayout.playerFields)
+        assertEquals(setOf(SkinFlag.Looping, SkinFlag.LoopAwaiting, SkinFlag.LoopSet), sheetLayout.flags)
+        assertEquals(
+            listOf(ButtonKind.LoopStart, ButtonKind.LoopEnd, ButtonKind.LoopClear, ButtonKind.LoopMark),
+            sheetLayout.all.filterIsInstance<SkinBlock.Button>().map { (it.target as SkinTarget.Control).kind },
+        )
+    }
+
+    @Test
+    fun `invalid seek timestamps are ignored cleanly`() {
+        val parsed = skin("""
+            {
+              "id": "bad-seek",
+              "name": "Bad Seek",
+              "actions": [
+                { "title": "Neg", "seek": -100 },
+                { "title": "Zero delta", "seekBy": 0 },
+                { "title": "Bad time", "seek": "1:99" },
+                { "title": "Valid", "seek": "0:30" }
+              ]
+            }
+        """.trimIndent())
+        assertEquals(listOf(ActionTarget.Seek(30_000L, relative = false)), parsed?.actions?.map { it.target })
     }
 
     private val vinyl = """

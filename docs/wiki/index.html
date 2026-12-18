@@ -1462,6 +1462,7 @@ gh release upload v1.2 vinyl-night.mochyymodule.zip --clobber</code></pre>
 <tr><td><code>@hasNext</code>, <code>@hasPrev</code></td><td>there is a song coming up next, or one before this one in the queue (<code>@next</code> and <code>@prev</code> work too)</td></tr>
 <tr><td><code>@lossless</code></td><td>the stream playing now is lossless</td></tr>
 <tr><td><code>@about</code></td><td>the song has about text available so <code>{about}</code> isn't empty</td></tr>
+<tr><td><code>@loopSet</code>, <code>@loopAwaiting</code>, <code>@looping</code></td><td>an A–B section loop has A marked (either awaiting B or active), is awaiting B, or is actively looping</td></tr>
 </table></div>
 <div class="tbl"><table>
 <tr><th>you write</th><th>holds while…</th></tr>
@@ -1866,6 +1867,7 @@ half4 main(float2 p) {
 <tr><td><code>{word}</code></td><td>the word being sung, on lyrics with word timing</td></tr>
 <tr><td><code>{translation}</code></td><td>the sung line's translation, when the song has one</td></tr>
 <tr><td><code>{elapsed}</code>, <code>{remaining}</code>, <code>{length}</code></td><td>how far in, how long left (with a minus), how long it is: 1:23</td></tr>
+<tr><td><code>{loopStart}</code>, <code>{loopEnd}</code></td><td>formatted A and B markers while a section loop is set (empty otherwise)</td></tr>
 <tr><td><code>{percent}</code></td><td>how far in, 0–100</td></tr>
 <tr><td><code>{next}</code>, <code>{nextArtist}</code>, <code>{nextLength}</code></td><td>the next song in the queue: its title, artist and length. add a number up to 10 (<code>{next2}</code>, <code>{next2Artist}</code>, <code>{next3Length}</code>…) to look further ahead</td></tr>
 <tr><td><code>{prev}</code>, <code>{prevArtist}</code>, <code>{prevLength}</code></td><td>the song before this one in the queue</td></tr>
@@ -2854,7 +2856,7 @@ half4 main(float2 p) {
 <h2>1. Playback &amp; app controls (<code>"action": "…"</code>)</h2>
 <div class="tbl"><table>
 <tr><th>category</th><th>action names</th></tr>
-<tr><td><b>Playback</b></td><td><code>playPause</code>, <code>play</code>, <code>pause</code>, <code>previous</code> (<code>prev</code>), <code>next</code>, <code>shuffle</code>, <code>repeat</code>, <code>forward</code> (<code>forward10</code>, <code>seekForward</code>), <code>rewind</code> (<code>back10</code>, <code>seekBack</code>), <code>forward30</code>, <code>rewind30</code>, <code>restart</code></td></tr>
+<tr><td><b>Playback</b></td><td><code>playPause</code>, <code>play</code>, <code>pause</code>, <code>previous</code> (<code>prev</code>), <code>next</code>, <code>shuffle</code>, <code>repeat</code>, <code>forward</code> (<code>forward10</code>, <code>seekForward</code>), <code>rewind</code> (<code>back10</code>, <code>seekBack</code>), <code>forward30</code>, <code>rewind30</code>, <code>restart</code>, <code>loopMark</code> (<code>loopSection</code>), <code>loopStart</code> (<code>loopA</code>), <code>loopEnd</code> (<code>loopB</code>), <code>loopClear</code></td></tr>
 <tr><td><b>Library &amp; song</b></td><td><code>like</code>, <code>library</code> (<code>addToLibrary</code>), <code>download</code> (<code>offline</code>), <code>pin</code> (<code>speedDial</code>), <code>radio</code> (<code>startRadio</code>), <code>share</code></td></tr>
 <tr><td><b>Audio &amp; volume</b></td><td><code>volumeUp</code> (<code>volUp</code>), <code>volumeDown</code> (<code>volDown</code>), <code>mute</code>, <code>equalizer</code> (<code>eq</code>), <code>audioLab</code>, <code>floatingLyrics</code> (<code>floating</code>)</td></tr>
 <tr><td><b>Player views</b></td><td><code>lyrics</code>, <code>queue</code>, <code>openPlayer</code> (<code>expandPlayer</code>), <code>close</code> (<code>dismiss</code>), <code>menu</code>, <code>otherMenu</code> (<code>more</code>), <code>customise</code> (<code>customize</code>), <code>editor</code>, <code>editPlayer</code>, <code>rotate</code>, <code>fullVideo</code> (<code>video</code>)</td></tr>
@@ -2910,7 +2912,36 @@ half4 main(float2 p) {
 { "type": "actionButton", "text": "High quality blur", "setSetting": { "key": "blurQuality", "value": "HIGH" } }</code></pre>
 <p>over 70 allowlisted preference keys across 9 categories (<code>blur</code>, <code>customisation</code>, <code>now_playing</code>, <code>lyrics</code>, <code>canvas</code>, <code>video</code>, <code>playback</code>, <code>behaviour</code>, <code>audio_lab</code>) work here - see the full key-by-key table on <a href="#modules-custom-settings">custom Settings pages</a>. secrets, cookies, proxy, backup and developer flags are strictly unreachable.</p>
 
-<h2>5. Pages, searches &amp; links</h2>
+<h2>5. Timestamp seeking, pages, searches &amp; links</h2>
+<p><code>"seek": 45000</code> (milliseconds) or <code>"seek": "1:15.5"</code> jumps straight to a timestamp; <code>"seekBy": -5000</code> or <code>"seekBy": "+15s"</code> shifts relative to the current position. Combine <code>loopStart</code>, <code>loopEnd</code>, <code>loopClear</code> or <code>loopMark</code> with <code>@loopSet</code> / <code>@loopAwaiting</code> / <code>@looping</code> and <code>{loopStart}</code> / <code>{loopEnd}</code> inside any player, page or module sheet:</p>
+<pre><code class="json">{
+  "id": "section-loop",
+  "name": "A–B Loop",
+  "version": "1.0",
+  "actions": [{ "title": "Loop section", "openSheet": "ab-loop" }],
+  "sheets": {
+    "ab-loop": {
+      "look": "mochy",
+      "blocks": [
+        { "type": "text", "text": "Loop section", "size": 17, "weight": "semibold", "color": "ink" },
+        { "type": "space", "size": 8 },
+        { "type": "progress", "style": "thin" },
+        { "type": "space", "size": 8 },
+        { "type": "text", "text": "Start A {loopStart}", "size": 13, "when": "@loopAwaiting" },
+        { "type": "text", "text": "Looping A {loopStart} · B {loopEnd}", "size": 13, "color": "accent", "when": "@looping" },
+        { "type": "space", "size": 10 },
+        { "type": "row", "gap": 8, "blocks": [
+          { "type": "box", "fill": "#FFFFFFFF", "corner": 20, "padding": 12, "action": "loopStart", "when": "!@loopSet",
+            "blocks": [{ "type": "text", "text": "Set A", "size": 14, "weight": "semibold", "color": "#FF0B0B0C" }] },
+          { "type": "box", "fill": "#FFFFFFFF", "corner": 20, "padding": 12, "action": "loopEnd", "when": "@loopAwaiting",
+            "blocks": [{ "type": "text", "text": "Set B", "size": 14, "weight": "semibold", "color": "#FF0B0B0C" }] },
+          { "type": "box", "fill": "#22FFFFFF", "corner": 20, "padding": 12, "action": "loopClear", "when": "@loopSet",
+            "blocks": [{ "type": "text", "text": "Clear loop", "size": 14, "weight": "semibold", "color": "ink" }] }
+        ] }
+      ]
+    }
+  }
+}</code></pre>
 <p><code>"page": "my-page"</code> opens your module page; <code>"search": "{artist} live"</code> searches in mochy; <code>"link": "https://…"</code> opens an external https URL (checked against SSRF and secret exfiltration before launch).</p>
 <h2>6. Your own sheets (<code>"openSheet"</code>)</h2>
 <p><code>"openSheet": "eq"</code> opens the sheet with that id from your top-level <code>sheets</code> over the player, from a button, a tappable box, a header block, a chevron item, or a row your module adds to the ••• other menu. see <a href="#modules-player-sheets">sheets, lyrics &amp; queue pages</a>. a sheet is made of player blocks, so it only opens over the player, not from a page.</p>

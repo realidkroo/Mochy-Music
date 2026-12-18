@@ -15,6 +15,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
 import java.io.File
 
 internal object SkinParser {
@@ -632,8 +634,46 @@ internal object SkinParser {
             val spec = SafeAppSettings.find(setObj.string("key") ?: setObj.string("setting"))
             if (spec != null) return ActionTarget.SetAppSetting(spec.id, setObj.string("value")?.take(60))
         }
+        parseSeekMs(o["seek"])?.let { return ActionTarget.Seek(it, relative = false) }
+        parseSeekOffsetMs(o["seekBy"])?.let { return ActionTarget.Seek(it, relative = true) }
         SkinPlayerParser.buttonKind(o.string("action"))?.let { return ActionTarget.Control(it) }
         return null
+    }
+
+    /** parses non-negative milliseconds, "45s", "1:15", or "1:02:03.5" clamped to [0, MaxSeekMs] */
+    private fun parseSeekMs(element: JsonElement?): Long? {
+        val primitive = element as? JsonPrimitive ?: return null
+        if (primitive.isString) {
+            val raw = primitive.contentOrNull?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            if (raw.startsWith("-")) return null
+            raw.toLongOrNull()?.let { return it.coerceIn(0L, MaxSeekMs) }
+            if (raw.endsWith("s", ignoreCase = true)) {
+                val secs = raw.dropLast(1).trim().toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: return null
+                return (secs * 1000.0).toLong().coerceIn(0L, MaxSeekMs)
+            }
+            val parts = raw.split(':')
+            if (parts.size !in 2..3) return null
+            val seconds = parts.last().toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 && it < 60.0 } ?: return null
+            val mins = parts[parts.size - 2].toLongOrNull()?.takeIf { it >= 0L && (parts.size == 2 || it < 60L) } ?: return null
+            val hours = if (parts.size == 3) parts[0].toLongOrNull()?.takeIf { it >= 0L } ?: return null else 0L
+            return ((hours * 3600L + mins * 60L) * 1000L + (seconds * 1000.0).toLong()).coerceIn(0L, MaxSeekMs)
+        }
+        val numeric = primitive.longOrNull ?: primitive.doubleOrNull?.takeIf { it.isFinite() }?.toLong() ?: return null
+        return numeric.takeIf { it >= 0L }?.coerceAtMost(MaxSeekMs)
+    }
+
+    /** parses signed milliseconds (e.g. -5000, "+10s", "-2.5s") clamped to [-MaxSeekMs, MaxSeekMs], rejecting 0 */
+    private fun parseSeekOffsetMs(element: JsonElement?): Long? {
+        val primitive = element as? JsonPrimitive ?: return null
+        val ms = if (primitive.isString) {
+            val raw = primitive.contentOrNull?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            raw.toLongOrNull() ?: if (raw.endsWith("s", ignoreCase = true)) {
+                raw.dropLast(1).trim().toDoubleOrNull()?.takeIf { it.isFinite() }?.let { (it * 1000.0).toLong() }
+            } else null
+        } else {
+            primitive.longOrNull ?: primitive.doubleOrNull?.takeIf { it.isFinite() }?.toLong()
+        } ?: return null
+        return ms.takeIf { it != 0L }?.coerceIn(-MaxSeekMs, MaxSeekMs)
     }
 
     private val PageId = Regex("[a-z0-9_-]{1,40}")
@@ -648,6 +688,7 @@ internal object SkinParser {
     private const val MaxPageLayers = 4
     private const val MaxActions = 12
     private const val MaxSheets = 12
+    private const val MaxSeekMs = 24L * 60L * 60L * 1000L
     private val ShaderKinds = listOf(".agsl", ".sksl")
     private const val DefaultCardGlass = 24f
     // what mochy hands every page shader itself

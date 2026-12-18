@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.modules.security.ModuleActionGuard
@@ -37,9 +39,12 @@ import com.mochyy.mochymusic.modules.skin.ActiveSkin
 import com.mochyy.mochymusic.modules.skin.ButtonKind
 import com.mochyy.mochymusic.modules.skin.ModuleMenu
 import com.mochyy.mochymusic.modules.skin.SheetKind
+import com.mochyy.mochymusic.playback.SectionLoopState
 import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.SheetIcon
+import com.mochyy.mochymusic.ui.player.styles.runPlaybackControl
+import com.mochyy.mochymusic.ui.player.styles.seekModuleTarget
 import com.mochyy.mochymusic.ui.screens.search.searchRoute
 import com.mochyy.mochymusic.ui.screens.settings.devspace.openDevUrl
 import com.mochyy.mochymusic.ui.screens.settings.modules.ModulePageSheetContent
@@ -50,20 +55,38 @@ import java.net.URLEncoder
 @Composable
 internal fun ModuleMenuRows(song: MediaMetadata?, onDismiss: () -> Unit, onOpenRoute: ((String) -> Unit)?, onCustomise: (() -> Unit)? = null) {
     val actions = ModuleMenu.actions
+    val connection = LocalPlayerConnection.current
+    val service = connection?.service
+    val loopState = service?.sectionLoopState?.collectAsState()?.value
+    // A loop can outlive its module's menu row, or start from a module player or page.
+    val offerClearLoop = loopState != null && loopState != SectionLoopState.Off &&
+        actions.none {
+            val target = it.action.target
+            target is ActionTarget.ModuleSheet ||
+                (target is ActionTarget.Control && (target.kind == ButtonKind.LoopClear || target.kind == ButtonKind.LoopMark))
+        }
     // the look's player offers its customise sheet here too, next to the module's own rows
     val customise = ActiveSkin.style?.takeIf { it.player.customise != null && onCustomise != null }
-    if (actions.isEmpty() && customise == null) return
+    if (actions.isEmpty() && customise == null && !offerClearLoop) return
     val context = LocalContext.current
     val menuState = LocalMenuState.current
     Spacer(Modifier.height(16.dp))
+    if (offerClearLoop) {
+        MenuRow(R.drawable.repeat, stringResource(R.string.section_loop_clear), onClick = {
+            service?.clearSectionLoop()
+            onDismiss()
+        })
+        if (customise != null) Spacer(Modifier.height(8.dp))
+    }
     if (customise != null && onCustomise != null) {
         val name = customise.title
         ModuleMenuRow(stringResource(R.string.skin_customise_row, name), picture = null, enabled = true, onClick = onCustomise)
     }
     actions.forEachIndexed { index, item ->
-        if (index > 0 || customise != null) Spacer(Modifier.height(8.dp))
-        // a page or a search needs somewhere to open, a web link only needs the phone's browser
-        val enabled = song != null && (item.action.target is ActionTarget.Link || onOpenRoute != null)
+        if (index > 0 || customise != null || offerClearLoop) Spacer(Modifier.height(8.dp))
+        val target = item.action.target
+        val needsRoute = target is ActionTarget.Page || target is ActionTarget.Search || target is ActionTarget.Route
+        val enabled = song != null && (!needsRoute || onOpenRoute != null)
         ModuleMenuRow(item.action.title, item.skin.resolve(item.action.icon), enabled) {
             val now = song ?: return@ModuleMenuRow
             onDismiss()
@@ -86,12 +109,14 @@ internal fun ModuleMenuRows(song: MediaMetadata?, onDismiss: () -> Unit, onOpenR
                         }
                     }
                 },
+                onControl = { kind -> connection?.runPlaybackControl(kind) },
+                onSeek = { seek -> connection?.seekModuleTarget(seek) },
             )
         }
     }
 }
 
-/** runs a module's link, page, search, sheet, safe route, control or setting action with sandbox & secret guards */
+/** runs a module's link, page, search, sheet, safe route, control, seek or setting action with sandbox & secret guards */
 internal fun openModuleTarget(
     context: Context,
     target: ActionTarget,
@@ -100,6 +125,7 @@ internal fun openModuleTarget(
     openRoute: (String) -> Unit,
     onOpenSheet: ((SheetKind, String?) -> Unit)? = null,
     onControl: ((ButtonKind) -> Unit)? = null,
+    onSeek: ((ActionTarget.Seek) -> Unit)? = null,
     onSetField: ((key: String, value: String?) -> Unit)? = null,
     onSetAppSetting: ((key: String, value: String?) -> Unit)? = null,
 ) {
@@ -113,6 +139,7 @@ internal fun openModuleTarget(
         is ActionTarget.Sheet -> onOpenSheet?.invoke(target.kind, target.pageId)
         is ActionTarget.Route -> SafeModuleRoutes.sanitize(target.route)?.let(openRoute)
         is ActionTarget.Control -> onControl?.invoke(target.kind)
+        is ActionTarget.Seek -> onSeek?.invoke(target)
         is ActionTarget.SetField -> onSetField?.invoke(target.key, target.value)
         is ActionTarget.SetAppSetting -> onSetAppSetting?.invoke(target.key, target.value)
         is ActionTarget.ModuleSheet -> com.mochyy.mochymusic.ui.player.styles.ModuleSheets.open(moduleId, target.id)

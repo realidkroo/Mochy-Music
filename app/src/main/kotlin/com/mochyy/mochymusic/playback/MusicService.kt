@@ -290,6 +290,7 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.stateIn
@@ -379,6 +380,9 @@ class MusicService :
     // lazy so nobody without a paired device brings up the link
     @Inject
     lateinit var phoneLink: dagger.Lazy<PhoneLinkHost>
+
+    @Inject
+    lateinit var sectionLoopRemote: dagger.Lazy<com.mochyy.mochymusic.link.remote.RemoteControl>
 
     private lateinit var audioManager: AudioManager
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -672,6 +676,66 @@ class MusicService :
     private val crossmixDirector by lazy {
         crossmixDirectorInit = true
         CrossmixDirector(scope, CrossmixHost(), crossmixAnalysisRepository)
+    }
+
+    private var sectionLoopRemoteJob: Job? = null
+    private val sectionLoopRunsOnTv by lazy { isTelevision() }
+    private val sectionLoop = SectionLoop({ scope }, ::isLocalSectionPlayback, ::onSectionLoopChanged)
+    internal val sectionLoopState = sectionLoop.state
+
+    internal fun setSectionLoopStart(): Boolean = applySectionLoopAction { sectionLoop.setStart(player) }
+
+    internal fun setSectionLoopEnd(): Boolean = applySectionLoopAction { sectionLoop.setEnd(player) }
+
+    internal fun markSectionLoop(): Boolean {
+        if (sectionLoop.isActive) {
+            clearSectionLoop()
+            return true
+        }
+        return applySectionLoopAction { sectionLoop.mark(player) }
+    }
+
+    private inline fun applySectionLoopAction(action: () -> Boolean): Boolean {
+        if (!canMarkSectionLoop() || !action()) return false
+        if (sectionLoopRemoteJob?.isActive != true) {
+            val cast = castConnectionHandler?.isCasting ?: flowOf(false)
+            val link = if (sectionLoopRunsOnTv) flowOf(null) else PhoneLinkHost.instantiated.flatMapLatest { ready ->
+                if (ready) sectionLoopRemote.get().target else flowOf(null)
+            }
+            sectionLoopRemoteJob = scope.launch {
+                combine(roomMode, cast, link) { room, casting, target -> room || casting || target != null }
+                    .collect { remote -> if (remote) clearSectionLoop() }
+            }
+        }
+        return true
+    }
+
+    internal fun canMarkSectionLoop(): Boolean =
+        isPlayerReady.value && player.isCurrentMediaItemSeekable && player.duration > 0 &&
+            !isCrossfading && !(crossmixDirectorInit && crossmixDirector.isTransitioning) && isLocalSectionPlayback()
+
+    private fun isLocalSectionPlayback(): Boolean =
+        !roomMode.value && castConnectionHandler?.isCasting?.value != true &&
+            (sectionLoopRunsOnTv || !PhoneLinkHost.instantiated.value || sectionLoopRemote.get().target.value == null)
+
+    internal fun clearSectionLoop() = clearSectionLoop(replan = true)
+
+    private fun clearSectionLoop(replan: Boolean) {
+        sectionLoopRemoteJob?.cancel()
+        sectionLoopRemoteJob = null
+        sectionLoop.clear(notify = replan)
+    }
+
+    private fun onSectionLoopChanged() {
+        if (sectionLoop.isActive) {
+            crossfadeTriggerJob?.cancel()
+            crossfadeTriggerJob = null
+            if (crossmixDirectorInit) crossmixDirector.onSettingsChanged()
+        } else {
+            sectionLoopRemoteJob?.cancel()
+            sectionLoopRemoteJob = null
+            scheduleCrossfade()
+        }
     }
     private var mixItPreviewInit = false
     private val mixItPreview by lazy {
@@ -1054,6 +1118,12 @@ class MusicService :
         needsFinePositionWake || roomMode.value || floatingLyrics?.isOpen == true || carLyrics?.isActive == true || islandLyrics?.isActive == true ||
             com.mochyy.mochymusic.ui.player.lockscreen.LockScreenController.isVisible
 
+    private fun limitPositionWakeUs(base: Long): Long = when {
+        sectionLoop.holdsTrackEnd -> minOf(base, SectionLoopTickMs * 1_000L)
+        wantsFinePosition() -> minOf(base, PositionWakeUs)
+        else -> base
+    }
+
     // the session's new wrapper, with the old one let go so it can't keep a finished player alive
     private fun wrapSessionPlayer(base: ExoPlayer): OriginCardPlayer {
         activeCardPlayer?.detach()
@@ -1186,7 +1256,7 @@ class MusicService :
         observeOutputSettings()
         dropLocalSongCopies()
         serviceSyncEngine.syncConnectedInBackground()
-        sleepTimer = SleepTimer(scope, player)
+        sleepTimer = SleepTimer(scope, player, deferTrackEnd = { sectionLoop.holdsTrackEnd })
         player.addListener(sleepTimer)
 
         scope.launch {
@@ -3644,6 +3714,7 @@ class MusicService :
         mediaItem: MediaItem?,
         reason: Int,
     ) {
+        clearSectionLoop(replan = false)
         clearStreamFailure()
         // A delayed retry must never seek or restart the next item.
         retryJob?.cancel()
@@ -3720,6 +3791,7 @@ class MusicService :
     override fun onPlaybackStateChanged(
         @Player.State playbackState: Int,
     ) {
+        if (playbackState == Player.STATE_ENDED && player.playWhenReady && sectionLoop.wrapAtTrackEnd(player)) return
         updateEightDReverb(audioLab.eightD.value)
 
         if (pausedRestore != null && playbackState != STATE_IDLE) {
@@ -3775,6 +3847,9 @@ class MusicService :
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM &&
+            sectionLoop.wrapAtTrackEnd(player)
+        ) return
 
         if (playWhenReady && castConnectionHandler?.isCasting?.value == true) {
             player.pause()
@@ -3832,6 +3907,7 @@ class MusicService :
         }
 
         if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED)) {
+            sectionLoop.onPlaybackChanged()
             isPlayingFlow.value = player.isPlaying
             updateFinePositionWake()
             updateWidgetUI(player.isPlaying)
@@ -5070,7 +5146,7 @@ class MusicService :
 
                     override fun getDurationToProgressUs(positionUs: Long, elapsedRealtimeUs: Long): Long {
                         val base = super.getDurationToProgressUs(positionUs, elapsedRealtimeUs)
-                        return if (wantsFinePosition()) minOf(base, PositionWakeUs) else base
+                        return limitPositionWakeUs(base)
                     }
                 })
                 out.add(object : MediaCodecAudioRenderer(
@@ -5153,7 +5229,7 @@ class MusicService :
                     // the loop sleeps half the audio buffer, about a second with speed on the track, so it's held to 100 ms only while something follows the position
                     override fun getDurationToProgressUs(positionUs: Long, elapsedRealtimeUs: Long, isOnBufferAvailableListenerRegistered: Boolean): Long {
                         val base = super.getDurationToProgressUs(positionUs, elapsedRealtimeUs, isOnBufferAvailableListenerRegistered)
-                        return if (wantsFinePosition()) minOf(base, PositionWakeUs) else base
+                        return limitPositionWakeUs(base)
                     }
 
                     // a mixer module that decodes the stream itself (atmos objects) reads each encoded frame just before the decoder does
@@ -5171,7 +5247,7 @@ class MusicService :
 
                     override fun getDurationToProgressUs(positionUs: Long, elapsedRealtimeUs: Long): Long {
                         val base = super.getDurationToProgressUs(positionUs, elapsedRealtimeUs)
-                        return if (wantsFinePosition()) minOf(base, PositionWakeUs) else base
+                        return limitPositionWakeUs(base)
                     }
                 })
             }
@@ -5376,6 +5452,7 @@ class MusicService :
     }
 
     override fun onDestroy() {
+        clearSectionLoop(replan = false)
         isRunning = false
         runCatching {
             dagger.hilt.android.EntryPointAccessors
@@ -5679,8 +5756,13 @@ class MusicService :
         reason: Int
     ) {
         if (reason == Player.DISCONTINUITY_REASON_SEEK) {
-            crossmixDirector.onUserSeek()
-            scheduleCrossfade()
+            if (!isSilenceSkipping && !sectionLoop.isSelfSeeking) {
+                if (oldPosition.mediaItemIndex == newPosition.mediaItemIndex) {
+                    sectionLoop.onSeek(newPosition.positionMs)
+                }
+                crossmixDirector.onUserSeek()
+                scheduleCrossfade()
+            }
         }
         // this comes before the song change itself, the last moment the old song's real end spot is known
         val sameSong = reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION &&
@@ -5702,7 +5784,7 @@ class MusicService :
     }
 
     private fun scheduleCrossfade() {
-        if (roomGuestMode.value) {
+        if (roomGuestMode.value || sectionLoop.isActive) {
             crossfadeTriggerJob?.cancel()
             crossfadeTriggerJob = null
             return
@@ -5746,7 +5828,7 @@ class MusicService :
             delay((remainingMs() - fadeMs - 5_000L).coerceAtLeast(0L))
             fun valid() = player === outgoing && outgoing.isPlaying && outgoing.nextMediaItemIndex == nextIdx &&
                 outgoing.currentMediaItem?.mediaId == currentId && outgoing.getMediaItemAt(nextIdx).mediaId == nextId &&
-                !isCrossfading && !crossmixDirector.isTransitioning && !sleepTimer.pauseWhenSongEnd
+                !sectionLoop.isActive && !isCrossfading && !crossmixDirector.isTransitioning && !sleepTimer.pauseWhenSongEnd
             if (!valid() || secondaryPlayer != null) return@launch
             val incoming = createExoPlayer(publish = false)
             secondaryPlayer = incoming
@@ -5786,7 +5868,7 @@ class MusicService :
 
     // "blend skips" can cross over right now: it's on, a song is really playing, and nothing else is mixing or casting; crossmix still gets the song endings
     private fun canBlendSkip(): Boolean =
-        !roomGuestMode.value && skipBlend && !isCrossfading && !crossmixDirector.isTransitioning &&
+        !sectionLoop.isActive && !roomGuestMode.value && skipBlend && !isCrossfading && !crossmixDirector.isTransitioning &&
             castConnectionHandler?.isCasting?.value != true && player.isPlaying
 
     // the blend lasts as long as the fade's Length slider says, not a fixed second and a half
@@ -5981,6 +6063,7 @@ class MusicService :
 
     private fun performCrossfadeSwap(durationMs: Long, skipCurve: Boolean = false, incomingFx: CrossmixTransitionAudioProcessor? = null) {
         val nextPlayer = secondaryPlayer ?: return
+        clearSectionLoop(replan = false)
         isCrossfading = true
         updateFinePositionWake()
         val currentPlayer = player
@@ -6445,6 +6528,7 @@ class MusicService :
 
     // the copy becomes the player everything follows, the session and notification with it, and the old one plays on underneath for the fade
     private fun promoteUpgrade(standby: ExoPlayer, outgoing: ExoPlayer, found: QualityUpgradeDirector.Found) {
+        clearSectionLoop(replan = false)
         val mediaId = found.mediaId
         // held like a crossfade, so skips, pause fades and crossmix keep their hands off both players meanwhile
         isCrossfading = true
@@ -6668,6 +6752,7 @@ class MusicService :
         }
 
         override fun switchTo(mediaId: String, route: ForcedRoute, play: Boolean, fromStart: Boolean) {
+            clearSectionLoop(replan = false)
             // a provider picked by hand is kept, never swapped for a copy found behind its back
             cancelQualityUpgrade()
             upgradedStreams.remove(mediaId)
@@ -6946,6 +7031,7 @@ class MusicService :
 
         override fun crossmixBlocker(hasCustomTransition: Boolean): String? {
             when {
+                sectionLoop.isActive -> return "A section loop is active"
                 roomGuestMode.value -> return "Following Listen 2gather host"
                 isCrossfading -> return "A plain crossfade is running"
                 player.repeatMode == REPEAT_MODE_ONE -> return "Repeat one plays the song straight round"
