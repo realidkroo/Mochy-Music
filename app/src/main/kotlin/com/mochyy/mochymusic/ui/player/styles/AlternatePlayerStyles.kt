@@ -247,7 +247,7 @@ private fun PosterPlayerStyle(actions: StyleActions, modifier: Modifier, preview
     val tones = rememberStyleTones()
     val track = rememberStyleTrack()
     val r = rememberResponsive()
-    val position = rememberLivePosition(animated = !preview)
+    val position = rememberLivePosition(preview = preview)
     val lyrics = rememberStyleLyrics(readings = !preview)
     val carousel = rememberStyleCarousel(preview)
     val backgroundClock = rememberBackdropClock(running = !preview)
@@ -674,7 +674,7 @@ private fun CircleCover(
 private fun TimelinePlayerStyle(actions: StyleActions, modifier: Modifier, preview: Boolean) {
     val tones = rememberStyleTones()
     val track = rememberStyleTrack()
-    val position = rememberLivePosition(animated = !preview)
+    val position = rememberLivePosition(preview = preview)
     val r = rememberResponsive()
     val icon = r.dp(0.15f, 50.dp, 72.dp)
     val duration = rememberDurationMs()
@@ -734,7 +734,7 @@ private fun TimelinePlayerStyle(actions: StyleActions, modifier: Modifier, previ
 private fun LyricsPlayerStyle(actions: StyleActions, modifier: Modifier, preview: Boolean) {
     val tones = rememberStyleTones()
     val track = rememberStyleTrack()
-    val position = rememberLivePosition(animated = !preview)
+    val position = rememberLivePosition(preview = preview)
     val r = rememberResponsive()
     val duration = rememberDurationMs()
     val lyrics = rememberStyleLyrics(readings = !preview)

@@ -23,7 +23,7 @@ class PassSink(private val pass: AudioPass) : AudioSink {
     private var attributes = AudioAttributes.DEFAULT
     private var skipSilence = false
     private var playing = false
-    private var muted = false
+    private var playerGain = 1f
 
     // the song as the decoder hands it over, the file it came from, and the output it plays on
     private var input: Format? = null
@@ -135,7 +135,9 @@ class PassSink(private val pass: AudioPass) : AudioSink {
         }
         val out = pending!!
         val frameBytes = output.channels * output.bits / 8
-        writtenFrames += output.write(out) / frameBytes
+        val written = output.write(out)
+        if (written < 0 || written % frameBytes != 0) throw VolumeFailure()
+        writtenFrames += written / frameBytes
         if (playing && !transportPlaying) startPlaying(output)
         if (out.hasRemaining()) return false
         // only now is the decoder's buffer used up: if the output fails first, the router plays the whole buffer the normal way
@@ -170,7 +172,11 @@ class PassSink(private val pass: AudioPass) : AudioSink {
 
     private fun convert(buffer: ByteBuffer, format: Format, output: PassTransport): ByteBuffer {
         val input = buffer.duplicate()
-        val frames = input.remaining() / (PassPcm.bytesPerSample(format.pcmEncoding) * format.channelCount)
+        val frameSize = PassPcm.bytesPerSample(format.pcmEncoding) * format.channelCount
+        if (input.remaining() % frameSize != 0) throw PassFailure("Incomplete PCM frame")
+        val frames = input.remaining() / frameSize
+        val gain = playerGain * if (output is ExclusivePass) pass.handoverGain else output.gain
+        val muted = gain <= 0f
         pendingFrames = frames
         val filter = resampler
         val outFrames = filter?.maxOutputFrames(frames) ?: frames
@@ -184,10 +190,10 @@ class PassSink(private val pass: AudioPass) : AudioSink {
             if (resampled.size != channels || resampled[0].size < outFrames) resampled = Array(channels) { FloatArray(outFrames + outFrames / 4) }
             PassPcm.toPlanes(input, format.pcmEncoding, channels, sourceBits, frames, planes, meter)
             val count = filter.process(planes, frames, resampled)
-            PassPcm.fromPlanes(resampled, count, channels, output.bits, out, muted, dither, output.gain)
+            PassPcm.fromPlanes(resampled, count, channels, output.bits, out, muted, dither, gain)
             out.flip()
         } else {
-            val wasExact = PassPcm.convert(input, format.pcmEncoding, format.channelCount, sourceBits, output.bits, out, muted, meter, output.gain, dither)
+            val wasExact = PassPcm.convert(input, format.pcmEncoding, format.channelCount, sourceBits, output.bits, out, muted, meter, gain, dither)
             out.flip()
             if (!wasExact && exact) {
                 exact = false
@@ -215,7 +221,9 @@ class PassSink(private val pass: AudioPass) : AudioSink {
         val output = transport ?: return
         pending?.let { out ->
             val frameBytes = output.channels * output.bits / 8
-            writtenFrames += output.write(out) / frameBytes
+            val written = output.write(out)
+        if (written < 0 || written % frameBytes != 0) throw VolumeFailure()
+        writtenFrames += written / frameBytes
             if (!out.hasRemaining()) {
                 pendingSource?.let { it.position(it.limit()) }
                 queuedFrames += pendingFrames
@@ -287,9 +295,9 @@ class PassSink(private val pass: AudioPass) : AudioSink {
         pass.release(this)
     }
 
-    // only muting reaches an exclusive output: any other volume is a blocker, and the song plays the normal way then
+    // Ducking and fades can reach the sink before a route change takes effect.
     override fun setVolume(volume: Float) {
-        muted = volume <= 0.0001f
+        playerGain = volume.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
     }
 
     override fun setListener(listener: AudioSink.Listener) {

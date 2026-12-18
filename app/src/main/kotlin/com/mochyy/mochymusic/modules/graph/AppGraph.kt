@@ -5,9 +5,14 @@ package com.mochyy.mochymusic.modules.graph
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** source and quality only ever appear on the canvas, built from a split slot's stack */
+/** Stable wire names keep saved routes independent of translated labels. */
+enum class AudioStage(val wire: String) {
+    Chain("chain"), Equalizer("eq"), Spatial("spatial"), Reverb("reverb"), Loudness("loudness"), EightD("8d")
+}
+
+/** Source, quality and audio lab nodes are built from a split slot's stack. */
 @Serializable
-enum class NodeKind { User, Mode, Packs, Slot, Source, Quality }
+enum class NodeKind { User, Mode, Packs, Slot, Source, Quality, AudioLab }
 
 @Serializable
 data class GraphNode(
@@ -41,7 +46,14 @@ data class AppGraph(
     val qualityOff: Map<String, List<String>> = emptyMap(),
     /** what each module saves downloads at, by module id, once someone picked it on a download quality node */
     val downloadPicks: Map<String, String> = emptyMap(),
+    val bypassedFx: Map<String, List<String>> = emptyMap(),
 ) {
+    fun withAudioStage(id: String, stage: AudioStage, routed: Boolean): AppGraph {
+        val current = bypassedFx[id].orEmpty()
+        val next = if (routed) current - stage.wire else (current + stage.wire).distinct()
+        return copy(bypassedFx = if (next.isEmpty()) bypassedFx - id else bypassedFx + (id to next))
+    }
+
     fun node(id: String): GraphNode? = nodes.firstOrNull { it.id == id }
 
     fun has(slot: Slot): Boolean = nodes.any { it.id == slot.nodeId }

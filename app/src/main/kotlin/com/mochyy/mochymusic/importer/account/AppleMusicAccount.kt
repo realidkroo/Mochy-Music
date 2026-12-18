@@ -49,7 +49,7 @@ object AppleMusicConnector : AccountConnector {
                         accountName = storefrontName?.let { "Apple Music ($it)" },
                     )
                 }
-                429 -> throw AccountRetryLater(response.retryAfterSeconds?.coerceIn(2, 30) ?: 5)
+                408, 429, in 500..599 -> throw AccountRetryLater(response.retryAfterSeconds?.coerceIn(2, 30) ?: 5)
                 else -> credentials.markTried(pairKey)
             }
         }

@@ -3,6 +3,20 @@
 package com.mochyy.mochymusic.playback.audio.pass
 
 import java.nio.ByteBuffer
+import kotlin.math.pow
+
+// Carry the quieter setting across automatic changes between direct and mixer
+// output. A muted phone also starts the next output muted.
+internal fun usbStartDb(previous: Double?, other: Double?, phone: Double): Double {
+    val floor = AudioPass.SoftVolume.minDb
+    if (!phone.isFinite() || phone <= floor) return floor
+    val start = previous ?: minOf(-40.0, phone)
+    if (!start.isFinite() || start > 0.0 || (other != null && (!other.isFinite() || other > 0.0))) return floor
+    return minOf(start, other ?: 0.0)
+}
+
+internal fun softwareGain(db: Double): Float =
+    if (!db.isFinite() || db <= AudioPass.SoftVolume.minDb || db > 0.0) 0f else 10.0.pow(db / 20).toFloat()
 
 /** one output only mochy plays to, opened at one fixed format; nothing in here mixes or resamples, and only a volume of mochy's own below full scales a sample */
 internal interface PassTransport {
@@ -42,4 +56,6 @@ internal interface PassTransport {
 }
 
 /** the output can't carry on: unplugged, taken over, or it never opened; the song goes back to the normal way */
-internal class PassFailure(message: String, cause: Throwable? = null) : Exception(message, cause)
+internal class VolumeFailure(cause: Throwable? = null) : PassFailure("Cannot verify USB volume", cause)
+
+internal open class PassFailure(message: String, cause: Throwable? = null) : Exception(message, cause)

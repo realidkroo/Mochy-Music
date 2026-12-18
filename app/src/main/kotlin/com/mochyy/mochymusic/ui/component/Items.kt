@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.component
 
+import com.mochyy.mochymusic.models.toMediaMetadata
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
@@ -446,6 +447,7 @@ fun SongListItem(
             makeTimeString(song.song.duration * 1000L)
         )
     }
+    val pick = modifier.selectableSong(song.id) { song.toMediaMetadata() }
     val content: @Composable (Modifier) -> Unit = { rowModifier ->
         ListItem(
             title = song.song.title,
@@ -477,14 +479,14 @@ fun SongListItem(
     if (isSwipeable) {
         // the caller's modifier (its click handler, its item animation) goes on the row's root
         SongSwipeBox(
-            modifier = modifier.fillMaxWidth(),
+            modifier = pick.fillMaxWidth(),
             library = { librarySwipeAction(song.song) },
             queue = { queueSwipeAction { song.toMediaItem() } },
         ) {
             content(Modifier)
         }
     } else {
-        content(modifier)
+        content(pick)
     }
 }
 
@@ -553,7 +555,7 @@ fun SongGridItem(
         }
     },
     fillMaxWidth = fillMaxWidth,
-    modifier = modifier
+    modifier = modifier.selectableSong(song.id, true) { song.toMediaMetadata() }
 )
 
 @Composable
@@ -782,7 +784,7 @@ fun PlaylistListItem(
         }
     },
     trailingContent = trailingContent,
-    modifier = modifier,
+    modifier = modifier.playlistDrop(playlist),
     shape = shape,
     backgroundColor = backgroundColor
 )
@@ -879,7 +881,7 @@ fun PlaylistGridItem(
         }
     },
     fillMaxWidth = fillMaxWidth,
-    modifier = modifier
+    modifier = modifier.playlistDrop(playlist)
 )
 
 @Composable
@@ -926,7 +928,7 @@ fun MediaMetadataListItem(
             )
         },
         trailingContent = trailingContent,
-        modifier = modifier,
+        modifier = modifier.selectableSong(mediaMetadata.id) { mediaMetadata },
         isActive = isActive,
         shape = shape
     )
@@ -954,6 +956,7 @@ fun YouTubeListItem(
     drawHighlight: Boolean = true,
     backgroundColor: Color = Color.Unspecified,
 ) {
+    val pick = if (item is SongItem) modifier.selectableSong(item.id) { item.toMediaMetadata() } else modifier
     val content: @Composable (Modifier) -> Unit = { rowModifier ->
         ListItem(
             title = item.title,
@@ -989,14 +992,14 @@ fun YouTubeListItem(
 
     if (item is SongItem && isSwipeable) {
         SongSwipeBox(
-            modifier = modifier.fillMaxWidth(),
+            modifier = pick.fillMaxWidth(),
             library = { librarySwipeAction(item) },
             queue = { queueSwipeAction { item.copy(thumbnail = item.thumbnail.resize(544, 544)).toMediaItem() } },
         ) {
             content(Modifier)
         }
     } else {
-        content(modifier)
+        content(pick)
     }
 }
 
@@ -1063,7 +1066,7 @@ fun YouTubeGridItem(
     },
     thumbnailRatio = thumbnailRatio,
     fillMaxWidth = fillMaxWidth,
-    modifier = modifier
+    modifier = if (item is SongItem) modifier.selectableSong(item.id, true) { item.toMediaMetadata() } else modifier
 )
 
 @Composable

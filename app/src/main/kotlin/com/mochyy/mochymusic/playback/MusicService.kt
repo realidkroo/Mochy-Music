@@ -401,7 +401,15 @@ class MusicService :
     val audioOutputs by lazy { com.mochyy.mochymusic.playback.audio.AudioOutputs(this) }
 
     /** the exclusive output every player shares: bit-perfect, aaudio exclusive and the direct usb driver */
-    val audioPass by lazy { AudioPass(this, audioOutputs) }
+    val audioPass by lazy {
+        AudioPass(this, audioOutputs) {
+            scope.launch {
+                player.pause()
+                player.stop()
+                Toast.makeText(this@MusicService, R.string.audiopass_volume_failed, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     // what keeps songs off the exclusive output right now: audio pass lists them and the router reads them
     private val _passBlockers = MutableStateFlow<Set<PassBlocker>>(emptySet())
@@ -422,20 +430,22 @@ class MusicService :
     private val secondaryPlayerListener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
             Timber.tag(TAG).e(error, "Secondary player error")
-            secondaryPlayer?.stop()
-            secondaryPlayer?.clearMediaItems()
-            // dropped without this, its decoders and audio track stayed alive with nothing to free them
-            secondaryPlayer?.let { failed ->
-                failed.removeListener(this)
-                playerCrossmixProcessors.remove(failed)
-                playerSilenceProcessors.remove(failed)
-                playerReplayGain.remove(failed)
-                playerTrackLevels.remove(failed)
-                unregisterEqualizer(failed)
-                failed.release()
-            }
-            secondaryPlayer = null
+            discardSecondary()
         }
+    }
+
+    private fun discardSecondary() {
+        val old = secondaryPlayer ?: return
+        secondaryPlayer = null
+        old.removeListener(secondaryPlayerListener)
+        playerCrossmixProcessors.remove(old)
+        playerSilenceProcessors.remove(old)
+        playerReplayGain.remove(old)
+        playerTrackLevels.remove(old)
+        playerSpectra.remove(old)
+        playerInspectors.remove(old)
+        unregisterEqualizer(old)
+        old.release()
     }
 
     private var scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -1772,6 +1782,7 @@ class MusicService :
     private fun createExoPlayer(
         publish: Boolean = true,
         mediaSourceFactory: androidx.media3.exoplayer.source.MediaSource.Factory? = null,
+        upgradeProvider: String? = null,
     ): ExoPlayer {
         val eqProcessor = CustomEqualizerAudioProcessor()
         equalizerService.addAudioProcessor(eqProcessor)
@@ -1888,6 +1899,9 @@ class MusicService :
                 // a mix's next song gets its level before it's heard, not when it takes over
                 if (player !== this@MusicService.player) updateTrackLevel(player)
                 val mediaId = player.currentMediaItem?.mediaId
+                chainProcessor.providerId = if (player === qualityUpgrader.standby) {
+                    upgradeProvider
+                } else mediaId?.let { playingFrom.value[it]?.providerId }
                 val format = StreamFacts.selectedAudio(tracks)
                 // a better copy still loading stays out of the badge until it's heard
                 if (player === qualityUpgrader.standby) return
@@ -2884,6 +2898,7 @@ class MusicService :
                 }
                 if (generation != queueGeneration || player.mediaItemCount == 0) return@launch
 
+                if (fromInfinite && player.repeatMode != REPEAT_MODE_OFF) return@launch
                 val newItems = if (fromInfinite) {
                     // Radio mixes repeat songs that are already queued (including their own seed).
                     val queued = HashSet<String>()
@@ -3653,7 +3668,7 @@ class MusicService :
         prefetchNeighbours()
 
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
-            val repeatMode = dataStore.get(RepeatModeKey, REPEAT_MODE_OFF)
+            val repeatMode = player.repeatMode
             if (repeatMode == REPEAT_MODE_ONE &&
                 previousMediaItemIndex != C.INDEX_UNSET &&
                 previousMediaItemIndex != player.currentMediaItemIndex) {
@@ -3716,11 +3731,13 @@ class MusicService :
         if (playbackState != Player.STATE_IDLE) clearStreamFailure()
 
         if (playbackState == Player.STATE_ENDED && !roomGuestMode.value) {
-            val repeatMode = dataStore.get(RepeatModeKey, REPEAT_MODE_OFF)
-            if (repeatMode == REPEAT_MODE_ALL && player.mediaItemCount > 0) {
-                player.seekTo(0, 0)
-                player.prepare()
-                player.play()
+            val repeatMode = player.repeatMode
+            if (repeatMode == REPEAT_MODE_ALL && player.mediaItemCount > 0 && !sleepTimer.pauseWhenSongEnd) {
+                val first = player.currentTimeline.getFirstWindowIndex(player.shuffleModeEnabled)
+                if (first != C.INDEX_UNSET) {
+                    player.seekTo(first, 0)
+                    player.prepare()
+                }
             } else {
                 // Ran out of songs (e.g. a page load failed earlier): try to extend and keep playing.
                 ensureQueueRunway()
@@ -3887,6 +3904,7 @@ class MusicService :
 
     override fun onRepeatModeChanged(repeatMode: Int) {
         updateNotification()
+        if (repeatMode == REPEAT_MODE_ALL) removeUpcomingAutoplay()
         // a crossfade or mix planned before repeat one went on would still swap players at the end, and the song came round silent
         scheduleCrossfade()
         scope.launch {
@@ -3978,6 +3996,7 @@ class MusicService :
 
     override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
         super.onPlaybackParametersChanged(playbackParameters)
+        if (!crossmixDirector.isTransitioning) scheduleCrossfade()
         // a faster song ends sooner: Discord's bar has to know
         publishPresence()
     }
@@ -5410,12 +5429,8 @@ class MusicService :
         activeCardPlayer = null
         mediaSession.release()
         mediaLibrarySessionCallback.release()
-        secondaryPlayer?.let { sec ->
-            sec.removeListener(secondaryPlayerListener)
-            unregisterEqualizer(sec)
-            runCatching { sec.release() }
-        }
-        secondaryPlayer = null
+        crossfadeTriggerJob?.cancel()
+        discardSecondary()
         cancelQualityUpgrade()
         fadingPlayer?.let { fading ->
             unregisterEqualizer(fading)
@@ -5697,7 +5712,8 @@ class MusicService :
         crossfadeTriggerJob?.cancel()
         crossfadeTriggerJob = null
         // repeat one goes straight round on the same player; crossfaded into itself, the second time round played silent
-        if (player.repeatMode == REPEAT_MODE_ONE || !player.hasNextMediaItem()) return
+        if (isCrossfading || player.repeatMode == REPEAT_MODE_ONE || !player.hasNextMediaItem() ||
+            player.nextMediaItemIndex == player.currentMediaItemIndex || !player.playWhenReady) return
         val currentId = player.currentMediaItem?.mediaId
         val nextIdx = player.nextMediaItemIndex
         val nextId = if (nextIdx != C.INDEX_UNSET) player.getMediaItemAt(nextIdx).mediaId else null
@@ -5718,17 +5734,44 @@ class MusicService :
         if (player.duration == C.TIME_UNSET || player.duration <= effectiveDuration) return
         if (crossfadeGapless && isNextItemGapless()) return
 
-        val duration = player.duration
-        val triggerTime = duration - effectiveDuration.toLong()
-        val delayMs = triggerTime - player.currentPosition
-        if (delayMs <= 0) return
+        val outgoing = player
+        val speed = outgoing.playbackParameters.speed.coerceAtLeast(0.1f)
+        fun remainingMs() = ((outgoing.duration - outgoing.currentPosition) / speed).toLong()
+        val fadeMs = effectiveDuration.toLong()
+        if (fadeMs <= 0 || remainingMs() < 350L) return
 
-        val targetMediaId = player.currentMediaItem?.mediaId
-
+        // Decode the incoming track while the current player still owns the session.
+        // If it is late, leave Media3's already buffered automatic transition intact.
         crossfadeTriggerJob = scope.launch {
-            delay(delayMs)
-            if (isActive && player.isPlaying && player.currentMediaItem?.mediaId == targetMediaId && !sleepTimer.pauseWhenSongEnd) {
-                startCrossfade(effectiveDuration.toLong())
+            delay((remainingMs() - fadeMs - 5_000L).coerceAtLeast(0L))
+            fun valid() = player === outgoing && outgoing.isPlaying && outgoing.nextMediaItemIndex == nextIdx &&
+                outgoing.currentMediaItem?.mediaId == currentId && outgoing.getMediaItemAt(nextIdx).mediaId == nextId &&
+                !isCrossfading && !crossmixDirector.isTransitioning && !sleepTimer.pauseWhenSongEnd
+            if (!valid() || secondaryPlayer != null) return@launch
+            val incoming = createExoPlayer(publish = false)
+            secondaryPlayer = incoming
+            try {
+                incoming.volume = 0f
+                incoming.playWhenReady = false
+                incoming.playbackParameters = outgoing.playbackParameters
+                incoming.repeatMode = outgoing.repeatMode
+                incoming.shuffleModeEnabled = outgoing.shuffleModeEnabled
+                incoming.setMediaItems(List(outgoing.mediaItemCount) { outgoing.getMediaItemAt(it) }, nextIdx, 0L)
+                copyPlayOrder(outgoing, incoming)
+                incoming.prepare()
+                while (isActive && valid() && incoming.playerError == null) {
+                    val left = remainingMs()
+                    if (left < 350L) break
+                    if (left <= fadeMs && incoming.playbackState == Player.STATE_READY) {
+                        crossfadeTriggerJob = null
+                        incoming.play()
+                        performCrossfadeSwap(minOf(left, fadeMs))
+                        break
+                    }
+                    delay((left - fadeMs).coerceIn(25L, 500L))
+                }
+            } finally {
+                if (secondaryPlayer === incoming) discardSecondary()
             }
         }
     }
@@ -5739,14 +5782,6 @@ class MusicService :
         if (nextIndex == C.INDEX_UNSET) return false
         val next = player.getMediaItemAt(nextIndex).mediaMetadata
         return current.albumTitle != null && current.albumTitle == next.albumTitle
-    }
-
-    /** the plain fixed-length crossfade (Auto and Manual): two equal-power volume ramps */
-    private fun startCrossfade(durationMs: Long = crossfadeDuration.toLong()) {
-        if (isCrossfading || crossmixDirector.isTransitioning) return
-        val targetIndex = player.nextMediaItemIndex
-        if (targetIndex == C.INDEX_UNSET) return
-        crossfadeTo(targetIndex, durationMs)
     }
 
     // "blend skips" can cross over right now: it's on, a song is really playing, and nothing else is mixing or casting; crossmix still gets the song endings
@@ -5869,7 +5904,8 @@ class MusicService :
     }
 
     // reads a song's first bytes through the player's own data source, which keeps them in the player's cache
-    private fun warmStart(mediaId: String) {
+    private suspend fun warmStart(mediaId: String) {
+        if (mediaId.startsWith("LOCAL_") || database.song(mediaId).first()?.song?.isLocal == true) return
         if (playerCacheLimit == 0 || playerCache.isCached(mediaId, 0, PrefetchBytes)) return
         val source = createDataSourceFactory().createDataSource()
         try {
@@ -5906,8 +5942,10 @@ class MusicService :
     private fun crossfadeInto(durationMs: Long, skipCurve: Boolean, load: (ExoPlayer) -> Unit) {
         // a skip calls off what crossmix had lined up for the old song, its tempo ramp included, before the new one copies the speed
         if (skipCurve) crossmixDirector.onItemChanged()
-        val savedRepeatMode = dataStore.get(RepeatModeKey, REPEAT_MODE_OFF)
-        val savedShuffleEnabled = dataStore.get(ShuffleModeKey, false)
+        crossfadeTriggerJob?.cancel()
+        discardSecondary()
+        val savedRepeatMode = player.repeatMode
+        val savedShuffleEnabled = player.shuffleModeEnabled
 
         // publish only during performCrossfadeSwap after load(secPlayer) has sought to targetIndex, so listeners never observe index 0 first
         secondaryPlayer = createExoPlayer(publish = false)
@@ -6161,13 +6199,9 @@ class MusicService :
     private suspend fun deviceStream(mediaItem: androidx.media3.common.MediaItem): com.mochyy.mochymusic.playback.custom.CustomStreamResult? {
         val mediaId = mediaItem.mediaId
         val uri = mediaItem.localConfiguration?.uri
-        val file = when {
-            uri?.scheme == "content" || uri?.scheme == "file" -> uri.toString()
-            // an imported file queued by id only would otherwise be looked up on youtube
-            mediaId.startsWith("LOCAL_") -> database.song(mediaId).first()?.song?.localUri
-            // a download moved to local keeps its youtube id, so its file is looked up the same way
-            else -> database.song(mediaId).first()?.song?.takeIf { it.isLocal }?.localUri
-        }
+        val saved = database.song(mediaId).first()?.song
+        val local = mediaId.startsWith("LOCAL_") || saved?.isLocal == true
+        val file = localPlaybackUri(saved?.localUri?.takeIf { local }, uri?.toString())
         if (file != null) {
             forgetModuleFacts(mediaId)
             notePlayingFrom(mediaId, PlayingFrom(PlayingFrom.Device, "This device"))
@@ -6203,6 +6237,7 @@ class MusicService :
                 cacheKey = com.mochyy.mochymusic.link.phone.ComputerFiles.cacheKeyOf(mediaId),
             )
         }
+        if (local) throw java.io.FileNotFoundException("No local file for $mediaId")
         return null
     }
 
@@ -6395,7 +6430,7 @@ class MusicService :
     // the second player for a song's better copy: the same queue, order, speed and output, muted and paused until it's lined up
     private fun createUpgradeStandby(found: QualityUpgradeDirector.Found, positionMs: Long): ExoPlayer {
         val result = moduleStreamResult(found.mediaId, found.providerId, found.providerName, found.stream)
-        val standby = createExoPlayer(publish = false, mediaSourceFactory = createMediaSourceFactory(PreResolvedStream(found.mediaId, result)))
+        val standby = createExoPlayer(publish = false, upgradeProvider = found.providerId, mediaSourceFactory = createMediaSourceFactory(PreResolvedStream(found.mediaId, result)))
         val items = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
         standby.setMediaItems(items, player.currentMediaItemIndex, positionMs)
         copyPlayOrder(from = player, to = standby)
@@ -6585,23 +6620,20 @@ class MusicService :
     private inner class ProviderSwitchHost : ProviderSwitch.Host {
         override fun currentMediaId(): String? = player.currentMediaItem?.mediaId
 
-        override fun holdPlayback(): Boolean {
-            val wasPlaying = player.playWhenReady
-            player.pause()
-            return wasPlaying
-        }
-
-        override fun resumePlayback() = player.play()
+        override fun wantsPlayback() = player.playWhenReady
 
         override suspend fun resolve(providerId: String, mediaId: String): ForcedRoute? = withContext(Dispatchers.IO) {
             if (providerId == com.mochyy.mochymusic.modules.SourceModules.YouTubeId) {
                 val ytId = com.mochyy.mochymusic.utils.youtubeIdOrNull(mediaId) ?: return@withContext null
-                CatalogBackend.resolveAudioStream(
+                val stream = CatalogBackend.resolveAudioStream(
                     videoId = ytId,
                     quality = streamQuality.name,
                     networkMetered = connectivityManager.isActiveNetworkMetered,
                 ).getOrNull() ?: return@withContext null
-                return@withContext ForcedRoute(providerId, null)
+                return@withContext ForcedRoute(
+                    providerId, null, forcedVideoId = ytId,
+                    freshYouTubeUrl = stream.streamUrl, freshYouTubeQuality = formatYouTubeQuality(stream),
+                )
             }
             val module = sourceModules.module(providerId) ?: return@withContext null
             resolveWith(module, mediaId)?.let { ForcedRoute(providerId, it) }

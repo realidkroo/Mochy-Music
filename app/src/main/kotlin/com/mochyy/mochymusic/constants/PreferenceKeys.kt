@@ -377,7 +377,7 @@ val StudioForVideosKey = booleanPreferencesKey("studioForVideos")
 val FastStartUpgradeKey = booleanPreferencesKey("fastStartUpgrade")
 // how long a provider gets to answer and a lossless copy to load before mochy moves on, in seconds
 val ProviderWaitKey = intPreferencesKey("providerWaitSeconds")
-const val ProviderWaitDefaultSeconds = 15
+const val ProviderWaitDefaultSeconds = 8
 const val ProviderWaitMinSeconds = 5
 const val ProviderWaitMaxSeconds = 60
 
@@ -601,6 +601,9 @@ enum class SongSortType {
 
 enum class PlaylistSongSortType {
     CUSTOM,
+    YEAR,
+    ALBUM,
+    DURATION,
     CREATE_DATE,
     NAME,
     ARTIST,

@@ -344,7 +344,7 @@ internal fun rememberSkinContext(
     val layout = style.player
     val tones = rememberStyleTones()
     val track = rememberStyleTrack()
-    val position = rememberLivePosition(animated = !preview)
+    val position = rememberLivePosition(preview = preview)
     val lyricsPosition = position.withLyricsOffset()
     val duration = rememberDurationMs()
     // a layout without lyrics never fetches or parses any, unless one of its shaders reads the sung line

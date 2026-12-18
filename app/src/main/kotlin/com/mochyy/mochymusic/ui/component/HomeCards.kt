@@ -415,6 +415,7 @@ fun HomeTrackRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .height(homeRowHeight())
+            .songRow(songId, title, subtitle, thumbnailUrl)
             .combinedClickable(
                 interactionSource = null,
                 indication = TrackRowHighlight,

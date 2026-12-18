@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.Dp
 import com.mochyy.mochymusic.ui.utils.isWideLayout
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
@@ -343,9 +342,9 @@ fun OnlineSearchResult(
                 ProviderResults(web.first, viewModel.query, fixedTop, bottomInset, listState = listState, extra = expanded)
             } else LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().padding(top = fixedTop).clipToBounds(),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    top = expanded,
+                    top = fixedTop + expanded,
                     bottom = bottomInset + 24.dp,
                 ),
             ) {
@@ -465,7 +464,7 @@ fun OnlineSearchResult(
 
                         var renderedAny = searchFilter == null && (result.tracks.isNotEmpty() || result.artists.isNotEmpty())
                         if (showTracks && result.tracks.isNotEmpty()) {
-                            val tracksToShow = if (searchFilter == null) result.tracks.take(10) else result.tracks
+                            val tracksToShow = if (searchFilter == null) result.tracks.take(4) else result.tracks
                             item(key = "svc_tracks_header") {
                                 SearchSectionHeader(
                                     title = stringResource(R.string.search_category_music),
@@ -524,7 +523,7 @@ fun OnlineSearchResult(
                             }
                         }
                         if (showAlbums && result.albums.isNotEmpty()) {
-                            val albumsToShow = if (searchFilter == null) result.albums.take(6) else result.albums
+                            val albumsToShow = if (searchFilter == null) result.albums.take(3) else result.albums
                             item(key = "svc_albums_header") {
                                 SearchSectionHeader(title = stringResource(R.string.search_category_album), ruleAbove = renderedAny)
                             }

@@ -131,6 +131,16 @@ class SourceModules @Inject constructor(
 
     internal suspend fun searchCatalog(id: String, query: String, page: Pair<String, String>? = null): List<ProviderRow> {
         check(searchable().any { it.first == id })
+        val request = resolveScope.async { searchRows(id, query, page) }
+        return try {
+            withTimeoutOrNull(ProviderWait.ms) { request.await() }
+                ?: throw java.io.IOException("Provider search timed out")
+        } finally {
+            request.cancel()
+        }
+    }
+
+    private suspend fun searchRows(id: String, query: String, page: Pair<String, String>?): List<ProviderRow> {
         val source = module(id) ?: return emptyList()
         val tracks = when (source) {
             is WebModule -> return source.search(query, playbackPicks(id, source), page)
@@ -148,12 +158,19 @@ class SourceModules @Inject constructor(
             if (!isUsableForDownload(id) || AppRoutes.isPaused(Slot.Download, id)) return null
         } else if (!isUsableForStream(id)) return null
         val picks = if (download) downloadPicks(id) else playbackPicks(id, source)
-        val stream = when (source) {
-            is WebModule -> source.exact(row, track, picks)
-            is MonochromeModule -> source.catalogStream(CatalogTrack(row, track.title, track.artists.joinToString(),
-                track.album, track.durationMs, track.isrc), track)
-            is JioSaavnModule -> source.catalogStream(row, track, picks)
-            else -> null
+        val request = resolveScope.async {
+            when (source) {
+                is WebModule -> source.exact(row, track, picks)
+                is MonochromeModule -> source.catalogStream(CatalogTrack(row, track.title, track.artists.joinToString(),
+                    track.album, track.durationMs, track.isrc), track)
+                is JioSaavnModule -> source.catalogStream(row, track, picks)
+                else -> null
+            }
+        }
+        val stream = try {
+            withTimeoutOrNull(ProviderWait.ms) { request.await() }
+        } finally {
+            request.cancel()
         } ?: return null
         val safe = ModuleUrlGuard.sanitizeStream(stream, reachOf(id)) ?: return null
         if (!DeviceDecoders.canPlay(safe) || (download && (safe.drm != null || safe.format != StreamFormat.Progressive))) return null
@@ -242,8 +259,6 @@ class SourceModules @Inject constructor(
             asked += id
             if (id == YouTubeId) break
         }
-        // every module ahead of youtube is asked at once, so a slow one up front no longer holds up the rest; answers are still taken in order
-        val startedAt = System.currentTimeMillis()
         val answers = if (track == null) emptyMap() else asked.mapNotNull { id ->
             val module = module(id) ?: return@mapNotNull null
             id to resolveScope.async {
@@ -253,29 +268,16 @@ class SourceModules @Inject constructor(
             }
         }.toMap()
         try {
-            for (id in asked) {
-                if (id == YouTubeId) return@withContext Route.YouTube
-                val module = module(id) ?: continue
-                val answer = answers[id] ?: continue
-                // timed on the waiting side, so a module stuck in a call that ignores cancelling can't hold the song either
-                val left = ProviderWait.ms - (System.currentTimeMillis() - startedAt)
-                val result = withTimeoutOrNull(left.coerceAtLeast(1L)) { answer.await() }
-                if (result == null && answer.isActive) android.util.Log.i(Tag, "$id took longer than ${ProviderWait.ms / 1000} s for ${track?.title}, moving on")
-                // what the slot's smart sort learns from: who had the song and who didn't
-                ProviderStats.record(slot, id, result is ResolveResult.Found)
-                when (result) {
-                    is ResolveResult.Found -> {
-                        val safe = ModuleUrlGuard.sanitizeStream(result.stream, registry.reachOf(id)) ?: continue
-                        if (!accept(id, safe)) continue
-                        android.util.Log.i(Tag, "$id: ${track?.title} -> ${safe.matched.title} (${safe.qualityLabel})")
-                        return@withContext Route.Module(module, safe)
-                    }
-                    is ResolveResult.NotFound -> android.util.Log.i(Tag, "$id: ${track?.title}: ${result.reason}")
-                    is ResolveResult.Unavailable -> android.util.Log.i(Tag, "$id unavailable for ${track?.title}: ${result.reason}")
-                    null -> Unit
-                }
+            val budget = ProviderWait.ms
+            val winner = firstPlayable(answers, budget, if (slot == Slot.Stream) 550L else budget) { id, result ->
+                val module = module(id) ?: return@firstPlayable null
+                val safe = (result as? ResolveResult.Found)?.let {
+                    ModuleUrlGuard.sanitizeStream(it.stream, registry.reachOf(id))
+                }?.takeIf { accept(id, it) }
+                ProviderStats.record(slot, id, safe != null)
+                safe?.let { Route.Module(module, it) }
             }
-            Route.Exhausted
+            winner ?: if (YouTubeId in asked) Route.YouTube else Route.Exhausted
         } finally {
             // the ones further down the order aren't needed once one has the song
             answers.values.forEach { it.cancel() }

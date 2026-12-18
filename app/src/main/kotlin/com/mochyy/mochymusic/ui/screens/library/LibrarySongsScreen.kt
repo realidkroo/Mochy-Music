@@ -33,6 +33,9 @@ import androidx.navigation.NavController
 import com.mochyy.mochymusic.LocalPlayerAwareWindowInsets
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.constants.PlaylistSongSortType
+import com.mochyy.mochymusic.ui.component.detail.PlaylistSortControl
+import com.mochyy.mochymusic.ui.screens.playlist.playlistSortLabel
 import com.mochyy.mochymusic.db.entities.Song
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.playback.queues.ListQueue
@@ -78,34 +81,23 @@ private class SongLayout(
 
 // caches the last full a-to-z layout so reopening all songs lands populated on frame zero with no loading bones flash
 private object LibrarySongsLayoutCache {
-    @Volatile
-    private var cachedSongs: List<Song>? = null
+    private class Entry(val songs: List<Song>, val layout: SongLayout)
+    @Volatile private var cached: Entry? = null
 
-    @Volatile
-    private var cachedLayout: SongLayout? = null
+    fun get(songs: List<Song>, query: String, sort: PlaylistSongSortType, descending: Boolean): SongLayout? =
+        cached?.takeIf { query.isBlank() && sort == PlaylistSongSortType.NAME && !descending && it.songs === songs }?.layout
 
-    fun get(songs: List<Song>, query: String): SongLayout? {
-        if (query.isNotBlank()) return null
-        val prev = cachedSongs ?: return null
-        if (prev === songs || (prev.size == songs.size && prev.firstOrNull()?.id == songs.firstOrNull()?.id && prev.lastOrNull()?.id == songs.lastOrNull()?.id)) {
-            return cachedLayout
-        }
-        return null
-    }
-
-    fun put(songs: List<Song>, query: String, layout: SongLayout) {
-        if (query.isNotBlank()) return
-        cachedSongs = songs
-        cachedLayout = layout
+    fun put(songs: List<Song>, query: String, sort: PlaylistSongSortType, descending: Boolean, layout: SongLayout) {
+        if (query.isBlank() && sort == PlaylistSongSortType.NAME && !descending) cached = Entry(songs, layout)
     }
 }
 
-private fun songLayout(songs: List<Song>, query: String): SongLayout {
+private fun songLayout(songs: List<Song>, query: String, sort: PlaylistSongSortType, descending: Boolean): SongLayout {
     val q = query.trim()
     val visible = if (q.isEmpty()) {
         songs
     } else {
-        songs.filter { song -> song.song.title.contains(q, true) || song.artists.any { it.name.contains(q, true) } }
+        songs.filter { song -> song.matchesMetadata(q) }
     }
     var totalSeconds = 0
     var coverUrl: String? = null
@@ -118,11 +110,22 @@ private fun songLayout(songs: List<Song>, query: String): SongLayout {
     val ordered = ArrayList<Song>(visible.size)
     val sections = ArrayList<IndexSection>()
     val firstRowOf = HashMap<String, Int>()
-    indexSections(visible) { it.song.title }.forEach { (section, entries) ->
-        sections += section
-        firstRowOf[section.key] = rows.size
-        rows += SongRow.Heading("h_${section.key}", section.label)
-        entries.forEach { song ->
+    val grouped: List<Pair<IndexSection?, List<Song>>> = when (sort) {
+        PlaylistSongSortType.ARTIST -> indexSections(visible) { it.artists.firstOrNull()?.name.orEmpty() }
+        PlaylistSongSortType.ALBUM -> indexSections(visible) { it.song.albumName ?: it.album?.title.orEmpty() }
+        PlaylistSongSortType.YEAR -> listOf(null to visible.sortedBy { it.song.year ?: it.album?.year })
+        PlaylistSongSortType.DURATION -> listOf(null to visible.sortedBy { it.song.duration })
+        PlaylistSongSortType.CREATE_DATE -> listOf(null to visible.sortedBy { it.song.inLibrary })
+        PlaylistSongSortType.PLAY_TIME -> listOf(null to visible.sortedBy { it.song.totalPlayTime })
+        else -> indexSections(visible) { it.song.title }
+    }
+    (if (descending) grouped.asReversed() else grouped).forEach { (section, entries) ->
+        if (section != null) {
+            sections += section
+            firstRowOf[section.key] = rows.size
+            rows += SongRow.Heading("h_${section.key}", section.label)
+        }
+        (if (descending) entries.asReversed() else entries).forEach { song ->
             val artistStr = song.artists.joinToString { it.name }
             val durStr = song.song.duration.takeIf { it > 0 }?.let { makeTimeString(it * 1000L) }
             val subtitle = when {
@@ -166,14 +169,20 @@ fun LibrarySongsScreen(
         }
     }
     // start from cached layout when unchanged so opening all songs paints rows on frame zero
-    val initialLayout = remember(songs, query.text) { LibrarySongsLayoutCache.get(songs, query.text) }
-    val layout by produceState<SongLayout?>(initialLayout, songs, query.text) {
-        val hit = LibrarySongsLayoutCache.get(songs, query.text)
+    var sort by rememberSaveable { mutableStateOf(PlaylistSongSortType.NAME) }
+    var descending by rememberSaveable { mutableStateOf(false) }
+    val initialLayout = remember(songs, query.text, sort, descending) { LibrarySongsLayoutCache.get(songs, query.text, sort, descending) }
+    val layout by produceState<SongLayout?>(initialLayout, songs, query.text, sort, descending) {
+        val hit = LibrarySongsLayoutCache.get(songs, query.text, sort, descending)
         if (hit != null) {
             value = hit
         } else {
-            val built = withContext(Dispatchers.Default) { songLayout(songs, query.text) }
-            LibrarySongsLayoutCache.put(songs, query.text, built)
+            val input = songs
+            val text = query.text
+            val order = sort
+            val reversed = descending
+            val built = withContext(Dispatchers.Default) { songLayout(input, text, order, reversed) }
+            LibrarySongsLayoutCache.put(input, text, order, reversed, built)
             value = built
         }
     }
@@ -212,6 +221,16 @@ fun LibrarySongsScreen(
         query = query,
         onQueryChange = { query = it },
         searchPlaceholder = stringResource(R.string.lib_songs_search),
+        sortControl = {
+            PlaylistSortControl(
+                current = sort,
+                descending = descending,
+                options = PlaylistSongSortType.entries.filterNot { it == PlaylistSongSortType.CUSTOM },
+                label = { stringResource(playlistSortLabel(it)) },
+                onSelect = { sort = it },
+                onToggleDirection = { descending = !descending },
+            )
+        },
         onBackClick = { navController.navigateUp() },
         onBackLongClick = { navController.backToMain() },
         overlay = {

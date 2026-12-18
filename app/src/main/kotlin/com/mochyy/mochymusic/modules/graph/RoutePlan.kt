@@ -13,6 +13,7 @@ data class RoutePlan(
     val qualityOff: Map<Slot, Set<String>> = emptyMap(),
     /** the quality each module saves downloads at, by module id, when someone picked one */
     val downloadPicks: Map<String, String> = emptyMap(),
+    val bypassedFx: Map<String, Set<AudioStage>> = emptyMap(),
 ) {
     fun isLive(slot: Slot): Boolean = !compiled || slot in live
 
@@ -67,6 +68,11 @@ object GraphCompiler {
             // an unplugged quality only counts while its node is on the canvas, folded back the source plays as set everywhere else
             qualityOff = Slot.entries.filter(graph::isSplit).associateWith { graph.qualityOff(it) }.filterValues { it.isNotEmpty() },
             downloadPicks = graph.downloadPicks,
+            bypassedFx = graph.bypassedFx.mapValues { (_, wires) ->
+                // Unplugging the chain bypasses all stages without losing individual settings.
+                if (AudioStage.Chain.wire in wires) AudioStage.entries.toSet()
+                else AudioStage.entries.filterTo(mutableSetOf()) { it.wire in wires }
+            },
         )
     }
 
@@ -90,5 +96,6 @@ object GraphCompiler {
         seen = graph.seen.mapValues { (_, ids) -> ids - id },
         qualityOff = graph.qualityOff.mapValues { (_, ids) -> ids - id },
         downloadPicks = graph.downloadPicks - id,
+        bypassedFx = graph.bypassedFx - id,
     )
 }

@@ -293,6 +293,7 @@ fun ArtistItemsScreen(
                     PlaylistTrackRow(
                         thumbnailUrl = song.thumbnail,
                         songId = song.id,
+                    metadata = { song.toMediaMetadata() },
                         title = song.title,
                         subtitle = listOfNotNull(
                             song.album?.name ?: song.artists.joinToString { it.name },

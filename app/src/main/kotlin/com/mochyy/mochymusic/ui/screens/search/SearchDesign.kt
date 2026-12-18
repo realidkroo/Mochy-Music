@@ -259,7 +259,7 @@ fun SearchGlassTopBar(
                     maxBlurRadius = { 42f },
                     foundationColor = pageColor,
                     direction = BlurDirection.BottomToTop,
-                    steps = 2,
+                    steps = 3,
                     obscured = { obscured.value },
                     modifier = Modifier.fillMaxSize()
                 )
@@ -483,16 +483,10 @@ fun SearchField(
     }
 
     val fieldShape = RoundedCornerShape(50)
-    val fieldBorder = LookTheme.border
     val pillBackground by animateColorAsState(
         targetValue = if (focused) SearchColors.FieldFocused else SearchColors.Field,
         animationSpec = tween(220),
         label = "searchPillBackground",
-    )
-    val focusGlow by animateFloatAsState(
-        targetValue = if (focused) 1f else 0f,
-        animationSpec = MochyMotion.Snappy,
-        label = "searchPillGlow",
     )
     Row(
         modifier = modifier
@@ -500,15 +494,6 @@ fun SearchField(
             .height(SearchFieldHeight)
             .clip(fieldShape)
             .background(pillBackground)
-            .then(
-                if (fieldBorder != null) {
-                    Modifier.border(fieldBorder, fieldShape)
-                } else if (focusGlow > 0.01f) {
-                    Modifier.border(1.dp, Color.White.copy(alpha = 0.14f * focusGlow), fieldShape)
-                } else {
-                    Modifier
-                }
-            )
             .then(
                 if (readOnlyClick != null) {
                     Modifier.clickable(

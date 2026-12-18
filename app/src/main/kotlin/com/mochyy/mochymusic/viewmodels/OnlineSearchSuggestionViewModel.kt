@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mochyy.mochymusic.backend.CatalogBackend
+import com.mochyy.mochymusic.module.catalog.ArtistItem
 import com.mochyy.mochymusic.module.catalog.CatalogItem
 import com.mochyy.mochymusic.module.catalog.SearchFilter
 import com.mochyy.mochymusic.module.catalog.SongItem
@@ -181,25 +182,18 @@ constructor(
                         emptyList()
                     }
 
-                    val allMatchedSongs = (suggestedSongs + extraSongMatches).distinctBy { it.id }
-                    val topMatches = allMatchedSongs.take(TopMatchCount)
-                    val topMatchIds = topMatches.mapTo(HashSet()) { it.id }
-                    val recSongs = (allMatchedSongs.drop(TopMatchCount) + UserRecommendationsCache.songs.value)
-                        .distinctBy { it.id }
-                        .filter { it.id !in topMatchIds }
-                        .filterExplicit(hideExplicit)
-                        .filterVideoSongs(hideVideoSongs)
-                        .take(TypingRecommendations)
-                    val nonSongItems = rawItems.filterNot { it is SongItem && it.id in topMatchIds }
+                    val preview = catalogPreview(
+                        rawItems, extraSongMatches, UserRecommendationsCache.songs.value,
+                        hideExplicit, hideVideoSongs, parsedUrl != null,
+                    )
 
                     database
                         .searchHistory(query)
                         .map { it.take(3) }
                         .map { history ->
-                            SearchSuggestionViewState(
+                            preview.copy(
                                 history = history,
-                                suggestions =
-                                result
+                                suggestions = result
                                     ?.queries
                                     ?.filter { suggestionQuery ->
                                         history.none { it.query == suggestionQuery }
@@ -207,11 +201,6 @@ constructor(
                                     // a suggestion repeated twice gave two rows the same key and closed the app
                                     ?.distinct()
                                     .orEmpty(),
-                                topMatches = topMatches,
-                                recommendedSongs = recSongs,
-                                items = nonSongItems,
-                                isFromLink = parsedUrl != null,
-                                isLoading = false,
                             )
                         }
                 }
@@ -249,7 +238,36 @@ data class SearchSuggestionViewState(
 /** how many of each kind offline search shows */
 private const val OfflinePreviewSize = 8
 
-// while typing the top is the songs that match and the suggestions; recommendations are a short extra at the bottom
-private const val TopMatchCount = 3
+/** Build separate lists so a song appears once even when the home feed repeats it. */
+internal fun catalogPreview(
+    items: List<CatalogItem>,
+    extraSongs: List<SongItem>,
+    homeSongs: List<SongItem>,
+    hideExplicit: Boolean,
+    hideVideoSongs: Boolean,
+    fromLink: Boolean,
+): SearchSuggestionViewState {
+    val songs = (items.filterIsInstance<SongItem>() + extraSongs).distinctBy { it.id }
+    val top = songs.take(TopMatchCount)
+    val recommendations = (songs.drop(TopMatchCount) + homeSongs)
+        .distinctBy { it.id }
+        .filter { it.id != top.firstOrNull()?.id }
+        .filterExplicit(hideExplicit)
+        .filterVideoSongs(hideVideoSongs)
+        .take(TypingRecommendations)
+    val others = items.filterNot { it is SongItem }.toMutableList()
+    // A linked credit avoids an extra artist search on every keystroke.
+    if (!fromLink && others.none { it is ArtistItem }) {
+        top.firstOrNull()?.artists?.firstOrNull { !it.id.isNullOrBlank() }?.let {
+            others.add(ArtistItem(id = requireNotNull(it.id), title = it.name))
+        }
+    }
+    return SearchSuggestionViewState(
+        topMatches = top, recommendedSongs = recommendations, items = others,
+        isFromLink = fromLink, isLoading = false,
+    )
+}
+
+private const val TopMatchCount = 1
 private const val TypingRecommendations = 3
 private const val EmptyRecommendations = 5

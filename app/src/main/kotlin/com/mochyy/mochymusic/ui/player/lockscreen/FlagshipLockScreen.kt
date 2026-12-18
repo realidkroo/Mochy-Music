@@ -105,7 +105,7 @@ fun FlagshipLockScreen(
     val canSkipPrevious = transport?.canSkipPrevious ?: true
     val canSkipNext = transport?.canSkipNext ?: true
 
-    val position = rememberLivePosition(animated = live)
+    val position = rememberLivePosition(preview = preview)
     val lyricsPosition = position.withLyricsOffset()
     val duration = rememberDurationMs()
     val lyrics = rememberStyleLyrics(readings = live)

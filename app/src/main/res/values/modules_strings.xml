@@ -648,4 +648,6 @@
     <string name="monochrome_support_donate">Donate to them</string>
     <string name="monochrome_support_visit">Visit their website</string>
     <string name="monochrome_support_open">Support Monochrome</string>
+    <string name="graph_audio_route">Use Audio Lab settings</string>
+    <string name="graph_open_lab">Edit global effects ›</string>
 </resources>

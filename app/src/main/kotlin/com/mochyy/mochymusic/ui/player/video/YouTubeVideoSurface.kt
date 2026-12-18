@@ -91,7 +91,7 @@ fun DriveYouTubeVideo(
     val (quality) = rememberEnumPreference(VideoQualityKey, VideoQuality.AUTO)
     // nothing to show with the app in the background, so the picture stops there too
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val running by rememberUpdatedState(isPlaying && lifecycle.isAtLeast(Lifecycle.State.STARTED))
+    val running by rememberUpdatedState(isPlaying && androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused && lifecycle.isAtLeast(Lifecycle.State.STARTED))
     val positionAt by rememberUpdatedState(video.positionAt)
     var streams by remember(video.videoId) { mutableStateOf(video.streams) }
     LaunchedEffect(video.streams) { if (!video.streams.isExpired) streams = video.streams }
@@ -190,6 +190,7 @@ fun YouTubeVideoSurface(
     val barInsetX = remember(session) { Animatable(0f) }
     val barInsetY = remember(session) { Animatable(0f) }
 
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current
     val surfaceLifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(session, surfaceLifecycle) {
         snapshotFlow { session.hasFrame }.first { it }
@@ -204,8 +205,8 @@ fun YouTubeVideoSurface(
             // pause PixelCopy GPU readbacks and pixel scanning whenever the app leaves the screen, hides, or settles with no colour listeners
             surfaceLifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (isActive) {
-                    if (!currentSampleActive() || (read && !playing)) {
-                        snapshotFlow { currentSampleActive() && (!read || playing) }.first { it }
+                    if (!window.isWindowFocused || !currentSampleActive() || (read && !playing)) {
+                        snapshotFlow { window.isWindowFocused && currentSampleActive() && (!read || playing) }.first { it }
                     }
                     val needsAmbient = currentOnAmbient != null
                     val needsTones = currentOnFrameColors != null
@@ -221,7 +222,7 @@ fun YouTubeVideoSurface(
                         else -> AmbientOnlySampleMs
                     }
                     delay(interval)
-                    if (!currentSampleActive() || (read && !playing) || !textureView.isAvailable) continue
+                    if (!window.isWindowFocused || !currentSampleActive() || (read && !playing) || !textureView.isAvailable) continue
                     if (!sampler.read(session.frameSurface, null)) continue
                     read = true
 

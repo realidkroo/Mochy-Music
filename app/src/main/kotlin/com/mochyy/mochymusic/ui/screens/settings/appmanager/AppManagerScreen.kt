@@ -180,6 +180,8 @@ fun AppManagerScreen(
                         )
                     },
                     setSplit = viewModel::setSplit,
+                    routeStage = viewModel::routeStage,
+                    openAudioLab = { navController.navigate("audio_lab") },
                     pickQuality = viewModel::pickQuality,
                 ),
             )

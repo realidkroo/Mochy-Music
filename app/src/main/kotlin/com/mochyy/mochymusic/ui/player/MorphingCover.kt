@@ -1045,7 +1045,7 @@ fun MorphingCover(
                         // read on the way down so a sideways swipe is the cover's before the sheet can take a slanted one, up and down is left to the sheet, and the mini player's swipe belongs to the sheet too
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                            if (!coverSwipeEnabledState.value) return@awaitEachGesture
+                            if (!coverSwipeEnabledState.value || currentCoverStyle == PlayerCoverStyle.TURNTABLE) return@awaitEachGesture
                             val row = currentCarousel ?: return@awaitEachGesture
                             // a gliding row stops under the finger, like any scrolling picture
                             row.hold()

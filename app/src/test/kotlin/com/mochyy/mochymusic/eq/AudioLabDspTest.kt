@@ -128,6 +128,24 @@ class AudioLabDspTest {
     }
 
     @Test
+    fun providerBypassKeepsTheProfileAndLimiterDelay() {
+        val eq = CustomEqualizerAudioProcessor()
+        configure(eq)
+        val input = sine(440.0, 0.2, rate)
+        eq.applyProfile(ParametricEQ(-6.0, emptyList()))
+        assertEquals(-6.0, rmsDb(run(eq, input)) - rmsDb(input), 0.3)
+        eq.routeBypassed = true
+        assertEquals(0.0, rmsDb(run(eq, input)) - rmsDb(input), 0.3)
+        assertTrue(eq.isEnabled())
+        eq.routeBypassed = false
+        assertEquals(-6.0, rmsDb(run(eq, input)) - rmsDb(input), 0.3)
+        eq.queueEndOfStream()
+        eq.queueInput(ByteBuffer.allocateDirect(0))
+        assertTrue(eq.output.hasRemaining())
+        assertTrue(eq.isEnded)
+    }
+
+    @Test
     fun `changing the curve mid-song doesn't click`() {
         val eq = CustomEqualizerAudioProcessor()
         configure(eq)

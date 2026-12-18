@@ -182,7 +182,7 @@ private fun SaveButton(state: SongEditState, tuning: SongTuning, onLock: (Boolea
     val lyricsViewModel: LyricsMenuViewModel = hiltViewModel()
     SheetPillButton(
         text = if (state.busy) stringResource(R.string.song_edit_saving) else stringResource(android.R.string.ok),
-        enabled = !state.busy && state.title.isNotBlank(),
+        enabled = !state.busy && state.title.isNotBlank() && (state.year.isBlank() || (state.year.toIntOrNull() ?: 0) in 1000..9999),
         onClick = {
             state.busy = true
             onLock(true)

@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.viewmodels
 
+import com.mochyy.mochymusic.modules.graph.AudioStage
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModel
@@ -241,11 +242,16 @@ class AppManagerViewModel @Inject constructor(
     // a source's cable is its pause in the slot, a quality's cable is whether the source uses the quality picked on it
     private fun setSubPlugged(nodeId: String, on: Boolean) {
         val (slot, id) = SplitNodes.parse(nodeId) ?: return
+        if (SplitNodes.isAudio(nodeId)) return routeStage(id, AudioStage.Chain, on)
         if (SplitNodes.isSource(nodeId)) return setPaused(slot, id, !on)
         graphStore.edit(keepTemplate = true) { graph ->
             val now = graph.qualityOff(slot)
             graph.withQualityOff(slot, if (on) now - id else now + id)
         }
+    }
+
+    fun routeStage(id: String, stage: AudioStage, routed: Boolean) {
+        graphStore.edit(keepTemplate = true) { it.withAudioStage(id, stage, routed) }
     }
 
     /** folds stream or download out into a node per source, or back into one card */

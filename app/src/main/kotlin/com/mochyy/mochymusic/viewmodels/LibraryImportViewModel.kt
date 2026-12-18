@@ -59,7 +59,7 @@ class LibraryImportViewModel @Inject constructor(
     private val database: MusicDatabase,
     private val localImport: LocalImportService,
     private val history: ImportHistory,
-    downloadUtil: DownloadUtil,
+    private val downloadUtil: DownloadUtil,
 ) : ViewModel() {
 
     val downloads: StateFlow<TransferBatch> = downloadUtil.batch
@@ -179,6 +179,7 @@ class LibraryImportViewModel @Inject constructor(
 
     /** Stops every download that hasn't finished. The ones already done stay in the library. */
     fun cancelAllDownloads() {
+        downloadUtil.cancelPendingRetries()
         val running = downloads.value.items.filter { it.state == TransferState.Waiting || it.state == TransferState.Running }
         running.forEach { item ->
             DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, item.key, false)

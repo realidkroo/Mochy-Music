@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.player
 
+import com.mochyy.mochymusic.ui.component.queuePick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -662,6 +663,7 @@ private fun QueueSongRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(60.dp)
+            .queuePick(item)
             .graphicsLayer {
                 val s = if (isDragging) 1.02f else 1f
                 scaleX = s

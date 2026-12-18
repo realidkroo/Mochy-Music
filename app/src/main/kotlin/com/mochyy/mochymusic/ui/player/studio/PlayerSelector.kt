@@ -522,9 +522,9 @@ fun PlayerSelectorOverlay(
                 val mountedIndices by remember(studio, styles, lastColumn) {
                     derivedStateOf {
                         val pos = studio.page.value
-                        val minCol = (floor(pos).toInt() - 1).coerceIn(0, lastColumn)
-                        val maxCol = (ceil(pos).toInt() + 1).coerceIn(0, lastColumn)
                         val focusCol = pos.roundToInt().coerceIn(0, lastColumn)
+                        val minCol = focusCol - 1
+                        val maxCol = focusCol + 1
                         val live = studio.livePage
                         val handoff = studio.handoff.value > 0.001f
                         buildList(6) {
@@ -539,7 +539,7 @@ fun PlayerSelectorOverlay(
                                 val row = studio.rowOf(index)
                                 val rp = studio.rows(column).value
                                 val inRowWindow = if (column == focusCol) {
-                                    row in floor(rp).toInt()..(ceil(rp).toInt() + 1)
+                                    row in floor(rp).toInt()..(floor(rp).toInt() + 1)
                                 } else {
                                     row == rp.roundToInt()
                                 }
@@ -601,9 +601,9 @@ fun PlayerSelectorOverlay(
                 val mountedLockIndices by remember(lockPage, lockStyles, lockColumns, lastLockColumn) {
                     derivedStateOf {
                         val pos = lockPage.value
-                        val minCol = (floor(pos).toInt() - 1).coerceIn(0, lastLockColumn)
-                        val maxCol = (ceil(pos).toInt() + 1).coerceIn(0, lastLockColumn)
                         val focusCol = pos.roundToInt().coerceIn(0, lastLockColumn)
+                        val minCol = focusCol - 1
+                        val maxCol = focusCol + 1
                         buildList(6) {
                             lockStyles.indices.forEach { index ->
                                 val column = lockColumnOf(index)
@@ -611,7 +611,7 @@ fun PlayerSelectorOverlay(
                                 val row = lockRowOf(index)
                                 val rp = lockRows(column).value
                                 val inRowWindow = if (column == focusCol) {
-                                    row in floor(rp).toInt()..(ceil(rp).toInt() + 1)
+                                    row in floor(rp).toInt()..(floor(rp).toInt() + 1)
                                 } else {
                                     row == rp.roundToInt()
                                 }

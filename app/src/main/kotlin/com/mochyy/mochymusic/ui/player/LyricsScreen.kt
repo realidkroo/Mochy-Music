@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -610,6 +611,7 @@ fun LyricsScreen(
                     userScrollEnabled = true,
                     modifier = Modifier
                         .fillMaxSize()
+                        .clipToBounds()
                         .then(
                             if (blend != null) {
                                 // no buffer of its own here, it would cut the soft-lit lines off from the background; the rows fade themselves
@@ -620,8 +622,10 @@ fun LyricsScreen(
                                     .drawWithCache {
                                         val fade = Brush.verticalGradient(
                                             0f to Color.Transparent,
+                                            0.004f to Color.Transparent,
                                             TopFadeFraction to Color.Black,
                                             BottomFadeStart to Color.Black,
+                                            0.996f to Color.Transparent,
                                             1f to Color.Transparent,
                                         )
                                         onDrawWithContent {

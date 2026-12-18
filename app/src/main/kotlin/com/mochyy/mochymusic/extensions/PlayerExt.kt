@@ -115,6 +115,7 @@ fun Player.setOffloadEnabled(enabled: Boolean) {
         .setAudioOffloadPreferences(
             TrackSelectionParameters.AudioOffloadPreferences
                 .Builder()
+                .setIsGaplessSupportRequired(enabled)
                 .setAudioOffloadMode(
                     if (enabled) {
                         TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED

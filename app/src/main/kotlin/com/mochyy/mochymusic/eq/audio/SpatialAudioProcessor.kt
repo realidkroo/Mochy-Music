@@ -43,6 +43,8 @@ class SpatialAudioProcessor(private val service: AudioFxService) : AudioProcesso
     private var sampleRate = 0
     private var inChannels = 0
     private var surround = false
+    // A configured surround stream promises stereo to every downstream processor.
+    internal val requiresDownmix: Boolean get() = surround
 
     private var buffer: ByteBuffer = EMPTY_BUFFER
     private var outputBuffer: ByteBuffer = EMPTY_BUFFER

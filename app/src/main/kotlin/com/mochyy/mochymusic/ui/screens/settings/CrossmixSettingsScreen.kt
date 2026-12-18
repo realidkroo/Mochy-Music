@@ -99,7 +99,7 @@ fun CrossmixSettingsScreen(navController: NavController) {
         TransitionHeading(stringResource(R.string.transition_music_heading))
         LabCard(padding = 10.dp) {
             LabToggleRow(
-                title = stringResource(R.string.transition_off),
+                title = stringResource(R.string.transition_gapless),
                 checked = selectedMode == CrossmixMode.OFF,
                 // turning "off" off brings back the everyday mix
                 onCheckedChange = { selectMode(if (it) CrossmixMode.OFF else DefaultTransitionMode) },

@@ -383,6 +383,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        selection.reset()
         playerConnection?.isUiVisible?.value = false
         if (!isTelevision() && com.mochyy.mochymusic.link.phone.PhoneLinkHost.hasPairedDevices(this)) {
             phoneLink.get().appHidden()
@@ -453,11 +454,17 @@ class MainActivity : ComponentActivity() {
     }
 
     // home can show the same playlist in two rows, so the card under the finger claims the page's grow animation before the tap lands
+    private val selection by lazy {
+        com.mochyy.mochymusic.ui.component.SongSelection(window.decorView, ::dispatchToContent)
+    }
+
+    private fun dispatchToContent(event: MotionEvent) = super.dispatchTouchEvent(event)
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             com.mochyy.mochymusic.ui.component.claimContainerTransformAt(androidx.compose.ui.geometry.Offset(ev.x, ev.y))
         }
-        return super.dispatchTouchEvent(ev)
+        return selection.dispatch(ev)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -965,6 +972,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(
                     androidx.compose.ui.platform.LocalHapticFeedback provides mochyHaptics,
                     com.mochyy.mochymusic.ui.component.LocalMochyHaptics provides mochyHaptics,
+                    com.mochyy.mochymusic.ui.component.LocalSongSelection provides selection,
                     LocalDatabase provides database,
                     LocalContentColor provides (com.mochyy.mochymusic.modules.skin.ActiveSkin.theme?.color { ink }
                         ?: if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface)),
@@ -987,6 +995,7 @@ class MainActivity : ComponentActivity() {
                     com.mochyy.mochymusic.ui.screens.profiles.LocalProfileSheet provides profileSheet,
                     com.mochyy.mochymusic.ui.screens.profiles.LocalProfileQuickPopup provides profileQuickPopup,
                 ) {
+                    Box(Modifier.fillMaxSize()) {
                     ArtworkColorProvider(themeColorState) {
                     val menuStateLocal = com.mochyy.mochymusic.ui.component.LocalMenuState.current
                     val bottomSheetPageStateLocal = com.mochyy.mochymusic.ui.component.LocalBottomSheetPageState.current
@@ -1585,6 +1594,8 @@ class MainActivity : ComponentActivity() {
                     }
 
                     }
+                    com.mochyy.mochymusic.ui.component.SongSelectionOverlay(selection)
+                    }
                 }
             }
         }
@@ -1630,6 +1641,7 @@ class MainActivity : ComponentActivity() {
         val windowFocused = LocalWindowInfo.current.isWindowFocused
         // the open player hides the navigation bar once the sheet sits at the top and brings it back as soon as it heads down, not whenever it stops exactly at the top which brought the bar back over the open player
         LaunchedEffect(state, windowFocused, hideNavBar) {
+            if (!windowFocused) return@LaunchedEffect
             snapshotFlow {
                 (if (state.isExpanded) 1 else 0) or (if (!state.isExpandedOrExpanding) 2 else 0)
             }.distinctUntilChanged().collect { flags ->
@@ -1647,6 +1659,7 @@ class MainActivity : ComponentActivity() {
         }
         // the status bar leaves during the last stretch of the open, so its slide runs with the player's instead of after it lands
         LaunchedEffect(state, hideStatusBar, windowFocused) {
+            if (!windowFocused) return@LaunchedEffect
             snapshotFlow {
                 state.isExpanded || (state.isExpandedOrExpanding && state.progress > StatusBarLeavesAt)
             }.distinctUntilChanged().collect { statusBarAway ->

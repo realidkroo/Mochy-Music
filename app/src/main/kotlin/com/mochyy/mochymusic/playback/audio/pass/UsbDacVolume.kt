@@ -14,43 +14,38 @@ internal class UsbDacVolume private constructor(
     private val unit: UsbAudioDescriptors.VolumeUnit,
     private val ranges: List<IntRange>,
     private val steps: List<Int>,
-    /** each channel's level from before we touched it, put back when the dac is handed back */
     private val original: List<Int>,
     val minDb: Double,
     val maxDb: Double,
 ) {
-    var currentDb: Double = minDb
+    @Volatile var currentDb: Double = minDb
         private set
 
     /** the quietest channel as we found it, so a remembered level never comes back louder than the dac's knob allows */
     val originalDb: Double get() = original.min() / 256.0
+    val muted: Boolean get() = currentDb <= minDb || currentDb <= AudioPass.SoftVolume.minDb
 
     /** sets every channel to db (never above 0) and returns what the dac really settled on */
     fun set(transfer: UsbTransfer, db: Double): Double {
-        val target = floor(db.coerceIn(minDb, maxDb) * 256.0).toInt()
-        apply(transfer, unit.channels.indices.map { target })
+        require(db.isFinite() && db >= minDb && db <= maxDb)
+        val requested = floor(db * 256.0).toInt()
+        val target = requested - (requested - ranges.first().first) % steps.first()
+        val index = (unit.unitId shl 8) or unit.controlInterface
+        for (channel in unit.channels) {
+            val bytes = byteArrayOf(target.toByte(), (target shr 8).toByte())
+            check(transfer.transfer(0x21, SetCur, (VolumeControl shl 8) or channel, index, bytes) == bytes.size) {
+                "Short DAC volume write on channel $channel"
+            }
+        }
+        // Read all channels after the last write. Some devices link their controls.
+        for (channel in unit.channels) {
+            check(read(transfer, unit, if (unit.uac2) Uac2Cur else Uac1GetCur, channel) == target) {
+                "Unverified DAC volume on channel $channel"
+            }
+        }
+        currentDb = target / 256.0
         return currentDb
     }
-
-    fun restore(transfer: UsbTransfer) = apply(transfer, original)
-
-    private fun apply(transfer: UsbTransfer, targets: List<Int>) {
-        var loudest = Short.MIN_VALUE.toInt()
-        unit.channels.forEachIndexed { i, channel ->
-            val range = ranges[i]
-            val step = steps[i].coerceAtLeast(1)
-            // rounded down to the dac's own steps, so it never ends up louder than asked
-            val value = if (targets[i] <= range.first) range.first else range.first + (targets[i].coerceAtMost(range.last) - range.first) / step * step
-            val bytes = byteArrayOf(value.toByte(), (value shr 8).toByte())
-            transfer.transfer(0x21, SetCur, (VolumeControl shl 8) or channel, index(), bytes)
-            loudest = maxOf(loudest, read(transfer, if (unit.uac2) Uac2Cur else Uac1GetCur, channel) ?: value)
-        }
-        currentDb = loudest / 256.0
-    }
-
-    private fun index() = (unit.unitId shl 8) or unit.controlInterface
-
-    private fun read(transfer: UsbTransfer, request: Int, channel: Int): Int? = Companion.read(transfer, unit, request, channel)
 
     companion object {
         private const val VolumeControl = 0x02
@@ -85,26 +80,29 @@ internal class UsbDacVolume private constructor(
                     val index = (unit.unitId shl 8) or unit.controlInterface
                     if (transfer.transfer(0xa1, Uac2Range, (VolumeControl shl 8) or channel, index, head) != 2) return null
                     val count = (head[0].toInt() and 0xff) or ((head[1].toInt() and 0xff) shl 8)
-                    if (count !in 1..16) return null
-                    val all = ByteArray(2 + count * 6)
+                    // A gap between ranges is not a supported gain.
+                    if (count != 1) return null
+                    val all = ByteArray(8)
                     if (transfer.transfer(0xa1, Uac2Range, (VolumeControl shl 8) or channel, index, all) != all.size) return null
                     fun s16(at: Int) = (all[at].toInt() and 0xff) or (all[at + 1].toInt() shl 8)
-                    // several sub-ranges become one from the lowest to the highest, with the finest step
-                    ranges += s16(2)..s16(2 + (count - 1) * 6 + 2)
-                    steps += (0 until count).minOf { s16(2 + it * 6 + 4) }
+                    if (s16(0) != count) return null
+                    ranges += s16(2)..s16(4)
+                    steps += s16(6)
                 } else {
                     val min = read(transfer, unit, Uac1GetMin, channel) ?: return null
                     val max = read(transfer, unit, Uac1GetMax, channel) ?: return null
                     ranges += min..max
-                    steps += read(transfer, unit, Uac1GetRes, channel) ?: 1
+                    steps += read(transfer, unit, Uac1GetRes, channel) ?: return null
                 }
             }
+            if (ranges.any { it != ranges.first() } || steps.any { it <= 0 || it != steps.first() }) return null
             val minDb = ranges.maxOf { it.first } / 256.0
             val maxDb = minOf(ranges.minOf { it.last }, 0) / 256.0
             // -32768 means minus infinity on usb; a dac whose knob can't reach -40 dB can't be started quietly
             if (minDb >= maxDb || minDb > StartDb) return null
             val volume = UsbDacVolume(unit, ranges, steps, original, minDb, maxDb)
-            volume.apply(transfer, original.map { minOf(it, StartDb * 256) })
+            if (original.any { it !in ranges.first() }) return null
+            volume.set(transfer, minOf(volume.originalDb, StartDb.toDouble(), maxDb))
             return volume
         }
     }
