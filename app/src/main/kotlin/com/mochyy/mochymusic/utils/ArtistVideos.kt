@@ -118,7 +118,7 @@ object ArtistVideos {
     private fun cleanTitle(title: String, artist: String): String {
         // "NewJeans (뉴진스) - Title" / "HINDIA | Title": the subtitle already names them
         val leadingArtist = Regex(
-            "^\\s*${Regex.escape(artist)}(\\s*[(\\[][^)\\]]*[)\\]])?\\s*[-–-|:]\\s*",
+            "^\\s*${Regex.escape(artist)}(\\s*[(\\[][^)\\]]*[)\\]])?\\s*[-–—|:]\\s*",
             RegexOption.IGNORE_CASE,
         )
         val cleaned = title

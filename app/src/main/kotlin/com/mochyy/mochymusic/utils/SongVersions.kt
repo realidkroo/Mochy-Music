@@ -113,7 +113,7 @@ object SongVersions {
 
     // "Artist - Title" is how most video titles read
     private fun stripArtistPrefix(title: String, artist: String): String =
-        title.replace(Regex("^\\s*${Regex.escape(artist)}\\s*[-–-|:]\\s*", RegexOption.IGNORE_CASE), "")
+        title.replace(Regex("^\\s*${Regex.escape(artist)}\\s*[-–—|:]\\s*", RegexOption.IGNORE_CASE), "")
 
     private fun sameTitle(a: String, b: String) =
         a.equals(b, ignoreCase = true) ||
