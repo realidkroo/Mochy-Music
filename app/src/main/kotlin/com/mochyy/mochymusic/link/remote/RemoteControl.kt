@@ -80,7 +80,8 @@ class RemoteControl @Inject constructor(
             scope.launch {
                 host.devices.first { it.isNotEmpty() }
                 launch { poll() }
-                launch { host.arrivals.collect(::onArrival) }
+                // an arrival looks at this phone's player, which only answers on the main thread
+                launch(Dispatchers.Main.immediate) { host.arrivals.collect(::onArrival) }
                 launch {
                     wantedVolume.collect { volume ->
                         command("volume", JSONObject().put("value", volume.toDouble()))
@@ -96,7 +97,7 @@ class RemoteControl @Inject constructor(
                 }
                 SettingsFollow(context, this@RemoteControl, host.foreground, scope).start()
                 // mochy may open after the device already turned up, which is an arrival too
-                host.liveDevices().firstOrNull { live -> autoControls(live.id) }?.let(::onArrival)
+                host.liveDevices().firstOrNull { live -> autoControls(live.id) }?.let { withContext(Dispatchers.Main.immediate) { onArrival(it) } }
             }
         }
     }
