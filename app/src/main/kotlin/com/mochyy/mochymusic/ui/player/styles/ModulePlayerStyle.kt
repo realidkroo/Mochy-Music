@@ -91,6 +91,7 @@ import com.mochyy.mochymusic.modules.skin.SkinPlayer
 import com.mochyy.mochymusic.modules.skin.SkinText
 import com.mochyy.mochymusic.modules.skin.StackAlign
 import com.mochyy.mochymusic.modules.skin.skinColor
+import com.mochyy.mochymusic.playback.SectionLoopState
 import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.component.shaderEffect
@@ -193,6 +194,9 @@ internal class SkinContext(
         SkinFlag.HasPrev -> queue?.hasPrev == true
         SkinFlag.Lossless -> audio?.isLossless == true
         SkinFlag.About -> songInfo?.hasAbout == true
+        SkinFlag.LoopSet -> live.loopState != SectionLoopState.Off
+        SkinFlag.LoopAwaiting -> live.loopState is SectionLoopState.AwaitingEnd
+        SkinFlag.Looping -> (live.loopState as? SectionLoopState.Range)?.armed == true
     }
 }
 
@@ -353,7 +357,7 @@ internal fun rememberSkinContext(
     val lyricClock = rememberLyricClock(lyrics.lines, lyricsPosition)
     // a still layout never starts the clock at all
     val pulse = rememberSkinPulse(needed = remember(layout) { layout.moves }, preview = preview, always = layout.alwaysMoves)
-    val live = rememberSkinLive(layout.flags, preview, lyricClock)
+    val live = rememberSkinLive(layout.flags, preview, lyricClock, loop = layout.loop)
     val events = rememberSkinEvents(layout.events, pulse, preview, lyricClock)
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     // a frosted box blurs the player's own backdrop, captured only when one asks and never in the small preview

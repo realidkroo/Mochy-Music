@@ -311,8 +311,14 @@ data class SkinPlayer(
     /** some words name the song's facts ({about}, {genres}…) or a condition checks for them, so mochy looks the song up for this player */
     val songInfo: Boolean by lazy { SkinFlag.About in flags || all.any { it is SkinBlock.Label && SkinSongInfoField.containsMatchIn(it.value) } }
 
-    /** some words name the time, the queue or what plays next, so mochy follows those for this player */
+    /** some words name the time, the queue, what plays next or section loop markers, so mochy follows those for this player */
     val playerFields: Boolean by lazy { all.any { it is SkinBlock.Label && SkinPlayerField.containsMatchIn(it.value) } }
+
+    /** anything in the layout reads section loop state or markers, so we only collect sectionLoopState when needed */
+    val loop: Boolean by lazy {
+        SkinFlag.LoopSet in flags || SkinFlag.LoopAwaiting in flags || SkinFlag.Looping in flags ||
+            all.any { it is SkinBlock.Label && SkinLoopField.containsMatchIn(it.value) }
+    }
 
     /** anything in the layout reads what is coming up or before in the queue, so we only collect the queue snapshot when needed */
     val queue: Boolean by lazy {
@@ -347,8 +353,11 @@ val SkinSongInfoField = Regex("""\{(about|genres?|released|year|writers|producer
 /** the queue placeholders: what's coming up, what played before, where we are and the queue's name */
 val SkinQueueField = Regex("""\{(next(?:[1-9]|10)?(?:artist|length)?|prev(?:artist|length)?|queue(?:size|position|left|title)?)\}""", RegexOption.IGNORE_CASE)
 
-/** the clock and queue placeholders: how far in, how long, wall clock/date for lock screens, what's next and where in the queue */
-val SkinPlayerField = Regex("""\{(elapsed|remaining|length|percent|time|clock|date|shortdate|hour|minute|period|next(?:[1-9]|10)?(?:artist|length)?|prev(?:artist|length)?|queue(?:size|position|left|title)?)\}""", RegexOption.IGNORE_CASE)
+/** the section loop placeholders: formatted A and B timestamps */
+val SkinLoopField = Regex("""\{(loopstart|loopend)\}""", RegexOption.IGNORE_CASE)
+
+/** the clock, queue and loop placeholders: how far in, how long, wall clock/date for lock screens, what's next, where in the queue and loop markers */
+val SkinPlayerField = Regex("""\{(elapsed|remaining|length|percent|time|clock|date|shortdate|hour|minute|period|loopstart|loopend|next(?:[1-9]|10)?(?:artist|length)?|prev(?:artist|length)?|queue(?:size|position|left|title)?)\}""", RegexOption.IGNORE_CASE)
 
 @Immutable
 data class SkinCustomise(val title: String?, val keys: List<String>)
@@ -443,6 +452,7 @@ enum class VisualizerStyle { Bars, Mirror, Wave, Dots, Ring }
 enum class ButtonKind {
     PlayPause, Play, Pause, Previous, Next, Like, Shuffle, Repeat, Lyrics, Queue,
     Forward, Rewind, Forward30, Rewind30, Restart,
+    LoopMark, LoopStart, LoopEnd, LoopClear,
     OtherMenu, Artist, Album, Menu, Customise, Close, Editor,
     Equalizer, AudioLab, FloatingLyrics, Library, Download, Pin, Radio, Share,
     SleepTimer, Output, Speed, SongDetails, StreamInfo, AddToPlaylist, CreatePlaylist,
@@ -1179,4 +1189,6 @@ sealed interface ActionTarget {
     data class SetAppSetting(val key: String, val value: String? = null) : ActionTarget
     /** opens one of the module's own sheets over the player */
     data class ModuleSheet(val id: String) : ActionTarget
+    /** seeks playback to [positionMs], or shifts by [positionMs] when [relative] is true */
+    data class Seek(val positionMs: Long, val relative: Boolean = false) : ActionTarget
 }
