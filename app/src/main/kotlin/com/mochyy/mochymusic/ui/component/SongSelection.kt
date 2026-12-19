@@ -88,8 +88,10 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
     private var hoverTarget: Target? = null
     var finger by mutableStateOf(Offset.Unspecified)
         private set
-    class Target(val playlist: Playlist) {
+    // a playlist the pile can drop on; a whole page only counts once the pile is carried onto it, so lifting a song on its own page never drops it back in
+    class Target(val playlist: Playlist, val wholePage: Boolean) {
         var node: LayoutCoordinates? = null
+        var since = 0L
     }
     val targets = mutableSetOf<Target>()
     var busy by mutableStateOf(false)
@@ -102,6 +104,7 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
     private var secondaryDown = 0L
     private var downTime = 0L
     private var tracking = false
+    private var liftedAt = 0L
 
     private val lift = Runnable {
         val song = source?.invoke() ?: return@Runnable
@@ -110,6 +113,7 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
         sendTouch(downTime, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, origin)
         primary = pressedId
         finger = origin
+        liftedAt = android.os.SystemClock.uptimeMillis()
         snapshotKey = song.key
         if (!contains(song.key)) toggle(song)
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -199,7 +203,7 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
         }
         val over = targets.lastOrNull { target ->
             val node = target.node
-            node != null && node.isAttached && node.boundsInWindow().contains(finger)
+            node != null && node.isAttached && (!target.wholePage || target.since > liftedAt) && node.boundsInWindow().contains(finger)
             //kontol prabowo
         }
         if (over?.playlist?.id != hovering?.id) {
@@ -281,21 +285,24 @@ internal fun Modifier.queuePick(item: com.mochyy.mochymusic.ui.player.models.Que
     }
 
 @Composable
-internal fun Modifier.playlistDrop(playlist: Playlist?): Modifier {
+internal fun Modifier.playlistDrop(playlist: Playlist?, wholePage: Boolean = false): Modifier {
     if (playlist == null || !playlist.playlist.isEditable) return this
     val selection = LocalSongSelection.current ?: return this
     val sheet = LocalPlayerBottomSheetState.current
     val obscured by remember(sheet) { derivedStateOf { (sheet?.progress ?: 0f) > 0.01f } }
     if (obscured) return this
-    val target = remember(playlist) { SongSelection.Target(playlist) }
+    val target = remember(playlist, wholePage) { SongSelection.Target(playlist, wholePage) }
     DisposableEffect(selection, target) {
+        target.since = android.os.SystemClock.uptimeMillis()
         selection.targets.add(target)
         onDispose { selection.targets.remove(target) }
     }
     return onGloballyPositioned { target.node = it }.drawWithContent {
         // only the playlist the pile is over, or just landed in, reads the per-frame scale; every other one just draws
         if (selection.reactingId == playlist.id) {
-            scale(selection.targetScale) { this@drawWithContent.drawContent() }
+            // a whole page leans in far less than a row would, or the screen would lurch
+            val scale = if (wholePage) 1f + (selection.targetScale - 1f) * 0.3f else selection.targetScale
+            scale(scale) { this@drawWithContent.drawContent() }
         } else {
             drawContent()
         }
