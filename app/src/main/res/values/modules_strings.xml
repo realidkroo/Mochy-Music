@@ -660,6 +660,7 @@
     <string name="paste_token_offline">Couldn\'t reach the store. Check your connection and try again.</string>
     <string name="paste_token_start_first">Tap Login and connect with discord first, then paste the code from the page it opens.</string>
     <!-- the store's rankings, rows and module page -->
+    <string name="module_store_title">Store</string>
     <string name="module_store_trending">Trending</string>
     <string name="module_store_favourited">Most favourited</string>
     <string name="module_store_newest">New this week</string>

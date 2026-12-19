@@ -2,6 +2,13 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,9 +52,7 @@ import com.mochyy.mochymusic.modules.ModuleFlairs
 import com.mochyy.mochymusic.modules.browser.FeedModule
 import androidx.compose.ui.graphics.graphicsLayer
 import com.mochyy.mochymusic.modules.browser.isAiTag
-import com.mochyy.mochymusic.modules.browser.FeedPerson
 import com.mochyy.mochymusic.ui.component.containerTransformSource
-import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
@@ -61,7 +66,6 @@ private val BrowserRaised = Color(0xFF3E3E3E)
 private val BrowserBone = Color(0xFF4A4A4A)
 private val BrowserPill = Color(0xFF5C5C5C)
 private val BrowserPillQuiet = Color(0xFF3A3A3A)
-private val BrowserOnline = Color(0xFF7CFF5A)
 
 // every card in the store shares one small corner, and a module's page grows out of it with the same one
 internal val CardRadius = 16.dp
@@ -70,6 +74,13 @@ private val PillHeight = 20.dp
 
 // a top pick's banner is nearly square; one in the list is half as tall as it's wide
 private const val FeaturedBannerRatio = 1.04f
+// the featured card's foot under its banner: the row's 49dp logo and its padding above and below
+private val FeaturedFoot = 87.dp
+// how much of the first preview shows beside a card, and the gap before it
+private val PreviewPeek = 26.dp
+private val SlideGap = 12.dp
+// previews are phone screenshots, so they stand tall
+private const val PreviewRatio = 9f / 16f
 private const val ListBannerRatio = 2f
 
 // the banner's foot turns into the card's grey over this short stretch instead of a long tinted melt
@@ -81,26 +92,6 @@ internal fun moduleTransitionKey(postId: String) = "module-$postId"
 
 /** what a module's button says: it can be added, a newer one is out, it's already in, it's paid and not theirs yet, a web page to open, or a pack to look inside */
 enum class BrowserAction { Add, Update, Added, Locked, Open, View }
-
-/** the signed-in person's avatar, with a dot that's green while they're in mochy's bar */
-@Composable
-internal fun AccountChip(person: FeedPerson, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(BrowserCard).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val description = stringResource(R.string.module_browser_account, person.name)
-        if (person.avatar != null) {
-            AsyncImage(model = person.avatar, contentDescription = description, modifier = Modifier.size(30.dp).clip(CircleShape))
-        } else {
-            Box(Modifier.size(30.dp).clip(CircleShape).background(BrowserBone), contentAlignment = Alignment.Center) {
-                Text(person.name.take(1).uppercase(), color = Color.White, fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            }
-        }
-        Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.35f)))
-        Box(Modifier.padding(end = 4.dp).size(12.dp).clip(CircleShape).background(if (person.member) BrowserOnline else BrowserSoft))
-    }
-}
 
 @Composable
 internal fun BrowserSectionTitle(text: String, modifier: Modifier = Modifier) {
@@ -127,6 +118,7 @@ internal fun FeaturedCard(
     onAction: (FeedModule) -> Unit,
     modifier: Modifier = Modifier,
     trend: Boolean = false,
+    kindLine: Boolean = false,
 ) {
     Column(
         modifier
@@ -137,9 +129,49 @@ internal fun FeaturedCard(
     ) {
         BannerArt(module.banner ?: module.icon, FeaturedBannerRatio)
         ModuleRow(
-            module, action, fetching, onAction, getLabel = true, detail = false, trend = trend,
+            module, action, fetching, onAction, getLabel = true, detail = false, trend = trend, kindLine = kindLine,
             modifier = Modifier.padding(start = 13.dp, end = 19.dp, top = 12.dp, bottom = 26.dp),
         )
+    }
+}
+
+/** a module's card with its previews after it in one row: sliding it shows the previews, the first one peeking in at the edge */
+@Composable
+internal fun ModuleSlide(
+    module: FeedModule,
+    action: BrowserAction,
+    fetching: Boolean,
+    onOpen: (FeedModule) -> Unit,
+    onAction: (FeedModule) -> Unit,
+    screenWidth: Dp,
+    modifier: Modifier = Modifier,
+    trend: Boolean = false,
+) {
+    // full width without previews; with them the card leaves room for the first preview's edge
+    val cardWidth = if (module.previews.isEmpty()) screenWidth - StorePadding * 2 else screenWidth - StorePadding - SlideGap - PreviewPeek
+    // the card's height is fixed by its banner and foot, so the previews match it without measuring the card
+    val height = cardWidth / FeaturedBannerRatio + FeaturedFoot
+    val row = rememberLazyListState()
+    val description = stringResource(R.string.module_store_preview, module.name)
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        state = row,
+        flingBehavior = rememberSnapFlingBehavior(row, SnapPosition.Start),
+        contentPadding = PaddingValues(horizontal = StorePadding),
+        horizontalArrangement = Arrangement.spacedBy(SlideGap),
+        userScrollEnabled = module.previews.isNotEmpty(),
+    ) {
+        item(key = "card", contentType = "card") {
+            FeaturedCard(module, action, fetching, onOpen, onAction, Modifier.width(cardWidth).height(height), trend = trend, kindLine = true)
+        }
+        items(module.previews, key = { it }, contentType = { "preview" }) { picture ->
+            AsyncImage(
+                model = storeArtModel(picture),
+                contentDescription = description,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.height(height).width(height * PreviewRatio).clip(CardShape).background(BrowserBone),
+            )
+        }
     }
 }
 

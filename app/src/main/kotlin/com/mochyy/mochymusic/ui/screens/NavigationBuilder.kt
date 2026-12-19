@@ -939,10 +939,18 @@ fun NavGraphBuilder.navigationBuilder(
             kind = com.mochyy.mochymusic.modules.browser.FeedKind.entries.firstOrNull { it.name == entry.arguments?.getString("kind") },
         )
     }
-    // trending by type, each with its own ranked page
-    coverSourceComposable(route = com.mochyy.mochymusic.ui.screens.settings.modules.ModuleTrendingRoute) {
-        val browser = remember(it) { navController.getBackStackEntry(com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute) }
-        com.mochyy.mochymusic.ui.screens.settings.modules.ModuleTrendingScreen(navController = navController, viewModel = hiltViewModel(browser))
+    // a ranking's page: its leader, then each type's top three, each with its own ranked list
+    coverSourceComposable(
+        route = com.mochyy.mochymusic.ui.screens.settings.modules.ModuleRankingRoutePattern,
+        arguments = listOf(navArgument("chart") { type = NavType.StringType }),
+    ) { entry ->
+        val browser = remember(entry) { navController.getBackStackEntry(com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute) }
+        com.mochyy.mochymusic.ui.screens.settings.modules.ModuleRankingScreen(
+            navController = navController,
+            chart = com.mochyy.mochymusic.modules.browser.StoreChart.fromWire(entry.arguments?.getString("chart"))
+                ?: com.mochyy.mochymusic.modules.browser.StoreChart.Trending,
+            viewModel = hiltViewModel(browser),
+        )
     }
     composable(
         route = com.mochyy.mochymusic.ui.screens.settings.modules.ModuleStoreRoutePattern,

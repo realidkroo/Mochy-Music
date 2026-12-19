@@ -1,7 +1,9 @@
-// the module store: top picks under a glow from the focused pick's banner, the updates row, category chips that stick under the bar, a search that grows out of its circle, and every published module's card
+// the module store: its own header, the rankings under a glow from the one in front, the updates row, best in rows, then every published module under a search field and category chips that stick at the top, each card sliding over to its previews
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Column
 import com.mochyy.mochymusic.modules.browser.FeedKind
 import androidx.compose.ui.text.style.TextOverflow
@@ -12,10 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,12 +44,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -123,7 +120,6 @@ fun ModuleBrowserScreen(
     val entries by modules.entries.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
-    var searching by rememberSaveable { mutableStateOf(false) }
     var termsAccepted by rememberPreference(ModuleStoreTermsKey, 0)
     val (username) = rememberPreference(UsernameKey, "")
     val added = remember(entries) { addedModules(entries) }
@@ -160,15 +156,9 @@ fun ModuleBrowserScreen(
     val glow = rankings.getOrNull(focused)?.leader?.let { it.banner ?: it.icon }
     // the chips' slot follows the rankings, the updates row, the best in rows, the search by tiles, and the all modules title, one item each
     val bestRows = BestKinds.count { !store?.best?.get(it).isNullOrEmpty() }
-    val chipsIndex = (if (rankings.isEmpty()) 0 else 1) + (if (pending.isEmpty()) 0 else 1) + bestRows + 1 + 1
-    val stick = rememberStick(list, chipsIndex, statusTop)
+    // the store's own header comes first, so it counts too
+    val chipsIndex = 1 + (if (rankings.isEmpty()) 0 else 1) + (if (pending.isEmpty()) 0 else 1) + bestRows + 1 + 1
     val veil = rememberVeil(list)
-    val searchShown = animateFloatAsState(if (searching) 1f else 0f, tween(300, easing = FastOutSlowInEasing), label = "search")
-    val closeSearch = {
-        query = ""
-        searching = false
-    }
-    BackHandler(enabled = searching) { closeSearch() }
 
     fun signIn() {
         val uri = viewModel.signInUri() ?: return
@@ -220,6 +210,7 @@ fun ModuleBrowserScreen(
                 modifier = Modifier.fillMaxSize().glassRoot(glass, isActive = { veil.value > 0f }),
                 contentPadding = PaddingValues(top = storeContentTop(statusTop), bottom = 140.dp),
             ) {
+                item(key = "store-title", contentType = "store-title") { StoreTitle(person) }
                 when (val current = page) {
                     null -> items(3, key = { "bone$it" }, contentType = { "bone" }) {
                         BrowserBoneCard(Modifier.padding(horizontal = StorePadding, vertical = 7.dp))
@@ -233,12 +224,14 @@ fun ModuleBrowserScreen(
                         featuredWidth = featuredWidth,
                         pending = pending,
                         onUpdates = { overlay.showModuleUpdates(viewModel, modules) },
-                        onChart = { chart -> navController.navigate(if (chart == StoreChart.Trending) ModuleTrendingRoute else moduleChartRoute(chart)) },
+                        onChart = { chart -> navController.navigate(moduleRankingRoute(chart)) },
                         added = added,
                         fetching = fetching,
                         onOpen = open,
                         onAction = act,
-                        titleAlpha = { 1f - searchShown.value * (1f - stick.value) },
+                        query = query,
+                        onQuery = { query = it },
+                        slideWidth = pageWidth,
                     )
                     else -> item(key = "note", contentType = "note") {
                         StoreMessage(current, onSignIn = { if (termsAccepted < StoreTermsVersion) welcome() else signIn() }, onPasteToken = ::pasteToken, onRetry = viewModel::reload, onJoin = { link -> context.openDevUrl(link ?: DiscordUrl) })
@@ -263,23 +256,14 @@ fun ModuleBrowserScreen(
             }
             StoreChrome(
                 statusTop = statusTop,
-                person = person,
                 glass = glass,
                 list = list,
                 chipsIndex = chipsIndex,
                 veil = veil,
-                stick = stick,
-                searchShown = searchShown,
                 showStore = store != null,
                 categories = chips,
                 category = category,
                 onCategory = { category = it },
-                searching = searching,
-                query = query,
-                onQuery = { query = it },
-                onSearch = { searching = true },
-                onCloseSearch = closeSearch,
-                onBack = { navController.navigateUp() },
             )
         }
     }
@@ -300,7 +284,9 @@ private fun LazyListScope.storeItems(
     fetching: String?,
     onOpen: (FeedModule) -> Unit,
     onAction: (FeedModule) -> Unit,
-    titleAlpha: () -> Float,
+    query: String,
+    onQuery: (String) -> Unit,
+    slideWidth: Dp,
 ) {
     if (rankings.isNotEmpty()) {
         item(key = "rankings", contentType = "rankings") {
@@ -326,17 +312,25 @@ private fun LazyListScope.storeItems(
         }
     }
     item(key = CategoriesKey, contentType = "title") {
-        Box(
-            Modifier.fillMaxWidth().height(StoreTitleHeight).padding(horizontal = StorePadding).graphicsLayer { alpha = titleAlpha() },
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            BrowserSectionTitle(stringResource(R.string.module_store_all), Modifier.padding(end = StoreButton + 12.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = StorePadding)) {
+            BrowserSectionTitle(stringResource(R.string.module_store_all))
+            Spacer(Modifier.height(14.dp))
+            StoreSearchField(query, onQuery)
+            Spacer(Modifier.height(14.dp))
         }
     }
-    // the chips themselves float over this gap, so they can stick under the bar once it reaches it
+    // the chips themselves float over this gap, so they can stick at the top once it reaches it
     item(key = ChipsKey, contentType = "chips") { Spacer(Modifier.height(StoreChipsHeight + 18.dp)) }
     if (rows.isEmpty()) {
         item(key = "nothing", contentType = "note") { BrowserNote(null, stringResource(R.string.module_browser_nothing), Modifier.padding(horizontal = StorePadding)) }
+    }
+    // a phone shows each module as the concept's card with its previews to slide over to, a wider screen keeps the grid
+    if (columns == 1) {
+        items(rows, key = { "row-${it.first().id}" }, contentType = { "slide" }) { row ->
+            val module = row.first()
+            ModuleSlide(module, actionFor(module, added), fetching == module.id, onOpen, onAction, screenWidth = slideWidth, modifier = Modifier.padding(vertical = 7.dp))
+        }
+        return
     }
     items(rows, key = { "row-${it.first().id}" }, contentType = { "row" }) { row ->
         Row(Modifier.padding(horizontal = StorePadding, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

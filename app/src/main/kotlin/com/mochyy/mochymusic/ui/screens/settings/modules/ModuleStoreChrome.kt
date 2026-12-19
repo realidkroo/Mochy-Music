@@ -2,6 +2,10 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.text.KeyboardActions
+import coil3.compose.AsyncImage
+import androidx.compose.foundation.layout.Column
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -11,7 +15,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,17 +28,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -48,12 +47,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.lerp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.modules.browser.FeedPerson
 import com.mochyy.mochymusic.ui.component.BlurDirection
@@ -63,29 +59,23 @@ import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.scrollEdgeFade
-import kotlin.math.roundToInt
 
 internal val StorePadding = 20.dp
-internal val StoreButton = 44.dp
-internal val StoreTitleHeight = 48.dp
 internal val StoreChipsHeight = 32.dp
-private val StoreBarTop = 12.dp
-// between the bar and the chips once they've stuck under it
-private val StoreBarGap = 12.dp
-// between the account pill and the search circle when the circle sits in the bar
-private val StoreButtonGap = 10.dp
-// on a tablet the open search stops here instead of running across the whole store
-private val StoreSearchMaxWidth = 460.dp
+// between the status bar and the chips once they've stuck at the top
+private val StoreStuckGap = 10.dp
+// the search field under the all modules title
+private val StoreSearchHeight = 46.dp
 // how far the blur runs past the stuck chips before it fades out
 private val StoreBlurTail = 30.dp
 
 internal const val CategoriesKey = "categories"
 internal const val ChipsKey = "chips"
 
-/** where the list's first row starts, under the floating bar */
-internal fun storeContentTop(statusTop: Dp): Dp = statusTop + StoreBarTop + StoreButton + 22.dp
+/** where the list's first row, the store's own header, starts */
+internal fun storeContentTop(statusTop: Dp): Dp = statusTop + 16.dp
 
-private fun stuckChipsTop(statusTop: Dp): Dp = statusTop + StoreBarTop + StoreButton + StoreBarGap
+private fun stuckChipsTop(statusTop: Dp): Dp = statusTop + StoreStuckGap
 
 // where a row of the list sits from the page's top right now, or null when it isn't on screen
 private fun LazyListState.topOf(key: Any): Int? {
@@ -104,108 +94,103 @@ internal fun rememberVeil(list: LazyListState): State<Float> {
     return animateFloatAsState(if (scrolled) 1f else 0f, tween(300, easing = FastOutSlowInEasing), label = "veil")
 }
 
-/** 0 to 1 as the chips reach the bar and stick there; read only in layout and draw, so scrolling never recomposes the page */
-@Composable
-internal fun rememberStick(list: LazyListState, chipsIndex: Int, statusTop: Dp): State<Float> {
-    val stuckPx = with(LocalDensity.current) { stuckChipsTop(statusTop).roundToPx() }
-    val stuck by remember(list, chipsIndex, stuckPx) {
-        derivedStateOf { list.scrolledPast(chipsIndex) || (list.topOf(ChipsKey)?.let { it <= stuckPx } ?: false) }
-    }
-    return animateFloatAsState(if (stuck) 1f else 0f, tween(340, easing = FastOutSlowInEasing), label = "stick")
-}
-
-/** everything that floats over the store's list; [showStore] is false while there's only a message on screen */
+/** what floats over the store's list: the chips once they stick at the top, and the blur behind them; [showStore] is false while there's only a message on screen */
 @Composable
 internal fun StoreChrome(
     statusTop: Dp,
-    person: FeedPerson?,
     glass: GlassState,
     list: LazyListState,
     chipsIndex: Int,
     veil: State<Float>,
-    stick: State<Float>,
-    searchShown: State<Float>,
     showStore: Boolean,
     categories: List<String>,
     category: String?,
     onCategory: (String?) -> Unit,
-    searching: Boolean,
-    query: String,
-    onQuery: (String) -> Unit,
-    onSearch: () -> Unit,
-    onCloseSearch: () -> Unit,
-    onBack: () -> Unit,
 ) {
+    if (!showStore) return
     val density = LocalDensity.current
-    val barTop = statusTop + StoreBarTop
     Box(Modifier.fillMaxSize()) {
-        if (showStore) {
-            StoreBlur(glass, veil, height = stuckChipsTop(statusTop) + StoreChipsHeight + StoreBlurTail)
-            val stuckPx = with(density) { stuckChipsTop(statusTop).roundToPx() }
-            StoreChips(
-                categories = categories,
-                selected = category,
-                onSelect = onCategory,
-                // sits on its slot in the list until that reaches the bar, then stays put under it
-                modifier = Modifier.layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints.copy(minHeight = 0))
-                    layout(placeable.width, placeable.height) {
-                        val slot = list.topOf(ChipsKey)
-                        val y = when {
-                            list.scrolledPast(chipsIndex) -> stuckPx
-                            slot != null -> maxOf(slot, stuckPx)
-                            else -> constraints.maxHeight
-                        }
-                        placeable.place(0, y)
+        StoreBlur(glass, veil, height = stuckChipsTop(statusTop) + StoreChipsHeight + StoreBlurTail)
+        val stuckPx = with(density) { stuckChipsTop(statusTop).roundToPx() }
+        StoreChips(
+            categories = categories,
+            selected = category,
+            onSelect = onCategory,
+            // sits on its slot in the list until that reaches the top, then stays put there
+            modifier = Modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints.copy(minHeight = 0))
+                layout(placeable.width, placeable.height) {
+                    val slot = list.topOf(ChipsKey)
+                    val y = when {
+                        list.scrolledPast(chipsIndex) -> stuckPx
+                        slot != null -> maxOf(slot, stuckPx)
+                        else -> constraints.maxHeight
                     }
-                },
+                    placeable.place(0, y)
+                }
+            },
+        )
+    }
+}
+
+/** the store's own header like the concept: the mochy mark over a big "Store", and the signed-in person's picture across from it */
+@Composable
+internal fun StoreTitle(person: FeedPerson?, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(horizontal = StorePadding).padding(bottom = 22.dp), verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.weight(1f)) {
+            Icon(painterResource(R.drawable.ic_mochy_mark), contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
+            Text(
+                stringResource(R.string.module_store_title),
+                color = Color.White, fontFamily = InterFontFamily, fontWeight = FontWeight.Black, fontSize = 44.sp, lineHeight = 46.sp, letterSpacing = (-1.6).sp,
             )
         }
-        BarButton(R.drawable.arrow_back_ios, stringResource(R.string.back_content_desc), onBack, Modifier.padding(top = barTop, start = StorePadding))
-        if (person != null && person.name.isNotBlank()) {
-            AccountChip(
-                person,
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = barTop, end = StorePadding)
-                    .graphicsLayer {
-                        // steps aside for the search circle when it comes up to the bar, and hides under the open search field
-                        val p = if (showStore) stick.value else 0f
-                        translationX = -(StoreButton + StoreButtonGap).toPx() * p
-                        alpha = 1f - searchShown.value * p
-                    },
-            )
-        }
-        if (showStore) {
-            StoreSearch(
-                open = searching,
-                query = query,
-                onQuery = onQuery,
-                onOpen = onSearch,
-                onClose = onCloseSearch,
-                shown = searchShown,
-                modifier = Modifier.searchPlacement(list, stick, searchShown, barTop),
-            )
+        if (person != null && person.name.isNotBlank()) StoreAvatar(person)
+    }
+}
+
+// the person's discord picture in a plain circle, or their first letter when they have none
+@Composable
+private fun StoreAvatar(person: FeedPerson) {
+    val description = stringResource(R.string.module_browser_account, person.name)
+    if (person.avatar != null) {
+        AsyncImage(model = person.avatar, contentDescription = description, modifier = Modifier.padding(bottom = 4.dp).size(50.dp).clip(CircleShape).background(BrowserCard))
+    } else {
+        Box(Modifier.padding(bottom = 4.dp).size(50.dp).clip(CircleShape).background(BrowserCard), contentAlignment = Alignment.Center) {
+            Text(person.name.take(1).uppercase(), color = Color.White, fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp)
         }
     }
 }
 
-// the circle rides beside the categories title, slides up into the bar as the chips stick, and widens into a field when open
-private fun Modifier.searchPlacement(list: LazyListState, stick: State<Float>, shown: State<Float>, barTop: Dp): Modifier = layout { measurable, constraints ->
-    val p = stick.value
-    val pad = StorePadding.toPx()
-    val button = StoreButton.toPx()
-    val screen = constraints.maxWidth.toFloat()
-    // open, it covers the title row, or the bar from the back button to the edge once it's up there
-    val wide = lerp(screen - pad * 2, screen - pad * 2 - button - StoreButtonGap.toPx(), p)
-        .coerceIn(0f, StoreSearchMaxWidth.toPx().coerceAtLeast(0f))
-    val width = lerp(button, wide, shown.value).roundToInt().coerceAtLeast(0)
-    val placeable = measurable.measure(Constraints.fixed(width, button.roundToInt().coerceAtLeast(0)))
-    val barY = barTop.toPx()
-    val title = list.topOf(CategoriesKey)?.let { it + (StoreTitleHeight.toPx() - button) / 2f } ?: barY
-    val y = lerp(title.coerceAtLeast(barY), barY, p)
-    layout(placeable.width, placeable.height) {
-        placeable.place(IntOffset((screen - pad - width).roundToInt(), y.roundToInt()))
+/** the search field under the all modules title, always open like the concept's */
+@Composable
+internal fun StoreSearchField(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
+    val focusManager = LocalFocusManager.current
+    Row(
+        modifier = modifier.fillMaxWidth().height(StoreSearchHeight).clip(RoundedCornerShape(StoreSearchHeight / 2)).background(BrowserCard).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.search_outline), contentDescription = null, tint = BrowserSoft, modifier = Modifier.size(20.dp))
+        Box(Modifier.weight(1f).padding(start = 10.dp), contentAlignment = Alignment.CenterStart) {
+            if (query.isEmpty()) {
+                Text(stringResource(R.string.module_browser_search), color = BrowserSoft, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1)
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQuery,
+                singleLine = true,
+                cursorBrush = SolidColor(Color.White),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                textStyle = TextStyle(color = Color.White, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (query.isNotEmpty()) {
+            Icon(
+                painterResource(R.drawable.close), stringResource(R.string.module_store_close_search), tint = Color.White,
+                modifier = Modifier.size(22.dp).clip(CircleShape).clickable { onQuery("") },
+            )
+        }
     }
 }
 
@@ -228,16 +213,6 @@ private fun StoreBlur(glass: GlassState, veil: State<Float>, height: Dp) {
                 onDrawBehind { drawRect(scrim) }
             },
         )
-    }
-}
-
-@Composable
-private fun BarButton(icon: Int, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier.size(StoreButton).clip(CircleShape).background(BrowserCard).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(icon), description, tint = Color.White, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -266,46 +241,5 @@ private fun StoreChip(label: String, on: Boolean, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = if (on) Color.White else BrowserSoft, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
-    }
-}
-
-// one shape for both: a circle with the search icon, or the field it widens into
-@Composable
-private fun StoreSearch(open: Boolean, query: String, onQuery: (String) -> Unit, onOpen: () -> Unit, onClose: () -> Unit, shown: State<Float>, modifier: Modifier) {
-    val focus = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-    LaunchedEffect(open) {
-        if (open) focus.requestFocus() else focusManager.clearFocus()
-    }
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(StoreButton / 2))
-            .background(BrowserCard)
-            .clickable(enabled = !open, onClick = onOpen)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(painterResource(R.drawable.search_outline), stringResource(R.string.module_browser_search), tint = Color.White, modifier = Modifier.size(24.dp))
-        if (open) {
-            Box(Modifier.weight(1f).padding(start = 10.dp).graphicsLayer { alpha = shown.value }, contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) {
-                    Text(stringResource(R.string.module_browser_search), color = BrowserSoft, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1)
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQuery,
-                    singleLine = true,
-                    cursorBrush = SolidColor(Color.White),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    textStyle = TextStyle(color = Color.White, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                )
-            }
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                painterResource(R.drawable.close), stringResource(R.string.module_store_close_search), tint = Color.White,
-                modifier = Modifier.size(22.dp).graphicsLayer { alpha = shown.value }.clip(CircleShape).clickable(onClick = onClose),
-            )
-        }
     }
 }
