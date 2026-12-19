@@ -6,6 +6,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import com.mochyy.mochymusic.playback.audio.StreamPcmDecoder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -75,7 +76,12 @@ class CrossmixAnalysisRepository(
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val editorsWaitingOnQuiet = AtomicInteger(0)
 
-    private class Pending(val job: Deferred<TrackAnalysis?>, val forEditor: Boolean, val partial: MutableStateFlow<TrackAnalysis?>)
+    private class Pending(
+        val job: Deferred<TrackAnalysis?>,
+        val forEditor: Boolean,
+        val partial: MutableStateFlow<TrackAnalysis?>,
+        val waitingEditors: AtomicInteger = AtomicInteger(0),
+    )
 
     // stops the background analysis thread when the service destroys
     fun release() {
@@ -84,6 +90,18 @@ class CrossmixAnalysisRepository(
         editorDispatcher.close()
         memory.evictAll()
         bpmCache.evictAll()
+    }
+
+    /** cancels non-editor background analyses whose mediaId is not in [keepMediaIds] (or all when empty) */
+    fun cancelBackgroundExcept(keepMediaIds: Set<String> = emptySet()) {
+        for ((key, pending) in inFlight) {
+            if (pending.forEditor || pending.waitingEditors.get() > 0) continue
+            val mediaId = key.substringBeforeLast('|')
+            if (mediaId in keepMediaIds) continue
+            if (inFlight.remove(key, pending)) {
+                pending.job.cancel()
+            }
+        }
     }
 
     // keeps a few nearby track analyses hot in ram and drops older ones that are already saved on disk
@@ -117,6 +135,7 @@ class CrossmixAnalysisRepository(
         // start only once it's in the map, so a quick finish can't remove itself first and leave a stale result for later callers
         val pending = inFlight.getOrPut(key) {
             val partial = MutableStateFlow<TrackAnalysis?>(null)
+            var created: Pending? = null
             val job = scope.async(if (forEditor) editorDispatcher else dispatcher, start = CoroutineStart.LAZY) {
                 val progress = Progress()
                 val timeoutMs = when {
@@ -142,14 +161,17 @@ class CrossmixAnalysisRepository(
                             )
                             keep(mediaId, analysis)
                         }
+                } catch (error: CancellationException) {
+                    throw error
                 } catch (error: Throwable) {
                     failures[mediaId] = error.message ?: error.javaClass.simpleName
                     null
                 } finally {
-                    inFlight.remove(key)
+                    val self = created
+                    if (self != null) inFlight.remove(key, self) else inFlight.remove(key)
                 }
             }
-            Pending(job, forEditor, partial)
+            Pending(job, forEditor, partial).also { created = it }
         }
         pending.job.start()
         // the editor joined crossmix's quiet read of the same song: lift that thread out of the background group until it's done
@@ -157,12 +179,18 @@ class CrossmixAnalysisRepository(
         if (onPartial == null && !lifted) return pending.job.await()
         val result = coroutineScope {
             val watcher = onPartial?.let { callback -> launch { pending.partial.collect { partial -> partial?.let(callback) } } }
-            if (lifted) liftQuietThread(true)
+            if (lifted) {
+                pending.waitingEditors.incrementAndGet()
+                liftQuietThread(true)
+            }
             try {
                 pending.job.await()
             } finally {
                 watcher?.cancel()
-                if (lifted) liftQuietThread(false)
+                if (lifted) {
+                    pending.waitingEditors.decrementAndGet()
+                    liftQuietThread(false)
+                }
             }
         }
         // the quiet read gave up on its shorter clock; the editor's own read gets the song's whole length to try
