@@ -207,17 +207,30 @@ class SourceModules @Inject constructor(
         data object Exhausted : Route
     }
 
+    /** what one provider said during a walk, for stream info's preload card */
+    sealed interface Answer {
+        data class Found(val quality: String) : Answer
+        data object NotFound : Answer
+        data object Unavailable : Answer
+        /** it had the song, but not in a form this phone can play */
+        data object Unplayable : Answer
+        /** it failed or didn't answer in time */
+        data object NoAnswer : Answer
+    }
+
     // walks the provider order for a track passing over the providers that already failed on this song, youtube in the order means play it from youtube now, and on undecodable hears of each stream passed over because this phone has no decoder for it
     suspend fun route(
         track: TrackQuery?,
         skip: Set<String>,
         startAtCd: Boolean = false,
+        // before onUndecodable, so a block after the call still lands there
+        onAnswer: (id: String, answer: Answer) -> Unit = { _, _ -> },
         onUndecodable: (id: String, stream: SourceStream) -> Unit = { _, _ -> },
     ): Route = if (!AppRoutes.isLive(Slot.Stream)) Route.Exhausted else walk(Slot.Stream, _order.value, track, skip, ::isUsableForStream, { id, module ->
         val selected = playbackPicks(id, module)
         if (startAtCd && module is WebModule && selected[QualityChoice] == "hires")
             selected + (QualityChoice to "lossless") else selected
-    }) { id, stream ->
+    }, onAnswer) { id, stream ->
         // a stream this phone has no decoder for would play in silence: the next provider has it
         DeviceDecoders.canPlay(stream).also { playable ->
             if (!playable) {
@@ -244,6 +257,7 @@ class SourceModules @Inject constructor(
         skip: Set<String>,
         usable: (String) -> Boolean,
         picksFor: (id: String, module: SourceModule) -> Map<String, String>,
+        onAnswer: (id: String, answer: Answer) -> Unit = { _, _ -> },
         accept: (id: String, stream: SourceStream) -> Boolean,
     ): Route = withContext(Dispatchers.IO) {
         // the providers worth asking, in order, up to the catalog slot which routes through CatalogBackend
@@ -275,6 +289,7 @@ class SourceModules @Inject constructor(
                     ModuleUrlGuard.sanitizeStream(it.stream, registry.reachOf(id))
                 }?.takeIf { accept(id, it) }
                 ProviderStats.record(slot, id, safe != null)
+                onAnswer(id, answerOf(result, safe))
                 safe?.let { Route.Module(module, it) }
             }
             winner ?: if (YouTubeId in asked) Route.YouTube else Route.Exhausted
@@ -282,6 +297,15 @@ class SourceModules @Inject constructor(
             // the ones further down the order aren't needed once one has the song
             answers.values.forEach { it.cancel() }
         }
+    }
+
+    // what one provider said in the race, for stream info's preload card; one cut off before it answered says nothing
+    private fun answerOf(result: ResolveResult?, safe: SourceStream?): Answer = when {
+        safe != null -> Answer.Found(safe.qualityLabel)
+        result is ResolveResult.Found -> Answer.Unplayable
+        result is ResolveResult.NotFound -> Answer.NotFound
+        result is ResolveResult.Unavailable -> Answer.Unavailable
+        else -> Answer.NoAnswer
     }
 
     /** every module, whatever it adds; playback only looks at the ones that add audio */

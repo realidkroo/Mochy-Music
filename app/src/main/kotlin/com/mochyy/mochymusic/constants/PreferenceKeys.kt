@@ -371,6 +371,21 @@ val SkipBlendKey = booleanPreferencesKey("skipBlend")
 val SkipBlendAheadKey = intPreferencesKey("skipBlendAhead")
 const val SkipBlendAheadMax = 4
 
+// preloading, settings > playback > preloading; how it works is in docs/notes/preloading.md
+// look the next songs up on the source modules too when one comes before youtube
+val PreloadModulesKey = booleanPreferencesKey("preloadModules")
+// when the whole next song is saved and not just its start, off unless the user picks wifi or always
+val PreloadWholeSongKey = stringPreferencesKey("preloadWholeSongWhen")
+enum class PreloadWholeSong { OFF, WIFI, ALWAYS }
+// how many songs coming up are preloaded, 1 by default; data saver and mobile data keep it at 1
+val PreloadAheadKey = intPreferencesKey("preloadAhead")
+const val PreloadAheadMax = 4
+// how many seconds of each of them are saved, mobile data saves half as much
+val PreloadSecondsKey = intPreferencesKey("preloadSeconds")
+const val PreloadSecondsDefault = 20
+const val PreloadSecondsMin = 5
+const val PreloadSecondsMax = 60
+
 // a music video plays its song's studio upload when there is one, without the video's skits and sound effects
 val StudioForVideosKey = booleanPreferencesKey("studioForVideos")
 // fast start: youtube starts a song at once while a lossless provider ahead of it is asked, then the lossless copy fades in
@@ -522,6 +537,9 @@ val AlbumCanvasEnabledKey = booleanPreferencesKey("albumCanvasEnabled")
 val UpdatePromptSnoozedAtKey = longPreferencesKey("update_prompt_snoozed_at")
 
 val ShowStreamSourceToastKey = booleanPreferencesKey("show_stream_source_toast")
+
+// a debug floatie over the app with how much of the playing song and the next ones is saved
+val CacheFloatieKey = booleanPreferencesKey("cacheFloatie")
 /** A song a source module or Monochrome can't play falls back to YouTube, and one nothing can play is skipped. */
 val ForcePlaybackKey = booleanPreferencesKey("forcePlayback")
 
