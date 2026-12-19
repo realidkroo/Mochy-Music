@@ -1213,7 +1213,7 @@
             android:name=".widget.WidgetStyleConfigureActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:theme="@style/Theme.mochy" />
+            android:theme="@style/Theme.mochy.Flyout" />
 
         <!-- Now playing widgets: 2x2 card, artwork 2x2 card, 4x1 pill, 4x2 card -->
         <receiver

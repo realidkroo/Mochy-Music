@@ -2,11 +2,9 @@
 
 package com.mochyy.mochymusic.widget
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -24,7 +22,6 @@ import coil3.request.crossfade
 import androidx.media3.common.Player
 import androidx.palette.graphics.Palette
 import coil3.toBitmap
-import com.mochyy.mochymusic.MainActivity
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.MusicDatabase
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -49,6 +46,8 @@ class MochyWidgetManager @Inject constructor(
     private var npArtworkUri: String? = null
     private var npBackdrop: Bitmap? = null
     private var npThumb: Bitmap? = null
+    // the turntable style's round cover
+    private var npCircle: Bitmap? = null
     private var npAccent: Int = Color.WHITE
 
     // Style 3's progressive blur, baked per widget size (a blur ramp tuned for one size looks wrong at another)
@@ -133,8 +132,8 @@ class MochyWidgetManager @Inject constructor(
                 R.layout.widget_np_2x2 -> createNowPlaying2x2RemoteViews(state.title, state.artist, state.isPlaying, isCompact(options))
                 R.layout.widget_np_4x2 -> createNowPlaying4x2RemoteViews(state.title, state.artist, state.isPlaying, state.isLiked, state.duration, state.currentPosition)
                 R.layout.widget_np_4x1 -> createNowPlaying4x1RemoteViews(state.title, state.artist, albumArt?.let { getCircularBitmap(it) }, state.isPlaying, state.isLiked, state.repeatMode)
-                R.layout.widget_np_art_2x2, R.layout.widget_np_art_2x2_s2, R.layout.widget_np_art_2x2_s3 ->
-                    create2x2RemoteViews(layout, state.title, state.artist, state.isPlaying, isCompact(options), options)
+                R.layout.widget_np_art_2x2, R.layout.widget_np_art_2x2_s2, R.layout.widget_np_art_2x2_s3, R.layout.widget_turntable ->
+                    create2x2RemoteViews(layout, state.title, state.artist, state.isPlaying, isCompact(options), options, albumArt)
                 else -> createStyled4x2RemoteViews(
                     layout, receiver, state.title, state.artist, state.isPlaying, state.isLiked,
                     state.duration, state.currentPosition, state.repeatMode, state.shuffleEnabled, options, albumArt,
@@ -162,6 +161,7 @@ class MochyWidgetManager @Inject constructor(
         npArtworkUri = null
         npBackdrop = null
         npThumb = null
+        npCircle = null
         npProgressiveBackdrops.clear()
         npDrawn.clear()
     }
@@ -343,6 +343,8 @@ class MochyWidgetManager @Inject constructor(
         isPlaying: Boolean,
         compact: Boolean,
         options: Bundle,
+        // the style picker previews with art it just loaded; the placed widgets use the cache the tick fills
+        albumArt: Bitmap? = cachedAlbumArt,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, layout)
         val receiver = NowPlaying2x2WidgetReceiver::class.java
@@ -353,7 +355,7 @@ class MochyWidgetManager @Inject constructor(
             views.setTextViewText(R.id.widget_np_artist, artist)
             bindBackdrop(views)
             npThumb?.let { views.setImageViewBitmap(R.id.widget_np_art, it) }
-                ?: views.setImageViewResource(R.id.widget_np_art, R.drawable.widget_np_art_placeholder)
+                ?: views.setImageViewResource(R.id.widget_np_art, R.drawable.widget_np_art_placeholder_icon)
             views.setImageViewResource(R.id.widget_np_play, playIconFor(isPlaying))
             views.setOnClickPendingIntent(R.id.widget_np_art, NowPlayingWidgetIntents.openApp(context))
             views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PLAY_PAUSE, 0))
@@ -363,11 +365,25 @@ class MochyWidgetManager @Inject constructor(
         if (layout == R.layout.widget_np_art_2x2_s3) {
             views.setTextViewText(R.id.widget_np_title, title)
             views.setTextViewText(R.id.widget_np_artist, artist)
-            bindProgressiveBackdrop(views, options, cachedAlbumArt)
+            bindProgressiveBackdrop(views, options, albumArt)
             views.setImageViewResource(R.id.widget_np_play, playIconFor(isPlaying))
             views.setOnClickPendingIntent(R.id.widget_np_prev, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PREVIOUS, 0))
             views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PLAY_PAUSE, 1))
             views.setOnClickPendingIntent(R.id.widget_np_next, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.NEXT, 2))
+            return views
+        }
+
+        if (layout == R.layout.widget_turntable) {
+            // the original turntable: round cover, play pill bottom left, previous and next pill top right
+            views.setImageViewBitmap(R.id.widget_turntable_album_art, npCircle ?: getCircularDefaultIcon())
+            views.setImageViewResource(
+                R.id.widget_turntable_play_pause,
+                if (isPlaying) R.drawable.ic_widget_pause_secondary else R.drawable.ic_widget_play_secondary,
+            )
+            views.setOnClickPendingIntent(R.id.widget_turntable_album_art, NowPlayingWidgetIntents.openApp(context))
+            views.setOnClickPendingIntent(R.id.widget_turntable_play_container, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PLAY_PAUSE, 1))
+            views.setOnClickPendingIntent(R.id.widget_turntable_prev_button, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PREVIOUS, 0))
+            views.setOnClickPendingIntent(R.id.widget_turntable_next_button, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.NEXT, 2))
             return views
         }
 
@@ -426,7 +442,7 @@ class MochyWidgetManager @Inject constructor(
         bindLyric(views, fresh = true, fourByTwo = true, staticLyric = staticLyric)
         bindBackdrop(views)
         npThumb?.let { views.setImageViewBitmap(R.id.widget_np_art, it) }
-            ?: views.setImageViewResource(R.id.widget_np_art, R.drawable.widget_np_art_placeholder)
+            ?: views.setImageViewResource(R.id.widget_np_art, R.drawable.widget_np_art_placeholder_icon)
         views.setImageViewResource(R.id.widget_np_play, playIconFor(isPlaying))
         views.setImageViewResource(R.id.widget_np_like, if (isLiked) R.drawable.favorite else R.drawable.favorite_border)
         views.setFloat(R.id.widget_np_like, "setAlpha", if (isLiked) 1f else 0.4f)
@@ -464,7 +480,7 @@ class MochyWidgetManager @Inject constructor(
         if (layout == R.layout.widget_np_4x2_s6) bindProgressiveBackdrop(views, options, albumArt, ProgressivePassesStyle7) else bindBackdrop(views)
         if (layout in ArtworkStyles) {
             npThumb?.let { views.setImageViewBitmap(R.id.widget_np_art, it) }
-                ?: views.setImageViewResource(R.id.widget_np_art, R.drawable.widget_np_art_placeholder)
+                ?: views.setImageViewResource(R.id.widget_np_art, R.drawable.widget_np_art_placeholder_icon)
         }
         // Style 1's watermark sits on the cover, so it only appears when there is a song's cover to sit on
         if (layout == R.layout.widget_np_4x2_s2) {
@@ -576,6 +592,7 @@ class MochyWidgetManager @Inject constructor(
         npArtworkUri = artworkUri
         npBackdrop = albumArt?.let { frostedBackdrop(it) }
         npThumb = albumArt?.let { thumbnailOf(it) }
+        npCircle = albumArt?.let { getCircularBitmap(it) }
         npAccent = albumArt?.let { accentOf(it) } ?: Color.WHITE
         // a new cover means every widget needs a full drawing again, bitmaps included
         npProgressiveBackdrops.clear()
@@ -781,16 +798,6 @@ class MochyWidgetManager @Inject constructor(
         return circular
     }
 
-    private fun getOpenAppIntent(): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java)
-        return PendingIntent.getActivity(
-            context,
-            0,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
     private companion object {
         // a 2x2 shorter than this (in dp) drops the next lyric line
         const val CompactBelowDp = 140
@@ -811,9 +818,11 @@ class MochyWidgetManager @Inject constructor(
 
         // the six styles drawn by createStyled4x2RemoteViews: which show progress, and which show a cover thumbnail
         val ProgressStyles = setOf(
+            R.layout.widget_np_art_4x2,
             R.layout.widget_np_4x2_s2, R.layout.widget_np_4x2_s3, R.layout.widget_np_4x2_s4, R.layout.widget_np_4x2_s5,
         )
         val ArtworkStyles = setOf(
+            R.layout.widget_np_art_4x2,
             R.layout.widget_np_4x2_s2, R.layout.widget_np_4x2_s3, R.layout.widget_np_4x2_s4,
             R.layout.widget_np_4x2_s5,
         )

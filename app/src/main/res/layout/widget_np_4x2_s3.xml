@@ -168,7 +168,7 @@
                 android:adjustViewBounds="true"
                 android:contentDescription="@string/album_art"
                 android:scaleType="centerCrop"
-                android:src="@drawable/widget_np_art_placeholder"/>
+                android:src="@drawable/widget_np_art_placeholder_icon"/>
 
 
             <LinearLayout

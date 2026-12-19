@@ -2,36 +2,48 @@ package com.mochyy.mochymusic.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
+import android.content.ServiceConnection
 import android.os.Bundle
+import android.os.IBinder
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.LayoutRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,28 +55,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.media3.session.MediaController
-import androidx.media3.session.SessionToken
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.di.WidgetPreviewEntryPoint
 import com.mochyy.mochymusic.playback.MusicService
+import com.mochyy.mochymusic.playback.MusicService.MusicBinder
+import com.mochyy.mochymusic.ui.component.HapticCue
+import com.mochyy.mochymusic.ui.component.LocalMochyHaptics
+import com.mochyy.mochymusic.ui.component.PopupSheetHost
+import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.SheetLabel
-import com.mochyy.mochymusic.ui.component.sheetHandleRoom
-import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
+import com.mochyy.mochymusic.ui.screens.update.SheetPrimaryButton
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.theme.MochyTheme
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
-import com.mochyy.mochymusic.ui.utils.stableSystemBars
+import com.mochyy.mochymusic.ui.theme.lookFill
+import com.mochyy.mochymusic.ui.utils.MochyMotion
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.delay
 
@@ -72,6 +92,33 @@ import kotlinx.coroutines.delay
 class WidgetStyleConfigureActivity : ComponentActivity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+
+    // the running player, read for the live preview; null while nothing is playing
+    private var musicService by mutableStateOf<MusicService?>(null)
+
+    private val serviceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            if (service is MusicBinder) musicService = service.service
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            musicService = null
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // only ever join the service that is already playing: binding would otherwise start it just for a preview
+        if (MusicService.isRunning) {
+            runCatching { bindService(Intent(this, MusicService::class.java), serviceConnection, BIND_AUTO_CREATE) }
+        }
+    }
+
+    override fun onStop() {
+        runCatching { unbindService(serviceConnection) }
+        musicService = null
+        super.onStop()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -100,45 +147,87 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
         setContent {
             MochyTheme {
                 val context = LocalContext.current
-                var picked by remember {
+                val picked by remember {
                     mutableIntStateOf(WidgetStyleStore.styleFor(context, appWidgetId, defaultLayout))
                 }
-                val live = rememberLiveWidgetState()
-                val navBottom = WindowInsets.stableSystemBars.asPaddingValues().calculateBottomPadding()
-                Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(top = sheetHandleRoom() + 24.dp, bottom = 12.dp + navBottom)
-                            .padding(horizontal = 16.dp),
-                    ) {
-                        SheetLabel(stringResource(R.string.widget_config_title), Modifier.padding(start = 4.dp, bottom = 4.dp))
-                        // the small 2x2 cards sit two per row, the wide 4x2 ones keep the full width
-                        val columns = if (options.first().widthDp <= 110) 2 else 1
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            options.chunked(columns).forEach { row ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    row.forEach { option ->
-                                        StyleCard(
-                                            option = option,
-                                            picked = picked == option.layout,
-                                            state = live,
-                                            onClick = {
-                                                picked = option.layout
-                                                applyStyle(option.layout)
-                                            },
-                                            modifier = Modifier.weight(1f),
-                                        )
+                // the style being confirmed, null shows the list
+                var selected by remember { mutableStateOf<StyleOption?>(null) }
+                val live = rememberLiveWidgetState(musicService)
+                // kept across the list and the confirmation, so coming back lands where you left off
+                val listScroll = rememberScrollState()
+                val sheet = remember { PopupSheetState() }
+
+                // the list, or the confirmation of the tapped style: both live in the one sheet and cross-fade between
+                LaunchedEffect(sheet) {
+                    sheet.show(onClosed = ::finish) {
+                        // back from the confirmation returns to the list rather than closing the sheet
+                        BackHandler(enabled = selected != null) { selected = null }
+                        // the style card's preview flies into the confirmation's slot, so both screens share one bounds space
+                        SharedTransitionLayout {
+                        CompositionLocalProvider(LocalWidgetMorphScope provides this) {
+                        BoxWithConstraints {
+                        // one width for every preview: the list card is the narrowest place a preview lives, so the confirmation shows it at the same size instead of growing it, and the morph has no size to animate
+                        val columns = if (options.first().widthDp <= 140) 2 else 1
+                        val previewWidth = (if (columns == 2) (maxWidth - 8.dp) / 2 else maxWidth) - 24.dp
+                        AnimatedContent(
+                            targetState = selected,
+                            contentKey = { it?.layout },
+                            transitionSpec = {
+                                (fadeIn(tween(350)) togetherWith fadeOut(tween(350)))
+                                    .using(SizeTransform(clip = true) { _, _ -> MochyMotion.SheetSize })
+                            },
+                            label = "style_screen",
+                        ) { confirming ->
+                        CompositionLocalProvider(LocalWidgetMorphVisibility provides this) {
+                            if (confirming == null) {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.verticalScroll(listScroll),
+                                ) {
+                                    SheetLabel(
+                                        stringResource(R.string.widget_config_title),
+                                        Modifier.padding(start = 4.dp, bottom = 4.dp),
+                                    )
+                                    options.chunked(columns).forEach { row ->
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            row.forEach { option ->
+                                                StyleCard(
+                                                    option = option,
+                                                    // frozen while confirming: the flying preview owns the live clock, a second ticking copy behind it just redraws twice
+                                                    picked = selected == null && picked == option.layout,
+                                                    previewWidth = previewWidth,
+                                                    state = live,
+                                                    onClick = { selected = option },
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
+                                            // keep the last card the same width when a row has an odd number
+                                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                                        }
                                     }
-                                    // keep the last card the same width when a row has an odd number
-                                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                                    // room under the last row so it clears the navigation bar
+                                    Spacer(Modifier.navigationBarsPadding().height(16.dp))
                                 }
+                            } else {
+                                StyleConfirm(
+                                    option = confirming,
+                                    previewWidth = previewWidth,
+                                    state = live,
+                                    onBack = { selected = null },
+                                    onAdd = { applyStyle(confirming.layout) },
+                                )
                             }
                         }
+                        }
+                        }
+                        }
+                        }
                     }
+                }
+
+                // the sheet flies up over whatever is behind the window, the homescreen, with its own dim and drag to dismiss
+                PopupSheetHost(states = listOf(sheet)) {
+                    Box(Modifier.fillMaxSize())
                 }
             }
         }
@@ -162,6 +251,7 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
     private data class StyleOption(
         @LayoutRes val layout: Int,
         @StringRes val title: Int,
+        @StringRes val description: Int,
         val widthDp: Int,
         val heightDp: Int,
         val receiver: Class<*>? = null,
@@ -173,22 +263,32 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
             StyleOption(
                 R.layout.widget_np_2x2,
                 R.string.widget_config_style_lyrics,
-                110, 110,
+                R.string.widget_config_style_lyrics_desc,
+                140, 140,
             ),
             StyleOption(
                 R.layout.widget_np_art_2x2,
                 R.string.widget_config_style_artwork,
-                110, 110,
+                R.string.widget_config_style_artwork_desc,
+                140, 140,
             ),
             StyleOption(
                 R.layout.widget_np_art_2x2_s2,
                 R.string.widget_config_style_artwork_s2,
-                110, 110,
+                R.string.widget_config_style_artwork_s2_desc,
+                140, 140,
             ),
             StyleOption(
                 R.layout.widget_np_art_2x2_s3,
                 R.string.widget_config_style_artwork_s3,
-                110, 110,
+                R.string.widget_config_style_artwork_s3_desc,
+                140, 140,
+            ),
+            StyleOption(
+                R.layout.widget_turntable,
+                R.string.widget_config_style_turntable,
+                R.string.widget_np_turntable_2x2_description,
+                140, 140,
             ),
         )
 
@@ -197,42 +297,49 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
             StyleOption(
                 R.layout.widget_np_4x2,
                 R.string.widget_config_style_lyrics,
+                R.string.widget_config_style_lyrics_desc,
                 300, 138,
                 NowPlaying4x2WidgetReceiver::class.java,
             ),
             StyleOption(
                 R.layout.widget_np_art_4x2,
                 R.string.widget_config_style_artwork_4x2,
+                R.string.widget_config_style_artwork_4x2_desc,
                 300, 138,
                 NowPlaying4x2WidgetReceiver::class.java,
             ),
             StyleOption(
                 R.layout.widget_np_4x2_s2,
                 R.string.widget_config_style_s2,
+                R.string.widget_config_style_s2_desc,
                 380, 180,
                 NowPlaying4x2WidgetReceiver::class.java,
             ),
             StyleOption(
                 R.layout.widget_np_4x2_s3,
                 R.string.widget_config_style_s3,
+                R.string.widget_config_style_s3_desc,
                 380, 180,
                 NowPlaying4x2WidgetReceiver::class.java,
             ),
             StyleOption(
                 R.layout.widget_np_4x2_s4,
                 R.string.widget_config_style_s4,
+                R.string.widget_config_style_s4_desc,
                 380, 180,
                 NowPlaying4x2WidgetReceiver::class.java,
             ),
             StyleOption(
                 R.layout.widget_np_4x2_s5,
                 R.string.widget_config_style_s5,
+                R.string.widget_config_style_s5_desc,
                 380, 180,
                 NowPlaying4x2WidgetReceiver::class.java,
             ),
             StyleOption(
                 R.layout.widget_np_4x2_s6,
                 R.string.widget_config_style_s6,
+                R.string.widget_config_style_s6_desc,
                 380, 180,
                 NowPlaying4x2WidgetReceiver::class.java,
             ),
@@ -241,71 +348,52 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
         else -> emptyList()
     }
 
-    // the song playing right now, read from the running service: the preview draws exactly what the home screen widget would
+    // the song playing right now, read straight from the running player: the preview draws exactly what the home screen widget would
     @Composable
-    private fun rememberLiveWidgetState(): WidgetPreviewState? {
+    private fun rememberLiveWidgetState(service: MusicService?): WidgetPreviewState? {
         val context = LocalContext.current
-        // nothing playing means nothing live to show: the plain layout preview stands in
-        val live = MusicService.isRunning
+        if (service == null) return null
         var state by remember { mutableStateOf<WidgetPreviewState?>(null) }
-        var mediaId by remember { mutableStateOf<String?>(null) }
-        var isLiked by remember { mutableStateOf(false) }
-        var controller by remember { mutableStateOf<MediaController?>(null) }
 
-        DisposableEffect(live) {
-            // only when something is already playing: connecting would otherwise start the service for a preview
-            if (!live) return@DisposableEffect onDispose { }
-            val token = SessionToken(context, ComponentName(context, MusicService::class.java))
-            val pending = MediaController.Builder(context, token).buildAsync()
-            pending.addListener({
-                controller = runCatching { pending.get() }.getOrNull()
-            }, ContextCompat.getMainExecutor(context))
-            onDispose {
-                controller?.release()
-                controller = null
-                MediaController.releaseFuture(pending)
-            }
-        }
-
-        // follow the player: song, play state, modes and position
-        LaunchedEffect(controller) {
-            val active = controller ?: return@LaunchedEffect
+        // follow the player: song, artwork, play state, modes and position
+        LaunchedEffect(service) {
+            val database = EntryPointAccessors.fromApplication(context.applicationContext, WidgetPreviewEntryPoint::class.java).database()
             while (true) {
-                val metadata = active.mediaMetadata
-                mediaId = active.currentMediaItem?.mediaId?.takeIf { it.isNotBlank() }
+                // the player may still be starting up right after the bind, so a miss just waits for the next tick
+                val player = runCatching { service.player }.getOrNull()
+                if (player == null) {
+                    delay(1_000)
+                    continue
+                }
+                val metadata = player.currentMediaItem?.mediaMetadata
+                val mediaId = player.currentMediaItem?.mediaId?.takeIf { it.isNotBlank() }
+                // the widget draws the library song's own cover and liked flag, so the preview reads the same row
+                val song = mediaId?.let { runCatching { database.getSongById(it) }.getOrNull() }
                 state = WidgetPreviewState(
-                    title = metadata.title?.toString()?.ifBlank { null } ?: context.getString(R.string.no_song_playing),
-                    artist = metadata.artist?.toString()?.ifBlank { null } ?: context.getString(R.string.tap_to_open),
-                    artworkUri = metadata.artworkUri?.toString(),
-                    isPlaying = active.isPlaying,
-                    duration = active.duration.takeIf { it > 0 } ?: 0,
-                    currentPosition = active.currentPosition.coerceAtLeast(0),
-                    repeatMode = active.repeatMode,
-                    shuffleEnabled = active.shuffleModeEnabled,
+                    title = metadata?.title?.toString()?.ifBlank { null } ?: context.getString(R.string.no_song_playing),
+                    artist = metadata?.artist?.toString()?.ifBlank { null } ?: context.getString(R.string.tap_to_open),
+                    artworkUri = song?.song?.thumbnailUrl,
+                    isPlaying = player.isPlaying,
+                    isLiked = song?.song?.liked == true,
+                    duration = player.duration.takeIf { it > 0 } ?: 0,
+                    currentPosition = player.currentPosition.coerceAtLeast(0),
+                    repeatMode = player.repeatMode,
+                    shuffleEnabled = player.shuffleModeEnabled,
                 )
                 delay(1_000)
             }
         }
 
-        // the heart is the song's own liked flag in the library, not something the player carries
-        LaunchedEffect(mediaId) {
-            val id = mediaId ?: return@LaunchedEffect
-            val database = EntryPointAccessors.fromApplication(context.applicationContext, WidgetPreviewEntryPoint::class.java).database()
-            isLiked = database.getSongById(id)?.song?.liked == true
-        }
-
-        return state?.copy(isLiked = isLiked)
+        return state
     }
 
-    // one style: the widget drawn full width on top, then its name and the radio mark below
+    // one style: the widget drawn full width on top, then its centred name below
     @Composable
-    private fun StyleCard(option: StyleOption, picked: Boolean, state: WidgetPreviewState?, onClick: () -> Unit, modifier: Modifier = Modifier) {
-        val shape = RoundedCornerShape(16.dp)
+    private fun StyleCard(option: StyleOption, picked: Boolean, previewWidth: Dp, state: WidgetPreviewState?, onClick: () -> Unit, modifier: Modifier = Modifier) {
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             modifier = modifier
-                .clip(shape)
-                .background(MenuRowSurface)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = RemoteFocus,
@@ -314,21 +402,93 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
                 .semantics { selected = picked }
                 .padding(12.dp),
         ) {
-            StylePreview(option, state, picked)
+            StylePreview(option, state, picked, previewWidth, modifier = Modifier.widgetPreviewSource("widget-style-${option.layout}"))
             Text(
                 text = stringResource(option.title),
                 color = Color.White,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
             )
+        }
+    }
+
+    // the second screen: the tapped style big and live, what it looks like, and the one button that actually saves it
+    @Composable
+    private fun StyleConfirm(option: StyleOption, previewWidth: Dp, state: WidgetPreviewState?, onBack: () -> Unit, onAdd: () -> Unit) {
+        val haptics = LocalMochyHaptics.current
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                // the round back button the app's own screens use
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .lookFill(Color(0xFF2C2C2E), CircleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = RemoteFocus,
+                        ) {
+                            haptics.play(HapticCue.TAP)
+                            onBack()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.arrow_back_ios),
+                        contentDescription = stringResource(R.string.widget_config_back),
+                        tint = LookTheme.ink ?: Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Text(
+                    text = stringResource(option.title),
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            // the widget at its own size, centred: a 2x2 blown up to the full width would stretch its art and break its look
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                // the vertical room is outside the morph: inside it would animate the height too, which is exactly what we are removing
+                Box(Modifier.padding(vertical = 60.dp)) {
+                    StylePreview(
+                        option,
+                        state,
+                        picked = true,
+                        previewWidth,
+                        modifier = Modifier.widgetPreviewTarget("widget-style-${option.layout}"),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(option.description),
+                color = Color.White.copy(alpha = 0.64f),
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(20.dp))
+            SheetPrimaryButton(stringResource(R.string.widget_config_add_to_home), onAdd, primary = true)
+            // room under the button so it clears the navigation bar
+            Spacer(Modifier.navigationBarsPadding().height(16.dp))
         }
     }
 
     // the widget exactly as the launcher will draw it, through the widget's own drawing code, inflated here in our own process
     @Composable
-    private fun StylePreview(option: StyleOption, state: WidgetPreviewState?, picked: Boolean) {
+    private fun StylePreview(option: StyleOption, state: WidgetPreviewState?, picked: Boolean, previewWidth: Dp? = null, modifier: Modifier = Modifier) {
         val context = LocalContext.current
         val shape = RoundedCornerShape(16.dp)
         // only the picked card follows the clock, redrawing every card once a second would jank the sheet
@@ -338,16 +498,16 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
         var widthDp by remember { mutableIntStateOf(option.widthDp) }
         var heightDp by remember { mutableIntStateOf(option.heightDp) }
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
+            modifier = modifier
+                // one shared width on both screens, so the morph only moves the preview and never resizes it
+                .width(previewWidth ?: option.widthDp.dp)
                 .aspectRatio(option.widthDp.toFloat() / option.heightDp)
                 .clip(shape)
                 .onSizeChanged {
                     val density = context.resources.displayMetrics.density
                     widthDp = (it.width / density).toInt()
                     heightDp = (it.height / density).toInt()
-                }
-                .border(1.dp, Color.White.copy(alpha = 0.12f), shape),
+                },
         ) {
             val current = state
             LaunchedEffect(option.layout, current?.title, current?.artist, current?.artworkUri, current?.isPlaying, current?.isLiked, current?.repeatMode, current?.shuffleEnabled, position) {

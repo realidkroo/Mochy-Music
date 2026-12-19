@@ -5,6 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_np_pill"
+    android:layout_margin="4dp"
     android:clipToOutline="true">
 
     <ImageView
@@ -32,7 +33,7 @@
             android:contentDescription="@string/album_art"
             android:adjustViewBounds="true"
             android:scaleType="centerCrop"
-            android:src="@drawable/widget_np_art_placeholder" />
+            android:src="@drawable/widget_np_art_placeholder_circle" />
 
         <LinearLayout
             android:layout_width="0dp"

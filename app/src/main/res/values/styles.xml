@@ -23,8 +23,21 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
-    <!-- Widget Theme with Material 3 colors fallback for API < 31 -->
-    <style name="Theme.Widget.mochy" parent="@android:style/Theme.DeviceDefault">
+    <!-- The widget style picker: a transparent window so the homescreen stays visible behind the sheet -->
+    <style name="Theme.mochy.Flyout" parent="android:Theme.Material.NoActionBar">
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- Widget Theme with Material 3 colors fallback for API < 31 -->    <style name="Theme.Widget.mochy" parent="@android:style/Theme.DeviceDefault">
         <item name="android:fontFamily">@font/inter</item>
         <item name="fontFamily">@font/inter</item>
         <item name="android:colorBackground">#E6E1E5</item>

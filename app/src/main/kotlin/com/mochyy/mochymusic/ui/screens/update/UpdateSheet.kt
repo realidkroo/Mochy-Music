@@ -146,7 +146,7 @@ private fun PopupSheetState.showUpdateDetailSheet(release: GithubRelease) {
 }
 
 @Composable
-internal fun SheetPrimaryButton(text: String, onClick: () -> Unit) {
+internal fun SheetPrimaryButton(text: String, onClick: () -> Unit, primary: Boolean = false) {
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
@@ -154,11 +154,18 @@ internal fun SheetPrimaryButton(text: String, onClick: () -> Unit) {
             .fillMaxWidth()
             .height(50.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.26f))
+            // primary is the available look the app's other pills use: solid white with dark text
+            .background(if (primary) Color.White else Color.White.copy(alpha = 0.26f))
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = text, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
+        Text(
+            text = text,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.4).sp,
+            color = if (primary) Color.Black else Color.Unspecified,
+        )
     }
 }
 

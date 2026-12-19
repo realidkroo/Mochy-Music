@@ -41,7 +41,7 @@
             android:layout_marginEnd="28dp"
             android:contentDescription="@string/album_art"
             android:scaleType="fitStart"
-            android:src="@drawable/widget_np_art_placeholder" />
+            android:src="@drawable/widget_np_art_placeholder_icon" />
 
         <LinearLayout
             android:layout_width="match_parent"

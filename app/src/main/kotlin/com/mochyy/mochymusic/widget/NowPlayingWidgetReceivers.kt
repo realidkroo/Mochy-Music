@@ -99,6 +99,9 @@ abstract class NowPlayingWidgetReceiver : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_np_lyric_a, context.getString(R.string.not_playing))
                 views.setTextViewText(R.id.widget_np_next_a, context.getString(R.string.tap_to_play))
             }
+            // the turntable has no text, its default art already stands in for a cover
+            R.layout.widget_turntable ->
+                views.setContentDescription(R.id.widget_turntable_album_art, context.getString(R.string.not_playing))
             else -> views.setTextViewText(R.id.widget_np_title, context.getString(R.string.not_playing))
         }
     }
@@ -188,10 +191,18 @@ abstract class NowPlayingWidgetReceiver : AppWidgetProvider() {
 class NowPlaying2x2WidgetReceiver : NowPlayingWidgetReceiver() {
     override val layoutRes = R.layout.widget_np_2x2
 
-    override val styleLayouts = listOf(R.layout.widget_np_2x2, R.layout.widget_np_art_2x2, R.layout.widget_np_art_2x2_s2, R.layout.widget_np_art_2x2_s3)
+    override val styleLayouts = listOf(
+        R.layout.widget_np_2x2, R.layout.widget_np_art_2x2, R.layout.widget_np_art_2x2_s2, R.layout.widget_np_art_2x2_s3,
+        R.layout.widget_turntable,
+    )
 
     override fun buttonsFor(layout: Int) = when (layout) {
         R.layout.widget_np_art_2x2, R.layout.widget_np_art_2x2_s2 -> listOf(R.id.widget_np_play to WidgetActions.PLAY_PAUSE)
+        R.layout.widget_turntable -> listOf(
+            R.id.widget_turntable_prev_button to WidgetActions.PREVIOUS,
+            R.id.widget_turntable_play_container to WidgetActions.PLAY_PAUSE,
+            R.id.widget_turntable_next_button to WidgetActions.NEXT,
+        )
         else -> listOf(
             R.id.widget_np_prev to WidgetActions.PREVIOUS,
             R.id.widget_np_play to WidgetActions.PLAY_PAUSE,
