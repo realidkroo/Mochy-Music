@@ -242,21 +242,18 @@ fun rememberLaunchHold(): Boolean {
 /** where the mark is and how big, at one point of its flight */
 private class MarkPlacement(val origin: Offset, val unit: Float)
 
-/** this frame's placement, worked out in the layout pass and read by the layer and draw passes */
-private class MarkFrame {
-    var origin = Offset.Zero
-    var unit = 1f
-    var layerTopLeft = Offset.Zero
-}
-
 // sits on top of the whole app for the intro, the black of the splash and the mark flying from the splash's spot into home's logo, the mark waits for the essentials before it moves
 @Composable
-fun LaunchIntroOverlay(state: LaunchIntroState, essentialsReady: Boolean, hold: Boolean = false) {
+fun LaunchIntroOverlay(
+    state: LaunchIntroState,
+    essentialsReady: Boolean,
+    hold: Boolean = false,
+    animationPreload: kotlinx.coroutines.Job? = null,
+) {
     if (state.done) return
     val ready by rememberUpdatedState(essentialsReady)
     val currentHold by rememberUpdatedState(hold)
     val art = remember { LaunchMarkArt() }
-    val frame = remember { MarkFrame() }
     val context = LocalContext.current
     // read once for the first frame: it has to match what the splash showed
     val iconArt = remember { state.icon?.let { LaunchIconArt(context, it) } }
@@ -270,6 +267,8 @@ fun LaunchIntroOverlay(state: LaunchIntroState, essentialsReady: Boolean, hold: 
         } != null
         // the system splash still covers us until the first frame is up, and flying unnder it would spend the start of the flight where nobody can see it
         LaunchGate.awaitSplashGone(SplashTimeoutMillis)
+        // a slow driver must never hold the mark still indefinitely
+        if (animationPreload?.isActive == true) withTimeoutOrNull(80L) { animationPreload.join() }
         Timber.tag("LaunchIntro").d(
             "take-off after %dms, essentials %s (player+theme=%b home=%b logo=%b)",
             SystemClock.uptimeMillis() - shownAt, if (inTime) "ready" else "timed out",
@@ -284,18 +283,18 @@ fun LaunchIntroOverlay(state: LaunchIntroState, essentialsReady: Boolean, hold: 
         val flightAt = SystemClock.uptimeMillis()
         var worstFrame = 0L
         coroutineScope {
-            val watch = launch {
+            val watch = if (com.mochyy.mochymusic.BuildConfig.DEBUG) launch {
                 var last = withFrameNanos { it }
                 while (true) {
                     val now = withFrameNanos { it }
                     worstFrame = maxOf(worstFrame, (now - last) / 1_000_000L)
                     last = now
                 }
-            }
+            } else null
             launch { state.rise.animateTo(1f, tween(RiseTotalMillis, RiseDelayMillis, LinearEasing)) }
             state.flight.animateTo(1f, tween(FlightMillis, easing = LinearEasing))
             state.landed = true
-            watch.cancel()
+            watch?.cancel()
         }
         Timber.tag("LaunchIntro").d(
             "landed %dms after take-off, worst frame %dms", SystemClock.uptimeMillis() - flightAt, worstFrame,
@@ -331,9 +330,9 @@ fun LaunchIntroOverlay(state: LaunchIntroState, essentialsReady: Boolean, hold: 
                         val ripple = rippleAt(state.prelude.value) ?: return@drawBehind
                         drawCircle(
                             color = Color.White.copy(alpha = 0.32f * (1f - ripple)),
-                            radius = IconCircleRadius * (0.9f + 1.3f * ripple) * frame.unit,
-                            center = frame.origin + Pivot * frame.unit,
-                            style = Stroke(width = (7f * (1f - ripple) + 1.5f) * frame.unit),
+                            radius = IconCircleRadius * (0.9f + 1.3f * ripple) * SplashIconSize.toPx() / SplashViewport,
+                            center = center,
+                            style = Stroke(width = (7f * (1f - ripple) + 1.5f) * SplashIconSize.toPx() / SplashViewport),
                         )
                     }
             )
@@ -343,32 +342,26 @@ fun LaunchIntroOverlay(state: LaunchIntroState, essentialsReady: Boolean, hold: 
         Spacer(
             modifier = Modifier
                 .layout { measurable, constraints ->
-                    val placement = placementAt(state, IntSize(constraints.maxWidth, constraints.maxHeight))
+                    val windowSize = IntSize(constraints.maxWidth, constraints.maxHeight)
                     val baseUnit = SplashIconSize.toPx() / SplashViewport
                     val baseW = ceil(LayerBounds.width() * baseUnit).toInt().coerceAtLeast(1)
                     val baseH = ceil(LayerBounds.height() * baseUnit).toInt().coerceAtLeast(1)
-                    frame.origin = placement.origin
-                    frame.unit = placement.unit
-                    frame.layerTopLeft = Offset(
-                        placement.origin.x + LayerBounds.left * placement.unit,
-                        placement.origin.y + LayerBounds.top * placement.unit,
-                    )
                     val placeable = measurable.measure(Constraints.fixed(baseW, baseH))
-                    layout(constraints.maxWidth, constraints.maxHeight) {
-                        placeable.place(0, 0)
+                    layout(windowSize.width, windowSize.height) {
+                        // the mark keeps its size in layout so flying across the screen only moves its layer
+                        placeable.placeWithLayer(0, 0) {
+                            val placement = placementAt(state, windowSize)
+                            val ratio = placement.unit / baseUnit
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                            translationX = placement.origin.x + LayerBounds.left * placement.unit
+                            translationY = placement.origin.y + LayerBounds.top * placement.unit
+                            scaleX = ratio
+                            scaleY = ratio
+                            val p = state.prelude.value
+                            val blur = if (p < 1f) preludeLook(p).blur else BlurPeak * bell((state.flight.value - 0.04f) / 0.76f)
+                            renderEffect = BlurEffectCache.element(blur * baseUnit)
+                        }
                     }
-                }
-                .graphicsLayer {
-                    val baseUnit = SplashIconSize.toPx() / SplashViewport
-                    val ratio = frame.unit / baseUnit
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
-                    translationX = frame.layerTopLeft.x
-                    translationY = frame.layerTopLeft.y
-                    scaleX = ratio
-                    scaleY = ratio
-                    val p = state.prelude.value
-                    val blur = if (p < 1f) preludeLook(p).blur else BlurPeak * bell((state.flight.value - 0.04f) / 0.76f)
-                    renderEffect = BlurEffectCache.element(blur * baseUnit)
                 }
                 .drawBehind {
                     val t = state.flight.value

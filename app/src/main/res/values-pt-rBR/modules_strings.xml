@@ -292,7 +292,7 @@
     <string name="module_script_files_title">Dentro deste pacote</string>
     <string name="module_script_flags_title">O que conferir</string>
     <string name="module_script_warn_continue">Entendi, continuar</string>
-    <string name="module_script_blocked_title">Bloqueado — boa tentativa</string>
+    <string name="module_script_blocked_title">Bloqueado - boa tentativa</string>
     <string name="module_script_blocked_body">O Mochy interrompeu a execução porque o módulo tentou acessar dados protegidos, endereços da rede local ou partes internas do app.</string>
     <string name="module_script_blocked_reasons">O que foi bloqueado</string>
     <string name="modules_confirm_code_note">Atenção: este módulo executa código próprio. Uma verificação de segurança aparecerá antes da instalação.</string>

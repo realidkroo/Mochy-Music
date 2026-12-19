@@ -128,21 +128,14 @@ constructor(
                     collator.strength = Collator.PRIMARY
                     filteredSongs.sortedWith(compareBy(collator) { it.song.song.title })
                 }
-                PlaylistSongSortType.ARTIST -> {
-                    val collator = Collator.getInstance(Locale.getDefault())
-                    collator.strength = Collator.PRIMARY
-                    filteredSongs
-                        .sortedWith(compareBy(collator) { song -> song.song.artists.joinToString("") { it.name } })
-                        .groupBy { it.song.album?.title }
-                        .flatMap { (_, songsByAlbum) ->
-                            songsByAlbum.sortedBy {
-                                it.song.artists.joinToString(
-                                    ""
-                                ) { it.name }
-                            }
-                        }
-                }
-
+                PlaylistSongSortType.YEAR -> filteredSongs.sortedBy { it.song.song.year ?: it.song.album?.year }
+                PlaylistSongSortType.DURATION -> filteredSongs.sortedBy { it.song.song.duration }
+                PlaylistSongSortType.ALBUM -> filteredSongs.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) {
+                    it.song.song.albumName ?: it.song.album?.title.orEmpty()
+                })
+                PlaylistSongSortType.ARTIST -> filteredSongs.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) {
+                    it.song.artists.firstOrNull()?.name.orEmpty()
+                })
                 PlaylistSongSortType.PLAY_TIME -> filteredSongs.sortedBy { it.song.song.totalPlayTime }
             }.reversed(sortDescending && sortType != PlaylistSongSortType.CUSTOM)
         }

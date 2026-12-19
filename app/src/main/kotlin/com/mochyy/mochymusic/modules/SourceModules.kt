@@ -3,6 +3,12 @@
 package com.mochyy.mochymusic.modules
 
 import android.content.Context
+import android.media.AudioDeviceInfo
+import com.mochyy.mochymusic.module.CatalogTrack
+import com.mochyy.mochymusic.module.jiosaavn.JioSaavnModule
+import com.mochyy.mochymusic.modules.web.ProviderRow
+import com.mochyy.mochymusic.modules.web.WebModule
+import com.mochyy.mochymusic.modules.web.ProviderCatalog
 import androidx.core.content.edit
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.AccountState
@@ -109,7 +115,82 @@ class SourceModules @Inject constructor(
     fun isUsableForStream(id: String): Boolean = isUsable(id) && !AppRoutes.isPaused(Slot.Stream, id)
 
     /** whether [id] can give a download: active catalog pack when available, or a module when on and signed in */
-    fun isUsableForDownload(id: String): Boolean = (id == YouTubeId && CatalogBackend.isAvailable.value) || isUsable(id)
+    fun isUsableForDownload(id: String): Boolean = (id == YouTubeId && CatalogBackend.isAvailable.value) ||
+        ((module(id) as? WebModule)?.manifest?.allowDownloads != false && isUsable(id))
+
+    internal fun searchable(): List<Pair<String, String>> {
+        if (com.mochyy.mochymusic.utils.OfflineMode.isOn || !AppRoutes.isLive(Slot.Search)) return emptyList()
+        if (!AppRoutes.isLive(Slot.Stream)) return emptyList()
+        return entries.value.mapNotNull { entry ->
+            val source = entry.module
+            val catalog = source is MonochromeModule || source is JioSaavnModule || (source is WebModule && source.manifest.playsSongs)
+            if (entry.enabled && catalog && !AppRoutes.isPaused(Slot.Search, entry.id) &&
+                !AppRoutes.isPaused(Slot.Stream, entry.id)) entry.id to source.info.name else null
+        }
+    }
+
+    internal suspend fun searchCatalog(id: String, query: String, page: Pair<String, String>? = null): List<ProviderRow> {
+        check(searchable().any { it.first == id })
+        val request = resolveScope.async { searchRows(id, query, page) }
+        return try {
+            withTimeoutOrNull(ProviderWait.ms) { request.await() }
+                ?: throw java.io.IOException("Provider search timed out")
+        } finally {
+            request.cancel()
+        }
+    }
+
+    private suspend fun searchRows(id: String, query: String, page: Pair<String, String>?): List<ProviderRow> {
+        val source = module(id) ?: return emptyList()
+        val tracks = when (source) {
+            is WebModule -> return source.search(query, playbackPicks(id, source), page)
+            is MonochromeModule -> source.searchCatalog(query)
+            is JioSaavnModule -> source.searchCatalog(query)
+            else -> return emptyList()
+        }
+        return tracks.map { ProviderRow(it, if (source is MonochromeModule) "FLAC" else "AAC", null, null, false) }
+    }
+
+    internal suspend fun exact(mediaId: String, track: TrackQuery, download: Boolean = false): Route.Module? {
+        val (id, row) = ProviderCatalog.parse(mediaId) ?: return null
+        val source = module(id) ?: return null
+        if (download) {
+            if (!isUsableForDownload(id) || AppRoutes.isPaused(Slot.Download, id)) return null
+        } else if (!isUsableForStream(id)) return null
+        val picks = if (download) downloadPicks(id) else playbackPicks(id, source)
+        val request = resolveScope.async {
+            when (source) {
+                is WebModule -> source.exact(row, track, picks)
+                is MonochromeModule -> source.catalogStream(CatalogTrack(row, track.title, track.artists.joinToString(),
+                    track.album, track.durationMs, track.isrc), track)
+                is JioSaavnModule -> source.catalogStream(row, track, picks)
+                else -> null
+            }
+        }
+        val stream = try {
+            withTimeoutOrNull(ProviderWait.ms) { request.await() }
+        } finally {
+            request.cancel()
+        } ?: return null
+        val safe = ModuleUrlGuard.sanitizeStream(stream, reachOf(id)) ?: return null
+        if (!DeviceDecoders.canPlay(safe) || (download && (safe.drm != null || safe.format != StreamFormat.Progressive))) return null
+        return Route.Module(source, safe)
+    }
+
+    private fun losslessOutput(): Boolean {
+        val audio = context.getSystemService(android.media.AudioManager::class.java) ?: return false
+        val devices = audio.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+        if (devices.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER }) return false
+        return devices.any {
+            when (it.type) {
+                AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_ACCESSORY,
+                AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_HDMI_ARC, AudioDeviceInfo.TYPE_LINE_DIGITAL -> true
+                else -> false
+            }
+        }
+    }
 
     fun nameOf(id: String): String = if (id == YouTubeId) {
         CatalogBackend.activeProviderName.value ?: "Catalog source"
@@ -126,12 +207,30 @@ class SourceModules @Inject constructor(
         data object Exhausted : Route
     }
 
+    /** what one provider said during a walk, for stream info's preload card */
+    sealed interface Answer {
+        data class Found(val quality: String) : Answer
+        data object NotFound : Answer
+        data object Unavailable : Answer
+        /** it had the song, but not in a form this phone can play */
+        data object Unplayable : Answer
+        /** it failed or didn't answer in time */
+        data object NoAnswer : Answer
+    }
+
     // walks the provider order for a track passing over the providers that already failed on this song, youtube in the order means play it from youtube now, and on undecodable hears of each stream passed over because this phone has no decoder for it
     suspend fun route(
         track: TrackQuery?,
         skip: Set<String>,
+        startAtCd: Boolean = false,
+        // before onUndecodable, so a block after the call still lands there
+        onAnswer: (id: String, answer: Answer) -> Unit = { _, _ -> },
         onUndecodable: (id: String, stream: SourceStream) -> Unit = { _, _ -> },
-    ): Route = if (!AppRoutes.isLive(Slot.Stream)) Route.Exhausted else walk(Slot.Stream, _order.value, track, skip, ::isUsableForStream, ::playbackPicks) { id, stream ->
+    ): Route = if (!AppRoutes.isLive(Slot.Stream)) Route.Exhausted else walk(Slot.Stream, _order.value, track, skip, ::isUsableForStream, { id, module ->
+        val selected = playbackPicks(id, module)
+        if (startAtCd && module is WebModule && selected[QualityChoice] == "hires")
+            selected + (QualityChoice to "lossless") else selected
+    }, onAnswer) { id, stream ->
         // a stream this phone has no decoder for would play in silence: the next provider has it
         DeviceDecoders.canPlay(stream).also { playable ->
             if (!playable) {
@@ -158,6 +257,7 @@ class SourceModules @Inject constructor(
         skip: Set<String>,
         usable: (String) -> Boolean,
         picksFor: (id: String, module: SourceModule) -> Map<String, String>,
+        onAnswer: (id: String, answer: Answer) -> Unit = { _, _ -> },
         accept: (id: String, stream: SourceStream) -> Boolean,
     ): Route = withContext(Dispatchers.IO) {
         // the providers worth asking, in order, up to the catalog slot which routes through CatalogBackend
@@ -173,8 +273,6 @@ class SourceModules @Inject constructor(
             asked += id
             if (id == YouTubeId) break
         }
-        // every module ahead of youtube is asked at once, so a slow one up front no longer holds up the rest; answers are still taken in order
-        val startedAt = System.currentTimeMillis()
         val answers = if (track == null) emptyMap() else asked.mapNotNull { id ->
             val module = module(id) ?: return@mapNotNull null
             id to resolveScope.async {
@@ -184,33 +282,30 @@ class SourceModules @Inject constructor(
             }
         }.toMap()
         try {
-            for (id in asked) {
-                if (id == YouTubeId) return@withContext Route.YouTube
-                val module = module(id) ?: continue
-                val answer = answers[id] ?: continue
-                // timed on the waiting side, so a module stuck in a call that ignores cancelling can't hold the song either
-                val left = ProviderWait.ms - (System.currentTimeMillis() - startedAt)
-                val result = withTimeoutOrNull(left.coerceAtLeast(1L)) { answer.await() }
-                if (result == null && answer.isActive) android.util.Log.i(Tag, "$id took longer than ${ProviderWait.ms / 1000} s for ${track?.title}, moving on")
-                // what the slot's smart sort learns from: who had the song and who didn't
-                ProviderStats.record(slot, id, result is ResolveResult.Found)
-                when (result) {
-                    is ResolveResult.Found -> {
-                        val safe = ModuleUrlGuard.sanitizeStream(result.stream, registry.reachOf(id)) ?: continue
-                        if (!accept(id, safe)) continue
-                        android.util.Log.i(Tag, "$id: ${track?.title} -> ${safe.matched.title} (${safe.qualityLabel})")
-                        return@withContext Route.Module(module, safe)
-                    }
-                    is ResolveResult.NotFound -> android.util.Log.i(Tag, "$id: ${track?.title}: ${result.reason}")
-                    is ResolveResult.Unavailable -> android.util.Log.i(Tag, "$id unavailable for ${track?.title}: ${result.reason}")
-                    null -> Unit
-                }
+            val budget = ProviderWait.ms
+            val winner = firstPlayable(answers, budget, if (slot == Slot.Stream) 550L else budget) { id, result ->
+                val module = module(id) ?: return@firstPlayable null
+                val safe = (result as? ResolveResult.Found)?.let {
+                    ModuleUrlGuard.sanitizeStream(it.stream, registry.reachOf(id))
+                }?.takeIf { accept(id, it) }
+                ProviderStats.record(slot, id, safe != null)
+                onAnswer(id, answerOf(result, safe))
+                safe?.let { Route.Module(module, it) }
             }
-            Route.Exhausted
+            winner ?: if (YouTubeId in asked) Route.YouTube else Route.Exhausted
         } finally {
             // the ones further down the order aren't needed once one has the song
             answers.values.forEach { it.cancel() }
         }
+    }
+
+    // what one provider said in the race, for stream info's preload card; one cut off before it answered says nothing
+    private fun answerOf(result: ResolveResult?, safe: SourceStream?): Answer = when {
+        safe != null -> Answer.Found(safe.qualityLabel)
+        result is ResolveResult.Found -> Answer.Unplayable
+        result is ResolveResult.NotFound -> Answer.NotFound
+        result is ResolveResult.Unavailable -> Answer.Unavailable
+        else -> Answer.NoAnswer
     }
 
     /** every module, whatever it adds; playback only looks at the ones that add audio */
@@ -241,6 +336,9 @@ class SourceModules @Inject constructor(
     fun playbackPicks(id: String, module: SourceModule): Map<String, String> {
         // its quality node unplugged on a split stream: the module plays at its own default
         val picks = picks(id).let { if (AppRoutes.usesQuality(Slot.Stream, id)) it else it - QualityChoice }
+        if (module is WebModule && module.manifest.checkValidLossless && !losslessOutput()) {
+            return picks + (QualityChoice to if (picks[QualityChoice] == "low") "low" else "high") + ("mix" to "stereo")
+        }
         if (!DataSaver.isActive(context)) return picks
         val quality = module.choices.firstOrNull { it.id == QualityChoice }?.options ?: return picks
         val cap = quality.indexOfFirst { it.id == SaverOption }.takeIf { it >= 0 } ?: 1

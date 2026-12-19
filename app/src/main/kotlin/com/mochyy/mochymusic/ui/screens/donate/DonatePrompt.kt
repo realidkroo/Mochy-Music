@@ -87,34 +87,53 @@ fun DonatePromptScheduler(enabled: Boolean) {
     LaunchedEffect(playerConnection) {
         val ask = { launch { showWhenFree(lifecycle, sheet, otherSheets) } }
         val dataStore = context.dataStore
-        var newUserDone = dataStore.data.first()[DonateFirstPromptShownKey] == true
+        val initialPrefs = dataStore.data.first()
+        var newUserDone = initialPrefs[DonateFirstPromptShownKey] == true
+        var persistedPlaytimeMs = initialPrefs[DonatePlaytimeMsKey] ?: 0L
         var lastCountedId: String? = null
 
         combine(playerConnection.mediaMetadata, playerConnection.isPlaying) { metadata, playing ->
             metadata?.id.takeIf { playing }
         }.collectLatest { playingId ->
-            // restarts on every pause and track change, so only an unbroken stretch of play counts
             if (playingId == null) return@collectLatest
             var playedMs = 0L
-            while (!newUserDone || playingId != lastCountedId) {
-                delay(PlaytimeStepMs)
-                playedMs += PlaytimeStepMs
-                if (!isEnabled) continue
-                val now = System.currentTimeMillis()
+            var pendingFlushMs = 0L
+            try {
+                while (!newUserDone || playingId != lastCountedId) {
+                    delay(PlaytimeStepMs)
+                    playedMs += PlaytimeStepMs
+                    if (!isEnabled) continue
+                    val now = System.currentTimeMillis()
 
-                if (!newUserDone) {
-                    if (addPlaytime(dataStore, now, PlaytimeStepMs)) {
-                        newUserDone = true
-                        // this song already got its ask, it shouldn't also count toward a random one
-                        lastCountedId = playingId
-                        ask()
+                    if (!newUserDone) {
+                        // batch playtime in memory and flush every minute or at the threshold instead of writing disk every 10s
+                        pendingFlushMs += PlaytimeStepMs
+                        val totalSoFar = persistedPlaytimeMs + pendingFlushMs
+                        if (totalSoFar >= NewUserPlaytimeMs || pendingFlushMs >= 60_000L) {
+                            val chunk = pendingFlushMs
+                            pendingFlushMs = 0L
+                            persistedPlaytimeMs += chunk
+                            if (addPlaytime(dataStore, now, chunk)) {
+                                newUserDone = true
+                                lastCountedId = playingId
+                                ask()
+                            }
+                        }
+                        continue
                     }
-                    continue
-                }
 
-                if (playedMs < ListenThresholdMs) continue
-                lastCountedId = playingId
-                if (onSongListened(dataStore, now)) ask()
+                    if (playedMs < ListenThresholdMs) continue
+                    lastCountedId = playingId
+                    if (onSongListened(dataStore, now)) ask()
+                }
+            } finally {
+                if (!newUserDone && pendingFlushMs > 0L) {
+                    val chunk = pendingFlushMs
+                    persistedPlaytimeMs += chunk
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                        runCatching { addPlaytime(dataStore, System.currentTimeMillis(), chunk) }
+                    }
+                }
             }
         }
     }

@@ -42,6 +42,7 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
         fun waitMs(): Long
         // the better copy, asked of the providers ahead of youtube, off the main thread; null when none has it
         suspend fun find(mediaId: String): Found?
+        suspend fun higher(previous: Found): Found?
         fun onMissed(mediaId: String)
         // a muted, paused second player on the same queue and song, loading the found copy
         fun createStandby(found: Found, positionMs: Long): ExoPlayer
@@ -66,6 +67,8 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
         val fromCodec: String,
         val toCodec: String,
     )
+
+    private data class Alignment(val offsetMs: Long, val crossfade: Boolean = true)
 
     private val _notice = MutableStateFlow<QualityUpgradeNotice?>(null)
     val notice: StateFlow<QualityUpgradeNotice?> = _notice.asStateFlow()
@@ -99,16 +102,16 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
         target = null
     }
 
-    private suspend fun run(mediaId: String) {
+    private suspend fun run(mediaId: String, previous: Found? = null) {
         val found = try {
-            withContext(Dispatchers.IO) { host.find(mediaId) }
+            withContext(Dispatchers.IO) { if (previous == null) host.find(mediaId) else host.higher(previous) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             null
         }
         if (found == null) {
-            host.onMissed(mediaId)
+            if (previous == null) host.onMissed(mediaId)
             return
         }
         var why = "it stopped"
@@ -129,25 +132,39 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
             why = "its copy runs ${abs(loading.duration - outgoing.duration) / 1000} s off, another recording"
             if (!QualityAutoUpgrade.durationMatches(outgoing.duration, loading.duration)) return
             why = "the two copies couldn't be lined up"
-            val offsetMs = lineUp(loading, outgoing, mediaId) ?: return
+            val alignment = lineUp(loading, outgoing, mediaId) ?: return
+            why = "the decoded audio did not improve"
+            val decoded = loading.audioFormat ?: return
+            val codec = StreamFacts.codecOf(decoded.sampleMimeType) ?: return
+            if (codec !in setOf("FLAC", "ALAC", "PCM")) return
+            if (previous != null && decoded.sampleRate <= maxOf(48000, outgoing.audioFormat?.sampleRate ?: 0)) return
+            if (host.currentPlayer !== outgoing || !host.canSwap() || !outgoing.isPlaying || !loading.isPlaying ||
+                outgoing.currentMediaItem?.mediaId != mediaId || loading.currentMediaItem?.mediaId != mediaId ||
+                abs(loading.currentPosition - outgoing.currentPosition - alignment.offsetMs) > 80L) return
             standby = null
             host.promote(loading, outgoing, found)
             promoted = true
-            fade(loading, outgoing, offsetMs)
+            if (alignment.crossfade) fade(loading, outgoing, alignment.offsetMs)
         } finally {
             if (standby === copy) standby = null
             if (promoted) host.finish(outgoing) else copy?.let(host::discard)
             if (_notice.value?.mediaId == mediaId) _notice.value = null
             // a copy that wouldn't load or line up isn't tried again on every seek; a skip isn't a miss
-            if (!promoted && currentCoroutineContext().isActive) {
+            if (previous == null && !promoted && currentCoroutineContext().isActive) {
                 host.onMissed(mediaId)
                 host.note(mediaId, "Stayed on ${found.fromCodec}: $why")
             }
         }
+        if (previous == null && found.providerId.startsWith("web.") && (host.currentPlayer.audioFormat?.sampleRate ?: 0) <= 48000) {
+            delay(4500)
+            val player = host.currentPlayer
+            if (player === copy && player.currentMediaItem?.mediaId == mediaId && player.isPlaying && host.canSwap() &&
+                player.duration - player.currentPosition > host.tailReservedMs() + 20_000L) run(mediaId, found)
+        }
     }
 
     // starts the copy, muted, at the moment of music the main player is at: by the two clocks first, then by the music itself, and returns where it sits against the main
-    private suspend fun lineUp(copy: ExoPlayer, main: ExoPlayer, mediaId: String): Long? {
+    private suspend fun lineUp(copy: ExoPlayer, main: ExoPlayer, mediaId: String): Alignment? {
         var startLatencyMs = FirstStartLatencyMs
         var leadMs = StartLeadMs
         var offsetMs = 0L
@@ -155,18 +172,21 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
         var lastError = Long.MAX_VALUE
         repeat(MaxTries) {
             if (!awaitPlayable(copy, main, mediaId)) return null
-            val drift = startTogether(copy, main, offsetMs, startLatencyMs, leadMs)
+            lastError = Long.MAX_VALUE
+            var missedByMs = 0L
+            val drift = startTogether(copy, main, offsetMs, startLatencyMs, leadMs) { missedByMs = it }
             if (copy.playerError != null) return null
             if (drift == null) {
                 // the main got there before the copy was ready, so it gets more of a head start
-                leadMs = (leadMs * 2).coerceAtMost(MaxLeadMs)
+                leadMs = maxOf(leadMs * 2, leadMs + missedByMs + StartLeadMs).coerceAtMost(MaxLeadMs)
                 return@repeat
             }
             val error = drift - offsetMs
-            lastError = error
             if (abs(error) > ClockToleranceMs) {
-                // the copy came in late or early by this much, so next time it's started that much sooner or later
-                startLatencyMs -= error
+                lastError = error
+                // AudioTrack can settle differently after each seek, so correct only part of each measurement.
+                val correction = (error / 2).coerceIn(-MaxStartCorrectionMs, MaxStartCorrectionMs)
+                startLatencyMs = (startLatencyMs - correction).coerceIn(0L, StartLeadMs - WaitPollMs)
                 return@repeat
             }
             if (match == null) {
@@ -175,16 +195,50 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
                 val wanted = if (heard.sure) -heard.lagMs else 0L
                 if (abs(wanted - offsetMs) > MusicToleranceMs) {
                     offsetMs = wanted
-                    lastError = Long.MAX_VALUE
                     return@repeat
                 }
             }
             applyLevel(copy, main, match)
-            return offsetMs
+            return Alignment(offsetMs)
         }
-        if (abs(lastError) > LooseToleranceMs) return null
-        applyLevel(copy, main, match)
-        return offsetMs
+        if (abs(lastError) <= LooseToleranceMs) {
+            applyLevel(copy, main, match)
+            return Alignment(offsetMs)
+        }
+        return seekForDirectSwitch(copy, main, mediaId, offsetMs)
+    }
+
+    // Reuse the loaded source at the current position, as a manual source switch does.
+    // Keep the original player audible unless the replacement is ready to take over.
+    private suspend fun seekForDirectSwitch(copy: ExoPlayer, main: ExoPlayer, mediaId: String, offsetMs: Long): Alignment? {
+        if (host.currentPlayer !== main || main.currentMediaItem?.mediaId != mediaId ||
+            !main.isPlaying || !host.canSwap() || copy.playerError != null ||
+            main.duration <= 0L || copy.duration <= 0L ||
+            !QualityAutoUpgrade.durationMatches(main.duration, copy.duration)
+        ) return null
+
+        copy.pause()
+        val positionMs = main.currentPosition
+        copy.seekTo((positionMs + offsetMs).coerceIn(0L, copy.duration - 1))
+        if (!awaitReady(copy, DirectSwitchSeekTimeoutMs)) return null
+        if (host.currentPlayer !== main || main.currentMediaItem?.mediaId != mediaId ||
+            !main.isPlaying || !host.canSwap() || copy.playerError != null ||
+            copy.currentMediaItem?.mediaId != mediaId ||
+            abs(copy.currentPosition - main.currentPosition - offsetMs) > DirectSwitchSeekTimeoutMs
+        ) return null
+
+        copy.play()
+        val position = copy.currentPosition
+        withTimeoutOrNull(DirectSwitchSeekTimeoutMs) {
+            while (!copy.isPlaying || copy.currentPosition <= position) {
+                if (copy.playerError != null || !main.isPlaying) return@withTimeoutOrNull null
+                delay(FrameMs)
+            }
+            true
+        } ?: return null
+        val drift = abs(copy.currentPosition - main.currentPosition - offsetMs)
+        if (drift > 80L) return null
+        return Alignment(offsetMs, crossfade = drift <= LooseToleranceMs)
     }
 
     // waits until the main is really playing and nothing else is using a second player, the copy held still meanwhile; false once the song or the player changed, or the song is too near its end
@@ -200,18 +254,41 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
     }
 
     // seeks the copy just ahead of the main, starts it as the main reaches that spot and says how far apart the two clocks are; null when the main got there first
-    private suspend fun startTogether(copy: ExoPlayer, main: ExoPlayer, offsetMs: Long, startLatencyMs: Long, leadMs: Long): Long? {
+    private suspend fun startTogether(
+        copy: ExoPlayer,
+        main: ExoPlayer,
+        offsetMs: Long,
+        startLatencyMs: Long,
+        leadMs: Long,
+        onMissedStart: (latenessMs: Long) -> Unit,
+    ): Long? {
         copy.pause()
-        val spot = main.currentPosition + leadMs
-        copy.seekTo(spot + offsetMs)
-        if (!awaitReady(copy, SeekTimeoutMs)) return null
+        val mainPosition = main.currentPosition
+        val preparedSpot = copy.currentPosition - offsetMs
+        val spot = if (copy.playbackState == Player.STATE_READY &&
+            preparedSpot in (mainPosition + leadMs)..(mainPosition + MaxLeadMs)
+        ) {
+            // Reuse the buffered position when it still gives both players time to start.
+            preparedSpot
+        } else {
+            val target = mainPosition + leadMs
+            copy.seekTo(target + offsetMs)
+            if (!awaitReady(copy, SeekTimeoutMs)) return null
+            target
+        }
         val startAt = spot - startLatencyMs
-        if (main.currentPosition > startAt) return null
-        while (true) {
+        val lateness = main.currentPosition - startAt
+        if (lateness > 0L) {
+            onMissedStart(lateness)
+            return null
+        }
+        while (main.isPlaying) {
             val left = startAt - main.currentPosition
             if (left <= 0L) break
-            delay(if (left > 24L) left - 12L else 1L)
+            // Recheck periodically if the main player slows down, pauses or buffers.
+            delay(if (left > 24L) (left - 12L).coerceAtMost(WaitPollMs) else 1L)
         }
+        if (!main.isPlaying) return null
         copy.play()
         listen(copy, main)
         val started = withTimeoutOrNull(PlayTimeoutMs) {
@@ -305,15 +382,17 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
         const val SeekTimeoutMs = 5_000L
         const val PlayTimeoutMs = 1_500L
         const val StartLeadMs = 450L
-        const val MaxLeadMs = 2_000L
+        const val MaxLeadMs = 4_000L
         // a guess at how long a started player takes to be heard, learned on every try
         const val FirstStartLatencyMs = 60L
+        const val MaxStartCorrectionMs = 80L
         const val SettleMs = 1_200L
         // about 400 ms of frames, so the position steps the player reports average out
         const val DriftSamples = 25
-        const val MaxTries = 4
+        const val MaxTries = 3
         const val ClockToleranceMs = 15L
         const val LooseToleranceMs = 40L
+        const val DirectSwitchSeekTimeoutMs = 400L
         const val MusicToleranceMs = 10L
         const val ListenMs = 1_800L
         const val LookBackMs = 2_600L

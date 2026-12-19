@@ -158,7 +158,7 @@ internal class VideoLyricLook(
 internal fun rememberVideoLyrics(): VideoLyrics {
     val connection = LocalPlayerConnection.current ?: return remember { VideoLyrics(emptyList(), false, true) }
     val metadata by connection.mediaMetadata.collectAsState()
-    val entity by connection.currentLyrics.collectAsState(initial = null)
+    val entity = connection.currentLyrics.collectAsState().value?.takeIf { it.id == metadata?.id }
     // the flagship's card is what usually asks for a song's lyrics; here nothing else does
     val loader: LyricsScreenViewModel = hiltViewModel()
     LaunchedEffect(metadata?.id) { metadata?.let(loader::ensureLyricsLoaded) }
@@ -219,7 +219,6 @@ internal fun VideoLyricRow(
         state = state,
         blurStage = blurStage,
         positionProvider = positionProvider,
-        accentColor = Color.White,
         onClick = onClick,
         modifier = modifier,
         subLine = shown.subLine,
@@ -541,14 +540,14 @@ internal fun FollowingLyrics(
             return@Box
         }
 
-        // kept as state rather than read here, so 15 hz position ticks only recalculate the derived line indices
+        // keep progress and offset as state holders so derived line indices stay live without recomposing on ticks
         val progress = connection.progressState.collectAsState()
-        val offsetMs by connection.lyricsOffsetMs.collectAsState()
+        val offsetState = connection.lyricsOffsetMs.collectAsState()
         val currentIndex by remember(lines, unsynced) {
-            derivedStateOf { if (unsynced) -1 else LyricsUtils.findCurrentLineIndex(lines, progress.value.position + offsetMs) }
+            derivedStateOf { if (unsynced) -1 else LyricsUtils.findCurrentLineIndex(lines, progress.value.position + offsetState.value) }
         }
         val anchorIndex by remember(lines, unsynced) {
-            derivedStateOf { if (unsynced) -1 else lyricAnchorIndex(lines, progress.value.position + offsetMs) }
+            derivedStateOf { if (unsynced) -1 else lyricAnchorIndex(lines, progress.value.position + offsetState.value) }
         }
         val rows = remember(lines) { buildLyricRows(lines) }
         val rowOfLine = remember(rows, lines) {
@@ -557,7 +556,7 @@ internal fun FollowingLyrics(
             }
         }
         val activeInterlude by remember(lines, rows) {
-            derivedStateOf { activeInterludeOf(rows, progress.value.position + offsetMs) }
+            derivedStateOf { activeInterludeOf(rows, progress.value.position + offsetState.value) }
         }
         val useAgents = remember(lines) { usesAgentAlignment(lines) }
         val anchorRow by remember(rowOfLine) { derivedStateOf { rowOfLine.getOrNull(anchorIndex) ?: -1 } }

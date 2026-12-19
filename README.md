@@ -5,7 +5,7 @@
   <sub>What is Mochy Music? its a sleek modern cool music player for android, open source, packed with features and doesn’t collect ur data >_< !! oh and, still in beta! so please expect some bug :)</sub>
   <br/>
 <p align="center">
-<a href="https://trendshift.io/repositories/305501?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-305501" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/305501" alt="realidkroo%2FMochy-Music | Trendshift" width="250" height="55"/>
+<a href="https://trendshift.io/repositories/305501?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-305501" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/305501/weekly?language=Kotlin&amp;theme=dark" alt="realidkroo%2FMochy-Music | Trendshift" width="250" height="55"/></a> <a href="https://trendshift.io/repositories/305501?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-305501" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/305501?theme=dark" alt="realidkroo%2FMochy-Music | Trendshift" width="250" height="55"/></a>
 </a>
 
 <br/>
@@ -80,7 +80,7 @@ Updating works the same way: install the new apk over the old one and your libra
 <img width="1799" height="927" alt="Frame 332" src="https://github.com/user-attachments/assets/e8c2084f-68ec-4959-a881-03a3b93df292" />
 <img width="1799" height="927" alt="Frame 333" src="https://github.com/user-attachments/assets/50580702-6bc9-4204-8665-b7d6c6390f78" />
 
-——-
+---
 
 # FAQ
 

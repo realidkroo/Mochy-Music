@@ -20,6 +20,8 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
     @Volatile private var design: ParametricEQ? = null
     @Volatile private var designVersion = 0
     private var builtVersion = -1
+    internal var routeBypassed = false
+    private var builtBypassed = false
 
     private var bank: FilterBank? = null
     private var fadingFrom: FilterBank? = null
@@ -148,9 +150,10 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
     /** picks up a new design at a buffer boundary, crossfading from what was playing */
     private fun syncDesign() {
         val version = designVersion
-        if (version == builtVersion) return
+        if (version == builtVersion && routeBypassed == builtBypassed) return
+        builtBypassed = routeBypassed
         builtVersion = version
-        val next = design?.let { FilterBank.build(it, sampleRate, channels) }
+        val next = if (routeBypassed) null else design?.let { FilterBank.build(it, sampleRate, channels) }
         next?.adoptState(bank)
         if (snapNextDesign) {
             snapNextDesign = false

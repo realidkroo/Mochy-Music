@@ -60,6 +60,7 @@ class LibraryShelf internal constructor(
     /** Only the liked songs that are on the shelf; every liked song is what Liked songs is for. */
     val liked: StateFlow<List<Song>> = songs
         .map { list -> list.filter { it.song.liked } }
+        .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // the albums the songs belong to built from the sogns themselves, since a downloaded or cached song never added to the library has no album in the library's list and an imported file only has its album as a tag
@@ -98,12 +99,16 @@ class LibraryShelf internal constructor(
 }
 
 // runs refresh beside the list not in its way so the list still updates at once, a slow fetch only means the next pass starts from the newest list, and it stops with the list when nobody watches it
-private fun Flow<List<Artist>>.withArtistRefresh(refresh: (suspend (List<Artist>) -> Unit)?): Flow<List<Artist>> {
+internal fun Flow<List<Artist>>.withArtistRefresh(refresh: (suspend (List<Artist>) -> Unit)?): Flow<List<Artist>> {
     if (refresh == null) return this
     val upstream = this
     return channelFlow {
         val newest = MutableStateFlow<List<Artist>?>(null)
-        launch(Dispatchers.IO) { newest.filterNotNull().collect { refresh(it) } }
+        launch(Dispatchers.IO) {
+            // let the library settle before looking up missing artist pictures
+            kotlinx.coroutines.delay(2_000L)
+            newest.filterNotNull().collect { refresh(it) }
+        }
         upstream.collect { list ->
             send(list)
             newest.value = list

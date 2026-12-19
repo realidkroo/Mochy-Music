@@ -64,6 +64,7 @@ internal object PassPcm {
         val ceiling = SampleMeter.ceilingFor(minOf(sourceBits, containerBits(encoding)))
         var channel = 0
         var exact = true
+        val silence = muted || !gain.isFinite() || gain <= 0f || gain > 1f
         repeat(samples) {
             // every sample is lined up at the top of 32 bits, so one writer serves every container
             val sample = when (encoding) {
@@ -90,8 +91,8 @@ internal object PassPcm {
             meter?.take(sample, channel, ceiling)
             if (++channel == channels) channel = 0
             val out = when {
-                muted || gain <= 0f -> 0
-                gain < 1f && dither != null -> turnedDown(sample, gain, outBits, dither)
+                silence -> 0
+                gain < 1f -> turnedDown(sample, gain, outBits, dither)
                 else -> sample
             }
             put(output, out, outBits)
@@ -100,10 +101,10 @@ internal object PassPcm {
     }
 
     // scaled at the output's own depth with dither, so quiet passages hiss a hair instead of stepping
-    private fun turnedDown(sample: Int, gain: Float, outBits: Int, dither: Tpdf): Int {
+    private fun turnedDown(sample: Int, gain: Float, outBits: Int, dither: Tpdf?): Int {
         val depth = minOf(outBits, 24)
         val shift = 32 - depth
-        val step = ((sample shr shift) * gain + dither.next()).roundToInt().coerceIn(-(1 shl (depth - 1)), (1 shl (depth - 1)) - 1)
+        val step = ((sample shr shift) * gain + (dither?.next() ?: 0f)).roundToInt().coerceIn(-(1 shl (depth - 1)), (1 shl (depth - 1)) - 1)
         return step shl shift
     }
 
@@ -135,7 +136,7 @@ internal object PassPcm {
                     }
                     else -> {
                         val read = input.float
-                        value = if (read.isFinite()) read else 0f
+                        value = if (read.isFinite()) read.coerceIn(-1f, 1f) else 0f
                         val step = (value * floatScale).roundToLong().coerceIn(-floatScale.toLong(), floatScale.toLong() - 1)
                         sample = step.toInt() shl (32 - depth)
                     }
@@ -150,6 +151,7 @@ internal object PassPcm {
     fun fromPlanes(planes: Array<FloatArray>, frames: Int, channels: Int, outBits: Int, output: ByteBuffer, muted: Boolean, dither: Tpdf, gain: Float = 1f) {
         output.order(ByteOrder.LITTLE_ENDIAN)
         val depth = minOf(outBits, 24)
+        val silence = muted || !gain.isFinite() || gain <= 0f || gain > 1f
         val scale = (1L shl (depth - 1)).toFloat() * gain
         val low = -(1 shl (depth - 1))
         val high = (1 shl (depth - 1)) - 1
@@ -157,7 +159,7 @@ internal object PassPcm {
             for (c in 0 until channels) {
                 val v = planes[c][i]
                 // the filter can ring a hair past full scale; that's held at the edge instead of wrapping around
-                val step = if (muted || gain <= 0f || !v.isFinite()) 0 else (v * scale + dither.next()).roundToInt().coerceIn(low, high)
+                val step = if (silence || !v.isFinite()) 0 else (v * scale + dither.next()).roundToInt().coerceIn(low, high)
                 put(output, step shl (32 - depth), outBits)
             }
         }

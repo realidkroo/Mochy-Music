@@ -110,10 +110,18 @@ class AccountImportSession(
         connectJob?.cancel()
         connectJob = scope.launch(Dispatchers.IO) {
             if (allowReuseModule) {
-                val existing = when (service) {
-                    AccountService.APPLE_MUSIC -> AppleMusicConnector.fromExistingModule()
-                    AccountService.SPOTIFY -> SpotifyConnector.fromExistingModule()
-                    else -> null
+                val existing = try {
+                    kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                        when (service) {
+                            AccountService.APPLE_MUSIC -> AppleMusicConnector.fromExistingModule()
+                            AccountService.SPOTIFY -> SpotifyConnector.fromExistingModule()
+                            else -> null
+                        }
+                    }
+                } catch (e: Exception) {
+                    ensureActive()
+                    Timber.w("Could not reuse %s session", service.label)
+                    null
                 }
                 if (existing != null) {
                     library = existing
@@ -138,8 +146,14 @@ class AccountImportSession(
                         ensureActive()
                         Timber.w(e, "${service.label} connect attempt was cut short")
                     } catch (e: AccountRetryLater) {
-                        // schedule retry without blocking connectSignal so new tokens or queries wake connect right away
                         val waitMs = e.seconds.coerceAtLeast(1) * 1000L
+                        if (service == AccountService.APPLE_MUSIC) {
+                            // Periodic player events must not defeat the server's retry delay.
+                            delay(waitMs)
+                            connectSignal.trySend(Unit)
+                            continue
+                        }
+                        // Other providers can wake earlier when new page data arrives.
                         retryJob = launch {
                             delay(waitMs)
                             connectSignal.trySend(Unit)

@@ -1,10 +1,21 @@
 package com.mochyy.mochymusic.playback
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StreamCacheKeysTest {
+    @Test
+    fun openEndedPlaybackRequiresTheWholeRemainingFile() {
+        assertNull(requiredCachedBytes(0, -1) { null })
+        assertNull(requiredCachedBytes(0, -1) { 0L })
+        assertNull(requiredCachedBytes(128, -1) { 64L })
+        assertEquals(120L, requiredCachedBytes(8, -1) { 128L })
+        assertEquals(10L, requiredCachedBytes(8, 10) { error("bounded request") })
+    }
+
 
     @Test
     fun dashSegmentUrlKeysAreResolved() {

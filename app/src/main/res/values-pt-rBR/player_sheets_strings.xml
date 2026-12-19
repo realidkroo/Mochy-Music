@@ -240,10 +240,10 @@ de fim</string>
     <string name="ps_studio_selected">SELECIONADO</string>
     <string name="ps_cover_edge_to_edge">De ponta a ponta</string>
     <string name="ps_cover_squared">Quadrado</string>
-    <string name="ps_cover_disc_small_full">Disco musical — interior — pequeno</string>
-    <string name="ps_cover_disc_small_label">Disco musical — rótulo — pequeno</string>
-    <string name="ps_cover_disc_big_full">Disco musical — interior — grande</string>
-    <string name="ps_cover_disc_big_label">Disco musical — rótulo — grande</string>
+    <string name="ps_cover_disc_small_full">Disco musical - interior - pequeno</string>
+    <string name="ps_cover_disc_small_label">Disco musical - rótulo - pequeno</string>
+    <string name="ps_cover_disc_big_full">Disco musical - interior - grande</string>
+    <string name="ps_cover_disc_big_label">Disco musical - rótulo - grande</string>
     <string name="ps_cover_disc_album">Disco + álbum musical</string>
     <string name="ps_cover_turntable">Vitrola</string>
     <string name="ps_cover_animated_canvas">Canvas animado</string>

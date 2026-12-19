@@ -104,10 +104,16 @@ import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 
 @Composable
-fun rememberUpdateState(): androidx.compose.runtime.State<UpdateState> {
+fun rememberUpdateState(deferForLaunch: Boolean = false): androidx.compose.runtime.State<UpdateState> {
     val context = LocalContext.current
     val state = remember { mutableStateOf<UpdateState>(UpdateState.Checking) }
-    LaunchedEffect(Unit) { state.value = checkUpdate(updateChannel(context), force = false) }
+    LaunchedEffect(deferForLaunch) {
+        if (deferForLaunch) {
+            // wait until launch intro completes so cold start skips eager github network traffic
+            com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
+        }
+        state.value = checkUpdate(updateChannel(context), force = false)
+    }
     return state
 }
 

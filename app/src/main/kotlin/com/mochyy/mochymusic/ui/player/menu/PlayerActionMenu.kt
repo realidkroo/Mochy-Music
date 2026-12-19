@@ -149,8 +149,10 @@ fun PlayerActionMenu(
     val (videoBackgroundOn, setVideoBackgroundOn) = rememberPreference(PlayVideoBackgroundKey, defaultValue = false)
     val (canvasBestQuality, setCanvasBestQuality) = rememberPreference(CanvasBestQualityKey, defaultValue = true)
     val devicesLink = rememberDevicesLink()
-    val steered by devicesLink.remote.target.collectAsState()
-    val steeredNow by devicesLink.remote.now.collectAsState()
+    val hostStarted by com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.collectAsState()
+    val remote = remember(devicesLink, hostStarted) { devicesLink.remoteOrNull }
+    val steered by remember(remote) { remote?.target ?: kotlinx.coroutines.flow.MutableStateFlow(null) }.collectAsState()
+    val steeredNow by remember(remote) { remote?.now ?: kotlinx.coroutines.flow.MutableStateFlow(null) }.collectAsState()
 
     // only touched by the lyrics section, the flows are collected lazily so a menu opened from the player does no lyrics work at all
     val lyricsMenuViewModel: com.mochyy.mochymusic.viewmodels.LyricsMenuViewModel = hiltViewModel()
@@ -868,11 +870,13 @@ private fun DeviceVolumeRow() {
                 value = volume,
                 onValueChange = { next ->
                     volume = next
-                    audioManager.setStreamVolume(
-                        android.media.AudioManager.STREAM_MUSIC,
-                        (next * maxVolume).toInt(),
-                        0,
-                    )
+                    runCatching {
+                        audioManager.setStreamVolume(
+                            android.media.AudioManager.STREAM_MUSIC,
+                            (next * maxVolume).toInt(),
+                            0,
+                        )
+                    }
                 },
                 modifier = Modifier.weight(1f),
             )

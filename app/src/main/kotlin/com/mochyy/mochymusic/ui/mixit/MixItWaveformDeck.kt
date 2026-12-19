@@ -458,7 +458,7 @@ internal fun MixItWaveformDeck(
                     winRight = winRightPx,
                 )
 
-                // High-resolution real PCM waveform — Track 1 (Outgoing)
+                // High-resolution real PCM waveform - Track 1 (Outgoing)
                 drawHighResWaveform(
                     rect = lane1Rect,
                     analysis = outAnalysis,
@@ -475,7 +475,7 @@ internal fun MixItWaveformDeck(
                     scratch = waveScratch,
                 )
 
-                // High-resolution real PCM waveform — Track 2 (Incoming)
+                // High-resolution real PCM waveform - Track 2 (Incoming)
                 drawHighResWaveform(
                     rect = lane2Rect,
                     analysis = inAnalysis,

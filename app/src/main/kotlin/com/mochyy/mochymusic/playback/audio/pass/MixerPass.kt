@@ -15,7 +15,6 @@ import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import com.mochyy.mochymusic.playback.audio.AudioOutputs
 import java.nio.ByteBuffer
-import kotlin.math.pow
 
 /** android 14's bit-perfect mixer: the dac opens at exactly the song's format and our own track plays to it with nothing in between (docs/notes/audio-output.md) */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -35,14 +34,14 @@ internal class MixerPass private constructor(
 
     // android leaves bit-perfect volume to the dac's hardware, and many phones' usb audio has none, so the volume keys did nothing and it played at full blast; at 0 db not a sample changes
     @Volatile private var volumeDb = startDb.coerceIn(AudioPass.SoftVolume.minDb, AudioPass.SoftVolume.maxDb)
-    @Volatile override var gain = gainAt(volumeDb)
+    @Volatile override var gain = softwareGain(volumeDb)
         private set
 
     override val ownVolume get() = AudioPass.SoftVolume.copy(currentDb = volumeDb)
 
     override fun setOwnVolume(db: Double): Boolean {
         volumeDb = db.coerceIn(AudioPass.SoftVolume.minDb, AudioPass.SoftVolume.maxDb)
-        gain = gainAt(volumeDb)
+        gain = softwareGain(volumeDb)
         return true
     }
 
@@ -131,9 +130,6 @@ internal class MixerPass private constructor(
     companion object {
         private const val FirstCheckMs = 600L
         private const val CheckMs = 250L
-
-        // the bottom of the range is silence, so the quietest step goes all the way down
-        private fun gainAt(db: Double): Float = if (db <= AudioPass.SoftVolume.minDb) 0f else 10.0.pow(db / 20).toFloat()
 
         /** the bit-perfect entry for this song: its own rate and channels, in the narrowest container that holds it whole */
         fun pick(audio: AudioManager, device: AudioDeviceInfo, rate: Int, channels: Int, sourceBits: Int): AudioMixerAttributes? {

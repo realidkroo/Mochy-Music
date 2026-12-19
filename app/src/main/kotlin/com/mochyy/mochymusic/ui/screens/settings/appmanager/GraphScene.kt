@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.appmanager
 
+import com.mochyy.mochymusic.modules.graph.AudioStage
 import com.mochyy.mochymusic.modules.graph.AppGraph
 import com.mochyy.mochymusic.modules.graph.GraphNode
 import com.mochyy.mochymusic.modules.graph.GraphWire
@@ -23,6 +24,13 @@ internal object GraphScene {
                 val source = SplitNodes.sourceId(slot, row.id)
                 nodes += GraphNode(source, NodeKind.Source)
                 if (!row.paused) wires += GraphWire(slot.nodeId, row.id, source)
+                if (slot == Slot.Stream) {
+                    val audio = SplitNodes.audioId(row.id)
+                    nodes += GraphNode(audio, NodeKind.AudioLab)
+                    if (AudioStage.Chain.wire !in graph.bypassedFx[row.id].orEmpty()) {
+                        wires += GraphWire(source, SplitNodes.AudioSocket, audio)
+                    }
+                }
                 val quality = view.qualities[row.id] ?: continue
                 val qualityNode = SplitNodes.qualityId(slot, row.id)
                 nodes += GraphNode(qualityNode, NodeKind.Quality)

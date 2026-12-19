@@ -31,7 +31,7 @@
     <string name="fx_preset_dreamy">Мечтательный</string>
     <string name="fx_preset_infinite">Бесконечный</string>
     <string name="fx_kind_progenitor">Progenitor</string>
-    <string name="fx_about_progenitor_2_the_dense_hall_from_jamesdsp_with_every_knob_open">Progenitor 2 — плотный зал из JamesDSP со всеми открытыми ручками</string>
+    <string name="fx_about_progenitor_2_the_dense_hall_from_jamesdsp_with_every_knob_open">Progenitor 2 - плотный зал из JamesDSP со всеми открытыми ручками</string>
     <string name="fx_knob_oversample">Передискретизация</string>
     <string name="fx_choice_1x">1x</string>
     <string name="fx_choice_2x">2x</string>
@@ -115,7 +115,7 @@
     <string name="fx_knob_sidechain_cut">Срез сайдчейна</string>
     <string name="fx_meter_reduction">Подавление</string>
     <string name="fx_kind_limiter">Лимитер</string>
-    <string name="fx_about_a_brickwall_that_looks_ahead_so_no_sample_goes_past_the_ceiling">Жёсткий лимитер с упреждением — ни один сэмпл не превысит потолок</string>
+    <string name="fx_about_a_brickwall_that_looks_ahead_so_no_sample_goes_past_the_ceiling">Жёсткий лимитер с упреждением - ни один сэмпл не превысит потолок</string>
     <string name="fx_knob_input">Вход</string>
     <string name="fx_knob_ceiling">Потолок</string>
     <string name="fx_kind_gate">Гейт</string>

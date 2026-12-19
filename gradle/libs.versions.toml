@@ -37,6 +37,7 @@ smoothCorner = "v1.0.0"
 work = "2.10.0"
 coreSplashscreen = "1.2.0"
 webkit = "1.12.1"
+profileinstaller = "1.4.1"
 
 
 [libraries]
@@ -128,6 +129,7 @@ smoothCorner = { module = "com.github.racra:smooth-corner-rect-android-compose",
 work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashscreen" }
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
+androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 
 
 [plugins]

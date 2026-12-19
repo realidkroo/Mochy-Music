@@ -28,6 +28,7 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -111,8 +112,9 @@ fun AlbumScreen(
     val haptic = LocalHapticFeedback.current
     val playerConnection = LocalPlayerConnection.current ?: return
 
-    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    // keep playback flows as state holders so track changes only recompose the header and matching row
+    val isPlayingState = playerConnection.isEffectivelyPlaying.collectAsState()
+    val mediaMetadataState = playerConnection.mediaMetadata.collectAsState()
 
     val playlistId by viewModel.playlistId.collectAsState()
     val albumWithSongs by viewModel.albumWithSongs.collectAsState()
@@ -276,13 +278,12 @@ fun AlbumScreen(
         }
 
         if (!isSearching) item(key = "album_header", contentType = "header") {
-            // read here, not at the top of the screen: a track change then only redraws the header
-            val isThisAlbum = mediaMetadata?.album?.id == album.album.id
+            val isThisAlbum = mediaMetadataState.value?.album?.id == album.album.id
+            val isPlaying = isPlayingState.value
             PlaylistHeader(
                 onSearchClick = { isSearching = true },
                 title = album.album.title,
                 creators = album.artists.map { CreatorUi(name = it.name, avatarUrl = it.thumbnailUrl, artistId = it.id) },
-                // the description takes the stats' place, and the stats move under it
                 description = description?.takeIf { it.isNotBlank() },
                 stats = albumStats(
                     year = album.album.year,
@@ -298,7 +299,7 @@ fun AlbumScreen(
                 isPlaying = isThisAlbum && isPlaying,
                 onPlayClick = {
                     when {
-                        isThisAlbum && isPlaying -> playerConnection.player.pause()
+                        isThisAlbum && isPlayingState.value -> playerConnection.player.pause()
                         isThisAlbum -> playerConnection.player.play()
                         else -> play()
                     }
@@ -329,14 +330,14 @@ fun AlbumScreen(
                 library = { librarySwipeAction(song.song) },
                 queue = { queueSwipeAction { song.toMediaItem() } },
             ) {
-                val active = song.id == mediaMetadata?.id
+                val active by remember(song.id) { derivedStateOf { song.id == mediaMetadataState.value?.id } }
                 PlaylistTrackRow(
                     thumbnailUrl = song.song.thumbnailUrl,
                     songId = song.id,
                     title = song.song.title,
                     subtitle = subtitle,
                     isActive = active,
-                    isPlaying = active && isPlaying,
+                    isPlaying = active && isPlayingState.value,
                     modifier = Modifier.revealOnAppear(
                         key = "track_${song.id}",
                         seenState = revealSeen,
@@ -346,7 +347,7 @@ fun AlbumScreen(
                     onClick = {
                         if (inSelectMode) {
                             onCheckedChange(song.id !in selection)
-                        } else if (song.id == mediaMetadata?.id) {
+                        } else if (song.id == mediaMetadataState.value?.id) {
                             playerConnection.togglePlayPause()
                         } else {
                             // the index in the whole album, which hidden songs may have shifted

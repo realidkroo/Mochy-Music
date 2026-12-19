@@ -12,4 +12,5 @@ data class CustomStreamResult(
     val widevineLicense: com.mochyy.mochymusic.module.LicenseServer? = null,
     // the key the stream is cached under when it isn't the song's media id, a source module's stream has one of its own so it never shares bytes with the song's youtube stream
     val cacheKey: String? = null,
+    val guardedSource: androidx.media3.datasource.DataSource.Factory? = null,
 )

@@ -556,6 +556,10 @@ Java_com_mochyy_mochymusic_playback_audio_pass_PassNative_usbWrite(JNIEnv *env, 
         for (size_t f = 0; f < frames; ++f) {
             memcpy(s->ring.data() + end, in + f * s->sourceBytes, s->sourceBytes);
             memset(s->ring.data() + end + s->sourceBytes, 0, s->frameBytes - s->sourceBytes);
+            // Mirror a mono source into the front pair.
+            if (s->plan.sourceChannels == 1 && s->plan.channels >= 2) {
+                memcpy(s->ring.data() + end + s->sourceBytes, in + f * s->sourceBytes, s->sourceBytes);
+            }
             end = (end + s->frameBytes) % s->ring.size();
         }
     }

@@ -117,9 +117,9 @@ internal fun rememberPassFacts(service: MusicService): PassFacts {
     val status by service.audioPass.status.collectAsState()
     val dacVolume by service.audioPass.dacVolume.collectAsState()
     // only aaudio's exclusive streams get scaled by the phone's volume, so only they listen for it
-    val aaudio = (status as? AudioPass.Status.Playing)?.mode?.usesAAudio == true
+    val aaudio = (status as? AudioPass.Status.Playing)?.via?.usesAAudio == true
     val androidVolume = if (aaudio) rememberMusicVolume(listening = true).shown else null
-    return PassFacts(status, androidVolume, dacVolume?.currentDb)
+    return PassFacts(status, androidVolume, dacVolume?.currentDb, dacVolume?.software == true)
 }
 
 private val hardwareDecoders = ConcurrentHashMap<String, Boolean>()

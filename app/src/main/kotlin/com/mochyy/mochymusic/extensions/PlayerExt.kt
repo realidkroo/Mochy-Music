@@ -70,6 +70,10 @@ fun Player.getCurrentQueueIndex(): Int {
     if (currentTimeline.isEmpty) {
         return -1
     }
+    // unshuffled queues match media item index directly in constant time
+    if (!shuffleModeEnabled) {
+        return currentMediaItemIndex
+    }
     var index = 0
     var currentMediaItemIndex = currentMediaItemIndex
     while (currentMediaItemIndex != C.INDEX_UNSET) {
@@ -111,6 +115,7 @@ fun Player.setOffloadEnabled(enabled: Boolean) {
         .setAudioOffloadPreferences(
             TrackSelectionParameters.AudioOffloadPreferences
                 .Builder()
+                .setIsGaplessSupportRequired(enabled)
                 .setAudioOffloadMode(
                     if (enabled) {
                         TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED

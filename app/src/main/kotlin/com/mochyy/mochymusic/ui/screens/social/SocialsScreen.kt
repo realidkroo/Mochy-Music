@@ -137,8 +137,10 @@ private fun SocialsLanding(
         EntryPointAccessors.fromApplication(context.applicationContext, SocialsEntryPoint::class.java).together()
     }.room.collectAsState()
     val problem = (account as? SocialAccount.Failed)?.problem
-    LaunchedEffect(problem) {
-        if (problem != null) TopToaster.error(context.getString(problemText(problem)))
+    LaunchedEffect(problem, blocked) {
+        if (problem != null && !(blocked && problem == SocialProblem.Unofficial)) {
+            TopToaster.error(context.getString(problemText(problem)))
+        }
     }
     // back from the browser without an answer: give the redirect a moment to land before resetting the button
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {

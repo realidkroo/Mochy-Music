@@ -253,6 +253,18 @@
 <p>if a module's stream is something no decoder here can play, mochy skips it and tries the next provider, instead of playing silence.</p>
 <h2>Stream info</h2>
 <p>the little badge next to the title in the player says the format (opus, aac, flac), and the stream info sheet tells you more about what is playing.</p>
+<h2>Preloading</h2>
+<p>while a song plays, mochy gets the next one ready so a skip starts right away. settings → playback → <b>preloading</b> is where you pick how much. the song thats playing always comes first, nothing is downloaded ahead while its loading. the numbers here are what it starts with.</p>
+<div class="tbl"><table>
+<tr><th>setting</th><th>what it does</th></tr>
+<tr><td>preload from modules</td><td>when a module comes before youtube in your provider order, the next song is found there too. off, only youtube's start is saved, and only when songs start there.</td></tr>
+<tr><td>whole next song</td><td>off, wi-fi or always. off saves only the start of each song. wi-fi saves the rest of the next song too while you're on wi-fi, always does it on mobile data as well. lossless songs can be 50 MB or more each, so it starts off.</td></tr>
+<tr><td>songs ahead</td><td>how many songs coming up get their start saved, 1 to 4. it starts at 1.</td></tr>
+<tr><td>seconds ahead</td><td>how much of each start, 5 to 60 seconds. it starts at 20.</td></tr>
+</table></div>
+<p>battery saver, or 15% battery and not charging, pauses it. on mobile data it saves one song and half the seconds, and data saver keeps it to the start of one song. streams that come in pieces (hls, dash) or are protected can't be saved whole. with the song cache off in storage there is nowhere to keep a song, so module songs only get looked up.</p>
+<p>with <b>play low quality first to replace loading lossless file</b> on in audio quality, a preloaded song starts in lossless right away. when it isnt ready yet, youtube starts it and the lossless copy fades in.</p>
+<p>the <b>preload</b> card at the bottom of stream info shows where the next song will play from, and what each module said. for more detail, turn on <b>cache floatie</b> in the experimental settings (search for it): a little box you can drag around, with how far each song is saved.</p>
 <div class="note">pick your outputs from the player's device sheet (<b>change playback</b>). your phone's outputs are listed there, and so are cast receivers on your wifi (see <a href="#app-cast">cast, car &amp; tv</a>).</div>
 </article>
 
@@ -388,7 +400,7 @@
 
 <h2>Why it's safe</h2>
 <p>nothing from a look, a player, a page, a web module or a plain zip runs inside mochy as code. they only hand back json, stream links and look values, and mochy draws everything with its own parts. that's why anyone can make one and nobody has to trust it with the app.</p>
-<div class="note">the only exceptions: code modules (only loaded when they're signed with mochy's own key, so only i can make them), JS Modules scripts (sandboxed inside that module, no access to your phone or the app, only the internet through mochy), shaders, which run on the gpu and can only paint pixels, and <a href="#packs">packs</a>, which mochy checks byte by byte and only adds a community one after you say yes.</div>
+<div class="note">the only exceptions: code modules (see <a href="#modules-zip">ZIP security and review</a>), JS Modules scripts (sandboxed inside that module, no access to your phone or the app, only the internet through mochy), shaders, which run on the gpu and can only paint pixels, and <a href="#packs">packs</a>, which mochy checks byte by byte and only adds a community one after you say yes.</div>
 </article>
 
 <article class="page" id="modules-how" data-group="Modules" data-title="How modules work">
@@ -408,7 +420,7 @@
 <tr><th>it adds</th><th>while it's on, mochy…</th></tr>
 <tr><td>a look</td><td>writes its values onto your settings and remembers what they were before. turn it off and your own come back, exactly how you had them. change something by hand while it's on and your change wins, even after it goes off.</td></tr>
 <tr><td>a player (or players)</td><td>adds every player and sub-style to the style picker and switches to the first one. off, your own style comes back.</td></tr>
-<tr><td>a bar or glass</td><td>draws the nav bar, the wide bar and the mini player with your shader or tabs (native agsl on android 13+, gpu fallback on android 10–12, optional static fallback on android 7–9 — see <a href="#modules-compat">android versions</a>).</td></tr>
+<tr><td>a bar or glass</td><td>draws the nav bar, the wide bar and the mini player with your shader or tabs (native agsl on android 13+, gpu fallback on android 10–12, optional static fallback on android 7–9 - see <a href="#modules-compat">android versions</a>).</td></tr>
 <tr><td>floating, sheets, menu, app background</td><td>applies your floating lyrics bubble skin, restyles native bottom sheets and bubble menus, opens your custom <code>sheets</code> over the player, and paints your app background behind non-sensitive screens.</td></tr>
 <tr><td>pages &amp; takeovers</td><td>lists your pages on the module's page, adds <code>inSettings</code> pages under settings, adds your <code>actions</code> to the player's menu, and opens any <code>replaces</code> page in place of mochy's own.</td></tr>
 <tr><td>audio effects</td><td>lists each liveprog script (or signed native processor) under <b>audio fx → mixer → add effect</b> so people can drop it onto any bus with knobs and presets.</td></tr>
@@ -418,7 +430,7 @@
 </table></div>
 
 <h2>Stacking several looks</h2>
-<p>you can have <b>as many look modules on at once as you want</b> — for example, one module for liquid glass, another for a custom font, and a third for a player style. the order in the looks section on the modules page decides who wins whenever two looks touch the same thing:</p>
+<p>you can have <b>as many look modules on at once as you want</b> - for example, one module for liquid glass, another for a custom font, and a third for a player style. the order in the looks section on the modules page decides who wins whenever two looks touch the same thing:</p>
 <ul>
   <li>turning a look on raises it to the top of the looks list so what it brings shows up straight away.</li>
   <li><b>the higher look wins</b> for each individual look setting, the app font, the glass shader, the custom nav bar, the mini player, the floating lyrics skin, the sheet style, the default bubble menu style and the app background.</li>
@@ -805,7 +817,7 @@ echo "built build/neon-night.mochyymodule.zip"</code></pre>
 <tr><td><code>github.com/you/vinyl/blob/main/manifest.json</code></td><td>not a release: treated as a normal link</td></tr>
 </table></div>
 <h2>Debug and release builds</h2>
-<p>a module with its own code has to be signed like the mochy it runs in. if your release has two zips with mochyymodule in the name, mochy takes the one with <code>debug</code> in its name on debug, fast and profileable builds, and the other one on a release build. so <code>js-modules-debug.mochyymodule.zip</code> next to <code>js-modules.mochyymodule.zip</code> just works, for installs and updates alike.</p>
+<p>Only code signed with a recognized Mochy key can run inside the app process. Other compatible <a href="#modules-zip">ZIP modules</a> require separate consent and run in isolation. if your release has two zips with mochyymodule in the name, mochy takes the one with <code>debug</code> in its name on debug, fast and profileable builds, and the other one on a release build. so <code>js-modules-debug.mochyymodule.zip</code> next to <code>js-modules.mochyymodule.zip</code> just works, for installs and updates alike.</p>
 <h2>Shipping an update</h2>
 <ol>
   <li>bump <code>version</code> in your manifest. keep the <code>id</code> the same, always.</li>
@@ -889,7 +901,7 @@ gh release upload v1.2 vinyl-night.mochyymodule.zip --clobber</code></pre>
   <span class="badge hi">android 10–12 gles 3.0 + dual-kawase</span>
   <span class="badge">android 7–9 static &amp; standalone shaders</span>
 </div>
-<p>for a long time custom shaders and liquid glass only ran on android 13 and up. now mochy automatically converts module agsl shaders into opengl es 3.0 and runs a lightweight gpu dual-kawase blur on older phones — so the same zip you write works across almost every android version, with <b>zero extra overhead</b> on android 13+.</p>
+<p>for a long time custom shaders and liquid glass only ran on android 13 and up. now mochy automatically converts module agsl shaders into opengl es 3.0 and runs a lightweight gpu dual-kawase blur on older phones - so the same zip you write works across almost every android version, with <b>zero extra overhead</b> on android 13+.</p>
 
 <h2>What runs where</h2>
 <div class="tbl"><table>
@@ -915,7 +927,7 @@ gh release upload v1.2 vinyl-night.mochyymodule.zip --clobber</code></pre>
 <p>mochy's transpiler translates standard agsl automatically: <code>float2..4</code> → <code>vec2..4</code>, <code>half..half4</code> → <code>float..vec4</code>, <code>float2x2..4x4</code> → <code>mat2..4</code>, <code>layout(color)</code>, <code>saturate()</code>, <code>unpremul()</code>, <code>sk_FragCoord</code>, and <code>content.eval(p)</code>. to make sure your shader compiles cleanly on both skia (13+) and gles 3.0 (7–12):</p>
 <ul>
   <li>always write your entry point as <code>half4 main(float2 p)</code> (or <code>float4 main(float2 p)</code>).</li>
-  <li>keep standalone shaders (player backgrounds, player blocks, nav bar shaders, page shaders) free of <code>uniform shader</code> inputs — only bar <code>glass</code> shaders receive <code>uniform shader content;</code>.</li>
+  <li>keep standalone shaders (player backgrounds, player blocks, nav bar shaders, page shaders) free of <code>uniform shader</code> inputs - only bar <code>glass</code> shaders receive <code>uniform shader content;</code>.</li>
   <li>stay within the <a href="#modules-sandbox">sandbox guard</a>: no <code>while</code>/<code>do</code> loops, at most 6 bounded <code>for</code> loops (≤ 128 iterations), at most 32 <code>.eval()</code> calls, no <code>#include</code>/<code>#pragma</code>/<code>#extension</code>/<code>#version</code>, and under 64 KB.</li>
   <li>if a shader fails to compile on either engine, mochy shows your <code>fallback</code> and prints the exact compiler line under <b>module info</b> on your module's page.</li>
 </ul>
@@ -1087,7 +1099,7 @@ gh release upload v1.2 vinyl-night.mochyymodule.zip --clobber</code></pre>
 ]}</code></pre>
 <p>a <code>text</code> block fills in placeholders. the song ones ride the swipe between songs like the title does:</p>
 <pre><code class="json">{ "type": "text", "text": "now spinning · {artist}", "upper": true }
-{ "type": "text", "text": "{title} — from {album}" }
+{ "type": "text", "text": "{title} - from {album}" }
 { "type": "text", "text": "mood: {$mood}" }</code></pre>
 <div class="tbl"><table>
 <tr><th>you write</th><th>it becomes</th></tr>
@@ -1611,7 +1623,7 @@ gh release upload v1.2 vinyl-night.mochyymodule.zip --clobber</code></pre>
 ]}</code></pre>
 <p>without an <code>image</code>, mochy picks a matching built-in icon automatically. <code>imageOn</code> swaps in while it's on: playing, liked, shuffling, repeating, downloaded, pinned, in library or floating lyrics active.</p>
 <h2>The chevron / bubble menu</h2>
-<p>the chevron at the top right opens the bubble popup menu. <code>menu</code> adds up to <b>10 items</b> of your own, each with any <a href="#modules-callers">caller</a> (including <code>openSheet</code> and <code>sheetPage</code>), optional <code>when</code> visibility condition (<code>@playing</code>, <code>@liked</code>, or your own setting) and optional <code>accent</code> colour. style the entire popup (<code>stack</code>, <code>pill</code>, <code>card</code> or <code>grid</code>, backdrop blur, glass items, bottom placement) with <code>menuStyle</code> — see <a href="#modules-bubble-and-sheets">bubble menu &amp; native sheets</a>:</p>
+<p>the chevron at the top right opens the bubble popup menu. <code>menu</code> adds up to <b>10 items</b> of your own, each with any <a href="#modules-callers">caller</a> (including <code>openSheet</code> and <code>sheetPage</code>), optional <code>when</code> visibility condition (<code>@playing</code>, <code>@liked</code>, or your own setting) and optional <code>accent</code> colour. style the entire popup (<code>stack</code>, <code>pill</code>, <code>card</code> or <code>grid</code>, backdrop blur, glass items, bottom placement) with <code>menuStyle</code> - see <a href="#modules-bubble-and-sheets">bubble menu &amp; native sheets</a>:</p>
 <pre><code class="json">"menuStyle": { "layout": "pill", "backdropBlur": 18, "glass": 20, "atBottom": false },
 "menu": [
   { "title": "Sleep timer", "sheet": "sleepTimer" },
@@ -1713,7 +1725,7 @@ half4 main(float2 p) {
     half4 b = half4(cover);
     return mix(a, b, glow) * (0.75 + 0.25 * bass);
 }</code></pre>
-<div class="note warn">keep it light. a background shader runs for every pixel of the screen, every frame the song plays, on slow phones too: no big loops, a handful of maths per pixel. it needs a zip: android 13+ runs native agsl, and android 7–12 automatically converts and runs standalone agsl shaders on opengl es 3.0 — see <a href="#modules-compat">android versions &amp; gpu fallback</a> for the portable agsl checklist. if it doesn't compile, the fallback shows and your module's page says why under module info.</div>
+<div class="note warn">keep it light. a background shader runs for every pixel of the screen, every frame the song plays, on slow phones too: no big loops, a handful of maths per pixel. it needs a zip: android 13+ runs native agsl, and android 7–12 automatically converts and runs standalone agsl shaders on opengl es 3.0 - see <a href="#modules-compat">android versions &amp; gpu fallback</a> for the portable agsl checklist. if it doesn't compile, the fallback shows and your module's page says why under module info.</div>
 </article>
 
 <article class="page" id="modules-player-surface" data-group="Your own player" data-title="Live surfaces">
@@ -1919,16 +1931,16 @@ half4 main(float2 p) {
 <article class="page" id="modules-player-lyrics" data-group="Your own player" data-title="Lyrics your way">
 <h1>Lyrics your way</h1>
 <p class="sub">four ways to show lyrics in your player: expressive, flowing, custom keyframes &amp; shaders, or mochy's own page</p>
-<p>the <code>lyrics</code> block isn't one fixed widget anymore — pick whichever style fits your player:</p>
+<p>the <code>lyrics</code> block isn't one fixed widget anymore - pick whichever style fits your player:</p>
 <div class="compare">
-  <div><span class="tag">"style": "flow"</span><b>Flowing lyrics</b><p>apple-music-style rolling lines with inactive blur, edge fade, karaoke sweep, translations and tap-to-seek — zero keyframes needed. works on pages too.</p></div>
+  <div><span class="tag">"style": "flow"</span><b>Flowing lyrics</b><p>apple-music-style rolling lines with inactive blur, edge fade, karaoke sweep, translations and tap-to-seek - zero keyframes needed. works on pages too.</p></div>
   <div><span class="tag">"style": "custom"</span><b>Custom poses &amp; shaders</b><p>full control over <code>current</code>/<code>past</code>/<code>next</code> poses, <code>lineEnter</code>, per-word <code>wordEnter</code> pop animations, and agsl <code>fill</code> / <code>effect</code> shaders.</p></div>
   <div><span class="tag">"style": "mochy"</span><b>Mochy's own lyrics</b><p>drops mochy's full native lyrics screen right into your player or <code>lyricsPage</code> with its own animations and scroll.</p></div>
 </div>
 <p class="aside">leaving <code>style</code> out gives the classic big expressive sung-through block (<code>height</code> 60–800, <code>size</code> 14–60, <code>color</code>).</p>
 
 <h2>Flowing lyrics (<code>"style": "flow"</code>)</h2>
-<p>flowing lyrics roll smoothly line by line with optional inactive-line blur, soft top/bottom edge fade, word-by-word karaoke sweep, translations and tap-to-seek — without writing keyframes or shaders. they also work inside <a href="#modules-page-blocks">custom pages</a>!</p>
+<p>flowing lyrics roll smoothly line by line with optional inactive-line blur, soft top/bottom edge fade, word-by-word karaoke sweep, translations and tap-to-seek - without writing keyframes or shaders. they also work inside <a href="#modules-page-blocks">custom pages</a>!</p>
 <pre><code class="json">{ "type": "lyrics", "style": "flow", "height": 260,
   "size": 19, "weight": "semibold", "color": "inkSoft", "active": "ink",
   "blur": 3, "pastBlur": 4.5, "nextBlur": 2,
@@ -2052,7 +2064,7 @@ half4 main(float2 p) {
 <tr><td><code>designWidth</code></td><td>the screen width in dp you laid it out on, 200–1600. the part grows or shrinks by screen ÷ this, kept between 0.6 and 1.8</td></tr>
 <tr><td><code>scale</code></td><td>its own size on top, 0.5–2 (1). <code>"$key"</code> (or <code>{ "value": 1, "setting": "key" }</code>) follows one of your settings, so people can resize it</td></tr>
 </table></div>
-<p>it works on a <b>player</b> (and each sub-style), the <b>nav bar</b> and <b>pages</b>. on a player, <code>designWidth</code> fits to the phone's <b>short side</b> so turning the phone sideways doesn't blow your blocks up. the lyrics block has its own <code>textScale</code> for the words. what has to line up with mochy — the screen's edges, the room for the chevron and the status bar — stays where it is; only your blocks scale.</p>
+<p>it works on a <b>player</b> (and each sub-style), the <b>nav bar</b> and <b>pages</b>. on a player, <code>designWidth</code> fits to the phone's <b>short side</b> so turning the phone sideways doesn't blow your blocks up. the lyrics block has its own <code>textScale</code> for the words. what has to line up with mochy - the screen's edges, the room for the chevron and the status bar - stays where it is; only your blocks scale.</p>
 <h2>Sliders</h2>
 <p>a setting with <code>"type": "slider"</code> is drawn as a slider on your module's page, in your customise sheet and on your pages. its value is a number, kept as text like any other setting, so <code>when</code>, <code>{$key}</code> and servers see it too.</p>
 <div class="tbl"><table>
@@ -2074,7 +2086,7 @@ half4 main(float2 p) {
 </div>
 
 <h2>Your own sheets (<code>sheets</code>)</h2>
-<p>put up to 12 sheets at the top level of your manifest under <code>sheets</code>, keyed by an id (<code>a–z</code>, <code>0–9</code>, <code>-</code> and <code>_</code>, up to 40 chars). open one with <code>"openSheet": "&lt;id&gt;"</code> from <a href="#modules-callers">any player caller</a>: a button, a tappable box, a header block, a chevron menu item, or a row in your top-level <code>actions</code>. any active module can bring sheets — it doesn't even need a player of its own — and they open over every player style.</p>
+<p>put up to 12 sheets at the top level of your manifest under <code>sheets</code>, keyed by an id (<code>a–z</code>, <code>0–9</code>, <code>-</code> and <code>_</code>, up to 40 chars). open one with <code>"openSheet": "&lt;id&gt;"</code> from <a href="#modules-callers">any player caller</a>: a button, a tappable box, a header block, a chevron menu item, or a row in your top-level <code>actions</code>. any active module can bring sheets - it doesn't even need a player of its own - and they open over every player style.</p>
 <pre><code class="json">"sheets": {
   "sound": {
     "look": "own",
@@ -2553,7 +2565,7 @@ half4 main(float2 p) {
 <tr><td><code>ambient</code></td><td>ambient tint wash following the current artwork</td><td><code>dim</code> 0–0.9 (0.3)</td></tr>
 <tr><td><code>shader</code></td><td>your agsl, zip only (native on android 13+, gpu fallback on android 7–12)</td><td><code>shader</code> · <code>uniforms</code> · <code>fallback</code>: one colour or a list if the shader can't run or compile</td></tr>
 </table></div>
-<p>add <code>"layers": [ { "type": "gradient", "colors": ["#33FF5CA8", "#00000000"], "opacity": 0.6 } ]</code> (up to 4 layers, opacity 0.05–1) — or pass a list directly to <code>background</code> — to stack grain, colour washes or shaders over your base. colours on pages accept <code>"#RRGGBB"</code> / <code>"#AARRGGBB"</code>, <code>"accent"</code>, or <code>"$settingKey|#fallback"</code>.</p>
+<p>add <code>"layers": [ { "type": "gradient", "colors": ["#33FF5CA8", "#00000000"], "opacity": 0.6 } ]</code> (up to 4 layers, opacity 0.05–1) - or pass a list directly to <code>background</code> - to stack grain, colour washes or shaders over your base. colours on pages accept <code>"#RRGGBB"</code> / <code>"#AARRGGBB"</code>, <code>"accent"</code>, or <code>"$settingKey|#fallback"</code>.</p>
 
 <h2>Core layout &amp; UI blocks</h2>
 <p>every block on a page accepts an optional <code>when</code> condition (<code>"tab=songs"</code>, <code>"!compact"</code>, <code>"showStats"</code>) tied to your module's settings so you can build multi-tab pages and hide sections cleanly.</p>
@@ -2618,7 +2630,7 @@ half4 main(float2 p) {
 ]}</code></pre>
 
 <h2>Menu rows (<code>actions</code>)</h2>
-<p>top-level <code>actions</code> adds up to <b>12 rows</b> to the player's ••• other menu, right under edit player, while your module is on. each row can use <a href="#modules-callers">any caller</a> — an https link, one of your pages, a modal <code>sheetPage</code>, your own player sheet (<code>openSheet</code>), a native <code>sheet</code>, a safe <code>route</code>, a search, a playback control, or a setting toggle:</p>
+<p>top-level <code>actions</code> adds up to <b>12 rows</b> to the player's ••• other menu, right under edit player, while your module is on. each row can use <a href="#modules-callers">any caller</a> - an https link, one of your pages, a modal <code>sheetPage</code>, your own player sheet (<code>openSheet</code>), a native <code>sheet</code>, a safe <code>route</code>, a search, a playback control, or a setting toggle:</p>
 <pre><code class="json">"actions": [
   { "title": "Find the lyrics on Genius", "icon": "images/genius.png", "link": "https://genius.com/search?q={artist}%20{title}" },
   { "title": "Sound mixer sheet", "openSheet": "sound" },
@@ -2637,7 +2649,7 @@ half4 main(float2 p) {
 <article class="page" id="modules-page-blocks" data-group="Interfaces" data-title="Media &amp; live blocks">
 <h1>Media &amp; live blocks</h1>
 <p class="sub">artist banners, live songs &amp; playlists, now playing cards, flowing lyrics, speed dial, stats and tabs</p>
-<p>these blocks pull live data straight from mochy's database, the current playback queue, or whatever playlist/album/artist your <a href="#modules-takeover">takeover page</a> replaced — complete with tap-to-play, long-press context menus, and glass support.</p>
+<p>these blocks pull live data straight from mochy's database, the current playback queue, or whatever playlist/album/artist your <a href="#modules-takeover">takeover page</a> replaced - complete with tap-to-play, long-press context menus, and glass support.</p>
 
 <h2>Editorial artist banner &amp; bio</h2>
 <p><code>artistBanner</code> drops mochy's full editorial artist header onto any page: apple music animated motion cover over the youtube photo, progressive edge blur, avatar, wordmark logo, subscriber/monthly listener stats, and play/like/subscribe buttons. leave <code>artistId</code> out on an <code>artist</code> takeover to follow that artist automatically, or pass a specific YouTube channel id to feature any artist on a custom page.</p>
@@ -2721,7 +2733,7 @@ half4 main(float2 p) {
 { "type": "playlists", "source": "all", "layout": "grid", "when": "libTab=playlists" },
 { "type": "songs", "source": "library", "searchable": true, "when": "libTab=songs" },
 { "type": "albums", "source": "library", "layout": "grid", "when": "libTab=albums" }</code></pre>
-<p><code>items</code> (or <code>tabs</code>) takes 2 to 8 entries — either plain strings or <code>{ "value", "label" }</code> objects. <code>setting</code> (or <code>key</code>) names the module setting to read and update.</p>
+<p><code>items</code> (or <code>tabs</code>) takes 2 to 8 entries - either plain strings or <code>{ "value", "label" }</code> objects. <code>setting</code> (or <code>key</code>) names the module setting to read and update.</p>
 
 <h2>Placeholders on pages</h2>
 <p>use these in any page's <code>title</code>, <code>heading</code>, <code>text</code>, <code>actionButton</code> text, <code>bio</code> title, <code>settingsLink</code> title/subtitle, or <code>link</code>/<code>search</code> template:</p>
@@ -2738,7 +2750,7 @@ half4 main(float2 p) {
 <article class="page" id="modules-custom-settings" data-group="Interfaces" data-title="Custom Settings pages">
 <h1>Custom Settings pages</h1>
 <p class="sub">restyle mochy's Settings hub and embed interactive safe toggles, sliders and pickers</p>
-<p>any module page can replace mochy's main Settings screen with <code>"replaces": ["mochy_settings"]</code> (or <code>"settings_hub"</code>) — or embed real interactive mochy settings anywhere on a regular module page or quick-control modal sheet.</p>
+<p>any module page can replace mochy's main Settings screen with <code>"replaces": ["mochy_settings"]</code> (or <code>"settings_hub"</code>) - or embed real interactive mochy settings anywhere on a regular module page or quick-control modal sheet.</p>
 <div class="note"><b>always safe to escape:</b> whenever a page takes over <code>mochy_settings</code>, mochy pins a small un-hideable native bar at the very top with one-tap <b>Modules</b> and <b>Original</b> buttons. <code>settingsCategories</code> also automatically keeps <b>Modules</b> in its list so a user can never get locked out.</div>
 
 <h2>Settings blocks</h2>
@@ -2779,7 +2791,7 @@ half4 main(float2 p) {
 <tr><th>category</th><th>keys (type &amp; values)</th></tr>
 <tr><td><code>blur</code></td><td><code>blur</code> (toggle, alias <code>disableBlur</code>) · <code>progressiveBlur</code> (toggle) · <code>blurQuality</code> (choice: <code>LOW</code>, <code>HIGH</code>) · <code>blurStrength</code> (slider 10–50 px, alias <code>blurStrengthPx</code>) · <code>elementBlur</code> (toggle) · <code>bottomBar</code> (choice: <code>FROSTED</code>, <code>MODULE</code>)</td></tr>
 <tr><td><code>customisation</code><br><span class="aside">(includes <code>blur</code> when used as a category)</span></td><td><code>pureBlack</code> (toggle) · <code>dynamicTheme</code> (toggle) · <code>playerStyle</code> (choice: <code>FLAGSHIP</code>, <code>TURNTABLE</code>, <code>POSTER</code>, <code>TIMELINE</code>, <code>LYRICS</code>, <code>IPOD</code>, <code>BEDSIDE_TILES</code>, <code>MODULE</code>) · <code>homeStyle</code> (choice: <code>MOCHYY</code>, <code>LISTEN_NOW</code>, <code>HOP_IN</code>) · <code>playlistStyle</code> (choice: <code>FLOW</code>, <code>CLASSIC</code>, <code>MINIMAL</code>) · <code>coverRounding</code> (slider 0–45 dp, alias <code>thumbnailCornerRadius</code>) · <code>playerBackground</code> &amp; <code>flagshipBackground</code> (choice: <code>AMBIENT</code>, <code>APPLE_MUSIC</code>, <code>COVER_GRADIENT</code>, <code>DARK_GRADIENT</code>, <code>SOLID</code>) · <code>animations</code> (toggle) · <code>animationSpeed</code> (slider 0.5–2×) · <code>slimNavBar</code> (toggle) · <code>playerStatusBar</code> (toggle) · <code>playerNavBar</code> (toggle) · <code>swipeDownAnywhere</code> (toggle) · <code>swipeUpFollows</code> (toggle) · <code>highRefreshRate</code> (toggle)</td></tr>
-<tr><td><code>lyrics</code></td><td><code>lyricsMotion</code> (choice: <code>MOTION</code>, <code>LEGACY</code>, <code>BORING</code>, <code>PLAIN</code>) · <code>lyricsBloom</code> (toggle) · <code>lyricsSoftLight</code> (toggle) · <code>lyricsGlow</code> (toggle) · <code>lyricsTextSize</code> (slider 14–44 sp) · <code>lyricsLineSpacing</code> (slider 0.8–2×) · <code>floatingLyrics</code> (toggle — requires overlay permission) · <code>carLyrics</code> (toggle) · <code>romanizeAsMain</code> (toggle) · <code>translateLyrics</code> (toggle) · <code>youtubeCaptionTranslation</code> (toggle) · <code>syncLyricsToVideo</code> (toggle)</td></tr>
+<tr><td><code>lyrics</code></td><td><code>lyricsMotion</code> (choice: <code>MOTION</code>, <code>LEGACY</code>, <code>BORING</code>, <code>PLAIN</code>) · <code>lyricsBloom</code> (toggle) · <code>lyricsSoftLight</code> (toggle) · <code>lyricsGlow</code> (toggle) · <code>lyricsTextSize</code> (slider 14–44 sp) · <code>lyricsLineSpacing</code> (slider 0.8–2×) · <code>floatingLyrics</code> (toggle - requires overlay permission) · <code>carLyrics</code> (toggle) · <code>romanizeAsMain</code> (toggle) · <code>translateLyrics</code> (toggle) · <code>youtubeCaptionTranslation</code> (toggle) · <code>syncLyricsToVideo</code> (toggle)</td></tr>
 <tr><td><code>now_playing</code><br><span class="aside">(includes <code>lyrics</code>, <code>canvas</code>, <code>video</code> as a category)</span></td><td><code>formatBadge</code> (toggle, alias <code>showFormatBadge</code>) · <code>formatSampleRate</code> (toggle)</td></tr>
 <tr><td><code>canvas</code></td><td><code>animatedCanvas</code> (toggle, alias <code>canvas</code>) · <code>canvasWifiOnly</code> (toggle) · <code>canvasBestQuality</code> (toggle)</td></tr>
 <tr><td><code>video</code></td><td><code>youtubeBackground</code> (toggle, alias <code>playVideoBackground</code>) · <code>disableVideoAutoplay</code> (toggle) · <code>studioForVideos</code> (toggle) · <code>videoQuality</code> (choice: <code>AUTO</code>, <code>Q2160</code>, <code>Q1440</code>, <code>Q1080</code>, <code>Q720</code>, <code>Q480</code>, <code>Q360</code>)</td></tr>
@@ -2820,7 +2832,7 @@ half4 main(float2 p) {
 <tr><td><code>album</code></td><td>an album</td><td>title, artists &amp; year, cover, songs</td></tr>
 <tr><td><code>artist</code></td><td>an artist</td><td>full editorial banner/motion/logo, avatar, bio, monthly listeners, subscribers, top songs, albums, playlists, similar artists, like &amp; subscribe</td></tr>
 <tr><td><code>search</code></td><td>family shorthand for search results and <code>search_input</code></td><td>the query as <code>{query}</code> on results</td></tr>
-<tr><td><code>mochy_settings</code> (or <code>settings_hub</code>)</td><td>mochy's main Settings hub (<a href="#modules-custom-settings">custom settings pages</a>)</td><td>interactive settings search, categories, safe toggles/sliders — always pinned under an un-hideable native safety bar (<b>Modules</b> + <b>Original</b>)</td></tr>
+<tr><td><code>mochy_settings</code> (or <code>settings_hub</code>)</td><td>mochy's main Settings hub (<a href="#modules-custom-settings">custom settings pages</a>)</td><td>interactive settings search, categories, safe toggles/sliders - always pinned under an un-hideable native safety bar (<b>Modules</b> + <b>Original</b>)</td></tr>
 <tr><td><code>home</code>, <code>library</code>, <code>library/songs</code>, <code>history</code>, <code>stats</code></td><td>core tabs &amp; activity screens</td><td><code>library</code>, <code>library/songs</code> and <code>history</code> carry live songs/title/count; pair with <a href="#modules-page-blocks">media &amp; live blocks</a></td></tr>
 <tr><td><code>explore</code>, <code>mood_and_genres</code>, <code>new_release</code>, <code>library/playlists</code>, <code>library/added</code>, <code>library/albums</code>, <code>library/artists</code>, <code>library/local/*</code>, <code>library/cached/*</code>, <code>library/imported/*</code>, <code>local_genre</code>, <code>section_detail</code></td><td>browse &amp; library sub-pages</td><td>route arguments as placeholders + all live blocks</td></tr>
 </table></div>
@@ -2848,8 +2860,8 @@ half4 main(float2 p) {
 
 <article class="page" id="modules-callers" data-group="Interfaces" data-title="Every caller">
 <h1>Every caller</h1>
-<p class="sub">buttons, boxes, bubble menu items, player menu rows &amp; custom pages — all wired to Mochy</p>
-<p>anywhere a module can react to a tap — a player <code>button</code>, a tappable <code>box</code>, a <code>menu</code> bubble item, a top-level <code>actions</code> menu row, a page <code>actionButton</code>, or a clickable page <code>card</code> — you can use <b>any</b> of Mochy's sandboxed callers. give one target field per item:</p>
+<p class="sub">buttons, boxes, bubble menu items, player menu rows &amp; custom pages - all wired to Mochy</p>
+<p>anywhere a module can react to a tap - a player <code>button</code>, a tappable <code>box</code>, a <code>menu</code> bubble item, a top-level <code>actions</code> menu row, a page <code>actionButton</code>, or a clickable page <code>card</code> - you can use <b>any</b> of Mochy's sandboxed callers. give one target field per item:</p>
 
 <h2>1. Playback &amp; app controls (<code>"action": "…"</code>)</h2>
 <div class="tbl"><table>
@@ -2863,7 +2875,7 @@ half4 main(float2 p) {
 </table></div>
 
 <h2>2. Native sheets &amp; modal module pages (<code>"sheet"</code> / <code>"sheetPage"</code>)</h2>
-<p>open any native Mochy bottom sheet — or pop open one of your own module pages inside Mochy's native <code>PopupSheet</code> (capped at 2 sheets deep):</p>
+<p>open any native Mochy bottom sheet - or pop open one of your own module pages inside Mochy's native <code>PopupSheet</code> (capped at 2 sheets deep):</p>
 <pre><code class="json">{ "type": "actionButton", "text": "Sleep timer", "sheet": "sleepTimer" }
 { "type": "actionButton", "text": "Quick studio", "sheetPage": "quick-controls" }
 { "type": "button", "sheet": "page:quick-controls" }</code></pre>
@@ -2908,7 +2920,7 @@ half4 main(float2 p) {
 { "type": "button", "toggleSetting": "blur" }
 { "type": "actionButton", "text": "Pure black", "toggleSetting": "pureBlack" }
 { "type": "actionButton", "text": "High quality blur", "setSetting": { "key": "blurQuality", "value": "HIGH" } }</code></pre>
-<p>over 70 allowlisted preference keys across 9 categories (<code>blur</code>, <code>customisation</code>, <code>now_playing</code>, <code>lyrics</code>, <code>canvas</code>, <code>video</code>, <code>playback</code>, <code>behaviour</code>, <code>audio_lab</code>) work here — see the full key-by-key table on <a href="#modules-custom-settings">custom Settings pages</a>. secrets, cookies, proxy, backup and developer flags are strictly unreachable.</p>
+<p>over 70 allowlisted preference keys across 9 categories (<code>blur</code>, <code>customisation</code>, <code>now_playing</code>, <code>lyrics</code>, <code>canvas</code>, <code>video</code>, <code>playback</code>, <code>behaviour</code>, <code>audio_lab</code>) work here - see the full key-by-key table on <a href="#modules-custom-settings">custom Settings pages</a>. secrets, cookies, proxy, backup and developer flags are strictly unreachable.</p>
 
 <h2>5. Pages, searches &amp; links</h2>
 <p><code>"page": "my-page"</code> opens your module page; <code>"search": "{artist} live"</code> searches in mochy; <code>"link": "https://…"</code> opens an external https URL (checked against SSRF and secret exfiltration before launch).</p>
@@ -2922,7 +2934,7 @@ half4 main(float2 p) {
 <p>both of these sit right at the top level of your <code>manifest.json</code> and follow the <a href="#modules-how">stacked looks order</a> (the highest active look that sets one wins).</p>
 
 <h2>Floating lyrics bubble (<code>floating</code>)</h2>
-<p>restyle mochy's system-overlay floating lyrics pill — its colours, gradient, corners, speech-bubble tail, cover shape, progress bar and real android 12+ window blur. try toggling a few of its fields below:</p>
+<p>restyle mochy's system-overlay floating lyrics pill - its colours, gradient, corners, speech-bubble tail, cover shape, progress bar and real android 12+ window blur. try toggling a few of its fields below:</p>
 <div class="demo">
   <div class="demo-row" data-group="fl-fill" style="margin-bottom:10px">
     <button class="opt on press" type="button" data-float-fill="grad">Gradient pill</button>
@@ -3014,7 +3026,7 @@ half4 main(float2 p) {
 <p class="sub">redesign the player's chevron popup menu and restyle mochy's native bottom sheets</p>
 
 <h2>Custom bubble menu (<code>menuStyle</code> / <code>menu</code>)</h2>
-<p>put <code>menuStyle</code> (aliases: <code>menuLook</code>, <code>bubbleMenu</code>) inside a <code>player</code> — or top-level <code>menu</code> to set a default for all players — to turn the player's chevron popup into a classic stack, wide pills, a frosted card, or a control-center tile grid. tap the buttons below to see each layout:</p>
+<p>put <code>menuStyle</code> (aliases: <code>menuLook</code>, <code>bubbleMenu</code>) inside a <code>player</code> - or top-level <code>menu</code> to set a default for all players - to turn the player's chevron popup into a classic stack, wide pills, a frosted card, or a control-center tile grid. tap the buttons below to see each layout:</p>
 <div class="demo">
   <div class="demo-row" data-group="ml" style="justify-content:center">
     <button class="opt on press" type="button" data-menu-layout="stack">stack</button>
@@ -3637,9 +3649,10 @@ half4 main(float2 p) {
 <article class="page" id="modules-web" data-group="Songs, lyrics &amp; info" data-title="Song sources">
 <h1>Song sources</h1>
 <p class="sub">songs from your own server, played by mochy</p>
-<p>a song source is a tiny http service (a <b>web module</b>). mochy calls it with plain GETs and reads json back. people add it by pasting its base link (<code>https://my-flac.example</code>) or its manifest's link. every request carries <code>Accept: application/json</code>, <code>User-Agent: Mochy</code> and your <a href="#modules-settings">settings</a> as query parameters.</p>
+<p>a song source is a small HTTPS service (a <b>web module</b>). mochy calls it with plain GETs and reads json back. people add it by pasting its base link (<code>https://my-flac.example</code>) or its manifest's link. every request carries <code>Accept: application/json</code>, <code>User-Agent: Mochy</code> and your <a href="#modules-settings">settings</a> as query parameters.</p>
 <div class="flow"><div>GET /manifest.json</div><div>GET /search?q=</div><div>GET /stream/{id}</div></div>
 <p>the same server can also be a <a href="#modules-lyrics">lyrics provider</a> and a <a href="#modules-metadata">song info provider</a>, just answer those calls too and list them in <code>resources</code>.</p>
+<div class="note"><b>Upgrading an existing provider?</b> Keep your current three endpoints. If audio, artwork or redirects use another host, add each hostname to <code>domains</code> before distributing the update. Enable the module and tap its name in Search to try it.</div>
 <h2>/manifest.json</h2>
 <pre><code class="json">{
   "id": "my-flac",
@@ -3648,20 +3661,61 @@ half4 main(float2 p) {
   "description": "My own library, lossless",
   "author": "someone",
   "icon": "https://my-flac.example/icon.png",
-  "resources": ["search", "stream"],
+  "resources": ["search", "stream", "album", "artist"],
+  "domains": ["audio.example.org", "art.example.org"],
+  "allowDownloads": false,
+  "checkValidLossless": true,
   "settings": [
     { "key": "quality", "default": "lossless", "options": ["lossless", "hires", "high"] },
     { "key": "region", "label": "Catalog", "options": ["us", "jp"] }
   ]
 }</code></pre>
+<p>The service host is included automatically. Use exact hostnames, without paths, ports or wildcards. Public requests and audio use HTTPS. For a local server, enter its local address and enable <b>Allow HTTP</b> in Security &amp; privacy. Review recent hostnames and HTTP status codes on the installed module’s page.</p>
+<ul>
+  <li><code>allowDownloads</code> defaults to true. Set it to false to exclude this source from Mochy downloads. This setting controls the app’s download feature. Protect access on your server too.</li>
+  <li><code>checkValidLossless</code> defaults to false. When enabled, Mochy requests high stereo or lower unless Android reports a wired, USB or digital output. This is a device check. It cannot guarantee bit-perfect audio. Offer a lossy <code>high</code> option to save bandwidth.</li>
+  <li>Use the same manifest for <a href="#modules-lyrics">lyrics</a>, <a href="#modules-metadata">credits and covers</a>, <a href="#modules-settings">settings</a> and <a href="#modules-theme">a theme</a>. Declare the resources you serve.</li>
+</ul>
+<h2>Network security &amp; domains</h2>
+<p>From 10.3.2, web modules can request their own host and the exact hostnames in <code>domains</code>. Public requests require HTTPS.</p>
+<ul>
+  <li><b>No silent third-party tracking or proxy abuse:</b> Previously, a module could return a stream/cover URL or a <code>302</code> redirect to any server on the internet without the user knowing-leaking IP addresses and listening history to undisclosed servers, or abusing the phone to probe arbitrary or local-network hosts.</li>
+  <li><b>No MITM or downgrade attacks:</b> Requiring HTTPS on public hosts and blocking <code>https://</code> → <code>http://</code> redirect downgrades keeps searches, settings, and audio streams from being intercepted or modified on public Wi-Fi or ISP networks.</li>
+  <li><b>No cross-origin header or body leaks:</b> When a redirect crosses to another host, port, or scheme, Mochy strips all headers except <code>Accept</code>, <code>User-Agent</code>, and <code>Range</code>, and refuses to forward request bodies (except on <code>303</code>).</li>
+</ul>
+<div class="note"><b>Module broken with 403 after 10.3.2?</b> Open the installed module’s page in Mochy to see which hostname was blocked, then add every external audio, CDN, or artwork hostname to <code>"domains": [...]</code> in your <code>manifest.json</code> (exact HTTPS hostnames, no wildcards).</div>
+<h3>Review a blocked website</h3>
+<p>Open the module’s page and check <b>Recent network activity</b>. If the developer supplied no website list, a blocked public HTTPS host can appear under <b>Allowed websites</b>. Verify the exact hostname with the developer, turn on its switch, then retry the action. Revoke access with the same switch. Allowing one host leaves its subdomains blocked.</p>
+<p>For a module that declares a list, the developer must add any missing hosts in an update. Include every host used for redirects, playlists, keys and audio segments. Never ask listeners to enable local HTTP to fix a public CDN.</p>
+<h2>Searching and browsing</h2>
+<p>When listeners choose your source, Mochy sends their search words in <code>q</code>. Give each recording a stable ID, including distinct IDs for alternate cuts. Selecting a track uses that ID directly. Search badges come from your metadata. The player separately checks the audio format for automatic upgrades.</p>
+<pre><code class="json">{
+  "tracks": [
+    {
+      "id": "track-17",
+      "title": "After Rain",
+      "artist": "Nara",
+      "artistId": "artist-3",
+      "album": "Cloud Atlas",
+      "albumId": "album-8",
+      "duration": 209,
+      "codec": "FLAC",
+      "quality": "HI_RES_LOSSLESS",
+      "sampleRate": 96000,
+      "bitDepth": 24,
+      "explicit": false
+    }
+  ]
+}</code></pre>
+<p>For a tappable album or artist credit, declare <code>album</code> or <code>artist</code> and return its ID on the track. Answer <code>GET /album?id=album-8</code> and <code>GET /artist?id=artist-3</code> with the same <code>tracks</code> array. Order album tracks as listeners should hear them. The app reads up to 80 rows per response. Avoid repeating IDs.</p>
 <h2>Playing a song</h2>
 <div class="flow"><div>song plays</div><i>→</i><div>/search<small>first artist + title</small></div><i>→</i><div>mochy picks the match<small>studio, not the remix</small></div><i>→</i><div>/stream/{id}</div><i>→</i><div>plays it</div></div>
 <h3>GET /search?q=&lt;artist title&gt;&amp;quality=…</h3>
-<p>mochy searches with the first artist and the title without extras: no "(feat. …)", "(Official Video)" or "- Remastered". so <code>q=benny%20blanco%20eastside</code>.</p>
+<p>mochy searches with the first artist and the title without extras: no "(feat. …)", "(Official Video)" or "- Remastered". A matching request can look like <code>/search?q=benny%20blanco%20eastside&amp;title=Eastside&amp;artist=benny%20blanco&amp;quality=LOSSLESS</code>. Accept a plain <code>q</code> too. If no recording plays, Mochy can retry by title and on Android 10 or later try a Latin transliteration, including kana. Send original spellings and ISRC where possible. Transliterations can be ambiguous.</p>
 <pre><code class="json">{ "tracks": [ {
   "id": "123", "title": "Eastside", "artist": "benny blanco, Halsey, Khalid",
   "album": "Eastside", "duration": 173, "isrc": "USUM71809132",
-  "streamURL": "https://…/123.flac"
+  "streamURL": "https://audio.example.org/123.flac"
 } ] }</code></pre>
 <ul>
   <li><code>id</code> and <code>title</code> are needed. give <code>artist</code>, <code>album</code>, <code>duration</code> and <code>isrc</code> too: they're how mochy's matcher tells the studio song from a remix, a live take or a sped up one.</li>
@@ -3670,13 +3724,13 @@ half4 main(float2 p) {
   <li>return a handful of results, 5 to 10, best first.</li>
 </ul>
 <h3>GET /stream/{id}?quality=…</h3>
-<pre><code class="json">{ "url": "https://…/123.flac", "format": "flac", "codec": "flac", "quality": "LOSSLESS", "sampleRate": 44100, "bitDepth": 16 }</code></pre>
+<pre><code class="json">{ "url": "https://audio.example.org/123.flac", "format": "flac", "codec": "flac", "quality": "LOSSLESS", "sampleRate": 44100, "bitDepth": 16 }</code></pre>
 <ul>
   <li><b>kind of stream:</b> <code>format</code> or <code>manifest</code> saying <code>hls</code>/<code>m3u8</code> plays as hls, <code>dash</code>/<code>mpd</code> as dash. anything else plays as one file. byte ranges are welcome, seeking uses them.</li>
   <li><b>codec</b> names it for the format badge: <code>flac</code>, <code>alac</code>, <code>aac</code>, <code>opus</code>, <code>mp3</code>, <code>eac3</code>, <code>eac3-joc</code>/<code>atmos</code>.</li>
   <li><b>encrypted:</b> a stream marked <code>"encrypted": true</code> is passed over, mochy has no keys for it.</li>
   <li><b>sample rate:</b> give <code>sampleRate</code> and <code>bitDepth</code>. a flac the phone can't decode at that rate is passed over instead of playing silence. without them, mochy reads "96 kHz" and "24-bit" out of <code>quality</code>.</li>
-  <li><b>redirects:</b> the url may redirect, a 302 or 307 to a cdn is fine.</li>
+  <li><b>redirects:</b> declare every CDN hostname, including HLS keys and segments. When a redirect changes origin, credentials such as Authorization and Cookie are dropped. Use short-lived signed URLs on the target host.</li>
 </ul>
 <h2>Quality and dolby atmos</h2>
 <ul>
@@ -3685,7 +3739,27 @@ half4 main(float2 p) {
   <li>mark an atmos mix in search results with <code>"atmos": true</code> (or <code>atmos</code>/<code>joc</code>/<code>ec+3</code> in <code>audioMode</code>, <code>audioModes</code>, <code>audioQuality</code> or <code>format</code>). mochy picks the row that matches the person's choice.</li>
   <li><b>data saver</b> asks for high instead of lossless or hi-res while it's working.</li>
 </ul>
-<h2>A whole song source in 30 lines</h2>
+<h2>Matching, upgrades and server load</h2>
+<p>Mochy can probe up to four close matches when one stream fails or its quality is lower than requested. Keep versions such as live, acoustic and remix in the title. Return durations measured from the audio. Automatic swaps require two known lengths within about 1.33% of the playing track, with a tolerance between 0.4 and 2 seconds.</p>
+<p>For fast start, place the source before the catalog in streaming order. Mochy prepares a muted player, compares timing and loudness, and checks the selected decoder’s input format before the handoff. A Hi-Res selection can move through CD quality first, then try the same ID at a higher sample rate. Listeners can tap <b>Undo</b> after a switch. A lossless container alone cannot establish the provenance of a recording.</p>
+<p>Identical outstanding web lookups share a request. Send <code>429</code> and <code>Retry-After</code> in seconds or as an HTTP date to pause requests to that host for the module. The default is one minute, limited to one day. On a failed search or stream request, return a short explanation for diagnostics. Keep credentials and private information out of the text.</p>
+<pre><code class="json">{"error": "This recording is unavailable in your region."}</code></pre>
+<h2>Optional support sheet</h2>
+<p>Add this object to the manifest. Listeners can open it from your page. Omit <code>afterStreams</code> for manual use only. A custom icon for a web module uses HTTPS and an approved host. The external destination is visible before the listener opens it.</p>
+<pre><code class="json">{
+  "support": {
+    "url": "https://ko-fi.com/yourname",
+    "icon": "https://art.example.org/support.png",
+    "label": "Help cover hosting",
+    "message": "Contributions keep our archive online. Thank you for listening.",
+    "afterStreams": [4, 15]
+  }
+}</code></pre>
+<p>Choose one to four distinct positive listen counts per local day. Here the fourth and fifteenth qualifying listens can trigger a reminder after the player closes. The shared budget for these provider prompts is four per day and twenty in any seven days. A listener can stop reminders. Playing too few songs or dismissing prompts does not create a quota to fill.</p>
+<h2>Distributing updates</h2>
+<p>Keep the same base URL and ID. Change the manifest version when you ship. Listeners can opt into automatic updates for linked providers during the normal module update check. New hostnames, resources or additional access require review. A Store listing can show your module page, counts and charts. A private HTTPS link works independently of the Store.</p>
+<p>Prefer a client-side provider? Build a <a href="#packs-make">.mochypck</a>. A pack implements the module API on the device. The web catalog endpoints on this page apply to HTTPS sources.</p>
+<h2>A minimal song source</h2>
 <p>a cloudflare worker serving your own files. free, and no server to look after:</p>
 <pre><code>// worker.js: a tiny Mochy song source
 const SONGS = [
@@ -3699,7 +3773,7 @@ export default {
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === "/manifest.json") {
-      return json({ id: "my-songs", name: "My Songs", version: "1.0", description: "My own FLACs", resources: ["search", "stream"] });
+      return json({ id: "my-songs", name: "My Songs", version: "1.0", description: "My own FLACs", domains: ["example.com"], resources: ["search", "stream"] });
     }
     if (url.pathname === "/search") {
       const words = (url.searchParams.get("q") || "").toLowerCase().split(" ");
@@ -3861,12 +3935,12 @@ export default {
 <p>an audio effects module brings effects straight into <b>audio fx → mixer</b>. while it's on, each processor appears under <b>add effect</b> grouped under your module's name, and people can drop it on any bus just like mochy's built-ins: same knob cards, presets, bypass, meters and reordering. turn the module off and its effects cleanly pass audio through until switched back on.</p>
 
 <div class="compare two">
-  <div><span class="tag">liveprog (.eel)</span><b>Script effects (any zip)</b><p>jamesdsp's eel2 language — one tiny text file per effect, runs sandboxed on any phone, no signing key needed, with an on-phone editor and console.</p></div>
+  <div><span class="tag">liveprog (.eel)</span><b>Script effects (any zip)</b><p>jamesdsp's eel2 language - one tiny text file per effect, runs sandboxed on any phone, no signing key needed, with an on-phone editor and console.</p></div>
   <div><span class="tag">native (.so)</span><b>Native C/C++ DSP (code modules)</b><p>heavy dsp via <code>mochy_fx.h</code>: custom meters, full surround channels, and raw bitstream access (like e-ac-3 objects). requires a signed code zip.</p></div>
 </div>
 
 <h2>The manifest</h2>
-<p>add an <code>audio</code> array (or <code>"audio": { "processors": [ ... ] }</code>) to any <code>manifest.json</code> — up to <b>32 processors</b> per module. a module can bring audio effects alongside a look, player, or song source in the same zip:</p>
+<p>add an <code>audio</code> array (or <code>"audio": { "processors": [ ... ] }</code>) to any <code>manifest.json</code> - up to <b>32 processors</b> per module. a module can bring audio effects alongside a look, player, or song source in the same zip:</p>
 <pre><code class="json">{
   "id": "warm-things",
   "name": "Warm things",
@@ -3900,7 +3974,7 @@ export default {
 </table></div>
 
 <h2>Writing a LiveProg (<code>.eel</code>) script</h2>
-<p>knobs are declared at the top of the file before the first <code>@section</code> — mochy turns them into real mixer sliders and pickers automatically:</p>
+<p>knobs are declared at the top of the file before the first <code>@section</code> - mochy turns them into real mixer sliders and pickers automatically:</p>
 <pre><code>desc: Tape warmth
 tags: colour
 
@@ -3939,7 +4013,7 @@ spl1 = tanh(spl1 * k) / k * (1 + t) * 0.5 + spl1 * (1 - t) * 0.5;</code></pre>
 <h2>Testing on your phone</h2>
 <ul>
   <li><b>skip zipping while iterating:</b> open <b>audio fx → mixer → add effect → open a script file</b> to load any <code>.eel</code> straight from storage.</li>
-  <li><b>built-in editor &amp; console:</b> tap <b>edit script</b> on the effect's card — <b>check</b> compiles it with the real engine and highlights the exact line of any error, and <b>show console</b> displays your <code>printf</code> output live.</li>
+  <li><b>built-in editor &amp; console:</b> tap <b>edit script</b> on the effect's card - <b>check</b> compiles it with the real engine and highlights the exact line of any error, and <b>show console</b> displays your <code>printf</code> output live.</li>
   <li><b>decay graph:</b> add <code>tags: reverb</code> or <code>tags: delay</code> at the top of a time-based effect to preview its impulse tail right on the card.</li>
 </ul>
 
@@ -3974,7 +4048,7 @@ spl1 = tanh(spl1 * k) / k * (1 + t) * 0.5 + spl1 * (1 - t) * 0.5;</code></pre>
   <li><b>optional:</b> <code>latency(self)</code> (delay in samples) and <code>read_meters(self, out)</code> (fills one float per declared <code>mochy_fx_meter</code>).</li>
   <li><b>realtime rule:</b> each instance is only ever touched by one thread at a time, and <code>process</code> / <code>process_all</code> / <code>bitstream</code> must <b>never block, lock, or allocate</b>.</li>
 </ul>
-<p>like every code module, native audio libraries must be signed with mochy's own key. mochy itself ships no atmos object decoder; one built on third-party code keeps its licence in its own module.</p>
+<p>native audio libraries must be signed with mochy's own key. mochy itself ships no atmos object decoder; one built on third-party code keeps its licence in its own module.</p>
 <p class="sub">liveprog runs jamesdsp's eel2 engine by james fung, as packaged in jdsp4linux by tim schneeberger (thepbone).</p>
 </article>
 
@@ -3988,20 +4062,29 @@ spl1 = tanh(spl1 * k) / k * (1 + t) * 0.5 + spl1 * (1 - t) * 0.5;</code></pre>
 </ul>
 <pre><code class="json">{ "id": "my-flac", "name": "My FLAC", "icon": "icon.png", "url": "https://my-flac.example", "resources": ["search", "stream"] }</code></pre>
 <h2>Zips with their own code</h2>
-<p>a zip can also bring a whole module written in kotlin against <code>:modules:api</code>, the same kind as a built-in one. mochy only runs that code when it's <b>signed with mochy's own key</b>, so only i can make one.</p>
-<pre><code>js-modules.mochyymodule.zip
-├── manifest.json     // says "code": "module.apk"
-└── module.apk        // the module's code, signed like mochy, never installed</code></pre>
-<pre><code class="json">{ "id": "addons", "name": "JS Modules",
-  "description": "Your links and scripts in one place: songs, lyrics and song info.",
-  "resources": ["search", "stream", "lyrics", "metadata"], "code": "module.apk" }</code></pre>
-<ul>
-  <li><code>name</code> and <code>resources</code> only fill in the sheet before it's added. once it's in, the module says itself what it adds, its icon, banner and settings.</li>
-  <li>signed like your mochy: a debug mochy takes a zip built with the debug key, a release mochy one built with the release key. anything else gets "it has to be signed with the same key as your mochy".</li>
-  <li>it runs on its own copy of everything: its own kotlin, coroutines and libraries, in a class loader that only sees android, java and mochy's bridge. calls go across as json, so a different kotlin version can't break it.</li>
-  <li>a code zip can also ship a look, players, settings, pictures, unpacked data files, and a <code>SurfaceModule</code> to drive a <a href="#modules-player-surface">live surface</a> block right inside its player.</li>
-  <li>updating with the same id swaps the running copy straight away. switch, choices and settings stay. removing deletes its code and everything it kept.</li>
-</ul>
+<p>A ZIP can bundle a Kotlin module built against <code>:modules:api</code>. Only code signed with a recognized Mochy key can run inside the app process. Mochy blocks other executable ZIPs by default, including unsigned ones.</p>
+<h3>Review a community ZIP</h3>
+<ol>
+  <li>Check the developer and download source. A name in a manifest is a claim anyone can make. Compare the certificate fingerprint or unsigned file hash with a trusted copy from the developer.</li>
+  <li>In <b>Settings → Security &amp; privacy → Allow untrusted script modules</b>, choose <b>For one week</b> or <b>Until I turn it off</b>. Read the warning, type <code>allow scripts</code> and confirm.</li>
+  <li>Add one ZIP at a time. Review the module kind and requested websites. Tap the extra count to see all hosts. Only continue if you trust the module, then type <code>accept risk</code> and confirm.</li>
+  <li>Enable the module on its page. Review or revoke individual hosts under <b>Allowed websites</b>. Switching off script access also stops previously approved ZIP scripts. Turning it back on allows those copies to run again.</li>
+</ol>
+<div class="note">Mochy loads community ZIP code in its isolated Android service. A module can still send your searches, song details and information you give it to allowed hosts. Never enter your Mochy password. Each new code file needs review. The switch does not change <a href="#packs">pack signature requirements</a> or the separate <a href="#modules-js">JS Modules</a> importer.</div>
+<h3>Build a compatible ZIP</h3>
+<pre><code>community.mochyymodule.zip
+├── manifest.json
+└── module.apk</code></pre>
+<pre><code class="json">{
+  "id": "example.music",
+  "name": "Example Music",
+  "author": "Example Studio",
+  "resources": ["search", "stream", "lyrics", "metadata"],
+  "domains": ["music.example.org", "cdn.example.org"],
+  "code": "module.apk"
+}</code></pre>
+<p>Use the same unique ID in the manifest and the compiled provider. Declare every feature it implements. Include the module entry metadata and bridge in the APK. Community ZIPs need Android 8 or later, a single DEX on Android 8.0, at most 64 MiB of DEX in total, and no native libraries, mixer effects or account sign-in flow. Use a separate declarative ZIP for custom player assets.</p>
+<p>List exact HTTPS hosts as described in <a href="#modules-web">network security</a>. A community ZIP with no list starts without website access. Sign updates with a stable key so listeners can verify continuity. A changed key or a new unsigned file gets separate storage and website grants.</p>
 </article>
 
 <article class="page" id="modules-js" data-group="Songs, lyrics &amp; info" data-title="Scripts (JS Modules)">
@@ -4125,6 +4208,14 @@ module.exports = {
 
 <article class="page" id="packs-make" data-group="Module packs" data-title="Make your own pack">
 <h1>Make your own pack</h1>
+<h2>Community signing and network access</h2>
+<p>Sign the provider APK with one stable certificate. Mochy reads the certificate from the APK, checks it against the approved installation and runs community providers in Android’s isolated process. A different key requires explicit review. An ordinary third-party APK in a module ZIP cannot run inside the app.</p>
+<p>Package <code>src/main/assets/mochy-domains.txt</code> in the signed provider APK. Enter up to 64 exact hostnames, one per line. A community pack without this list starts with no network destinations. Listeners can review blocked public HTTPS hosts individually on its page. Include streaming and redirect hosts too.</p>
+<pre><code>api.example.org
+audio.example.org
+art.example.org</code></pre>
+<p>Use the host HTTP interface for requests. For a support page, put the contents of the <a href="#modules-web">support object</a> directly in <code>src/main/assets/mochy-support.json</code> without the outer support key.</p>
+
 <p class="sub">kotlin in, one <code>.mochypck</code> out</p>
 <p>anyone can make a pack. you write your providers in kotlin, build them into an apk, and the <code>mochypck</code> tool turns that apk plus a small <code>pack.json</code> into the file people add. you don't need mochy's own code for any of it, everything lives in <a href="https://github.com/realidkroo/mochypck">realidkroo/mochypck</a>.</p>
 <div class="flow"><div>your kotlin<small>a provider class</small></div><i>→</i><div>an apk<small>never installed</small></div><i>→</i><div>pack.json<small>what's inside</small></div><i>→</i><div>mochypck compile</div><i>→</i><div>my-pack.mochypck</div></div>
@@ -4455,17 +4546,17 @@ unzip -l neon-night.mochyymodule.zip</code></pre>
 <tr><td>"Couldn't update …"</td><td>the same reasons as adding it, the message says which. if your new manifest has another <code>id</code>, it's a different module: keep the id</td></tr>
 <tr><td>my icon or banner doesn't show</td><td>paths are relative to manifest.json and case sensitive. png/jpg/webp/gif under 8 MB</td></tr>
 <tr><td>my settings don't show</td><td><code>settings</code> must be a list of objects, each with a <code>key</code>. <code>quality</code> and <code>atmos</code> show as mochy's own choices instead</td></tr>
-<tr><td>a setting doesn't change the look</td><td>the module has to be on and the option's <code>look</code> must use <a href="#modules-look">look keys</a>. several looks can stay on at once — if another look higher in your list sets the same key, that one wins (drag yours above it or turn the other off)</td></tr>
+<tr><td>a setting doesn't change the look</td><td>the module has to be on and the option's <code>look</code> must use <a href="#modules-look">look keys</a>. several looks can stay on at once - if another look higher in your list sets the same key, that one wins (drag yours above it or turn the other off)</td></tr>
 <tr><td>my player doesn't show up</td><td>your look has to be on, and the player needs at least one block mochy knows. then hold the player: yours is first in the picker</td></tr>
 <tr><td>a block is missing from my player</td><td>its <code>type</code> is misspelled, its <code>when</code> says no right now, it's more than four groups deep, or a required field (an image's <code>image</code>, a button's <code>action</code>, a path's <code>d</code>) is missing</td></tr>
 <tr><td>my path draws nothing</td><td><code>d</code> may only hold path commands and numbers (no <code>&lt;path&gt;</code> tag around it), and the <code>viewBox</code> has to be the one it was drawn in</td></tr>
 <tr><td>my glass box is just a tint</td><td>it blurs your player's background, so with the <code>tones</code> background there's nothing behind it. live blur runs natively on android 12+ and via gpu fallback on android 10–11 (<a href="#modules-compat">android versions &amp; gpu fallback</a>), and the preview in the style picker never blurs</td></tr>
 <tr><td>an animation doesn't move</td><td>loops only move while the song plays and the player is open (or add <code>"run": "always"</code>). check the keyframes name matches, and that the clock you picked has something in it (bass is 0 while paused)</td></tr>
 <tr><td>a state never switches</td><td>check the condition: <code>@paused</code> with the @, a setting's key spelled like in <code>settings</code>, and <code>key=value</code> without spaces around the value you expect</td></tr>
-<tr><td>blur doesn't show</td><td>per-block <code>blur</code> and floating-window blur need android 12+. frosted panels and bar glass work on android 10+, and background image blur works everywhere — full table on <a href="#modules-compat">android versions &amp; gpu fallback</a></td></tr>
+<tr><td>blur doesn't show</td><td>per-block <code>blur</code> and floating-window blur need android 12+. frosted panels and bar glass work on android 10+, and background image blur works everywhere - full table on <a href="#modules-compat">android versions &amp; gpu fallback</a></td></tr>
 <tr><td>my shader shows the fallback</td><td>it needs a zip. standalone shaders run natively on android 13+ and via opengl es 3.0 on android 7–12 (custom lyrics shaders need android 13). check your module's page under <b>module info</b> for the compiler error, and follow the <a href="#modules-compat">portable agsl checklist</a></td></tr>
 <tr><td>my glass doesn't show</td><td>module on? an option (or a look higher in your list) may have set <code>bottomBar</code> back to <code>FROSTED</code>. live glass shaders need android 10+, blur switched on, and a zip (android 7–9 uses your optional <code>glass.fallback</code> or mochy's frost). check <b>module info</b> if the shader failed</td></tr>
-<tr><td><code>openSheet</code> does nothing</td><td><code>openSheet</code> pops a sheet defined in top-level <code>"sheets"</code> over a player screen (not from standalone pages — use <code>sheetPage</code> on pages instead), and its <code>id</code> must match exactly (<a href="#modules-player-sheets">sheets, lyrics &amp; queue pages</a>)</td></tr>
+<tr><td><code>openSheet</code> does nothing</td><td><code>openSheet</code> pops a sheet defined in top-level <code>"sheets"</code> over a player screen (not from standalone pages - use <code>sheetPage</code> on pages instead), and its <code>id</code> must match exactly (<a href="#modules-player-sheets">sheets, lyrics &amp; queue pages</a>)</td></tr>
 <tr><td>floating lyrics skin or toggle doesn't appear</td><td>floating lyrics needs android's <b>display over other apps</b> overlay permission turned on in system settings</td></tr>
 <tr><td>my <code>route</code> or <code>appSetting</code> is ignored</td><td>only allowlisted safe routes (<a href="#modules-callers">every caller</a>) and safe keys (<a href="#modules-custom-settings">custom settings pages</a>) are permitted. login, backup, proxy, cipher and account keys are blocked by the <a href="#modules-sandbox">sandbox</a></td></tr>
 <tr><td>my page isn't in settings</td><td>it needs <code>"inSettings": true</code>, the module on, a valid <code>id</code> and at least one block</td></tr>
@@ -4488,7 +4579,7 @@ unzip -l neon-night.mochyymodule.zip</code></pre>
 <p>giving modules full UI and audio power only works because every surface is declarative, bounded, and isolated. here is what mochy enforces automatically on every look, page, shader, script and caller:</p>
 <div class="tbl"><table>
 <tr><th>boundary</th><th>what mochy enforces</th></tr>
-<tr><td><b>No untrusted native code</b></td><td>look modules, pages, menus, floating skins, sheets and backgrounds are pure JSON + assets + validated AGSL shaders. executable code modules and native <code>.so</code> audio libraries require mochy's own signing key.</td></tr>
+<tr><td><b>No untrusted native code</b></td><td>look modules, pages, menus, floating skins, sheets and backgrounds are pure JSON + assets + validated AGSL shaders. native <code>.so</code> audio libraries require a recognized Mochy signing key. Compatible community ZIP code requires isolated execution and explicit approval.</td></tr>
 <tr><td><b>Shader GPU-DoS guard</b></td><td>before Skia (or the GLES 3.0 transpiler) compiles any <code>.agsl</code>/<code>.sksl</code> file, mochy blocks <code>while</code>/<code>do</code> loops, unbounded <code>for</code> loops, loop bounds above 128, more than 6 loops, more than 32 <code>.eval()</code> samples, <code>#include</code>/<code>#pragma</code>/<code>#extension</code>/<code>#version</code> directives, illegal control characters, and files over 64 KB.</td></tr>
 <tr><td><b>LiveProg audio sandbox</b></td><td><code>.eel</code> mixer scripts (up to 512 KB, max 32 processors) cannot access files, folders, threads or sleep. non-finite output (<code>NaN</code>/<code>Inf</code>) is silenced automatically, and scripts too slow for real time are paused with a resume button.</td></tr>
 <tr><td><b>Strict route allowlist</b></td><td><code>route</code> callers, <code>settingsLink</code> blocks and <code>bar</code> tabs only permit safe browsing, library, media and safe settings routes. <code>youtube_login</code>, <code>youtube_sync</code>, <code>backup</code>, <code>proxy_settings</code>, <code>cipher_settings</code>, <code>discord</code>, <code>scrobble_service</code>, <code>account_import</code>, <code>experimental_settings</code>, <code>playback_diagnostics</code>, path traversal (<code>..</code>), query strings and foreign URI schemes are rejected.</td></tr>

@@ -91,24 +91,11 @@ fun LocalPlaylistMenu(
     val database = LocalDatabase.current
     val isYouTubePlaylist = playlist.playlist.browseId != null
     val imported by remember(database, playlist.id) { database.importedPlaylist(playlist.id) }.collectAsState(initial = null)
-    val shareUrl = remember(playlist.playlist.browseId, playlist.playlist.remoteId, imported) {
-        when {
-            // a playlist shared on mochy's server shares its mochy.fun page, which opens in the app for anyone who has it
-            playlist.playlist.remoteId != null -> com.mochyy.mochymusic.social.SharedPlaylists.webUrl(playlist.playlist.remoteId)
-            !playlist.playlist.browseId.isNullOrBlank() ->
-                "https://music.youtube.com/playlist?list=${playlist.playlist.browseId}"
-            !imported?.remoteUrl.isNullOrBlank() -> imported?.remoteUrl
-            !imported?.remoteId.isNullOrBlank() -> when (imported?.source) {
-                "spotify" -> "https://open.spotify.com/playlist/${imported?.remoteId}"
-                "tidal" -> "https://tidal.com/browse/playlist/${imported?.remoteId}"
-                "deezer" -> "https://www.deezer.com/playlist/${imported?.remoteId}"
-                "youtube_music" -> "https://music.youtube.com/playlist?list=${imported?.remoteId}"
-                "apple_music" -> imported?.remoteId?.takeIf { it.startsWith("pl.") }?.let { "https://music.apple.com/playlist/$it" }
-                else -> null
-            }
-            else -> null
-        }
-    }
+    val (sharedPlaylists, canCreateMochyLink) = rememberPlaylistLinkDeps()
+    val mochyUrl = playlist.playlist.remoteId?.let { com.mochyy.mochymusic.social.SharedPlaylists.webUrl(it) }
+    val ytUrl = remember(playlist.playlist.browseId, imported) { youtubePlaylistUrl(playlist.playlist.browseId, imported) }
+    val externalUrl = remember(imported) { externalPlaylistUrl(imported) }
+    val shareUrl = mochyUrl ?: ytUrl ?: externalUrl
     val resync = rememberPlaylistResync(playlist.id, playlist.playlist.browseId, navController, onDismiss)
     val profileShare = com.mochyy.mochymusic.ui.screens.social.rememberLocalPlaylistProfileShare(
         playlistId = playlist.id,
@@ -356,7 +343,28 @@ fun LocalPlaylistMenu(
                     )
                 }
 
-                if (shareUrl != null) {
+                if (playlist.playlist.remoteId != null || canCreateMochyLink) {
+                    add(
+                        copyMochyPlaylistLinkItem(
+                            context = context,
+                            title = playlist.playlist.name,
+                            existingRemoteId = playlist.playlist.remoteId,
+                            onCreateLink = { done -> sharedPlaylists.shareLinkSoon(playlist.id, done) },
+                            onDismiss = onDismiss,
+                        )
+                    )
+                }
+
+                if (ytUrl != null) {
+                    add(
+                        copyYouTubePlaylistLinkItem(
+                            context = context,
+                            title = playlist.playlist.name,
+                            ytUrl = ytUrl,
+                            onDismiss = onDismiss,
+                        )
+                    )
+                } else if (externalUrl != null) {
                     add(
                         Material3MenuItemData(
                             title = { Text(stringResource(R.string.copy_link)) },
@@ -367,9 +375,7 @@ fun LocalPlaylistMenu(
                                 )
                             },
                             onClick = {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                cm?.setPrimaryClip(ClipData.newPlainText(playlist.playlist.name, shareUrl))
-                                TopToaster.show(text = context.getString(R.string.link_copied), iconRes = R.drawable.link)
+                                copyPlaylistLink(context, playlist.playlist.name, externalUrl, R.string.link_copied)
                                 onDismiss()
                             }
                         )
@@ -389,7 +395,7 @@ fun LocalPlaylistMenu(
                         onClick = {
                             val shareText = shareUrl ?: songs.joinToString("\n") { item ->
                                 val artists = item.song.artists.joinToString(", ") { it.name }
-                                if (artists.isNotBlank()) "${item.song.song.title} — $artists" else item.song.song.title
+                                if (artists.isNotBlank()) "${item.song.song.title} - $artists" else item.song.song.title
                             }
                             val sendIntent: Intent = Intent().apply {
                                 action = Intent.ACTION_SEND

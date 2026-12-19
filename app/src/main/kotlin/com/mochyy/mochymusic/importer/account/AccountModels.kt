@@ -45,8 +45,9 @@ enum class AccountService(
     APPLE_MUSIC(
         route = "apple_music",
         label = "Apple Music",
-        // apple renamed /library/playlists to /library/all-playlists and now 404s the old path
-        loginUrl = "https://music.apple.com/library/all-playlists",
+        // Start on the public player. Library routes require an existing session.
+        loginUrl = "https://music.apple.com/",
+        desktopSite = true,
         webOrigins = listOf("https://music.apple.com", "https://idmsa.apple.com", "https://authorize.music.apple.com", "https://www.apple.com"),
         playerOrigins = setOf("https://music.apple.com"),
         apiHosts = setOf("apple.com"),

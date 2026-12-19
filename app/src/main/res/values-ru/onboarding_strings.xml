@@ -216,7 +216,7 @@
     <string name="tutorial_gestures_done">Свайп по обложке переключает треки, а карточка переключает между текстом песни и очередью.</string>
     <string name="tutorial_open_pill">Нажмите на мини-плеер внизу</string>
     <string name="tutorial_swipe_down">Это всплывающая панель. Смахните её вниз, чтобы закрыть</string>
-    <string name="tutorial_sheet_done">Всё, что выезжает снизу в Mochy — это панель, и закрывается она точно так же.</string>
+    <string name="tutorial_sheet_done">Всё, что выезжает снизу в Mochy - это панель, и закрывается она точно так же.</string>
     <string name="tutorial_finish">Завершить</string>
     <string name="tutorial_skip">Пропустить обучение</string>
     <string name="tutorial_song_one">Синий полдень</string>

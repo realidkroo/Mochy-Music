@@ -56,7 +56,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.constants.AudioNormalizationKey
 import com.mochyy.mochymusic.constants.CrossmixMode
+import com.mochyy.mochymusic.constants.AudioNormalizationKey
 import com.mochyy.mochymusic.constants.CrossmixModeKey
 import com.mochyy.mochymusic.constants.DefaultTransitionMode
 import com.mochyy.mochymusic.eq.EqPresets
@@ -89,7 +91,8 @@ fun AudioLabScreen(
     val (mode) = rememberEnumPreference(CrossmixModeKey, defaultValue = DefaultTransitionMode)
 
     val stage by viewModel.stage.collectAsState()
-    val effects = activeEffects(reverb, loudness, spatial, eightD, playback, volume, stage)
+    val (normalize) = rememberPreference(AudioNormalizationKey, defaultValue = true)
+    val effects = activeEffects(reverb, loudness, spatial, eightD, playback, volume, stage, normalize = normalize)
 
     AudioLabPage(
         title = LabTitle("Audio", "Lab"),

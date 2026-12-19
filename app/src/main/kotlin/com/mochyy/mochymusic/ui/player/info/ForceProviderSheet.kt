@@ -110,6 +110,11 @@ fun ForceProviderSheet(currentProviderId: String?, onDismiss: () -> Unit) {
                 )
                 Spacer(Modifier.height(16.dp))
                 SwitchStatus(state, nameOf = modules::nameOf)
+                if (state is ProviderSwitchState.Working) {
+                    androidx.compose.material3.TextButton(onClick = service.providerSwitch::cancel) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
                 providers.forEach { id ->
                     val module = modules.module(id)
                     val choice = module?.choices?.firstOrNull { it.id.contains("quality", ignoreCase = true) }
@@ -118,7 +123,7 @@ fun ForceProviderSheet(currentProviderId: String?, onDismiss: () -> Unit) {
                         providerId = id,
                         name = modules.nameOf(id),
                         isCurrent = id == currentProviderId,
-                        busy = state is ProviderSwitchState.Working,
+                        busy = (state as? ProviderSwitchState.Working)?.providerId == id,
                         options = when {
                             choice != null -> choice.options
                             id == SourceModules.YouTubeId -> YouTubeQualities.map { StreamOption(it.name, stringResource(qualityLabelRes(it)), "") }

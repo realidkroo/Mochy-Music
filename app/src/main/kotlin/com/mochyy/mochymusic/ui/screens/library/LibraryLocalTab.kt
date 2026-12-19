@@ -65,7 +65,7 @@ internal fun LazyListScope.libraryLocalTab(
 ) {
     // nothing imported yet: the ways to bring music in, the same as before there were folders
     if (data.songs.isEmpty()) {
-        libraryLocalEmpty(data, hasStorageAccess, onImport, onScan)
+        libraryLocalEmpty(hasStorageAccess, onImport, onScan)
     } else {
         item(key = "local_top") {
             LibraryCardGrid(
@@ -105,14 +105,13 @@ internal fun LazyListScope.libraryLocalTab(
 }
 
 private fun LazyListScope.libraryLocalEmpty(
-    data: ShelfTabData,
     hasStorageAccess: Boolean,
     onImport: () -> Unit,
     onScan: () -> Unit,
 ) {
     item(key = "local_import") {
         LocalImportCard(
-            count = data.files.size,
+            count = 0,
             onClick = onImport,
             modifier = Modifier.padding(horizontal = SearchHorizontalPadding),
         )

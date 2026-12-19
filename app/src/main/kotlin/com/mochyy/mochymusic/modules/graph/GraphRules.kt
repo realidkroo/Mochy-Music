@@ -29,6 +29,7 @@ object GraphRules {
         }
         if (SplitNodes.isSource(fromId)) {
             val (slot, id) = SplitNodes.parse(fromId) ?: return null
+            if (slot == Slot.Stream && socket == SplitNodes.AudioSocket) return SplitNodes.audioId(id)
             return SplitNodes.qualityId(slot, id).takeIf { socket == SplitNodes.QualitySocket }
         }
         val slot = Slot.fromNodeId(fromId) ?: return null
@@ -39,6 +40,7 @@ object GraphRules {
     /** the node whose output plugs into [nodeId], and the socket it uses */
     fun feederOf(nodeId: String): Pair<String, String>? {
         SplitNodes.parse(nodeId)?.let { (slot, id) ->
+            if (SplitNodes.isAudio(nodeId)) return SplitNodes.sourceId(slot, id) to SplitNodes.AudioSocket
             return if (SplitNodes.isQuality(nodeId)) SplitNodes.sourceId(slot, id) to SplitNodes.QualitySocket else slot.nodeId to id
         }
         val slot = Slot.fromNodeId(nodeId) ?: return null

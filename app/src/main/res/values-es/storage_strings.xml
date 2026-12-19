@@ -104,4 +104,9 @@
     <string name="storage_import_title">¿Reemplazar tu biblioteca?</string>
     <string name="storage_import_message">Todo en Mochy se reemplazará con los datos de la exportación (biblioteca, historial, descargas y ajustes). Mochy se reiniciará al finalizar.</string>
     <string name="storage_import_action">Elegir el .zip</string>
+    <string name="storage_export_destination">Dónde exportar</string>
+    <string name="storage_export_to_card">Exportar a %1$s</string>
+    <string name="storage_export_card_detail">Se guarda en mochy-preserve dentro de tu tarjeta de memoria</string>
+    <string name="storage_export_pick_folder">Otra carpeta</string>
+    <string name="storage_export_pick_folder_detail">Elige cualquier carpeta de este teléfono o de una tarjeta de memoria</string>
 </resources>

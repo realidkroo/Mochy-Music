@@ -16,6 +16,8 @@
     <string name="playlists">Playlists</string>
 
     <!-- Top bar -->
+    <string name="song_selection_confirm">Add %1$d selected tracks to “%2$s”?</string>
+    <string name="song_selection_failed">Could not finish that action. Your selection is still available.</string>
     <plurals name="n_selected">
         <item quantity="other">%d selected</item>
     </plurals>
@@ -140,6 +142,7 @@
     <string name="sort_by_name">Name</string>
     <string name="sort_by_artist">Artist</string>
     <string name="sort_by_year">Year</string>
+    <string name="sort_by_track_duration">Duration</string>
     <string name="sort_by_song_count">Song count</string>
     <string name="sort_by_length">Length</string>
     <string name="sort_by_play_time">Play time</string>
@@ -466,7 +469,7 @@
     <!-- Mix It DJ transitions -->
     <string name="mixit_title">Mix It</string>
     <string name="mixit_beta">BETA</string>
-    <string name="mixit_menu_desc">Be your own DJ — customize every song transition</string>
+    <string name="mixit_menu_desc">Be your own DJ - customize every song transition</string>
     <string name="mixit_menu_active_desc">Active · %1$d custom transitions</string>
     <string name="mixit_menu_active_default_desc">Active · Using %1$s for unconfigured</string>
     <string name="mixit_editor_title">Transition\nEditor</string>

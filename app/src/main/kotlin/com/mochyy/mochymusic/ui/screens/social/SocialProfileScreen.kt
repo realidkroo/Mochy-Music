@@ -180,6 +180,7 @@ internal fun SocialProfileContent(
             ProfileLoad.Loading -> CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.align(Alignment.Center).size(30.dp))
             ProfileLoad.Missing -> Message(stringResource(R.string.social_not_found))
             ProfileLoad.Offline -> Message(stringResource(R.string.socials_offline), onClick = viewModel::load)
+            ProfileLoad.Unofficial -> Message(stringResource(R.string.socials_unofficial))
             is ProfileLoad.Ready -> {
                 val displayAvatar: Any? = if (state.profile.self && localOverride != null) {
                     ProfileStore.toCoilModel(localOverride)
@@ -398,7 +399,12 @@ private fun openShare(
             sharedPlaylists.openSoon(share.ref) { result ->
                 when (result) {
                     is SharedResult.Ready -> navController.navigate("local_playlist/${result.playlistId}")
-                    is SharedResult.Refused -> TopToaster.error(context.getString(R.string.playlist_open_failed))
+                    is SharedResult.Refused -> TopToaster.error(
+                        context.getString(
+                            if (result.code == com.mochyy.mochymusic.social.OfficialApp.UnofficialCode) R.string.socials_unofficial
+                            else R.string.playlist_open_failed,
+                        ),
+                    )
                     SharedResult.Offline -> TopToaster.error(context.getString(R.string.socials_offline))
                 }
             }

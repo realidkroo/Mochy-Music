@@ -182,7 +182,7 @@
     <string name="ps_remote_stream_from">Воспроизводится на %1$s с %2$s</string>
     <string name="ps_menu_unknown">неизвестно</string>
     <string name="ps_menu_by_artist">от %1$s</string>
-    <string name="ps_menu_by_artist_on_album">от %1$s — %2$s</string>
+    <string name="ps_menu_by_artist_on_album">от %1$s - %2$s</string>
     <string name="ps_menu_ends_with_song">остановится после трека</string>
     <string name="ps_menu_remaining">осталось %1$s</string>
     <string name="ps_action_like">Нравится</string>
@@ -253,10 +253,10 @@
     <string name="ps_studio_selected">ВЫБРАНО</string>
     <string name="ps_cover_edge_to_edge">Во всю ширину</string>
     <string name="ps_cover_squared">Квадратная</string>
-    <string name="ps_cover_disc_small_full">Диск — внутри — малый</string>
-    <string name="ps_cover_disc_small_label">Диск — этикетка — малый</string>
-    <string name="ps_cover_disc_big_full">Диск — внутри — большой</string>
-    <string name="ps_cover_disc_big_label">Диск — этикетка — большой</string>
+    <string name="ps_cover_disc_small_full">Диск - внутри - малый</string>
+    <string name="ps_cover_disc_small_label">Диск - этикетка - малый</string>
+    <string name="ps_cover_disc_big_full">Диск - внутри - большой</string>
+    <string name="ps_cover_disc_big_label">Диск - этикетка - большой</string>
     <string name="ps_cover_disc_album">Диск + обложка альбома</string>
     <string name="ps_cover_turntable">Виниловый проигрыватель</string>
     <string name="ps_cover_animated_canvas">Анимированный фон</string>

@@ -728,6 +728,10 @@ class CrossmixDirector(
                 }
             } else {
                 errors.clear()
+                if (session.pausedTogether()) {
+                    wakeSignal.first()
+                    continue
+                }
             }
             delay(if (fastLock) FastLockIntervalMs else LockIntervalMs)
         }
@@ -771,6 +775,9 @@ class CrossmixDirector(
         finishSession(session)
     }
 
+    // neither beat nor the end of the overlap can advance while both players are paused
+    private fun Running.pausedTogether() = !incoming.playWhenReady && !outgoing.playWhenReady
+
     private suspend fun releaseOutgoingWhenDone(session: Running) {
         val plan = session.plan
         val outgoing = session.outgoing
@@ -779,13 +786,14 @@ class CrossmixDirector(
                 outgoing.playbackState == Player.STATE_IDLE ||
                 (!outgoing.playWhenReady && outgoing.currentPosition >= plan.outStartMs + plan.effectiveLengthBeats * plan.outBeatMs)
             if (ended || outgoing.currentPosition >= plan.outReleaseMs) break
-            delay(200)
+            if (session.pausedTogether()) wakeSignal.first() else delay(200)
         }
         if (session.released) return
         session.outProcessor.fadeOutNow()
         delay(90)
         if (session.released) return
         session.released = true
+        nudge()
         host.release(outgoing)
         if (running === session) {
             host.onMixingChanged(false)

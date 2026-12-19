@@ -18,8 +18,11 @@ object ImageRetry : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         var result = chain.proceed()
         if (!isFromWeb(chain.request.data)) return result
-        if (result is ErrorResult && worthAnotherTry(result.throwable)) {
-            tryDiskCacheFallback(chain)?.let { return it }
+        if (result is ErrorResult) {
+            tryYtimgFallback(chain, result.throwable)?.let { return it }
+            if (worthAnotherTry(result.throwable)) {
+                tryDiskCacheFallback(chain)?.let { return it }
+            }
         }
         var tries = 0
         for (wait in RetryWaitsMs) {
@@ -32,6 +35,28 @@ object ImageRetry : Interceptor {
         // still failing after every try: says why in logcat (tag Covers), so a blank tile can be traced
         (result as? ErrorResult)?.let { Timber.tag("Covers").w(it.throwable, "Cover still failing after $tries tries") }
         return result
+    }
+
+    // older <720p YouTube videos return 404 for maxresdefault; step down to hq720 (still 16:9) then hqdefault
+    private suspend fun tryYtimgFallback(chain: Interceptor.Chain, error: Throwable): SuccessResult? {
+        if (error !is HttpException || error.response.code != 404) return null
+        val url = chain.request.data as? String ?: return null
+        if (!url.contains("i.ytimg.com") || url.contains("sqp=")) return null
+        val candidates = ytimgFallbacks(url)
+        for (fallback in candidates) {
+            val res = chain.withRequest(chain.request.newBuilder().data(fallback).build()).proceed()
+            if (res is SuccessResult) return res
+        }
+        return null
+    }
+
+    internal fun ytimgFallbacks(url: String): List<String> = when {
+        url.contains("maxresdefault.") -> listOf(
+            url.replace("maxresdefault.", "hq720."),
+            url.replace("maxresdefault.", "hqdefault."),
+        )
+        url.contains("hq720.") -> listOf(url.replace("hq720.", "hqdefault."))
+        else -> emptyList()
     }
 
     // offline or expired cache entries still sit on disk, read them straight without hitting the network

@@ -74,7 +74,6 @@ fun HistoryScreen(
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val queueTitle by playerConnection.queueTitle.collectAsState()
-    val queueItems by playerConnection.queueItems.collectAsState()
 
 
     val title = stringResource(R.string.history)

@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,10 +47,10 @@ import kotlinx.coroutines.launch
 internal enum class PlayerPage { NONE, LYRICS, QUEUE }
 
 // opening from the player has a subtle tactile land, and a fling carries its speed smoothly into it
-private val OpenSpring = spring<Float>(dampingRatio = 0.84f, stiffness = 290f, visibilityThreshold = 0.0005f)
+internal val PlayerPageOpenSpring = spring<Float>(dampingRatio = 0.84f, stiffness = 290f, visibilityThreshold = 0.0005f)
 
 /** Closing back into the card: critically-damped iOS settle into its slot. */
-private val CloseSpring = spring<Float>(dampingRatio = 0.96f, stiffness = 340f, visibilityThreshold = 0.0005f)
+internal val PlayerPageCloseSpring = spring<Float>(dampingRatio = 0.96f, stiffness = 340f, visibilityThreshold = 0.0005f)
 
 /** Switching straight from one page to the other, under a header that stays put: interruptible spring. */
 private val SwitchSpring = com.mochyy.mochymusic.ui.utils.MochyMotion.Morph
@@ -100,13 +101,13 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
     private val lyrics = Animatable(0f)
     private val queue = Animatable(0f)
     private var job: Job? = null
-    private var dragValue = 0f
+    private var dragValue by mutableFloatStateOf(0f)
 
     /** Cover and title moving into the header. Can run a hair past 1 when the open spring lands. */
-    val headerProgress: Float get() = header.value
+    val headerProgress: Float get() = if (dragging) dragValue else header.value
 
-    val lyricsProgress: Float get() = if (linked == PlayerPage.LYRICS) header.value else lyrics.value
-    val queueProgress: Float get() = if (linked == PlayerPage.QUEUE) header.value else queue.value
+    val lyricsProgress: Float get() = if (linked == PlayerPage.LYRICS) headerProgress else lyrics.value
+    val queueProgress: Float get() = if (linked == PlayerPage.QUEUE) headerProgress else queue.value
 
     fun progressOf(target: PlayerPage): Float = when (target) {
         PlayerPage.LYRICS -> lyricsProgress
@@ -119,7 +120,7 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
 
     // how far the target has grown out of the card, unclamped so the open spring's landing reaches the rows, 1 when it isn't growing from the card
     fun cardMorphProgress(target: PlayerPage): Float =
-        if (isCardMorph(target)) header.value else 1f
+        if (isCardMorph(target)) headerProgress else 1f
 
     private fun animatableOf(target: PlayerPage) = if (target == PlayerPage.QUEUE) queue else lyrics
     private fun other(target: PlayerPage) = if (target == PlayerPage.QUEUE) PlayerPage.LYRICS else PlayerPage.QUEUE
@@ -135,6 +136,7 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
         page = target
         job?.cancel()
         job = scope.launch {
+            finishDrag()
             if (linked == target || header.value < 0.001f) {
                 // From the player (or turning round mid-close): grow out of the card.
                 if (linked != target) {
@@ -148,12 +150,12 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
                     try {
                         withFrameNanos { }
                         withFrameNanos { }
-                        header.animateTo(1f, OpenSpring)
+                        header.animateTo(1f, PlayerPageOpenSpring)
                     } finally {
                         preparing = PlayerPage.NONE
                     }
                 } else {
-                    header.animateTo(1f, OpenSpring)
+                    header.animateTo(1f, PlayerPageOpenSpring)
                 }
             } else {
                 // from the other page keep the header steady and pre warm the target page for two frames before crossfading
@@ -172,7 +174,7 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
                     }
                 }
                 coroutineScope {
-                    launch { header.animateTo(1f, OpenSpring) }
+                    launch { header.animateTo(1f, PlayerPageOpenSpring) }
                     launch { animatableOf(target).animateTo(1f, SwitchSpring) }
                     launch { animatableOf(other(target)).animateTo(0f, SwitchSpring) }
                 }
@@ -203,6 +205,7 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
         }
         job?.cancel()
         job = scope.launch {
+            finishDrag()
             if (prepare) {
                 preparingClose = true
                 try {
@@ -220,7 +223,7 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
             }
             val fading = animatableOf(other(linked))
             coroutineScope {
-                launch { header.animateTo(0f, CloseSpring) }
+                launch { header.animateTo(0f, PlayerPageCloseSpring) }
                 launch { fading.animateTo(0f, SwitchSpring) }
             }
         }
@@ -242,7 +245,7 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
 
     // starts a swipe that pulls the target up out of the card, only from the plain player since an open page's list owns vertical drags
     fun beginDrag(target: PlayerPage): Boolean {
-        if (target == PlayerPage.NONE || page != PlayerPage.NONE || header.value > 0.02f) return false
+        if (dragging || target == PlayerPage.NONE || page != PlayerPage.NONE || header.value > 0.02f) return false
         job?.cancel()
         dragValue = header.value
         dragging = true
@@ -270,27 +273,31 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
         if (!dragging) return
         dragValue = (dragValue + delta).coerceIn(0f, 1f)
         if (dragValue > 0.001f && preparing != PlayerPage.NONE) preparing = PlayerPage.NONE
-        val value = dragValue
-        // a snap still queued when the finger lifts would cancel the release spring and leave the page stuck, so it only lands while the drag is on
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { if (dragging) header.snapTo(value) }
     }
 
-    // lets go and opens or falls back by wher it is and how fast it was moving, handing that speed to the spring so the motion carries on, velocity is progress per second and positive opens
+    // the finger drives every layer directly, only the handoff to the spring needs a snap
+    private suspend fun finishDrag() {
+        if (!dragging) return
+        try {
+            header.snapTo(dragValue)
+        } finally {
+            dragging = false
+            preparing = PlayerPage.NONE
+        }
+    }
+
     fun release(velocity: Float) {
         if (!dragging) return
-        dragging = false
-        preparing = PlayerPage.NONE
         val projected = dragValue + velocity * ReleaseProjectionSec
         val open = if (kotlin.math.abs(velocity) > FlingDecides) velocity > 0f else projected > OpenThreshold
         val target = linked
         page = if (open) target else PlayerPage.NONE
         job?.cancel()
-        val from = dragValue
-        job = scope.launch {
-            header.snapTo(from)
+        job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            finishDrag()
             header.animateTo(
                 targetValue = if (open) 1f else 0f,
-                animationSpec = if (open) OpenSpring else CloseSpring,
+                animationSpec = if (open) PlayerPageOpenSpring else PlayerPageCloseSpring,
                 initialVelocity = velocity.coerceIn(-MaxCarriedVelocity, MaxCarriedVelocity),
             )
         }

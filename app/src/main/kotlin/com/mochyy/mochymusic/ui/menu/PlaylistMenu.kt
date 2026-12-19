@@ -29,7 +29,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import com.mochyy.mochymusic.ui.screens.playlist.rememberSongsDownloadState
+import com.mochyy.mochymusic.ui.screens.playlist.toggleSongsDownload
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,10 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.media3.exoplayer.offline.Download
-import androidx.media3.exoplayer.offline.DownloadRequest
-import androidx.media3.exoplayer.offline.DownloadService
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.LocalDownloadUtil
@@ -55,7 +53,6 @@ import com.mochyy.mochymusic.db.entities.SpeedDialItem
 import com.mochyy.mochymusic.db.entities.PlaylistSong
 import com.mochyy.mochymusic.db.entities.Song
 import com.mochyy.mochymusic.extensions.toMediaItem
-import com.mochyy.mochymusic.playback.ExoDownloadService
 import com.mochyy.mochymusic.playlistcover.PlaylistCoverStore
 import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
@@ -108,15 +105,20 @@ fun PlaylistMenu(
         }
     }
 
-    var downloadState by remember {
-        mutableIntStateOf(Download.STATE_STOPPED)
-    }
+    val remoteIds = remember(songs) { songs.filterNot { it.song.isLocal || it.song.localUri != null }.map { it.id } }
+    val downloadState = rememberSongsDownloadState(remoteIds)
 
     val editable: Boolean = playlist.playlist.isEditable == true
 
     val isPinned by remember(database, playlist.id) { database.speedDialDao.isPinned(playlist.id) }.collectAsState(initial = false)
     val resync = rememberPlaylistResync(playlist.id, playlist.playlist.browseId, navController, onDismiss)
     val currentPlaylist = dbPlaylist ?: playlist
+    val imported by remember(database, currentPlaylist.id) { database.importedPlaylist(currentPlaylist.id) }.collectAsState(initial = null)
+    val (sharedPlaylists, canCreateMochyLink) = rememberPlaylistLinkDeps()
+    val mochyUrl = currentPlaylist.playlist.remoteId?.let { com.mochyy.mochymusic.social.SharedPlaylists.webUrl(it) }
+    val ytUrl = remember(currentPlaylist.playlist.browseId, imported) { youtubePlaylistUrl(currentPlaylist.playlist.browseId, imported) }
+    val externalUrl = remember(imported) { externalPlaylistUrl(imported) }
+    val effectiveShareLink = mochyUrl ?: ytUrl ?: externalUrl ?: currentPlaylist.playlist.shareLink
     val profileShare = if (autoPlaylist != true && downloadPlaylist != true) {
         com.mochyy.mochymusic.ui.screens.social.rememberLocalPlaylistProfileShare(
             playlistId = currentPlaylist.id,
@@ -127,25 +129,6 @@ fun PlaylistMenu(
         )
     } else null
 
-    LaunchedEffect(songs) {
-        if (songs.isEmpty()) return@LaunchedEffect
-        downloadUtil.downloads.collect { downloads ->
-            downloadState =
-                if (songs.all { downloads[it.id]?.state == Download.STATE_COMPLETED }) {
-                    Download.STATE_COMPLETED
-                } else if (songs.all {
-                        downloads[it.id]?.state == Download.STATE_QUEUED ||
-                                downloads[it.id]?.state == Download.STATE_DOWNLOADING ||
-                                downloads[it.id]?.state == Download.STATE_COMPLETED
-                    }
-                ) {
-                    Download.STATE_DOWNLOADING
-                } else {
-                    Download.STATE_STOPPED
-                }
-        }
-    }
-
     val menuState = LocalMenuState.current
 
     var showRemoveDownloadDialog by remember {
@@ -153,6 +136,10 @@ fun PlaylistMenu(
     }
 
     if (showRemoveDownloadDialog) {
+        // Finishing during a cancellation prompt must never turn it into deletion.
+        val removalState = remember {
+            if (downloadState == Download.STATE_COMPLETED) Download.STATE_COMPLETED else Download.STATE_DOWNLOADING
+        }
         DefaultDialog(
             onDismiss = { showRemoveDownloadDialog = false },
             content = {
@@ -177,14 +164,7 @@ fun PlaylistMenu(
                 TextButton(
                     onClick = {
                         showRemoveDownloadDialog = false
-                        songs.forEach { song ->
-                            DownloadService.sendRemoveDownload(
-                                context,
-                                ExoDownloadService::class.java,
-                                song.id,
-                                false,
-                            )
-                        }
+                        toggleSongsDownload(downloadUtil, songs, removalState)
                     },
                 ) {
                     Text(text = stringResource(android.R.string.ok))
@@ -478,7 +458,7 @@ fun PlaylistMenu(
                     )
                     resync.menuItem()?.let(::add)
                     profileShare?.let { add(com.mochyy.mochymusic.ui.screens.social.profileShareItem(it, onDismiss)) }
-                    if (downloadPlaylist != true) {
+                    if (downloadPlaylist != true && remoteIds.isNotEmpty()) {
                         add(
                             when (downloadState) {
                                 Download.STATE_COMPLETED -> {
@@ -524,21 +504,7 @@ fun PlaylistMenu(
                                             )
                                         },
                                         onClick = {
-                                            // imported files are already on the phone, with nothing online to download
-                                            songs.filterNot { it.song.isLocal }.forEach { song ->
-                                                val downloadRequest =
-                                                    DownloadRequest
-                                                        .Builder(song.id, song.id.toUri())
-                                                        .setCustomCacheKey(song.id)
-                                                        .setData(song.song.title.toByteArray())
-                                                        .build()
-                                                DownloadService.sendAddDownload(
-                                                    context,
-                                                    ExoDownloadService::class.java,
-                                                    downloadRequest,
-                                                    false,
-                                                )
-                                            }
+                                            toggleSongsDownload(downloadUtil, songs, Download.STATE_STOPPED)
                                         }
                                     )
                                 }
@@ -562,7 +528,44 @@ fun PlaylistMenu(
                             )
                         )
                     }
-                    playlist.playlist.shareLink?.let { shareLink ->
+                    if (autoPlaylist != true && downloadPlaylist != true && (currentPlaylist.playlist.remoteId != null || canCreateMochyLink)) {
+                        add(
+                            copyMochyPlaylistLinkItem(
+                                context = context,
+                                title = currentPlaylist.playlist.name,
+                                existingRemoteId = currentPlaylist.playlist.remoteId,
+                                onCreateLink = { done -> sharedPlaylists.shareLinkSoon(currentPlaylist.id, done) },
+                                onDismiss = onDismiss,
+                            )
+                        )
+                    }
+                    if (ytUrl != null) {
+                        add(
+                            copyYouTubePlaylistLinkItem(
+                                context = context,
+                                title = currentPlaylist.playlist.name,
+                                ytUrl = ytUrl,
+                                onDismiss = onDismiss,
+                            )
+                        )
+                    } else if (externalUrl != null) {
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(text = stringResource(R.string.copy_link)) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.link),
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    copyPlaylistLink(context, currentPlaylist.playlist.name, externalUrl, R.string.link_copied)
+                                    onDismiss()
+                                }
+                            )
+                        )
+                    }
+                    effectiveShareLink?.let { shareLink ->
                         add(
                             Material3MenuItemData(
                                 title = { Text(text = stringResource(R.string.share)) },

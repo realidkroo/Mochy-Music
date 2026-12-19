@@ -74,6 +74,17 @@ import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.rememberPreference
 
+// wait for an actual search before loading the catalog, then resolve the labels off the keyboard frame
+@Composable
+internal fun rememberSettingsSearch(query: String): List<SettingsEntry> {
+    if (query.isBlank()) return emptyList()
+    val context = LocalContext.current
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales.toLanguageTags()
+    return androidx.compose.runtime.produceState<List<SettingsEntry>>(emptyList(), context, locale, query) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { searchSettings(context, query) }
+    }.value
+}
+
 internal val BubbleColor = Color(0xFF1C1C1E)
 private val SelectedBubbleColor = Color(0xFF3A3A3E)
 
@@ -138,6 +149,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
     }
 
     val context = LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(context) { refreshPlaybackBatteryStatus(context) }
     // keep phone link dormant when nothing is paired so opening settings never spins up its server
     val linkLive by com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.collectAsState()
     val linkActive = remember(context, linkLive) {
@@ -149,9 +161,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
     val steeredSections = steeredDevice?.let { com.mochyy.mochymusic.ui.screens.devices.rememberSteeredSections(it) } ?: emptyList()
     // picked off the main thread so opening settings never stalls on system ipc
     val recommendations = rememberRecommendations(context)
-    val results = remember(query.text, context, steeredDevice) {
-        if (steeredDevice != null) emptyList() else searchSettings(context, query.text)
-    }
+    val results = if (steeredDevice == null) rememberSettingsSearch(query.text) else emptyList()
     val steeredResults = remember(query.text, steeredSections, steeredDevice) {
         val q = query.text.trim()
         if (steeredDevice == null || q.isEmpty()) emptyList()

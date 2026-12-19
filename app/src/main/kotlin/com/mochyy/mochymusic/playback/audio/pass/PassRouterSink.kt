@@ -41,6 +41,16 @@ class PassRouterSink(
     private var lastChannels: IntArray? = null
     private var decidedAt = -1
     private var playing = false
+    private var playerVolume = 1f
+    private var normalVolume = Float.NaN
+
+    private fun applyNormalVolume() {
+        val level = playerVolume * pass.handoverGain
+        if (normalVolume != level) {
+            normal.setVolume(level)
+            normalVolume = level
+        }
+    }
 
     override fun getFormatSupport(format: Format): Int {
         // a hi-res song is asked for as float while it could go exclusive: 24 bits fit a float whole
@@ -95,10 +105,12 @@ class PassRouterSink(
     }
 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
+        if (pass.volumeFault) return false
         // an effect, the switch or the dac changed mid-song: the song carries on wherever it may go now
         if (decidedAt != pass.generation && retiring == null && !pendingConfigure) lastFormat?.let { route(it, fresh = false) }
         if (!prepareActive()) return false
         if (active !== exclusive) {
+            applyNormalVolume()
             return active.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
         }
         return try {
@@ -154,6 +166,11 @@ class PassRouterSink(
 
     /** the exclusive output failed: the song goes on the normal way from this buffer, with no error shown */
     private fun fallBack(failure: PassFailure) {
+        if (failure is VolumeFailure) {
+            pass.stopForVolumeFault(failure)
+            exclusive.reset()
+            return
+        }
         val format = lastFormat ?: return
         Timber.tag("AudioPass").i("exclusive output stopped: ${failure.message}")
         pass.failed(format, configuredSource, failure.message ?: "")
@@ -224,6 +241,7 @@ class PassRouterSink(
         pendingConfigure = false
         configuredSource = null
         normal.reset()
+        normalVolume = Float.NaN
         exclusive.reset()
         active = normal
     }
@@ -271,7 +289,8 @@ class PassRouterSink(
     override fun setOffloadDelayPadding(delayInFrames: Int, paddingInFrames: Int) = normal.setOffloadDelayPadding(delayInFrames, paddingInFrames)
     override fun getFormatOffloadSupport(format: Format) = normal.getFormatOffloadSupport(format)
     override fun setVolume(volume: Float) {
-        normal.setVolume(volume)
-        exclusive.setVolume(volume)
+        playerVolume = if (volume.isFinite()) volume.coerceIn(0f, 1f) else 0f
+        applyNormalVolume()
+        exclusive.setVolume(playerVolume)
     }
 }

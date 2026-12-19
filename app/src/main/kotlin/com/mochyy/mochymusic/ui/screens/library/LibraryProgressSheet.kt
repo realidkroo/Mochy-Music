@@ -165,10 +165,19 @@ private fun TransferRow(item: TransferItem) {
     }
 }
 
-/** Stops the downloads still going. Greyed out once nothing is left to stop. */
+/** Retry only failed songs once automatic recovery has finished. */
 @Composable
 private fun CancelDownloadsButton(batchFlow: StateFlow<TransferBatch>, onCancel: () -> Unit) {
     val batch by batchFlow.collectAsState()
+    if (!batch.isRunning && batch.items.any { it.state == TransferState.Failed }) {
+        val util = com.mochyy.mochymusic.LocalDownloadUtil.current
+        SheetPillButton(
+            text = stringResource(R.string.retry),
+            enabled = !com.mochyy.mochymusic.utils.OfflineMode.isOn,
+            onClick = { util.retryFailures(batch) },
+        )
+        return
+    }
     SheetPillButton(
         text = stringResource(R.string.lib_transfer_cancel_all),
         enabled = batch.isRunning,

@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.library
 
+import com.mochyy.mochymusic.ui.component.playlistDrop
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -138,6 +139,7 @@ fun <T> LibraryEntityListScreen(
                     is IndexedRow.Entry -> rowWrapper(row.item) {
                         val active = playingIdOf != null && nowPlaying?.id == playingIdOf(row.item)
                         LibraryListRow(
+                            modifier = Modifier.playlistDrop(row.item as? com.mochyy.mochymusic.db.entities.Playlist),
                             title = nameOf(row.item),
                             subtitle = subtitleOf(row.item),
                             thumbnailUrl = thumbnailOf(row.item),

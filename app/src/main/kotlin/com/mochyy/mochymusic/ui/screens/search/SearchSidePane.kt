@@ -81,12 +81,26 @@ fun SearchSidePane(
     val pauseSearchHistory by rememberPreference(PauseSearchHistoryKey, defaultValue = false)
     val offlineMode by rememberPreference(OfflineModeKey, defaultValue = false)
     val catalogAvailable by com.mochyy.mochymusic.backend.CatalogBackend.isAvailable.collectAsState()
-    val localOnlySearch = offlineMode || !catalogAvailable
+    val modules = playerConnection?.service?.sourceModules
+    val entries = modules?.entries?.collectAsState()?.value
+    val plan by com.mochyy.mochymusic.modules.graph.AppRoutes.plan.collectAsState()
+    val providers = remember(entries, plan, offlineMode) {
+        if (offlineMode) emptyList() else modules?.searchable().orEmpty()
+    }
+    val preferred = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val selected = providers.firstOrNull { it.first == preferred.value }
+    val localOnlySearch = offlineMode || (selected == null && !catalogAvailable && com.mochyy.mochymusic.modules.graph.AppRoutes.searchSources().isEmpty())
     val profilePicStr by rememberPreference(ProfilePicUriKey, defaultValue = "")
 
     val suggestionViewModel: OnlineSearchSuggestionViewModel = hiltViewModel()
-    val suggestionState by suggestionViewModel.viewState.collectAsState()
-    LaunchedEffect(query.text) { suggestionViewModel.query.value = query.text }
+    val suggestionState = if (selected == null) suggestionViewModel.viewState.collectAsState().value
+        else com.mochyy.mochymusic.viewmodels.SearchSuggestionViewState()
+    val peopleViewModel: com.mochyy.mochymusic.viewmodels.PeopleSearchViewModel = hiltViewModel()
+    val peopleState by peopleViewModel.state.collectAsState()
+    LaunchedEffect(query.text, selected) {
+        if (selected == null) suggestionViewModel.query.value = query.text
+        peopleViewModel.query.value = if (selected == null) query.text else ""
+    }
 
     val listState = rememberLazyListState()
     val glassState = remember { GlassState() }
@@ -98,7 +112,7 @@ fun SearchSidePane(
         if (text.isNotEmpty()) {
             focusManager.clearFocus()
             if (!localOnlySearch) {
-                when (val parsed = MediaUrlParser.parse(text)) {
+                when (val parsed = if (selected == null) MediaUrlParser.parse(text) else null) {
                     is MediaUrlParser.ParsedUrl.Track ->
                         playerConnection?.playQueue(YouTubeQueue.radio(parsed.id))
                     is MediaUrlParser.ParsedUrl.Artist ->
@@ -107,7 +121,7 @@ fun SearchSidePane(
                         navController.navigate("album/${parsed.id}")
                     is MediaUrlParser.ParsedUrl.Playlist ->
                         navController.navigate("online_playlist/${parsed.id}")
-                    null -> navController.navigate(searchRoute(text)) {
+                    null -> navController.navigate(searchRoute(text, selected?.first)) {
                         popUpTo(Screens.Search.route)
                         launchSingleTop = true
                     }
@@ -142,7 +156,10 @@ fun SearchSidePane(
                 .background(SearchColors.page(pureBlack))
                 .glassRoot(glassState, isActive = { collapse.value > 0.01f }),
         ) {
-            SearchActiveContent(
+            val top = searchActiveTopPadding() + if (providers.isEmpty()) 0.dp else 52.dp
+            if (selected != null) ProviderResults(selected.first, query.text, top, 0.dp, typing = true, listState = listState,
+                extra = searchTopBarHeight() - searchActiveTopPadding())
+            else SearchActiveContent(
                 listState = listState,
                 query = query.text,
                 state = suggestionState,
@@ -152,7 +169,11 @@ fun SearchSidePane(
                     coroutineScope.launch(Dispatchers.IO) { database.query { delete(entry) } }
                 },
                 navController = navController,
-                topPadding = searchTopBarHeight(withTitle = true),
+                topPadding = top,
+                expandedTop = searchTopBarHeight() - searchActiveTopPadding(),
+                people = peopleState.people,
+                myId = peopleState.myId,
+                onToggleFollow = peopleViewModel::toggleFollow,
             )
         }
 
@@ -161,6 +182,15 @@ fun SearchSidePane(
             progressProvider = { collapse.value },
             pureBlack = pureBlack,
             title = stringResource(R.string.search),
+            below = if (providers.isEmpty()) null else {
+                {
+                    SearchCategoryRow(
+                        categories = listOf(stringResource(if (localOnlySearch) R.string.filter_library else R.string.search)) + providers.map { it.second },
+                        selectedIndex = providers.indexOf(selected) + 1,
+                        onSelect = { preferred.value = providers.getOrNull(it - 1)?.first },
+                    )
+                }
+            },
             trailing = {
                 val menuState = LocalMenuState.current
                 val (anchorMod, openPopup) = rememberProfilePopupAnchor(

@@ -78,6 +78,7 @@ internal val LocalizedSettingsTitles = mapOf(
     "Animation" to R.string.appearance_animation,
     "Lyrics animation" to R.string.appearance_lyrics_animation,
     "Larp mode" to R.string.larp_mode,
+    "Preload mochy" to R.string.settings_preload_animations,
     "Haptics" to R.string.settings_haptics,
     "Haptic sensitivity" to R.string.settings_haptics_sensitivity,
     "Disable App Updates notice" to R.string.settings_updates_notice,
@@ -96,6 +97,10 @@ internal val LocalizedSettingsTitles = mapOf(
     "Don't skip on failure" to R.string.settings_dont_skip_failure,
     "Skip timeout failure" to R.string.settings_skip_timeout,
     "Skip Silence" to R.string.playback_skip_silence,
+    "Preload from modules" to R.string.settings_preload_modules,
+    "Whole next song" to R.string.settings_preload_whole,
+    "Songs ahead" to R.string.settings_preload_ahead,
+    "Seconds ahead" to R.string.settings_preload_seconds,
     "Audio format badge" to R.string.appearance_format_badge,
     "Show sample rate" to R.string.appearance_sample_rate,
     "Always enable Youtube background" to R.string.appearance_youtube_background,
@@ -172,6 +177,7 @@ internal val SettingsIndex = listOf(
     // App behaviour
     SettingsEntry("App behaviour", "App behaviour", "general_settings", "general app language updates network data library privacy"),
     SettingsEntry("Larp mode", "App behaviour", "general_settings", "larp 67 flac 768 khz wadax atlantis dac hi-res lossless bit-perfect flex"),
+    SettingsEntry("Preload mochy", "App behaviour", "general_settings", "preload motion startup loading smooth transitions blur performance", R.string.settings_preload_animations),
     SettingsEntry("App language", "App behaviour", "general_settings", "language bahasa locale device system indonesia english translate", R.string.app_language),
     SettingsEntry("Haptics", "App behaviour", "general_settings", "haptics vibration tactile feedback touch buzz click feel disable off", R.string.settings_haptics),
     SettingsEntry("Haptic sensitivity", "App behaviour", "general_settings", "haptic sensitivity strength gentle strong vibration tactile intensity", R.string.settings_haptics_sensitivity),
@@ -197,6 +203,13 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Keep shuffle on", "Playback", PlaybackSettingsRoute, "shuffle persistent random keep new playlist"),
     SettingsEntry("Up next from", "Playback", PlaybackSettingsRoute, "up next autoplay radio queue recommendations station apple music youtube library", R.string.settings_up_next_from),
     SettingsEntry("Skip Silence", "Playback", PlaybackSettingsRoute, "silence trim gap interval"),
+    SettingsEntry("Preload from source modules", "Playback", PlaybackSettingsRoute, "preload prefetch next song module provider source data smooth skip"),
+    SettingsEntry("Preload the whole next song", "Playback", PlaybackSettingsRoute, "preload prefetch whole full next song wifi download data"),
+    SettingsEntry("Whole song on mobile data", "Playback", PlaybackSettingsRoute, "preload prefetch whole full next song mobile cellular unlimited data metered"),
+    SettingsEntry("Songs ahead to preload", "Playback", PlaybackSettingsRoute, "preload prefetch songs ahead queue upcoming count data"),
+    SettingsEntry("Seconds of next song to preload", "Playback", PlaybackSettingsRoute, "preload prefetch seconds buffer length next song data"),
+    SettingsEntry("Songs ahead on mobile data", "Playback", PlaybackSettingsRoute, "preload prefetch songs ahead mobile cellular data metered"),
+    SettingsEntry("Seconds on mobile data", "Playback", PlaybackSettingsRoute, "preload prefetch seconds mobile cellular data metered"),
     SettingsEntry("Don't skip on failure", "Playback", PlaybackSettingsRoute, "fail stream error stay skip"),
     SettingsEntry("Skip timeout failure", "Playback", PlaybackSettingsRoute, "skip timeout seconds failed stream"),
 
@@ -280,9 +293,9 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Passcode lock", "Security & privacy", SecuritySettingsRoute, "lock pin passcode password profile start open", R.string.security_passcode_lock),
     SettingsEntry("Hide from screenshots", "Security & privacy", SecuritySettingsRoute, "screenshot screen recording record black secure recents preview drm", R.string.disable_screenshot),
     SettingsEntry("Block audio recording", "Security & privacy", SecuritySettingsRoute, "audio record capture screen recorder rip drm internal sound", R.string.security_block_audio),
+    SettingsEntry("Allow untrusted script modules", "Security & privacy", SecuritySettingsRoute, "unsigned unverified script zip sandbox modules permission", R.string.security_allow_unverified),
     SettingsEntry("Allow HTTP", "Security & privacy", SecuritySettingsRoute, "http plain cleartext termux localhost 127.0.0.1 local server port home network lan nas tailscale self hosted module", R.string.security_allow_http),
     SettingsEntry("Local network & Tailscale", "Security & privacy", SecuritySettingsRoute, "local network lan tailscale nas home server navidrome self hosted module", R.string.module_local_network),
-    SettingsEntry("Allow unverified script modules", "Security & privacy", SecuritySettingsRoute, "unverified unsigned script code module bypass signing key sideload third party apk", R.string.security_allow_unverified),
 
     // Experimental & devices
     SettingsEntry("Device integration", "Import & sync", DeviceIntegrationRoute, "tv television android tv google tv phone tablet car head unit pair link sync stream downloads big screen remote control devices"),
@@ -292,6 +305,7 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Cipher", "Experimental", "experimental_settings", "player script signature refresh"),
     SettingsEntry("Playback diagnostics", "Experimental", "experimental_settings", "logs potoken stream client debug"),
     SettingsEntry("Repeat initial setup", "Experimental", "experimental_settings", "onboarding wizard setup"),
+    SettingsEntry("Cache floatie", "Experimental", "experimental_settings", "cache cached saved preload overlay floating debug buffer"),
     SettingsEntry("Show where songs play from", "Experimental", "experimental_settings", "source banner toast apple music monochrome youtube"),
     SettingsEntry("Force playback", "Experimental", "experimental_settings", "fallback skip error stream failed youtube"),
 )
@@ -302,24 +316,22 @@ private data class IndexedSetting(
     val localizedPage: String,
 )
 
-@Volatile
-private var cachedCatalogLocale: String? = null
+private data class CatalogIndex(val locale: String, val entries: List<IndexedSetting>)
 
 @Volatile
-private var cachedCatalogIndex: List<IndexedSetting>? = null
+private var cachedCatalogIndex: CatalogIndex? = null
 
 // resolve every setting's localized title and page name once per locale so typing never calls getString 200 times per keystroke
 private fun indexedSettings(context: Context): List<IndexedSetting> {
     val locale = context.resources.configuration.locales.toLanguageTags()
     val existing = cachedCatalogIndex
-    if (existing != null && cachedCatalogLocale == locale) return existing
+    if (existing?.locale == locale) return existing.entries
     val built = SettingsIndex.map { entry ->
         val locTitle = (entry.titleRes ?: LocalizedSettingsTitles[entry.title])?.let(context::getString).orEmpty()
         val locPage = (entry.pageRes ?: LocalizedSettingsPages[entry.page])?.let(context::getString).orEmpty()
         IndexedSetting(entry, locTitle, locPage)
     }
-    cachedCatalogLocale = locale
-    cachedCatalogIndex = built
+    cachedCatalogIndex = CatalogIndex(locale, built)
     return built
 }
 

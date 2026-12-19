@@ -150,7 +150,7 @@ class ServiceSyncEngine @Inject constructor(
         scope.launch {
             if (!ServiceIntegrationBackend.isSignedIn(serviceId)) return@launch
             if (!context.isInternetConnected()) {
-                updateStatus(serviceId) { it.copy(message = "Offline — history sync will resume when connected.") }
+                updateStatus(serviceId) { it.copy(message = "Offline - history sync will resume when connected.") }
                 return@launch
             }
             mutexFor(serviceId).withLock {

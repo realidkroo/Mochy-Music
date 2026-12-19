@@ -16,6 +16,7 @@ import com.mochyy.mochymusic.module.catalog.IpVersion
 
 val IsFirstRunKey = booleanPreferencesKey("isFirstRun")
 val EnableHighRefreshRateKey = booleanPreferencesKey("enableHighRefreshRate")
+val PreloadAnimationsKey = booleanPreferencesKey("preloadAnimations")
 val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
 val SelectedThemeColorKey = intPreferencesKey("selectedThemeColor")
 val DarkModeKey = stringPreferencesKey("darkMode")
@@ -370,13 +371,28 @@ val SkipBlendKey = booleanPreferencesKey("skipBlend")
 val SkipBlendAheadKey = intPreferencesKey("skipBlendAhead")
 const val SkipBlendAheadMax = 4
 
+// preloading, settings > playback > preloading; how it works is in docs/notes/preloading.md
+// look the next songs up on the source modules too when one comes before youtube
+val PreloadModulesKey = booleanPreferencesKey("preloadModules")
+// when the whole next song is saved and not just its start, off unless the user picks wifi or always
+val PreloadWholeSongKey = stringPreferencesKey("preloadWholeSongWhen")
+enum class PreloadWholeSong { OFF, WIFI, ALWAYS }
+// how many songs coming up are preloaded, 1 by default; data saver and mobile data keep it at 1
+val PreloadAheadKey = intPreferencesKey("preloadAhead")
+const val PreloadAheadMax = 4
+// how many seconds of each of them are saved, mobile data saves half as much
+val PreloadSecondsKey = intPreferencesKey("preloadSeconds")
+const val PreloadSecondsDefault = 20
+const val PreloadSecondsMin = 5
+const val PreloadSecondsMax = 60
+
 // a music video plays its song's studio upload when there is one, without the video's skits and sound effects
 val StudioForVideosKey = booleanPreferencesKey("studioForVideos")
 // fast start: youtube starts a song at once while a lossless provider ahead of it is asked, then the lossless copy fades in
 val FastStartUpgradeKey = booleanPreferencesKey("fastStartUpgrade")
 // how long a provider gets to answer and a lossless copy to load before mochy moves on, in seconds
 val ProviderWaitKey = intPreferencesKey("providerWaitSeconds")
-const val ProviderWaitDefaultSeconds = 15
+const val ProviderWaitDefaultSeconds = 8
 const val ProviderWaitMinSeconds = 5
 const val ProviderWaitMaxSeconds = 60
 
@@ -521,6 +537,9 @@ val AlbumCanvasEnabledKey = booleanPreferencesKey("albumCanvasEnabled")
 val UpdatePromptSnoozedAtKey = longPreferencesKey("update_prompt_snoozed_at")
 
 val ShowStreamSourceToastKey = booleanPreferencesKey("show_stream_source_toast")
+
+// a debug floatie over the app with how much of the playing song and the next ones is saved
+val CacheFloatieKey = booleanPreferencesKey("cacheFloatie")
 /** A song a source module or Monochrome can't play falls back to YouTube, and one nothing can play is skipped. */
 val ForcePlaybackKey = booleanPreferencesKey("forcePlayback")
 
@@ -600,6 +619,9 @@ enum class SongSortType {
 
 enum class PlaylistSongSortType {
     CUSTOM,
+    YEAR,
+    ALBUM,
+    DURATION,
     CREATE_DATE,
     NAME,
     ARTIST,
@@ -1434,10 +1456,11 @@ val AmazonMusicInstancesKey = stringPreferencesKey("amazon_music_instances_list"
 val StreamingInstancesKey = stringPreferencesKey("streamingInstances")
 val QobuzInstancesKey = stringPreferencesKey("qobuzInstances")
 val MonochromeInstancesKey = stringPreferencesKey("monochromeInstances")
-// the monochrome support sheet: songs played from it on the day counted, that day, and the day the sheet last came up
+// the monochrome support sheet: songs played from it on the day counted, that day, and the day & play milestone the sheet last came up for
 val MonochromeSongsTodayKey = intPreferencesKey("monochromeSongsToday")
 val MonochromeSongsDayKey = longPreferencesKey("monochromeSongsDay")
 val MonochromeSupportShownDayKey = longPreferencesKey("monochromeSupportShownDay")
+val MonochromeSupportShownCountKey = intPreferencesKey("monochromeSupportShownCount")
 
 val MusicHapticsEnabledKey = booleanPreferencesKey("musicHapticsEnabled")
 val MusicHapticsSensitivityKey = stringPreferencesKey("musicHapticsSensitivity")

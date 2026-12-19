@@ -100,10 +100,19 @@ class AmbientColors internal constructor(private val scope: CoroutineScope) {
         return Color((a.red + b.red) / 2f, (a.green + b.green) / 2f, (a.blue + b.blue) / 2f)
     }
 
-    // the still picture's colours; they show unless a video or an animated cover is feeding its own
-    fun picture(colors: List<Color>) {
+    // update picture tones, snapping immediately when offscreen so hidden pages skip fade coroutines
+    fun picture(colors: List<Color>, animate: Boolean = true) {
         picture = colors
-        if (!isLive) ease(colors)
+        if (!isLive) {
+            if (animate) ease(colors) else snap(colors)
+        }
+    }
+
+    private fun snap(next: List<Color>) {
+        if (next.size < ToneCount) return
+        fade?.cancel()
+        target = next
+        shownTones = next
     }
 
     // a frame of the playing video or animated cover
@@ -158,42 +167,25 @@ fun rememberAmbientColors(): AmbientColors {
     return remember(scope) { AmbientColors(scope) }
 }
 
-// feeds [colors] the picture's colours whenever the song's picture changes, read off the main thread
+// feeds picture tones when artwork changes, snapping when the surface is not visible
 @Composable
-fun FollowPicture(colors: AmbientColors, url: String?) {
+fun FollowPicture(
+    colors: AmbientColors,
+    url: String?,
+    animateWhenVisible: () -> Boolean = { true },
+) {
     val context = LocalContext.current
+    val currentAnimate by androidx.compose.runtime.rememberUpdatedState(animateWhenVisible)
     LaunchedEffect(colors, url) {
         colors.forgetLive()
         val tones = pictureTones(context, url ?: return@LaunchedEffect) ?: return@LaunchedEffect
-        colors.picture(tones)
+        colors.picture(tones, animate = currentAnimate())
     }
 }
 
-private val pictureCache = LruCache<String, List<Color>>(48)
-
-// the four tones of a cover picture, worked out once per picture
-suspend fun pictureTones(context: Context, url: String): List<Color>? {
-    pictureCache.get(url)?.let { return it }
-    val bitmap = withContext(Dispatchers.IO) {
-        runCatching {
-            val request = ImageRequest.Builder(context)
-                .data(url.resize(PicturePx * 2, PicturePx * 2))
-                .size(PicturePx, PicturePx)
-                .allowHardware(false)
-                .memoryCachePolicy(coil3.request.CachePolicy.DISABLED)
-                .build()
-            context.imageLoader.execute(request).image?.toBitmap()
-        }.getOrNull()
-    } ?: return null
-    return withContext(Dispatchers.Default) {
-        val w = bitmap.width
-        val h = bitmap.height
-        if (w <= 0 || h <= 0) return@withContext null
-        val pixels = IntArray(w * h)
-        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-        ambientTones(pixels, w, h)
-    }?.also { pictureCache.put(url, it) }
-}
+// reuse shared artwork palette repository so ambient tones never trigger a duplicate cover fetch or decode
+suspend fun pictureTones(context: Context, url: String): List<Color>? =
+    com.mochyy.mochymusic.ui.theme.ArtworkPaletteRepository.load(context, url)?.ambientTones
 
 // four tones and the glare from a frame's pixels, inside any black bars ([insetX] and [insetY] are the share cut off each side)
 internal fun ambientTones(pixels: IntArray, width: Int, height: Int, insetX: Float = 0f, insetY: Float = 0f): List<Color> {

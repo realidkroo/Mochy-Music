@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,11 +32,22 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.ui.res.pluralStringResource
+import kotlin.math.roundToInt
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.DontSkipOnFailureKey
 import com.mochyy.mochymusic.constants.MixWithOtherAppsKey
 import com.mochyy.mochymusic.constants.PauseOnMute
+import com.mochyy.mochymusic.constants.PreloadModulesKey
+import com.mochyy.mochymusic.constants.PreloadAheadKey
+import com.mochyy.mochymusic.constants.PreloadSecondsKey
+import com.mochyy.mochymusic.constants.PreloadSecondsDefault
+import com.mochyy.mochymusic.constants.PreloadSecondsMin
+import com.mochyy.mochymusic.constants.PreloadSecondsMax
+import com.mochyy.mochymusic.constants.PreloadAheadMax
+import com.mochyy.mochymusic.constants.PreloadWholeSong
+import com.mochyy.mochymusic.constants.PreloadWholeSongKey
 import com.mochyy.mochymusic.constants.PersistentQueueKey
 import com.mochyy.mochymusic.constants.PersistentShuffleAcrossQueuesKey
 import com.mochyy.mochymusic.constants.ResumeOnBluetoothConnectKey
@@ -44,11 +55,14 @@ import com.mochyy.mochymusic.constants.SkipSilenceKey
 import com.mochyy.mochymusic.constants.StopPlaybackOnTaskRemovedKey
 import com.mochyy.mochymusic.constants.StreamFailureTimeoutKey
 import com.mochyy.mochymusic.ui.component.DefaultPlayerSeekBarSlider
+import com.mochyy.mochymusic.ui.screens.audiolab.LabSegmented
 import com.mochyy.mochymusic.ui.component.SettingsItem
-import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
+import com.mochyy.mochymusic.ui.component.LazySubSettingsScaffold
+import com.mochyy.mochymusic.ui.component.SettingsHighlight
 import com.mochyy.mochymusic.ui.component.SubSettingsSearchBar
 import com.mochyy.mochymusic.ui.screens.settings.appmanager.showSlotSheet
 import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
 
 const val PlaybackSettingsRoute = "playback_settings"
@@ -58,16 +72,28 @@ const val PlaybackSettingsRoute = "playback_settings"
 fun PlaybackSettingsScreen(navController: NavController) {
     var query by remember { mutableStateOf("") }
 
-    SubSettingsScaffold(
+    // search links need the requested row laid out immediately so it can scroll into view
+    val revealRow = remember { SettingsHighlight.pending != null }
+    LazySubSettingsScaffold(
         title = stringResource(R.string.settings_playback_category),
         onBack = { navController.navigateUp() },
         searchBar = { SubSettingsSearchBar(query = query, onQueryChange = { query = it }) },
     ) {
-        SettingsSection(stringResource(R.string.settings_section_listening), (listeningItems() + upNextItems(navController)).matching(query))
-        SettingsSection(stringResource(R.string.settings_section_failures), failureItems().matching(query))
-        SettingsSection(stringResource(R.string.settings_related), relatedItems(navController).matching(query))
-        Spacer(Modifier.height(140.dp))
+        //main playback settings.
+        item("listening") {
+            SettingsSection(stringResource(R.string.settings_section_listening), (listeningItems() + upNextItems(navController)).matching(query))
+            if (revealRow) PlaybackExtras(navController, query)
+        }
+        if (!revealRow) item("extras") { PlaybackExtras(navController, query) }
+        item("footer") { Spacer(Modifier.height(140.dp)) }
     }
+}
+
+@Composable
+private fun PlaybackExtras(navController: NavController, query: String) {
+    SettingsSection(stringResource(R.string.settings_section_preload), preloadItems().matching(query))
+    SettingsSection(stringResource(R.string.settings_section_failures), failureItems().matching(query))
+    SettingsSection(stringResource(R.string.settings_related), relatedItems(navController).matching(query))
 }
 
 // where up next comes from once the queue runs out: the app graph's queue slot, in its sheet
@@ -121,18 +147,10 @@ private fun listeningItems(): List<SettingsItem> {
     val (persistentShuffle, onPersistentShuffleChange) = rememberPreference(PersistentShuffleAcrossQueuesKey, defaultValue = true)
     val (skipSilence, onSkipSilenceChange) = rememberPreference(SkipSilenceKey, defaultValue = false)
     val context = LocalContext.current
-    var batteryUnrestricted by remember { mutableStateOf(true) }
     val batteryScope = rememberCoroutineScope()
-    LaunchedEffect(context) {
-        batteryUnrestricted = withContext(Dispatchers.IO) {
-            isBatteryUnrestricted(context)
-        }
-    }
     // asked again on the way back from android's prompt, so the row leaves once it's allowed
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        batteryScope.launch(Dispatchers.IO) {
-            batteryUnrestricted = isBatteryUnrestricted(context)
-        }
+        batteryScope.launch { refreshPlaybackBatteryStatus(context) }
     }
     return listOf(
         switchItem(
@@ -198,9 +216,14 @@ private fun listeningItems(): List<SettingsItem> {
     )
 }
 
-// unknown counts as allowed, so the row never nags where android can't say
-private fun isBatteryUnrestricted(context: Context): Boolean =
-    context.getSystemService<PowerManager>()?.isIgnoringBatteryOptimizations(context.packageName) != false
+// check from the settings grid so the battery row doesn't push other rows down mid transition
+private var batteryUnrestricted by mutableStateOf(true)
+
+internal suspend fun refreshPlaybackBatteryStatus(context: Context) {
+    batteryUnrestricted = withContext(Dispatchers.IO) {
+        context.getSystemService<PowerManager>()?.isIgnoringBatteryOptimizations(context.packageName) != false
+    }
+}
 
 // android's own allow prompt first, then the battery list or the app's page on phones that hide it
 @SuppressLint("BatteryLife")
@@ -214,6 +237,75 @@ private fun askToRunInBackground(context: Context) {
     for (intent in tries) {
         if (runCatching { context.startActivity(intent) }.isSuccess) return
     }
+}
+
+// getting the next songs ready ahead of time, docs/notes/preloading.md has how it works; mobile data takes one song and half the seconds by itself
+@Composable
+private fun preloadItems(): List<SettingsItem> {
+    val (modules, onModulesChange) = rememberPreference(PreloadModulesKey, defaultValue = true)
+    val (wholeSong, onWholeSongChange) = rememberEnumPreference(PreloadWholeSongKey, defaultValue = PreloadWholeSong.OFF)
+    val (songs, onSongsChange) = rememberPreference(PreloadAheadKey, defaultValue = 1)
+    val (seconds, onSecondsChange) = rememberPreference(PreloadSecondsKey, defaultValue = PreloadSecondsDefault)
+    return listOf(
+        switchItem(
+            key = "Preload from modules",
+            title = stringResource(R.string.settings_preload_modules),
+            icon = painterResource(R.drawable.download),
+            checked = modules,
+            onCheckedChange = onModulesChange,
+        ),
+        SettingsItem(
+            title = { Text(stringResource(R.string.settings_preload_whole)) },
+            highlightKey = "Whole next song",
+            searchText = stringResource(R.string.settings_preload_whole),
+            description = {
+                LabSegmented(
+                    options = listOf(
+                        stringResource(R.string.settings_preload_whole_off),
+                        stringResource(R.string.settings_preload_whole_wifi),
+                        stringResource(R.string.settings_preload_whole_always),
+                    ),
+                    selectedIndex = wholeSong.ordinal,
+                    onSelect = { onWholeSongChange(PreloadWholeSong.entries[it]) },
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            },
+            icon = painterResource(R.drawable.music_note),
+            iconShape = CircleShape,
+        ),
+        SettingsItem(
+            title = { ValueTitle(stringResource(R.string.settings_preload_ahead), pluralStringResource(R.plurals.settings_blend_ahead_value, songs, songs)) },
+            highlightKey = "Songs ahead",
+            searchText = stringResource(R.string.settings_preload_ahead),
+            description = {
+                DefaultPlayerSeekBarSlider(
+                    value = songs.toFloat(),
+                    onValueChange = { onSongsChange(it.roundToInt().coerceIn(1, PreloadAheadMax)) },
+                    valueRange = 1f..PreloadAheadMax.toFloat(),
+                    steps = PreloadAheadMax - 2,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            },
+            icon = painterResource(R.drawable.queue_music),
+            iconShape = CircleShape,
+        ),
+        SettingsItem(
+            title = { ValueTitle(stringResource(R.string.settings_preload_seconds), stringResource(R.string.settings_seconds_short, seconds)) },
+            highlightKey = "Seconds ahead",
+            searchText = stringResource(R.string.settings_preload_seconds),
+            description = {
+                DefaultPlayerSeekBarSlider(
+                    value = seconds.toFloat(),
+                    onValueChange = { onSecondsChange((it / 5f).roundToInt() * 5) },
+                    valueRange = PreloadSecondsMin.toFloat()..PreloadSecondsMax.toFloat(),
+                    steps = (PreloadSecondsMax - PreloadSecondsMin) / 5 - 1,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            },
+            icon = painterResource(R.drawable.speed),
+            iconShape = CircleShape,
+        ),
+    )
 }
 
 @Composable

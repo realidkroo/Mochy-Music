@@ -267,6 +267,9 @@ internal object UsbAudioDescriptors {
     /** the one feature unit with a settable volume between the stream's terminal and an output; anything ambiguous means no volume */
     private fun volumeUnit(settings: List<Setting>, entities: Map<Pair<Int, Int>, Entity>): VolumeUnit? {
         val setting = settings.firstOrNull { !it.basic } ?: return null
+        // Never reuse a feature unit across unrelated terminals or channel layouts.
+        if (settings.any { it.controlInterface != setting.controlInterface || it.terminalLink != setting.terminalLink ||
+                it.channels != setting.channels || it.uac2 != setting.uac2 }) return null
         val control = setting.controlInterface
         val outputs = entities.values.filter { it.subtype == 0x03 && it.terminalType != 0x0101 && entities[control to it.id] === it }
         val found = mutableSetOf<VolumeUnit>()
@@ -278,13 +281,14 @@ internal object UsbAudioDescriptors {
                 val entity = entities[control to id] ?: break
                 if (unit == null && entity.subtype == 0x06 && entity.volumeChannels.isNotEmpty()) {
                     val channels = if (0 in entity.volumeChannels) listOf(0) else entity.volumeChannels.filter { it in 1..setting.channels }
+                    if (0 !in channels && channels.size != setting.channels) return null
                     unit = VolumeUnit(control, entity.id, setting.uac2, channels)
                 }
                 // a mixer or selector could route from somewhere else: guessing could turn the wrong thing down
                 if (entity.source.size != 1) break
                 id = entity.source.first()
             }
-            if (id == setting.terminalLink && unit != null) found += unit
+            if (id == setting.terminalLink) found += unit ?: return null
         }
         return found.singleOrNull()
     }

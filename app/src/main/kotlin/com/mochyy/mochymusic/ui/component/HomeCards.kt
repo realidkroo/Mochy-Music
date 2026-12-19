@@ -415,6 +415,7 @@ fun HomeTrackRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .height(homeRowHeight())
+            .songRow(songId, title, subtitle, thumbnailUrl)
             .combinedClickable(
                 interactionSource = null,
                 indication = TrackRowHighlight,
@@ -448,6 +449,7 @@ fun HomeTrackRow(
                 isActive = isActive,
                 isPlaying = isPlaying,
                 shape = coverShape,
+                imageSizePx = 192,
                 modifier = Modifier.fillMaxSize(),
             )
         }

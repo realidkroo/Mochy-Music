@@ -35,7 +35,8 @@ internal object GraphAutoLayout {
     private fun heightOf(id: String, slots: Map<Slot, SlotView>): Float {
         Slot.fromNodeId(id)?.let { return slotHeight(it, slots[it]) }
         val (slot, source) = SplitNodes.parse(id) ?: return 110f
-        if (SplitNodes.isSource(id)) return 64f
+        if (SplitNodes.isAudio(id)) return 316f
+        if (SplitNodes.isSource(id)) return 84f
         val options = slots[slot]?.qualities?.get(source)?.options?.size ?: 0
         return 72f + options * 42f
     }

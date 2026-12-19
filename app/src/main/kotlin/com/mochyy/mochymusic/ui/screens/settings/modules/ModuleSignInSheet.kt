@@ -23,7 +23,7 @@ import com.mochyy.mochymusic.viewmodels.ModulesViewModel
 // domains belonging to mochy's own logins that an untrusted third-party module can't hijack via shared webview cookies
 private val ProtectedSignInHosts = setOf(
     "google.com", "youtube.com", "googleapis.com", "discord.com", "discordapp.com",
-    "spotify.com", "dropbox.com", "onedrive.live.com", "live.com", "microsoftonline.com",
+    "spotify.com", "apple.com", "dropbox.com", "onedrive.live.com", "live.com", "microsoftonline.com",
     "last.fm", "libre.fm", "listenbrainz.org", "musicbrainz.org", "feed.mochy.fun", "mochy-module-feed.mochyy.workers.dev",
 )
 
@@ -49,12 +49,14 @@ fun PopupSheetState.showModuleSignInSheet(module: MochyModule, viewModel: Module
         ServiceIds.SPOTIFY -> AccountService.SPOTIFY
         else -> null
     }
+    val apple = trusted && importService == AccountService.APPLE_MUSIC
+    val startUrl = if (apple) requireNotNull(AccountService.APPLE_MUSIC.loginUrl) else spec.startUrl
     showBrowserSignInSheet(
         title = { stringResource(R.string.module_sign_in_to, module.info.name) },
         icon = {
             if (importService != null) ProviderSquircle(importService, size = 38.dp) else ModuleLogo(id, module.info.name, size = 38)
         },
-        startUrl = spec.startUrl,
+        startUrl = startUrl,
     ) { onUrlChange, close, modifier ->
         val finish: (AccountState) -> Unit = { state ->
             close()
@@ -65,10 +67,10 @@ fun PopupSheetState.showModuleSignInSheet(module: MochyModule, viewModel: Module
             onDispose { }
         }
         CaptureWebContent(
-            startUrl = spec.startUrl,
+            startUrl = startUrl,
             playerOrigins = spec.sessionOrigins,
             apiHosts = importService?.apiHosts.orEmpty(),
-            desktopSite = spec.desktopSite,
+            desktopSite = apple || spec.desktopSite,
             onHeader = { name, value, at -> viewModel.onSignInHeader(id, name, value, at, finish) },
             onTick = { view ->
                 importService?.onSignInTick(

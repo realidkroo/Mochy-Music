@@ -21,7 +21,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -89,6 +91,21 @@ class Socials @Inject constructor(
                 }
             }
         }
+        // Keep simulated fork testing reversible: lock all social state when enabled without deleting the real session, and restore immediately when turned back off.
+        scope.launch {
+            context.dataStore.data
+                .map { it[com.mochyy.mochymusic.constants.SimulateForkKey] ?: false }
+                .distinctUntilChanged()
+                .collect { simulating ->
+                    if (simulating || !OfficialApp.isAllowed(context)) {
+                        _account.value = SocialAccount.Failed(SocialProblem.Unofficial)
+                    } else {
+                        val restored = cachedAccount()
+                        _account.value = restored
+                        if (restored is SocialAccount.SignedIn) refreshMe()
+                    }
+                }
+        }
     }
 
     /** Discord's sign-in page, for when there's no discord login yet or it's from before mochy asked about server membership. */
@@ -143,10 +160,7 @@ class Socials @Inject constructor(
             }
             is SocialReply.Refused -> _account.value = SocialAccount.Failed(
                 when {
-                    reply.code == OfficialApp.UnofficialCode -> {
-                        forgetSession()
-                        SocialProblem.Unofficial
-                    }
+                    reply.code == OfficialApp.UnofficialCode -> SocialProblem.Unofficial
                     reply.status in 401..403 -> SocialProblem.Discord
                     else -> SocialProblem.Server
                 },
@@ -158,6 +172,10 @@ class Socials @Inject constructor(
 
     // refreshes your own profile with a short cooldown so reopening the screen doesn't repeat d1 queries
     suspend fun refreshMe(force: Boolean = false) {
+        if (!OfficialApp.isAllowed(context)) {
+            _account.value = SocialAccount.Failed(SocialProblem.Unofficial)
+            return
+        }
         val current = session ?: return
         val now = System.currentTimeMillis()
         if (!force && now - lastMeRefreshAt < RefreshCooldownMs && _account.value is SocialAccount.SignedIn) return
@@ -170,7 +188,6 @@ class Socials @Inject constructor(
             }
             is SocialReply.Refused -> when {
                 reply.code == OfficialApp.UnofficialCode -> {
-                    forgetSession()
                     _account.value = SocialAccount.Failed(SocialProblem.Unofficial)
                 }
                 reply.status == 401 -> forgetSession()
@@ -367,6 +384,7 @@ class Socials @Inject constructor(
 
     // the last profile the server sent, so the pages open filled in before the network answers
     private fun cachedAccount(): SocialAccount {
+        if (!OfficialApp.isAllowed(context)) return SocialAccount.Failed(SocialProblem.Unofficial)
         if (prefs.getString(SessionKey, null) == null) return SocialAccount.SignedOut
         val me = prefs.getString(MeKey, null)?.let { runCatching { api.json.decodeFromString(SocialProfile.serializer(), it) }.getOrNull() }
             ?: return SocialAccount.SignedOut

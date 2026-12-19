@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.appmanager
 
+import com.mochyy.mochymusic.modules.graph.AudioStage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -78,6 +79,8 @@ internal class GraphActions(
     /** stream or download folded out into a node per source, or back */
     val setSplit: (Slot, Boolean) -> Unit,
     /** a quality picked on a split slot's quality node: slot, source, option */
+    val routeStage: (String, AudioStage, Boolean) -> Unit,
+    val openAudioLab: () -> Unit,
     val pickQuality: (Slot, String, String) -> Unit,
 )
 
@@ -411,8 +414,20 @@ internal fun GraphCanvas(
                                         node.id, s, row, view.live, offline && s.online, plugged,
                                         hasQuality = id in view.qualities,
                                         inputDrag = inputDrag(node.id),
+                                        audioDrag = outputDrag(node.id, SplitNodes.AudioSocket),
                                         qualityDrag = outputDrag(node.id, SplitNodes.QualitySocket),
                                         header = header, holder = holder, state = state,
+                                    )
+                                }
+                                NodeKind.AudioLab -> SplitNodes.parse(node.id)?.let { (s, id) ->
+                                    val view = slots[s] ?: return@let
+                                    AudioLabNodeFace(
+                                        node.id, view.rows.firstOrNull { it.id == id }?.name ?: id,
+                                        view.live && !offline && SplitNodes.sourceId(s, id) in plugged,
+                                        graph.bypassedFx[id].orEmpty(),
+                                        onRoute = { stage, on -> actions.routeStage(id, stage, on) },
+                                        openLab = actions.openAudioLab,
+                                        inputDrag = inputDrag(node.id), header = header, holder = holder, state = state,
                                     )
                                 }
                                 NodeKind.Quality -> SplitNodes.parse(node.id)?.let { (s, id) ->

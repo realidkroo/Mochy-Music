@@ -54,7 +54,6 @@ import com.mochyy.mochymusic.module.catalog.PlaylistItem
 ) {
      val menuState = LocalMenuState.current
      val playerConnection = LocalPlayerConnection.current ?: return
-     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
 
      val title by viewModel.title.collectAsState()
      val items by viewModel.items.collectAsState()

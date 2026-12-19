@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
@@ -180,7 +181,6 @@ fun LyricsGlowLine(
     state: LyricsLineState,
     blurStage: Int,
     positionProvider: () -> Long,
-    accentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     subLine: String? = null,
@@ -569,7 +569,7 @@ private val RubyLineHeight = 13.sp
 // extra height for every text line to fit the reading, set through line height so wrapped lines get it too
 private const val RubyHeadroomSp = 14f
 
-/** Gap between the lyric's baseline and its reading. Small on purpose — they read as one unit. */
+/** Gap between the lyric's baseline and its reading. Small on purpose - they read as one unit. */
 private const val RubyBaselineGapPx = 2f
 
 // line height style that opens the gap on the correct side of the glyphs
@@ -936,7 +936,7 @@ private val KaraokeEdgeFadePaint = android.graphics.Paint().apply {
 internal class SweepProbe {
     /** The sweep's x in the text's own coordinates, 0 before it starts. */
     var headX = 0f
-    var textWidth = 0f
+    var textWidth by mutableFloatStateOf(0f)
 }
 
 @Composable
@@ -1379,6 +1379,10 @@ private fun rememberBackingExpand(
             lastSec = sec
             val offWindow = sec < firstStart - BackingLeadInSec - 0.25 || sec > lastEnd + BackingTailSec + 0.25
             // rest backing lines that are closed and out of range or paused instead of waking at 120 hz
+            if (!changed && paused && (positionProvider as? PlaybackClock)?.awaitIfPaused() == true) {
+                lastSec = Double.NaN
+                continue
+            }
             if (!changed && (offWindow || (paused && state.floatValue <= 0f))) {
                 val waitMs = if (!paused && sec < firstStart - BackingLeadInSec - 0.25) {
                     ((firstStart - BackingLeadInSec - 0.2 - sec) * 1000.0).toLong().coerceIn(32L, 180L)
@@ -1401,8 +1405,12 @@ private fun smoothstep(t: Float): Float {
 }
 
 // compiled once for every line: each line sets all its uniforms right before it builds its effect
-private var sharedBloomShader: Any? = null
-private var sharedLegacyShader: Any? = null
+internal val sharedBloomShader: Any? by lazy {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) createAgslShader(BloomAgsl) else null
+}
+internal val sharedLegacyShader: Any? by lazy {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) createAgslShader(LegacyWaveAgsl) else null
+}
 
 /** Style 1: the bloom pass. Skipped (no render effect at all) whenever nothing is glowing. */
 @Suppress("NewApi")
@@ -1416,13 +1424,7 @@ internal fun rememberBloomModifier(
     bleed: androidx.compose.ui.unit.Dp = MotionBleed,
     pixelScale: Float = 1f,
 ): Modifier {
-    val shader = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            sharedBloomShader ?: createAgslShader(BloomAgsl).also { sharedBloomShader = it }
-        } else {
-            null
-        }
-    }
+    val shader = sharedBloomShader
     if (shader == null) return Modifier
 
     val cache = remember(highBloom, pixelScale) { WaveEffectCache() }
@@ -1505,13 +1507,7 @@ internal fun glowAround(centreX: Float, spanPx: Float, top: Float, bottom: Float
 @Suppress("NewApi")
 @Composable
 internal fun Modifier.sweepBloom(highBloom: Boolean, head: androidx.compose.ui.unit.Density.() -> SweepHeadGeometry?): Modifier {
-    val shader = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            sharedBloomShader ?: createAgslShader(BloomAgsl).also { sharedBloomShader = it }
-        } else {
-            null
-        }
-    } ?: return this
+    val shader = sharedBloomShader ?: return this
     val cache = remember { WaveEffectCache() }
     return graphicsLayer {
         val at = head()
@@ -1554,13 +1550,7 @@ internal fun rememberLegacyWaveModifier(
     pixelScale: Float = 1f,
 ): Modifier {
 
-    val shader = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            sharedLegacyShader ?: createAgslShader(LegacyWaveAgsl).also { sharedLegacyShader = it }
-        } else {
-            null
-        }
-    }
+    val shader = sharedLegacyShader
     if (shader == null) return Modifier
 
     val cache = remember(highBloom, pixelScale) { WaveEffectCache() }
@@ -1956,7 +1946,11 @@ private fun rememberKaraokeHead(
                     180L
                 }
                 lastFrameNanos = -1L
-                kotlinx.coroutines.delay(waitMs)
+                if (paused && (positionProvider as? PlaybackClock)?.awaitIfPaused() == true) {
+                    lastPosSec = Double.NaN
+                } else {
+                    kotlinx.coroutines.delay(waitMs)
+                }
             }
         }
     }

@@ -85,6 +85,12 @@
     <string name="delete_playlist_desc">Remove this playlist permanently</string>
     <string name="sync_playlist_desc">Sync playlist with YouTube Music</string>
     <string name="copy_link">Copy link</string>
+    <string name="copy_mochy_playlist_link">Copy Mochy playlist link</string>
+    <string name="copy_yt_playlist_link">Copy YouTube playlist link</string>
+    <string name="mochy_playlist_link_copied">Mochy playlist link copied</string>
+    <string name="yt_playlist_link_copied">YouTube playlist link copied</string>
+    <string name="playlist_sharing_link">Creating Mochy playlist link…</string>
+    <string name="playlist_share_link_failed">Could not create Mochy playlist link</string>
     <string name="select">Select all</string>
     <string name="like_all">Like all</string>
     <string name="dislike_all">Dislike all</string>

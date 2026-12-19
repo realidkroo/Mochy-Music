@@ -28,16 +28,22 @@ import kotlinx.coroutines.flow.map
 
 // the settings store with its secrets sealed on disk and plain in memory, so every reader and writer in the app sees them as before
 class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Preferences> {
-    // memoize the last unsealed snapshot so dozens of collectors don't re-run aes-gcm on every write
+    // serialize decryption of the same stored snapshot so cold start collectors never decrypt in parallel
+    private val unsealLock = Any()
+
     @Volatile
     private var cachedUnsealed: Pair<Preferences, Preferences>? = null
 
     private fun unsealMemoized(stored: Preferences): Preferences {
         val hit = cachedUnsealed
         if (hit != null && hit.first === stored) return hit.second
-        val plain = unseal(stored)
-        cachedUnsealed = stored to plain
-        return plain
+        return synchronized(unsealLock) {
+            val secondHit = cachedUnsealed
+            if (secondHit != null && secondHit.first === stored) return@synchronized secondHit.second
+            val plain = unseal(stored)
+            cachedUnsealed = stored to plain
+            plain
+        }
     }
 
     override val data: Flow<Preferences> = raw.data.map(::unsealMemoized)
@@ -76,7 +82,7 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
     }
 
     companion object {
-        // yt cookies, tokens, api keys — stuff nobody else should ever see
+        // yt cookies, tokens, api keys - stuff nobody else should ever see
         val SecretKeys: List<Preferences.Key<String>> = listOf(
             InnerTubeCookieKey,
             VisitorDataKey,

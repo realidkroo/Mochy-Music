@@ -99,7 +99,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.getSystemService
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import coil3.imageLoader
@@ -116,10 +115,8 @@ import com.mochyy.mochymusic.models.SimilarRecommendation
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.playback.PlayerConnection
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
-import com.mochyy.mochymusic.ui.player.CanvasArtworkPlaybackCache
 import com.mochyy.mochymusic.ui.player.CanvasArtworkPlayer
-import com.mochyy.mochymusic.ui.player.normalizeCanvasArtistName
-import com.mochyy.mochymusic.ui.player.normalizeCanvasSongTitle
+import com.mochyy.mochymusic.ui.player.findPlaybackCanvas
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
@@ -138,9 +135,9 @@ import com.mochyy.mochymusic.module.catalog.CatalogItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -753,7 +750,7 @@ private fun HeroPager(
                 (navTransition.currentState == EnterExitState.Visible && navTransition.targetState == EnterExitState.Visible)
         }
     }
-    // the same goes for the gacha drift and auto advance, any of them moving whlie home sinks behind a page made the whole cached picture render again every frame
+    // the same goes for the gacha drift and auto advance, any of them moving while home sinks behind a page made the whole cached picture render again every frame
     val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
     val heroHeld = remember(obscured, navSettledState) { { !navSettledState.value || obscured.value } }
 
@@ -761,17 +758,23 @@ private fun HeroPager(
     val heroLifecycle = LocalLifecycleOwner.current.lifecycle
 
     if (!isSingleItem) {
+        val canAdvance by androidx.compose.runtime.rememberUpdatedState {
+            !heroHeld() && heroScrollProgressProvider() <= HeroStillFrom
+        }
+        val latestItems by androidx.compose.runtime.rememberUpdatedState(items)
         LaunchedEffect(pagerState, items.size, dragging, gacha.phase, heroLifecycle) {
             if (dragging) return@LaunchedEffect
             // paused while backgrounded so the hero stops waking every 5.5 s and prefetching 1200 px covers
             heroLifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) {
-                    val onGacha = items[pagerState.currentPage.mod(items.size)] is GachaItem
+                    // sleep until home can show a full turn of the next card
+                    if (!canAdvance()) snapshotFlow { canAdvance() }.first { it }
+                    val onGacha = latestItems[pagerState.currentPage.mod(latestItems.size)] is GachaItem
                     // the gacha card waits for you, twice as long while idle, and once it has rolled it stays until you swipe on
                     if (onGacha && gacha.phase != GachaPhase.Idle) return@repeatOnLifecycle
                     delay(if (onGacha) HeroAdvanceMillis * 2 else HeroAdvanceMillis)
                     // scrolled away there's nothing to show the next card to, and mid transition or under the player nobody's looking either
-                    if (heroScrollProgressProvider() > HeroStillFrom || heroHeld()) continue
+                    if (!canAdvance()) continue
                     pagerState.animateScrollToPage(
                         pagerState.currentPage + 1,
                         animationSpec = tween(HeroSlideMillis, easing = HeroSlideEasing),
@@ -780,12 +783,20 @@ private fun HeroPager(
             }
         }
 
-        // warm the next cover so a swipe never fades in from an empty page
-        LaunchedEffect(pagerState.currentPage, items) {
-            items[(pagerState.currentPage + 1).mod(items.size)].thumbnailUrl?.let { url ->
-                context.imageLoader.enqueue(
-                    ImageRequest.Builder(context).data(url.resize(800, 800)).size(800, 800).build()
-                )
+        // follow the next cover's url so a feed update doesn't start the same image request again
+        LaunchedEffect(pagerState, heroLifecycle, context) {
+            heroLifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                snapshotFlow {
+                    val cards = latestItems
+                    if (cards.size < 2 || !canAdvance()) null
+                    else cards[(pagerState.settledPage + 1).mod(cards.size)].thumbnailUrl
+                }.collectLatest { url ->
+                    if (url != null) {
+                        context.imageLoader.execute(
+                            ImageRequest.Builder(context).data(url.resize(800, 800)).size(800, 800).build()
+                        )
+                    }
+                }
             }
         }
     }
@@ -934,6 +945,28 @@ private fun HeroPage(
     }
 }
 
+// the canvas pauses on the first drag, keep its last frame until the sheet has actually covered home
+@Composable
+private fun HeroCanvas(url: String, mayPlay: () -> Boolean) {
+    val sheet = LocalPlayerBottomSheetState.current
+    val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
+    if (sheet?.isExpanded == true) return
+
+    // a closing sheet or a lookup that finishes under it waits before creating a new surface
+    var attached by remember(url) { mutableStateOf(!obscured.value) }
+    if (!attached) {
+        if (obscured.value) return
+        androidx.compose.runtime.SideEffect { attached = true }
+    }
+    CanvasArtworkPlayer(
+        primaryUrl = url,
+        fallbackUrl = null,
+        isPlaying = mayPlay(),
+        maxSizePx = 720,
+        modifier = Modifier.lookCover().fillMaxSize(),
+    )
+}
+
 @Composable
 private fun HeroMedia(
     item: HeroCarouselItem,
@@ -947,35 +980,20 @@ private fun HeroMedia(
     val context = LocalContext.current
     val canvasEnabled by rememberPreference(CanvasThumbnailAnimationKey, defaultValue = true)
     val canvasWifiOnly by rememberPreference(CanvasWifiOnlyKey, defaultValue = true)
-    var canvasArtwork by remember(item.mediaId) { mutableStateOf<CanvasArtwork?>(null) }
+    var canvasArtwork by remember(item.mediaId, canvasEnabled, canvasWifiOnly) { mutableStateOf<CanvasArtwork?>(null) }
+    val appObscured = com.mochyy.mochymusic.LocalAppContentObscured.current
 
-    LaunchedEffect(item.mediaId, canvasEnabled, canvasWifiOnly) {
+    LaunchedEffect(item.mediaId, canvasEnabled, canvasWifiOnly, appObscured) {
         val id = item.mediaId ?: return@LaunchedEffect
         if (!canvasEnabled) return@LaunchedEffect
-
-        val connectivityManager = context.getSystemService<android.net.ConnectivityManager>()
-        if (canvasWifiOnly && connectivityManager?.isActiveNetworkMetered == true) return@LaunchedEffect
-        // data saver keeps the cover still, a canvas is a video loop
-        if (com.mochyy.mochymusic.utils.DataSaver.isActive(context)) return@LaunchedEffect
-
-        CanvasArtworkPlaybackCache.get(id)?.let {
-            canvasArtwork = it
-            return@LaunchedEffect
-        }
-
-        val song = normalizeCanvasSongTitle(item.songTitle ?: "")
-        val artist = normalizeCanvasArtistName(item.artistName ?: "")
-        if (song.isBlank() || artist.isBlank()) return@LaunchedEffect
-
-        val storefront = Locale.getDefault().country.takeIf { it.length == 2 }?.lowercase(Locale.ROOT) ?: "us"
-        val fetched = com.mochyy.mochymusic.ui.player.findCanvas(context, song, artist, item.albumTitle, storefront)
-        if (fetched != null) {
-            canvasArtwork = fetched
-            CanvasArtworkPlaybackCache.put(id, fetched)
-        }
+        if (appObscured.value) snapshotFlow { appObscured.value }.first { !it }
+        canvasArtwork = findPlaybackCanvas(
+            context, id, item.songTitle.orEmpty(), item.artistName.orEmpty(), canvasWifiOnly,
+            album = item.albumTitle, home = true,
+        )
     }
 
-    // derived so scrolling only recomposes when the hero starts moving, and the video stpos then so the scroll blur works from a still frame
+    // derived so scrolling only recomposes when the hero starts moving, and the video stops then so the scroll blur works from a still frame
     val heroAtRest by remember { derivedStateOf { heroScrollProgressProvider() < HeroStillFrom } }
 
     val imageRequest = remember(item.thumbnailUrl, context) {
@@ -986,7 +1004,6 @@ private fun HeroMedia(
             .build()
     }
     val mediaLayer = rememberGraphicsLayer()
-    val appObscured = com.mochyy.mochymusic.LocalAppContentObscured.current
     val sharedScope = LocalSharedTransitionScope.current
     val navTransition = LocalNavAnimatedContentScope.current?.transition
     val heroInTransition by remember(sharedScope, navTransition) {
@@ -1020,15 +1037,10 @@ private fun HeroMedia(
                         modifier = Modifier.lookCover().fillMaxSize()
                     )
 
-                    // release the hero video player and mediacodec whenever the player covers home or the hero scrolls away
-                    if (canvasAttached && canvasEnabled && heroAtRest && !appObscured.value && canvasArtwork?.preferredAnimationUrl != null) {
-                        CanvasArtworkPlayer(
-                            primaryUrl = canvasArtwork?.preferredAnimationUrl,
-                            fallbackUrl = null,
-                            isPlaying = canvasMayPlay() && !isPagerMoving() && !heroInTransition,
-                            maxSizePx = 720,
-                            modifier = Modifier.lookCover().fillMaxSize()
-                        )
+                    if (canvasAttached && canvasEnabled && heroAtRest) {
+                        canvasArtwork?.preferredAnimationUrl?.let { url ->
+                            HeroCanvas(url) { canvasMayPlay() && !isPagerMoving() && !heroInTransition }
+                        }
                     }
                 }
             }

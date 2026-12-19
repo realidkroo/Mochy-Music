@@ -32,14 +32,14 @@ class CoilBitmapLoader(
         createBitmap(64, 64)
 
     private fun Bitmap.copyIfNeeded(): Bitmap {
-        return if (isRecycled) {
+        if (isRecycled) return createFallbackBitmap()
+        // skip allocating a full duplicate when already a safe software bitmap
+        val needsCopy = (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && config == Bitmap.Config.HARDWARE) || isMutable
+        if (!needsCopy) return this
+        return try {
+            copy(Bitmap.Config.ARGB_8888, false) ?: createFallbackBitmap()
+        } catch (_: Exception) {
             createFallbackBitmap()
-        } else {
-            try {
-                copy(Bitmap.Config.ARGB_8888, false) ?: createFallbackBitmap()
-            } catch (e: Exception) {
-                createFallbackBitmap()
-            }
         }
     }
 

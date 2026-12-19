@@ -331,8 +331,13 @@ fun ProfileScreen(navController: NavController) {
     var rootOnScreen by remember { mutableStateOf(Offset.Zero) }
     val cardOnScreenRef = remember { arrayOf(Rect.Zero) }
 
-    // hold the clock whenever the header isn't visible (scrolled away, profile/switcher open, or player covering) so zero frames burn idle
-    val time = rememberRecapTime(running = !storyCovering, held = { headerCovered || profile.holdsPage || profileSheet.isOpen || obscured.value })
+    // keep the moving header still while navigation slides the whole page through its fade layer
+    val page = com.mochyy.mochymusic.ui.component.LocalNavAnimatedContentScope.current?.transition
+    val time = rememberRecapTime(running = !storyCovering) {
+        headerCovered || profile.holdsPage || profileSheet.isOpen || obscured.value ||
+            (page != null && (page.currentState != androidx.compose.animation.EnterExitState.Visible ||
+                page.targetState != androidx.compose.animation.EnterExitState.Visible))
+    }
     val measurer = rememberTextMeasurer()
     val giant = remember {
         GiantTextState("MOCHY", filledRows = 0..0).apply { color = { lerp(HeaderSurfaceText, StoryTextDark, expand) } }

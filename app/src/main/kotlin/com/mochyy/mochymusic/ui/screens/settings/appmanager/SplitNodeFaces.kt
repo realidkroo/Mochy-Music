@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.appmanager
 
+import com.mochyy.mochymusic.modules.graph.AudioStage
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +77,7 @@ internal fun SourceNodeFace(
     hasQuality: Boolean,
     inputDrag: Modifier,
     qualityDrag: Modifier,
+    audioDrag: Modifier,
     header: Modifier,
     holder: NodeCoords,
     state: GraphEditorState,
@@ -100,24 +103,72 @@ internal fun SourceNodeFace(
                 }
             }
         }
-        if (hasQuality) {
-            Spacer(Modifier.width(6.dp))
-            val compatible = state.wireDrag?.fitsOutput(nodeId, SplitNodes.QualitySocket) == true
-            val qualityOn = SplitNodes.qualityId(slot, row.id) in plugged
-            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(GraphColors.PortDock).padding(vertical = 4.dp)) {
-                RectPort(
-                    key = state.outKey(nodeId, SplitNodes.QualitySocket),
-                    holder = holder,
-                    state = state,
-                    color = if (compatible || qualityOn) color else color.copy(alpha = 0.35f),
-                    compatible = compatible,
-                    width = 8.dp,
-                    height = 14.dp,
-                    touchWidth = 28.dp,
-                    touchHeight = 26.dp,
-                    drag = qualityDrag,
-                )
+        Spacer(Modifier.width(6.dp))
+        Column(Modifier.clip(RoundedCornerShape(10.dp)).background(GraphColors.PortDock).padding(vertical = 4.dp)) {
+            if (slot == Slot.Stream) {
+                SourcePort(nodeId, SplitNodes.AudioSocket, SplitNodes.audioId(row.id) in plugged,
+                    stringResource(R.string.settings_audio_lab_category), color, audioDrag, holder, state)
             }
+            if (hasQuality) {
+                SourcePort(nodeId, SplitNodes.QualitySocket, SplitNodes.qualityId(slot, row.id) in plugged,
+                    stringResource(R.string.graph_quality), color, qualityDrag, holder, state)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourcePort(nodeId: String, socket: String, on: Boolean, label: String, color: Color,
+                       drag: Modifier, holder: NodeCoords, state: GraphEditorState) {
+    val compatible = state.wireDrag?.fitsOutput(nodeId, socket) == true
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(if (socket == SplitNodes.AudioSocket) "FX" else "Q", color = GraphColors.Soft,
+            fontSize = 10.sp, modifier = Modifier.padding(start = 6.dp))
+        RectPort(
+            key = state.outKey(nodeId, socket), holder = holder, state = state,
+            color = if (compatible || on) color else color.copy(alpha = 0.35f),
+            compatible = compatible, width = 8.dp, height = 14.dp, touchWidth = 28.dp, touchHeight = 30.dp,
+            drag = drag.semantics { contentDescription = label },
+        )
+    }
+}
+
+@Composable
+internal fun AudioLabNodeFace(
+    nodeId: String, sourceName: String, live: Boolean, bypassed: List<String>,
+    onRoute: (AudioStage, Boolean) -> Unit, openLab: () -> Unit,
+    inputDrag: Modifier, header: Modifier, holder: NodeCoords, state: GraphEditorState,
+) {
+    val color = GraphColors.of(Slot.Stream)
+    val connected = AudioStage.Chain.wire !in bypassed
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        SubInputPort(nodeId, color, connected && live, inputDrag, holder, state)
+        Spacer(Modifier.width(4.dp))
+        NodeCard(QualityCardWidth, modifier = header, dim = !live) {
+            NodeTitle(stringResource(R.string.settings_audio_lab_category), sourceName)
+            AudioStage.entries.forEach { stage ->
+                val label = when (stage) {
+                    AudioStage.Chain -> R.string.graph_audio_route
+                    AudioStage.Equalizer -> R.string.equalizer
+                    AudioStage.Spatial -> R.string.lab_effect_spatial
+                    AudioStage.Reverb -> R.string.lab_effect_reverb
+                    AudioStage.Loudness -> R.string.loudness
+                    AudioStage.EightD -> R.string.eight_d_title
+                }
+                val routed = stage.wire !in bypassed
+                val enabled = stage == AudioStage.Chain || connected
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .background(if (enabled && routed) GraphColors.Row else Color.Transparent)
+                    .toggleable(value = routed, enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch,
+                        onValueChange = { onRoute(stage, it) })
+                    .padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(label), fontSize = 12.sp, fontFamily = InterFontFamily, maxLines = 1,
+                        color = if (enabled && routed) Color.White else GraphColors.Soft, modifier = Modifier.weight(1f))
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(if (enabled && routed) color else GraphColors.PortDock))
+                }
+            }
+            Text(stringResource(R.string.graph_open_lab), color = color, fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().clickable(onClick = openLab).padding(8.dp))
         }
     }
 }

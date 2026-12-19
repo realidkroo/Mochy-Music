@@ -68,6 +68,8 @@ import com.mochyy.mochymusic.module.TrackQuery
 import com.mochyy.mochymusic.module.catalog.SearchFilter
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.modules.SourceModules
+import com.mochyy.mochymusic.modules.graph.AppRoutes
+import com.mochyy.mochymusic.modules.graph.Slot
 import com.mochyy.mochymusic.playback.ProviderSwitch
 import com.mochyy.mochymusic.playback.ProviderSwitchState
 import com.mochyy.mochymusic.ui.component.RemoteFocus
@@ -121,7 +123,10 @@ fun ProviderSearchSheet(
     val switchState by service.providerSwitch.state.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
 
-    val providers = remember(order, youTubeOn, entries) { order.filter { modules.isUsable(it) } }
+    val plan by AppRoutes.plan.collectAsState()
+    val providers = remember(order, youTubeOn, entries, plan) {
+        if (plan.isLive(Slot.Stream)) order.filter(modules::isUsableForStream) else emptyList()
+    }
     var selectedProviderId by remember(providers, currentProviderId) {
         val initial = currentProviderId?.takeIf { it in providers } ?: providers.firstOrNull()
         mutableStateOf(initial)
@@ -129,6 +134,9 @@ fun ProviderSearchSheet(
     val initialQuery = remember(song.id) { cleanInitialSearchQuery(song) }
     var query by remember(song.id) { mutableStateOf(initialQuery) }
     var submittedQuery by remember(song.id) { mutableStateOf(initialQuery) }
+    val cache = remember(song.id, entries, plan) { linkedMapOf<Pair<String, String>, List<ProviderMatchCandidate>>() }
+    var retry by remember { mutableStateOf(0) }
+    var failed by remember { mutableStateOf(false) }
     var searching by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<ProviderMatchCandidate>>(emptyList()) }
 
@@ -137,11 +145,17 @@ fun ProviderSearchSheet(
 
     // Debounced auto-search as the user edits the query or switches providers
     LaunchedEffect(query) {
-        delay(320)
+        delay(210)
         submittedQuery = query.trim()
     }
 
-    LaunchedEffect(selectedProviderId, submittedQuery) {
+    LaunchedEffect(selectedProviderId, submittedQuery, query, retry, entries, plan) {
+        failed = false
+        results = emptyList()
+        if (query.trim() != submittedQuery) {
+            searching = query.isNotBlank()
+            return@LaunchedEffect
+        }
         val pid = selectedProviderId
         val q = submittedQuery.trim()
         if (pid == null || q.isBlank()) {
@@ -149,8 +163,47 @@ fun ProviderSearchSheet(
             searching = false
             return@LaunchedEffect
         }
+        val key = pid to q
+        cache[key]?.let {
+            results = it
+            searching = false
+            return@LaunchedEffect
+        }
         searching = true
-        results = withContext(Dispatchers.IO) { searchForProvider(pid, q) }
+        try {
+            val matches = withContext(Dispatchers.IO) {
+                if (modules.searchable().any { it.first == pid }) {
+                    modules.searchCatalog(pid, q).take(20).map { row ->
+                        val track = row.track
+                        ProviderMatchCandidate(track.id, track.title, splitArtistNames(track.artist),
+                            album = track.album, durationMs = track.durationMs, artworkUrl = track.thumbnailUrl, isrc = track.isrc,
+                            videoId = com.mochyy.mochymusic.modules.web.ProviderCatalog.mediaId(pid, track.id))
+                    }
+                } else searchForProvider(pid, q)
+            }
+            val ranked = matches.distinctBy { it.id }.sortedByDescending { item ->
+                val title = item.title.trim()
+                val artist = item.artists.joinToString(" ")
+                val duration = item.durationMs
+                val closeLength = duration != null && song.duration > 0 && kotlin.math.abs(duration - song.duration * 1000L) <= 3000L
+                val relevance = when {
+                    title.equals(q, true) || "$title $artist".equals(q, true) || "$artist $title".equals(q, true) -> 4
+                    title.length >= 3 && q.contains(title, true) -> 3
+                    title.startsWith(q, true) || artist.equals(q, true) -> 2
+                    else -> 0
+                }
+                relevance * 2 + if (closeLength) 1 else 0
+            }
+            if (ranked.isNotEmpty()) {
+                if (cache.size >= 8) cache.remove(cache.keys.first())
+                cache[key] = ranked
+            }
+            results = ranked
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failed = true
+        }
         searching = false
     }
 
@@ -218,10 +271,12 @@ fun ProviderSearchSheet(
                                     else Modifier.background(MenuRowSurface).border(1.dp, Color.White.copy(alpha = 0.16f), shape),
                                 )
                                 .clickable(
-                                    enabled = switchState !is ProviderSwitchState.Working,
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = RemoteFocus,
-                                ) { selectedProviderId = pid }
+                                ) {
+                                    if (selectedProviderId != pid) service.providerSwitch.cancel()
+                                    selectedProviderId = pid
+                                }
                                 .padding(start = 6.dp, end = 12.dp),
                         ) {
                             ProviderLogo(pid, modules.nameOf(pid), 22.dp)
@@ -247,7 +302,6 @@ fun ProviderSearchSheet(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(MenuRowSurface)
-                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {
                     Icon(
@@ -291,11 +345,11 @@ fun ProviderSearchSheet(
                         Spacer(Modifier.width(8.dp))
                         Icon(
                             painter = painterResource(R.drawable.close),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.clear),
                             tint = InfoMuted,
                             modifier = Modifier
-                                .size(18.dp)
-                                .clickable { query = "" },
+                                .size(32.dp)
+                                .clickable { query = "" }.padding(6.dp),
                         )
                     }
                 }
@@ -306,60 +360,10 @@ fun ProviderSearchSheet(
 
                 val activePid = selectedProviderId
                 val trimmed = query.trim()
-                val busy = switchState is ProviderSwitchState.Working
-
-                // Direct manual-match button for non-YouTube providers (lets users send any raw "Title - Artist" string directly)
-                if (activePid != null && activePid != SourceModules.YouTubeId && trimmed.isNotBlank()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White.copy(alpha = 0.12f))
-                            .clickable(enabled = !busy) {
-                                keyboard?.hide()
-                                service.providerSwitch.forceWithQuery(
-                                    providerId = activePid,
-                                    query = parseManualTrackQuery(trimmed),
-                                    fromStart = true,
-                                )
-                            }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.16f)),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.search_outline),
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.pc_provider_search_direct, trimmed, modules.nameOf(activePid)),
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = stringResource(R.string.pc_provider_search_direct_sub),
-                                color = InfoMuted,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                if (switchState is ProviderSwitchState.Working) {
+                    androidx.compose.material3.TextButton(onClick = service.providerSwitch::cancel) {
+                        Text(stringResource(android.R.string.cancel))
                     }
-                    Spacer(Modifier.height(10.dp))
                 }
 
                 if (searching) {
@@ -373,6 +377,12 @@ fun ProviderSearchSheet(
                             modifier = Modifier.size(26.dp),
                         )
                     }
+                } else if (failed) {
+                    Text(
+                        stringResource(R.string.module_search_failed) + " · " + stringResource(R.string.aa_try_again),
+                        color = Color.White,
+                        modifier = Modifier.fillMaxWidth().clickable { retry++ }.padding(16.dp),
+                    )
                 } else if (results.isEmpty() && submittedQuery.isNotBlank()) {
                     Box(
                         modifier = Modifier
@@ -388,10 +398,15 @@ fun ProviderSearchSheet(
                         )
                     }
                 } else {
-                    results.forEach { item ->
+                    results.forEachIndexed { index, item ->
+                        if (index == 0) {
+                            Text(stringResource(R.string.search_top_result), color = InfoMuted, fontSize = 12.sp,
+                                modifier = Modifier.padding(bottom = 8.dp))
+                        }
                         ProviderMatchRow(
                             candidate = item,
-                            enabled = !busy && activePid != null,
+                            top = index == 0,
+                            enabled = activePid != null,
                             onClick = {
                                 val pid = activePid ?: return@ProviderMatchRow
                                 keyboard?.hide()
@@ -406,6 +421,18 @@ fun ProviderSearchSheet(
                         Spacer(Modifier.height(8.dp))
                     }
                 }
+                if (activePid != null && activePid != SourceModules.YouTubeId && trimmed.isNotBlank()) {
+                    Text(
+                        stringResource(R.string.pc_provider_search_direct, trimmed, modules.nameOf(activePid)),
+                        color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(MenuRowSurface).clickable {
+                                keyboard?.hide()
+                                service.providerSwitch.forceWithQuery(activePid, parseManualTrackQuery(trimmed))
+                            }.padding(16.dp),
+                    )
+                }
             }
         }
     }
@@ -414,6 +441,7 @@ fun ProviderSearchSheet(
 @Composable
 private fun ProviderMatchRow(
     candidate: ProviderMatchCandidate,
+    top: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
@@ -422,7 +450,7 @@ private fun ProviderMatchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(MenuRowSurface)
+            .background(if (top) Color.White.copy(alpha = 0.16f) else MenuRowSurface)
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
@@ -470,7 +498,7 @@ private fun ProviderMatchRow(
             )
             val sub = buildList {
                 if (candidate.artists.isNotEmpty()) add(candidate.artists.joinToString(", "))
-                candidate.album?.takeIf { it.isNotBlank() }?.let { add(it) }
+                else candidate.album?.takeIf { it.isNotBlank() }?.let { add(it) }
             }.joinToString(" · ")
             if (sub.isNotBlank()) {
                 Text(
@@ -629,7 +657,7 @@ private fun cleanInitialSearchQuery(song: MediaMetadata): String {
 
 private fun parseManualTrackQuery(raw: String): TrackQuery {
     val trimmed = raw.trim()
-    val sep = listOf(" - ", " – ", " — ").firstOrNull { trimmed.contains(it) }
+    val sep = listOf(" - ", " – ", " - ").firstOrNull { trimmed.contains(it) }
     return if (sep != null) {
         val parts = trimmed.split(sep, limit = 2)
         TrackQuery(

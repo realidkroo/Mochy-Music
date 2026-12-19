@@ -141,7 +141,12 @@ private fun AppleMusicBackground(thumbnailUrl: String?, animate: Boolean, modifi
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainer
 
     var palette by remember(thumbnailUrl) {
-        mutableStateOf(thumbnailUrl?.let { AppleMusicPaletteCache.get(it) } ?: emptyList())
+        mutableStateOf(
+            thumbnailUrl?.let { url ->
+                AppleMusicPaletteCache.get(url)
+                    ?: com.mochyy.mochymusic.ui.theme.ArtworkPaletteRepository.cached(url)?.appleMusicColors
+            } ?: emptyList()
+        )
     }
 
     LaunchedEffect(thumbnailUrl) {
@@ -153,30 +158,11 @@ private fun AppleMusicBackground(thumbnailUrl: String?, animate: Boolean, modifi
             palette = cached
             return@LaunchedEffect
         }
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val request = ImageRequest.Builder(context)
-                    .data(thumbnailUrl)
-                    .size(100, 100)
-                    .allowHardware(false)
-                    .memoryCachePolicy(coil3.request.CachePolicy.DISABLED)
-                    .build()
-                val bitmap = context.imageLoader.execute(request).image?.toBitmap()
-                    ?: return@runCatching
-                val generated = withContext(Dispatchers.Default) {
-                    Palette.from(bitmap)
-                        .maximumColorCount(8)
-                        .resizeBitmapArea(100 * 100)
-                        .generate()
-                }
-                val extracted = com.mochyy.mochymusic.ui.theme.PlayerColorExtractor.extractAppleMusicColors(
-                    palette = generated,
-                    fallbackColor = fallbackColorInt,
-                )
-                AppleMusicPaletteCache.put(thumbnailUrl, extracted)
-                palette = extracted
-            }
-        }
+        val extracted = com.mochyy.mochymusic.ui.theme.ArtworkPaletteRepository
+            .load(context, thumbnailUrl)
+            ?.appleMusicColors ?: return@LaunchedEffect
+        AppleMusicPaletteCache.put(thumbnailUrl, extracted)
+        palette = extracted
     }
 
     // paced to 30 hz and paused while hidden so slow drifting blobs don't burn 120 hz gpu frames

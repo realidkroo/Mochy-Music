@@ -175,7 +175,11 @@ class SongCarousel internal constructor(private val scope: CoroutineScope) {
         }
         swappedUid?.let { (fresh, kept) -> if (now.uid == fresh) now = now.copy(uid = kept) }
         val last = playing
-        if (last != null && last.uid != now.uid && last.mediaId == now.mediaId && index == queueIndex) {
+        if (last != null && last.uid != now.uid && last.mediaId == now.mediaId && queueIndex < 0 && index >= 0) {
+            // initial queue arrival for the same song already shown from trackInfo: keep its uid in place without sliding or blurring
+            swappedUid = now.uid to last.uid
+            now = now.copy(uid = last.uid)
+        } else if (last != null && last.uid != now.uid && last.mediaId == now.mediaId && index == queueIndex) {
             // the same song in the same place on a new player: it stays put and fades through a blur instead of sliding
             swappedUid = now.uid to last.uid
             now = now.copy(uid = last.uid)
@@ -497,11 +501,11 @@ fun CarouselPictures(
     modifier: Modifier = Modifier,
     parallax: Float = 0.3f,
     // with a shape each page is a card of its own that slides out whole, gap apart, instead of a picture moving inside one frame
-    cardShape: Shape? = null,
+    cardShape: ((Float) -> Shape)? = null,
     cardGap: Dp = 0.dp,
-    // optional visible page width and clip shape when the cover renders inside a larger fixed square layer
-    pageWidth: (() -> Float)? = null,
-    pageClipShape: Shape? = null,
+    // optional visible page width and clip shape providers when the cover renders inside a larger fixed square layer
+    pageWidth: ((Float) -> Float)? = null,
+    pageClipShape: ((Float) -> Shape)? = null,
     picture: @Composable BoxScope.(url: String?, modifier: Modifier) -> Unit,
 ) {
     Box(modifier = if (cardShape == null && pageClipShape == null) modifier.clipToBounds() else modifier) {
@@ -510,7 +514,7 @@ fun CarouselPictures(
             picture(fallbackUrl, Modifier.fillMaxSize())
             return@Box
         }
-        val activeShape = cardShape ?: pageClipShape
+        val activeShapeProvider = cardShape ?: pageClipShape
         for (slot in slots) {
             key(slot.uid) {
                 Box(
@@ -518,12 +522,17 @@ fun CarouselPictures(
                         .fillMaxSize()
                         .graphicsLayer {
                             val o = carousel.offsetOf(slot)
-                            val stepW = pageWidth?.invoke() ?: size.width
-                            // off the row's visible part: kept, not drawn
-                            alpha = if (abs(o) >= 1f) 0f else 1f
-                            translationX = o * (stepW + cardGap.toPx())
+                            // keep neighbours ready without following the player's changing crop on every frame
+                            if (abs(o) >= 1f) {
+                                alpha = 0f
+                                return@graphicsLayer
+                            }
+                            if (o != 0f) {
+                                val stepW = pageWidth?.invoke(size.width) ?: size.width
+                                translationX = o * (stepW + cardGap.toPx())
+                            }
                             // each page shows only its own part of the row: unclipped, the parallax shift put a third of the next picture on screen the instant it came in
-                            if (activeShape != null) shape = activeShape
+                            if (activeShapeProvider != null) shape = activeShapeProvider(size.width)
                             clip = true
                         }
                 ) {
@@ -532,8 +541,12 @@ fun CarouselPictures(
                         Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                val stepW = pageWidth?.invoke() ?: size.width
-                                translationX = -carousel.offsetOf(slot) * stepW * parallax
+                                val o = carousel.offsetOf(slot)
+                                if (abs(o) >= 1f) return@graphicsLayer
+                                if (o != 0f && parallax != 0f) {
+                                    val stepW = pageWidth?.invoke(size.width) ?: size.width
+                                    translationX = -o * stepW * parallax
+                                }
                                 // the playing cover fades through a blur as its song moves to another copy, the blur only there while it moves
                                 val swap = if (slot.step == carousel.step) carousel.sourceSwap else 0f
                                 alpha = 1f - SourceSwapFade * swap

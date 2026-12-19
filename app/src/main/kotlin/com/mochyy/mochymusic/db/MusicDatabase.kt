@@ -14,6 +14,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.AutoMigrationSpec
 import androidx.room.migration.Migration
+import androidx.room.withTransaction as roomWithTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import com.mochyy.mochymusic.db.daos.SpeedDialDao
@@ -98,16 +99,12 @@ class MusicDatabase(
             }
         }
 
-    suspend fun withTransaction(block: suspend MusicDatabase.() -> Unit) =
-        with(delegate) {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runInTransaction {
-                    kotlinx.coroutines.runBlocking {
-                        block(this@MusicDatabase)
-                    }
-                }
-            }
+    // use room suspending transaction instead of blocking an io thread
+    suspend fun withTransaction(block: suspend MusicDatabase.() -> Unit) {
+        delegate.roomWithTransaction {
+            block(this@MusicDatabase)
         }
+    }
 
     internal fun <T> playlistTransaction(block: () -> T): T =
         delegate.runInTransaction(java.util.concurrent.Callable { block() })
@@ -116,7 +113,7 @@ class MusicDatabase(
 }
 
 // bump this with every schema change and add its migration to AllMigrations, the import checks old exports against it too
-const val MusicDatabaseVersion = 50
+const val MusicDatabaseVersion = 51
 
 @Database(
     entities = [
@@ -212,6 +209,7 @@ val AllMigrations: Array<Migration>
         MIGRATION_47_48,
         MIGRATION_48_49,
         MIGRATION_49_50,
+        MIGRATION_50_51,
     )
 
 val MIGRATION_1_2 =
@@ -1012,5 +1010,15 @@ val MIGRATION_49_50 =
             if ("remoteEntryId" !in songs) db.execSQL("ALTER TABLE `playlist_song_map` ADD COLUMN `remoteEntryId` TEXT")
             if ("remotePos" !in songs) db.execSQL("ALTER TABLE `playlist_song_map` ADD COLUMN `remotePos` TEXT")
             if ("addedBy" !in songs) db.execSQL("ALTER TABLE `playlist_song_map` ADD COLUMN `addedBy` TEXT")
+        }
+    }
+
+val MIGRATION_50_51 =
+    object : Migration(50, 51) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // add timestamp indices so time-bounded home and recommender queries avoid full table scans
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_event_timestamp` ON `event` (`timestamp`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_event_timestamp_songId` ON `event` (`timestamp`, `songId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_event_timestamp` ON `playlist_event` (`timestamp`)")
         }
     }

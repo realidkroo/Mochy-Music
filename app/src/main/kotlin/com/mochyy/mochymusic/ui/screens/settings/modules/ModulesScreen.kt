@@ -157,6 +157,7 @@ fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = hi
                             overlay.showFindModulesSheet(
                                 viewModel = viewModel,
                                 onOpenStore = { navController.navigate(ModuleBrowserRoute) },
+                                onOpenSecurity = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute) },
                             ) { id -> navController.navigate(moduleRoute(id)) }
                         }
                         .padding(horizontal = 18.dp, vertical = 10.dp),

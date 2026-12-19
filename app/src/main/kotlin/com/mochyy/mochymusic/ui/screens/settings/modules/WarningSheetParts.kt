@@ -6,8 +6,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,6 +33,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -39,6 +42,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.component.SheetPillButton
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -55,7 +60,7 @@ internal fun ChoiceWarningContent(
     onGoBack: () -> Unit,
     note: String? = null,
 ) {
-    WarningColumn {
+    ModuleSheetBody(onGoBack) {
         WarningHeader(title)
         Spacer(Modifier.height(22.dp))
         WarningText(body)
@@ -76,8 +81,6 @@ internal fun ChoiceWarningContent(
             Spacer(Modifier.height(14.dp))
             WarningText(note, alpha = 0.65f, size = 13)
         }
-        Spacer(Modifier.height(40.dp))
-        ModuleGoBackButton(onClick = onGoBack)
     }
 }
 
@@ -110,7 +113,7 @@ internal fun TypedWarningContent(
         keyboard?.show()
     }
 
-    WarningColumn {
+    ModuleSheetBody(onGoBack) {
         WarningHeader(title)
         Spacer(Modifier.height(22.dp))
         WarningText(body)
@@ -127,10 +130,7 @@ internal fun TypedWarningContent(
         ) {
             BasicTextField(
                 value = typed,
-                onValueChange = {
-                    typed = it
-                    check(it)
-                },
+                onValueChange = { typed = it.take(80) },
                 textStyle = TextStyle(color = Color.White, fontFamily = InterFontFamily, fontSize = 14.sp),
                 cursorBrush = SolidColor(Color.White),
                 singleLine = true,
@@ -147,21 +147,28 @@ internal fun TypedWarningContent(
                     .focusRequester(focus),
             )
         }
-        Spacer(Modifier.height(40.dp))
-        ModuleGoBackButton(onClick = onGoBack)
+        Spacer(Modifier.height(14.dp))
+        SheetPillButton(
+            text = stringResource(R.string.module_continue),
+            enabled = !done && typed.typedForm() == phrase.typedForm(),
+            onClick = { check(typed) },
+        )
     }
 }
 
-// the sheet's scrolling column, so the box stays reachable when the keyboard leaves little room
+// fill only the space offered by the draggable sheet, keeping back outside the scroller
 @Composable
-private fun WarningColumn(content: @Composable () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(top = sheetHandleRoom() + 18.dp, bottom = 12.dp),
-    ) {
-        content()
+internal fun ModuleSheetBody(onGoBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().fillMaxHeight().padding(bottom = 12.dp)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(top = sheetHandleRoom() + 18.dp, bottom = 20.dp),
+            content = content,
+        )
+        ModuleGoBackButton(onClick = onGoBack)
     }
 }
 

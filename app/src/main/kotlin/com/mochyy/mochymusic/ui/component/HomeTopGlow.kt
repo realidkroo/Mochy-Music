@@ -33,6 +33,8 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.mochyy.mochymusic.ui.theme.LookTheme
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -115,47 +117,16 @@ private fun cachedGlowPair(urls: List<String>): Pair<Color, Color>? =
     glowPair(urls.getOrNull(0)?.let(HomeGlowColor::cached), urls.getOrNull(1)?.let(HomeGlowColor::cached))
 
 private suspend fun loadGlowPair(context: Context, urls: List<String>): Pair<Color, Color>? =
-    glowPair(urls.getOrNull(0)?.let { HomeGlowColor.load(context, it) }, urls.getOrNull(1)?.let { HomeGlowColor.load(context, it) })
+    coroutineScope {
+        val left = urls.getOrNull(0)?.let { async { HomeGlowColor.load(context, it) } }
+        val right = urls.getOrNull(1)?.let { async { HomeGlowColor.load(context, it) } }
+        glowPair(left?.await(), right?.await())
+    }
 
-// one dim colour per cover, sampled off the main thread from a tiny copy and kept so a cover is never sampled twice
 private object HomeGlowColor {
-    private val cache = LruCache<String, Int>(48)
+    fun cached(url: String): Color? =
+        com.mochyy.mochymusic.ui.theme.ArtworkPaletteRepository.cached(url)?.homeGlowColor
 
-    fun cached(url: String): Color? = cache.get(url)?.let { Color(it) }
-
-    suspend fun load(context: Context, url: String): Color? {
-        cached(url)?.let { return it }
-        return try {
-            withContext(Dispatchers.IO) {
-                val request = ImageRequest.Builder(context)
-                    .data(url)
-                    .size(64)
-                    .allowHardware(false)
-                    .memoryCachePolicy(coil3.request.CachePolicy.DISABLED)
-                    .build()
-                val bitmap = context.imageLoader.execute(request).image?.toBitmap() ?: return@withContext null
-                val argb = withContext(Dispatchers.Default) { glowTone(bitmap) } ?: return@withContext null
-                cache.put(url, argb)
-                Color(argb)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    // the biggest patch of real colour on the cover (its main grey if it has none), kept dim so white text stays easy to read on it
-    private fun glowTone(bitmap: Bitmap): Int? {
-        val swatches = Palette.from(bitmap).maximumColorCount(12).generate().swatches
-        val dominant = swatches.maxByOrNull { it.population } ?: return null
-        val pick = swatches
-            .filter { it.hsl[1] >= 0.2f && it.hsl[2] in 0.08f..0.9f && it.population >= dominant.population / 6 }
-            .maxByOrNull { it.population }
-            ?: dominant
-        val hsl = pick.hsl.copyOf()
-        hsl[1] = hsl[1].coerceAtMost(0.6f)
-        hsl[2] = hsl[2].coerceIn(0.2f, 0.32f)
-        return ColorUtils.HSLToColor(hsl)
-    }
+    suspend fun load(context: Context, url: String): Color? =
+        com.mochyy.mochymusic.ui.theme.ArtworkPaletteRepository.load(context, url)?.homeGlowColor
 }

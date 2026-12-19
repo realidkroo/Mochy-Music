@@ -298,7 +298,7 @@ internal class ImportSteps(
                         p.copy(
                             processedTracks = p.processedTracks + 1,
                             matchedTracks = p.matchedTracks + if (item != null) 1 else 0,
-                            currentLabel = "$label — ${track.title}",
+                            currentLabel = "$label - ${track.title}",
                             unmatched = if (item == null) p.unmatched + UnmatchedTrack(track, playlistName) else p.unmatched,
                         )
                     }

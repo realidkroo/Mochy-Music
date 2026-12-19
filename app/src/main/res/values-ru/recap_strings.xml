@@ -46,7 +46,7 @@
 
     <string name="rc_stats_dominant_genre">Главный жанр</string>
     <string name="rc_stats_genre_loading">Определяем ваши жанры…</string>
-    <string name="rc_stats_genre_unavailable">Пока не удалось определить жанры — для первого раза нужно подключение к сети.</string>
+    <string name="rc_stats_genre_unavailable">Пока не удалось определить жанры - для первого раза нужно подключение к сети.</string>
 
     <string name="rc_stats_artist_love">Вы действительно любите слушать этого исполнителя</string>
     <plurals name="rc_stats_artist_row">
@@ -69,7 +69,7 @@
         <item quantity="many">%1$s · %2$d прослушиваний · %3$s</item>
         <item quantity="other">%1$s · %2$d прослушиваний · %3$s</item>
     </plurals>
-    <string name="rc_stats_song_from">%1$s — %2$s</string>
+    <string name="rc_stats_song_from">%1$s - %2$s</string>
     <plurals name="rc_stats_song_summary">
         <item quantity="one">%1$s воспроизведения и %2$d прослушивание</item>
         <item quantity="few">%1$s воспроизведения и %2$d прослушивания</item>
@@ -77,8 +77,8 @@
         <item quantity="other">%1$s воспроизведения и %2$d прослушиваний</item>
     </plurals>
 
-    <string name="rc_stats_weekday_month">В этом месяце ваш день для музыки —</string>
-    <string name="rc_stats_weekday_year">В этом году ваш день для музыки —</string>
+    <string name="rc_stats_weekday_month">В этом месяце ваш день для музыки -</string>
+    <string name="rc_stats_weekday_year">В этом году ваш день для музыки -</string>
     <string name="rc_stats_totaling_hours">всего %1$s ч.</string>
     <string name="rc_stats_hour_morning">А по утрам вы любите слушать музыку примерно в</string>
     <string name="rc_stats_hour_afternoon">А днём вы любите слушать музыку примерно в</string>
@@ -142,10 +142,10 @@
     <string name="rc_story_journey_started">%1$s, вы начали свой путь в Mochy</string>
     <string name="rc_story_journey_listening">и в общей сложности прослушали музыку</string>
     <string name="rc_story_journey_bye">до встречи, друзья!</string>
-    <string name="rc_story_month_is">%1$s — это</string>
+    <string name="rc_story_month_is">%1$s - это</string>
     <string name="rc_story_out_of_100" formatted="false">из 100%</string>
     <string name="rc_story_weekday_at_this_time">и в это время</string>
-    <string name="rc_story_weekday_favourite">— ваш любимый день для музыки</string>
+    <string name="rc_story_weekday_favourite">- ваш любимый день для музыки</string>
     <plurals name="rc_story_hours">
         <item quantity="one">час</item>
         <item quantity="few">часа</item>
@@ -208,8 +208,8 @@
     <string name="rc_new_receipt_title">Ваш чек</string>
     <string name="rc_new_receipt_subtitle">листайте для просмотра · удерживайте, чтобы поделиться</string>
     <string name="rc_new_receipt_top_genres">Топ жанров</string>
-    <string name="rc_new_hint_double_tap">2× нажатие — пауза</string>
-    <string name="rc_new_hint_tap_next">Нажмите — далее</string>
+    <string name="rc_new_hint_double_tap">2× нажатие - пауза</string>
+    <string name="rc_new_hint_tap_next">Нажмите - далее</string>
     <string name="rc_new_hint_hold_share">удерживайте, чтобы поделиться</string>
     <string name="rc_new_paused">Пауза</string>
     <string name="rc_new_share_title">Поделиться</string>

@@ -54,9 +54,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.awaitClose
@@ -149,19 +152,33 @@ class PlayerConnection(
         if (context.isTelevision()) null
         else dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext, RemoteControlEntryPoint::class.java).remoteControl()
     }
-    // wait to build remote control until a device is paired or the host wakes up
+    // wait to build remote control until a device is paired or the host wakes up; dispatch non-immediately so we never re-enter Hilt's DoubleCheck synchronously
     private val steerTarget: StateFlow<RemoteTarget?> = when {
         context.isTelevision() -> MutableStateFlow(null)
         PhoneLinkHost.hasPairedDevices(context) || PhoneLinkHost.instantiated.value -> remote?.target ?: MutableStateFlow(null)
         else -> PhoneLinkHost.instantiated
-            .flatMapLatest { active -> if (active) remote?.target ?: flowOf(null) else flowOf(null) }
+            .flatMapLatest { active ->
+                if (!active) flowOf<RemoteTarget?>(null)
+                else flow<RemoteTarget?> {
+                    kotlinx.coroutines.yield()
+                    emitAll(remote?.target ?: flowOf(null))
+                }
+            }
+            .flowOn(kotlinx.coroutines.Dispatchers.Main)
             .stateIn(scope, SharingStarted.Lazily, null)
     }
     private val steerNow: StateFlow<RemoteNow?> = when {
         context.isTelevision() -> MutableStateFlow(null)
         PhoneLinkHost.hasPairedDevices(context) || PhoneLinkHost.instantiated.value -> remote?.now ?: MutableStateFlow(null)
         else -> PhoneLinkHost.instantiated
-            .flatMapLatest { active -> if (active) remote?.now ?: flowOf(null) else flowOf(null) }
+            .flatMapLatest { active ->
+                if (!active) flowOf<RemoteNow?>(null)
+                else flow<RemoteNow?> {
+                    kotlinx.coroutines.yield()
+                    emitAll(remote?.now ?: flowOf(null))
+                }
+            }
+            .flowOn(kotlinx.coroutines.Dispatchers.Main)
             .stateIn(scope, SharingStarted.Lazily, null)
     }
 
@@ -285,20 +302,23 @@ class PlayerConnection(
         mediaMetadata.value = shown?.let(SongEdits::applyTo)
     }
 
-    val currentSong =
-        mediaMetadata.flatMapLatest {
-            database.song(it?.id)
-        }
+    // share one room observer per song id across all player ui collectors instead of duplicating 5-table joins
+    private val currentMediaId = mediaMetadata
+        .map { it?.id }
+        .distinctUntilChanged()
 
-    // how many ms the current song's lyrics are shifted, kept lazy so it doesn't hold an active room collector with no lyrics ui mounted
+    val currentSong: StateFlow<com.mochyy.mochymusic.db.entities.Song?> = currentMediaId
+        .flatMapLatest { id -> database.song(id) }
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000L), null)
+
     val lyricsOffsetMs: StateFlow<Int> = currentSong
         .map { it?.song?.lyricsOffset ?: 0 }
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), 0)
 
-    val currentLyrics = mediaMetadata.flatMapLatest { mediaMetadata ->
-        database.lyrics(mediaMetadata?.id)
-    }
+    val currentLyrics: StateFlow<com.mochyy.mochymusic.db.entities.LyricsEntity?> = currentMediaId
+        .flatMapLatest { id -> database.lyrics(id) }
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000L), null)
 
     init {
         // parse off the main thread only while the ui is visible, so background song changes stay quiet
@@ -311,28 +331,26 @@ class PlayerConnection(
         }
         // a music video shows its lyrics straight away, then they move onto the video's own timing once it's been listened to
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            isUiVisible
-                .flatMapLatest { visible ->
-                    if (visible) combine(mediaMetadata, currentLyrics) { metadata, lyrics -> metadata to lyrics }.distinctUntilChanged()
-                    else kotlinx.coroutines.flow.emptyFlow()
-                }
-                .collectLatest { (metadata, lyrics) ->
-                    if (metadata == null || lyrics == null) return@collectLatest
-                    // a song skipped straight past never asks youtube anything
-                    delay(VideoLyricsSyncDelayMs)
-                    runCatching {
-                        VideoLyricsSync.syncIfNeeded(context, database, metadata, lyrics) { albumSongId ->
-                            service.matchSongToVideo(albumSongId, metadata.id)
-                        }
+            isUiVisible.collectLatest { visible ->
+                if (!visible) return@collectLatest
+                // hiding the window also cancels a pending lookup for the last visible song
+                combine(mediaMetadata, currentLyrics) { metadata, lyrics -> metadata to lyrics }
+                    .distinctUntilChanged()
+                    .collectLatest sync@{ (metadata, lyrics) ->
+                        if (metadata == null || lyrics == null || metadata.id != lyrics.id) return@sync
+                        delay(VideoLyricsSyncDelayMs)
+                        runCatching {
+                            VideoLyricsSync.syncIfNeeded(context, database, metadata, lyrics) { albumSongId ->
+                                service.matchSongToVideo(albumSongId, metadata.id)
+                            }
+                        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it else reportException(it) }
                     }
-                        .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it else reportException(it) }
-                }
+            }
         }
     }
-    val currentFormat =
-        mediaMetadata.flatMapLatest { mediaMetadata ->
-            database.format(mediaMetadata?.id)
-        }
+    val currentFormat: StateFlow<com.mochyy.mochymusic.db.entities.FormatEntity?> = currentMediaId
+        .flatMapLatest { id -> database.format(id) }
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000L), null)
 
     // what the song is playing as for the format badge, the service's facts with youtube's record of its format filling in until the decoder has it, unless a module plays it whose stream that record doesn't describe
     fun streamFacts(mediaId: String): kotlinx.coroutines.flow.Flow<StreamFacts?> =
@@ -376,6 +394,7 @@ class PlayerConnection(
             duration = window.durationMs,
             isAutoplay = mediaItem.isAutoplay,
             isManual = mediaItem.isManualQueued,
+            metadata = mediaItem.metadata,
         )
     }
 
@@ -432,7 +451,7 @@ class PlayerConnection(
                             // held at the pause fade's anchor, so the bar doesn't run ahead of the pause
                             val anchor = service.transport.pauseAnchor
                             val position = anchor ?: p.currentPosition.coerceAtLeast(0L)
-                            val duration = p.duration.coerceAtLeast(0L)
+                            val duration = effectiveDurationMs
                             moving = anchor == null && (p.isPlaying || p.playbackState == Player.STATE_BUFFERING)
                             trySend(
                                 com.mochyy.mochymusic.ui.player.models.ProgressState(
@@ -570,8 +589,13 @@ class PlayerConnection(
         }
     }
 
+    private var wasSteering = false
+
     private fun followSteered(target: RemoteTarget?, now: RemoteNow?) {
         if (target == null) {
+            // ignore initial idle emission so startup never wipes and rebuilds the queue twice
+            if (!wasSteering) return
+            wasSteering = false
             val local = attachedPlayer
             publishMetadata()
             if (local != null) {
@@ -584,6 +608,7 @@ class PlayerConnection(
             progressNudge.tryEmit(Unit)
             return
         }
+        wasSteering = true
         if (now == null) return
         publishMetadata()
         shuffleModeEnabled.value = now.shuffle
@@ -1166,11 +1191,36 @@ class PlayerConnection(
         timeline: Timeline,
         reason: Int,
     ) {
-        queueWindows.value = player.getQueueWindows()
+        // skip full queue window rebuild on routine source metadata updates when track order and durations match
+        val prevWindows = queueWindows.value
+        val curIndex = player.currentMediaItemIndex
+        val curQueueIndex = player.getCurrentQueueIndex()
+        val sameOrder = reason == Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE &&
+            timeline.windowCount == prevWindows.size &&
+            prevWindows.isNotEmpty() &&
+            !player.shuffleModeEnabled &&
+            run {
+                val scratch = Timeline.Window()
+                var match = true
+                for (i in 0 until prevWindows.size) {
+                    val w = timeline.getWindow(i, scratch)
+                    val old = prevWindows[i]
+                    if (w.uid != old.uid || w.mediaItem.mediaId != old.mediaItem.mediaId || w.durationMs != old.durationMs) {
+                        match = false
+                        break
+                    }
+                }
+                match
+            }
         queueTitle.value = service.queueTitle
-        currentMediaItemIndex.value = player.currentMediaItemIndex
-        currentWindowIndex.value = player.getCurrentQueueIndex()
-        publishQueueSnapshot()
+        currentMediaItemIndex.value = curIndex
+        currentWindowIndex.value = curQueueIndex
+        if (!sameOrder) {
+            queueWindows.value = player.getQueueWindows()
+            publishQueueSnapshot()
+        } else if (queueSnapshot.value.currentIndex != curQueueIndex || queueSnapshot.value.title != queueTitle.value.orEmpty()) {
+            publishQueueSnapshot()
+        }
         updateCanSkipPreviousAndNext()
         progressNudge.tryEmit(Unit)
     }

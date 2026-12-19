@@ -13,10 +13,6 @@
     <string name="settings_disable_video_autoplay">Desactivar reproducción automática de videos de YouTube</string>
     <string name="settings_youtube_translations">Traducciones desde YouTube</string>
     <string name="settings_sync_lyrics_video">Sincronizar letras con videos musicales</string>
-    <string name="settings_lyrics_order_override">Sobrescribir orden de letras</string>
-    <string name="settings_lyrics_order_override_on">Usando tu propio orden, primero %1$s</string>
-    <string name="lyrics_sort_title">Ordenar proveedor</string>
-    <string name="lyrics_sort_done">Listo</string>
     <string name="settings_dont_skip_failure">No saltar si falla la reproducción</string>
     <string name="settings_skip_timeout">Tiempo de espera de salto</string>
     <string name="settings_seconds_short">%1$d s</string>
@@ -39,7 +35,7 @@
     <string name="home_your_playlists">Tus listas de reproducción</string>
     <string name="profile_label">Perfil</string>
     <string name="library_tab_all">Todo</string>
-    <string name="library_tab_local">Local y descargado</string>
+    <string name="library_tab_local">Local</string>
     <string name="library_tab_imported">Importado</string>
     <string name="library_empty_import">Nada por aquí aún. Importa tu música arriba para llenar tu biblioteca.</string>
     <string name="library_pinned">Fijado</string>
@@ -49,4 +45,12 @@
     <string name="library_imported_albums_subtitle">Álbumes con canciones que importaste de %1$s.</string>
     <string name="search_top_result">Resultado principal</string>
     <string name="search_offline_no_matches">Modo sin conexión: nada en tu biblioteca coincide</string>
+    <string name="settings_lyrics_sources">Fuentes de letras</string>
+    <string name="settings_haptics">Respuesta háptica</string>
+    <string name="settings_haptics_desc">Vibración al tocar botones, pestañas y controles</string>
+    <string name="settings_haptics_sensitivity">Intensidad háptica</string>
+    <string name="settings_haptics_gentle">Suave</string>
+    <string name="settings_haptics_gentle_desc">Toques sutiles y nítidos para el uso diario</string>
+    <string name="settings_haptics_strong">Fuerte</string>
+    <string name="settings_haptics_strong_desc">Clics más marcados y profundos que se sienten con claridad</string>
 </resources>

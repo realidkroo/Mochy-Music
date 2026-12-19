@@ -85,7 +85,7 @@ internal fun switchItem(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     subOptionOf: Boolean? = null,
-    visible: Boolean = true,
+    visible: Boolean? = null,
     description: String? = null,
 ): SettingsItem {
     val haptics = LocalMochyHaptics.current
@@ -96,7 +96,7 @@ internal fun switchItem(
         descriptionText = description,
         icon = icon,
         iconShape = CircleShape,
-        isVisible = visible && subOptionOf != false,
+        isVisible = if (subOptionOf == null) visible else visible != false && subOptionOf,
         isSubOption = subOptionOf != null,
         onClick = {
             val next = !checked
@@ -116,7 +116,7 @@ internal fun linkItem(
     icon: Painter,
     value: String? = null,
     onClick: () -> Unit,
-    visible: Boolean = true,
+    visible: Boolean? = null,
     isSubOption: Boolean = false,
 ) = SettingsItem(
     title = { Text(title) },

@@ -34,7 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -69,7 +68,7 @@ import com.mochyy.mochymusic.ui.screens.settings.LocalizedSettingsTitles
 import com.mochyy.mochymusic.ui.screens.settings.SettingsCategoriesCatalog
 import com.mochyy.mochymusic.ui.screens.settings.SettingsCategoryDef
 import com.mochyy.mochymusic.ui.screens.settings.findSettingsCategory
-import com.mochyy.mochymusic.ui.screens.settings.searchSettings
+import com.mochyy.mochymusic.ui.screens.settings.rememberSettingsSearch
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -119,11 +118,10 @@ internal fun SettingsBlockSurface(
 /** live search across all of Mochy's settings */
 @Composable
 internal fun PageSettingsSearchBlock(block: PageBlock.SettingsSearch, page: PageContext, glass: GlassState?) {
-    val context = LocalContext.current
     val sheets = LocalZoomOutOverlayState.current
     val devices = rememberDevicesLink()
     var query by remember { mutableStateOf("") }
-    val results = remember(query, context) { searchSettings(context, query).take(20) }
+    val results = rememberSettingsSearch(query).take(20)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingsBlockSurface(

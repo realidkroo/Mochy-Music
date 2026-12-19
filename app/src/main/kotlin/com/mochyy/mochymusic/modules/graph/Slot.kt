@@ -78,6 +78,11 @@ object SlotItems {
 
 /** the nodes a split stream or download shows, one per source with its quality behind it; built from the stack, never saved */
 object SplitNodes {
+    const val AudioSocket = "audio"
+    private const val AudioPrefix = "audio:stream:"
+    fun audioId(id: String) = AudioPrefix + id
+    fun isAudio(nodeId: String?) = nodeId?.startsWith(AudioPrefix) == true
+
     const val QualitySocket = "quality"
     private const val SourcePrefix = "src:"
     private const val QualityPrefix = "qual:"
@@ -93,6 +98,7 @@ object SplitNodes {
     /** the slot and the source a sub-node belongs to, null for every other node */
     fun parse(nodeId: String?): Pair<Slot, String>? {
         val rest = when {
+            isAudio(nodeId) -> nodeId!!.removePrefix("audio:")
             isSource(nodeId) -> nodeId!!.removePrefix(SourcePrefix)
             isQuality(nodeId) -> nodeId!!.removePrefix(QualityPrefix)
             else -> return null

@@ -389,7 +389,7 @@
     <string name="eight_d_preset_extreme">エクストリーム</string>
     <string name="mixit_title">Mix It</string>
     <string name="mixit_beta">BETA</string>
-    <string name="mixit_menu_desc">自分だけの DJ に — 曲の切り替えを自由にカスタマイズ</string>
+    <string name="mixit_menu_desc">自分だけの DJ に - 曲の切り替えを自由にカスタマイズ</string>
     <string name="mixit_menu_active_desc">有効 · カスタムトランジション %1$d 件</string>
     <string name="mixit_menu_active_default_desc">有効 · 未設定には %1$s を使用</string>
     <string name="mixit_editor_title">トランジション\nエディター</string>

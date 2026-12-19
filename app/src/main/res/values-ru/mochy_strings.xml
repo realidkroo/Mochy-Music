@@ -571,8 +571,8 @@
     <string name="listen_together_join_room">Присоединиться к комнате</string>
     <string name="listen_together_room_code">Код комнаты</string>
     <string name="listen_together_leave_room">Покинуть комнату</string>
-    <string name="listen_together_you_are_host">Вы — хост</string>
-    <string name="listen_together_you_are_guest">Вы — гость</string>
+    <string name="listen_together_you_are_host">Вы - хост</string>
+    <string name="listen_together_you_are_guest">Вы - гость</string>
     <string name="mute">Отключить звук</string>
     <string name="unmute">Включить звук</string>
     <string name="listen_together_users">пользователей в комнате: %d</string>
@@ -735,7 +735,7 @@
     <string name="play_on_app">Играть в mochy</string>
     <string name="recognized_track">Распознанный трек</string>
     <string name="map_csv_columns">Сопоставление столбцов CSV</string>
-    <string name="first_row_is_header">Первая строка — заголовок</string>
+    <string name="first_row_is_header">Первая строка - заголовок</string>
     <string name="artist_name_column">Столбец имени исполнителя</string>
     <string name="song_title_column">Столбец названия песни</string>
     <string name="youtube_url_column">Столбец ссылки на YouTube (необязательно)</string>
@@ -860,7 +860,7 @@
     <string name="welcome_update_available">Доступна новая версия: %s</string>
     <string name="welcome_everything_ready">Всё обновлено и готово к работе</string>
     <string name="commits_title">Коммиты</string>
-    <string name="error_loading_commits">Не удалось загрузить коммиты — может, потому что вы мне не заплатили?</string>
+    <string name="error_loading_commits">Не удалось загрузить коммиты - может, потому что вы мне не заплатили?</string>
     <string name="commits">Коммиты</string>
     <string name="view_commit_history">Просмотр недавних изменений в ветке main</string>
     <string name="suggestions">Предложения</string>
@@ -1046,7 +1046,7 @@
     <string name="song_share_app_missing">Не установлено</string>
     <string name="song_share_chooser_title">Поделиться треком</string>
     <string name="song_share_edit_background">Изменить фон</string>
-    <string name="song_share_editor_hint_words">Нажмите на слова для настройки стиля, на стрелку — чтобы переместить карточку, двигайте или сжимайте фон</string>
+    <string name="song_share_editor_hint_words">Нажмите на слова для настройки стиля, на стрелку - чтобы переместить карточку, двигайте или сжимайте фон</string>
     <string name="song_share_seconds">%1$d с</string>
     <string name="song_share_style_title">Поделиться</string>
     <string name="song_share_style_subtitle">Выберите стиль</string>
@@ -1058,7 +1058,7 @@
     <string name="song_share_as_video_hint">Трек играет, а текст плавно сменяется</string>
     <string name="song_share_romanisation_hint">Чтение слов под каждой строкой</string>
     <string name="song_share_romanisation_none">Этот текст и так легко читается</string>
-    <string name="song_share_romanisation_main_hint">На карточке крупно показывается транскрипция, а оригинал — под ней</string>
+    <string name="song_share_romanisation_main_hint">На карточке крупно показывается транскрипция, а оригинал - под ней</string>
     <string name="song_share_translation_hint">Перевод под каждой строкой</string>
     <string name="song_share_caption">%1$s · %2$s</string>
     <string name="yt_sync_exclude_title">Не отправлять импортированную музыку в YouTube</string>

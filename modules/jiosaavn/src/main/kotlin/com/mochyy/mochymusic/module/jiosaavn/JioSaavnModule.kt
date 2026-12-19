@@ -80,6 +80,7 @@ class JioSaavnModule : SourceModule {
     override fun signOut() {
         matches.clear()
         misses.clear()
+        selected.clear()
     }
 
     override suspend fun resolve(track: TrackQuery, picks: Map<String, String>): ResolveResult =
@@ -117,6 +118,31 @@ class JioSaavnModule : SourceModule {
             matches[key] = best
             best
         }
+        return openSong(song, track, picks, report)
+    }
+
+    private val selected = java.util.Collections.synchronizedMap(object : LinkedHashMap<String, SaavnSong>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SaavnSong>?) = size > 128
+    })
+
+    fun searchCatalog(query: String): List<CatalogTrack> {
+        val response = host.http(HttpRequest(searchUrl(query, 25), headers = headers))
+        if (!response.ok) throw java.io.IOException("Catalog unavailable")
+        return songsIn(response.text).take(25).distinctBy { it.catalog.id }.map { song ->
+            selected[song.catalog.id] = song
+            song.catalog
+        }
+    }
+
+    fun catalogStream(id: String, track: TrackQuery, picks: Map<String, String>): SourceStream? {
+        val song = selected[id] ?: run {
+            searchCatalog("${track.title} ${track.artists.firstOrNull().orEmpty()}".trim())
+            selected[id]
+        } ?: return null
+        return (openSong(song, track, picks) {} as? ResolveResult.Found)?.stream
+    }
+
+    private fun openSong(song: SaavnSong, track: TrackQuery, picks: Map<String, String>, report: (DiagnosticStep) -> Unit): ResolveResult {
         report(DiagnosticStep("Find the song", true, "${song.catalog.title} · ${song.catalog.artist}"))
 
         report(DiagnosticStep("Stream", null, "Opening the stream…"))

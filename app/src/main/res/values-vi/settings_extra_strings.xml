@@ -21,7 +21,7 @@
     <string name="experimental_playback_diagnostics_title">Chẩn đoán phát lại</string>
     <string name="experimental_repeat_setup_title">Thiết lập lại từ đầu</string>
     <string name="cipher_status_not_loaded">Chưa tải</string>
-    <string name="cipher_status_stale">Đã cũ — sẽ làm mới trong lần phát tiếp theo</string>
+    <string name="cipher_status_stale">Đã cũ - sẽ làm mới trong lần phát tiếp theo</string>
     <string name="cipher_status_ready">Sẵn sàng</string>
     <string name="cipher_card_description">YouTube ký các URL luồng phát của mình bằng một script trình phát thay đổi định kỳ. Mochy lưu đệm script đó và tự động tải lại khi cần.</string>
     <string name="cipher_player_id">ID trình phát</string>
@@ -33,12 +33,12 @@
     <string name="cipher_refreshing">Đang làm mới…</string>
     <string name="cipher_refresh_now">Làm mới ngay</string>
     <string name="cipher_downloading_script">Đang tải script trình phát mới nhất</string>
-    <string name="cipher_rate_limited">Bị giới hạn tần suất — thử lại sau %1$s</string>
+    <string name="cipher_rate_limited">Bị giới hạn tần suất - thử lại sau %1$s</string>
     <plurals name="cipher_manual_refreshes_left">
         <item quantity="other">Còn lại %1$d lượt làm mới thủ công</item>
     </plurals>
     <string name="cipher_updated_to_player">Đã cập nhật lên trình phát %1$s</string>
-    <string name="cipher_refresh_failed">Làm mới thất bại — kiểm tra kết nối mạng và thử lại</string>
+    <string name="cipher_refresh_failed">Làm mới thất bại - kiểm tra kết nối mạng và thử lại</string>
     <string name="cipher_clear_cached_title">Xóa script trong bộ nhớ đệm</string>
     <string name="cipher_cache_cleared_msg">Đã xóa script trình phát trong bộ nhớ đệm</string>
     <string name="playback_diagnostics_title">Chẩn đoán phát lại</string>

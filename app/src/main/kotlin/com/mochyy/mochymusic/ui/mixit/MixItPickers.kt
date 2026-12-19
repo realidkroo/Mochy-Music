@@ -693,7 +693,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
 
             Spacer(Modifier.height(12.dp))
 
-            // Compact Switch Card (title + switch only — clean, zero clutter!)
+            // Compact Switch Card (title + switch only - clean, zero clutter!)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -926,7 +926,7 @@ private fun VisualBeatMatchStage(
                     TempoSyncDirection.SONG1_TO_SONG2 -> "◀──"
                     TempoSyncDirection.NATURAL_LOCK -> "══"
                     TempoSyncDirection.GAP -> "· ·"
-                    TempoSyncDirection.NONE -> "—"
+                    TempoSyncDirection.NONE -> "-"
                 }
                 Text(
                     text = arrowSymbol,

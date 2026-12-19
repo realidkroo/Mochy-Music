@@ -278,8 +278,7 @@ fun AutoPlaylistScreen(
         } else {
             value = withContext(Dispatchers.Default) {
                 fun matches(song: Song) =
-                    song.song.title.contains(queryText, true) ||
-                        song.artists.any { it.name.contains(queryText, true) }
+                    song.matchesMetadata(queryText)
                 val matchedSongs = currentSongs.filter(::matches)
                 val matchedSections = if (currentSections.isEmpty()) {
                     emptyList()
@@ -378,24 +377,7 @@ fun AutoPlaylistScreen(
                     onDownload = {
                         when (downloadState) {
                             Download.STATE_COMPLETED -> showRemoveDownloadDialog = true
-                            Download.STATE_DOWNLOADING -> {
-                                // cancel stops what's still downloading and leaves songs that already finished on the phone
-                                val finished = downloadUtil.downloads.value
-                                current.filterNot { finished[it.song.id]?.state == Download.STATE_COMPLETED }.forEach { song ->
-                                    DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, song.song.id, false)
-                                }
-                            }
-                            else -> {
-                                // imported files have no YouTube id to download from
-                                current.filterNot { it.song.isLocal }.forEach { song ->
-                                    val downloadRequest = DownloadRequest
-                                        .Builder(song.song.id, song.song.id.toUri())
-                                        .setCustomCacheKey(song.song.id)
-                                        .setData(song.song.title.toByteArray())
-                                        .build()
-                                    DownloadService.sendAddDownload(context, ExoDownloadService::class.java, downloadRequest, false)
-                                }
-                            }
+                            else -> toggleSongsDownload(downloadUtil, current, downloadState)
                         }
                     },
                     onDismiss = { menuState.dismiss() },

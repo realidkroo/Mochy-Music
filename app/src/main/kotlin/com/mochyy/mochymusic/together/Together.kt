@@ -118,17 +118,19 @@ class Together @Inject constructor(
             if (roomPassword != null) put("password", roomPassword)
         }
         var reply = request("POST", "$server/l2g/rooms", body, official, roomPassword)
-        // the server only trusts membership for an hour, so ask discord again and try once more
-        if (reply is HttpReply.Refused && reply.code == "member_stale") {
+        // refresh the session once if the server reports stale or missing membership
+        if (reply is HttpReply.Refused && (reply.code == "member_stale" || reply.code == "not_member")) {
             socials.connect()
             reply = request("POST", "$server/l2g/rooms", body, official, roomPassword)
         }
         val made = when (reply) {
-            is HttpReply.Ok -> json.parseToJsonElement(reply.body).jsonObject
+            is HttpReply.Ok -> runCatching { json.parseToJsonElement(reply.body).jsonObject }.getOrNull() ?: return RoomProblem.Refused("server")
             is HttpReply.Refused -> return RoomProblem.Refused(reply.code)
             HttpReply.Offline -> return RoomProblem.Offline
         }
-        enter(server, official, made.string("code")!!, made.string("socket")!!, made.string("hostKey"), roomPassword, size, roomBased)
+        val code = made.string("code") ?: return RoomProblem.Refused("server")
+        val wsUrl = made.string("socket") ?: return RoomProblem.Refused("server")
+        enter(server, official, code, wsUrl, made.string("hostKey"), roomPassword, size, roomBased)
         return null
     }
 
@@ -136,12 +138,12 @@ class Together @Inject constructor(
     suspend fun join(server: String, code: String, roomPassword: String?): RoomProblem? {
         val official = server == TogetherServers.Official
         var reply = request("GET", "$server/l2g/rooms/$code", null, official, roomPassword)
-        if (reply is HttpReply.Refused && reply.code == "member_stale") {
+        if (reply is HttpReply.Refused && (reply.code == "member_stale" || reply.code == "not_member")) {
             socials.connect()
             reply = request("GET", "$server/l2g/rooms/$code", null, official, roomPassword)
         }
         val info = when (reply) {
-            is HttpReply.Ok -> json.parseToJsonElement(reply.body).jsonObject
+            is HttpReply.Ok -> runCatching { json.parseToJsonElement(reply.body).jsonObject }.getOrNull() ?: return RoomProblem.Refused("server")
             is HttpReply.Refused -> return RoomProblem.Refused(reply.code)
             HttpReply.Offline -> return RoomProblem.Offline
         }
@@ -358,7 +360,7 @@ class Together @Inject constructor(
             socket = com.mochyy.mochymusic.together.local.LocalSocketClient(
                 target.first, target.second, current.code,
                 onOpen = { scope.launch { sayHello() } },
-                onMessage = { message -> scope.launch { receive(message) } },
+                onMessage = { message -> scope.launch { safeReceive(message) } },
                 onDrop = { _, _ -> scope.launch { dropped() } },
             ).also { it.open() }
             return
@@ -389,7 +391,7 @@ class Together @Inject constructor(
         socket = RoomSocket(
             client, url, headers,
             onOpen = { scope.launch { sayHello() } },
-            onMessage = { message -> scope.launch { receive(message) } },
+            onMessage = { message -> scope.launch { safeReceive(message) } },
             onDrop = { code, reason ->
                 scope.launch {
                     if (code == 403 && reason == OfficialApp.UnofficialCode) {
@@ -422,6 +424,11 @@ class Together @Inject constructor(
             hostKey?.let { put("hostKey", it) }
             current.memberId?.let { put("memberId", it) }
         })
+    }
+
+    // a server sending something this version can't read skips that message instead of crashing the app
+    private fun safeReceive(message: JsonObject) {
+        runCatching { receive(message) }.onFailure { timber.log.Timber.tag("Together").w(it, "skipped a room message it couldn't read") }
     }
 
     private fun receive(message: JsonObject) {
@@ -461,6 +468,7 @@ class Together @Inject constructor(
                 val becameHost = !current.isHost && nextIsHost
                 if (current.isHost && !nextIsHost) hostKey = null
                 _room.value = current.copy(members = decoded, seats = decodeSeats(message["seats"]), isHost = nextIsHost)
+                playback.syncRole(nextIsHost)
                 if (becameHost) playback.onBecameHost()
                 updateSeatSound()
             }
@@ -486,16 +494,19 @@ class Together @Inject constructor(
                     isHost = nextIsHost,
                     use3d = nextUse3d,
                 )
+                playback.syncRole(nextIsHost)
                 updateSeatSound()
             }
             "state" -> {
                 val state = json.decodeFromJsonElement(RoomPlayState.serializer(), message["state"]!!)
+                if (state.rev < current.state.rev) return
                 _room.value = current.copy(state = state)
                 playback.onState(state)
             }
             "load" -> {
                 val track = message["track"]?.let { json.decodeFromJsonElement(SharedTrack.serializer(), it) }
                 val rev = message["rev"]?.jsonPrimitive?.intOrNull ?: return
+                if (rev < current.state.rev) return
                 val position = message.long("positionMs") ?: 0
                 _room.value = current.copy(state = current.state.copy(rev = rev, track = track, positionMs = position, playing = false, waiting = true))
                 if (track != null) playback.onLoad(rev, track, position)
@@ -504,6 +515,7 @@ class Together @Inject constructor(
                 val at = message.long("atServerMs") ?: return
                 val position = message.long("positionMs") ?: 0
                 val rev = message["rev"]?.jsonPrimitive?.intOrNull ?: return
+                if (rev < current.state.rev) return
                 _room.value = current.copy(state = current.state.copy(rev = rev, positionMs = position, at = at, playing = true, waiting = false))
                 playback.onStart(rev, at, position)
             }

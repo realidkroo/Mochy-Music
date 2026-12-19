@@ -85,22 +85,6 @@ internal const val ApplePageProbeJs = """
 })();
 """
 
-/** music.apple.com opens signed out, so press its sign in button once per page to bring the form up straight away */
-internal const val AppleAutoSignInJs = """
-(function() {
-  try {
-    if (window.__mochySignInPressed) return 'pressed';
-    var m = window.MusicKit && MusicKit.getInstance && MusicKit.getInstance();
-    if (m && m.isAuthorized) return 'authorized';
-    var button = document.querySelector('[data-testid="sign-in-button"]');
-    if (!button) return 'waiting';
-    window.__mochySignInPressed = true;
-    button.click();
-    return 'pressed';
-  } catch (e) { return 'error'; }
-})();
-"""
-
 private const val SpotifyPlayerOrigin = "https://open.spotify.com"
 private const val SpotifyLibraryUrl = "https://open.spotify.com/collection/tracks"
 
@@ -261,7 +245,7 @@ internal fun AccountService.onSignInTick(
         }
 
         AccountService.APPLE_MUSIC -> {
-            // do NOT programmatically click Apple's sign-in button: CaptureWebView blocks non-user-gesture popups
+            if (!isPlayerPage(view.url, playerOrigins)) return
             view.evaluateJavascript(ApplePageProbeJs, onApplePageProbe)
             onCookies(CookieManager.getInstance().getCookie("https://music.apple.com"))
         }

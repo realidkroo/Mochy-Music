@@ -201,7 +201,7 @@
     <string name="playlist_imported">Плейлист импортирован</string>
     <string name="removed_song_from_playlist">«%s» удалена из плейлиста</string>
     <string name="playlist_synced">Плейлист синхронизирован</string>
-    <string name="playlist_sync_failed">Не удалось подключиться к YouTube для синхронизации плейлиста. Ваши треки на месте — попробуйте чуть позже.</string>
+    <string name="playlist_sync_failed">Не удалось подключиться к YouTube для синхронизации плейлиста. Ваши треки на месте - попробуйте чуть позже.</string>
     <string name="undo">Отменить</string>
     <string name="lyrics_not_found">Текст песни не найден</string>
     <string name="sleep_timer">Таймер сна</string>
@@ -422,7 +422,7 @@
     <string name="eight_d_preset_extreme">Экстрим</string>
     <string name="mixit_title">Mix It</string>
     <string name="mixit_beta">БЕТА</string>
-    <string name="mixit_menu_desc">Станьте диджеем — настраивайте каждый переход между треками</string>
+    <string name="mixit_menu_desc">Станьте диджеем - настраивайте каждый переход между треками</string>
     <string name="mixit_menu_active_desc">Активно · Своих переходов: %1$d</string>
     <string name="mixit_menu_active_default_desc">Активно · По умолчанию: %1$s</string>
     <string name="mixit_editor_title">Редактор\nпереходов</string>

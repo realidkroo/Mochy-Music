@@ -1,6 +1,6 @@
 name: Release
 
-# a tag like mochy-10.0.0 builds the signed release and leaves it as a draft; started by hand without a tag it builds apks to download, no release
+# a tag like mochy-10.0.0 builds the signed release and leaves it as a draft; started by hand without a tag it builds apks to download, no release; pass from_run to turn an existing build run into a draft release without rebuilding
 on:
   push:
     tags: [ 'mochy-*' ]
@@ -15,9 +15,14 @@ on:
         type: choice
         options: [ release-arm64, release-both, release-universal, debug-arm64 ]
         default: release-arm64
+      from_run:
+        description: 'Existing workflow run ID to turn into a draft release without rebuilding'
+        required: false
+        default: ''
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   plan:
@@ -30,11 +35,16 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       variant: ${{ steps.plan.outputs.variant }}
       abis: ${{ steps.plan.outputs.abis }}
+      from_run: ${{ steps.plan.outputs.from_run }}
+      target: ${{ steps.plan.outputs.target }}
     env:
       TAG: ${{ github.event.inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
       BUILD: ${{ github.event.inputs.build || 'release-arm64' }}
+      FROM_RUN: ${{ github.event.inputs.from_run || '' }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
+        if: env.FROM_RUN == ''
         with:
           ref: ${{ env.TAG }}
           sparse-checkout: app/build.gradle.kts
@@ -42,9 +52,49 @@ jobs:
 
       - id: plan
         run: |
+          if [ -n "$FROM_RUN" ]; then
+            if ! [[ "$FROM_RUN" =~ ^[0-9]+$ ]]; then
+              echo "::error::from_run must be a numeric workflow run ID (got: $FROM_RUN)"
+              exit 1
+            fi
+            run_json=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$FROM_RUN")
+            target=$(printf '%s' "$run_json" | jq -r '.head_sha // ""')
+            conclusion=$(printf '%s' "$run_json" | jq -r '.conclusion // ""')
+            if [ -z "$target" ]; then
+              echo "::error::could not find head_sha for run $FROM_RUN"
+              exit 1
+            fi
+            if [ "$conclusion" != "success" ]; then
+              echo "::error::run $FROM_RUN did not succeed (conclusion: ${conclusion:-in_progress})"
+              exit 1
+            fi
+            version=$(gh api -H "Accept: application/vnd.github.raw+json" \
+              "repos/$GITHUB_REPOSITORY/contents/app/build.gradle.kts?ref=$target" \
+              | grep 'versionName =' | head -n 1 \
+              | sed 's/.*versionName = "\(.*\)".*/\1/; s/ build#.*//')
+            if [ -z "$version" ]; then
+              echo "::error::could not determine versionName at $target"
+              exit 1
+            fi
+            tag="${TAG:-mochy-$version}"
+            if [ "$tag" != "mochy-$version" ]; then
+              echo "::error::tag $tag doesn't match versionName $version at $target"
+              exit 1
+            fi
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "from_run=$FROM_RUN" >> "$GITHUB_OUTPUT"
+            echo "target=$target" >> "$GITHUB_OUTPUT"
+            echo 'variant=release' >> "$GITHUB_OUTPUT"
+            # build job is skipped when from_run is set, keep a non-empty matrix vector so schema validation passes
+            echo 'abis=["arm64"]' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           version=$(grep 'versionName =' app/build.gradle.kts | head -n 1 | sed 's/.*versionName = "\(.*\)".*/\1/; s/ build#.*//')
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "from_run=" >> "$GITHUB_OUTPUT"
+          echo "target=" >> "$GITHUB_OUTPUT"
           if [ -n "$TAG" ]; then
             if [ "$TAG" != "mochy-$version" ]; then
               echo "::error::tag $TAG doesn't match versionName $version in app/build.gradle.kts"
@@ -65,6 +115,7 @@ jobs:
   build:
     name: Build ${{ matrix.abi }}
     needs: plan
+    if: needs.plan.outputs.from_run == ''
     runs-on: ubuntu-latest
     # each apk builds on its own runner at the same time, so arm64 and universal together take as long as one
     strategy:
@@ -76,11 +127,8 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       VARIANT: ${{ needs.plan.outputs.variant }}
       ABI: ${{ matrix.abi }}
-      # the module packs are the same for every apk, so only the first apk's runner builds them
       PACKS: ${{ matrix.abi == fromJson(needs.plan.outputs.abis)[0] }}
-      # sha-256 of mochy's release certificate; the 8.5.x updater only hands over to an apk signed with exactly this
       RELEASE_CERT_SHA256: 76660fe9afde54a5850c1ea32753d3d49e9f5667dc7af09feaa1fd823de7da6a
-      # the debug key from the dev mac, so these debug builds install over the ones built there
       DEBUG_CERT_SHA256: a0ed962891984c29e8b7cbc06349795841d52ab20c93ae2d5adf118384bb1ba2
     steps:
       - uses: actions/checkout@v5
@@ -219,22 +267,49 @@ jobs:
   release:
     name: Make the draft release
     needs: [ plan, build ]
-    if: needs.plan.outputs.tag != ''
+    if: >-
+      always() &&
+      needs.plan.result == 'success' &&
+      needs.plan.outputs.tag != '' &&
+      (needs.plan.outputs.from_run != '' || needs.build.result == 'success')
     runs-on: ubuntu-latest
     env:
       TAG: ${{ needs.plan.outputs.tag }}
       VERSION: ${{ needs.plan.outputs.version }}
+      FROM_RUN: ${{ needs.plan.outputs.from_run }}
+      TARGET: ${{ needs.plan.outputs.target }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/download-artifact@v4
+      - name: Fetch artifacts from this run
+        if: env.FROM_RUN == ''
+        uses: actions/download-artifact@v4
         with:
           pattern: mochy-*
           path: out
           merge-multiple: true
 
+      - name: Fetch artifacts from existing run
+        if: env.FROM_RUN != ''
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ env.FROM_RUN }}
+          github-token: ${{ github.token }}
+          pattern: mochy-*
+          path: out
+          merge-multiple: true
+
       - run: |
+          shopt -s nullglob
+          files=(out/*)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::no release artifacts found in out/"
+            exit 1
+          fi
+          ls -lh out/
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$TAG" out/* --clobber -R "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" out/* --draft --title "Mochy $VERSION" --notes "Mochy $VERSION" -R "$GITHUB_REPOSITORY"
+            extra_args=()
+            [ -n "$TARGET" ] && extra_args+=(--target "$TARGET")
+            gh release create "$TAG" out/* --draft "${extra_args[@]}" --title "Mochy $VERSION" --notes "Mochy $VERSION" -R "$GITHUB_REPOSITORY"
           fi

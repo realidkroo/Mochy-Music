@@ -83,8 +83,10 @@ class LyricsBackdropBlend internal constructor(
         }
         val fresh = Brush.verticalGradient(
             0f to Color.Transparent,
+            0.004f to Color.Transparent,
             topFadeEnd to Color.Black,
             bottomFadeStart to Color.Black,
+            0.996f to Color.Transparent,
             1f to Color.Transparent,
             startY = startY,
             endY = endY,

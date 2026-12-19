@@ -304,7 +304,9 @@ internal fun ProfileMorphHost(
     val menuState = LocalMenuState.current
     val socials = remember { EntryPointAccessors.fromApplication(context.applicationContext, SocialsEntryPoint::class.java).socials() }
     val account by socials.account.collectAsState()
-    val signedIn = account as? SocialAccount.SignedIn
+    val (simulateFork) = com.mochyy.mochymusic.utils.rememberPreference(com.mochyy.mochymusic.constants.SimulateForkKey, false)
+    val officialAllowed = remember(context) { com.mochyy.mochymusic.modules.browser.StoreSignature.isOfficial(context) } && !simulateFork
+    val signedIn = if (officialAllowed) account as? SocialAccount.SignedIn else null
 
     SideEffect { state.expectFlyingTargets = signedIn != null }
 
