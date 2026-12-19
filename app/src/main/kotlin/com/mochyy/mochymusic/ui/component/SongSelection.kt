@@ -4,52 +4,50 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import com.mochyy.mochymusic.LocalDatabase
-import com.mochyy.mochymusic.LocalDownloadUtil
-import com.mochyy.mochymusic.LocalPlayerConnection
-import com.mochyy.mochymusic.R
+import androidx.compose.ui.unit.toSize
 import com.mochyy.mochymusic.db.entities.Playlist
-import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.models.MediaMetadata
-import com.mochyy.mochymusic.models.toMediaMetadata
-import com.mochyy.mochymusic.ui.menu.AddToPlaylistDialog
-import com.mochyy.mochymusic.ui.menu.addToPlaylistKeepingSync
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 internal val LocalSongSelection = staticCompositionLocalOf<SongSelection?> { null }
 
-// Keep the gesture above the navigation host. The originating lazy row can be
-// recycled, scrolled away or removed from composition while a finger is down.
+// the gesture lives above the navigation host, since the row it started on can be recycled, scrolled away or removed while the finger is still down
 internal class SongSelection(private val view: View, private val send: (MotionEvent) -> Boolean) {
+    // what the overlay hears as the gesture goes, all in window pixels, so it can move the pile along
+    interface Listener {
+        fun lifted(song: MediaMetadata, key: Any, row: Rect, at: Offset)
+        fun picked(song: MediaMetadata, key: Any, row: Rect, added: Boolean)
+        fun hovered(target: Target?)
+        fun released(target: Target?)
+    }
+
     private val slop = ViewConfiguration.get(view.context).scaledTouchSlop
     private class Pick(val song: MediaMetadata, val queueUid: Int?) {
         val key: Any get() = queueUid ?: song.id
@@ -57,15 +55,16 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
     private val songs = LinkedHashMap<Any, Pick>()
     var count by mutableIntStateOf(0)
         private set
-    val first get() = songs.values.first().song
-    fun covers() = songs.values.asSequence().take(3).map { it.song.thumbnailUrl }.toList()
-    fun snapshot() = songs.values.map { it.song }
-    fun queueIds() = songs.values.mapNotNull { it.queueUid }
+    fun tracks() = songs.values.map { it.song }
+    //prabowo kontol 
+    // the newest picks with their covers, for the sheet's little pile
+    fun pile(size: Int): List<Pair<Any, String?>> = songs.values.toList().takeLast(size).map { it.key to it.song.thumbnailUrl }
     fun contains(key: Any): Boolean = count > 0 && key in songs
     fun clear() {
         songs.clear()
         count = 0
-        destination = null
+        settling = false
+        snapshotKey = null
     }
 
     private fun toggle(song: Pick) {
@@ -73,9 +72,20 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
         count = songs.size
     }
 
-    var destination by mutableStateOf<Playlist?>(null)
+    var listener: Listener? = null
+    // the overlay's layer the lifted row records itself into once, so a copy of it can be pushed around
+    var snapshot: GraphicsLayer? = null
+    // the row that records itself on its next draw; a plain field, so drawing never writes state
+    var snapshotKey: Any? = null
+    // the playlist reacting to the pile, the one under it or the one it just landed in, and how big it's drawn
+    var reactingId by mutableStateOf<String?>(null)
+    var targetScale by mutableFloatStateOf(1f)
+    // from a drop on a playlist until its sheet closes, so nothing new is picked under the sheet
+    var settling = false
+    val screenWidth: Int get() = view.width
     var hovering by mutableStateOf<Playlist?>(null)
         private set
+    private var hoverTarget: Target? = null
     var finger by mutableStateOf(Offset.Unspecified)
         private set
     class Target(val playlist: Playlist) {
@@ -85,6 +95,7 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
     var busy by mutableStateOf(false)
     private var consumeTail = false
     private var source: (() -> Pick)? = null
+    private var pressRow = Rect.Zero
     private var origin = Offset.Zero
     private var primary = -1
     private var secondary = -1
@@ -99,17 +110,19 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
         sendTouch(downTime, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, origin)
         primary = pressedId
         finger = origin
+        snapshotKey = song.key
         if (!contains(song.key)) toggle(song)
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        listener?.lifted(song.song, song.key, pressRow, origin)
     }
     private var pressedId = 0
 
-    // The row marks itself only on a real Compose hit. No search over song bounds
-    // on scroll and no hit-through into lists underneath a sheet or player.
-    fun hit(cover: Boolean, queueUid: Int?, read: () -> MediaMetadata) {
-        if (!tracking || busy) return
+    // a row marks itself only on a real compose hit, so nothing searches song bounds on scroll or hits lists under a sheet or the player
+    fun hit(cover: Boolean, queueUid: Int?, local: Offset, size: IntSize, read: () -> MediaMetadata) {
+        if (!tracking || busy || settling) return
         source = { Pick(read(), queueUid) }
-        if (primary == -1 && (cover || count > 0)) {
+        pressRow = Rect(origin - local, size.toSize())
+        if (primary == -1 && cover) {
             view.removeCallbacks(lift)
             view.postDelayed(lift, (ViewConfiguration.getLongPressTimeout() * 4L / 5L))
         }
@@ -139,11 +152,14 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
             cancelPress()
         }
         if (action == MotionEvent.ACTION_UP) {
+            // a tap on another song while one finger carries the pile adds it, or takes it back out
             val song = source?.takeIf { count > 0 }?.invoke()
+            val row = pressRow
             cancelPress()
             if (song != null) {
                 sendTouch(downTime, time, MotionEvent.ACTION_CANCEL, point)
                 toggle(song)
+                listener?.picked(song.song, song.key, row, added = song.key in songs)
                 return true
             }
         }
@@ -158,6 +174,7 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
         val i = event.findPointerIndex(primary)
         if (i < 0 || action == MotionEvent.ACTION_CANCEL) {
             reset()
+            release(null)
             return true
         }
         finger = Offset(event.getX(i), event.getY(i))
@@ -166,8 +183,7 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
             secondary = changed
             secondaryDown = event.eventTime
         }
-        // While the first finger carries the covers, give the second one a normal
-        // single-touch stream for scrolling, navigation, and picking more tracks.
+        // while the first finger carries the covers, the second gets a normal single-touch stream for scrolling, going places and picking more songs
         val j = event.findPointerIndex(secondary)
         if (j >= 0 && (action == MotionEvent.ACTION_MOVE || changed == secondary)) {
             val mapped = when (action) {
@@ -181,16 +197,30 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
             }
             if (mapped == MotionEvent.ACTION_UP) secondary = -1
         }
-        hovering = targets.lastOrNull { target ->
+        val over = targets.lastOrNull { target ->
             val node = target.node
             node != null && node.isAttached && node.boundsInWindow().contains(finger)
-        }?.playlist
+            //kontol prabowo
+        }
+        if (over?.playlist?.id != hovering?.id) {
+            hovering = over?.playlist
+            hoverTarget = over
+            listener?.hovered(over)
+        }
         if (changed == primary && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP)) {
-            if (count > 0) destination = hovering
+            val target = hoverTarget
             consumeTail = action == MotionEvent.ACTION_POINTER_UP
             reset()
+            release(target)
         }
         return true
+    }
+    // biji satu anjing
+
+    // the overlay decides what a release means; without one there's nowhere to drop, so the picks just go
+    private fun release(target: Target?) {
+        val overlay = listener
+        if (overlay == null) clear() else overlay.released(target)
     }
 
     fun reset() {
@@ -199,6 +229,7 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
         primary = -1
         secondary = -1
         hovering = null
+        hoverTarget = null
         finger = Offset.Unspecified
     }
 }
@@ -213,16 +244,25 @@ internal fun Modifier.selectableSong(
     if (id == null) return this
     val selection = LocalSongSelection.current ?: return this
     val latest by rememberUpdatedState(song)
+    val key: Any = queueUid ?: id
     return this.pointerInput(id, selection, wholeRow, queueUid) {
         awaitEachGesture {
             val down = awaitFirstDown(false, PointerEventPass.Initial)
             if (down.position.x < size.width - 44.dp.toPx() || size.width < 160.dp.toPx()) {
-                selection.hit(wholeRow || down.position.x <= 84.dp.toPx(), queueUid) { latest() }
+                selection.hit(wholeRow || down.position.x <= 84.dp.toPx(), queueUid, down.position, size) { latest() }
             }
         }
     }.drawWithContent {
-        drawContent()
-        if (selection.contains(queueUid ?: id)) drawRect(Color.Gray.copy(alpha = 0.52f))
+        val layer = selection.snapshot
+        if (layer != null && selection.snapshotKey == key) {
+            // just lifted: the row records itself once into the overlay's layer, so the copy pushed around looks exactly like it
+            selection.snapshotKey = null
+            layer.record { this@drawWithContent.drawContent() }
+            drawLayer(layer)
+        } else {
+            drawContent()
+        }
+        if (selection.contains(key)) drawRect(Color.Gray.copy(alpha = 0.52f))
     }
 }
 
@@ -253,134 +293,11 @@ internal fun Modifier.playlistDrop(playlist: Playlist?): Modifier {
         onDispose { selection.targets.remove(target) }
     }
     return onGloballyPositioned { target.node = it }.drawWithContent {
-        drawContent()
-        if (selection.hovering?.id == playlist.id) drawRect(Color.White.copy(alpha = 0.28f))
-    }
-}
-
-@Composable
-internal fun SongSelectionOverlay(selection: SongSelection) {
-    val count = selection.count
-    if (count == 0) return
-    val context = LocalContext.current
-    val db = LocalDatabase.current
-    val connection = LocalPlayerConnection.current
-    val downloads = LocalDownloadUtil.current
-    val scope = rememberCoroutineScope()
-    var menu by remember { mutableStateOf(false) }
-    var picker by remember { mutableStateOf(false) }
-    val busy = selection.busy
-    val dragging by remember { derivedStateOf { selection.finger != Offset.Unspecified } }
-    val covers = remember(count) { selection.covers() }
-    val cover = covers.first()
-    val label = pluralStringResource(R.plurals.n_selected, count, count)
-    // Database metadata wins over a row's short subtitle. Keep selection order
-    // even when SQLite returns a different order and stay under bind limits.
-    suspend fun resolve(items: List<MediaMetadata>): List<MediaMetadata> = withContext(Dispatchers.IO) {
-        val saved = items.chunked(500).flatMap { batch -> db.getSongsByIds(batch.map { it.id }) }.associateBy { it.id }
-        items.map { saved[it.id]?.toMediaMetadata() ?: it }
-    }
-    suspend fun store(items: List<MediaMetadata>): List<String> = withContext(Dispatchers.IO) {
-        db.withTransaction { items.forEach { insert(it) } }
-        items.map { it.id }
-    }
-    fun runAction(block: suspend (List<MediaMetadata>) -> Unit) {
-        val items = selection.snapshot()
-        menu = false
-        selection.busy = true
-        scope.launch {
-            try {
-                block(resolve(items))
-                selection.clear()
-            } catch (error: kotlinx.coroutines.CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                timber.log.Timber.w(error, "Selection action failed")
-                TopToaster.error(context.getString(R.string.song_selection_failed))
-            } finally {
-                selection.busy = false
-            }
-        }
-    }
-    Box(Modifier.fillMaxSize()) {
-        if (dragging) {
-            Box(Modifier.graphicsLayer {
-                val point = selection.finger
-                if (point != Offset.Unspecified) {
-                    translationX = (point.x - 48.dp.toPx()).coerceAtLeast(0f)
-                    translationY = (point.y - 126.dp.toPx()).coerceAtLeast(0f)
-                }
-            }.size(104.dp)) {
-                for (layer in covers.indices.reversed()) {
-                    AsyncImage(covers[layer], null, Modifier.offset((layer * 5).dp, (layer * 5).dp).size(86.dp)
-                        .clip(RoundedCornerShape(10.dp)).background(Color.Gray), contentScale = ContentScale.Crop)
-                }
-                Text(count.toString(), color = Color.White, modifier = Modifier.align(Alignment.TopEnd)
-                    .background(if (selection.hovering == null) Color.DarkGray else Color(0xff256c49), RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 4.dp))
-            }
+        // only the playlist the pile is over, or just landed in, reads the per-frame scale; every other one just draws
+        if (selection.reactingId == playlist.id) {
+            scale(selection.targetScale) { this@drawWithContent.drawContent() }
         } else {
-            Surface(
-                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp),
-                color = Color(0xff303033), contentColor = Color.White, shape = RoundedCornerShape(28.dp), shadowElevation = 8.dp,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.width(10.dp))
-                    AsyncImage(cover, null, Modifier.size(32.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-                    Box {
-                        Text("$label  ▾", modifier = Modifier.clickable(enabled = !busy) { menu = true }.padding(14.dp))
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.add_to_playlist)) }, onClick = { menu = false; picker = true })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.play_next)) }, enabled = connection != null,
-                                onClick = { runAction { tracks -> connection?.playNext(tracks.map { it.toMediaItem() }) } })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.add_to_queue)) }, enabled = connection != null,
-                                onClick = { runAction { tracks -> connection?.addToQueue(tracks.map { it.toMediaItem() }) } })
-                            if (menu && connection != null && selection.queueIds().size == count) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.remove_from_queue)) }, onClick = {
-                                    menu = false
-                                    connection.removeQueueItems(selection.queueIds())
-                                    selection.clear()
-                                })
-                            }
-                            DropdownMenuItem(text = { Text(stringResource(R.string.action_download)) }, onClick = {
-                                runAction { tracks ->
-                                    val ids = store(tracks)
-                                    val records = withContext(Dispatchers.IO) {
-                                        ids.distinct().chunked(500).flatMap { db.getSongsByIds(it) }
-                                    }
-                                    com.mochyy.mochymusic.ui.screens.playlist.toggleSongsDownload(downloads, records, androidx.media3.exoplayer.offline.Download.STATE_STOPPED)
-                                }
-                            })
-                        }
-                    }
-                    TextButton(onClick = selection::clear, enabled = !busy) { Text(stringResource(android.R.string.cancel), color = Color.White) }
-                }
-            }
+            drawContent()
         }
     }
-    if (picker) AddToPlaylistDialog(
-        isVisible = true, topSongId = selection.first.id, topSongArtworkUrl = cover,
-        onGetSong = { emptyList() },
-        onChooseDestination = { selection.destination = it },
-        onDismiss = { picker = false },
-    )
-    val target = selection.destination ?: return
-    AlertDialog(
-        onDismissRequest = { selection.destination = null },
-        title = { Text(stringResource(R.string.add_to_playlist)) },
-        text = { Text(stringResource(R.string.song_selection_confirm, count, target.playlist.name)) },
-        dismissButton = { TextButton(onClick = { selection.destination = null }) { Text(stringResource(android.R.string.cancel)) } },
-        confirmButton = {
-            TextButton(onClick = {
-                selection.destination = null
-                runAction { tracks ->
-                    withContext(Dispatchers.IO) {
-                        val current = db.playlist(target.id).first()
-                        check(current != null && current.playlist.isEditable)
-                        addToPlaylistKeepingSync(context, db, current, store(tracks))
-                    }
-                }
-            }) { Text(stringResource(android.R.string.ok)) }
-        },
-    )
 }
