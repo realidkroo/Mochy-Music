@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="libexpose_title">플레이리스트 접근</string>
+    <string name="libexpose_explain">%1$s은(는) 선택한 플레이리스트의 이름, 곡 ID, 제목, 아티스트를 자기 서비스로 보낼 수 있어요. 편집 권한을 주면 플레이리스트 이름을 바꾸고 곡을 바꾸거나 뺄 수도 있어요. 변경 사항은 바로 적용돼요.</string>
+    <string name="libexpose_startup">앱 시작 시 동기화</string>
+    <string name="libexpose_empty">아직 편집할 수 있는 기기 내 플레이리스트가 없어요.</string>
+    <string name="libexpose_read">읽기</string>
+    <string name="libexpose_edit">편집</string>
+    <string name="libexpose_revoke">모두 취소</string>
+</resources>
