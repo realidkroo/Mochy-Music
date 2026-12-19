@@ -49,9 +49,10 @@ object LocalSongRepair {
     suspend fun redate(context: Context, database: MusicDatabase): Boolean =
         withContext(Dispatchers.IO) {
             val songs = database.localSongsByCreateDateAsc().first().filter { it.id.startsWith("LOCAL_") }
+            val paths = LocalFolders.MediaStorePaths(context)
             val dated = songs.mapNotNull { song ->
                 val uri = song.song.localUri?.toUri() ?: return@mapNotNull null
-                LocalFileDates.addedAt(context, uri)?.let { song to it }
+                LocalFileDates.addedAt(context, uri, paths)?.let { song to it }
             }
             // songs sharing a second swap places, so flipping the sort to newest first shows them in the order they sat before
             val updates = dated.groupBy({ it.second }, { it.first }).flatMap { (addedAt, same) ->
@@ -137,12 +138,13 @@ object LocalSongRepair {
     // finds a song's file in a folder scan however the song came in: through that folder, picked on its own, or from the phone-wide scan
     private class FolderIndex(context: Context, files: List<LocalFile>, private val withMediaStore: Boolean) {
         private val byKey = HashMap<String, LocalFile>()
+        private val paths = LocalFolders.MediaStorePaths(context)
 
         init {
             for (file in files) {
                 byKey[file.uri.toString()] = file
                 LocalFolders.documentKey(file.uri)?.let { byKey[it] = file }
-                if (withMediaStore) LocalFolders.mediaStoreUri(context, file.uri)?.let { byKey[it.toString()] = file }
+                if (withMediaStore) LocalFolders.mediaStoreUri(context, file.uri, paths)?.let { byKey[it.toString()] = file }
             }
         }
 
@@ -150,7 +152,7 @@ object LocalSongRepair {
             byKey[uri.toString()]
                 ?: LocalFolders.documentKey(uri)?.let { byKey[it] }
                 ?: uri.takeIf { withMediaStore && it.authority != MediaStore.AUTHORITY }
-                    ?.let { LocalFolders.mediaStoreUri(context, it) }
+                    ?.let { LocalFolders.mediaStoreUri(context, it, paths) }
                     ?.let { byKey[it.toString()] }
     }
 
