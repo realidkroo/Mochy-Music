@@ -925,7 +925,10 @@ fun NavGraphBuilder.navigationBuilder(
     // one of the store's charts on its own page, on the store's own list so it never asks the feed again
     coverSourceComposable(
         route = com.mochyy.mochymusic.ui.screens.settings.modules.ModuleChartRoutePattern,
-        arguments = listOf(navArgument("chart") { type = NavType.StringType }),
+        arguments = listOf(
+            navArgument("chart") { type = NavType.StringType },
+            navArgument("kind") { type = NavType.StringType; nullable = true; defaultValue = null },
+        ),
     ) { entry ->
         val browser = remember(entry) { navController.getBackStackEntry(com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute) }
         com.mochyy.mochymusic.ui.screens.settings.modules.ModuleChartScreen(
@@ -933,7 +936,13 @@ fun NavGraphBuilder.navigationBuilder(
             chart = com.mochyy.mochymusic.modules.browser.StoreChart.fromWire(entry.arguments?.getString("chart"))
                 ?: com.mochyy.mochymusic.modules.browser.StoreChart.Popular,
             viewModel = hiltViewModel(browser),
+            kind = com.mochyy.mochymusic.modules.browser.FeedKind.entries.firstOrNull { it.name == entry.arguments?.getString("kind") },
         )
+    }
+    // trending by type, each with its own ranked page
+    coverSourceComposable(route = com.mochyy.mochymusic.ui.screens.settings.modules.ModuleTrendingRoute) {
+        val browser = remember(it) { navController.getBackStackEntry(com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute) }
+        com.mochyy.mochymusic.ui.screens.settings.modules.ModuleTrendingScreen(navController = navController, viewModel = hiltViewModel(browser))
     }
     composable(
         route = com.mochyy.mochymusic.ui.screens.settings.modules.ModuleStoreRoutePattern,

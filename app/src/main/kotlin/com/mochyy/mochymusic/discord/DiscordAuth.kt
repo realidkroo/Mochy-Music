@@ -164,15 +164,18 @@ class DiscordAuth @Inject constructor(
 
     /** The user closed the browser without finishing; the page goes back to its button. */
     fun cancelWaiting() {
-        if (_login.value == DiscordLogin.InBrowser) {
-            _login.value = DiscordLogin.Idle
-            scope.launch {
-                context.dataStore.edit {
-                    it.remove(DiscordLoginStateKey)
-                    it.remove(DiscordLoginVerifierKey)
-                }
-            }
-        }
+        // the check value and verifier stay until they run out, so a code pasted from the sign-in page can still finish it
+        if (_login.value == DiscordLogin.InBrowser) _login.value = DiscordLogin.Idle
+    }
+
+    /** discord's code pasted from the page its sign-in ends on, for a phone that didn't come back to mochy; false when no sign-in was started here */
+    suspend fun finishWithCode(code: String): Boolean {
+        val prefs = context.dataStore.data.first()
+        val (_, state) = parsePendingState(prefs[DiscordLoginStateKey])
+        if (state == null || prefs[DiscordLoginVerifierKey] == null) return false
+        // only works with the verifier this sign-in kept, so a code from anyone else's sign-in gets nowhere
+        finish(Uri.parse(AppLanding).buildUpon().appendQueryParameter("code", code.trim()).appendQueryParameter("state", state).build())
+        return true
     }
 
     fun dismissProblem() {
@@ -282,7 +285,10 @@ class DiscordAuth @Inject constructor(
         private const val LogTag = "DiscordAuth"
 
         val ClientId: String get() = BuildConfig.DISCORD_CLIENT_ID
-        val RedirectUri: String get() = "discord-$ClientId:/authorize/callback"
+        // discord sends the browser to mochy's page first, which opens the app and shows the code to paste for a phone that won't; the address has to be in the discord app's redirects
+        const val RedirectUri = "https://feed.mochy.fun/socials/signed-in"
+        // the link that page opens the app with
+        private const val AppLanding = "mochy-socials://signed-in"
 
         // the social layer presence scope is discord's own bundle for apps that show what the user is doing, any app can turn it on in the developer portal unlike the activities write scope on its own which needs discord's approval; guilds.members.read lets mochy's server see whether you're in mochy's bar, which listen 2gather rooms need
         private const val Scopes = "openid identify sdk.social_layer_presence guilds.members.read"

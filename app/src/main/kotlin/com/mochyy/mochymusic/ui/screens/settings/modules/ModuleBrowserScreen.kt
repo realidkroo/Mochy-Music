@@ -2,6 +2,13 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
+import androidx.compose.foundation.layout.Column
+import com.mochyy.mochymusic.modules.browser.FeedKind
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.aspectRatio
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.widget.Toast
@@ -75,6 +82,8 @@ import com.mochyy.mochymusic.modules.ModuleRegistry.LinkCheck
 import com.mochyy.mochymusic.modules.browser.FeedInstall
 import com.mochyy.mochymusic.modules.browser.FeedModule
 import com.mochyy.mochymusic.modules.browser.FeedResult
+import com.mochyy.mochymusic.modules.browser.RedeemResult
+import com.mochyy.mochymusic.ui.component.showPasteTokenSheet
 import com.mochyy.mochymusic.modules.browser.StoreChart
 import com.mochyy.mochymusic.modules.browser.PackItem
 import com.mochyy.mochymusic.ui.component.GlassState
@@ -121,7 +130,7 @@ fun ModuleBrowserScreen(
     val act = rememberStoreAdd(viewModel, modules, navController)
     val open = remember(navController) { { module: FeedModule -> navController.navigate(moduleStoreRoute(module.id)) } }
     val list = rememberLazyListState()
-    // the top picks' row keeps its place here, so the glow knows which pick is in front
+    // the rankings' row keeps its place here, so the glow knows which card is in front
     val picks = rememberLazyListState()
     val glass = remember { GlassState() }
     val statusTop = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
@@ -132,18 +141,26 @@ fun ModuleBrowserScreen(
         else -> 1
     }
     val store = page as? FeedResult.Modules
-    val rows = remember(store, query, category, columns) {
-        store?.modules?.matching(query, category).orEmpty().chunked(columns)
+    val favouritesChip = stringResource(R.string.module_store_favourites)
+    val rows = remember(store, query, category, columns, favouritesChip) {
+        store?.modules?.matching(query, category, favouritesChip).orEmpty().chunked(columns)
     }
+    // the hearts this person gave get a chip of their own at the front
+    val chips = remember(store, favouritesChip) {
+        val categories = store?.categories.orEmpty()
+        if (store?.modules?.any { it.favourite } == true) listOf(favouritesChip) + categories else categories
+    }
+    val rankings = remember(store) { store?.let(::storeRankings).orEmpty() }
     val pending = remember(store, entries, added) { pendingUpdates(store?.modules.orEmpty(), entries, added) }
     val featuredWidth = min(pageWidth - StorePadding - FeaturedPeek, FeaturedMaxWidth)
     val halfPick = with(LocalDensity.current) { ((featuredWidth + FeaturedGap) / 2).toPx() }
     val focused by remember(picks, halfPick) {
         derivedStateOf { picks.firstVisibleItemIndex + if (picks.firstVisibleItemScrollOffset > halfPick) 1 else 0 }
     }
-    val glow = store?.chart?.getOrNull(focused)?.let { it.banner ?: it.icon }
-    // the chips' slot follows the top picks' title and row, the updates row, the search by title and tiles, and the categories title
-    val chipsIndex = (if (store?.chart.isNullOrEmpty()) 0 else 2) + (if (pending.isEmpty()) 0 else 1) + 2 + 1
+    val glow = rankings.getOrNull(focused)?.leader?.let { it.banner ?: it.icon }
+    // the chips' slot follows the rankings, the updates row, the best in rows, the search by tiles, and the all modules title, one item each
+    val bestRows = BestKinds.count { !store?.best?.get(it).isNullOrEmpty() }
+    val chipsIndex = (if (rankings.isEmpty()) 0 else 1) + (if (pending.isEmpty()) 0 else 1) + bestRows + 1 + 1
     val stick = rememberStick(list, chipsIndex, statusTop)
     val veil = rememberVeil(list)
     val searchShown = animateFloatAsState(if (searching) 1f else 0f, tween(300, easing = FastOutSlowInEasing), label = "search")
@@ -159,6 +176,18 @@ fun ModuleBrowserScreen(
             context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(context, context.getString(R.string.module_browser_no_browser), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun pasteToken() {
+        overlay.showPasteTokenSheet { token ->
+            when (viewModel.redeemToken(token)) {
+                RedeemResult.SignedIn -> null
+                RedeemResult.Wrong -> context.getString(R.string.paste_token_wrong)
+                RedeemResult.TooMany -> context.getString(R.string.paste_token_too_many)
+                RedeemResult.Offline -> context.getString(R.string.paste_token_offline)
+                RedeemResult.Unofficial -> context.getString(R.string.paste_token_offline)
+            }
         }
     }
 
@@ -199,11 +228,12 @@ fun ModuleBrowserScreen(
                         store = current,
                         rows = rows,
                         columns = columns,
+                        rankings = rankings,
                         picks = picks,
                         featuredWidth = featuredWidth,
                         pending = pending,
                         onUpdates = { overlay.showModuleUpdates(viewModel, modules) },
-                        onChart = { chart -> navController.navigate(moduleChartRoute(chart)) },
+                        onChart = { chart -> navController.navigate(if (chart == StoreChart.Trending) ModuleTrendingRoute else moduleChartRoute(chart)) },
                         added = added,
                         fetching = fetching,
                         onOpen = open,
@@ -211,7 +241,7 @@ fun ModuleBrowserScreen(
                         titleAlpha = { 1f - searchShown.value * (1f - stick.value) },
                     )
                     else -> item(key = "note", contentType = "note") {
-                        StoreMessage(current, onSignIn = { if (termsAccepted < StoreTermsVersion) welcome() else signIn() }, onRetry = viewModel::reload, onJoin = { link -> context.openDevUrl(link ?: DiscordUrl) })
+                        StoreMessage(current, onSignIn = { if (termsAccepted < StoreTermsVersion) welcome() else signIn() }, onPasteToken = ::pasteToken, onRetry = viewModel::reload, onJoin = { link -> context.openDevUrl(link ?: DiscordUrl) })
                     }
                 }
                 if (person != null) {
@@ -241,7 +271,7 @@ fun ModuleBrowserScreen(
                 stick = stick,
                 searchShown = searchShown,
                 showStore = store != null,
-                categories = store?.categories.orEmpty(),
+                categories = chips,
                 category = category,
                 onCategory = { category = it },
                 searching = searching,
@@ -255,11 +285,12 @@ fun ModuleBrowserScreen(
     }
 }
 
-// top picks when the chart has anything, the updates row when something's waiting, then the categories title, the chips' slot, and the modules in rows of [columns]
+// the rankings, the updates row when something's waiting, the best in rows, the search by tiles, then the all modules title, the chips' slot, and the modules in rows of [columns]
 private fun LazyListScope.storeItems(
     store: FeedResult.Modules,
     rows: List<List<FeedModule>>,
     columns: Int,
+    rankings: List<StoreRanking>,
     picks: LazyListState,
     featuredWidth: Dp,
     pending: List<PendingUpdate>,
@@ -271,12 +302,9 @@ private fun LazyListScope.storeItems(
     onAction: (FeedModule) -> Unit,
     titleAlpha: () -> Float,
 ) {
-    if (store.chart.isNotEmpty()) {
-        item(key = "best-title", contentType = "title") {
-            BrowserSectionTitle(stringResource(R.string.module_store_best), Modifier.padding(start = StorePadding, end = StorePadding, bottom = 16.dp))
-        }
-        item(key = "best", contentType = "best") {
-            TopPicks(store.chart, picks, featuredWidth, added, fetching, onOpen, onAction)
+    if (rankings.isNotEmpty()) {
+        item(key = "rankings", contentType = "rankings") {
+            RankingPager(rankings, picks, featuredWidth, onOpen = onChart)
         }
     }
     if (pending.isNotEmpty()) {
@@ -284,18 +312,25 @@ private fun LazyListScope.storeItems(
             UpdatesRow(pending, onClick = onUpdates, modifier = Modifier.padding(start = StorePadding, end = StorePadding, bottom = 26.dp))
         }
     }
-    item(key = "search-by-title", contentType = "title") {
-        BrowserSectionTitle(stringResource(R.string.module_store_search_by), Modifier.padding(start = StorePadding, end = StorePadding, bottom = 14.dp))
+    for (kind in BestKinds) {
+        val best = store.best[kind].orEmpty()
+        if (best.isEmpty()) continue
+        item(key = "best-${kind.name}", contentType = "best") {
+            BestIn(kind, best, added, fetching, onOpen, onAction)
+        }
     }
     item(key = "search-by", contentType = "search-by") {
-        SearchByTiles(store, onChart, Modifier.padding(start = StorePadding, end = StorePadding, bottom = 26.dp))
+        Column(Modifier.padding(start = StorePadding, end = StorePadding, bottom = 26.dp)) {
+            BrowserSectionTitle(stringResource(R.string.module_store_search_by), Modifier.padding(bottom = 14.dp))
+            SearchByTiles(store, onChart)
+        }
     }
     item(key = CategoriesKey, contentType = "title") {
         Box(
             Modifier.fillMaxWidth().height(StoreTitleHeight).padding(horizontal = StorePadding).graphicsLayer { alpha = titleAlpha() },
             contentAlignment = Alignment.CenterStart,
         ) {
-            BrowserSectionTitle(stringResource(R.string.module_store_categories), Modifier.padding(end = StoreButton + 12.dp))
+            BrowserSectionTitle(stringResource(R.string.module_store_all), Modifier.padding(end = StoreButton + 12.dp))
         }
     }
     // the chips themselves float over this gap, so they can stick under the bar once it reaches it
@@ -313,21 +348,76 @@ private fun LazyListScope.storeItems(
     }
 }
 
+// the rankings as the concept's big cards in a row, the next one peeking in; the glow behind follows the one in front
 @Composable
-private fun TopPicks(chart: List<FeedModule>, state: LazyListState, cardWidth: Dp, added: AddedModules, fetching: String?, onOpen: (FeedModule) -> Unit, onAction: (FeedModule) -> Unit) {
+private fun RankingPager(rankings: List<StoreRanking>, state: LazyListState, cardWidth: Dp, onOpen: (StoreChart) -> Unit) {
     LazyRow(
         state = state,
         flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
         contentPadding = PaddingValues(start = StorePadding, end = StorePadding, bottom = 27.dp),
         horizontalArrangement = Arrangement.spacedBy(FeaturedGap),
     ) {
-        items(chart, key = { it.id }, contentType = { "featured" }) { module ->
-            FeaturedCard(module, actionFor(module, added), fetching == module.id, onOpen, onAction, Modifier.width(cardWidth))
+        items(rankings, key = { it.chart.wire }, contentType = { "ranking" }) { ranking ->
+            RankingCard(ranking, Modifier.width(cardWidth), onClick = { onOpen(ranking.chart) })
         }
     }
 }
 
-// the focused pick's banner blurred far out and darkened glowing behind the top of the store, it fades to the next pick as the row is swiped and drifts up and away as the list scrolls, read in the layer so scrolling nevr recomposes
+// one ranking: its leader's banner filling the card, the ranking's name and line over its foot
+@Composable
+private fun RankingCard(ranking: StoreRanking, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.aspectRatio(RankingRatio).clip(RoundedCornerShape(24.dp)).background(BrowserCard).clickable(onClick = onClick)) {
+        AsyncImage(
+            model = storeArtModel(ranking.leader.banner ?: ranking.leader.icon),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(Modifier.fillMaxSize().background(RankingShade))
+        Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+            Text(
+                stringResource(ranking.chart.label),
+                color = Color.White, fontFamily = InterFontFamily, fontWeight = FontWeight.Black, fontSize = 34.sp, lineHeight = 36.sp, letterSpacing = (-1).sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                stringResource(ranking.chart.blurb),
+                color = Color.White.copy(alpha = 0.8f), fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 17.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+// "best in provider source": the three most added of a type, as plain rows
+@Composable
+private fun BestIn(kind: FeedKind, modules: List<FeedModule>, added: AddedModules, fetching: String?, onOpen: (FeedModule) -> Unit, onAction: (FeedModule) -> Unit) {
+    Column(Modifier.padding(start = StorePadding, end = StorePadding, bottom = 24.dp)) {
+        Text(
+            stringResource(R.string.module_store_best_in, stringResource(kind.storeLabel)),
+            color = Color.White, fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, letterSpacing = (-0.5).sp,
+            modifier = Modifier.padding(bottom = 12.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            modules.forEach { module -> BrowserRowCard(module, actionFor(module, added), fetching == module.id, onOpen, onAction) }
+        }
+    }
+}
+
+/** one of the store's ranking cards, with the module that leads it */
+internal class StoreRanking(val chart: StoreChart, val leader: FeedModule)
+
+// the six the pager shows, in order, each only once it has something in it
+internal fun storeRankings(store: FeedResult.Modules): List<StoreRanking> =
+    listOf(StoreChart.Trending, StoreChart.Favourited, StoreChart.Popular, StoreChart.TopPicks, StoreChart.MustHave, StoreChart.Newest)
+        .mapNotNull { chart -> store.chartList(chart).firstOrNull()?.let { StoreRanking(chart, it) } }
+
+// the types the store has best in rows for
+private val BestKinds = listOf(FeedKind.Source, FeedKind.Look)
+private const val RankingRatio = 0.9f
+private val RankingShade = Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.15f), 1f to Color.Black.copy(alpha = 0.82f))
+
+// the focused card's banner blurred far out and darkened glowing behind the top of the store, it fades to the next card as the row is swiped and drifts up and away as the list scrolls, read in the layer so scrolling nevr recomposes
 @Composable
 private fun TopPicksGlow(banner: String?, list: LazyListState) {
     val context = LocalContext.current
@@ -372,7 +462,7 @@ private val GlowShade = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.
 
 // everything that isn't the store itself: signed out, not in the server, a fork, offline and the rest, each with what to do next
 @Composable
-private fun StoreMessage(page: FeedResult, onSignIn: () -> Unit, onRetry: () -> Unit, onJoin: (String?) -> Unit) {
+private fun StoreMessage(page: FeedResult, onSignIn: () -> Unit, onPasteToken: () -> Unit, onRetry: () -> Unit, onJoin: (String?) -> Unit) {
     val padded = Modifier.padding(horizontal = StorePadding)
     when (page) {
         FeedResult.SignedOut -> BrowserNote(
@@ -381,6 +471,9 @@ private fun StoreMessage(page: FeedResult, onSignIn: () -> Unit, onRetry: () -> 
             modifier = padded,
             primary = stringResource(R.string.module_browser_sign_in),
             onPrimary = onSignIn,
+            // the page after discord's sign-in shows a token for a phone that didn't come back to mochy
+            secondary = stringResource(R.string.paste_token_title),
+            onSecondary = onPasteToken,
         )
         is FeedResult.NotMember -> {
             val name = page.person?.name?.takeIf { it.isNotBlank() }

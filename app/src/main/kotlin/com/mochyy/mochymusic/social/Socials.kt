@@ -115,6 +115,14 @@ class Socials @Inject constructor(
         return discord.loginUri()
     }
 
+    /** discord's code pasted from the page its sign-in ends on; null once connected, otherwise what went wrong */
+    suspend fun pasteDiscordCode(code: String): String? {
+        if (!discord.finishWithCode(code)) return context.getString(com.mochyy.mochymusic.R.string.paste_token_start_first)
+        (discord.login.value as? DiscordLogin.Failed)?.let { return it.message }
+        connect()
+        return null
+    }
+
     /** Back from the browser without finishing; the page goes back to its button. */
     fun cancelDiscordWait() {
         if (!connectAfterDiscord) return
