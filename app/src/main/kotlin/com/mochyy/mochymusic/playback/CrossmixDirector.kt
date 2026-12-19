@@ -79,6 +79,7 @@ class CrossmixDirector(
 
     private var planningJob: Job? = null
     private var planningKey: String? = null
+    private var pausedCancelJob: Job? = null
     private var armed: ExoPlayer? = null
     private var running: Running? = null
     private val retiringJobs = HashSet<Job>()
@@ -161,7 +162,11 @@ class CrossmixDirector(
         val nextIndex = host.nextIndex()
         if (nextIndex == C.INDEX_UNSET) {
             if (activeRunning == null) {
-                host.crossmixBlocker(hasCustomTransition = false)?.let { report(it); return cancelPending() }
+                host.crossmixBlocker(hasCustomTransition = false)?.let {
+                    report(it)
+                    analyses.cancelBackgroundExcept()
+                    return cancelPending()
+                }
                 report("Nothing queued after this song")
                 cancelPending()
             }
@@ -176,6 +181,7 @@ class CrossmixDirector(
         }
         host.crossmixBlocker(hasCustomTransition = custom != null)?.let { reason ->
             report(reason, quietWhileMixing = true)
+            analyses.cancelBackgroundExcept()
             return cancelPending()
         }
         val minTrackMs = if (custom != null) MixItLimits.MinTrackMs else MinTrackMs
@@ -215,6 +221,43 @@ class CrossmixDirector(
     /** the song changed under us (a skip, a queue edit) */
     fun onItemChanged() {
         if (running != null) abortRunning("item changed") else cancelPending()
+        analyses.cancelBackgroundExcept(activeMediaIds())
+    }
+
+    /** cancels idle background analysis after a short pause grace period, and re-schedules when playback resumes */
+    fun onPlaybackStateChanged(isPlaying: Boolean, playWhenReady: Boolean) {
+        if (isPlaying || playWhenReady) {
+            pausedCancelJob?.cancel()
+            pausedCancelJob = null
+            if (planningKey == null && running == null) schedule()
+            return
+        }
+        if (pausedCancelJob?.isActive == true || running != null) return
+        pausedCancelJob = scope.launch {
+            delay(PauseCancelDelayMs)
+            val player = host.currentPlayer
+            if (!player.isPlaying && !player.playWhenReady && running == null) {
+                cancelPending()
+                analyses.cancelBackgroundExcept()
+            }
+        }
+    }
+
+    private fun mediaKeyOf(item: MediaItem?): String? {
+        val uri = item?.localConfiguration?.uri ?: return null
+        return item.mediaId.ifBlank { uri.toString() }
+    }
+
+    private fun activeMediaIds(): Set<String> {
+        val player = host.currentPlayer
+        val current = mediaKeyOf(player.currentMediaItem)
+        val nextIdx = host.nextIndex()
+        val next = if (nextIdx != C.INDEX_UNSET && nextIdx in 0 until player.mediaItemCount) {
+            mediaKeyOf(player.getMediaItemAt(nextIdx))
+        } else {
+            null
+        }
+        return setOfNotNull(current, next)
     }
 
     /** the listener changed how mixes are made: a planned one is planned again their way, a running one finishes as it is */
@@ -224,6 +267,8 @@ class CrossmixDirector(
     }
 
     fun release() {
+        pausedCancelJob?.cancel()
+        pausedCancelJob = null
         cancelPending()
         running?.let { abortRunning("service released") }
         retiringJobs.toList().forEach { it.cancel() }
@@ -901,6 +946,8 @@ class CrossmixDirector(
     internal companion object {
         const val Tag = "Crossmix"
         const val MinTrackMs = 45_000L
+        /** brief grace period after pause so short interruptions don't throw away in-progress analysis */
+        const val PauseCancelDelayMs = 8_000L
         /** the next song is prepared this far ahead of its first move */
         const val ArmLeadMs = 9_000.0
         /** too close to plan properly: let this one play through */
