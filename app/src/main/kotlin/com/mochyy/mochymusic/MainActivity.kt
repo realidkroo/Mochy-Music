@@ -823,49 +823,25 @@ class MainActivity : ComponentActivity() {
                     },
                 )
 
-                LaunchedEffect(playerConnection) {
-                    val player = playerConnection?.player ?: return@LaunchedEffect
-                    if (player.currentMediaItem == null) {
-                        if (!playerBottomSheetState.isDismissed) {
-                            playerBottomSheetState.dismiss()
-                        }
-                    } else {
-                        if (playerBottomSheetState.isDismissed) {
-                            playerBottomSheetState.collapseSoft()
-                        }
-                    }
-                }
-
-                // the steered device's song brings the mini player up even with nothing of this phone's own loaded, and it goes again once steering stops
+                val currentPlayerBottomSheetState by androidx.compose.runtime.rememberUpdatedState(playerBottomSheetState)
+                // keep the mini player in sync with whichever song is loaded (this phone's or a steered device's), including when a persisted queue finishes restoring while a dismiss is still animating
                 LaunchedEffect(playerConnection) {
                     val connection = playerConnection ?: return@LaunchedEffect
-                    connection.steeredSongId.collect { song ->
-                        when {
-                            song != null -> if (playerBottomSheetState.isDismissed) playerBottomSheetState.collapseSoft()
-                            connection.player.currentMediaItem == null -> if (!playerBottomSheetState.isDismissed) playerBottomSheetState.dismiss()
-                        }
-                    }
-                }
-
-                DisposableEffect(playerConnection, playerBottomSheetState) {
-                    val player = playerConnection?.player ?: return@DisposableEffect onDispose { }
-                    val listener = object : Player.Listener {
-                        override fun onMediaItemTransition(
-                            mediaItem: MediaItem?,
-                            reason: Int,
-                        ) {
-                            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED &&
-                                mediaItem != null &&
-                                playerBottomSheetState.isDismissed
-                            ) {
-                                playerBottomSheetState.collapseSoft()
+                    kotlinx.coroutines.flow.combine(
+                        connection.mediaMetadata,
+                        connection.steeredSongId,
+                    ) { meta, steered -> meta != null || steered != null }
+                        .distinctUntilChanged()
+                        .collect { hasSong ->
+                            val sheet = currentPlayerBottomSheetState
+                            if (hasSong) {
+                                if (sheet.isDismissed || sheet.isDismissedOrDismissing) {
+                                    sheet.collapseSoft()
+                                }
+                            } else if (!sheet.isDismissed && !sheet.isDismissedOrDismissing) {
+                                sheet.dismiss()
                             }
                         }
-                    }
-                    player.addListener(listener)
-                    onDispose {
-                        player.removeListener(listener)
-                    }
                 }
 
                 val coroutineScope = rememberCoroutineScope()
