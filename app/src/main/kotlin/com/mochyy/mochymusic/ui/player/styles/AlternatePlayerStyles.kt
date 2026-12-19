@@ -2,6 +2,7 @@ package com.mochyy.mochymusic.ui.player.styles
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -261,6 +262,30 @@ private fun PosterPlayerStyle(actions: StyleActions, modifier: Modifier, preview
     val ring = rememberCoverRingState()
     // the live player not a selector card, whether open or not, tied to the player being open the ring jumped to a fixed spot and lost its bars as a close began
     val live = !preview
+    val connection = LocalPlayerConnection.current
+    // single-artist tracks jump straight to the artist page; multiple or missing ids open the details sheet to pick
+    val onArtistClick: (() -> Unit)? = if (live) {
+        {
+            val artists = connection?.mediaMetadata?.value?.artists.orEmpty()
+            val singleId = artists.singleOrNull()?.id?.takeIf { it.isNotBlank() }
+            if (singleId != null) {
+                actions.onOpenArtist(singleId)
+            } else {
+                actions.onOpenSheet?.invoke(com.mochyy.mochymusic.modules.skin.SheetKind.SongDetails)
+            }
+        }
+    } else null
+    // tapping the song title opens its album directly, or falls back to the details sheet for singles without an album id
+    val onTitleClick: (() -> Unit)? = if (live) {
+        {
+            val albumId = connection?.mediaMetadata?.value?.album?.id?.takeIf { it.isNotBlank() }
+            if (albumId != null) {
+                actions.onOpenAlbum(albumId)
+            } else {
+                actions.onOpenSheet?.invoke(com.mochyy.mochymusic.modules.skin.SheetKind.SongDetails)
+            }
+        }
+    } else null
     val density = LocalDensity.current
     // the pills' column, and the room the words keep from it
     val pillsWidth = com.mochyy.mochymusic.ui.player.TurntablePillWidth
@@ -336,6 +361,8 @@ private fun PosterPlayerStyle(actions: StyleActions, modifier: Modifier, preview
                                 song.lines, position, song.track, tones, r, baseSize = r.sp(0.12f, 34f, 56f), gap = 12.dp,
                                 // the seek bar coming out past the rim moves the words down with it
                                 push = { Offset(0f, ring.expand.value * with(density) { RingPush.toPx() }) },
+                                onArtistClick = onArtistClick,
+                                onTitleClick = onTitleClick,
                             )
                         }
                     }
@@ -390,6 +417,8 @@ private fun PosterPlayerStyle(actions: StyleActions, modifier: Modifier, preview
                                 song.lines, position, song.track, tones, r, baseSize = r.sp(0.095f, 28f, 46f), gap = 8.dp,
                                 // sideways the bar comes out to the right, and moves the words that way
                                 push = { Offset(ring.expand.value * with(density) { RingPush.toPx() }, 0f) },
+                                onArtistClick = onArtistClick,
+                                onTitleClick = onTitleClick,
                             )
                         }
                     }
@@ -433,6 +462,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.PosterText(
     gap: Dp,
     /** how far the words are pushed aside (px), read as they're drawn */
     push: () -> Offset = { Offset.Zero },
+    onArtistClick: (() -> Unit)? = null,
+    onTitleClick: (() -> Unit)? = null,
 ) {
     val hasLyrics = lines.isNotEmpty()
     val found = remember { androidx.compose.animation.core.Animatable(if (hasLyrics) 1f else 0f) }
@@ -479,6 +510,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.PosterText(
         if (titleShown) {
             Box(
                 modifier = Modifier
+                    .then(if (onTitleClick != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onTitleClick) else Modifier)
                     .onPlaced { places[1] = it }
                     .graphicsLayer {
                         val f = found.value
@@ -507,7 +539,12 @@ private fun androidx.compose.foundation.layout.ColumnScope.PosterText(
     }
     Spacer(Modifier.height(gap))
     if (track.artist.isNotBlank()) {
-        CreditLine(track.artist, color = tones.inkSoft, style = posterType(r.sp(0.034f, 12f, 15f), FontWeight.SemiBold))
+        CreditLine(
+            track.artist,
+            color = tones.inkSoft,
+            style = posterType(r.sp(0.034f, 12f, 15f), FontWeight.SemiBold),
+            modifier = if (onArtistClick != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onArtistClick) else Modifier,
+        )
     }
     Spacer(Modifier.height(3.dp))
     CreditLine(
@@ -515,6 +552,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.PosterText(
         color = tones.inkSoft,
         style = posterType(smallTitle, FontWeight.Bold),
         modifier = Modifier
+            .then(if (hasLyrics && onTitleClick != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onTitleClick) else Modifier)
             .onPlaced { places[2] = it }
             .graphicsLayer { alpha = ((found.value - 0.6f) / 0.4f).coerceIn(0f, 1f) },
     )
