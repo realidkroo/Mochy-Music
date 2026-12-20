@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -95,7 +96,7 @@ internal fun MochyMark(color: Color, size: Float = 14f) {
             modifier = Modifier.size((size + 2f).dp),
         )
         Spacer(Modifier.width(6.dp))
-        Text("Mochy", style = shareText(size, color = color, tracking = -0.4f))
+        Text(stringResource(R.string.app_name), style = shareText(size, color = color, tracking = -0.4f))
     }
 }
 

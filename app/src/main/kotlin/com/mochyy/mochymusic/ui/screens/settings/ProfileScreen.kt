@@ -1027,7 +1027,7 @@ fun ProfileScreen(navController: NavController) {
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mochy_mark),
-                        contentDescription = "Mochy",
+                        contentDescription = stringResource(R.string.app_name),
                         tint = Color.White,
                         modifier = Modifier
                             .size(width = 31.dp, height = 34.dp)
