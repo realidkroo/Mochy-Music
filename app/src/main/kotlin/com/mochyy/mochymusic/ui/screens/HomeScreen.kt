@@ -609,6 +609,16 @@ fun HomeScreen(
     snackbarHostState: SnackbarHostState,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
+        var useClassicHome by remember { mutableStateOf(false) }
+    if (!useClassicHome) {
+        PorcelainWheelHomeScreen(
+            navController = navController,
+            viewModel = viewModel,
+            onSwitchClassic = { useClassicHome = true },
+        )
+        return
+    }
+
     val menuState = LocalMenuState.current
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val playerBottomSheetState = com.mochyy.mochymusic.ui.component.LocalPlayerBottomSheetState.current
