@@ -62,8 +62,8 @@
 
             <ImageButton
                 android:id="@+id/widget_np_prev"
-                android:layout_width="30dp"
-                android:layout_height="30dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:background="@null"
                 android:contentDescription="@string/widget_np_previous"
                 android:scaleType="fitCenter"
@@ -77,14 +77,14 @@
                 android:layout_height="56dp"
                 android:background="@drawable/widget_np_play_disc"
                 android:contentDescription="@string/play_pause"
-                android:padding="16dp"
+                android:padding="15dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/avd_play_to_pause" />
 
             <ImageButton
                 android:id="@+id/widget_np_next"
-                android:layout_width="30dp"
-                android:layout_height="30dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:background="@null"
                 android:contentDescription="@string/widget_np_next"
                 android:scaleType="fitCenter"
