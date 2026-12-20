@@ -17,4 +17,5 @@
     <string name="mix_weekly_on">Se renueva cada semana</string>
     <string name="mix_weekly_suffix">semanal</string>
     <string name="mix_saved_weekly">«%1$s» guardado: tendrá canciones nuevas cada semana</string>
+    <string name="mix_search">Buscar en %1$s</string>
 </resources>

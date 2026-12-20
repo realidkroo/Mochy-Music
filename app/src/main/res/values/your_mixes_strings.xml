@@ -17,4 +17,5 @@
     <string name="mix_weekly_on">Renews every week</string>
     <string name="mix_weekly_suffix">weekly</string>
     <string name="mix_saved_weekly">Saved \"%1$s\": it gets new songs every week</string>
+    <string name="mix_search">Search in %1$s</string>
 </resources>

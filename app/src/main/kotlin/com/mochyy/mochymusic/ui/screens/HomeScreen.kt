@@ -1138,55 +1138,18 @@ fun HomeScreen(
         )
     }
 
-    // a mix card: a tap opens its song list, a long press plays it shuffled, and the button on the cover keeps it in the library
-    fun playMix(mix: HomeMix, title: String, startIndex: Int = 0, shuffled: Boolean = false) {
-        val items = (if (shuffled) mix.songs.shuffled() else mix.songs).map { it.toMediaItem() }
-        if (items.isNotEmpty()) {
-            playerConnection.playQueue(ListQueue(title = title, items = items, startIndex = startIndex.coerceIn(0, items.lastIndex)))
-        }
-    }
-    fun saveMix(mix: HomeMix, title: String, weekly: Boolean = false) {
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        // the date keeps today's mix apart from the ones saved before it; a weekly one keeps one name as its songs change
-        val name = if (weekly) {
-            "$title · ${context.getString(R.string.mix_weekly_suffix)}"
-        } else {
-            "$title · ${java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM"))}"
-        }
-        val saved = viewModel.saveMixToLibrary(mix, name, live = weekly)
-        com.mochyy.mochymusic.ui.component.TopToaster.show(
-            text = when {
-                !saved -> context.getString(R.string.mix_already_saved)
-                weekly -> context.getString(R.string.mix_saved_weekly, name)
-                else -> context.getString(R.string.mix_saved_to_library, name)
-            },
-            thumbnail = mix.thumbnailUrl,
-            iconRes = if (saved) R.drawable.playlist_add else R.drawable.check,
-        )
+    // a mix card: a tap opens the mix's page, a long press plays it shuffled, and the button on the cover keeps it in the library
+    fun shuffleMix(mix: HomeMix, title: String) {
+        val items = mix.songs.shuffled().map { it.toMediaItem() }
+        if (items.isNotEmpty()) playerConnection.playQueue(ListQueue(title = title, items = items))
     }
     val mixCard: @Composable (HomeMix) -> Unit = { mix ->
         val mixTitle = mixTitle(mix)
         val savedKey = remember(mix) { viewModel.mixSavedKey(mix) }
-        val openSongs = {
-            menuState.show {
-                MixSongsSheet(
-                    mix = mix,
-                    title = mixTitle,
-                    savedKey = savedKey,
-                    savedKeys = viewModel.savedMixKeys,
-                    liveIds = viewModel.liveMixIds,
-                    onPlay = { index, shuffled ->
-                        menuState.dismiss()
-                        playMix(mix, mixTitle, index, shuffled)
-                    },
-                    onSave = { saveMix(mix, mixTitle) },
-                    onSaveWeekly = { saveMix(mix, mixTitle, weekly = true) },
-                )
-            }
-        }
+        val openSongs = { navController.navigate("your_mix/${android.net.Uri.encode(mix.id)}") }
         val shuffleNow = {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            playMix(mix, mixTitle, shuffled = true)
+            shuffleMix(mix, mixTitle)
         }
         HomeCoverCard(
             title = mixTitle,
@@ -1199,7 +1162,10 @@ fun HomeScreen(
                     saved = savedKey in savedMixKeys,
                     onOpen = openSongs,
                     onShuffle = shuffleNow,
-                    onSave = { saveMix(mix, mixTitle) },
+                    onSave = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        saveYourMix(context, viewModel, mix, mixTitle)
+                    },
                 )
             },
             modifier = Modifier.combinedClickable(
@@ -2265,87 +2231,3 @@ private fun MixRebuildButton(loading: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** a mix's songs, opened by tapping it: play it, shuffle it, save it (once or renewed weekly), or start from any song */
-@Composable
-private fun MixSongsSheet(
-    mix: HomeMix,
-    title: String,
-    savedKey: String,
-    savedKeys: kotlinx.coroutines.flow.StateFlow<Set<String>>,
-    liveIds: kotlinx.coroutines.flow.StateFlow<Set<String>>,
-    onPlay: (index: Int, shuffled: Boolean) -> Unit,
-    onSave: () -> Unit,
-    onSaveWeekly: () -> Unit,
-) {
-    val saved = savedKey in savedKeys.collectAsState().value
-    val weekly = mix.id in liveIds.collectAsState().value
-    LazyColumn(
-        contentPadding = PaddingValues(
-            bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
-        ),
-    ) {
-        item {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                Text(text = title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                if (mix.subtitle.isNotBlank()) {
-                    Text(
-                        text = mix.subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        item {
-            com.mochyy.mochymusic.ui.component.NewActionGrid(
-                actions = listOf(
-                    com.mochyy.mochymusic.ui.component.NewAction(
-                        icon = { Icon(painterResource(R.drawable.play), contentDescription = null, modifier = Modifier.size(28.dp)) },
-                        text = stringResource(R.string.play),
-                        onClick = { onPlay(0, false) },
-                    ),
-                    com.mochyy.mochymusic.ui.component.NewAction(
-                        icon = { Icon(painterResource(R.drawable.shuffle), contentDescription = null, modifier = Modifier.size(28.dp)) },
-                        text = stringResource(R.string.shuffle),
-                        onClick = { onPlay(0, true) },
-                    ),
-                    com.mochyy.mochymusic.ui.component.NewAction(
-                        icon = {
-                            Icon(
-                                painterResource(if (saved) R.drawable.check else R.drawable.playlist_add),
-                                contentDescription = null,
-                                modifier = Modifier.size(28.dp),
-                            )
-                        },
-                        text = stringResource(if (saved) R.string.mix_already_saved else R.string.mix_save_to_library),
-                        onClick = { if (!saved) onSave() },
-                    ),
-                    com.mochyy.mochymusic.ui.component.NewAction(
-                        icon = {
-                            Icon(
-                                painterResource(if (weekly) R.drawable.check else R.drawable.refresh),
-                                contentDescription = null,
-                                modifier = Modifier.size(28.dp),
-                            )
-                        },
-                        text = stringResource(if (weekly) R.string.mix_weekly_on else R.string.mix_save_weekly),
-                        onClick = { if (!weekly) onSaveWeekly() },
-                    ),
-                ),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-        }
-        itemsIndexed(mix.songs, key = { index, song -> "${index}_${song.id}" }) { index, song ->
-            com.mochyy.mochymusic.ui.component.MediaMetadataListItem(
-                mediaMetadata = song,
-                modifier = Modifier.clickable { onPlay(index, false) },
-            )
-        }
-    }
-}
-
-/** a mix's name: the mood's own ("Chill mix") or built from the genre or artist it grew from */
-@Composable
-private fun mixTitle(mix: HomeMix): String =
-    mix.mood?.let { stringResource(it.titleRes) }
-        ?: stringResource(R.string.mix_style_title, mix.styleName.orEmpty())
