@@ -137,7 +137,8 @@ class AccountImportSession(
                     retryJob = null
                     if (library != null) break
                     try {
-                        val connected = connector?.connect(credentials) ?: continue
+                        val connected = connector?.connect(credentials, context) ?: continue
+
                         library = connected
                         afterConnect()
                         break
