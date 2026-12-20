@@ -373,12 +373,13 @@ private fun TvControlStrip(
     var square by rememberPreference(TvFlagshipSquareKey, false)
     var videoReturn by rememberPreference(VideoModeReturnStyleKey, "")
     val squareLabel = stringResource(R.string.tv_flagship_square)
-    val looks = remember(squareLabel) {
+    val styleLabels = PlayerStyle.entries.associateWith { stringResource(it.selectorNameRes) }
+    val looks = remember(squareLabel, styleLabels) {
         PlayerStyle.entries.filter { it.availableOnTv }.flatMap { option ->
             if (option == PlayerStyle.FLAGSHIP) {
-                listOf(TvLook(option, false, option.selectorName), TvLook(option, true, squareLabel))
+                listOf(TvLook(option, false, styleLabels.getValue(option)), TvLook(option, true, squareLabel))
             } else {
-                listOf(TvLook(option, false, option.selectorName))
+                listOf(TvLook(option, false, styleLabels.getValue(option)))
             }
         }
     }

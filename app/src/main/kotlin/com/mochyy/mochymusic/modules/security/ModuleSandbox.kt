@@ -350,12 +350,12 @@ internal object SafeAppSettings {
         Choice(
             "homestyle", "customisation", "Home style", "Top layout of the Home tab", HomeStyleKey,
             default = HomeStyle.MOCHYY.name,
-            options = HomeStyle.entries.map { it.name to it.displayName },
+            options = HomeStyle.entries.map { it.name to it.name },
         ),
         Choice(
             "playliststyle", "customisation", "Playlist style", "Header layout for playlists and albums", PlaylistStyleKey,
             default = PlaylistStyle.FLOW.name,
-            options = PlaylistStyle.entries.map { it.name to it.displayName },
+            options = PlaylistStyle.entries.map { it.name to it.name },
         ),
         Slider("coverrounding", "customisation", "Cover rounding", "Corner radius on album art", ThumbnailCornerRadiusKey, default = 16f, min = 0f, max = 45f, step = 1f, unit = "dp"),
         Choice(
@@ -393,7 +393,7 @@ internal object SafeAppSettings {
         Choice(
             "lyricsmotion", "lyrics", "Lyrics animation", "How the active line animates", LyricsMotionStyleKey,
             default = LyricsMotionStyle.MOTION.name,
-            options = LyricsMotionStyle.entries.map { it.name to it.displayName },
+            options = LyricsMotionStyle.entries.map { it.name to it.name },
         ),
         Toggle("lyricsbloom", "lyrics", "High quality bloom", "Extra soft glow pass on active lyrics", LyricsHighBloomKey, default = true),
         Toggle("lyricssoftlight", "lyrics", "Tinted lyrics", "Softly tint inactive lyrics with cover tones", LyricsSoftLightKey, default = true),
