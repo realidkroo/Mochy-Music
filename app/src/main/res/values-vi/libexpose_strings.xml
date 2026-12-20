@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="libexpose_title">Quyền truy cập danh sách phát</string>
+    <string name="libexpose_explain">%1$s có thể gửi tên danh sách phát, ID bài hát, tiêu đề và nghệ sĩ được chọn tới dịch vụ của nó. Quyền sửa còn cho phép đổi tên danh sách phát và thay đổi hoặc xóa bài hát. Thay đổi có hiệu lực ngay lập tức.</string>
+    <string name="libexpose_startup">Đồng bộ khi khởi động ứng dụng</string>
+    <string name="libexpose_empty">Chưa có danh sách phát cục bộ nào có thể sửa.</string>
+    <string name="libexpose_read">Đọc</string>
+    <string name="libexpose_edit">Sửa</string>
+    <string name="libexpose_revoke">Thu hồi tất cả</string>
+</resources>
