@@ -57,7 +57,6 @@
                     android:text="@string/widget_np_brand"
                     android:textColor="#FFFFFF"
                     android:textSize="12sp"
-                    android:shadowColor="#80000000"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -77,10 +76,6 @@
                     android:text="@string/widget_np_preview_title"
                     android:textColor="#E6FFFFFF"
                     android:textSize="14sp"
-                    android:shadowColor="#99000000"
-                    android:shadowDx="0"
-                    android:shadowDy="0"
-                    android:shadowRadius="2"
                     android:textStyle="bold" />
 
                 <TextView
@@ -94,10 +89,6 @@
                     android:text="@string/widget_np_preview_artist"
                     android:textColor="#FFFFFF"
                     android:textSize="12sp"
-                    android:shadowColor="#80000000"
-                    android:shadowDx="0"
-                    android:shadowDy="1"
-                    android:shadowRadius="2"
                     android:textStyle="bold" />
             </LinearLayout>
 
