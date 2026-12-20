@@ -75,4 +75,20 @@
     <string name="new_update">Bản cập nhật mới</string>
     <string name="release_date_v">Phát hành ngày: %1$s</string>
     <string name="update_size_v">Dung lượng: %1$s MB</string>
+    <string name="mochy_music_title">mochy MUSIC</string>
+    <string name="developer_name">mochyDH P ASHOKAN</string>
+    <string name="collaborator_tboyke">T-Boyke</string>
+    <string name="channel_switch_to_nightly">Chuyển sang bản Nightly</string>
+    <string name="channel_switch_to_release">Chuyển sang bản phát hành</string>
+    <string name="channel_release_waits">Cần một bản phát hành mới hơn</string>
+    <string name="channel_nightly_title">Đổi\nđường</string>
+    <string name="channel_nightly_tagline">ôi không, xem mấy tính năng mới lấp lánh này này! mong là nó… ừm.. mong là ổn.</string>
+    <string name="channel_nightly_question">Bạn chắc chứ?</string>
+    <string name="channel_nightly_warning">Bản Nightly có thể không ổn định, và bạn có thể nhận tới 5 bản cập nhật mỗi ngày, dù khả năng khá thấp. Nhưng đành vậy thôi. Quay lại bản phát hành cũ hơn cũng có thể làm hỏng dữ liệu của bạn.</string>
+    <string name="channel_release_title">Quay lại\nbản phát hành</string>
+    <string name="channel_release_tagline">đã có bản phát hành mới hơn bản nightly của bạn, nên bạn có thể quay lại.</string>
+    <string name="channel_release_warning">Bạn sẽ nhận bản phát hành tiếp theo dưới dạng cập nhật, và bản nightly sẽ ngừng hiện ra.</string>
+    <string name="channel_yes">Có</string>
+    <string name="channel_no">Không</string>
+    <string name="update_allow_unknown_apps">Hãy cho phép Mochy cài ứng dụng không rõ nguồn gốc trong Cài đặt, rồi quay lại và nhấn Cài đặt tại đây lần nữa.</string>
 </resources>
