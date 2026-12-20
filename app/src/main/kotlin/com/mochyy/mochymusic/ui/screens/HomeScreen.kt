@@ -559,7 +559,7 @@ private fun HomeShell() {
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_mochy_mark),
-                contentDescription = "Mochy",
+                contentDescription = stringResource(R.string.app_name),
                 tint = Color.White,
                 modifier = Modifier
                     .launchMarkTarget()
@@ -658,6 +658,7 @@ fun HomeScreen(
                 }
             }
     }
+    val context = LocalContext.current
     // a new install's hero, what was just imported or else a song from each artist picked in onboarding, or the artists themselves if their songs couldn't be fetched
     val starterSongs = if (usesHero) viewModel.starterSongs.collectAsStateWithLifecycle().value else null
     // only the fallback for a new library needs the artist list
@@ -665,7 +666,7 @@ fun HomeScreen(
         starterSongs?.isEmpty() == true && localPlaylists.orEmpty().none { it.songCount > 0 && it.id != "liked" }
     }
     val libraryArtists = if (needsArtists) viewModel.libraryArtists.collectAsStateWithLifecycle().value else emptyList()
-    val starterItems = if (!usesHero) emptyList() else remember(localPlaylists, libraryArtists, starterSongs) {
+    val starterItems = if (!usesHero) emptyList() else remember(context, localPlaylists, libraryArtists, starterSongs) {
         val imported = localPlaylists.orEmpty().asSequence()
             .filter { it.songCount > 0 && it.id != "liked" }
             .take(5)
@@ -674,7 +675,7 @@ fun HomeScreen(
                     kind = com.mochyy.mochymusic.ui.component.StarterItem.Kind.Playlist,
                     id = it.id,
                     title = it.playlist.name,
-                    detail = "${it.songCount} songs",
+                    detail = context.resources.getQuantityString(R.plurals.n_song, it.songCount, it.songCount),
                     thumbnailUrl = it.thumbnails.firstOrNull() ?: it.playlist.thumbnailUrl,
                 )
             }.toList()
@@ -747,7 +748,6 @@ fun HomeScreen(
         .takeIf { it.isNotBlank() }
         ?.let { if (it.contains("://")) it else "file://$it" }
     val profileImageUrl = localProfileImageUrl ?: accountImageUrl
-    val context = LocalContext.current
     val profileImageRequest = remember(context, profileImageUrl) {
         profileImageUrl?.let { imageUrl ->
             ImageRequest.Builder(context)
@@ -982,7 +982,8 @@ fun HomeScreen(
     val speedDialCovers = if (!usesHero) emptyList() else remember(speedDialItems) {
         speedDialItems.mapNotNull { it.thumbnail?.takeIf(String::isNotEmpty) }.distinct().take(16)
     }
-    val speedDialOwner = accountName.takeUnless { it.isBlank() || it == "Guest" }
+    val guestName = stringResource(R.string.ui_account_guest)
+    val speedDialOwner = accountName.takeUnless { it.isBlank() || it == guestName }
     val openSpeedDial: () -> Unit = {
         menuState.show(fullBleed = true) {
             SpeedDialSheet(
@@ -1001,6 +1002,7 @@ fun HomeScreen(
     }
 
     val ytItemCard: @Composable (CatalogItem) -> Unit = { item ->
+        val localPlaylistAuthor = stringResource(R.string.ui_local_playlist)
         val activeMeta = mediaMetadataState.value
         HomeCoverCard(
             title = item.title,
@@ -1032,7 +1034,7 @@ fun HomeScreen(
                         is PlaylistItem -> when {
                             item.id == "liked" -> navController.navigate("auto_playlist/liked")
                             // a pinned library playlist keeps its local id but has no author
-                            item.author?.name == "Local Playlist" || item.id.startsWith("LP") -> navController.navigate("local_playlist/${item.id}")
+                            item.author?.name == localPlaylistAuthor || item.id.startsWith("LP") -> navController.navigate("local_playlist/${item.id}")
                             else -> navController.navigate("online_playlist/${item.id}")
                         }
                     }
@@ -1948,7 +1950,7 @@ fun HomeScreen(
                     Box(contentAlignment = Alignment.CenterStart) {
                         Icon(
                             painter = painterResource(R.drawable.ic_mochy_mark),
-                            contentDescription = "Mochy",
+                            contentDescription = stringResource(R.string.app_name),
                             tint = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White,
                             modifier = Modifier
                                 .launchMarkTarget()
