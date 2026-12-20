@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.modules.local
 
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.LookModule
 import com.mochyy.mochymusic.module.ModuleArt
@@ -32,7 +34,7 @@ internal class LocalModule(val manifest: WebModuleManifest, files: File?) : Look
         id = idFor(manifest),
         name = manifest.name.ifBlank { manifest.id },
         version = manifest.version.ifBlank { "1" },
-        description = manifest.description.ifBlank { "Added from a file" },
+        description = manifest.description.ifBlank { App.string(R.string.s3_local_module_added_from_file) },
         author = manifest.author,
     )
 

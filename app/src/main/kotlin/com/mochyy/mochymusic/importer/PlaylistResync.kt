@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.importer
 
 import android.content.Context
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.entities.ImportedPlaylist
 import com.mochyy.mochymusic.extensions.isUserLoggedIn
@@ -56,7 +57,7 @@ class PlaylistResync @Inject constructor(
     private val importService: MusicImportService,
 ) {
     suspend fun start(playlistId: String): ResyncStart = withContext(Dispatchers.IO) {
-        val found = lookUp(playlistId) ?: return@withContext ResyncStart.Failed(NOT_IMPORTED)
+        val found = lookUp(playlistId) ?: return@withContext ResyncStart.Failed(context.getString(R.string.s3_resync_not_imported))
         when (val route = routeOf(found)) {
             is Route.Direct -> launch(listOf(route.request))
             is Route.ThroughAccount -> ResyncStart.ThroughAccount(route.service)
@@ -83,11 +84,13 @@ class PlaylistResync @Inject constructor(
 
     /** with the playlist's link, pasted by the user for an import that didn't save one */
     suspend fun startFromLink(playlistId: String, link: String): ResyncStart = withContext(Dispatchers.IO) {
-        val found = lookUp(playlistId) ?: return@withContext ResyncStart.Failed(NOT_IMPORTED)
+        val found = lookUp(playlistId) ?: return@withContext ResyncStart.Failed(context.getString(R.string.s3_resync_not_imported))
         val linkSource = LinkImporter.detect(link)?.importSource()
-            ?: return@withContext ResyncStart.Failed("Paste a link to the playlist on ${found.source.label}.")
+            ?: return@withContext ResyncStart.Failed(context.getString(R.string.s3_resync_paste_link_for, found.source.label))
         if (linkSource != found.source) {
-            return@withContext ResyncStart.Failed("That's a ${linkSource.label} link, but this playlist came from ${found.source.label}.")
+            return@withContext ResyncStart.Failed(
+                context.getString(R.string.s3_resync_wrong_source_link, linkSource.label, found.source.label),
+            )
         }
         launch(listOf(request(found) { readLink(link, found.source) }))
     }
@@ -95,7 +98,7 @@ class PlaylistResync @Inject constructor(
     /** with songs the account page has already read, by the playlist they're for */
     suspend fun startWithReads(reads: Map<String, ResyncRead>): ResyncStart = withContext(Dispatchers.IO) {
         val requests = reads.mapNotNull { (playlistId, read) -> lookUp(playlistId)?.let { request(it) { read } } }
-        if (requests.isEmpty()) ResyncStart.Failed(NOT_IMPORTED) else launch(requests)
+        if (requests.isEmpty()) ResyncStart.Failed(context.getString(R.string.s3_resync_not_imported)) else launch(requests)
     }
 
     /** what the account page looks for once the user is signed in */
@@ -148,13 +151,13 @@ class PlaylistResync @Inject constructor(
         ResyncRequest(found.imported.playlistId, found.name, found.source, read)
 
     private fun launch(requests: List<ResyncRequest>): ResyncStart =
-        if (importService.startResync(requests)) ResyncStart.Started else ResyncStart.Failed(BUSY)
+        if (importService.startResync(requests)) ResyncStart.Started else ResyncStart.Failed(context.getString(R.string.s3_resync_busy))
 
     private suspend fun readLink(link: String, source: ImportSource): ResyncRead {
         val parsed = LinkImporter.fetch(link)
         val tracks = parsed.playlists.values.firstOrNull().orEmpty()
         val note = if (source == ImportSource.SPOTIFY && tracks.size >= LinkImporter.SPOTIFY_EMBED_LIMIT) {
-            "Spotify only shares a playlist's first ${LinkImporter.SPOTIFY_EMBED_LIMIT} songs by link. Re-sync again to sign in and check the rest."
+            context.getString(R.string.s3_resync_spotify_limit_note, LinkImporter.SPOTIFY_EMBED_LIMIT)
         } else {
             parsed.warnings.firstOrNull()
         }
@@ -172,10 +175,10 @@ class PlaylistResync @Inject constructor(
             val author = parsed.playlistOrigins.values.firstOrNull()?.author
             return ResyncRead(parsed.playlists.values.firstOrNull().orEmpty(), PlaylistOrigin(remoteId = remoteId, author = author))
         }
-        if (!context.isUserLoggedIn()) throw LinkImportException("Sign in to YouTube first, then try again.")
+        if (!context.isUserLoggedIn()) throw LinkImportException(context.getString(R.string.s3_resync_sign_in_youtube))
         val library = YouTubeMusicLibrary(accountName = null)
         val remote = library.playlists().filterNot { it.isLiked }.named(name)
-            ?: throw LinkImportException("Couldn't find \"$name\" in your YouTube Music playlists.")
+            ?: throw LinkImportException(context.getString(R.string.s3_resync_playlist_not_found, name))
         return ResyncRead(library.tracks(remote), PlaylistOrigin(remoteId = remote.id))
     }
 
@@ -195,8 +198,4 @@ class PlaylistResync @Inject constructor(
         LinkSource.SOUNDCLOUD -> ImportSource.SOUNDCLOUD
     }
 
-    private companion object {
-        const val NOT_IMPORTED = "This playlist didn't come from a music service, so there's nothing to re-sync."
-        const val BUSY = "An import is still running. Try again once it's done."
-    }
 }
