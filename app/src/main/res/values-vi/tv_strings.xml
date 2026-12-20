@@ -137,4 +137,10 @@
     <string name="tv_pair_sheet_title">Liên kết %1$s</string>
     <string name="tv_pair_sheet_by_address">Liên kết bằng địa chỉ</string>
     <string name="tv_pair_sheet_address_detail">Nhập địa chỉ hiển thị bên dưới mã trên TV, rồi nhập mã</string>
+    <string name="tv_hii">chào nha!</string>
+    <string name="tv_lyrics_provider">Nguồn lời bài hát</string>
+    <string name="tv_go_to_playlists">Đến danh sách phát</string>
+    <string name="tv_controlled_from">Đang được điều khiển từ %1$s</string>
+    <string name="tv_mochy">Mochy</string>
+    <string name="tv_pair_address_hint">192.168.1.20</string>
 </resources>
