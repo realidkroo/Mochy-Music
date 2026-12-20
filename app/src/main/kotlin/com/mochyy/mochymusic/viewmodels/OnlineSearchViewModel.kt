@@ -242,7 +242,7 @@ constructor(
             try {
                 val matcher = if (CatalogBackend.isAvailable.value) TrackMatcher(ImportMatches.get(context), importSource) else null
                 val songItem = try {
-                    ServiceHomeProvider.toPlayableSongItem(track, serviceId, matcher)
+                    ServiceHomeProvider.toPlayableSongItem(track, serviceId, matcher, context.getString(R.string.unknown))
                 } finally {
                     matcher?.flush()
                 }
@@ -282,7 +282,7 @@ constructor(
                 val items = try {
                     coroutineScope {
                         candidates.take(15).map { t ->
-                            async { gate.withPermit { ServiceHomeProvider.toPlayableSongItem(t, serviceId, matcher) } }
+                            async { gate.withPermit { ServiceHomeProvider.toPlayableSongItem(t, serviceId, matcher, context.getString(R.string.unknown)) } }
                         }.awaitAll().distinctBy { it.id }
                     }
                 } finally {
@@ -328,7 +328,7 @@ constructor(
                 val items = try {
                     coroutineScope {
                         recs.take(15).map { t ->
-                            async { gate.withPermit { ServiceHomeProvider.toPlayableSongItem(t, serviceId, matcher) } }
+                            async { gate.withPermit { ServiceHomeProvider.toPlayableSongItem(t, serviceId, matcher, context.getString(R.string.unknown)) } }
                         }.awaitAll().distinctBy { it.id }
                     }
                 } finally {

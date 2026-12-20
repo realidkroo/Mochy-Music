@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.library
 
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -83,6 +85,7 @@ fun LibraryHomeScreen(
     val importViewModel: LibraryImportViewModel = hiltViewModel()
     val playerConnection = LocalPlayerConnection.current
     val menuState = LocalMenuState.current
+    val context = LocalContext.current
 
     var tab by rememberSaveable { mutableStateOf(LibraryTab.All) }
     var query by remember { mutableStateOf(TextFieldValue()) }
@@ -232,7 +235,7 @@ fun LibraryHomeScreen(
                     query = query.text,
                     onOpen = { item ->
                         if (shelfData != null) {
-                            openShelfResult(item, shelfData, navController, playerConnection)
+                            openShelfResult(item, shelfData, navController, playerConnection, context)
                         } else {
                             openLibraryItem(item, navController, playerConnection, songs)
                         }
@@ -312,7 +315,7 @@ fun LibraryHomeScreen(
                         cached = cached,
                         nowPlayingId = { nowPlaying?.value?.id },
                         isPlaying = { isPlaying?.value == true },
-                        onPlayCached = { song -> playShelf(cached, cached.songs.indexOf(song), playerConnection) },
+                        onPlayCached = { song -> playShelf(cached, cached.songs.indexOf(song), playerConnection, context) },
                         onMenu = { song ->
                             menuState.show {
                                 SongMenu(originalSong = song, navController = navController, onDismiss = menuState::dismiss)
@@ -497,13 +500,14 @@ private fun openShelfResult(
     shelf: ShelfTabData,
     navController: NavController,
     playerConnection: com.mochyy.mochymusic.playback.PlayerConnection?,
+    context: Context,
 ) {
     val index = if (item is SongItem) shelf.songs.indexOfFirst { it.id == item.id } else -1
     if (index < 0) {
         openLibraryItem(item, navController, playerConnection, shelf.songs)
         return
     }
-    playShelf(shelf, index, playerConnection)
+    playShelf(shelf, index, playerConnection, context)
 }
 
 /** The shelf's songs as one queue, in the order the tab shows them, starting at [startIndex]. */
@@ -511,10 +515,11 @@ private fun playShelf(
     shelf: ShelfTabData,
     startIndex: Int,
     playerConnection: com.mochyy.mochymusic.playback.PlayerConnection?,
+    context: Context,
 ) {
     playerConnection?.playQueue(
         ListQueue(
-            title = shelf.kind.label,
+            title = context.getString(shelf.kind.labelRes),
             items = shelf.songs.map { it.toMediaItem() },
             startIndex = startIndex.coerceAtLeast(0),
         ),

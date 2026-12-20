@@ -69,7 +69,7 @@ object ServiceHomeProvider {
         track: IntegrationTrack,
         serviceId: String,
         matcher: TrackMatcher?,
-        unknownArtist: String = "",
+        unknownArtist: String,
     ): SongItem {
         val matched = if (matcher != null && CatalogBackend.isAvailable.value) {
             runCatching { matcher.match(track.toImportedTrack()) }.getOrNull()

@@ -9,6 +9,9 @@
     </plurals>
     <string name="ui_local_playlist">Danh sách phát cục bộ</string>
     <string name="ui_account_guest">Khách</string>
+    <string name="ui_library_shelf_local">Trên máy</string>
+    <string name="ui_library_shelf_cached">Đã lưu đệm</string>
+    <string name="ui_library_shelf_downloaded">Đã tải xuống</string>
     <string name="ui_local_liked_songs">Bài hát đã thích cục bộ</string>
     <string name="ui_cached_liked_songs">Bài hát đã thích trong bộ đệm</string>
     <string name="ui_recently_added">Thêm gần đây</string>

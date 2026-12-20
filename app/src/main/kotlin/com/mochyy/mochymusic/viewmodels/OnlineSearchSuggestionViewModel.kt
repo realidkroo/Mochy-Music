@@ -5,6 +5,7 @@ package com.mochyy.mochymusic.viewmodels
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.catalog.ArtistItem
 import com.mochyy.mochymusic.module.catalog.CatalogItem
@@ -116,7 +117,7 @@ constructor(
                     val matchedItems = withContext(Dispatchers.IO) {
                         try {
                             searchRes?.tracks?.take(4)?.map { track ->
-                                ServiceHomeProvider.toPlayableSongItem(track, activeService.serviceId, matcher)
+                                ServiceHomeProvider.toPlayableSongItem(track, activeService.serviceId, matcher, context.getString(R.string.unknown))
                             }.orEmpty().distinctBy { it.id }
                         } finally {
                             matcher?.flush()

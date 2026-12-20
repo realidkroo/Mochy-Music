@@ -422,10 +422,10 @@ class ServiceSyncEngine @Inject constructor(
                 async {
                     val item = if (useCatalog) {
                         gate.withPermit {
-                            ServiceHomeProvider.toPlayableSongItem(track, serviceId, matcher)
+                            ServiceHomeProvider.toPlayableSongItem(track, serviceId, matcher, context.getString(R.string.unknown))
                         }
                     } else {
-                        ServiceHomeProvider.toPlayableSongItem(track, serviceId, null)
+                        ServiceHomeProvider.toPlayableSongItem(track, serviceId, null, context.getString(R.string.unknown))
                     }
                     val count = done.incrementAndGet()
                     if (count == total || count % 4 == 0) {

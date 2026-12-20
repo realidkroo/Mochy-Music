@@ -10,6 +10,9 @@
     </plurals>
     <string name="ui_local_playlist">Local Playlist</string>
     <string name="ui_account_guest">Guest</string>
+    <string name="ui_library_shelf_local">Local</string>
+    <string name="ui_library_shelf_cached">Cached</string>
+    <string name="ui_library_shelf_downloaded">Downloaded</string>
     <string name="ui_local_liked_songs">Local liked songs</string>
     <string name="ui_cached_liked_songs">Cached liked songs</string>
     <string name="ui_recently_added">Recently Added</string>

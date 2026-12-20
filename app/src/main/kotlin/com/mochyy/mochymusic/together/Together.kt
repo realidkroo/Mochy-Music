@@ -4,6 +4,7 @@ package com.mochyy.mochymusic.together
 
 import android.content.Context
 import android.os.SystemClock
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.UsernameKey
 import com.mochyy.mochymusic.eq.audio.SeatSound
 import com.mochyy.mochymusic.eq.stage.StageObject
@@ -158,7 +159,7 @@ class Together @Inject constructor(
         close()
         val code = (0 until 6).joinToString("") { Random.nextInt(10).toString() }
         val key = (0 until 16).joinToString("") { "%02x".format(Random.nextInt(256)) }
-        val room = com.mochyy.mochymusic.together.local.LocalRoom(code, key, size, roomBased, now = SystemClock::elapsedRealtime, onEnd = { scope.launch { stopHosting() } })
+        val room = com.mochyy.mochymusic.together.local.LocalRoom(code, key, size, roomBased, now = SystemClock::elapsedRealtime, onEnd = { scope.launch { stopHosting() } }, guestName = context.getString(R.string.ui_account_guest))
         val server = com.mochyy.mochymusic.together.local.LocalSocketServer(room)
         val port = withContext(Dispatchers.IO) { runCatching { server.start() }.getOrNull() } ?: return RoomProblem.Offline
         val ticks = scope.launch {
