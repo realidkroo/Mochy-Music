@@ -460,6 +460,11 @@ class PlayerConnection(
                                     percentage = if (duration > 0L) position.toFloat() / duration else 0f,
                                 )
                             )
+                            val a = abRepeatA.value
+                            val b = abRepeatB.value
+                            if (a != null && b != null && position >= b) {
+                                seekToHere(a)
+                            }
                         }
                     }
                 } catch (_: Exception) {}
@@ -477,6 +482,34 @@ class PlayerConnection(
 
     val shuffleModeEnabled = MutableStateFlow(false)
     val repeatMode = MutableStateFlow(REPEAT_MODE_OFF)
+
+    val abRepeatA = MutableStateFlow<Long?>(null)
+    val abRepeatB = MutableStateFlow<Long?>(null)
+
+    fun toggleABRepeat() {
+        val current = effectivePositionMs
+        val a = abRepeatA.value
+        val b = abRepeatB.value
+        when {
+            a == null -> {
+                abRepeatA.value = current
+                abRepeatB.value = null
+            }
+            b == null -> {
+                if (current > a) {
+                    abRepeatB.value = current
+                } else {
+                    abRepeatA.value = null
+                    abRepeatB.value = null
+                }
+            }
+            else -> {
+                abRepeatA.value = null
+                abRepeatB.value = null
+            }
+        }
+        progressNudge.tryEmit(Unit)
+    }
 
     val canSkipPrevious = MutableStateFlow(true)
     val canSkipNext = MutableStateFlow(true)

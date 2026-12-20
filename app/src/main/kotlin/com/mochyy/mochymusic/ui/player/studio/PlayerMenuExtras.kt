@@ -39,12 +39,14 @@ class PlayerMenuExtras internal constructor(
     private val downloadState: Int?,
     private val openLyrics: () -> Unit,
     private val showAddToPlaylist: () -> Unit,
+    private val toggleABRepeat: () -> Unit,
 ) {
     fun isActive(action: PlayerMenuAction): Boolean = when (action) {
         PlayerMenuAction.KEEP_AWAKE -> keepScreenOn
         PlayerMenuAction.TRANSLATE_LYRICS -> translating
         PlayerMenuAction.DOWNLOAD -> downloadState == Download.STATE_COMPLETED || downloadState == Download.STATE_DOWNLOADING ||
             downloadState == Download.STATE_QUEUED
+        PlayerMenuAction.AB_REPEAT -> false
         else -> false
     }
 
@@ -66,6 +68,10 @@ class PlayerMenuExtras internal constructor(
             }
             PlayerMenuAction.DOWNLOAD -> toggleDownload()
             PlayerMenuAction.ADD_TO_PLAYLIST -> if (song != null) showAddToPlaylist()
+            PlayerMenuAction.AB_REPEAT -> {
+                toggleABRepeat()
+                toast("A-B Repeat toggled")
+            }
             else -> return false
         }
         return true
@@ -133,5 +139,6 @@ fun rememberPlayerMenuExtras(playerConnection: PlayerConnection, openLyrics: () 
         downloadState = download?.state,
         openLyrics = openLyrics,
         showAddToPlaylist = { addingToPlaylist = true },
+        toggleABRepeat = { playerConnection.toggleABRepeat() },
     )
 }

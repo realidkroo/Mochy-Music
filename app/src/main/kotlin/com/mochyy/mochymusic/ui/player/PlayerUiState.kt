@@ -22,13 +22,17 @@ class PlayerUiState(connection: PlayerConnection) {
         connection.repeatMode,
         connection.canSkipNext,
         connection.canSkipPrevious,
-    ) { isPlaying, shuffleModeEnabled, repeatMode, canSkipNext, canSkipPrevious ->
+        connection.abRepeatA,
+        connection.abRepeatB,
+    ) { isPlaying, shuffleModeEnabled, repeatMode, canSkipNext, canSkipPrevious, abRepeatA, abRepeatB ->
         TransportState(
             isPlaying = isPlaying,
             shuffleModeEnabled = shuffleModeEnabled,
             repeatMode = repeatMode,
             canSkipNext = canSkipNext,
             canSkipPrevious = canSkipPrevious,
+            abRepeatA = abRepeatA,
+            abRepeatB = abRepeatB,
         )
     }.combine(connection.effectivePlaybackState) { partial, playbackState ->
         partial.copy(playbackState = playbackState)
