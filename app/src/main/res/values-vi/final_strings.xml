@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Clipboard labels -->
+    <string name="final_clipboard_streaming_link">Liên kết phát trực tuyến</string>
+    <string name="final_clipboard_room">Mã phòng Mochy</string>
+
+    <!-- Account import -->
+    <string name="final_account_getting_ready">Đang chuẩn bị…</string>
+    <string name="final_account_reading_library">Đang đọc thư viện %1$s của bạn…</string>
+    <string name="final_account_couldnt_read_library">Không thể đọc thư viện %1$s của bạn.</string>
+    <string name="final_account_couldnt_read_library_generic">Không thể đọc thư viện của bạn.</string>
+    <string name="final_account_reading_playlist">Đang đọc \"%1$s\"</string>
+    <string name="final_account_signed_out_while_reading">%1$s đã đăng xuất tài khoản của bạn trong khi đọc. Hãy đăng nhập lại.</string>
+    <string name="final_account_couldnt_read_named">Không thể đọc %1$s.</string>
+    <string name="final_account_couldnt_read_those_playlists">Không thể đọc các danh sách phát đó.</string>
+    <string name="final_account_couldnt_read_warning">Không thể đọc: %1$s. Phần còn lại vẫn nhập bình thường.</string>
+    <string name="final_account_couldnt_read_playlists_on">Không thể đọc danh sách phát của bạn trên %1$s.</string>
+    <string name="final_account_couldnt_read_playlists_generic">Không thể đọc danh sách phát của bạn.</string>
+    <string name="final_account_couldnt_read_playlist_named">Không thể đọc \"%1$s\".</string>
+    <string name="final_account_couldnt_read_playlist_on">Không thể đọc \"%1$s\" trên %2$s.</string>
+    <string name="final_account_couldnt_read_playlist_from">Không thể đọc \"%1$s\" từ %2$s.</string>
+    <string name="final_account_by_owner">bởi %1$s</string>
+    <string name="final_account_liked_songs">Bài hát đã thích</string>
+
+    <!-- Sync status labels -->
+    <string name="final_sync_starting">Đang bắt đầu đồng bộ…</string>
+    <string name="final_sync_liked_songs">Đang đồng bộ bài hát đã thích</string>
+    <string name="final_sync_library_songs">Đang đồng bộ bài hát trong thư viện</string>
+    <string name="final_sync_uploaded_songs">Đang đồng bộ bài hát đã tải lên</string>
+    <string name="final_sync_liked_albums">Đang đồng bộ album đã thích</string>
+    <string name="final_sync_uploaded_albums">Đang đồng bộ album đã tải lên</string>
+    <string name="final_sync_artist_subs">Đang đồng bộ nghệ sĩ đã đăng ký</string>
+    <string name="final_sync_playlists">Đang đồng bộ danh sách phát</string>
+    <string name="final_sync_youtube_history">Đang đồng bộ lịch sử YouTube</string>
+    <string name="final_sync_clearing">Đang xóa nội dung đã đồng bộ</string>
+
+    <!-- CSV and shared audio import -->
+    <string name="final_csv_no_songs_found">Không tìm thấy bài hát nào. Tệp không hợp lệ hoặc không có bài hát nào khớp.</string>
+    <string name="final_shared_audio_import_failed">Không thể nhập mục đó</string>
+    <plurals name="final_shared_audio_imported">
+        <item quantity="one">Đã nhập %1$d bài hát vào Mochy</item>
+        <item quantity="other">Đã nhập %1$d bài hát vào Mochy</item>
+    </plurals>
+
+    <!-- Bundled module zip checks -->
+    <string name="final_pack_bundled_not_found">Không tìm thấy tệp</string>
+    <string name="final_pack_bundled_too_big">Tệp lớn hơn 40 MB</string>
+    <string name="final_pack_bundled_not_zip">Đây không phải tệp zip đọc được</string>
+    <string name="final_pack_bundled_too_many_files">Có quá nhiều tệp</string>
+    <string name="final_pack_bundled_unsafe_path">Có đường dẫn tệp không an toàn: %1$s</string>
+    <string name="final_pack_bundled_code_inside">Chứa mã hoặc tệp lưu trữ khác bên trong: %1$s</string>
+    <string name="final_pack_bundled_unpacks_too_big">Khi giải nén vượt quá 160 MB</string>
+    <string name="final_pack_bundled_manifest_too_big">Tệp manifest.json quá lớn</string>
+    <string name="final_pack_bundled_manifest_invalid">Tệp manifest.json không phải JSON hợp lệ</string>
+    <string name="final_pack_bundled_no_manifest">Không có tệp manifest.json</string>
+    <string name="final_pack_bundled_brings_code">Nó mang mã riêng và gói chỉ có thể mang các module sống trên điện thoại</string>
+    <string name="final_pack_bundled_brings_link">Nó mang liên kết máy chủ và gói chỉ có thể mang các module sống trên điện thoại</string>
+
+    <!-- Shader security checks -->
+    <string name="final_shader_empty">Shader trống</string>
+    <string name="final_shader_too_big">Shader vượt quá %1$d KB</string>
+    <string name="final_shader_control_chars">Shader chứa ký tự điều khiển không hợp lệ</string>
+    <string name="final_shader_directive">Không cho phép chỉ thị tiền xử lý trong shader của module</string>
+    <string name="final_shader_unbounded_while">Không cho phép vòng lặp while/do không giới hạn trong shader của module</string>
+    <string name="final_shader_too_many_loops">Quá nhiều vòng lặp trong shader của module (tối đa %1$d)</string>
+    <string name="final_shader_unbounded_for">Không cho phép vòng lặp for không có giới hạn trong shader của module</string>
+    <string name="final_shader_loop_bound">Giới hạn vòng lặp for vượt quá mức của hộp cát (%1$d)</string>
+    <string name="final_shader_too_many_samples">Quá nhiều lệnh lấy mẫu trong shader (tối đa %1$d)</string>
+
+    <!-- Update size fallback -->
+    <string name="final_unknown_size">không rõ dung lượng</string>
+
+    <!-- GL fallback and surface errors -->
+    <string name="final_gl_unavailable">Thiết bị này không hỗ trợ OpenGL ES 3.0</string>
+    <string name="final_gl_compile_timeout">Hết thời gian biên dịch shader</string>
+    <string name="final_gl_compile_failed">Biên dịch thất bại</string>
+    <string name="final_gl_link_failed">Liên kết thất bại</string>
+    <string name="final_surface_engine_error">Lỗi engine</string>
+</resources>

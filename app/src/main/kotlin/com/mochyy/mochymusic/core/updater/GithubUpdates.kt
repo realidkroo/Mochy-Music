@@ -356,8 +356,8 @@ fun installApk(context: Context, apk: File): Boolean {
     return runCatching { context.startActivity(intent); true }.getOrDefault(false)
 }
 
-fun formatBytes(bytes: Long): String = when {
-    bytes <= 0 -> "unknown size"
+fun formatBytes(bytes: Long, unknown: String = "unknown size"): String = when {
+    bytes <= 0 -> unknown
     bytes >= 1_000_000 -> String.format("%.1f MB", bytes / 1_000_000f)
     else -> String.format("%.0f KB", bytes / 1000f)
 }

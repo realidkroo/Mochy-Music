@@ -23,6 +23,8 @@ import android.view.Surface
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import timber.log.Timber
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -199,19 +201,24 @@ internal object GlFallbackEngine {
         }, delayMs)
     }
 
+    private fun glReason(id: Int, fallback: String): String =
+        runCatching { App.string(id) }.getOrDefault(fallback)
+
     /** validates and pre-compiles [glsl] off the main thread, returning the compiler's first error line or null on success */
     fun compileBlocking(glsl: String): String? {
         val latch = CountDownLatch(1)
         var error: String? = null
         ensureHandler().post {
             error = if (!ensureInitialized()) {
-                "OpenGL ES 3.0 isn't available on this device"
+                glReason(R.string.final_gl_unavailable, "OpenGL ES 3.0 isn't available on this device")
             } else {
                 programFor(glsl).error
             }
             latch.countDown()
         }
-        if (!latch.await(4, TimeUnit.SECONDS)) return "shader compile timed out"
+        if (!latch.await(4, TimeUnit.SECONDS)) {
+            return glReason(R.string.final_gl_compile_timeout, "shader compile timed out")
+        }
         return error
     }
 
@@ -582,7 +589,8 @@ internal object GlFallbackEngine {
         val linked = IntArray(1)
         GLES30.glGetProgramiv(prog, GLES30.GL_LINK_STATUS, linked, 0)
         if (linked[0] == 0) {
-            val log = GLES30.glGetProgramInfoLog(prog).lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(200) ?: "link failed"
+            val log = GLES30.glGetProgramInfoLog(prog).lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(200)
+                ?: glReason(R.string.final_gl_link_failed, "link failed")
             GLES30.glDeleteProgram(prog)
             return CompiledGlProgram(0, HashMap(), log)
         }
@@ -607,7 +615,8 @@ internal object GlFallbackEngine {
         val ok = IntArray(1)
         GLES30.glGetShaderiv(shader, GLES30.GL_COMPILE_STATUS, ok, 0)
         if (ok[0] == 0) {
-            val log = GLES30.glGetShaderInfoLog(shader).lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(200) ?: "compile failed"
+            val log = GLES30.glGetShaderInfoLog(shader).lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(200)
+                ?: glReason(R.string.final_gl_compile_failed, "compile failed")
             GLES30.glDeleteShader(shader)
             return 0 to log
         }

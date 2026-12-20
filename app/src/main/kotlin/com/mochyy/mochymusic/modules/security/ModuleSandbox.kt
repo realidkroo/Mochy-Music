@@ -3,6 +3,9 @@
 package com.mochyy.mochymusic.modules.security
 
 import androidx.datastore.preferences.core.Preferences
+import androidx.annotation.StringRes
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.AlbumsFromLikedSongsKey
 import com.mochyy.mochymusic.constants.AnimationSpeedKey
 import com.mochyy.mochymusic.constants.AudioNormalizationKey
@@ -114,35 +117,46 @@ internal object ShaderSecurityGuard {
     private val NumericLiteral = Regex("""-?\d+""")
     private val EvalCall = Regex("""\.\s*eval\s*\(""")
 
+    private fun reason(@StringRes id: Int, fallback: String, vararg args: Any): String =
+        runCatching { App.string(id, *args) }.getOrDefault(fallback)
+
     /** returns null when safe, or a short reason why the shader was refused */
     fun validate(source: String): String? {
-        if (source.isBlank()) return "shader is empty"
-        if (source.toByteArray(Charsets.UTF_8).size > MaxShaderBytes) return "shader exceeds ${MaxShaderBytes / 1024} KB"
+        if (source.isBlank()) return reason(R.string.final_shader_empty, "shader is empty")
+        if (source.toByteArray(Charsets.UTF_8).size > MaxShaderBytes) {
+            return reason(R.string.final_shader_too_big, "shader exceeds ${MaxShaderBytes / 1024} KB", MaxShaderBytes / 1024)
+        }
         if (source.any { (it.code < 0x20 && it != '\n' && it != '\r' && it != '\t') || it.code == 0x7F }) {
-            return "shader contains illegal control characters"
+            return reason(R.string.final_shader_control_chars, "shader contains illegal control characters")
         }
         val stripped = stripComments(source)
         if (ForbiddenDirective.containsMatchIn(stripped)) {
-            return "preprocessor directive not allowed in module shader"
+            return reason(R.string.final_shader_directive, "preprocessor directive not allowed in module shader")
         }
         if (UnboundedLoop.containsMatchIn(stripped)) {
-            return "unbounded while/do loop not allowed in module shader"
+            return reason(R.string.final_shader_unbounded_while, "unbounded while/do loop not allowed in module shader")
         }
         val loops = ForHeader.findAll(stripped).toList()
         if (loops.size > MaxLoops) {
-            return "too many loops in module shader (max $MaxLoops)"
+            return reason(R.string.final_shader_too_many_loops, "too many loops in module shader (max $MaxLoops)", MaxLoops)
         }
         for (match in loops) {
             val cond = match.groupValues[2].trim()
-            if (cond.isEmpty()) return "unbounded for loop not allowed in module shader"
+            if (cond.isEmpty()) {
+                return reason(R.string.final_shader_unbounded_for, "unbounded for loop not allowed in module shader")
+            }
             val bounds = NumericLiteral.findAll(cond).mapNotNull { it.value.toIntOrNull() }.toList()
             if (bounds.any { abs(it) > MaxLoopIterations }) {
-                return "for loop bound exceeds sandbox limit ($MaxLoopIterations)"
+                return reason(
+                    R.string.final_shader_loop_bound,
+                    "for loop bound exceeds sandbox limit ($MaxLoopIterations)",
+                    MaxLoopIterations,
+                )
             }
         }
         val evals = EvalCall.findAll(stripped).count()
         if (evals > MaxEvalCalls) {
-            return "too many shader sample calls (max $MaxEvalCalls)"
+            return reason(R.string.final_shader_too_many_samples, "too many shader sample calls (max $MaxEvalCalls)", MaxEvalCalls)
         }
         return null
     }

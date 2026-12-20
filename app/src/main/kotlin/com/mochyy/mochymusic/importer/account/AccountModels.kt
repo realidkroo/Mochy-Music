@@ -1,6 +1,9 @@
 package com.mochyy.mochymusic.importer.account
 
 import android.content.Context
+import androidx.annotation.StringRes
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.importer.ImportedTrack
 import com.mochyy.mochymusic.importer.obj
 import com.mochyy.mochymusic.importer.string
@@ -104,6 +107,10 @@ interface AccountLibrary {
 }
 
 class AccountImportException(message: String, val signedOut: Boolean = false) : Exception(message)
+
+/** localized wording without needing an Android app in plain JVM tests */
+internal fun accountString(@StringRes id: Int, fallback: String, vararg args: Any): String =
+    runCatching { App.string(id, *args) }.getOrDefault(fallback)
 
 // the service asked us to slow down or wait for more page data before trying again
 class AccountRetryLater(val seconds: Long) : Exception()
@@ -343,10 +350,14 @@ internal class ServiceIntegrationAccountLibrary(
                 name = p.name,
                 trackCount = p.trackCount,
                 subtitle = when {
-                    p.isLiked -> "Imports as Liked songs"
-                    p.isLibrary -> p.description ?: "Every song in your library, into Library → Songs"
-                    !p.ownerName.isNullOrBlank() -> "by ${p.ownerName}"
-                    else -> null
+                    p.isLiked -> accountString(R.string.msg_imports_as_liked_songs, "Imports as Liked songs")
+                    p.isLibrary -> p.description ?: accountString(
+                        R.string.msg_apple_library_songs_subtitle,
+                        "Every song in your library, into Library → Songs",
+                    )
+                    else -> p.ownerName?.takeIf { it.isNotBlank() }?.let {
+                        accountString(R.string.final_account_by_owner, "by $it", it)
+                    }
                 },
                 isLiked = p.isLiked,
                 isLibrary = p.isLibrary,

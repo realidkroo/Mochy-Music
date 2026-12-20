@@ -437,7 +437,7 @@ object ActiveSkin {
             try {
                 val source = file.readText()
                 ShaderSecurityGuard.validate(source)?.let { rejected ->
-                    problem("$name: $rejected")
+                    problem(com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.sweep2_shader_error_prefix, name, rejected))
                     return@mapNotNull null
                 }
                 val program = if (native) {
@@ -445,14 +445,20 @@ object ActiveSkin {
                 } else {
                     val transpiled = AgslTranspiler.transpile(source) ?: run {
                         if (name !in skin.customLyricShaders) {
-                            problem("$name: " + com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_skin_shader_no_main))
+                            problem(
+                                com.mochyy.mochymusic.App.string(
+                                    com.mochyy.mochymusic.R.string.sweep2_shader_error_prefix,
+                                    name,
+                                    com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_skin_shader_no_main),
+                                ),
+                            )
                         }
                         return@mapNotNull null
                     }
                     // custom lyrics effect shaders sample text content and stay android 13+ to avoid per-line offscreen passes
                     if (transpiled.shaderInputs.isNotEmpty() || name in skin.customLyricShaders) return@mapNotNull null
                     GlFallbackEngine.compileBlocking(transpiled.glsl)?.let { err ->
-                        problem("$name: $err")
+                        problem(com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.sweep2_shader_error_prefix, name, err))
                         return@mapNotNull null
                     }
                     SkinProgram(transpiled, transpiled.declaredUniforms, isNative = false)
@@ -461,7 +467,13 @@ object ActiveSkin {
                 name to program
             } catch (e: Exception) {
                 Timber.tag("ActiveSkin").w(e, "Couldn't compile the look's shader $name")
-                problem("$name: " + (e.message?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.take(200) ?: e.javaClass.simpleName))
+                problem(
+                    com.mochyy.mochymusic.App.string(
+                        com.mochyy.mochymusic.R.string.sweep2_shader_error_prefix,
+                        name,
+                        e.message?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.take(200) ?: e.javaClass.simpleName,
+                    ),
+                )
                 null
             }
         }.toMap()
@@ -494,7 +506,15 @@ object ActiveSkin {
             ShaderSecurityGuard.validate(source)?.let { rejected ->
                 shaderKey = null
                 shader = null
-                return Compiled(null, rejected, isNative = native)
+                return Compiled(
+                    null,
+                    com.mochyy.mochymusic.App.string(
+                        com.mochyy.mochymusic.R.string.sweep2_shader_error_prefix,
+                        look.shader,
+                        rejected,
+                    ),
+                    isNative = native,
+                )
             }
             if (native) {
                 val made = createAgslShader(source)
@@ -513,7 +533,15 @@ object ActiveSkin {
                 GlFallbackEngine.compileBlocking(transpiled.glsl)?.let { err ->
                     shaderKey = null
                     shader = null
-                    return Compiled(null, err, isNative = false)
+                    return Compiled(
+                        null,
+                        com.mochyy.mochymusic.App.string(
+                            com.mochyy.mochymusic.R.string.sweep2_shader_error_prefix,
+                            look.shader,
+                            err,
+                        ),
+                        isNative = false,
+                    )
                 }
                 shaderKey = key
                 shader = transpiled
@@ -525,7 +553,15 @@ object ActiveSkin {
             Timber.tag("ActiveSkin").w(e, "Couldn't compile the look's glass")
             shaderKey = null
             shader = null
-            Compiled(null, e.message?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.take(200) ?: e.javaClass.simpleName, isNative = native)
+            Compiled(
+                null,
+                com.mochyy.mochymusic.App.string(
+                    com.mochyy.mochymusic.R.string.sweep2_shader_error_prefix,
+                    look.shader,
+                    e.message?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.take(200) ?: e.javaClass.simpleName,
+                ),
+                isNative = native,
+            )
         }
     }
 

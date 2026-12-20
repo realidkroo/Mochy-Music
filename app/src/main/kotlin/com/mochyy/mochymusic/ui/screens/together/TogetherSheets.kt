@@ -702,7 +702,7 @@ private fun ActiveRoomSheetContent(
 
     val onCopyCode: () -> Unit = {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        cm?.setPrimaryClip(ClipData.newPlainText("room", room.code))
+        cm?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.final_clipboard_room), room.code))
         TopToaster.show(context.getString(R.string.together_code_copied), iconRes = R.drawable.content_copy)
     }
 
