@@ -481,8 +481,8 @@ private fun FormatChip(label: String) {
 
 // the format and bitrate a provider gives at a quality, as the card's chips and the sheet's values write them
 internal fun providerFormatTags(row: StackRow, slot: Slot, quality: QualityView?, metered: Boolean): List<String> {
-    if (row.needsSignIn) return listOf("SIGN IN")
-    if (!row.usable) return listOf("OFF")
+    if (row.needsSignIn) return listOf(com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_provider_sign_in))
+    if (!row.usable) return listOf(com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_provider_off))
     val picked = quality?.picked
     return formatTags(row.id, slot, picked, quality?.options?.firstOrNull { it.id == picked }?.label, metered)
 }

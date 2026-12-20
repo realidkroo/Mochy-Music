@@ -725,7 +725,14 @@ class PlayerConnection(
         }
         val first = items.firstOrNull() ?: return
         TopToaster.show(
-            text = if (items.size == 1) "Added ${first.mediaMetadata.title ?: "song"} to Queue" else "Added ${items.size} songs to Queue",
+            text = if (items.size == 1) {
+                context.getString(
+                    R.string.s3_queue_added_song,
+                    first.mediaMetadata.title ?: context.getString(R.string.s3_queue_fallback_song),
+                )
+            } else {
+                context.getString(R.string.s3_queue_added_songs, items.size)
+            },
             thumbnail = first.mediaMetadata.artworkUri?.toString(),
             iconRes = R.drawable.queue_music,
         )
@@ -841,10 +848,17 @@ class PlayerConnection(
         }
         val first = removed.first().second
         TopToaster.show(
-            text = if (removed.size == 1) "Removed ${first.mediaMetadata.title ?: "song"} from queue" else "Removed ${removed.size} songs from queue",
+            text = if (removed.size == 1) {
+                context.getString(
+                    R.string.s3_queue_removed_song,
+                    first.mediaMetadata.title ?: context.getString(R.string.s3_queue_fallback_song),
+                )
+            } else {
+                context.getString(R.string.s3_queue_removed_songs, removed.size)
+            },
             thumbnail = first.mediaMetadata.artworkUri?.toString(),
             iconRes = R.drawable.queue_music,
-            actionLabel = "Undo",
+            actionLabel = context.getString(R.string.undo),
             onAction = {
                 // ascending, so each lands at its old index once the ones before it are back
                 removed.forEach { (index, item) -> player.addMediaItem(index.coerceAtMost(player.mediaItemCount), item) }

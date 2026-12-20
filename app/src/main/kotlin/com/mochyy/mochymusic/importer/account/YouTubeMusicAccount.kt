@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.importer.account
 
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.importer.ImportedTrack
 import com.mochyy.mochymusic.importer.toImportedTrack
 import com.mochyy.mochymusic.backend.CatalogBackend
@@ -18,9 +20,11 @@ class YouTubeMusicLibrary(
 
     override suspend fun playlists(): List<RemotePlaylist> {
         val page = CatalogBackend.library("FEmusic_liked_playlists").completed().getOrElse {
-            throw AccountImportException("Couldn't read your YouTube Music playlists. Check that you're signed in.")
+            throw AccountImportException(App.string(R.string.s3_account_ytm_playlists_failed))
         }
-        val result = mutableListOf(RemotePlaylist(LIKED_ID, "Liked music", null, isLiked = true))
+        val result = mutableListOf(
+            RemotePlaylist(LIKED_ID, App.string(R.string.s3_account_liked_music), null, isLiked = true),
+        )
         page.items.filterIsInstance<PlaylistItem>()
             // LM is listed above; SE is the "Episodes for later" podcast list
             .filterNot { it.id == LIKED_ID || it.id == "SE" }
@@ -38,7 +42,7 @@ class YouTubeMusicLibrary(
 
     override suspend fun tracks(playlist: RemotePlaylist): List<ImportedTrack> {
         val page = CatalogBackend.playlist(playlist.id).completed().getOrElse {
-            throw AccountImportException("Couldn't open \"${playlist.name}\" on YouTube Music.")
+            throw AccountImportException(App.string(R.string.s3_account_ytm_playlist_open_failed, playlist.name))
         }
         return page.songs.map { it.toImportedTrack() }
     }

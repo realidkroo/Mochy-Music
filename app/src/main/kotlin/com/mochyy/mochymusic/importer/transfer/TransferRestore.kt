@@ -8,6 +8,7 @@ import android.content.Intent
 import android.util.Log
 import androidx.datastore.preferences.core.edit
 import com.mochyy.mochymusic.MainActivity
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.InternalDatabase
 import com.mochyy.mochymusic.markOnboardedOnThisInstall
 import com.mochyy.mochymusic.playback.MusicService
@@ -68,9 +69,9 @@ object TransferRestore {
         note ?: return null
         val missing = note.optInt("missingLocal")
         return if (missing > 0) {
-            "Welcome back! Your library is here, but $missing local ${if (missing == 1) "song wasn't" else "songs weren't"} found on this phone."
+            context.resources.getQuantityString(R.plurals.s3_transfer_welcome_missing, missing, missing)
         } else {
-            "Welcome back! Your whole library is here."
+            context.getString(R.string.s3_transfer_welcome_here)
         }
     }
 
