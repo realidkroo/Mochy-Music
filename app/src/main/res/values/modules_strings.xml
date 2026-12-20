@@ -207,7 +207,7 @@
     <string name="module_store_categories">Categories</string>
     <string name="module_store_search_by">Search by</string>
     <string name="module_store_must_have">Must have</string>
-    <string name="module_store_popular">Popular</string>
+    <string name="module_store_popular">Most downloaded</string>
     <string name="module_store_hi_res">Hi-res source</string>
     <string name="module_store_minigame">Minigame</string>
     <string name="module_store_close_search">Close search</string>
@@ -650,4 +650,41 @@
     <string name="monochrome_support_open">Support Monochrome</string>
     <string name="graph_audio_route">Use Audio Lab settings</string>
     <string name="graph_open_lab">Edit global effects ›</string>
+    <!-- the token from the page after discord's sign-in, for the store and socials -->
+    <string name="paste_token_title">Paste a token</string>
+    <string name="paste_token_hint">ABCD-EFGH</string>
+    <string name="paste_token_sign_in">Sign in</string>
+    <string name="paste_token_checking">Signing in…</string>
+    <string name="paste_token_wrong">That token didn\'t work. Each one works once, for 10 minutes. Sign in again to get a new one.</string>
+    <string name="paste_token_too_many">Too many tries. Wait a minute and try again.</string>
+    <string name="paste_token_offline">Couldn\'t reach the store. Check your connection and try again.</string>
+    <string name="paste_token_start_first">Tap Login and connect with discord first, then paste the code from the page it opens.</string>
+    <!-- the store's rankings, rows and module page -->
+    <string name="module_store_title">Store</string>
+    <string name="module_store_trending">Trending</string>
+    <string name="module_store_favourited">Most favourited</string>
+    <string name="module_store_newest">New this week</string>
+    <string name="module_store_chart_in">%1$s in %2$s</string>
+    <string name="module_store_best_in">Best in %1$s</string>
+    <string name="module_store_kind_look">Themes</string>
+    <string name="module_store_kind_player">Player themes</string>
+    <string name="module_store_kind_source">Provider Source</string>
+    <string name="module_store_kind_other">Everything else</string>
+    <string name="module_chart_trending_blurb">Ranked by this week\'s downloads. See what the community loves.</string>
+    <string name="module_chart_favourited_blurb">What people save the most with the heart.</string>
+    <string name="module_chart_newest_blurb">Published or updated in the last week.</string>
+    <string name="module_store_trending_nothing">Nothing\'s trending yet this week.</string>
+    <string name="module_store_view_rank">View rank</string>
+    <string name="module_store_all">All modules</string>
+    <string name="module_store_favourites">Favourites</string>
+    <string name="module_store_favourite">Save to favourites</string>
+    <string name="module_store_unfavourite">Remove from favourites</string>
+    <string name="module_store_favourite_failed">Couldn\'t save that. Check your connection and try again.</string>
+    <string name="module_store_share">Share</string>
+    <string name="module_store_note">Note</string>
+    <string name="module_store_ai_contains">Contains AI generated assets</string>
+    <string name="module_store_ai_full">Fully AI generated</string>
+    <string name="module_store_open_discord">Open on Discord</string>
+    <string name="module_store_trend_up">Up this week</string>
+    <string name="module_store_trend_down">Down this week</string>
 </resources>

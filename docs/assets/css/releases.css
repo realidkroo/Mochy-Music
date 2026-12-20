@@ -105,7 +105,7 @@
   background: rgba(14, 14, 15, 0.14);
 }
 
-/* Channel segmented switch (Stable / Beta / Nightly) */
+/* Channel segmented switch (Stable / Old Stable / Nightly) */
 .rel-segmented {
   display: inline-flex;
   gap: 6px;
@@ -120,6 +120,7 @@
   z-index: 1;
   flex: 1 1 0;
   min-width: 96px;
+  white-space: nowrap;
   border: 0;
   border-radius: 999px;
   padding: 9px 18px;
@@ -144,9 +145,9 @@
 .rel-segmented[data-channel="nightly"] .rel-seg-indicator {
   transform: translateX(calc(100% + 6px));
 }
-/* three tabs while a beta line is running: Stable | Beta | Nightly */
+/* three tabs: Stable | Old Stable | Nightly */
 .rel-segmented[data-count="3"] .rel-seg-indicator { width: calc((100% - 22px) / 3); }
-.rel-segmented[data-count="3"][data-channel="beta"] .rel-seg-indicator {
+.rel-segmented[data-count="3"][data-channel="legacy"] .rel-seg-indicator {
   transform: translateX(calc(100% + 6px));
 }
 .rel-segmented[data-count="3"][data-channel="nightly"] .rel-seg-indicator {
