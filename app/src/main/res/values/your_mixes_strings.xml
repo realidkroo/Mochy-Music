@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mix_mood_happy">Happy mix</string>
+    <string name="mix_mood_energy">Energy mix</string>
+    <string name="mix_mood_chill">Chill mix</string>
+    <string name="mix_mood_melancholy">Melancholy mix</string>
+    <string name="mix_mood_party">Party mix</string>
+    <string name="mix_mood_romantic">Romantic mix</string>
+    <string name="mix_save_to_library">Save to library</string>
+    <string name="mix_saved_to_library">Saved \"%1$s\" to your library</string>
+    <string name="mix_already_saved">Already in your library</string>
+    <string name="mix_rebuild">Make new mixes</string>
+    <string name="mix_building">Creating your mixes…</string>
+    <string name="home_style_mixes">Mixes of your artists</string>
+    <string name="mix_style_title">%1$s mix</string>
+    <string name="mix_save_weekly">Save and renew every week</string>
+    <string name="mix_weekly_on">Renews every week</string>
+    <string name="mix_weekly_suffix">weekly</string>
+    <string name="mix_saved_weekly">Saved \"%1$s\": it gets new songs every week</string>
+</resources>
