@@ -1,3 +1,5 @@
+// WidgetStyleConfigureActivity.kt
+
 package com.mochyy.mochymusic.widget
 
 import android.appwidget.AppWidgetManager
@@ -166,7 +168,9 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
                         SharedTransitionLayout {
                         CompositionLocalProvider(LocalWidgetMorphScope provides this) {
                         BoxWithConstraints {
-                        // one width for every preview: the list card is the narrowest place a preview lives, so the confirmation shows it at the same size instead of growing it, and the morph has no size to animate
+                        // one width for every preview: the list card is the narrowest place a preview lives,
+                        // so the confirmation shows it at the same size instead of growing it, and the morph
+                        // has no size to animate
                         val columns = if (options.first().widthDp <= 140) 2 else 1
                         val previewWidth = (if (columns == 2) (maxWidth - 8.dp) / 2 else maxWidth) - 24.dp
                         AnimatedContent(

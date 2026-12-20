@@ -1,3 +1,5 @@
+// WidgetPreviewMorph.kt
+
 package com.mochyy.mochymusic.widget
 
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -55,7 +57,8 @@ private fun Modifier.widgetPreviewBounds(key: String, zIndexInOverlay: Float): M
             zIndexInOverlay = zIndexInOverlay,
         )
     }
-        // inside the shared bounds so the recorded layer itself is transparent: the other copy would otherwise be a second widget stacked in the same moving frame, and it must stay in the tree for the match to exist at all
+        // inside the shared bounds so the recorded layer itself is transparent: the other copy would otherwise
+        // be a second widget stacked in the same moving frame, and it must stay in the tree for the match to exist
         .graphicsLayer { alpha = if (flying && !destination) 0f else 1f }
 }
 
