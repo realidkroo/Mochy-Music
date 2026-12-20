@@ -393,7 +393,7 @@ internal object SafeAppSettings {
         Toggle("youtubecaptiontranslation", "lyrics", "Translations from YouTube", "Use uploaded YouTube caption translations", YouTubeCaptionTranslationKey, default = true),
         Toggle("synclyricstovideo", "lyrics", "Sync lyrics to music videos", "Align lyric timestamps with video intros", SyncLyricsToVideoKey, default = false),
         Toggle("formatbadge", "now_playing", "Audio format badge", "Show codec badge beside the song title", ShowFormatBadgeKey, default = true),
-        Toggle("formatsamplerate", "now_playing", "Show sample rate", "Include sample rate in the format badge", ShowFormatSampleRateKey, default = false),
+        Toggle("formatsamplerate", "now_playing", "Show sample rate", "Include sample rate in the format badge", ShowFormatSampleRateKey, default = true),
 
         // canvas & video
         Toggle("animatedcanvas", "canvas", "Animated canvas", "Looping artwork motion on the player", CanvasThumbnailAnimationKey, default = true),

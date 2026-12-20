@@ -6292,7 +6292,13 @@ class MusicService :
         resolvedSourceIds[mediaId] = providerId
         // the youtube path saves the song, a module has to as well or its plays never reach history
         scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
-        streamFacts.update { it + (mediaId to StreamFacts(codec = stream.codec, fromModule = true)) }
+        streamFacts.update {
+            it + (mediaId to StreamFacts(
+                codec = stream.codec,
+                sampleRate = stream.sampleRateHz?.takeIf { hz -> hz > 0 },
+                fromModule = true,
+            ))
+        }
         notePlayingFrom(mediaId, PlayingFrom(providerId, providerName, stream.qualityLabel, stream.matched.id))
         Timber.tag("StreamFetch").i("$mediaId plays from $providerName: ${stream.matched.title} · ${stream.qualityLabel}")
     }
@@ -6347,7 +6353,13 @@ class MusicService :
         val skip = recentFailures(mediaId)
         if (!canFastStart(skip)) return null
         val track = trackQueryOf(mediaId) ?: return null
-        val route = sourceModules.route(track, skip, startAtCd = true) as? com.mochyy.mochymusic.modules.SourceModules.Route.Module ?: return null
+        val preloaded = preloader.takeStream(mediaId, onlySaved = false)?.takeIf {
+            com.mochyy.mochymusic.modules.DeviceDecoders.canPlay(it.stream) &&
+                QualityAutoUpgrade.isLosslessConfigured(it.module, sourceModules.playbackPicks(it.module.info.id, it.module))
+        }
+        val route = preloaded
+            ?: (sourceModules.route(track, skip, startAtCd = false) as? com.mochyy.mochymusic.modules.SourceModules.Route.Module)
+            ?: return null
         val from = streamFacts.value[mediaId]?.codec ?: "OPUS"
         val to = QualityAutoUpgrade.codecOf(route.stream)
         if (to.equals(from, ignoreCase = true) || from.uppercase() in setOf("ALAC", "FLAC", "PCM")) return null
