@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- "hey google, play … on mochy" -->
+    <string name="voice_nothing_found">Không tìm thấy gì cho “%1$s”. Hãy thử nói cách khác.</string>
+    <string name="voice_nothing_to_play">Chưa có gì để phát. Hãy yêu cầu một bài hát, nghệ sĩ hoặc danh sách phát.</string>
+    <string name="voice_offline">Không kết nối được tới YouTube Music. Kiểm tra kết nối và thử lại.</string>
+</resources>

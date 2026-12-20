@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- signal path: a usb dac song's road as a chain in stream info, with a check that every bit arrives untouched -->
+    <string name="signal_path_option">Đường truyền tín hiệu</string>
+    <string name="signal_path_option_desc">Với DAC USB, Thông tin luồng phát hiển thị toàn bộ đường đi của từng bài hát tới DAC dưới dạng chuỗi, và kiểm tra mọi bit đến nơi nguyên vẹn.</string>
+    <string name="signal_path_idle">Phát một bài hát để xem đường truyền tín hiệu của bài đó.</string>
+    <string name="signal_path_title">Đường truyền tín hiệu</string>
+
+    <string name="signal_stage_source">Nguồn</string>
+    <string name="signal_stage_decoder">Bộ giải mã</string>
+    <string name="signal_stage_resampler">Bộ chuyển đổi tần số lấy mẫu</string>
+    <string name="signal_stage_dsp">Chuỗi DSP</string>
+    <string name="signal_stage_output">Đầu ra</string>
+
+    <string name="signal_badge_lossless">Không mất dữ liệu</string>
+    <string name="signal_badge_lossy">Có mất dữ liệu</string>
+    <string name="signal_badge_decoded">Đã giải mã</string>
+    <string name="signal_badge_exact">Chính xác</string>
+    <string name="signal_badge_cut">Cắt xuống 16-bit</string>
+    <string name="signal_badge_reshaped">Đã thay đổi</string>
+    <string name="signal_badge_rounded">Đã làm tròn</string>
+    <string name="signal_badge_bypassed">Bỏ qua</string>
+    <string name="signal_badge_mochy">Mochy hi-fi</string>
+    <string name="signal_badge_android">Android</string>
+    <string name="signal_badge_stretch">Kéo giãn thời gian</string>
+    <string name="signal_badge_as_needed">Android quyết định</string>
+    <string name="signal_badge_casting">Đang truyền phát</string>
+    <string name="signal_badge_flat">Phẳng</string>
+    <string name="signal_badge_active">Đang bật</string>
+    <string name="signal_badge_bitperfect">Bit-perfect</string>
+    <string name="signal_badge_exclusive">Độc quyền</string>
+    <string name="signal_badge_shared">Chia sẻ</string>
+    <string name="signal_badge_bluetooth">Bluetooth</string>
+
+    <string name="signal_line_resolution">Độ phân giải</string>
+    <string name="signal_line_engine">Bộ xử lý</string>
+    <string name="signal_line_precision">Độ chính xác</string>
+    <string name="signal_line_resampling">Lấy mẫu lại</string>
+    <string name="signal_line_path">Đường truyền</string>
+    <string name="signal_line_dac">DAC</string>
+    <string name="signal_line_stream_rate">Tốc độ luồng</string>
+    <string name="signal_line_equalizer">Bộ chỉnh âm</string>
+    <string name="signal_line_stream">Luồng phát</string>
+
+    <string name="signal_value_pair">%1$s · %2$s</string>
+    <string name="signal_value_bits_rate">%1$d-bit / %2$s</string>
+    <string name="signal_value_float_holds">32-bit float, chứa trọn %1$d bit</string>
+    <string name="signal_value_none_bitperfect">Không, bit-perfect</string>
+    <string name="signal_value_none">Không</string>
+    <string name="signal_value_mochy_rs">%1$s → %2$s, bộ lọc sinc của Mochy</string>
+    <string name="signal_value_android_rs">%1$s → %2$s trong bộ trộn của Android</string>
+    <string name="signal_value_off">Tắt</string>
+    <string name="signal_value_untouched">Nguyên vẹn</string>
+    <string name="signal_value_stream">%1$s / %2$d-bit</string>
+    <string name="signal_value_stream_padded">%1$s / %2$d-bit trong khe %3$d-bit</string>
+    <string name="signal_value_buffer">%1$d khung · %2$d ms</string>
+
+    <string name="signal_path_bitperfect_usb">Đầu ra USB bit-perfect của Android</string>
+    <string name="signal_path_direct_usb">Trình điều khiển USB riêng của Mochy</string>
+    <string name="signal_path_direct_libusb">Trình điều khiển USB của Mochy, qua libusb</string>
+    <string name="signal_path_aaudio_usb">Luồng AAudio độc quyền tới DAC USB</string>
+    <string name="signal_path_aaudio_dac">Luồng AAudio độc quyền tới DAC tích hợp</string>
+    <string name="signal_path_mixer_bitperfect">Bộ trộn của Android, DAC đặt bit-perfect</string>
+    <string name="signal_path_mixer_song_rate">Bộ trộn của Android ở tần số của bài hát</string>
+    <string name="signal_path_mixer">Bộ trộn chia sẻ của Android</string>
+    <string name="signal_path_bluetooth">Bluetooth, mã hóa lại trên đường truyền</string>
+
+    <!-- the integrity card under the chain -->
+    <string name="signal_integrity">Toàn vẹn tín hiệu</string>
+    <string name="signal_score">%1$d/100</string>
+    <string name="signal_check_path">Đường truyền</string>
+    <string name="signal_check_source">Nguồn</string>
+    <string name="signal_check_samples">Mẫu</string>
+    <string name="signal_check_decoder">Bộ giải mã</string>
+    <string name="signal_check_resampling">Lấy mẫu lại</string>
+    <string name="signal_check_effects">Hiệu ứng</string>
+    <string name="signal_check_volume">Âm lượng</string>
+    <string name="signal_check_dither">Dither</string>
+    <string name="signal_check_clipping">Cắt đỉnh</string>
+    <string name="signal_check_peak">Mức đỉnh</string>
+
+    <string name="signal_value_casting">Đang truyền tới %1$s</string>
+    <string name="signal_value_lossless">Không mất dữ liệu</string>
+    <string name="signal_value_lossless_bits">Không mất dữ liệu, %1$d-bit</string>
+    <string name="signal_value_lossy">Có mất dữ liệu, %1$s</string>
+    <string name="signal_value_exact">Chính xác, đúng từng bit như khi giải mã</string>
+    <string name="signal_value_untouched_after_decode">Nguyên vẹn sau khi giải mã</string>
+    <string name="signal_value_rounded">Đã làm tròn trước khi tới Mochy</string>
+    <string name="signal_value_reshaped">Bộ giải mã đã đổi tần số lấy mẫu hoặc kênh</string>
+    <string name="signal_value_converted">Mochy chuyển sang tần số DAC nhận được</string>
+    <string name="signal_value_decoder_exact">Chính xác, đúng độ sâu và tần số của tệp</string>
+    <string name="signal_value_cut">Cắt xuống 16-bit</string>
+    <string name="signal_value_bypassed">Bỏ qua</string>
+    <string name="signal_value_stretch">Đã đổi tốc độ hoặc cao độ</string>
+    <string name="signal_value_as_needed">Android quyết định</string>
+    <string name="signal_value_effects_none">Không có</string>
+    <string name="signal_value_volume_dac">Đặt trên DAC</string>
+    <string name="signal_value_volume_dac_db">Đặt trên DAC, %1$s dB</string>
+    <string name="signal_value_volume_fixed">Tối đa, DAC không có âm lượng riêng</string>
+    <string name="signal_value_volume_full">Điện thoại tối đa, nguyên vẹn</string>
+    <string name="signal_value_volume_scaled">Android có thể điều chỉnh, điện thoại ở %1$d%%</string>
+    <string name="signal_value_volume_mochy">Mochy điều chỉnh còn %1$d%%</string>
+    <string name="signal_value_volume_normalized">Tính năng cân bằng âm lượng giữa các bài hát sẽ thay đổi nó</string>
+    <string name="signal_value_volume_mixer">Bộ trộn của Android đặt</string>
+    <string name="signal_value_clean">Sạch</string>
+    <plurals name="signal_value_clips">
+        <item quantity="one">%1$d điểm bị cắt đỉnh trong bản thu</item>
+        <item quantity="other">%1$d điểm bị cắt đỉnh trong bản thu</item>
+    </plurals>
+    <string name="signal_value_peak">%1$s dBFS</string>
+</resources>
