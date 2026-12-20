@@ -31,6 +31,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.mochyy.mochymusic.R
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -150,7 +151,7 @@ internal class PillWindow(
                 blurBehindRadius = (blurDp * density).roundToInt().coerceIn(0, 80)
             }
         }
-        title = "Floating lyrics"
+        title = context.getString(R.string.settings_floating_lyrics)
         noMoveAnimation()
     }
 
