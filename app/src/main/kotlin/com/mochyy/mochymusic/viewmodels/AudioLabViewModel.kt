@@ -2,8 +2,12 @@
 
 package com.mochyy.mochymusic.viewmodels
 
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.eq.AudioLabStore
 import com.mochyy.mochymusic.eq.AutoEqCorrection
 import com.mochyy.mochymusic.eq.EqPresets
@@ -24,6 +28,7 @@ import com.mochyy.mochymusic.eq.stage.StagePresets
 import com.mochyy.mochymusic.eq.stage.StageSettings
 import com.mochyy.mochymusic.eq.stage.StageSource
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -55,6 +60,7 @@ class AudioLabViewModel @Inject constructor(
     val fx: com.mochyy.mochymusic.eq.AudioFxService,
     /** the providers and their order, for the hub's quality tile */
     val sources: com.mochyy.mochymusic.modules.SourceModules,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
     val eq = store.eq
@@ -169,7 +175,7 @@ class AudioLabViewModel @Inject constructor(
         indexJob = viewModelScope.launch {
             if (_index.value !is AutoEqIndex.Ready) _index.value = AutoEqIndex.Loading
             _index.value = runCatching { AutoEqIndex.Ready(autoEq.models(refresh)) }
-                .getOrElse { AutoEqIndex.Failed(it.message ?: "Couldn't reach the AutoEq database") }
+                .getOrElse { AutoEqIndex.Failed(it.message ?: context.getString(R.string.sweep2_autoeq_db_unreachable)) }
         }
     }
 
@@ -199,7 +205,7 @@ class AudioLabViewModel @Inject constructor(
                         ),
                     )
                 }
-            }.onFailure { _error.value = "Couldn't load ${entry.name}. Check your connection." }
+            }.onFailure { _error.value = context.getString(R.string.sweep2_autoeq_load_failed, entry.name) }
             _busy.value = null
         }
     }
@@ -329,12 +335,13 @@ fun frequencyLabel(hz: Double): String = when {
 
 fun gainLabel(db: Double): String = (if (db > 0.04) "+" else if (db < -0.04) "−" else "") + String.format("%.1f dB", abs(db))
 
+@Composable
 fun filterTypeLabel(type: FilterType): String = when (type) {
-    FilterType.PK -> "Peak"
-    FilterType.LSC -> "Low shelf"
-    FilterType.HSC -> "High shelf"
-    FilterType.LPQ -> "Low pass"
-    FilterType.HPQ -> "High pass"
+    FilterType.PK -> stringResource(R.string.eqx_filter_peak)
+    FilterType.LSC -> stringResource(R.string.eqx_filter_low_shelf)
+    FilterType.HSC -> stringResource(R.string.eqx_filter_high_shelf)
+    FilterType.LPQ -> stringResource(R.string.eqx_filter_low_pass)
+    FilterType.HPQ -> stringResource(R.string.eqx_filter_high_pass)
 }
 
 /** whether a band is doing anything, for the "On · Custom" line */

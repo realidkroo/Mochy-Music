@@ -1,5 +1,6 @@
 package com.mochyy.mochymusic.ui.screens.update
 
+import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -112,13 +113,13 @@ fun rememberUpdateState(deferForLaunch: Boolean = false): androidx.compose.runti
             // wait until launch intro completes so cold start skips eager github network traffic
             com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
         }
-        state.value = checkUpdate(updateChannel(context), force = false)
+        state.value = checkUpdate(context, updateChannel(context), force = false)
     }
     return state
 }
 
 /** asks github (or the shared copy, unless force is set) whether a newer release is out on the channel */
-private suspend fun checkUpdate(channel: UpdateChannel, force: Boolean): UpdateState =
+private suspend fun checkUpdate(context: Context, channel: UpdateChannel, force: Boolean): UpdateState =
     getLatestRelease(channel, force).fold(
         onSuccess = { release ->
             when {
@@ -127,7 +128,7 @@ private suspend fun checkUpdate(channel: UpdateChannel, force: Boolean): UpdateS
                 else -> UpdateState.UpToDate
             }
         },
-        onFailure = { UpdateState.Failed(it.message ?: "Couldn't reach GitHub") },
+        onFailure = { UpdateState.Failed(it.message ?: context.getString(R.string.sweep2_update_github_unreachable)) },
     )
 
 /** shows the app version sheet as a PopupSheet, see docs/popup-sheet.skill.md */
@@ -190,7 +191,7 @@ private fun ColumnScope.UpdateSheetContent(
     var previous by remember { mutableStateOf<GithubRelease?>(null) }
 
     suspend fun refresh(force: Boolean) {
-        state = checkUpdate(channel, force)
+        state = checkUpdate(context, channel, force)
         // a failed check keeps what it knew, so the rows don't vanish when offline
         getLatestRelease(UpdateChannel.Release).onSuccess { latestRelease = it }
         getPreviousRelease(channel).onSuccess { previous = it }
@@ -244,7 +245,7 @@ private fun ColumnScope.UpdateSheetContent(
             }
 
             Spacer(Modifier.height(14.dp))
-            Text("Mochy", fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
+            Text(stringResource(R.string.app_name), fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     installed,
@@ -514,7 +515,8 @@ private fun ActionRow(
     }
 }
 
-const val UpdateHeadline = "Theres an update~!"
+@Composable
+fun UpdateHeadline(): String = stringResource(R.string.sweep2_update_headline)
 
 @Composable
 private fun ColumnScope.UpdateDetailContent(

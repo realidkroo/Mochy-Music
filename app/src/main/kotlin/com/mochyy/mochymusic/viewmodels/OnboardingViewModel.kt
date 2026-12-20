@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.AppTermsAcceptedKey
 import com.mochyy.mochymusic.constants.ProfileCardNumberKey
 import com.mochyy.mochymusic.constants.ProfileJoinedEpochDayKey
@@ -120,16 +121,16 @@ class OnboardingViewModel @Inject constructor(
     suspend fun importBackup(uri: Uri): String? = withContext(Dispatchers.IO) {
         try {
             val text = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                ?: return@withContext "Couldn't open that file."
-            val parsed = parseImportCsv(text, fallbackPlaylistName = "Imported playlist")
-            if (parsed.totalSongs == 0 && parsed.totalPlaylists == 0) return@withContext "No songs in that file."
-            if (!importService.startImport(parsed)) return@withContext "Another import is still running."
+                ?: return@withContext context.getString(R.string.sweep2_onboarding_open_failed)
+            val parsed = parseImportCsv(text, fallbackPlaylistName = context.getString(R.string.imported_playlist))
+            if (parsed.totalSongs == 0 && parsed.totalPlaylists == 0) return@withContext context.getString(R.string.sweep2_onboarding_no_songs)
+            if (!importService.startImport(parsed)) return@withContext context.getString(R.string.import_component_already_running)
             null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Timber.e(e, "Backup import failed")
-            "Couldn't read that file. Make sure it's a .csv backup."
+            context.getString(R.string.sweep2_onboarding_read_failed)
         }
     }
 
