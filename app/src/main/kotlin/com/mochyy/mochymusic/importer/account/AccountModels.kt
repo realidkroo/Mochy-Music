@@ -1,5 +1,6 @@
 package com.mochyy.mochymusic.importer.account
 
+import android.content.Context
 import com.mochyy.mochymusic.importer.ImportedTrack
 import com.mochyy.mochymusic.importer.obj
 import com.mochyy.mochymusic.importer.string
@@ -321,7 +322,7 @@ class CapturedCredentials {
 
 // turns captured credentials into a library once they belong to a signed-in account
 interface AccountConnector {
-    suspend fun connect(credentials: CapturedCredentials): AccountLibrary?
+    suspend fun connect(credentials: CapturedCredentials, context: Context): AccountLibrary?
 }
 
 /** adapts an already signed-in ServiceIntegrationModule so account imports and re-syncs work without re-prompting WebView */

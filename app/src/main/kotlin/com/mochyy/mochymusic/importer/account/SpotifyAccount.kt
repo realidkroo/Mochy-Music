@@ -1,5 +1,6 @@
 package com.mochyy.mochymusic.importer.account
 
+import android.content.Context
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.importer.ImportedTrack
 import com.mochyy.mochymusic.importer.LinkImporter
@@ -38,8 +39,10 @@ object SpotifyConnector : AccountConnector {
     suspend fun fromExistingModule(): AccountLibrary? =
         ServiceIntegrationAccountLibrary.fromModule(ServiceIntegrationBackend.module(ServiceIds.SPOTIFY))
 
-    override suspend fun connect(credentials: CapturedCredentials): AccountLibrary? {
+    @Suppress("UNUSED_PARAMETER")
+    override suspend fun connect(credentials: CapturedCredentials, context: Context): AccountLibrary? {
         SpotifyWebPlayer.connect(credentials)?.let { return it }
+
         val newest = credentials.newestBearer("spotify.com") ?: return null
         val waited = credentials.bearerAgeMs(newest)
         if (waited < WEB_API_AFTER_MS) {

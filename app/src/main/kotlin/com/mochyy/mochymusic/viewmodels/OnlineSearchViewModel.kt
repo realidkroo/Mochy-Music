@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.constants.HideExplicitKey
@@ -291,12 +292,15 @@ constructor(
                     withContext(Dispatchers.Main) {
                         playerConnection.playQueue(
                             ListQueue(
-                                title = "${seed.title} Radio",
+                                title = context.getString(R.string.radio_queue_title, seed.title),
                                 items = items.map { it.toMediaItem() },
                             ),
                         )
                     }
-                    TopToaster.show("Started $serviceName Radio (${items.size} tracks)", thumbnail = seed.artworkUrl)
+                    TopToaster.show(
+                        context.resources.getQuantityString(R.plurals.msg_radio_started_tracks, items.size, serviceName, items.size),
+                        thumbnail = seed.artworkUrl,
+                    )
                 }
             } finally {
                 withContext(Dispatchers.Main) {
@@ -334,12 +338,15 @@ constructor(
                     withContext(Dispatchers.Main) {
                         playerConnection.playQueue(
                             ListQueue(
-                                title = "${artist.name} Radio",
+                                title = context.getString(R.string.radio_queue_title, artist.name),
                                 items = items.map { it.toMediaItem() },
                             ),
                         )
                     }
-                    TopToaster.show("Started ${artist.name} Radio ($serviceName)", thumbnail = artist.artworkUrl)
+                    TopToaster.show(
+                        context.getString(R.string.msg_radio_started_artist, artist.name, serviceName),
+                        thumbnail = artist.artworkUrl,
+                    )
                 }
             } finally {
                 withContext(Dispatchers.Main) {
