@@ -749,19 +749,31 @@ object MixItPlanner {
     fun displayLabel(context: Context, transition: PlaylistTransition): String {
         val sec = (transition.durationMs / 1000f)
         val secText = if (abs(sec - sec.roundToInt()) < 0.15f) "${sec.roundToInt()}s" else "%.1fs".format(sec)
-        val name = transition.presetName?.takeIf { it.isNotBlank() }?.let { stored ->
-            MixItPreset.fromStoredName(stored)?.let { context.getString(it.titleRes) } ?: stored
-        } ?: run {
-            val outFx = MixItEffect.fromName(transition.outEffect)
-            val inFx = MixItEffect.fromName(transition.inEffect)
-            when {
-                outFx != MixItEffect.CROSSFADE && outFx != MixItEffect.NONE -> context.getString(outFx.labelRes)
-                inFx != MixItEffect.CROSSFADE && inFx != MixItEffect.NONE -> context.getString(inFx.labelRes)
-                transition.bassSwap -> context.getString(R.string.mixit_bass_swap)
-                else -> context.getString(R.string.mixit_custom_fade)
-            }
-        }
+        val name = transitionName(
+            context, transition.presetName, MixItEffect.fromName(transition.outEffect),
+            MixItEffect.fromName(transition.inEffect), transition.bassSwap,
+        )
         return "$name · $secText"
+    }
+
+    internal fun transitionName(
+        context: Context,
+        presetName: String?,
+        outFx: MixItEffect,
+        inFx: MixItEffect,
+        bassSwap: Boolean,
+    ): String {
+        if (!presetName.isNullOrBlank()) {
+            return MixItPreset.fromStoredName(presetName)?.let { context.getString(it.titleRes) } ?: presetName
+        }
+        return context.getString(
+            when {
+                outFx != MixItEffect.CROSSFADE && outFx != MixItEffect.NONE -> outFx.labelRes
+                inFx != MixItEffect.CROSSFADE && inFx != MixItEffect.NONE -> inFx.labelRes
+                bassSwap -> R.string.mixit_bass_swap
+                else -> R.string.mixit_custom_fade
+            },
+        )
     }
 
     private fun mapStyleToOutEffect(style: CrossmixStyle): MixItEffect = when (style) {

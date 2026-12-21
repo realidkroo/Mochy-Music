@@ -6933,11 +6933,14 @@ class MusicService :
                     com.mochyy.mochymusic.mixit.MixItFallbackMode.APP_DEFAULT -> null
                 }
             }
-            return when {
-                !crossfadeEnabled -> getString(R.string.s3_crossmix_blocker_crossfade_off)
-                crossmixMode != CrossmixMode.CROSSMIX -> getString(R.string.s3_crossmix_blocker_mode, crossmixMode.name.lowercase())
-                else -> null
+            if (!crossfadeEnabled) return getString(R.string.s3_crossmix_blocker_crossfade_off)
+            val modeLabel = when (crossmixMode) {
+                CrossmixMode.AUTO_CROSSFADE -> R.string.transition_auto
+                CrossmixMode.MANUAL_CROSSFADE -> R.string.transition_manual
+                CrossmixMode.OFF -> R.string.link_transition_off
+                CrossmixMode.CROSSMIX -> return null
             }
+            return getString(R.string.s3_crossmix_blocker_mode, getString(modeLabel))
         }
 
         // with gapless albums on the director only plays songs from one album straight through when their audio really runs together

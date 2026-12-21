@@ -221,7 +221,7 @@ object LinkImporter {
 
     internal fun parseSpotifyEmbed(html: String, type: String): ParsedImport {
         val entity = extractSpotifyEmbedEntity(html)
-            ?: throw LinkImportException(App.string(R.string.s3_link_spotify_unavailable, type))
+            ?: throw LinkImportException(App.string(R.string.s3_link_spotify_unavailable, kindName(type)))
 
         val name = entity.string("name") ?: entity.string("title") ?: fallbackName("Spotify", type)
         val cover = (entity.path("coverArt", "sources") as? JsonArray).orEmpty()
@@ -265,7 +265,7 @@ object LinkImporter {
                 sourceId = obj.string("uri")?.takeIf { it.startsWith("spotify:track:") },
             )
         }
-        if (tracks.isEmpty()) throw LinkImportException(App.string(R.string.s3_link_spotify_no_songs, type))
+        if (tracks.isEmpty()) throw LinkImportException(App.string(R.string.s3_link_spotify_no_songs, kindName(type)))
 
         val warnings = buildList {
             if (type == "playlist" && tracks.size >= SPOTIFY_EMBED_LIMIT) {
@@ -338,7 +338,7 @@ object LinkImporter {
                 lastError = e
             }
         }
-        throw (lastError as? LinkImportException) ?: LinkImportException(App.string(R.string.s3_link_apple_open_failed, effectiveType))
+        throw (lastError as? LinkImportException) ?: LinkImportException(App.string(R.string.s3_link_apple_open_failed, kindName(effectiveType)))
     }
 
     private suspend fun appleAvatar(profileUrl: String): String? =
@@ -352,7 +352,7 @@ object LinkImporter {
         val root = json.parseToJsonElement(data)
         val page = (root.path("data") as? JsonArray)?.firstOrNull()?.path("data")
             ?: (root as? JsonArray)?.firstOrNull()?.path("data")
-            ?: throw LinkImportException(App.string(R.string.s3_link_apple_private_missing, type))
+            ?: throw LinkImportException(App.string(R.string.s3_link_apple_private_missing, kindName(type)))
         val sections = (page.path("sections") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
 
         val header = sections.firstOrNull { it.string("itemKind") in setOf("containerDetailHeaderLockup", "songDetailHeaderLockup") }
@@ -380,7 +380,7 @@ object LinkImporter {
                     durationMs = obj.long("duration"),
                 )
             }
-        if (tracks.isEmpty()) throw LinkImportException(App.string(R.string.s3_link_apple_no_songs, type))
+        if (tracks.isEmpty()) throw LinkImportException(App.string(R.string.s3_link_apple_no_songs, kindName(type)))
 
         val warnings = buildList {
             if (declaredCount != null && declaredCount > tracks.size) {
@@ -425,7 +425,7 @@ object LinkImporter {
         val pageUrl = "https://tidal.com/browse/$type/$id"
         val html = getOk(pageUrl, "Tidal")
         parseTidalHtml(html, type, id, pageUrl)?.let { return it }
-        throw LinkImportException(App.string(R.string.s3_link_tidal_read_failed, type))
+        throw LinkImportException(App.string(R.string.s3_link_tidal_read_failed, kindName(type)))
     }
 
     private suspend fun fetchTidalPlaylistApi(id: String, country: String, headers: Map<String, String>): ParsedImport? {
@@ -622,7 +622,7 @@ object LinkImporter {
             next = page.string("next")?.takeIf { it.startsWith("https://api.deezer.com/") }
             pages++
         }
-        if (tracks.isEmpty()) throw LinkImportException(App.string(R.string.s3_link_deezer_no_songs, type))
+        if (tracks.isEmpty()) throw LinkImportException(App.string(R.string.s3_link_deezer_no_songs, kindName(type)))
         val cover = info.string("picture_xl") ?: info.string("cover_xl")
         val author = optional { deezerAuthor(type, info) }
         return ParsedImport(likedSongs = emptyList(), playlists = mapOf(name to tracks), provider = ImportSource.DEEZER, playlistCovers = coverFor(name, cover))

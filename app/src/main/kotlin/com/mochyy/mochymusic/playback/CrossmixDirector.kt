@@ -379,7 +379,7 @@ class CrossmixDirector(
         }
         val settings = host.settings()
         val planStatus = buildList {
-            add(App.string(R.string.s3_crossmix_plan_at, plan.displayLabel, clock(plan.outStartMs.toDouble())))
+            add(App.string(R.string.s3_crossmix_plan_at, plan.displayLabel(App.appContext()), clock(plan.outStartMs.toDouble())))
             if (custom != null) add(App.string(R.string.s3_crossmix_plan_mixit))
             else if (settings.style != null && plan.style == settings.style) add(App.string(R.string.s3_crossmix_plan_your_pick))
             if (plan.beatMatched) add(App.string(R.string.s3_crossmix_plan_beat_matched))
@@ -390,7 +390,7 @@ class CrossmixDirector(
         android.util.Log.i(
             Tag,
             "plan: %s %.1f beats from %d ms, swap on beat %.1f, beat %.1f ms, lands at %d ms, start beat %.1f, speed in %.4f out %.4f, yield %.2f".format(
-                plan.displayLabel, plan.effectiveLengthBeats, plan.outStartMs, plan.effectiveSwapBeat, plan.outBeatMs, plan.inCueMs,
+                plan.displayLabel(App.appContext()), plan.effectiveLengthBeats, plan.outStartMs, plan.effectiveSwapBeat, plan.outBeatMs, plan.inCueMs,
                 plan.inStartBeat, plan.inSpeed, plan.outSpeed, plan.yieldAmount,
             ),
         )
@@ -506,7 +506,7 @@ class CrossmixDirector(
             report(App.string(R.string.s3_crossmix_too_close), quietWhileMixing = true)
             return
         }
-        report(App.string(R.string.s3_crossmix_getting_ready, plan.displayLabel), quietWhileMixing = true)
+        report(App.string(R.string.s3_crossmix_getting_ready, plan.displayLabel(App.appContext())), quietWhileMixing = true)
 
         val outProcessor = host.processorFor(outgoing)
         if (outProcessor == null || !outProcessor.canRender) {
@@ -653,7 +653,7 @@ class CrossmixDirector(
         host.promote(incoming, outgoing)
         incoming.play()
         host.onMixingChanged(true)
-        report(App.string(R.string.s3_crossmix_mixing, effectivePlan.displayLabel))
+        report(App.string(R.string.s3_crossmix_mixing, effectivePlan.displayLabel(App.appContext())))
         session.lastSetSpeed = incoming.playbackParameters.speed
 
         session.jobs += scope.launch { lockBeat(session) }
@@ -815,7 +815,7 @@ class CrossmixDirector(
         if (running === session) {
             host.onMixingChanged(false)
             letIncomingThrough(session)
-            report(App.string(R.string.s3_crossmix_mixed, plan.displayLabel))
+            report(App.string(R.string.s3_crossmix_mixed, plan.displayLabel(App.appContext())))
             finishSession(session)
             // Even while relaxTempo eases speed/delay back, allow planning the next track now
             if (running === session) schedule()
