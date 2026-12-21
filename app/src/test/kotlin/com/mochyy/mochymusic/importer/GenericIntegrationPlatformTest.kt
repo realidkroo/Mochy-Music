@@ -35,7 +35,7 @@ class GenericIntegrationPlatformTest {
         override val integrationCapabilities: Set<IntegrationCapability>,
         override val signIn: SignInSpec? = null,
         override val linkHosts: Set<String> = emptySet(),
-        private val resolved: ResolvedLinkResult? = null,
+        val resolved: ResolvedLinkResult? = null,
     ) : ServiceIntegrationModule {
         override val adds = setOf(ModuleFeature.Integration)
         override fun attach(host: ModuleHost) = Unit
@@ -103,11 +103,15 @@ class GenericIntegrationPlatformTest {
             assertEquals("soundcloud", AccountService.fromRoute("soundcloud")?.route)
 
             val all = AccountService.all(listOf(soundcloud))
-            assertTrue(all.any { it == AccountService.SPOTIFY })
-            assertTrue(all.any { it == AccountService.APPLE_MUSIC })
-            assertTrue(all.any { it == AccountService.TIDAL })
-            assertTrue(all.any { it == AccountService.YOUTUBE_MUSIC })
-            assertTrue(all.any { it.moduleId == "soundcloud" })
+            assertEquals(
+                listOf(AccountService.SPOTIFY, AccountService.APPLE_MUSIC, AccountService.TIDAL, AccountService.YOUTUBE_MUSIC),
+                all.take(4),
+            )
+            assertEquals("soundcloud", all.last().moduleId)
+            assertEquals(
+                listOf(AccountService.SPOTIFY, AccountService.APPLE_MUSIC, AccountService.TIDAL, AccountService.YOUTUBE_MUSIC),
+                AccountService.all(emptyList()),
+            )
         } finally {
             ServiceIntegrationBackend.setModules(emptyList())
         }
@@ -153,6 +157,89 @@ class GenericIntegrationPlatformTest {
             ServiceIntegrationBackend.setModules(emptyList())
         }
         assertNull(ServiceIntegrationBackend.resolveLinkByUrl("https://soundcloud.com/artist/sets/night-drive"))
+    }
+
+    @Test
+    fun providerPickerKeepsBuiltInsInOrderAndAppendsValidExternalProvidersDeterministically() {
+        val alpha = FakeIntegrationModule(
+            info = ModuleInfo("alpha", "Alpha", "1.0", "First"),
+            integrationCapabilities = setOf(IntegrationCapability.Playlists),
+            signIn = spec,
+        )
+        val zeta = FakeIntegrationModule(
+            info = ModuleInfo("zeta", "Zeta", "1.0", "Last"),
+            integrationCapabilities = setOf(IntegrationCapability.LikedSongs),
+            signIn = spec,
+        )
+        val invalidCookie = FakeIntegrationModule(
+            info = ModuleInfo("invalid_cookie", "Invalid Cookie", "1.0", "Undeclared cookie"),
+            integrationCapabilities = setOf(IntegrationCapability.Playlists),
+            signIn = spec.copy(cookieOrigins = listOf("https://not-declared.example")),
+        )
+        val protectedHost = FakeIntegrationModule(
+            info = ModuleInfo("protected", "Protected", "1.0", "Built-in host"),
+            integrationCapabilities = setOf(IntegrationCapability.Playlists),
+            signIn = spec.copy(
+                startUrl = "https://accounts.spotify.com/login",
+                origins = listOf("https://accounts.spotify.com"),
+                sessionOrigins = setOf("https://accounts.spotify.com"),
+                cookieOrigins = listOf("https://accounts.spotify.com"),
+            ),
+        )
+        val builtIns = listOf(AccountService.SPOTIFY, AccountService.APPLE_MUSIC, AccountService.TIDAL, AccountService.YOUTUBE_MUSIC)
+        assertEquals(builtIns, AccountService.all(emptyList()))
+        val services = AccountService.all(listOf(zeta, invalidCookie, alpha, protectedHost))
+        assertEquals(builtIns, services.take(4))
+        assertEquals(listOf("alpha", "zeta"), services.drop(4).map { it.moduleId })
+        assertEquals(services, AccountService.all(listOf(alpha, zeta, invalidCookie, protectedHost)))
+    }
+
+    @Test
+    fun genericLinkResolutionRequiresExactDeclaredHostAndNeverQueriesEmptyWildcardModules() = runBlocking {
+        try {
+            ServiceIntegrationBackend.setModules(listOf(soundcloud))
+            assertNotNull(ServiceIntegrationBackend.resolveLinkByUrl("https://soundcloud.com/artist/sets/night-drive"))
+            assertNull(ServiceIntegrationBackend.resolveLinkByUrl("https://www.soundcloud.com/artist/sets/night-drive"))
+            assertNull(ServiceIntegrationBackend.resolveLinkByUrl("https://soundcloud.com.evil.example/artist/sets/night-drive"))
+            assertNull(ServiceIntegrationBackend.resolveLinkByUrl("https://example.com/artist/sets/night-drive"))
+            assertNull(ServiceIntegrationBackend.resolveLinkByUrl("https://localhost/artist/sets/night-drive"))
+
+            val wildcard = FakeIntegrationModule(
+                info = ModuleInfo("wildcard", "Wildcard", "1.0", "No declared hosts"),
+                integrationCapabilities = setOf(IntegrationCapability.LinkResolve),
+                linkHosts = emptySet(),
+                resolved = soundcloud.resolved,
+            )
+            ServiceIntegrationBackend.setModules(listOf(wildcard))
+            assertNull(ServiceIntegrationBackend.resolveLinkByUrl("https://soundcloud.com/artist/sets/night-drive"))
+        } finally {
+            ServiceIntegrationBackend.setModules(emptyList())
+        }
+    }
+
+    @Test
+    fun soundCloudLinkImportPrefersMatchingModuleAndFallsBackToBuiltInWithoutOne() = runBlocking {
+        val fallback = ParsedImport(
+            likedSongs = emptyList(),
+            playlists = mapOf("Built In" to listOf(ImportedTrack(title = "Built In Song", artist = "Artist", album = null))),
+            provider = ImportSource.SOUNDCLOUD,
+        )
+        var usedFallback = false
+        val builtIn = LinkImporter.fetchSoundCloud(
+            "https://soundcloud.com/artist/sets/night-drive",
+            resolveModule = { null },
+            readBuiltIn = { usedFallback = true; fallback },
+        )
+        assertTrue(usedFallback)
+        assertEquals("Built In", builtIn.playlists.keys.single())
+
+        val viaModule = LinkImporter.fetchSoundCloud(
+            "https://soundcloud.com/artist/sets/night-drive",
+            resolveModule = { "soundcloud" to soundcloud.resolved!! },
+            readBuiltIn = { error("built-in fallback must not run when a module resolved the link") },
+        )
+        assertEquals("Night Drive", viaModule.playlists.keys.single())
+        assertEquals(ImportSource.SOUNDCLOUD, viaModule.provider)
     }
 
     @Test

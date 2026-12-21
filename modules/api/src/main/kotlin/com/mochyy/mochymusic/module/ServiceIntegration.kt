@@ -177,6 +177,13 @@ data class IntegrationTopStats(
     val topArtists: List<IntegrationArtist> = emptyList(),
 )
 
+/** canonical service track id inside a share link; services whose links use slugs override [ServiceIntegrationModule.matchTrackId] */
+fun serviceTrackIdFromLink(link: String?): String? {
+    val url = link?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    Regex("[?&]i=([^&#]+)").find(url)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+    return url.substringBefore('?').substringBefore('#').trimEnd('/').substringAfterLast('/').takeIf { it.isNotBlank() }
+}
+
 /** parsed playlist, album, or single track resolved from a public or signed-in service link */
 @Serializable
 data class ResolvedLinkResult(
@@ -203,7 +210,7 @@ interface ServiceIntegrationModule : MochyModule {
 
     val integrationCapabilities: Set<IntegrationCapability>
 
-    /** hosts whose links [resolveLink] accepts (lowercase, e.g. "soundcloud.com"); empty lets the host try the module for any link */
+    /** exact hosts whose links [resolveLink] accepts (lowercase, e.g. "soundcloud.com"); empty means generic link resolution never asks this module */
     val linkHosts: Set<String> get() = emptySet()
 
     /** cached or verified account profile for the integration screen header */
@@ -257,6 +264,15 @@ interface ServiceIntegrationModule : MochyModule {
         durationMs: Long? = null,
         isrc: String? = null,
     ): String? = null
+
+    /** canonical service track id for write APIs, matched from the same song metadata; defaults to the id inside [matchTrackLink] */
+    suspend fun matchTrackId(
+        title: String,
+        artists: List<String>,
+        album: String? = null,
+        durationMs: Long? = null,
+        isrc: String? = null,
+    ): String? = serviceTrackIdFromLink(matchTrackLink(title, artists, album, durationMs, isrc))
 
     /** two-way write: like/unlike (or love/unlove) a track by service track id */
     suspend fun setTrackLiked(trackId: String, liked: Boolean): Boolean = false

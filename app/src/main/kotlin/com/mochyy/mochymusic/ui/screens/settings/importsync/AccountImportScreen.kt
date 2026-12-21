@@ -41,6 +41,7 @@ import com.mochyy.mochymusic.importer.account.AccountImportState
 import com.mochyy.mochymusic.importer.account.AccountService
 import com.mochyy.mochymusic.importer.account.SPOTIFY_TOKEN_HEADER
 import com.mochyy.mochymusic.importer.account.WEB_PLAYER_QUERY_HEADER
+import com.mochyy.mochymusic.modules.security.validateSignInSpec
 import com.mochyy.mochymusic.ui.component.DefaultDialog
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
@@ -257,8 +258,9 @@ internal fun AccountService.onSignInTick(
 
         null -> {
             val spec = moduleId?.let { com.mochyy.mochymusic.backend.ServiceIntegrationBackend.module(it) }?.signIn ?: return
-            if (spec.cookieOrigins.isNotEmpty()) {
-                passCookiesFor(spec.cookieOrigins)?.let { onHeader("cookie", it, spec.cookieOrigins.first()) }
+            val validated = validateSignInSpec(spec, trusted = false) ?: return
+            if (validated.cookieOrigins.isNotEmpty()) {
+                passCookiesFor(validated, trusted = false)?.let { onHeader("cookie", it, validated.cookieOrigins.first()) }
             }
         }
     }

@@ -7,6 +7,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.backend.completed
+import com.mochyy.mochymusic.module.ResolvedLinkResult
 import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.module.catalog.CatalogArtistRef as Artist
 import io.ktor.client.HttpClient
@@ -120,11 +121,16 @@ object LinkImporter {
         }
     }
 
-    // soundcloud links are read by an installed module that brings LinkResolve; without one the paste says it couldn't be read
-    private suspend fun fetchSoundCloud(url: String): ParsedImport {
-        val (serviceId, resolved) = ServiceIntegrationBackend.resolveLinkByUrl(url)
-            ?: throw LinkImportException(App.string(R.string.s3_link_soundcloud_unreadable))
-        return resolved.toParsedImport(ImportSource.fromKey(serviceId) ?: ImportSource.OTHER)
+    // an installed module with an exact matching host resolves first; without one keep upstream's built-in reader
+    internal suspend fun fetchSoundCloud(
+        url: String,
+        resolveModule: suspend (String) -> Pair<String, ResolvedLinkResult>? = ServiceIntegrationBackend::resolveLinkByUrl,
+        readBuiltIn: suspend (String) -> ParsedImport = SoundCloudLink::fetch,
+    ): ParsedImport {
+        resolveModule(url)?.let { (serviceId, resolved) ->
+            return resolved.toParsedImport(ImportSource.fromKey(serviceId) ?: ImportSource.OTHER)
+        }
+        return readBuiltIn(url)
     }
 
     private fun kindName(type: String): String = runCatching {

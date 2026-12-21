@@ -255,7 +255,7 @@ fun CaptureWebContent(
         CaptureBridge { name, value, url ->
             // require the main frame to be on the exact player origin while allowing api calls to the service's own subdomains
             val activeUrl = currentMainUrl.get()
-            if (playerOrigins.isEmpty() || (isPlayerPage(activeUrl, playerOrigins) && isAllowedRequestUrl(url, playerOrigins, apiHosts))) {
+            if (playerOrigins.isNotEmpty() && isPlayerPage(activeUrl, playerOrigins) && isAllowedRequestUrl(url, playerOrigins, apiHosts)) {
                 currentOnHeader(name, value, url)
             }
         }
@@ -338,10 +338,8 @@ fun CaptureWebContent(
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url?.toString().orEmpty()
-                if (playerOrigins.isNotEmpty()) {
-                    val activeUrl = currentMainUrl.get()
-                    if (!isPlayerPage(activeUrl, playerOrigins) || !isAllowedRequestUrl(url, playerOrigins, apiHosts)) return null
-                }
+                val activeUrl = currentMainUrl.get()
+                if (!isPlayerPage(activeUrl, playerOrigins) || !isAllowedRequestUrl(url, playerOrigins, apiHosts)) return null
                 request.requestHeaders?.forEach { (name, value) ->
                     if (name.lowercase() in SESSION_HEADERS) currentOnHeader(name, value, url)
                 }

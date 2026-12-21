@@ -20,6 +20,7 @@ import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.module.SourceStream
 import com.mochyy.mochymusic.module.StreamFormat
 import com.mochyy.mochymusic.module.TrackQuery
+import com.mochyy.mochymusic.module.jiosaavn.JioSaavnModule
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
 import com.mochyy.mochymusic.modules.graph.AppRoutes
 import com.mochyy.mochymusic.modules.graph.ProviderStats
@@ -113,10 +114,7 @@ class SourceModules @Inject constructor(
         id == YouTubeId -> CatalogBackend.isAvailable.value
         else -> runCatching {
             val source = module(id) ?: return@runCatching false
-            when (source.accountState()) {
-                is AccountState.SignedIn -> true
-                else -> source.worksSignedOut
-            }
+            moduleCanWork(source, source.accountState())
         }.getOrDefault(false)
     }
 
@@ -132,9 +130,10 @@ class SourceModules @Inject constructor(
         if (!AppRoutes.isLive(Slot.Stream)) return emptyList()
         return entries.value.mapNotNull { entry ->
             val source = entry.module
-            val catalog = catalogSourceOf(source) != null || (source is WebModule && source.manifest.playsSongs)
-            val usable = source is WebModule || entry.account is AccountState.SignedIn ||
-                (source as? SourceModule)?.worksSignedOut == true
+            val builtInCatalog = source is MonochromeModule || source is JioSaavnModule
+            val catalog = builtInCatalog || catalogSourceOf(source) != null || (source is WebModule && source.manifest.playsSongs)
+            val usable = builtInCatalog || source is WebModule || entry.account is AccountState.SignedIn ||
+                (entry.account is AccountState.SignedOut && (source as? SourceModule)?.worksSignedOut == true)
             if (entry.enabled && catalog && usable && !AppRoutes.isPaused(Slot.Search, entry.id) &&
                 !AppRoutes.isPaused(Slot.Stream, entry.id)) entry.id to source.info.name else null
         }

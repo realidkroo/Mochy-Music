@@ -37,6 +37,7 @@ import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.modules.ModuleOrigin
 import com.mochyy.mochymusic.modules.SourceModules
+import com.mochyy.mochymusic.modules.moduleCanWork
 import com.mochyy.mochymusic.modules.skin.ActiveSkin
 import com.mochyy.mochymusic.modules.skin.SkinSource
 import com.mochyy.mochymusic.ui.component.AppSwitch
@@ -69,10 +70,11 @@ internal fun PageCard(modifier: Modifier = Modifier, padding: Int = 16, content:
 @Composable
 internal fun EnableCard(entry: ModuleEntry, onChange: (Boolean) -> Unit) {
     val name = entry.module.info.name
-    val worksSignedOut = (entry.module as? SourceModule)?.worksSignedOut == true
-    val needsAccount = entry.module.signIn != null && !worksSignedOut
+    val signedOutAnon = entry.account is AccountState.SignedOut &&
+        (entry.module as? SourceModule)?.worksSignedOut == true
     val signedIn = entry.account is AccountState.SignedIn
-    val usable = signedIn || entry.module.signIn == null || worksSignedOut
+    val needsAccount = entry.module.signIn != null && !signedOutAnon
+    val usable = moduleCanWork(entry.module, entry.account)
     val on = entry.enabled && usable
     val what = buildList {
         if (entry.adds(ModuleFeature.AudioSource)) add(stringResource(R.string.module_use_songs, name))

@@ -290,6 +290,15 @@ class ModuleSide : ModuleBridge, SurfaceBridge {
                 isrc = args.text("isrc"),
             ),
         )
+        "integrationMatchTrackId" -> JsonPrimitive(
+            integration().matchTrackId(
+                title = args.text("title").orEmpty(),
+                artists = args.strings("artists"),
+                album = args.text("album"),
+                durationMs = args.long("durationMs"),
+                isrc = args.text("isrc"),
+            ),
+        )
         "integrationSetTrackLiked" -> JsonPrimitive(integration().setTrackLiked(args.text("trackId").orEmpty(), args.bool("liked")))
         "integrationCreatePlaylist" -> integration().createServicePlaylist(args.text("name").orEmpty(), args.text("description"))?.let { Wire.encode(it) } ?: JsonNull
         "integrationRenamePlaylist" -> JsonPrimitive(integration().renameServicePlaylist(args.text("playlistId").orEmpty(), args.text("newName").orEmpty()))

@@ -69,8 +69,7 @@ internal fun ModuleTest(entry: ModuleEntry, viewModel: ModulesViewModel) {
     val searching by viewModel.searching.collectAsState()
     val connection = LocalPlayerConnection.current
     val playing = connection?.mediaMetadata?.collectAsState()?.value
-    val signedIn = entry.account is AccountState.SignedIn ||
-        (entry.module as? com.mochyy.mochymusic.module.SourceModule)?.worksSignedOut == true
+    val signedIn = com.mochyy.mochymusic.modules.moduleCanWork(entry.module, entry.account)
     var query by remember { mutableStateOf("") }
     var tested by remember { mutableStateOf<String?>(null) }
 

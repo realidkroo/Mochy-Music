@@ -125,6 +125,13 @@ sealed interface ModuleOrigin {
     ) : ModuleOrigin
 }
 
+/** whether [module] may work for [account] right now: signed-in, or anonymously only while explicitly signed out */
+internal fun moduleCanWork(module: MochyModule, account: AccountState): Boolean = when (account) {
+    is AccountState.SignedIn -> true
+    AccountState.SignedOut -> (module as? SourceModule)?.worksSignedOut == true
+    is AccountState.Expired -> false
+}
+
 /** a module as the settings show it */
 data class ModuleEntry(
     val module: MochyModule,
@@ -166,11 +173,8 @@ data class ModuleEntry(
         return value.takeIf(ModuleUrlGuard::isSafeRemoteUrl)
     }
 
-    /** switched on and able to work now: signed in when it needs an account, or a source that also plays signed out */
-    val active: Boolean get() = enabled && when (account) {
-        is AccountState.SignedIn -> true
-        else -> (module as? SourceModule)?.worksSignedOut == true
-    }
+    /** switched on and able to work now: signed in, or a source that plays anonymously only while signed out (expired stays unusable) */
+    val active: Boolean get() = enabled && moduleCanWork(module, account)
 
     fun adds(feature: ModuleFeature): Boolean = feature in module.adds
 }

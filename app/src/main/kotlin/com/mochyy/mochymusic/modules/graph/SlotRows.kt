@@ -173,8 +173,8 @@ object SlotRows {
             paused = paused,
             rate = ProviderStats.rate(slot, id),
             moduleId = entry?.id,
-            needsSignIn = entry?.module?.signIn != null && entry.account !is AccountState.SignedIn &&
-                (entry.module as? SourceModule)?.worksSignedOut != true,
+            needsSignIn = entry?.module?.signIn != null &&
+                !com.mochyy.mochymusic.modules.moduleCanWork(entry.module, entry.account),
         )
     }
 

@@ -11,6 +11,7 @@ import com.mochyy.mochymusic.module.IntegrationTopStats
 import com.mochyy.mochymusic.module.IntegrationTrack
 import com.mochyy.mochymusic.module.ResolvedLinkResult
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
+import com.mochyy.mochymusic.modules.security.ModuleUrlGuard
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -61,14 +62,18 @@ object ServiceIntegrationBackend {
         return runCatching { module.resolveLink(url) }.getOrNull()
     }
 
-    /** asks the installed integration modules that accept this link's host, in graph order, until one resolves it */
+    /** asks installed modules whose declared exact host matches this link, in graph order; modules with no hosts are never asked */
     suspend fun resolveLinkByUrl(url: String): Pair<String, ResolvedLinkResult>? {
-        val host = runCatching { java.net.URI(url.trim()).host?.lowercase()?.trimEnd('.') }.getOrNull()
+        val text = url.trim()
+        if (!ModuleUrlGuard.isSafeRemoteUrl(text)) return null
+        val uri = runCatching { java.net.URI(text) }.getOrNull() ?: return null
+        if (uri.rawUserInfo != null) return null
+        val host = uri.host?.lowercase()?.trimEnd('.')?.takeIf { it.isNotEmpty() } ?: return null
         for (module in _modules.value) {
             if (IntegrationCapability.LinkResolve !in module.integrationCapabilities) continue
-            val hosts = module.linkHosts
-            if (host != null && hosts.isNotEmpty() && hosts.none { host == it || host.endsWith(".$it") }) continue
-            val resolved = runCatching { module.resolveLink(url) }.getOrNull()?.takeIf { it.tracks.isNotEmpty() } ?: continue
+            val hosts = module.linkHosts.map { it.trim().lowercase().trimEnd('.') }.filter { it.isNotEmpty() }.toSet()
+            if (host !in hosts) continue
+            val resolved = runCatching { module.resolveLink(text) }.getOrNull()?.takeIf { it.tracks.isNotEmpty() } ?: continue
             return module.serviceId to resolved
         }
         return null

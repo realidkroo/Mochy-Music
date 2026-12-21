@@ -101,6 +101,10 @@ data class CommunityPlaylistItem(
     val songs: List<SongItem>
 )
 
+/** adds module shelves after the existing Home rows without touching, filtering or reordering those rows */
+internal fun appendServiceShelfRows(existing: List<HomeCategory>, shelves: List<HomeCategory>): List<HomeCategory> =
+    if (shelves.isEmpty()) existing else existing + shelves
+
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     @ApplicationContext val context: Context,
@@ -1099,17 +1103,23 @@ class HomeViewModel @Inject constructor(
         com.mochyy.mochymusic.modules.graph.AppRoutes.sources(com.mochyy.mochymusic.modules.graph.Slot.Home)
             .contains(com.mochyy.mochymusic.modules.graph.SlotItems.Catalog)
 
-    // services further down the home stack add their shelves under the main feed, each row labelled with the service
+    // services further down the home stack add their category rows as before; their extra shelves are appended after
+    // the unchanged arranged rows so installing a module never edits or reorders the existing Home feed
     private suspend fun loadExtraServiceShelves() {
         val extras = com.mochyy.mochymusic.modules.graph.AppRoutes.extraHomeServices()
         if (extras.isEmpty()) return
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
         val hideAi = hidesAi()
+        val extraShelves = mutableListOf<HomeCategory>()
         for (id in extras) {
             val module = ServiceIntegrationBackend.module(id) ?: continue
             val feed = runCatching { ServiceHomeProvider.loadHomeFeed(context, database, hideExplicit, module) }.getOrNull() ?: continue
-            val categoryRows = feed.categories.mapNotNull { row -> row.copy(items = row.items.withoutAi(hideAi)).takeIf { it.items.isNotEmpty() } }
-            val shelfRows = feed.homePage.sections.mapIndexedNotNull { index, section ->
+            val rows = feed.categories.mapNotNull { row -> row.copy(items = row.items.withoutAi(hideAi)).takeIf { it.items.isNotEmpty() } }
+            if (rows.isNotEmpty()) {
+                rows.groupBy { it.kind }.forEach { (kind, found) -> categoryParts[kind] = categoryParts[kind].orEmpty() + found }
+                homeCategories.value = HomeRecommender.arrange(categoryParts.toMap())
+            }
+            extraShelves += feed.homePage.sections.mapIndexedNotNull { index, section ->
                 val items = section.items.withoutAi(hideAi)
                 if (items.isEmpty()) null else HomeCategory(
                     id = "svc_${id}_shelf_${index}_${section.title.hashCode()}",
@@ -1120,10 +1130,9 @@ class HomeViewModel @Inject constructor(
                     label = section.label ?: module.info.name,
                 )
             }
-            val rows = (categoryRows + shelfRows).distinctBy { it.id }
-            if (rows.isEmpty()) continue
-            rows.groupBy { it.kind }.forEach { (kind, found) -> categoryParts[kind] = categoryParts[kind].orEmpty() + found }
-            homeCategories.value = HomeRecommender.arrange(categoryParts.toMap())
+        }
+        if (extraShelves.isNotEmpty()) {
+            homeCategories.value = appendServiceShelfRows(homeCategories.value.orEmpty(), extraShelves)
         }
     }
 

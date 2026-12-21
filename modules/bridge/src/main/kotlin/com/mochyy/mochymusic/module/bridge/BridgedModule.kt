@@ -41,6 +41,7 @@ import com.mochyy.mochymusic.module.ResolvedLinkResult
 import com.mochyy.mochymusic.module.ServerListModule
 import com.mochyy.mochymusic.module.ServerProblem
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
+import com.mochyy.mochymusic.module.serviceTrackIdFromLink
 import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.module.SourceStream
 import com.mochyy.mochymusic.module.TrackMetadata
@@ -412,6 +413,31 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
             isrc?.let { put("isrc", it) }
         }) as? JsonPrimitive)?.contentOrNull
 
+    override suspend fun matchTrackId(
+        title: String,
+        artists: List<String>,
+        album: String?,
+        durationMs: Long?,
+        isrc: String?,
+    ): String? {
+        if (!supportsServiceIntegration) return null
+        val answer = runCatching {
+            call("integrationMatchTrackId", buildJsonObject {
+                put("title", title)
+                put("artists", Wire.strings(artists))
+                album?.let { put("album", it) }
+                durationMs?.let { put("durationMs", it) }
+                isrc?.let { put("isrc", it) }
+            })
+        }
+        // API 4 packs predate the direct id call; fall back to the id inside their existing matching link
+        return if (answer.isSuccess) {
+            (answer.getOrNull() as? JsonPrimitive)?.contentOrNull
+        } else {
+            serviceTrackIdFromLink(matchTrackLink(title, artists, album, durationMs, isrc))
+        }
+    }
+
     override suspend fun setTrackLiked(trackId: String, liked: Boolean): Boolean =
         supportsServiceIntegration && (call("integrationSetTrackLiked", buildJsonObject {
             put("trackId", trackId)
@@ -747,7 +773,7 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
         fun open(bridge: ModuleBridge, entry: String): BridgedModule {
             val about = Wire.aboutFrom(Wire.objectOf(bridge.open(entry)))
             val version = about.info.apiVersion
-            if (version != MODULE_API_VERSION && version != 3) {
+            if (version !in 3..MODULE_API_VERSION) {
                 throw IOException("It's made for module API $version, this Mochy has $MODULE_API_VERSION")
             }
             if (about.info.id.isBlank()) throw IOException("It doesn't say what it is")

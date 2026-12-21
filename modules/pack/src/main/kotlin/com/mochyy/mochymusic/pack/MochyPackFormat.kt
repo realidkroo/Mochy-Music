@@ -9,6 +9,8 @@ object MochyPackConstants {
     val MAGIC = byteArrayOf('M'.code.toByte(), 'P'.code.toByte(), 'C'.code.toByte(), 'K'.code.toByte())
     const val FORMAT_VERSION: Int = 1
     const val HEADER_SIZE_BYTES: Int = 80
+    // API 4 packs (official essentials and earlier providers) stay readable; API 5 is the first version with the external-provider hooks
+    const val MIN_SUPPORTED_MODULE_API_VERSION: Int = 4
     // v2 adds the bundled modules table; a pack without bundled modules is still written as v1 so older mochy reads it
     const val INDEX_FORMAT_VERSION: Int = 2
     const val OLDEST_INDEX_FORMAT_VERSION: Int = 1

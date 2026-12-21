@@ -14,6 +14,7 @@ import com.mochyy.mochymusic.module.IntegrationCapability
 import com.mochyy.mochymusic.module.IntegrationPlaylist
 import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
+import com.mochyy.mochymusic.modules.security.validateSignInSpec
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -97,26 +98,32 @@ data class AccountService(
 
         /** installed integration modules that can bring a library in through the existing import screens */
         fun integrationServices(modules: List<ServiceIntegrationModule> = ServiceIntegrationBackend.all()): List<AccountService> =
-            modules.filter { module ->
-                module.info.id !in builtInModuleIds &&
-                    module.signIn != null &&
-                    module.integrationCapabilities.any {
-                        it == IntegrationCapability.Playlists || it == IntegrationCapability.LikedSongs || it == IntegrationCapability.LibrarySongs
-                    }
-            }.map { module ->
-                val spec = module.signIn
-                AccountService(
-                    route = module.serviceId,
-                    label = module.info.name,
-                    loginUrl = spec?.startUrl,
-                    webOrigins = spec?.origins.orEmpty(),
-                    playerOrigins = spec?.sessionOrigins.orEmpty(),
-                    apiHosts = emptySet(),
-                    desktopSite = spec?.desktopSite ?: false,
-                    moduleId = module.serviceId,
-                    description = module.info.description,
+            modules
+                .filter { module ->
+                    module.info.id !in builtInModuleIds &&
+                        module.signIn != null &&
+                        module.integrationCapabilities.any {
+                            it == IntegrationCapability.Playlists || it == IntegrationCapability.LikedSongs || it == IntegrationCapability.LibrarySongs
+                        }
+                }
+                .sortedWith(
+                    compareBy<ServiceIntegrationModule> { it.info.name.lowercase(java.util.Locale.ROOT) }
+                        .thenBy { it.serviceId },
                 )
-            }
+                .mapNotNull { module ->
+                    val spec = validateSignInSpec(module.signIn ?: return@mapNotNull null, trusted = false) ?: return@mapNotNull null
+                    AccountService(
+                        route = module.serviceId,
+                        label = module.info.name,
+                        loginUrl = spec.startUrl,
+                        webOrigins = spec.origins,
+                        playerOrigins = spec.sessionOrigins,
+                        apiHosts = emptySet(),
+                        desktopSite = spec.desktopSite,
+                        moduleId = module.serviceId,
+                        description = module.info.description,
+                    )
+                }
 
         fun all(modules: List<ServiceIntegrationModule> = ServiceIntegrationBackend.all()): List<AccountService> =
             builtIns + integrationServices(modules)

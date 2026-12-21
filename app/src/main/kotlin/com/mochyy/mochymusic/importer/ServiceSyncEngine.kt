@@ -259,8 +259,8 @@ class ServiceSyncEngine @Inject constructor(
                 if (!context.dataStore.get(keysFor(serviceId).syncLikes, true)) return@forEach
                 if (keptOut(serviceId, importedFrom)) return@forEach
                 val mod = ServiceIntegrationBackend.module(serviceId) ?: return@forEach
-                val link = runCatching { mod.matchTrackLink(title, artists, album, durationMs, null) }.getOrNull() ?: return@forEach
-                val trackId = extractIdFromShareUrl(link) ?: return@forEach
+                val trackId = runCatching { mod.matchTrackId(title, artists, album, durationMs, null) }
+                    .getOrNull()?.takeIf { it.isNotBlank() } ?: return@forEach
                 runCatching { mod.setTrackLiked(trackId, liked) }
             }
         }
@@ -293,15 +293,14 @@ class ServiceSyncEngine @Inject constructor(
             val mod = ServiceIntegrationBackend.module(serviceId) ?: return@launch
             val sending = songs.filterNot { keptOut(serviceId, database.importSourcesOf(it.id).toSet()) }
             val remoteTrackIds = sending.mapNotNull { song ->
-                val link = runCatching {
-                    mod.matchTrackLink(
+                runCatching {
+                    mod.matchTrackId(
                         title = song.title,
                         artists = song.artists.map { it.name },
                         album = song.album?.title,
                         durationMs = song.duration.takeIf { it > 0 }?.times(1000L),
                     )
-                }.getOrNull()
-                link?.let(::extractIdFromShareUrl)
+                }.getOrNull()?.takeIf { it.isNotBlank() }
             }
             if (remoteTrackIds.isNotEmpty()) {
                 runCatching { mod.addTracksToPlaylist(remoteId, remoteTrackIds) }
@@ -650,8 +649,6 @@ class ServiceSyncEngine @Inject constructor(
         else -> ServiceIntegrationBackend.module(sourceKey)?.serviceId
     }
 
-    // an apple music song link ends with its album, so the song's own id is read from ?i= first; liking the album id liked nothing
-    private fun extractIdFromShareUrl(url: String): String? = ServiceLinkResolver.trackIdOf(url)
 
     private fun updateStatus(serviceId: String, transform: (ServiceSyncStatus) -> ServiceSyncStatus) {
         _status.update { map ->

@@ -60,7 +60,7 @@ class MochyPackFormatTest {
 
         val built = MochyPackWriter.write(
             outputFile = out,
-            moduleApiVersion = 4,
+            moduleApiVersion = 5,
             draftIndex = draft,
             payloadFiles = mapOf(
                 "code/providers.apk" to fakeApk,
@@ -73,11 +73,11 @@ class MochyPackFormatTest {
         assertTrue(inspected is PackInspectResult.Valid)
         val validInspect = inspected as PackInspectResult.Valid
         assertEquals("mochy.essentials", validInspect.index.packId)
-        assertEquals(4, validInspect.header.moduleApiVersion)
+        assertEquals(5, validInspect.header.moduleApiVersion)
         assertTrue(PackCapability.has(validInspect.index.capabilities, PackCapability.SEARCH))
         assertTrue(PackCapability.has(validInspect.index.capabilities, PackCapability.AUDIO_SOURCE))
 
-        val verified = MochyPackReader.verify(out, expectedApiVersion = 4)
+        val verified = MochyPackReader.verify(out, expectedApiVersion = 5)
         assertTrue("Expected verified, got $verified", verified is PackVerifyResult.Verified)
         val ok = verified as PackVerifyResult.Verified
         assertEquals(built.packSha256, ok.packSha256)
@@ -95,7 +95,7 @@ class MochyPackFormatTest {
         val out = temp.newFile("tamper.mochypck")
         MochyPackWriter.write(
             outputFile = out,
-            moduleApiVersion = 4,
+            moduleApiVersion = 5,
             draftIndex = MochyPackIndex(
                 packId = "test.pack",
                 name = "Test",
@@ -116,7 +116,33 @@ class MochyPackFormatTest {
         bytes[bytes.lastIndex - 2] = (bytes[bytes.lastIndex - 2].toInt() xor 0xFF).toByte()
         out.writeBytes(bytes)
 
-        val result = MochyPackReader.verify(out, expectedApiVersion = 4)
+        val result = MochyPackReader.verify(out, expectedApiVersion = 5)
         assertTrue(result is PackVerifyResult.Invalid)
+    }
+
+    @Test
+    fun apiFourLegacyPacksStillVerifyAndNewerVersionsAreRejected() {
+        fun write(api: Int): java.io.File = temp.newFile("api-$api-${System.nanoTime()}.mochypck").also { out ->
+            MochyPackWriter.write(
+                outputFile = out,
+                moduleApiVersion = api,
+                draftIndex = MochyPackIndex(
+                    packId = "test.pack",
+                    name = "Test",
+                    version = "1.0",
+                    providers = listOf(
+                        PackProviderEntry(id = "p1", name = "P1", entryClass = "test.P1"),
+                    ),
+                ),
+                payloadFiles = mapOf("code/providers.apk" to "hello".toByteArray()),
+            )
+        }
+
+        assertTrue(MochyPackReader.verify(write(4), expectedApiVersion = 5) is PackVerifyResult.Verified)
+        // API 5 requires the new hooks; an API 4 app must reject the pack, while this app still reads legacy API 4 packs
+        assertTrue(MochyPackReader.verify(write(5), expectedApiVersion = 4) is PackVerifyResult.Invalid)
+        assertTrue(MochyPackReader.verify(write(6), expectedApiVersion = 5) is PackVerifyResult.Invalid)
+        // API 4 packs keep the same legacy range on an API 4 app
+        assertTrue(MochyPackReader.verify(write(4), expectedApiVersion = 4) is PackVerifyResult.Verified)
     }
 }

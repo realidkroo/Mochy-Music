@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.LocalSyncUtils
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.importer.account.AccountService
+import com.mochyy.mochymusic.module.SignInSpec
+import com.mochyy.mochymusic.modules.security.validateSignInSpec
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.BrowserSheetBar
@@ -30,12 +32,16 @@ import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderSquircle
 // the browser sheet's own grey, the same as the library import's browser
 internal val SignInSheetSurface = Color(0xFF1C1C1C)
 
-/** the cookies a module declared for sign-in handoff, deduplicated into one Cookie header; null when none are set yet */
-internal fun passCookiesFor(origins: List<String>): String? = runCatching {
-    origins.mapNotNull { origin ->
-        CookieManager.getInstance().getCookie(origin)?.takeIf { it.isNotBlank() }
-    }.distinct().joinToString("; ").takeIf { it.isNotBlank() }
-}.getOrNull()
+/** cookies for the module's validated, declared sign-in origins only; null when the spec is invalid or no cookies are set yet */
+internal fun passCookiesFor(spec: SignInSpec, trusted: Boolean): String? {
+    val validated = validateSignInSpec(spec, trusted) ?: return null
+    if (validated.cookieOrigins.isEmpty()) return null
+    return runCatching {
+        validated.cookieOrigins.mapNotNull { origin ->
+            CookieManager.getInstance().getCookie(origin)?.takeIf { it.isNotBlank() }
+        }.distinct().joinToString("; ").takeIf { it.isNotBlank() }
+    }.getOrNull()
+}
 
 // what a sign-in sheet's page gets: where to report the address it's on, a way to close the sheet, and the size to fill
 typealias SignInPage = @Composable (onUrlChange: (String) -> Unit, close: () -> Unit, modifier: Modifier) -> Unit

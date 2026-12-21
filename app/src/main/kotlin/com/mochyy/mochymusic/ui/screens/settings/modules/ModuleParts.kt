@@ -45,6 +45,7 @@ import com.mochyy.mochymusic.module.monochrome.MonochromeModule
 import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.modules.ModuleOrigin
 import com.mochyy.mochymusic.modules.browser.ModuleFeed
+import com.mochyy.mochymusic.modules.moduleCanWork
 import com.mochyy.mochymusic.modules.security.ModuleUrlGuard
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.theme.CircleShape
@@ -213,11 +214,12 @@ private val ModuleEntry.worksSignedOut: Boolean
     get() = (module as? SourceModule)?.worksSignedOut == true
 
 /** the dot beside a module's name: green while it's working for you */
-internal fun statusColor(entry: ModuleEntry): Color = when {
-    entry.account is AccountState.SignedIn -> if (entry.enabled) StatusOn else StatusOff
-    entry.worksSignedOut -> if (entry.enabled) StatusOn else StatusOff
-    else -> StatusTrouble
-}
+internal fun statusColor(entry: ModuleEntry): Color =
+    if (moduleCanWork(entry.module, entry.account)) {
+        if (entry.enabled) StatusOn else StatusOff
+    } else {
+        StatusTrouble
+    }
 
 /** where it came from and its version */
 @Composable

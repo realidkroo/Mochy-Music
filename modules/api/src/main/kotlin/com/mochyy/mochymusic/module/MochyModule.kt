@@ -4,7 +4,7 @@ package com.mochyy.mochymusic.module
 
 import java.io.File
 
-const val MODULE_API_VERSION = 4
+const val MODULE_API_VERSION = 5
 
 data class ModuleInfo(
     /** stable, lowercase: "applemusic" */

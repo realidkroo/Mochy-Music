@@ -271,6 +271,9 @@ class FakeIntegrationModule : ServiceIntegrationModule {
     override suspend fun matchTrackLink(title: String, artists: List<String>, album: String?, durationMs: Long?, isrc: String?) =
         "https://open.spotify.com/track/matched_${title.lowercase()}"
 
+    override suspend fun matchTrackId(title: String, artists: List<String>, album: String?, durationMs: Long?, isrc: String?) =
+        "id_matched_${title.lowercase()}"
+
     override suspend fun setTrackLiked(trackId: String, liked: Boolean): Boolean {
         host.storage.set("liked:$trackId", liked.toString())
         return true

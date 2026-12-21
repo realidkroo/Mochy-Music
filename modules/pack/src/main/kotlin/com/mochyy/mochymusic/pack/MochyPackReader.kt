@@ -78,8 +78,13 @@ object MochyPackReader {
             if (header.formatVersion != MochyPackConstants.FORMAT_VERSION) {
                 return PackVerifyResult.Invalid("Unsupported pack format v${header.formatVersion}")
             }
-            if (expectedApiVersion != null && header.moduleApiVersion != expectedApiVersion) {
-                return PackVerifyResult.Invalid("Built for module API ${header.moduleApiVersion}, Mochy expects API $expectedApiVersion")
+            if (expectedApiVersion != null &&
+                (header.moduleApiVersion < MochyPackConstants.MIN_SUPPORTED_MODULE_API_VERSION ||
+                    header.moduleApiVersion > expectedApiVersion)) {
+                return PackVerifyResult.Invalid(
+                    "Built for module API ${header.moduleApiVersion}, Mochy supports API " +
+                        "${MochyPackConstants.MIN_SUPPORTED_MODULE_API_VERSION}..$expectedApiVersion",
+                )
             }
 
             val indexBytes = MochyPackCodec.readExact(raw, header.indexLength)

@@ -264,6 +264,10 @@ class BridgeTest {
             "https://open.spotify.com/track/matched_espresso",
             module.matchTrackLink("Espresso", listOf("Sabrina Carpenter")),
         )
+        assertEquals(
+            "id_matched_espresso",
+            module.matchTrackId("Espresso", listOf("Sabrina Carpenter")),
+        )
 
         assertTrue(module.setTrackLiked("t1", true))
         assertEquals("true", host.saved["liked:t1"])

@@ -17,7 +17,7 @@ data class PackBuildSpec(
     val author: String = "",
     val sourceUrl: String? = null,
     val minAppVersion: String? = null,
-    val moduleApiVersion: Int = 4,
+    val moduleApiVersion: Int = 5,
     /** payload path of the pack's square icon (e.g. "assets/icon.png") */
     val iconPath: String? = null,
     /** payload path of the pack's wide banner */
