@@ -208,4 +208,9 @@
     <string name="final_safe_opt_480p">480p</string>
     <string name="final_safe_opt_360p">360p</string>
     <string name="final_safe_opt_dolby_atmos">Dolby Atmos</string>
+
+    <!-- Module account status labels -->
+    <string name="final_no_account_needed">Không cần tài khoản</string>
+    <string name="final_server_reachable">máy chủ phản hồi</string>
+    <string name="final_servers_reachable_count">%1$d/%2$d máy chủ phản hồi</string>
 </resources>
