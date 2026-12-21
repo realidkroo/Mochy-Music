@@ -23,7 +23,7 @@ import com.mochyy.mochymusic.LocalSyncUtils
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.importer.account.AccountService
 import com.mochyy.mochymusic.module.SignInSpec
-import com.mochyy.mochymusic.modules.security.validateSignInSpec
+import com.mochyy.mochymusic.modules.security.validatedCookieOrigins
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.BrowserSheetBar
@@ -32,12 +32,18 @@ import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderSquircle
 // the browser sheet's own grey, the same as the library import's browser
 internal val SignInSheetSurface = Color(0xFF1C1C1C)
 
-/** cookies for the module's validated, declared sign-in origins only; null when the spec is invalid or no cookies are set yet */
-internal fun passCookiesFor(spec: SignInSpec, trusted: Boolean): String? {
-    val validated = validateSignInSpec(spec, trusted) ?: return null
-    if (validated.cookieOrigins.isEmpty()) return null
+/** cookies for the module's validated, declared sign-in origins only, after explicit untrusted consent; null otherwise */
+internal fun passCookiesFor(
+    spec: SignInSpec,
+    trusted: Boolean,
+    allowedDomains: Set<String> = emptySet(),
+    reservedHosts: Set<String> = emptySet(),
+    consented: Boolean = trusted,
+): String? {
+    val origins = validatedCookieOrigins(spec, trusted, allowedDomains, reservedHosts, consented) ?: return null
+    if (origins.isEmpty()) return null
     return runCatching {
-        validated.cookieOrigins.mapNotNull { origin ->
+        origins.mapNotNull { origin ->
             CookieManager.getInstance().getCookie(origin)?.takeIf { it.isNotBlank() }
         }.distinct().joinToString("; ").takeIf { it.isNotBlank() }
     }.getOrNull()

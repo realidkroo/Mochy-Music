@@ -11,7 +11,11 @@ import com.mochyy.mochymusic.module.IntegrationTopStats
 import com.mochyy.mochymusic.module.IntegrationTrack
 import com.mochyy.mochymusic.module.ResolvedLinkResult
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
+import com.mochyy.mochymusic.module.SignInSpec
 import com.mochyy.mochymusic.modules.security.ModuleUrlGuard
+import com.mochyy.mochymusic.modules.security.protectedSignInHosts
+import com.mochyy.mochymusic.modules.security.signInOriginHost
+import com.mochyy.mochymusic.modules.security.validateSignInSpec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +26,7 @@ object ServiceIntegrationBackend {
 
     private val byId = ConcurrentHashMap<String, ServiceIntegrationModule>()
     private val icons = ConcurrentHashMap<String, String>()
+    private val domainsById = ConcurrentHashMap<String, Set<String>>()
 
     private val _modules = MutableStateFlow<List<ServiceIntegrationModule>>(emptyList())
     val modules: StateFlow<List<ServiceIntegrationModule>> = _modules.asStateFlow()
@@ -30,16 +35,42 @@ object ServiceIntegrationBackend {
     private val _stateVersion = MutableStateFlow(0)
     val stateVersion: StateFlow<Int> = _stateVersion.asStateFlow()
 
-    fun setModules(list: List<ServiceIntegrationModule>, moduleIcons: Map<String, String?> = emptyMap()) {
+    fun setModules(
+        list: List<ServiceIntegrationModule>,
+        moduleIcons: Map<String, String?> = emptyMap(),
+        moduleDomains: Map<String, Set<String>> = emptyMap(),
+    ) {
         byId.clear()
         icons.clear()
+        domainsById.clear()
         list.forEach { byId[it.serviceId] = it }
         moduleIcons.forEach { (id, art) ->
             art?.trim()?.takeIf { it.isNotEmpty() }?.let { icons[id] = it }
         }
+        moduleDomains.forEach { (id, hosts) ->
+            domainsById[id] = hosts.map { it.trim().lowercase().trimEnd('.') }.filter { it.isNotEmpty() }.toSet()
+        }
         _modules.value = list
         _stateVersion.value++
     }
+
+    fun signInDomainsOf(serviceId: String): Set<String> = domainsById[serviceId].orEmpty()
+
+    fun signInReservedHosts(serviceId: String): Set<String> = buildSet {
+        addAll(protectedSignInHosts())
+        domainsById.filterKeys { it != serviceId }.values.forEach(::addAll)
+        _modules.value.filter { it.serviceId != serviceId }.forEach { mod ->
+            mod.signIn?.origins.orEmpty().forEach { origin ->
+                signInOriginHost(origin)?.let(::add)
+            }
+        }
+    }
+
+    fun validateSignIn(serviceId: String, spec: SignInSpec, trusted: Boolean = false): SignInSpec? =
+        validateSignInSpec(spec, trusted, signInDomainsOf(serviceId), signInReservedHosts(serviceId))
+
+    fun validateSignIn(module: ServiceIntegrationModule, trusted: Boolean = false): SignInSpec? =
+        validateSignIn(module.serviceId, module.signIn ?: return null, trusted)
 
     /** the icon an installed integration module or its pack brought, for the existing provider surfaces */
     fun iconOf(serviceId: String?): String? = serviceId?.let(icons::get)

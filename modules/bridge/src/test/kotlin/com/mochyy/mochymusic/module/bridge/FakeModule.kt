@@ -156,6 +156,15 @@ class FakeCatalogSourceModule : CatalogSourceModule {
         )
 }
 
+// an API 4 integration from before the API 5 hooks; it still loads and all new capabilities stay off
+class LegacyApi4IntegrationModule : ServiceIntegrationModule {
+    override val info = ModuleInfo("legacy4", "Legacy 4", "1.0", "API 4 integration", apiVersion = 4)
+    override val adds = setOf(ModuleFeature.Integration)
+    override val integrationCapabilities = emptySet<IntegrationCapability>()
+    override fun attach(host: ModuleHost) = Unit
+    override suspend fun playlists(limit: Int) = emptyList<IntegrationPlaylist>()
+}
+
 // a module built against an older api, which mochy has to turn away
 class OldModule : SourceModule {
     override val info = ModuleInfo("old", "Old", "1.0", "Too old", apiVersion = 2)
@@ -204,6 +213,7 @@ class FakeIntegrationModule : ServiceIntegrationModule {
     override val info = ModuleInfo("svc", "Service", "2.0", "Bridged service integration")
     override val adds = setOf(ModuleFeature.Integration)
     override val linkHosts = setOf("open.spotify.com")
+    override val contributesExtraHomeShelves = true
     override val integrationCapabilities = setOf(
         IntegrationCapability.Playlists,
         IntegrationCapability.Albums,

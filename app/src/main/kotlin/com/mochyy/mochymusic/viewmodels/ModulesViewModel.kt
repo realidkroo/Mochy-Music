@@ -20,7 +20,10 @@ import com.mochyy.mochymusic.module.MetadataModule
 import com.mochyy.mochymusic.module.ModuleFeature
 import com.mochyy.mochymusic.module.ModuleItem
 import com.mochyy.mochymusic.module.ModuleServer
+import com.mochyy.mochymusic.module.MochyModule
 import com.mochyy.mochymusic.module.ResolveResult
+import com.mochyy.mochymusic.module.ServiceIds
+import com.mochyy.mochymusic.module.SignInSpec
 import com.mochyy.mochymusic.module.ServerListModule
 import com.mochyy.mochymusic.module.ServerProblem
 import com.mochyy.mochymusic.module.SourceModule
@@ -32,11 +35,13 @@ import com.mochyy.mochymusic.modules.ModuleRegistry
 import com.mochyy.mochymusic.modules.SourceModules
 import com.mochyy.mochymusic.modules.pack.PackModules
 import com.mochyy.mochymusic.modules.pack.PreparedPack
+import com.mochyy.mochymusic.modules.security.SignInConsent
 import com.mochyy.mochymusic.pack.PackModuleEntry
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.catalog.SongItem
 import org.json.JSONObject
 import com.mochyy.mochymusic.playback.custom.WidevineDrm
+import com.mochyy.mochymusic.ui.screens.settings.importsync.clearWebSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -139,6 +144,16 @@ class ModulesViewModel @Inject constructor(
 
     fun isOfficialOrBuiltIn(id: String): Boolean = registry.isOfficialOrBuiltIn(id)
 
+    fun validateSignIn(module: MochyModule, trusted: Boolean): SignInSpec? = registry.validateSignIn(module, trusted)
+
+    fun signInAllowedDomains(id: String): Set<String> = registry.signInAllowedDomains(id)
+
+    fun signInReservedHosts(id: String): Set<String> = registry.signInReservedHosts(id)
+
+    fun isSignInApproved(id: String, origins: List<String>): Boolean = SignInConsent.isApproved(context, id, origins)
+
+    fun approveSignIn(id: String, origins: List<String>) = SignInConsent.approve(context, id, origins)
+
     fun isOnThisPhone(id: String): Boolean = registry.isOnThisPhone(id)
 
     fun setLocalNetwork(id: String, on: Boolean) = registry.setLocalNetwork(id, on)
@@ -203,6 +218,11 @@ class ModulesViewModel @Inject constructor(
     fun signOut(id: String) {
         val module = registry.module(id)
         module?.signOut()
+        val trusted = (id == ServiceIds.APPLE_MUSIC || id == ServiceIds.SPOTIFY) && registry.isOfficialOrBuiltIn(id)
+        if (!trusted && module?.signIn != null) {
+            registry.validateSignIn(module, trusted = false)?.let { clearWebSession(it.origins) }
+            SignInConsent.revoke(context, id)
+        }
         if ((module as? SourceModule)?.worksSignedOut == true) registry.refresh() else modules.setEnabled(id, false)
         com.mochyy.mochymusic.backend.ServiceIntegrationBackend.notifyAccountChanged()
         _steps.value = emptyList()

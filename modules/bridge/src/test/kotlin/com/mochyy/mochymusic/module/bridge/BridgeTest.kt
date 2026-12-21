@@ -190,6 +190,16 @@ class BridgeTest {
     }
 
     @Test
+    fun legacyApi4IntegrationStillLoadsWithNewHooksOff() = runBlocking {
+        val (module, _) = open(LegacyApi4IntegrationModule::class.java.name)
+        assertEquals(4, module.info.apiVersion)
+        assertTrue(module.supportsServiceIntegration)
+        assertFalse(module.contributesExtraHomeShelves)
+        assertTrue(module.linkHosts.isEmpty())
+        assertTrue(module.playlists().isEmpty())
+    }
+
+    @Test
     fun aModuleMadeForAnotherApiIsTurnedAway() {
         try {
             open(OldModule::class.java.name)
@@ -231,6 +241,7 @@ class BridgeTest {
     fun serviceIntegrationCrossesTheBridgeWithFullClientAndWriteApis() = runBlocking {
         val (module, host) = open(FakeIntegrationModule::class.java.name)
         assertTrue(module.supportsServiceIntegration)
+        assertTrue(module.contributesExtraHomeShelves)
         assertEquals(setOf(ModuleFeature.Integration), module.adds)
         assertEquals("Mochy", module.profile()?.displayName)
         assertEquals("https://open.spotify.com/track/abc", module.shareUrlFor("track", "abc"))

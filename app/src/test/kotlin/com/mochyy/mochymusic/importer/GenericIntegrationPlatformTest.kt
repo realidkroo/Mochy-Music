@@ -87,7 +87,10 @@ class GenericIntegrationPlatformTest {
     @Test
     fun installedIntegrationModulesBecomeImportProviders() {
         try {
-            ServiceIntegrationBackend.setModules(listOf(soundcloud))
+            ServiceIntegrationBackend.setModules(
+                listOf(soundcloud),
+                moduleDomains = mapOf("soundcloud" to setOf("soundcloud.com", "secure.soundcloud.com")),
+            )
             val services = AccountService.integrationServices(listOf(soundcloud))
             assertEquals(1, services.size)
             val service = services.single()
@@ -104,12 +107,12 @@ class GenericIntegrationPlatformTest {
 
             val all = AccountService.all(listOf(soundcloud))
             assertEquals(
-                listOf(AccountService.SPOTIFY, AccountService.APPLE_MUSIC, AccountService.TIDAL, AccountService.YOUTUBE_MUSIC),
+                listOf(AccountService.SPOTIFY, AccountService.APPLE_MUSIC, AccountService.YOUTUBE_MUSIC, AccountService.TIDAL),
                 all.take(4),
             )
             assertEquals("soundcloud", all.last().moduleId)
             assertEquals(
-                listOf(AccountService.SPOTIFY, AccountService.APPLE_MUSIC, AccountService.TIDAL, AccountService.YOUTUBE_MUSIC),
+                listOf(AccountService.SPOTIFY, AccountService.APPLE_MUSIC, AccountService.YOUTUBE_MUSIC, AccountService.TIDAL),
                 AccountService.all(emptyList()),
             )
         } finally {
@@ -161,15 +164,24 @@ class GenericIntegrationPlatformTest {
 
     @Test
     fun providerPickerKeepsBuiltInsInOrderAndAppendsValidExternalProvidersDeterministically() {
+        fun externalSpec(host: String) = SignInSpec(
+            startUrl = "https://$host/signin",
+            origins = listOf("https://$host"),
+            sessionOrigins = setOf("https://$host"),
+            desktopSite = true,
+            title = "Sign in",
+            subtitle = "Sub",
+            cookieOrigins = listOf("https://$host"),
+        )
         val alpha = FakeIntegrationModule(
             info = ModuleInfo("alpha", "Alpha", "1.0", "First"),
             integrationCapabilities = setOf(IntegrationCapability.Playlists),
-            signIn = spec,
+            signIn = externalSpec("alpha.example"),
         )
         val zeta = FakeIntegrationModule(
             info = ModuleInfo("zeta", "Zeta", "1.0", "Last"),
             integrationCapabilities = setOf(IntegrationCapability.LikedSongs),
-            signIn = spec,
+            signIn = externalSpec("zeta.example"),
         )
         val invalidCookie = FakeIntegrationModule(
             info = ModuleInfo("invalid_cookie", "Invalid Cookie", "1.0", "Undeclared cookie"),
@@ -186,12 +198,23 @@ class GenericIntegrationPlatformTest {
                 cookieOrigins = listOf("https://accounts.spotify.com"),
             ),
         )
-        val builtIns = listOf(AccountService.SPOTIFY, AccountService.APPLE_MUSIC, AccountService.TIDAL, AccountService.YOUTUBE_MUSIC)
-        assertEquals(builtIns, AccountService.all(emptyList()))
-        val services = AccountService.all(listOf(zeta, invalidCookie, alpha, protectedHost))
-        assertEquals(builtIns, services.take(4))
-        assertEquals(listOf("alpha", "zeta"), services.drop(4).map { it.moduleId })
-        assertEquals(services, AccountService.all(listOf(alpha, zeta, invalidCookie, protectedHost)))
+        val builtIns = listOf(AccountService.SPOTIFY, AccountService.APPLE_MUSIC, AccountService.YOUTUBE_MUSIC, AccountService.TIDAL)
+        try {
+            ServiceIntegrationBackend.setModules(
+                listOf(alpha, zeta, invalidCookie, protectedHost),
+                moduleDomains = mapOf(
+                    "alpha" to setOf("alpha.example"),
+                    "zeta" to setOf("zeta.example"),
+                ),
+            )
+            assertEquals(builtIns, AccountService.all(emptyList()))
+            val services = AccountService.all(listOf(zeta, invalidCookie, alpha, protectedHost))
+            assertEquals(builtIns, services.take(4))
+            assertEquals(listOf("alpha", "zeta"), services.drop(4).map { it.moduleId })
+            assertEquals(services, AccountService.all(listOf(alpha, zeta, invalidCookie, protectedHost)))
+        } finally {
+            ServiceIntegrationBackend.setModules(emptyList())
+        }
     }
 
     @Test

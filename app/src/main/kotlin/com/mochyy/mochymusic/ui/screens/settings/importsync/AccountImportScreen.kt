@@ -35,13 +35,15 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil3.compose.rememberAsyncImagePainter
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.constants.YtmSyncKey
 import com.mochyy.mochymusic.importer.ResyncStart
 import com.mochyy.mochymusic.importer.account.AccountImportState
 import com.mochyy.mochymusic.importer.account.AccountService
 import com.mochyy.mochymusic.importer.account.SPOTIFY_TOKEN_HEADER
 import com.mochyy.mochymusic.importer.account.WEB_PLAYER_QUERY_HEADER
-import com.mochyy.mochymusic.modules.security.validateSignInSpec
+import com.mochyy.mochymusic.modules.security.SignInConsent
+import com.mochyy.mochymusic.modules.security.signInOriginKey
 import com.mochyy.mochymusic.ui.component.DefaultDialog
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
@@ -240,6 +242,7 @@ internal fun AccountService.onSignInTick(
     onHeader: (name: String, value: String, url: String) -> Unit,
     onApplePageProbe: (String?) -> Unit,
     onCookies: (String?) -> Unit,
+    cookieConsentGranted: Boolean = true,
 ) {
     when (builtIn) {
         AccountService.BuiltIn.SPOTIFY -> {
@@ -257,10 +260,17 @@ internal fun AccountService.onSignInTick(
         }
 
         null -> {
-            val spec = moduleId?.let { com.mochyy.mochymusic.backend.ServiceIntegrationBackend.module(it) }?.signIn ?: return
-            val validated = validateSignInSpec(spec, trusted = false) ?: return
+            val id = moduleId ?: return
+            val spec = ServiceIntegrationBackend.module(id)?.signIn ?: return
+            val validated = ServiceIntegrationBackend.validateSignIn(id, spec) ?: return
             if (validated.cookieOrigins.isNotEmpty()) {
-                passCookiesFor(validated, trusted = false)?.let { onHeader("cookie", it, validated.cookieOrigins.first()) }
+                passCookiesFor(
+                    validated,
+                    trusted = false,
+                    allowedDomains = ServiceIntegrationBackend.signInDomainsOf(id),
+                    reservedHosts = ServiceIntegrationBackend.signInReservedHosts(id),
+                    consented = cookieConsentGranted,
+                )?.let { onHeader("cookie", it, validated.cookieOrigins.first()) }
             }
         }
     }
@@ -308,8 +318,24 @@ fun AccountImportScreen(
         }
     }
 
+    val dynamicModuleId = service.moduleId
+    val dynamicValidated = remember(dynamicModuleId) {
+        val id = dynamicModuleId ?: return@remember null
+        ServiceIntegrationBackend.module(id)?.signIn?.let { ServiceIntegrationBackend.validateSignIn(id, it) }
+    }
+    val dynamicOrigins = remember(dynamicValidated) {
+        dynamicValidated?.origins?.mapNotNull(::signInOriginKey)?.distinct().orEmpty()
+    }
+    var dynamicAllowed by remember(dynamicModuleId, dynamicOrigins) {
+        mutableStateOf(dynamicModuleId == null || SignInConsent.isApproved(context, dynamicModuleId, dynamicOrigins))
+    }
+
     fun signInAgain() {
-        clearWebSession(service.webOrigins)
+        clearWebSession(dynamicValidated?.origins ?: service.webOrigins)
+        if (dynamicModuleId != null) {
+            SignInConsent.revoke(context, dynamicModuleId)
+            dynamicAllowed = false
+        }
         viewModel.signInAgain()
     }
 
@@ -317,17 +343,45 @@ fun AccountImportScreen(
     val signingIn = state == AccountImportState.SigningIn
     var signInSheet by remember { mutableStateOf<PopupSheetHandle?>(null) }
     val pageAlive = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
+    if (signingIn && dynamicModuleId != null && dynamicValidated != null && !dynamicAllowed) {
+        DefaultDialog(
+            onDismiss = { navController.navigateUp() },
+            title = { Text(stringResource(R.string.account_import_signin_title, service.label)) },
+            buttons = {
+                TextButton(onClick = { navController.navigateUp() }) { Text(stringResource(R.string.modules_cancel)) }
+                TextButton(onClick = {
+                    SignInConsent.approve(context, dynamicModuleId, dynamicOrigins)
+                    dynamicAllowed = true
+                }) { Text(stringResource(R.string.module_approve_host)) }
+            },
+        ) {
+            Text(stringResource(R.string.module_requested_access))
+            dynamicOrigins.forEach { origin -> Text(origin) }
+        }
+    } else if (signingIn && dynamicModuleId != null && dynamicValidated == null) {
+        DefaultDialog(
+            onDismiss = { navController.navigateUp() },
+            buttons = { TextButton(onClick = { navController.navigateUp() }) { Text(stringResource(R.string.import_sync_btn_ok)) } },
+        ) {
+            Text(com.mochyy.mochymusic.App.string(R.string.s3_sign_in_blocked), style = MaterialTheme.typography.bodyLarge)
+        }
+    }
     // the service's own page opens in the sign-in sheet over this one and closes by itself once the session is read
-    LaunchedEffect(signingIn) {
+    LaunchedEffect(signingIn, dynamicAllowed, dynamicValidated) {
         if (!signingIn) {
             signInSheet?.dismiss()
             return@LaunchedEffect
         }
+        if (dynamicModuleId != null && (dynamicValidated == null || !dynamicAllowed)) return@LaunchedEffect
         if (signInSheet != null) return@LaunchedEffect
+        val startUrl = dynamicValidated?.startUrl ?: service.loginUrl.orEmpty()
+        val playerOrigins = dynamicValidated?.sessionOrigins ?: service.playerOrigins
+        val apiHosts = if (dynamicModuleId != null) emptySet() else service.apiHosts
+        val desktopSite = dynamicValidated?.desktopSite ?: service.desktopSite
         signInSheet = overlay.showBrowserSignInSheet(
             title = { stringResource(R.string.account_import_signin_title, service.label) },
             icon = { ProviderSquircle(service, size = 38.dp) },
-            startUrl = service.loginUrl.orEmpty(),
+            startUrl = startUrl,
             onClosed = {
                 signInSheet = null
                 // closed by hand before signing in finished: leave the page, as the full page's back used to
@@ -335,12 +389,20 @@ fun AccountImportScreen(
             },
         ) { onUrlChange, close, modifier ->
             CaptureWebContent(
-                startUrl = service.loginUrl.orEmpty(),
-                playerOrigins = service.playerOrigins,
-                apiHosts = service.apiHosts,
-                desktopSite = service.desktopSite,
+                startUrl = startUrl,
+                playerOrigins = playerOrigins,
+                apiHosts = apiHosts,
+                desktopSite = desktopSite,
                 onHeader = viewModel::onHeader,
-                onTick = { view -> service.onSignInTick(view, viewModel::onHeader, viewModel::onApplePageProbe, viewModel::onCookies) },
+                onTick = { view ->
+                    service.onSignInTick(
+                        view,
+                        viewModel::onHeader,
+                        viewModel::onApplePageProbe,
+                        viewModel::onCookies,
+                        cookieConsentGranted = dynamicModuleId == null || dynamicAllowed,
+                    )
+                },
                 onExit = close,
                 onUrlChange = onUrlChange,
                 modifier = modifier,

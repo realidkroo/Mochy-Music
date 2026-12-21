@@ -146,6 +146,7 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     val supportsCatalogSource: Boolean = about.isCatalogSource
     override val integrationCapabilities: Set<IntegrationCapability> = about.integrationCapabilities
     override val linkHosts: Set<String> = about.linkHosts.toSet()
+    override val contributesExtraHomeShelves: Boolean = about.contributesExtraHomeShelves
     override val worksSignedOut: Boolean = about.worksSignedOut
     override val catalogBadge: String? = about.catalogBadge
 

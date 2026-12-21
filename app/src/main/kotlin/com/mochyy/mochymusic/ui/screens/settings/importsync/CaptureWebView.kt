@@ -552,10 +552,8 @@ private fun destroyLater(webView: WebView) {
     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ webView.destroy() }, 500)
 }
 
-// signs this app's web views out of one service so the next sign-in can pick another account cleanly
-fun clearWebSession(origins: List<String>) {
-    val cookies = CookieManager.getInstance()
-    val expired = "Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
+/** exact origins and their parent cookie domains that sign-out clears for one provider only */
+internal fun webSessionClearTargets(origins: List<String>): List<String> {
     val targets = LinkedHashSet<String>()
     origins.forEach { origin ->
         targets += origin
@@ -563,7 +561,14 @@ fun clearWebSession(origins: List<String>) {
         val parentDomain = host.split('.').takeLast(2).joinToString(".")
         if (parentDomain.isNotEmpty()) targets += "https://$parentDomain"
     }
-    targets.forEach { origin ->
+    return targets.toList()
+}
+
+// signs this app's web views out of one service so the next sign-in can pick another account cleanly
+fun clearWebSession(origins: List<String>) {
+    val cookies = CookieManager.getInstance()
+    val expired = "Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
+    webSessionClearTargets(origins).forEach { origin ->
         val host = origin.removePrefix("https://").substringBefore('/')
         val parentDomain = host.split('.').takeLast(2).joinToString(".")
         cookies.getCookie(origin)?.split(';')?.forEach { pair ->

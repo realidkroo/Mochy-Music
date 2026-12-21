@@ -213,6 +213,9 @@ interface ServiceIntegrationModule : MochyModule {
     /** exact hosts whose links [resolveLink] accepts (lowercase, e.g. "soundcloud.com"); empty means generic link resolution never asks this module */
     val linkHosts: Set<String> get() = emptySet()
 
+    /** true only when a module explicitly opts into appending extra Home shelves below the existing rows; default false preserves upstream Home */
+    val contributesExtraHomeShelves: Boolean get() = false
+
     /** cached or verified account profile for the integration screen header */
     fun profile(): IntegrationProfile? = null
 

@@ -31,6 +31,14 @@ class ModuleActivationTest {
     )
 
     @Test
+    fun legacyApi4StandaloneModulesRemainAcceptedWhileUnsupportedVersionsAreRejected() {
+        assertTrue(isSupportedModuleApiVersion(4))
+        assertTrue(isSupportedModuleApiVersion(5))
+        assertFalse(isSupportedModuleApiVersion(3))
+        assertFalse(isSupportedModuleApiVersion(6))
+    }
+
+    @Test
     fun worksSignedOutOnlyAppliesWhileActuallySignedOut() {
         val anonymous = FakeSource(worksSignedOut = true)
         assertTrue(moduleCanWork(anonymous, AccountState.SignedOut))

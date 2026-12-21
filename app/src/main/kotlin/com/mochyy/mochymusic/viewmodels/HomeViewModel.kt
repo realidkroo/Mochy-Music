@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
+import com.mochyy.mochymusic.module.ServiceIntegrationModule
 import com.mochyy.mochymusic.module.catalog.AlbumItem
 import com.mochyy.mochymusic.module.catalog.CatalogArtistRef as Artist
 import com.mochyy.mochymusic.module.catalog.ArtistItem
@@ -104,6 +105,10 @@ data class CommunityPlaylistItem(
 /** adds module shelves after the existing Home rows without touching, filtering or reordering those rows */
 internal fun appendServiceShelfRows(existing: List<HomeCategory>, shelves: List<HomeCategory>): List<HomeCategory> =
     if (shelves.isEmpty()) existing else existing + shelves
+
+/** only modules that explicitly opt in contribute extra Home shelves; built-in extra services stay untouched by default */
+internal fun extraHomeShelvesFor(module: ServiceIntegrationModule, shelves: List<HomeCategory>): List<HomeCategory> =
+    if (module.contributesExtraHomeShelves) shelves else emptyList()
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -1119,16 +1124,19 @@ class HomeViewModel @Inject constructor(
                 rows.groupBy { it.kind }.forEach { (kind, found) -> categoryParts[kind] = categoryParts[kind].orEmpty() + found }
                 homeCategories.value = HomeRecommender.arrange(categoryParts.toMap())
             }
-            extraShelves += feed.homePage.sections.mapIndexedNotNull { index, section ->
-                val items = section.items.withoutAi(hideAi)
-                if (items.isEmpty()) null else HomeCategory(
-                    id = "svc_${id}_shelf_${index}_${section.title.hashCode()}",
-                    kind = HomeCategory.Kind.ServiceShelf,
-                    title = section.title,
-                    items = items,
-                    thumbnailUrl = section.thumbnail,
-                    label = section.label ?: module.info.name,
-                )
+            if (module.contributesExtraHomeShelves) {
+                val shelves = feed.homePage.sections.mapIndexedNotNull { index, section ->
+                    val items = section.items.withoutAi(hideAi)
+                    if (items.isEmpty()) null else HomeCategory(
+                        id = "svc_${module.serviceId}_shelf_${index}_${section.title.hashCode()}",
+                        kind = HomeCategory.Kind.ServiceShelf,
+                        title = section.title,
+                        items = items,
+                        thumbnailUrl = section.thumbnail,
+                        label = section.label ?: module.info.name,
+                    )
+                }
+                extraShelves += extraHomeShelvesFor(module, shelves)
             }
         }
         if (extraShelves.isNotEmpty()) {

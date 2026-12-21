@@ -140,6 +140,7 @@ class MochyPackFormatTest {
 
         assertTrue(MochyPackReader.verify(write(4), expectedApiVersion = 5) is PackVerifyResult.Verified)
         // API 5 requires the new hooks; an API 4 app must reject the pack, while this app still reads legacy API 4 packs
+        assertTrue(MochyPackReader.verify(write(5), expectedApiVersion = 5) is PackVerifyResult.Verified)
         assertTrue(MochyPackReader.verify(write(5), expectedApiVersion = 4) is PackVerifyResult.Invalid)
         assertTrue(MochyPackReader.verify(write(6), expectedApiVersion = 5) is PackVerifyResult.Invalid)
         // API 4 packs keep the same legacy range on an API 4 app

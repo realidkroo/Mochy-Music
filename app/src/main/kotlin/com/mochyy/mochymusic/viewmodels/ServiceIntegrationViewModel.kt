@@ -36,6 +36,7 @@ import com.mochyy.mochymusic.module.ServiceIntegrationModule
 import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.modules.ModuleRegistry
 import com.mochyy.mochymusic.modules.SourceModules
+import com.mochyy.mochymusic.modules.security.SignInConsent
 import com.mochyy.mochymusic.playback.PlayerConnection
 import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
@@ -277,6 +278,10 @@ class ServiceIntegrationViewModel @Inject constructor(
             ServiceIds.SPOTIFY -> {
                 clearWebSession(AccountService.SPOTIFY.webOrigins)
                 CanvasBackend.forgetSession()
+            }
+            else -> if (signedOutModule?.signIn != null) {
+                registry.validateSignIn(signedOutModule, trusted = false)?.let { clearWebSession(it.origins) }
+                SignInConsent.revoke(context, id)
             }
         }
         ServiceIntegrationBackend.trimMemory()

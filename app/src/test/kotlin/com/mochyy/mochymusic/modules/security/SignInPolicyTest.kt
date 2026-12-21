@@ -1,8 +1,12 @@
 package com.mochyy.mochymusic.modules.security
 
 import com.mochyy.mochymusic.module.SignInSpec
+import com.mochyy.mochymusic.ui.screens.settings.importsync.webSessionClearTargets
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SignInPolicyTest {
@@ -22,25 +26,27 @@ class SignInPolicyTest {
         cookieOrigins = cookieOrigins,
     )
 
+    private val soundcloudDomains = setOf("soundcloud.com", "secure.soundcloud.com")
+
     @Test
     fun acceptsDeclaredHttpsOriginsAndCookies() {
-        assertNotNull(validateSignInSpec(spec(), trusted = false))
+        assertNotNull(validateSignInSpec(spec(), trusted = false, allowedDomains = soundcloudDomains))
     }
 
     @Test
     fun rejectsCookieOriginsThatWereNotDeclared() {
-        assertNull(validateSignInSpec(spec(cookieOrigins = listOf("https://other.example")), trusted = false))
-        assertNull(validateSignInSpec(spec(cookieOrigins = listOf("https://soundcloud.com.evil.example")), trusted = false))
+        assertNull(validateSignInSpec(spec(cookieOrigins = listOf("https://other.example")), trusted = false, allowedDomains = soundcloudDomains))
+        assertNull(validateSignInSpec(spec(cookieOrigins = listOf("https://soundcloud.com.evil.example")), trusted = false, allowedDomains = soundcloudDomains))
     }
 
     @Test
     fun rejectsSessionOriginsOutsideDeclaredOrigins() {
-        assertNull(validateSignInSpec(spec(sessionOrigins = setOf("https://other.example")), trusted = false))
+        assertNull(validateSignInSpec(spec(sessionOrigins = setOf("https://other.example")), trusted = false, allowedDomains = soundcloudDomains))
     }
 
     @Test
     fun rejectsStartUrlOutsideDeclaredOrigins() {
-        assertNull(validateSignInSpec(spec(startUrl = "https://other.example/signin"), trusted = false))
+        assertNull(validateSignInSpec(spec(startUrl = "https://other.example/signin"), trusted = false, allowedDomains = soundcloudDomains))
     }
 
     @Test
@@ -51,7 +57,84 @@ class SignInPolicyTest {
             sessionOrigins = setOf("https://open.spotify.com"),
             cookieOrigins = listOf("https://accounts.spotify.com"),
         )
-        assertNull(validateSignInSpec(protectedSpec, trusted = false))
+        assertNull(validateSignInSpec(protectedSpec, trusted = false, allowedDomains = setOf("spotify.com")))
+
+        val tidalSpec = spec(
+            startUrl = "https://listen.tidal.com/login",
+            origins = listOf("https://listen.tidal.com", "https://tidal.com"),
+            sessionOrigins = setOf("https://listen.tidal.com"),
+            cookieOrigins = listOf("https://listen.tidal.com"),
+        )
+        assertNull(validateSignInSpec(tidalSpec, trusted = false, allowedDomains = setOf("tidal.com")))
+    }
+
+    @Test
+    fun untrustedModulesCannotClaimAnotherPacksOrigins() {
+        assertNull(
+            validateSignInSpec(
+                spec(),
+                trusted = false,
+                allowedDomains = soundcloudDomains,
+                reservedHosts = setOf("soundcloud.com"),
+            ),
+        )
+        val ownSpec = spec(
+            startUrl = "https://music.example/signin",
+            origins = listOf("https://music.example"),
+            sessionOrigins = setOf("https://music.example"),
+            cookieOrigins = listOf("https://music.example"),
+        )
+        assertNotNull(
+            validateSignInSpec(
+                ownSpec,
+                trusted = false,
+                allowedDomains = setOf("music.example"),
+                reservedHosts = setOf("soundcloud.com"),
+            ),
+        )
+    }
+
+    @Test
+    fun cookieHandoffRequiresExplicitConsentAndValidatedOrigins() {
+        assertNull(validatedCookieOrigins(spec(), trusted = false, allowedDomains = soundcloudDomains, consented = false))
+        assertEquals(
+            listOf("https://soundcloud.com", "https://secure.soundcloud.com"),
+            validatedCookieOrigins(spec(), trusted = false, allowedDomains = soundcloudDomains, consented = true),
+        )
+        assertNull(
+            validatedCookieOrigins(
+                spec(),
+                trusted = false,
+                allowedDomains = soundcloudDomains,
+                reservedHosts = setOf("soundcloud.com"),
+                consented = true,
+            ),
+        )
+    }
+
+    @Test
+    fun consentMatchesExactCanonicalOriginSet() {
+        val origins = listOf("https://soundcloud.com", "https://secure.soundcloud.com")
+        assertTrue(signInConsentMatches(setOf("https://soundcloud.com", "https://secure.soundcloud.com"), origins))
+        assertTrue(signInConsentMatches(setOf("https://soundcloud.com/", "https://secure.soundcloud.com"), origins))
+        assertFalse(signInConsentMatches(setOf("https://soundcloud.com"), origins))
+        assertFalse(signInConsentMatches(setOf("https://soundcloud.com", "https://secure.soundcloud.com", "https://extra.example"), origins))
+        assertFalse(signInConsentMatches(emptySet(), origins))
+    }
+
+    @Test
+    fun signOutTargetsOnlyTheModulesOwnCookieDomains() {
+        val targets = webSessionClearTargets(listOf("https://soundcloud.com", "https://secure.soundcloud.com"))
+        assertEquals(
+            listOf(
+                "https://soundcloud.com",
+                "https://secure.soundcloud.com",
+            ),
+            targets,
+        )
+        assertFalse("https://open.spotify.com" in targets)
+        assertFalse("https://music.apple.com" in targets)
+        assertFalse("https://listen.tidal.com" in targets)
     }
 
     @Test
@@ -86,7 +169,13 @@ class SignInPolicyTest {
 
     @Test
     fun rejectsHttpAndEmptySessionOrigins() {
-        assertNull(validateSignInSpec(spec(startUrl = "http://soundcloud.com/signin"), trusted = false))
-        assertNull(validateSignInSpec(spec(sessionOrigins = emptySet()), trusted = false))
+        assertNull(validateSignInSpec(spec(startUrl = "http://soundcloud.com/signin"), trusted = false, allowedDomains = soundcloudDomains))
+        assertNull(validateSignInSpec(spec(sessionOrigins = emptySet()), trusted = false, allowedDomains = soundcloudDomains))
+    }
+
+    @Test
+    fun untrustedModulesWithoutApprovedDomainsAreRejected() {
+        assertNull(validateSignInSpec(spec(), trusted = false))
+        assertNull(validateSignInSpec(spec(), trusted = false, allowedDomains = setOf("other.example")))
     }
 }

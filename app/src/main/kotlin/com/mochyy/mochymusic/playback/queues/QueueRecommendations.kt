@@ -14,6 +14,7 @@ import com.mochyy.mochymusic.importer.ImportSource
 import com.mochyy.mochymusic.importer.TrackMatcher
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.module.ServiceIds
+import com.mochyy.mochymusic.module.ServiceIntegrationModule
 import com.mochyy.mochymusic.modules.graph.AppRoutes
 import com.mochyy.mochymusic.modules.graph.ProviderStats
 import com.mochyy.mochymusic.modules.graph.Slot
@@ -70,15 +71,13 @@ object QueueRecommendations {
     private suspend fun fromService(context: Context, serviceId: String, seed: MediaMetadata?): List<MediaItem> = withContext(Dispatchers.IO) {
         val module = ServiceIntegrationBackend.module(serviceId) ?: return@withContext emptyList()
         val song = seed ?: return@withContext emptyList()
-        val link = runCatching {
-            module.matchTrackLink(
-                title = song.title,
-                artists = song.artists.map { it.name },
-                album = song.album?.title,
-                durationMs = song.duration.takeIf { it > 0 }?.times(1000L),
-            )
-        }.getOrNull()
-        val seedId = link?.let(com.mochyy.mochymusic.backend.ServiceLinkResolver::trackIdOf)
+        val seedId = canonicalSeedTrackId(
+            module = module,
+            title = song.title,
+            artists = song.artists.map { it.name },
+            album = song.album?.title,
+            durationMs = song.duration.takeIf { it > 0 }?.times(1000L),
+        )
         val tracks = runCatching { module.recommendations(seedTracks = listOfNotNull(seedId), limit = ServiceBatch) }.getOrDefault(emptyList())
         if (tracks.isEmpty()) return@withContext emptyList()
         val matcher = if (CatalogBackend.isAvailable.value) TrackMatcher(ImportMatches.get(context), importSourceOf(serviceId)) else null
@@ -89,6 +88,16 @@ object QueueRecommendations {
             }.awaitAll()
         }.filterNotNull().distinctBy { it.id }.map { it.toMediaItem() }
     }
+
+    internal suspend fun canonicalSeedTrackId(
+        module: ServiceIntegrationModule,
+        title: String,
+        artists: List<String>,
+        album: String?,
+        durationMs: Long?,
+    ): String? = runCatching {
+        module.matchTrackId(title, artists, album, durationMs)
+    }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
 
     private fun importSourceOf(serviceId: String): ImportSource = when (serviceId) {
         ServiceIds.SPOTIFY -> ImportSource.SPOTIFY

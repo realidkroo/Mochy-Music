@@ -79,6 +79,7 @@ internal object Wire {
         val isCatalogSource: Boolean = false,
         val catalogBadge: String? = null,
         val linkHosts: List<String> = emptyList(),
+        val contributesExtraHomeShelves: Boolean = false,
     )
 
     val Empty = JsonObject(emptyMap())
@@ -151,6 +152,7 @@ internal object Wire {
         }
         if (module is ServiceIntegrationModule) {
             put("linkHosts", strings(module.linkHosts))
+            put("extraHomeShelves", module.contributesExtraHomeShelves)
         }
     }
 
@@ -180,6 +182,7 @@ internal object Wire {
         isCatalogSource = o.bool("isCatalogSource"),
         catalogBadge = o.text("catalogBadge"),
         linkHosts = o.strings("linkHosts"),
+        contributesExtraHomeShelves = o.bool("extraHomeShelves"),
     )
 
     private fun infoToJson(info: ModuleInfo) = buildJsonObject {

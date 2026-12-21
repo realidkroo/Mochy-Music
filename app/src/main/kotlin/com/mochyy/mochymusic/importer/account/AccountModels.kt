@@ -14,7 +14,6 @@ import com.mochyy.mochymusic.module.IntegrationCapability
 import com.mochyy.mochymusic.module.IntegrationPlaylist
 import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
-import com.mochyy.mochymusic.modules.security.validateSignInSpec
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -93,7 +92,7 @@ data class AccountService(
             webOrigins = emptyList(),
         )
 
-        private val builtIns = listOf(SPOTIFY, APPLE_MUSIC, TIDAL, YOUTUBE_MUSIC)
+        private val builtIns = listOf(SPOTIFY, APPLE_MUSIC, YOUTUBE_MUSIC, TIDAL)
         private val builtInModuleIds = setOf(ServiceIds.SPOTIFY, ServiceIds.APPLE_MUSIC)
 
         /** installed integration modules that can bring a library in through the existing import screens */
@@ -111,7 +110,7 @@ data class AccountService(
                         .thenBy { it.serviceId },
                 )
                 .mapNotNull { module ->
-                    val spec = validateSignInSpec(module.signIn ?: return@mapNotNull null, trusted = false) ?: return@mapNotNull null
+                    val spec = ServiceIntegrationBackend.validateSignIn(module, trusted = false) ?: return@mapNotNull null
                     AccountService(
                         route = module.serviceId,
                         label = module.info.name,

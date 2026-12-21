@@ -21,6 +21,7 @@ import com.mochyy.mochymusic.module.MultiLyricsModule
 import com.mochyy.mochymusic.module.bridge.BridgedModule
 import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.modules.ModuleMetadata
+import com.mochyy.mochymusic.modules.ModuleOrigin
 
 object RoutePublisher {
 
@@ -48,9 +49,17 @@ object RoutePublisher {
         )
         ModuleMetadata.sources = info.filter { it.adds(ModuleFeature.Metadata) }.mapNotNull { it.module as? MetadataModule }
         // an integration that's switched off can't sync, search or show up anywhere; its page finds it through the registry to sign in
+        val moduleDomains = list.associate { entry ->
+            entry.id to when (val origin = entry.origin) {
+                is ModuleOrigin.Pack -> origin.domains
+                is ModuleOrigin.Code -> origin.domains
+                else -> emptySet()
+            }
+        }
         ServiceIntegrationBackend.setModules(
             list.filter { it.enabled }.mapNotNull { SlotCandidates.integration(it.module) },
             list.associate { it.id to it.icon },
+            moduleDomains,
         )
     }
 
