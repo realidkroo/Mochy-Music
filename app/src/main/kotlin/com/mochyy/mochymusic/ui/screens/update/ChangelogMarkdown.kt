@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 
 private sealed interface MdBlock {
@@ -209,7 +211,7 @@ fun ChangelogMarkdown(
     strongColor: Color = Color.White,
     fontSize: TextUnit = 12.sp,
     lineHeight: TextUnit = 17.sp,
-    emptyText: String = "No changelog for this release.",
+    emptyText: String = stringResource(R.string.sweep2_changelog_empty),
 ) {
     val blocks = remember(markdown) { parseBlocks(markdown.trim()) }
 

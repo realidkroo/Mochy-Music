@@ -28,7 +28,7 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
             val fileLength = connection.contentLengthLong
             if (fileLength > ApkVerifier.MaxApkBytes) {
                 connection.disconnect()
-                DownloadNotificationManager.showDownloadFailed(version, "Update file exceeds maximum allowed size")
+                DownloadNotificationManager.showDownloadFailed(version, context.getString(R.string.s3_update_file_too_big))
                 return@withContext Result.failure()
             }
 
@@ -51,7 +51,7 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
                             totalBytesRead += bytesRead
                             if (totalBytesRead > ApkVerifier.MaxApkBytes) {
                                 downloadFile.delete()
-                                DownloadNotificationManager.showDownloadFailed(version, "Update file exceeded maximum allowed size")
+                                DownloadNotificationManager.showDownloadFailed(version, context.getString(R.string.s3_update_file_exceeded_max))
                                 return@withContext Result.failure()
                             }
                             outputStream.write(buffer, 0, bytesRead)
@@ -101,7 +101,7 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
                     targetApkFile.delete()
                     DownloadNotificationManager.showDownloadFailed(
                         version,
-                        e.message ?: "Failed to extract zip file"
+                        e.message ?: context.getString(R.string.s3_update_zip_extract_failed)
                     )
                     return@withContext Result.failure()
                 } finally {
@@ -112,7 +112,7 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
                 if (!extracted) {
                     DownloadNotificationManager.showDownloadFailed(
                         version,
-                        "Could not find APK in zip"
+                        context.getString(R.string.s3_update_apk_not_in_zip)
                     )
                     return@withContext Result.failure()
                 }
@@ -125,7 +125,7 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
                 finalFile.delete()
                 DownloadNotificationManager.showDownloadFailed(
                     version,
-                    "Update APK signature verification failed"
+                    context.getString(R.string.s3_update_apk_signature_failed)
                 )
                 return@withContext Result.failure()
             }

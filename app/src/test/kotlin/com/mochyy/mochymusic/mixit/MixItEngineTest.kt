@@ -294,6 +294,7 @@ class MixItEngineTest {
             assertTrue("${preset.title} out fade", applied.outFadeStart < applied.outFadeEnd)
             assertTrue("${preset.title} in fade", applied.inFadeStart < applied.inFadeEnd)
             val spec = MixItSpec.from(applied)
+            assertEquals(preset.title, spec.presetName)
             assertEquals(preset.outEffect, spec.outEffect)
             assertEquals(preset.inEffect, spec.inEffect)
             assertEquals(1f, spec.outVoiceLevel, 1e-4f)
@@ -380,7 +381,6 @@ class MixItEngineTest {
                 inFadeEnd = 0.85f,
                 bassSwap = true,
                 swapFrac = 0.5f,
-                label = fx.label,
             )
             val r = renderMixIt(spec, CrossmixRole.Outgoing)
             var maxJump = 0f
@@ -409,7 +409,6 @@ class MixItEngineTest {
                 inFadeEnd = 0.85f,
                 bassSwap = true,
                 swapFrac = 0.5f,
-                label = fx.label,
             )
             val r = renderMixIt(spec, CrossmixRole.Incoming)
             var maxJump = 0f
@@ -440,7 +439,7 @@ class MixItEngineTest {
             inFadeEnd = 0.15f,
             bassSwap = false,
             swapFrac = 0.5f,
-            label = "Stem Test",
+            presetName = "Stem Test",
         )
 
         // 1. Outgoing Voice cut reduces centered 1 kHz vocal signal cleanly
@@ -502,7 +501,7 @@ class MixItEngineTest {
             inFadeEnd = 0.45f,
             bassSwap = true,
             swapFrac = 0.5f,
-            label = "Bass Swap",
+            presetName = "Bass Swap",
         )
         // 16 beats @ 500ms = 8s starting at 2s -> swap at beat 8 = 6.0s
         val out = renderMixIt(spec, CrossmixRole.Outgoing, lengthBeats = 16f, hz = 60.0)
@@ -524,7 +523,7 @@ class MixItEngineTest {
             inFadeEnd = 0.7f,
             bassSwap = false,
             swapFrac = 0.6f,
-            label = "Custom",
+            presetName = "Custom",
         )
         val p = FxParams()
         // Outgoing holds 1.0 until 0.5 (beat 5 of 10), silent by 0.8 (beat 8 of 10)
@@ -668,7 +667,7 @@ class MixItEngineTest {
             inFadeEnd = 0.7f,
             bassSwap = true,
             swapFrac = 0.5f,
-            label = "T1",
+            presetName = "T1",
         )
         val t2Spec = MixItSpec(
             outEffect = MixItEffect.ECHO,
@@ -679,7 +678,7 @@ class MixItEngineTest {
             inFadeEnd = 0.8f,
             bassSwap = true,
             swapFrac = 0.5f,
-            label = "T2",
+            presetName = "T2",
             outVoiceLevel = 0.2f,
         )
 
@@ -794,7 +793,7 @@ class MixItEngineTest {
             inFadeEnd = 0.8f,
             bassSwap = false,
             swapFrac = 0.5f,
-            label = "Reset Test",
+            presetName = "Reset Test",
         )
         // First script fades out early via fadeOutNow() (driving internal outFade to 0)
         processor.arm(

@@ -170,13 +170,17 @@ internal fun plainPackProblem(context: Context, reason: String): String {
     val text = reason.lowercase()
     val api = Regex("module api (\\d+), mochy expects api (\\d+)").find(text)
     val id = when {
-        text.contains("couldn't be read") || text.contains("does not exist") -> R.string.modules_pack_unreadable
+        text.contains("couldn't be read") || text.contains("read pack file") || text.contains("malformed") ||
+            text.contains("does not exist") -> R.string.modules_pack_unreadable
         text.contains("exceeds") -> R.string.modules_pack_too_big
         text.contains("unsupported pack format") -> R.string.modules_pack_too_new
         api != null -> if (api.groupValues[1].toInt() > api.groupValues[2].toInt()) R.string.modules_pack_too_new else R.string.modules_pack_too_old
         text.contains("truncated") || text.contains("checksum") || text.contains("mismatch") || text.contains("missing") ||
-            text.contains("unindexed") || text.contains("corrupted") -> R.string.modules_pack_damaged
-        text.contains("unsafe entry") || text.contains("too many entries") -> R.string.modules_pack_unsafe
+            text.contains("unindexed") || text.contains("corrupted") || text.contains("verification failed") ->
+            R.string.modules_pack_damaged
+        text.contains("unsafe entry") || text.contains("too many entries") || text.contains("invalid pack id") ||
+            text.contains("invalid provider id") || text.contains("too many modules") || text.contains("bundled module") ->
+            R.string.modules_pack_unsafe
         text.contains("no providers") || text.contains("no compiled code") || text.contains("no code") -> R.string.modules_pack_empty
         text.contains("native libraries") -> R.string.modules_pack_native
         text.contains("android 8.1") -> R.string.modules_pack_needs_81

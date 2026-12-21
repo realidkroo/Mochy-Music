@@ -59,6 +59,7 @@ import com.mochyy.mochymusic.lyrics.LyricsUtils
 import com.mochyy.mochymusic.mixit.MixItBeatMatchMode
 import com.mochyy.mochymusic.mixit.MixItEffect
 import com.mochyy.mochymusic.mixit.MixItPlanner
+import com.mochyy.mochymusic.mixit.MixItPreset
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.SheetPillButton
@@ -349,7 +350,20 @@ private fun MixItEditorContent(
                             color = MixItColors.Gold,
                         )
                     }
-                    if (!draft.presetName.isNullOrBlank()) {
+                    val storedPreset = remember(draft.presetName) {
+                        MixItPreset.fromStoredName(draft.presetName)
+                    }
+                    if (storedPreset != null) {
+                        Text(
+                            text = stringResource(storedPreset.titleRes),
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.5.sp,
+                            color = MixItColors.TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else if (!draft.presetName.isNullOrBlank()) {
                         Text(
                             text = draft.presetName!!,
                             fontFamily = InterFontFamily,
@@ -469,8 +483,8 @@ private fun MixItEditorContent(
         ) {
             // Visual Beat-Match pill (shows BPM sync direction directly, zero nasty descriptions!)
             val bmInteraction = remember { MutableInteractionSource() }
-            val bmLabel = remember(tempoSummary) {
-                if (tempoSummary.detail.isNotBlank()) tempoSummary.detail else tempoSummary.title
+            val bmLabel = remember(tempoSummary, beatMode, draft.customSpeedRatio, context) {
+                MixItPlanner.tempoMatchLabel(context, tempoSummary, beatMode, draft.customSpeedRatio)
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -694,7 +708,11 @@ private fun TrackHeaderStrip(
                 }
             }
             val artistText = song.artists.joinToString { it.name }.ifBlank { "" }
-            val fxText = if (activeFx != MixItEffect.NONE) " · FX: ${activeFx.label}" else ""
+            val fxText = if (activeFx != MixItEffect.NONE) {
+                stringResource(R.string.mixit_fx_label, stringResource(activeFx.labelRes))
+            } else {
+                ""
+            }
             if (artistText.isNotBlank() || fxText.isNotBlank()) {
                 Text(
                     text = artistText + fxText,
@@ -731,7 +749,7 @@ private fun TrackArtThumb(url: String?) {
 private fun BpmOrLoadingChip(bpm: Float?, analyzing: Boolean) {
     when {
         bpm != null -> Text(
-            text = "${bpm.roundToInt()} BPM",
+            text = stringResource(R.string.aa_bpm, bpm.roundToInt().toString()),
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.SemiBold,
             fontSize = 10.sp,

@@ -190,7 +190,7 @@ fun UpdatePromptSheet(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${BuildConfig.APPLICATION_ID} · ${formatBytes(release.apkSizeBytes)}",
+                        text = "${BuildConfig.APPLICATION_ID} · ${formatBytes(release.apkSizeBytes, stringResource(R.string.final_unknown_size))}",
                         color = Color(0xFF9A9A9A),
                         fontSize = 11.sp,
                         maxLines = 1,

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Library import messages and toasts -->
+    <string name="msg_folder_access_lost">Couldn\'t keep access to that folder. Try picking it again.</string>
+    <string name="msg_folder_already_imported">Every song in that folder is already in your library</string>
+    <plurals name="msg_covers_restored">
+        <item quantity="one">Brought back %1$d cover</item>
+        <item quantity="other">Brought back %1$d covers</item>
+    </plurals>
+    <plurals name="msg_downloads_cancelled">
+        <item quantity="one">Cancelled %1$d download</item>
+        <item quantity="other">Cancelled %1$d downloads</item>
+    </plurals>
+    <plurals name="msg_removed_imported">
+        <item quantity="one">Removed %1$d song you imported</item>
+        <item quantity="other">Removed %1$d songs you imported</item>
+    </plurals>
+    <plurals name="msg_undid_last_import">
+        <item quantity="one">Undid your last import: %1$d song removed</item>
+        <item quantity="other">Undid your last import: %1$d songs removed</item>
+    </plurals>
+    <string name="msg_no_import_to_undo">There\'s no import to undo</string>
+    <plurals name="msg_removed_imported_from">
+        <item quantity="one">Removed %1$d song imported from %2$s</item>
+        <item quantity="other">Removed %1$d songs imported from %2$s</item>
+    </plurals>
+    <plurals name="msg_undid_last_local_import">
+        <item quantity="one">Undid your last local import: %1$d song removed</item>
+        <item quantity="other">Undid your last local import: %1$d songs removed</item>
+    </plurals>
+    <string name="msg_no_local_import_to_undo">There\'s no local import to undo</string>
+    <plurals name="msg_removed_local_songs">
+        <item quantity="one">Removed %1$d song. The files are still on your phone.</item>
+        <item quantity="other">Removed %1$d songs. The files are still on your phone.</item>
+    </plurals>
+
+    <!-- Service radio toasts and collection messages -->
+    <plurals name="msg_radio_started_tracks">
+        <item quantity="one">Started %1$s Radio (%2$d track)</item>
+        <item quantity="other">Started %1$s Radio (%2$d tracks)</item>
+    </plurals>
+    <string name="msg_radio_started_artist">Started %1$s Radio (%2$s)</string>
+    <plurals name="msg_radio_started_songs">
+        <item quantity="one">Started %1$s Radio (%2$d song)</item>
+        <item quantity="other">Started %1$s Radio (%2$d songs)</item>
+    </plurals>
+    <string name="msg_couldnt_load_from">Couldn\'t load from %1$s.</string>
+    <string name="msg_couldnt_read_tracks">Couldn\'t read tracks.</string>
+    <string name="msg_couldnt_read_playlist">Couldn\'t read playlist.</string>
+    <string name="msg_couldnt_read_album">Couldn\'t read album.</string>
+    <string name="msg_couldnt_read_link">Couldn\'t read that link.</string>
+    <string name="msg_all_time_history_playlist">%1$s All-Time History</string>
+
+    <!-- Service sync status -->
+    <string name="msg_offline_history_sync">Offline - history sync will resume when connected.</string>
+    <string name="msg_syncing_all_time_history">Syncing all-time history…</string>
+    <string name="msg_archiving_listening_history">Archiving listening history…</string>
+    <string name="msg_checking_liked_songs">Checking liked songs…</string>
+    <string name="msg_checking_playlists">Checking playlists…</string>
+    <plurals name="msg_history_up_to_date">
+        <item quantity="one">All-time history is up to date (%1$d archived listen).</item>
+        <item quantity="other">All-time history is up to date (%1$d archived listens).</item>
+    </plurals>
+    <plurals name="msg_history_added_listens">
+        <item quantity="one">Added %1$d new listen (%2$d total archived).</item>
+        <item quantity="other">Added %1$d new listens (%2$d total archived).</item>
+    </plurals>
+    <string name="msg_history_sync_failed">History sync failed.</string>
+    <string name="msg_syncing_service">Syncing %1$s…</string>
+    <string name="msg_sync_failed">Sync failed.</string>
+    <plurals name="msg_summary_listens_archived">
+        <item quantity="one">%1$d new listen archived</item>
+        <item quantity="other">%1$d new listens archived</item>
+    </plurals>
+    <plurals name="msg_summary_liked_songs_synced">
+        <item quantity="one">%1$d liked song synced</item>
+        <item quantity="other">%1$d liked songs synced</item>
+    </plurals>
+    <plurals name="msg_summary_playlists_updated">
+        <item quantity="one">%1$d playlist updated</item>
+        <item quantity="other">%1$d playlists updated</item>
+    </plurals>
+    <plurals name="msg_all_up_to_date">
+        <item quantity="one">Everything is up to date (%1$d archived listen).</item>
+        <item quantity="other">Everything is up to date (%1$d archived listens).</item>
+    </plurals>
+    <string name="msg_syncing_history_progress">Syncing history (%1$d/%2$d)…</string>
+    <string name="msg_syncing_liked_songs_progress">Syncing liked songs (%1$d/%2$d)…</string>
+    <string name="msg_syncing_playlist_progress">Syncing playlist %1$d/%2$d: %3$s…</string>
+
+    <!-- YouTube sync status -->
+    <string name="msg_yt_syncing">Syncing with YouTube Music…</string>
+    <string name="msg_yt_syncing_history">Syncing YouTube listening history…</string>
+    <string name="msg_yt_undoing_last_sync">Undoing the last sync…</string>
+    <string name="msg_yt_uploading_playlists">Uploading playlists to YouTube Music…</string>
+    <string name="msg_yt_cleaning_duplicates">Cleaning up duplicate playlists…</string>
+    <string name="msg_yt_clearing_synced">Clearing synced YouTube content…</string>
+    <string name="msg_yt_synced_library_history">Synced your YouTube Music library, playlists and history.</string>
+    <plurals name="msg_yt_synced_with_plays">
+        <item quantity="one">Synced. %1$d new play added from YouTube history.</item>
+        <item quantity="other">Synced. %1$d new plays added from YouTube history.</item>
+    </plurals>
+    <string name="msg_yt_synced_likes_library_playlists">Synced your likes, library and playlists.</string>
+    <string name="msg_yt_history_up_to_date">Your listening history is already up to date.</string>
+    <plurals name="msg_yt_plays_copied">
+        <item quantity="one">%1$d new play copied from YouTube Music.</item>
+        <item quantity="other">%1$d new plays copied from YouTube Music.</item>
+    </plurals>
+    <string name="msg_yt_all_playlists_synced">Every local playlist is already synced with YouTube Music.</string>
+    <string name="msg_yt_uploading_playlist_progress">Uploading \"%1$s\" (%2$d/%3$d)</string>
+    <plurals name="msg_yt_uploaded_playlists">
+        <item quantity="one">Uploaded %1$d playlist to YouTube Music.</item>
+        <item quantity="other">Uploaded %1$d playlists to YouTube Music.</item>
+    </plurals>
+    <string name="msg_yt_upload_failed_suffix">Failed: %1$s.</string>
+    <string name="msg_yt_duplicates_checked">Checked for and removed any duplicate synced playlists.</string>
+    <string name="msg_yt_cleared_synced_content">Cleared synced YouTube likes, library items and playlists from this phone.</string>
+    <string name="msg_yt_sign_in_first">Sign in to YouTube Music first.</string>
+    <string name="msg_yt_offline_queued">No internet connection. Changes are queued for when you\'re back online.</string>
+    <string name="msg_yt_something_wrong">Something went wrong: %1$s</string>
+
+    <!-- Import progress labels and account collection labels -->
+    <string name="msg_liking_songs_on_youtube">Liking songs on YouTube</string>
+    <string name="msg_liked_songs_youtube_retry">Liked songs (%1$d will retry on next sync)</string>
+    <string name="msg_adding_to_playlist_youtube">Adding to \"%1$s\" on YouTube</string>
+    <string name="msg_creating_playlist_youtube">Creating \"%1$s\" on YouTube</string>
+    <string name="msg_library_songs">Library songs</string>
+    <string name="msg_untitled_playlist">Untitled playlist</string>
+    <string name="msg_imports_as_liked_songs">Imports as Liked songs</string>
+    <string name="msg_apple_library_songs_subtitle">Every song in your library, into Library → Songs</string>
+    <string name="msg_tidal_my_tracks">My Tracks</string>
+    <string name="msg_tidal_favorite_tracks">Your favorite tracks</string>
+    <string name="msg_tidal_saved_playlist">Saved playlist</string>
+</resources>

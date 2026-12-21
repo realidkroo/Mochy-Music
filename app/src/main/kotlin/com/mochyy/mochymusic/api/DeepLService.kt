@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.api
 
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -36,7 +38,7 @@ object DeepLService {
         var currentAttempt = 0
 
         if (text.isBlank()) {
-            return@withContext Result.failure(Exception("Input text is empty"))
+            return@withContext Result.failure(Exception(App.string(R.string.s3_translate_input_empty)))
         }
 
         val lines = text.lines()
@@ -95,7 +97,7 @@ object DeepLService {
                     } catch (e: Exception) {
                         "HTTP ${response.code}: ${response.message}"
                     }
-                    return@withContext Result.failure(Exception("Translation failed: $errorMsg"))
+                    return@withContext Result.failure(Exception(App.string(R.string.s3_translate_failed_reason, errorMsg)))
                 }
 
                 if (responseBody == null) {
@@ -130,6 +132,6 @@ object DeepLService {
             currentAttempt++
             kotlinx.coroutines.delay(1000L * currentAttempt)
         }
-        return@withContext Result.failure(Exception("Max retries exceeded"))
+        return@withContext Result.failure(Exception(App.string(R.string.s3_translate_max_retries)))
     }
 }

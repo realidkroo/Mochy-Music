@@ -12,6 +12,7 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.media3.database.DatabaseProvider
 import com.mochyy.mochymusic.BuildConfig
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.di.ApplicationScope
 import com.mochyy.mochymusic.playback.DownloadUtil
@@ -74,7 +75,7 @@ class TransferExporter @Inject constructor(
                 .onSuccess { _status.value = TransferExportStatus.Done }
                 .onFailure {
                     Timber.e(it, "User data export failed")
-                    _status.value = TransferExportStatus.Failed(it.message ?: "Couldn't export. Try again.")
+                    _status.value = TransferExportStatus.Failed(it.message ?: context.getString(R.string.s3_transfer_export_failed_retry))
                 }
         }
     }
@@ -94,7 +95,7 @@ class TransferExporter @Inject constructor(
 
     // one export at a time, in a scratch folder that's always cleaned up, failing with a message ready to show
     private suspend fun exclusive(block: suspend (work: File) -> TransferManifest): Result<TransferManifest> = withContext(Dispatchers.IO) {
-        if (!running.tryLock()) return@withContext Result.failure(TransferException("An export is already running."))
+        if (!running.tryLock()) return@withContext Result.failure(TransferException(context.getString(R.string.s3_transfer_export_running)))
         val work = File(context.cacheDir, "transfer_export").apply { deleteRecursively(); mkdirs() }
         try {
             runCatching { block(work) }
@@ -105,8 +106,8 @@ class TransferExporter @Inject constructor(
                     }
                     throw when {
                         error is TransferException -> error
-                        noSpace -> TransferException("Not enough free space to export. Free up some space and try again.", error)
-                        else -> TransferException("Couldn't export. Try picking another folder and try again.", error)
+                        noSpace -> TransferException(context.getString(R.string.s3_transfer_export_no_space), error)
+                        else -> TransferException(context.getString(R.string.s3_transfer_export_failed), error)
                     }
                 }
         } finally {
@@ -122,7 +123,7 @@ class TransferExporter @Inject constructor(
             ?: runCatching {
                 context.contentResolver.openFileDescriptor(target, "w")?.let { ParcelFileDescriptor.AutoCloseOutputStream(it) }
             }.getOrNull()
-            ?: throw TransferException("Couldn't open the file you picked. Try picking another folder.")
+            ?: throw TransferException(context.getString(R.string.s3_transfer_export_open_failed))
 
     private suspend fun pack(work: File, withSongs: Boolean, onProgress: (Float) -> Unit, open: () -> OutputStream): TransferManifest {
         onProgress(0f)
@@ -197,7 +198,7 @@ class TransferExporter @Inject constructor(
             if (stream is FileOutputStream) runCatching { stream.fd.sync() }
         }
         if (counting.bytesWritten <= 0L) {
-            throw TransferException("Export produced an empty file. Try picking another folder.")
+            throw TransferException(context.getString(R.string.s3_transfer_export_empty))
         }
         onProgress(1f)
         return manifest

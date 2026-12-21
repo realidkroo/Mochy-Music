@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Clipboard labels -->
+    <string name="final_clipboard_streaming_link">Liên kết phát trực tuyến</string>
+    <string name="final_clipboard_room">Mã phòng Mochy</string>
+
+    <!-- Account import -->
+    <string name="final_account_getting_ready">Đang chuẩn bị…</string>
+    <string name="final_account_reading_library">Đang đọc thư viện %1$s của bạn…</string>
+    <string name="final_account_couldnt_read_library">Không thể đọc thư viện %1$s của bạn.</string>
+    <string name="final_account_couldnt_read_library_generic">Không thể đọc thư viện của bạn.</string>
+    <string name="final_account_reading_playlist">Đang đọc \"%1$s\"</string>
+    <string name="final_account_signed_out_while_reading">%1$s đã đăng xuất tài khoản của bạn trong khi đọc. Hãy đăng nhập lại.</string>
+    <string name="final_account_couldnt_read_named">Không thể đọc %1$s.</string>
+    <string name="final_account_couldnt_read_those_playlists">Không thể đọc các danh sách phát đó.</string>
+    <string name="final_account_couldnt_read_warning">Không thể đọc: %1$s. Phần còn lại vẫn nhập bình thường.</string>
+    <string name="final_account_couldnt_read_playlists_on">Không thể đọc danh sách phát của bạn trên %1$s.</string>
+    <string name="final_account_couldnt_read_playlists_generic">Không thể đọc danh sách phát của bạn.</string>
+    <string name="final_account_couldnt_read_playlist_named">Không thể đọc \"%1$s\".</string>
+    <string name="final_account_couldnt_read_playlist_on">Không thể đọc \"%1$s\" trên %2$s.</string>
+    <string name="final_account_couldnt_read_playlist_from">Không thể đọc \"%1$s\" từ %2$s.</string>
+    <string name="final_account_by_owner">bởi %1$s</string>
+    <string name="final_account_liked_songs">Bài hát đã thích</string>
+
+    <!-- Sync status labels -->
+    <string name="final_sync_starting">Đang bắt đầu đồng bộ…</string>
+    <string name="final_sync_liked_songs">Đang đồng bộ bài hát đã thích</string>
+    <string name="final_sync_library_songs">Đang đồng bộ bài hát trong thư viện</string>
+    <string name="final_sync_uploaded_songs">Đang đồng bộ bài hát đã tải lên</string>
+    <string name="final_sync_liked_albums">Đang đồng bộ album đã thích</string>
+    <string name="final_sync_uploaded_albums">Đang đồng bộ album đã tải lên</string>
+    <string name="final_sync_artist_subs">Đang đồng bộ nghệ sĩ đã đăng ký</string>
+    <string name="final_sync_playlists">Đang đồng bộ danh sách phát</string>
+    <string name="final_sync_youtube_history">Đang đồng bộ lịch sử YouTube</string>
+    <string name="final_sync_clearing">Đang xóa nội dung đã đồng bộ</string>
+
+    <!-- CSV and shared audio import -->
+    <string name="final_csv_no_songs_found">Không tìm thấy bài hát nào. Tệp không hợp lệ hoặc không có bài hát nào khớp.</string>
+    <string name="final_shared_audio_import_failed">Không thể nhập mục đó</string>
+    <plurals name="final_shared_audio_imported">
+        <item quantity="one">Đã nhập %1$d bài hát vào Mochy</item>
+        <item quantity="other">Đã nhập %1$d bài hát vào Mochy</item>
+    </plurals>
+
+    <!-- Bundled module zip checks -->
+    <string name="final_pack_bundled_not_found">Không tìm thấy tệp</string>
+    <string name="final_pack_bundled_too_big">Tệp lớn hơn 40 MB</string>
+    <string name="final_pack_bundled_not_zip">Đây không phải tệp zip đọc được</string>
+    <string name="final_pack_bundled_too_many_files">Có quá nhiều tệp</string>
+    <string name="final_pack_bundled_unsafe_path">Có đường dẫn tệp không an toàn: %1$s</string>
+    <string name="final_pack_bundled_code_inside">Chứa mã hoặc tệp lưu trữ khác bên trong: %1$s</string>
+    <string name="final_pack_bundled_unpacks_too_big">Khi giải nén vượt quá 160 MB</string>
+    <string name="final_pack_bundled_manifest_too_big">Tệp manifest.json quá lớn</string>
+    <string name="final_pack_bundled_manifest_invalid">Tệp manifest.json không phải JSON hợp lệ</string>
+    <string name="final_pack_bundled_no_manifest">Không có tệp manifest.json</string>
+    <string name="final_pack_bundled_brings_code">Nó mang mã riêng và gói chỉ có thể mang các module sống trên điện thoại</string>
+    <string name="final_pack_bundled_brings_link">Nó mang liên kết máy chủ và gói chỉ có thể mang các module sống trên điện thoại</string>
+
+    <!-- Shader security checks -->
+    <string name="final_shader_empty">Shader trống</string>
+    <string name="final_shader_too_big">Shader vượt quá %1$d KB</string>
+    <string name="final_shader_control_chars">Shader chứa ký tự điều khiển không hợp lệ</string>
+    <string name="final_shader_directive">Không cho phép chỉ thị tiền xử lý trong shader của module</string>
+    <string name="final_shader_unbounded_while">Không cho phép vòng lặp while/do không giới hạn trong shader của module</string>
+    <string name="final_shader_too_many_loops">Quá nhiều vòng lặp trong shader của module (tối đa %1$d)</string>
+    <string name="final_shader_unbounded_for">Không cho phép vòng lặp for không có giới hạn trong shader của module</string>
+    <string name="final_shader_loop_bound">Giới hạn vòng lặp for vượt quá mức của hộp cát (%1$d)</string>
+    <string name="final_shader_too_many_samples">Quá nhiều lệnh lấy mẫu trong shader (tối đa %1$d)</string>
+
+    <!-- Update size fallback -->
+    <string name="final_unknown_size">không rõ dung lượng</string>
+
+    <!-- GL fallback and surface errors -->
+    <string name="final_gl_unavailable">Thiết bị này không hỗ trợ OpenGL ES 3.0</string>
+    <string name="final_gl_compile_timeout">Hết thời gian biên dịch shader</string>
+    <string name="final_gl_compile_failed">Biên dịch thất bại</string>
+    <string name="final_gl_link_failed">Liên kết thất bại</string>
+    <string name="final_surface_engine_error">Lỗi engine</string>
+
+    <!-- Player and home style labels -->
+    <string name="final_home_style_mochyy">Mochyy</string>
+    <string name="final_home_style_listen_now">Nghe ngay</string>
+    <string name="final_playlist_style_flow">Dòng chảy</string>
+    <string name="final_playlist_style_minimal">Tối giản</string>
+    <string name="final_player_style_flagship">Flagship</string>
+    <string name="final_player_style_ipod">iPod</string>
+    <string name="final_player_style_poster">Poster</string>
+    <string name="final_player_style_timeline">Timeline</string>
+    <string name="final_player_style_lyrics">Lời bài hát</string>
+    <string name="final_player_style_lyrics_stage">Sân khấu lời</string>
+    <string name="final_player_style_bedside_clock">Đồng hồ đầu giường</string>
+    <string name="final_player_style_big_clock">Đồng hồ lớn</string>
+    <string name="final_player_style_bedside">Đầu giường</string>
+    <string name="final_player_style_module">Mô-đun</string>
+    <string name="final_bottom_bar_stack">Xếp chồng</string>
+
+    <!-- Safe app settings labels -->
+    <string name="final_safe_title_bottombar">Kính thanh dưới</string>
+    <string name="final_safe_title_dynamictheme">Chủ đề động</string>
+    <string name="final_safe_title_playerstyle">Kiểu trình phát</string>
+    <string name="final_safe_title_homestyle">Kiểu trang chủ</string>
+    <string name="final_safe_title_playliststyle">Kiểu danh sách phát</string>
+    <string name="final_safe_title_coverrounding">Bo tròn ảnh bìa</string>
+    <string name="final_safe_title_playerbackground">Nền trình phát</string>
+    <string name="final_safe_title_flagshipbackground">Nền Flagship</string>
+    <string name="final_safe_title_animations">Hoạt ảnh</string>
+    <string name="final_safe_title_slimnavbar">Thanh điều hướng mảnh</string>
+    <string name="final_safe_title_playernavbar">Thanh điều hướng trên trình phát</string>
+    <string name="final_safe_title_highrefreshrate">Tần số quét cao</string>
+    <string name="final_safe_title_lyricsglow">Phát sáng lời bài hát</string>
+    <string name="final_safe_title_floatinglyrics">Bong bóng lời bài hát nổi</string>
+    <string name="final_safe_title_carlyrics">Lời bài hát trên ô tô</string>
+    <string name="final_safe_title_youtubebackground">Nền video YouTube</string>
+    <string name="final_safe_title_studioforvideos">Âm thanh studio cho video nhạc</string>
+    <string name="final_safe_title_autoloadmore">Tự động tải thêm</string>
+    <string name="final_safe_title_crossmixmode">Chế độ chuyển bài</string>
+    <string name="final_safe_title_hideupdatenotice">Ẩn thông báo cập nhật</string>
+    <string name="final_safe_title_lyricsorderoverride">Ghi đè cách sắp xếp lời bài hát</string>
+    <string name="final_safe_title_showartistdescription">Mô tả nghệ sĩ</string>
+    <string name="final_safe_title_showartistsubscribers">Số người đăng ký của nghệ sĩ</string>
+    <string name="final_safe_title_showartistvideo">Chuyển động ảnh bìa nghệ sĩ</string>
+    <string name="final_safe_title_hiresoutput">Đầu ra float Hi-res</string>
+
+    <string name="final_safe_desc_blur">Kính mờ và làm mờ hậu cảnh trên toàn ứng dụng</string>
+    <string name="final_safe_desc_progressiveblur">Hiệu ứng mờ chuyển sắc mượt ở thanh trên và dưới</string>
+    <string name="final_safe_desc_blurquality">Cân bằng giữa độ sắc nét của kính và hiệu năng</string>
+    <string name="final_safe_desc_blurstrength">Bán kính làm mờ kính hậu cảnh</string>
+    <string name="final_safe_desc_elementblur">Làm mờ dòng lời bài hát, hiệu ứng chuyển cảnh và menu đang mở</string>
+    <string name="final_safe_desc_bottombar">Kính mờ hoặc shader của module giao diện đang bật</string>
+    <string name="final_safe_desc_pureblack">Bề mặt đen thuần AMOLED</string>
+    <string name="final_safe_desc_dynamictheme">Nhuộm màu ứng dụng theo ảnh bìa hiện tại</string>
+    <string name="final_safe_desc_playerstyle">Chọn bố cục trình phát đầy đủ</string>
+    <string name="final_safe_desc_homestyle">Bố cục phía trên của tab Trang chủ</string>
+    <string name="final_safe_desc_playliststyle">Bố cục phần đầu cho danh sách phát và album</string>
+    <string name="final_safe_desc_coverrounding">Bán kính bo góc ảnh bìa album</string>
+    <string name="final_safe_desc_playerbackground">Kiểu hậu cảnh phía sau các điều khiển</string>
+    <string name="final_safe_desc_flagshipbackground">Kiểu hậu cảnh cho trình phát Flagship</string>
+    <string name="final_safe_desc_animations">Chuyển động giao diện và hiệu ứng chuyển cảnh mượt</string>
+    <string name="final_safe_desc_animationspeed">Điều chỉnh thời lượng chuyển cảnh</string>
+    <string name="final_safe_desc_slimnavbar">Viên tab dưới gọn hơn</string>
+    <string name="final_safe_desc_playerstatusbar">Hiện thanh trạng thái phía trên trình phát đang mở</string>
+    <string name="final_safe_desc_playernavbar">Hiện thanh điều hướng hệ thống dưới trình phát đang mở</string>
+    <string name="final_safe_desc_swipedownanywhere">Kéo xuống ở bất kỳ đâu trên trình phát để đóng</string>
+    <string name="final_safe_desc_swipeupfollows">Kéo trình phát thu nhỏ mượt mà theo ngón tay</string>
+    <string name="final_safe_desc_highrefreshrate">Dùng 90/120 Hz trong các hoạt ảnh trình phát mượt mà</string>
+    <string name="final_safe_desc_lyricsmotion">Cách dòng lời đang hát chuyển động</string>
+    <string name="final_safe_desc_lyricsbloom">Thêm lớp phát sáng mềm cho lời bài hát đang hát</string>
+    <string name="final_safe_desc_lyricssoftlight">Nhuộm nhẹ màu ảnh bìa cho lời bài hát không hoạt động</string>
+    <string name="final_safe_desc_lyricsglow">Làm nổi bật từ đang hát bằng hiệu ứng phát sáng</string>
+    <string name="final_safe_desc_lyricstextsize">Cỡ chữ cơ bản của dòng lời bài hát</string>
+    <string name="final_safe_desc_lyricslinespacing">Khoảng cách dọc giữa các dòng lời bài hát</string>
+    <string name="final_safe_desc_floatinglyrics">Hiện lời bài hát đồng bộ đè lên ứng dụng khác</string>
+    <string name="final_safe_desc_carlyrics">Hiện dòng lời đang hát trên Android Auto</string>
+    <string name="final_safe_desc_romanizeasmain">Hiện chữ phiên âm làm dòng lời chính</string>
+    <string name="final_safe_desc_translatelyrics">Hiện dòng dịch bên dưới lời bài hát</string>
+    <string name="final_safe_desc_youtubecaptiontranslation">Dùng bản dịch phụ đề do người dùng tải lên YouTube</string>
+    <string name="final_safe_desc_synclyricstovideo">Căn chỉnh thời gian lời bài hát với phần mở đầu video</string>
+    <string name="final_safe_desc_formatbadge">Hiện huy hiệu codec cạnh tên bài hát</string>
+    <string name="final_safe_desc_formatsamplerate">Bao gồm tần số lấy mẫu trong huy hiệu định dạng</string>
+    <string name="final_safe_desc_animatedcanvas">Chuyển động lặp của ảnh bìa trên trình phát</string>
+    <string name="final_safe_desc_canvaswifionly">Chỉ truyền ảnh bìa chuyển động qua Wi-Fi</string>
+    <string name="final_safe_desc_canvasbestquality">Ưu tiên ảnh bìa chuyển động có độ phân giải cao nhất</string>
+    <string name="final_safe_desc_youtubebackground">Hiện video YouTube tương ứng phía sau trình phát</string>
+    <string name="final_safe_desc_disablevideoautoplay">Giữ video nhạc ở ảnh bìa thay vì tự động phát</string>
+    <string name="final_safe_desc_studioforvideos">Ưu tiên bản phát hành studio hơn âm thanh video nhạc</string>
+    <string name="final_safe_desc_videoquality">Độ phân giải ưa thích cho video nhạc</string>
+    <string name="final_safe_desc_skipsilence">Cắt bỏ các khoảng lặng khi phát nhạc</string>
+    <string name="final_safe_desc_audionormalization">Cân bằng độ lớn âm lượng giữa các bài hát</string>
+    <string name="final_safe_desc_persistentqueue">Khôi phục hàng đợi và bài hát khi mở lại ứng dụng</string>
+    <string name="final_safe_desc_persistentshuffle">Giữ phát ngẫu nhiên cho hàng đợi mới</string>
+    <string name="final_safe_desc_autoloadmore">Tiếp tục phát radio khi hàng đợi kết thúc</string>
+    <string name="final_safe_desc_mixwithotherapps">Không tạm dừng khi ứng dụng khác phát âm thanh</string>
+    <string name="final_safe_desc_resumeonbluetooth">Tự động phát khi kết nối tai nghe</string>
+    <string name="final_safe_desc_pauseonmute">Tạm dừng nhạc khi âm lượng đa phương tiện về 0</string>
+    <string name="final_safe_desc_keepplayingwhenclosed">Tiếp tục phát sau khi vuốt đóng ứng dụng</string>
+    <string name="final_safe_desc_dontskiponfailure">Giữ nguyên bài hát thay vì bỏ qua luồng phát bị lỗi</string>
+    <string name="final_safe_desc_keepscreenon">Ngăn màn hình tắt khi trình phát đang mở</string>
+    <string name="final_safe_desc_crossmixmode">Crossmix hoặc crossfade giữa các bài hát</string>
+    <string name="final_safe_desc_skipblend">Chuyển mượt bằng crossfade khi chuyển bài thủ công</string>
+    <string name="final_safe_desc_offlinemode">Chỉ phát các bài hát đã tải xuống và lưu đệm</string>
+    <string name="final_safe_desc_datasaver">Dùng âm thanh nhẹ hơn và tạm dừng video/canvas</string>
+    <string name="final_safe_desc_datasavermobileonly">Chỉ bật tiết kiệm dữ liệu trên mạng di động</string>
+    <string name="final_safe_desc_hideexplicit">Lọc bài hát nhạy cảm khỏi trang duyệt và nghệ sĩ</string>
+    <string name="final_safe_desc_hidevideosongs">Lọc video nhạc khỏi kệ nghệ sĩ</string>
+    <string name="final_safe_desc_albumsfromlikedsongs">Hiện album của các bài hát đã thích trong Thư viện</string>
+    <string name="final_safe_desc_localautometadata">Khớp tệp trên máy với ảnh bìa và lời bài hát</string>
+    <string name="final_safe_desc_hideupdatenotice">Ẩn các thông báo cập nhật nổi lên</string>
+    <string name="final_safe_desc_pausesearchhistory">Ngừng ghi lại tìm kiếm mới</string>
+    <string name="final_safe_desc_pauselistenhistory">Ngừng ghi lại lịch sử nghe</string>
+    <string name="final_safe_desc_lyricsorderoverride">Tuân thủ nghiêm ngặt thứ tự nhà cung cấp</string>
+    <string name="final_safe_desc_showartistdescription">Hiện tiểu sử nghệ sĩ trên trang nghệ sĩ</string>
+    <string name="final_safe_desc_showartistsubscribers">Hiện số người đăng ký trên trang nghệ sĩ</string>
+    <string name="final_safe_desc_showmonthlylisteners">Hiện số người nghe hàng tháng</string>
+    <string name="final_safe_desc_showartistvideo">Phát chuyển động biên tập trên ảnh bìa nghệ sĩ</string>
+    <string name="final_safe_desc_audioquality">Mức chất lượng phát trực tuyến ưa thích</string>
+    <string name="final_safe_desc_downloadquality">Chất lượng cho các bản tải xuống từ YouTube</string>
+    <string name="final_safe_desc_preferusbdac">Định tuyến phát nhạc tới DAC USB đã kết nối</string>
+    <string name="final_safe_desc_hiresoutput">Giữ độ chính xác 24-bit trên các đầu ra được hỗ trợ</string>
+    <string name="final_safe_desc_hifiresampler">Dùng lấy mẫu lại sinc chất lượng cao</string>
+    <string name="final_safe_desc_spatialaudio">Bật xử lý âm thanh không gian</string>
+    <string name="final_safe_desc_musichaptics">Rung phản hồi đồng bộ với nội dung đang phát</string>
+
+    <string name="final_safe_opt_frosted">Mờ sương</string>
+    <string name="final_safe_opt_2160p">2160p</string>
+    <string name="final_safe_opt_1440p">1440p</string>
+    <string name="final_safe_opt_1080p">1080p</string>
+    <string name="final_safe_opt_720p">720p</string>
+    <string name="final_safe_opt_480p">480p</string>
+    <string name="final_safe_opt_360p">360p</string>
+    <string name="final_safe_opt_dolby_atmos">Dolby Atmos</string>
+
+    <!-- Module account status labels -->
+    <string name="final_no_account_needed">Không cần tài khoản</string>
+    <string name="final_server_reachable">máy chủ phản hồi</string>
+    <string name="final_servers_reachable_count">%1$d/%2$d máy chủ phản hồi</string>
+
+    <!-- Remaining settings search aliases -->
+    <string name="final_settings_search_preload_whole_mobile">Cả bài trên dữ liệu di động</string>
+    <string name="final_settings_search_preload_ahead_mobile">Số bài phía trước trên dữ liệu di động</string>
+    <string name="final_settings_search_preload_seconds_mobile">Số giây trên dữ liệu di động</string>
+    <string name="final_settings_search_provider_order">Thứ tự nguồn phát</string>
+    <string name="final_settings_search_page_module_manager">Quản lý Mô-đun</string>
+</resources>

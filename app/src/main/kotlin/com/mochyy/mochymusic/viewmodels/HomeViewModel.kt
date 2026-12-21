@@ -62,6 +62,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import com.mochyy.mochymusic.constants.LastPlayedLikedSongsTimeKey
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.screens.recap.RecapStrings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -276,8 +277,8 @@ class HomeViewModel @Inject constructor(
                             is com.mochyy.mochymusic.db.entities.Playlist -> com.mochyy.mochymusic.module.catalog.PlaylistItem(
                                 id = item.id,
                                 title = item.title,
-                                author = Artist(name = "Local Playlist", id = null),
-                                songCountText = item.songCount.toString() + " songs",
+                                author = Artist(name = context.getString(R.string.ui_local_playlist), id = null),
+                                songCountText = context.resources.getQuantityString(R.plurals.n_song, item.songCount, item.songCount),
                                 thumbnail = item.thumbnails.firstOrNull() ?: "",
                                 playEndpoint = null,
                                 shuffleEndpoint = null,
@@ -308,8 +309,8 @@ class HomeViewModel @Inject constructor(
                             is com.mochyy.mochymusic.db.entities.Playlist -> com.mochyy.mochymusic.module.catalog.PlaylistItem(
                                 id = item.id,
                                 title = item.title,
-                                author = Artist(name = "Local Playlist", id = null),
-                                songCountText = item.songCount.toString() + " songs",
+                                author = Artist(name = context.getString(R.string.ui_local_playlist), id = null),
+                                songCountText = context.resources.getQuantityString(R.plurals.n_song, item.songCount, item.songCount),
                                 thumbnail = item.thumbnails.firstOrNull() ?: "",
                                 playEndpoint = null,
                                 shuffleEndpoint = null,
@@ -325,7 +326,7 @@ class HomeViewModel @Inject constructor(
             filled
         }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
-    val accountName = MutableStateFlow("Guest")
+    val accountName = MutableStateFlow(context.getString(R.string.ui_account_guest))
     val accountImageUrl = MutableStateFlow<String?>(null)
 
     fun togglePin(item: CatalogItem) {
@@ -1359,6 +1360,7 @@ class HomeViewModel @Inject constructor(
     }
 
     init {
+        RecapStrings.bind(context)
 
         // every finished import brings new songs, playlists and likes: rebuild Home around them
         viewModelScope.launch {
@@ -1429,7 +1431,7 @@ class HomeViewModel @Inject constructor(
                         // the first load() fetches these itself, a later sign-in has to do it here
                         if (signedInLater) loadAccountPlaylists()
                     } else {
-                        accountName.value = "Guest"
+                        accountName.value = context.getString(R.string.ui_account_guest)
                         accountImageUrl.value = null
                         accountPlaylists.value = null
                     }

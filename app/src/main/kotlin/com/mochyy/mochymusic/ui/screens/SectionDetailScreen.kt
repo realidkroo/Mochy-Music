@@ -1,5 +1,6 @@
 package com.mochyy.mochymusic.ui.screens
 
+import android.content.Context
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -21,7 +22,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -88,6 +91,7 @@ fun SectionDetailScreen(
 
     val playerConnection = LocalPlayerConnection.current ?: return
     val menuState = LocalMenuState.current
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsState()
@@ -148,10 +152,10 @@ fun SectionDetailScreen(
         }
         ids.entries.sortedByDescending { it.value.second }.take(10).map { FeaturedArtistUi(it.key, it.value.first) }
     }
-    val visible = remember(items, query.text) {
+    val visible = remember(context, items, query.text) {
         val q = query.text.trim()
         if (q.isEmpty()) items else items.filter { item ->
-            val (name, sub) = rowText(item)
+            val (name, sub) = rowText(context, item)
             name.contains(q, ignoreCase = true) || sub.contains(q, ignoreCase = true)
         }
     }
@@ -219,7 +223,7 @@ fun SectionDetailScreen(
     GeneratedPlaylistPage(
         title = title,
         coverUrl = coverUrl,
-        stats = if (songCount > 0) generatedStats(songCount, totalSeconds) else "${items.size} items",
+        stats = if (songCount > 0) generatedStats(songCount, totalSeconds) else pluralStringResource(R.plurals.ui_items_count, items.size, items.size),
         lazyListState = lazyListState,
         contentPadding = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom)
             .union(WindowInsets.ime).asPaddingValues(),
@@ -228,7 +232,7 @@ fun SectionDetailScreen(
         onShuffleClick = { playAll(shuffled = true) },
         query = query,
         onQueryChange = { query = it },
-        searchPlaceholder = "Search in $title",
+        searchPlaceholder = stringResource(R.string.ui_search_in, title),
         onBackClick = { navController.navigateUp() },
         onBackLongClick = { navController.backToMain() },
         creator = accountName,
@@ -242,7 +246,7 @@ fun SectionDetailScreen(
             key = { index, item -> "${rowKey(item)}_$index" },
             contentType = { _, item -> if (item is Song || item is SongItem) "track" else "entity" },
         ) { position, item ->
-            val (name, sub) = rowText(item)
+            val (name, sub) = rowText(context, item)
             val id = rowKey(item)
             val row: @Composable () -> Unit = {
                 val active = id == mediaMetadata?.id || (item is AlbumItem && item.id == mediaMetadata?.album?.id)
@@ -340,7 +344,7 @@ private fun rowThumbnail(item: Any): String? = when (item) {
 }?.takeIf { it.isNotEmpty() }
 
 /** title and the line under it */
-private fun rowText(item: Any): Pair<String, String> = when (item) {
+private fun rowText(context: Context, item: Any): Pair<String, String> = when (item) {
     is Song -> item.song.title to "${item.artists.joinToString { it.name }} • ${makeTimeString(item.song.duration * 1000L)}"
     is SongItem -> item.title to listOfNotNull(
         item.artists.joinToString { it.name }.ifBlank { null },
@@ -350,13 +354,13 @@ private fun rowText(item: Any): Pair<String, String> = when (item) {
         item.artists.joinToString { it.name }.ifBlank { null },
         item.album.year?.toString(),
     ).joinToString(" • ")
-    is Playlist -> item.playlist.name to "${item.songCount} songs"
-    is Artist -> item.title to "Artist"
+    is Playlist -> item.playlist.name to context.resources.getQuantityString(R.plurals.n_song, item.songCount, item.songCount)
+    is Artist -> item.title to context.getString(R.string.item_kind_artist)
     is AlbumItem -> item.title to listOfNotNull(
         item.artists?.joinToString { it.name }?.ifBlank { null },
         item.year?.toString(),
     ).joinToString(" • ")
-    is ArtistItem -> item.title to "Artist"
+    is ArtistItem -> item.title to context.getString(R.string.item_kind_artist)
     is PlaylistItem -> item.title to listOfNotNull(item.author?.name, item.songCountText).joinToString(" • ")
     else -> "" to ""
 }

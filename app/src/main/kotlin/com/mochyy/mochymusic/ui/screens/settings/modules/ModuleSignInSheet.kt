@@ -41,7 +41,7 @@ fun PopupSheetState.showModuleSignInSheet(module: MochyModule, viewModel: Module
     val id = module.info.id
     val trusted = (id == ServiceIds.APPLE_MUSIC || id == ServiceIds.SPOTIFY) && viewModel.isOfficialOrBuiltIn(id)
     if (!isAllowedSignInUrl(spec.startUrl, trusted) || spec.sessionOrigins.any { !isAllowedSignInUrl(it, trusted) }) {
-        onDone(AccountState.Expired("lol nice try"))
+        onDone(AccountState.Expired(com.mochyy.mochymusic.App.string(R.string.s3_sign_in_blocked)))
         return
     }
     val importService = when (id) {

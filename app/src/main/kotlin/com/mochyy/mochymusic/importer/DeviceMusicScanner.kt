@@ -11,6 +11,7 @@ import android.os.Build
 import android.provider.MediaStore
 import androidx.compose.runtime.Immutable
 import androidx.core.content.ContextCompat
+import com.mochyy.mochymusic.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -104,7 +105,7 @@ object DeviceMusicScanner {
                         if (externalUri in seenUris || !seenUris.add(uri.toString())) continue
                         songs += DeviceSong(
                             uri = uri,
-                            title = cursor.getString(titleColumn)?.takeIf { it.isNotBlank() } ?: "Unknown song",
+                            title = cursor.getString(titleColumn)?.takeIf { it.isNotBlank() } ?: context.getString(R.string.sweep2_unknown_song),
                             // android writes "<unknown>" when a file has no artist tag
                             artist = cursor.getString(artistColumn)?.takeIf { it.isNotBlank() && it != MediaStore.UNKNOWN_STRING },
                             durationMs = cursor.getLong(durationColumn),

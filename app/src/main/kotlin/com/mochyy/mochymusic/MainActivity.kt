@@ -1772,7 +1772,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
             com.mochyy.mochymusic.ui.component.TopToaster.show(
-                if (done == 0) "Couldn't import that" else "Imported $done song${if (done != 1) "s" else ""} to Mochy",
+                if (done == 0) {
+                    getString(R.string.final_shared_audio_import_failed)
+                } else {
+                    resources.getQuantityString(R.plurals.final_shared_audio_imported, done, done)
+                },
             )
         }
         return true

@@ -64,8 +64,9 @@ private val SummonTitleStyle: TextStyle
 /** the hero card that opens your speed dial: its covers tilted over a wash of their own colours */
 @Immutable
 data class SpeedDialHeroItem(val covers: List<String>) : HeroCarouselItem {
-    override fun label(isPlaying: Boolean): HeroLabel = HeroLabel("Speed Dial", textRes = R.string.speed_dial_label)
-    override val mainText: String = "Summon speed dial"
+    override fun label(isPlaying: Boolean): HeroLabel = HeroLabel("", textRes = R.string.speed_dial_label)
+    override val mainText: String = ""
+    override val mainTextRes: Int = R.string.ui_hero_summon_speed_dial
     override val subText: String = ""
     override val thumbnailUrl: String? = null
     override val mediaId: String? = null

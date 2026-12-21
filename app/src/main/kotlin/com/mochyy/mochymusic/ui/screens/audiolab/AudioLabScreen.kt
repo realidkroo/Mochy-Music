@@ -95,7 +95,7 @@ fun AudioLabScreen(
     val effects = activeEffects(reverb, loudness, spatial, eightD, playback, volume, stage, normalize = normalize)
 
     AudioLabPage(
-        title = LabTitle("Audio", "Lab"),
+        title = LabTitle(stringResource(R.string.s3_audiolab_title_first), stringResource(R.string.s3_audiolab_title_second)),
         onBack = { navController.navigateUp() },
     ) {
         val equalizer: @Composable (Modifier) -> Unit = { modifier ->

@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -48,8 +49,9 @@ internal fun MixItTransitionConnectorRow(
     modifier: Modifier = Modifier,
 ) {
     val isCustom = transition != null
-    val label = remember(transition, fallbackLabel) {
-        if (transition != null) MixItPlanner.displayLabel(transition) else fallbackLabel
+    val context = LocalContext.current
+    val label = remember(transition, fallbackLabel, context) {
+        if (transition != null) MixItPlanner.displayLabel(context, transition) else fallbackLabel
     }
     val cueSummary = remember(transition) {
         transition?.let { "${formatMixClock(it.outStartMs)} → ${formatMixClock(it.inStartMs)}" }

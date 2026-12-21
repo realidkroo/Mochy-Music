@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -100,7 +101,7 @@ internal fun PickRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = if (inPlaylist) "In this playlist · $artists" else artists,
+                text = if (inPlaylist) stringResource(R.string.ui_in_this_playlist, artists) else artists,
                 color = Color.White.copy(alpha = 0.55f),
                 fontSize = 12.5.sp,
                 maxLines = 1,
