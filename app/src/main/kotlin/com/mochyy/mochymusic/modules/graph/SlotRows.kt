@@ -7,6 +7,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.ModuleFeature
 import com.mochyy.mochymusic.module.ServiceIds
+import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
 import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.modules.SourceModules
@@ -172,7 +173,8 @@ object SlotRows {
             paused = paused,
             rate = ProviderStats.rate(slot, id),
             moduleId = entry?.id,
-            needsSignIn = entry?.module?.signIn != null && entry.account !is AccountState.SignedIn,
+            needsSignIn = entry?.module?.signIn != null && entry.account !is AccountState.SignedIn &&
+                (entry.module as? SourceModule)?.worksSignedOut != true,
         )
     }
 

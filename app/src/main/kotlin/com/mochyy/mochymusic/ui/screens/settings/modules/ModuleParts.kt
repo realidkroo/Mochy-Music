@@ -40,6 +40,7 @@ import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.ModuleFeature
 import com.mochyy.mochymusic.module.NO_ACCOUNT_LABEL
 import com.mochyy.mochymusic.module.ServiceIds
+import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
 import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.modules.ModuleOrigin
@@ -192,7 +193,14 @@ private fun localizedAccountLabel(label: String): String {
 /** on or off, and the account it's on, in one short line */
 @Composable
 internal fun moduleStatus(entry: ModuleEntry): String = when (val account = entry.account) {
-    AccountState.SignedOut -> stringResource(R.string.module_status_signed_out)
+    AccountState.SignedOut -> if (entry.worksSignedOut) {
+        stringResource(
+            if (entry.enabled) R.string.module_status_on else R.string.module_status_off,
+            localizedAccountLabel(NO_ACCOUNT_LABEL),
+        )
+    } else {
+        stringResource(R.string.module_status_signed_out)
+    }
     // a module with no account can't be signed in again, its reason is only that the server didn't answer
     is AccountState.Expired -> if (entry.module.signIn == null) account.reason else stringResource(R.string.module_status_expired, account.reason)
     is AccountState.SignedIn -> stringResource(
@@ -201,11 +209,14 @@ internal fun moduleStatus(entry: ModuleEntry): String = when (val account = entr
     )
 }
 
+private val ModuleEntry.worksSignedOut: Boolean
+    get() = (module as? SourceModule)?.worksSignedOut == true
+
 /** the dot beside a module's name: green while it's working for you */
 internal fun statusColor(entry: ModuleEntry): Color = when {
-    entry.account !is AccountState.SignedIn -> StatusTrouble
-    entry.enabled -> StatusOn
-    else -> StatusOff
+    entry.account is AccountState.SignedIn -> if (entry.enabled) StatusOn else StatusOff
+    entry.worksSignedOut -> if (entry.enabled) StatusOn else StatusOff
+    else -> StatusTrouble
 }
 
 /** where it came from and its version */

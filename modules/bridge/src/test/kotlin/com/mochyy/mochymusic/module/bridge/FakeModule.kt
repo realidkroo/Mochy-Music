@@ -20,6 +20,8 @@ import com.mochyy.mochymusic.module.ItemProblem
 import com.mochyy.mochymusic.module.ItemsAdded
 import com.mochyy.mochymusic.module.LicenseServer
 import com.mochyy.mochymusic.module.MatchedTrack
+import com.mochyy.mochymusic.module.CatalogSourceModule
+import com.mochyy.mochymusic.module.CatalogTrack
 import com.mochyy.mochymusic.module.MetadataModule
 import com.mochyy.mochymusic.module.ModuleArt
 import com.mochyy.mochymusic.module.ModuleChoice
@@ -31,6 +33,7 @@ import com.mochyy.mochymusic.module.ModuleInfo
 import com.mochyy.mochymusic.module.ModuleItem
 import com.mochyy.mochymusic.module.ResolveResult
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
+import com.mochyy.mochymusic.module.SignInSpec
 import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.module.SourceStream
 import com.mochyy.mochymusic.module.StreamDrm
@@ -109,6 +112,50 @@ class FakeModule : SourceModule, ItemListModule {
     }
 }
 
+// a catalog source that plays anonymously and hands back cookies from declared origins
+class FakeCatalogSourceModule : CatalogSourceModule {
+    override val info = ModuleInfo("catalogfake", "Catalog Fake", "1.0", "Bridged catalog source")
+    override val worksSignedOut = true
+    override val catalogBadge = "AAC"
+    override val signIn = SignInSpec(
+        startUrl = "https://catalog.example/signin",
+        origins = listOf("https://catalog.example"),
+        sessionOrigins = setOf("https://catalog.example"),
+        desktopSite = true,
+        title = "Sign in",
+        subtitle = "Catalog fake",
+        cookieOrigins = listOf("https://catalog.example", "https://api.catalog.example"),
+    )
+
+    private lateinit var host: ModuleHost
+
+    override fun attach(host: ModuleHost) {
+        this.host = host
+    }
+
+    override fun accountState(): AccountState = AccountState.SignedOut
+
+    override suspend fun resolve(track: TrackQuery, picks: Map<String, String>): ResolveResult =
+        ResolveResult.NotFound("not resolved here")
+
+    override suspend fun diagnose(track: TrackQuery, picks: Map<String, String>, report: (DiagnosticStep) -> Unit): ResolveResult =
+        ResolveResult.NotFound("not resolved here")
+
+    override suspend fun searchCatalog(query: String): List<CatalogTrack> =
+        listOf(CatalogTrack("c1", "$query song", "Catalog Artist", "Catalog Album", 180_000, "USABC1234567"))
+
+    override suspend fun catalogStream(id: String, track: TrackQuery, picks: Map<String, String>): SourceStream? =
+        if (id != "c1") null else SourceStream(
+            url = "https://cdn.example/$id/playlist.m3u8",
+            format = StreamFormat.Hls,
+            headers = mapOf("Referer" to "https://catalog.example"),
+            sourceLabel = "Catalog Fake",
+            qualityLabel = "AAC 160",
+            codec = "AAC",
+            matched = MatchedTrack(id, track.title, track.artists.joinToString(), track.album, track.durationMs, 0.8f),
+        )
+}
+
 // a module built against an older api, which mochy has to turn away
 class OldModule : SourceModule {
     override val info = ModuleInfo("old", "Old", "1.0", "Too old", apiVersion = 2)
@@ -156,6 +203,7 @@ class FakeRichModule : MetadataModule, ModuleFields, ModuleArt, ItemListModule {
 class FakeIntegrationModule : ServiceIntegrationModule {
     override val info = ModuleInfo("svc", "Service", "2.0", "Bridged service integration")
     override val adds = setOf(ModuleFeature.Integration)
+    override val linkHosts = setOf("open.spotify.com")
     override val integrationCapabilities = setOf(
         IntegrationCapability.Playlists,
         IntegrationCapability.Albums,

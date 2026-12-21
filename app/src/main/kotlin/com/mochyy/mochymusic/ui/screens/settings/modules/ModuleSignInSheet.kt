@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
+import android.webkit.CookieManager
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -15,6 +16,7 @@ import com.mochyy.mochymusic.modules.security.ModuleUrlGuard
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.screens.settings.importsync.CaptureWebContent
 import com.mochyy.mochymusic.ui.screens.settings.importsync.onSignInTick
+import com.mochyy.mochymusic.ui.screens.settings.importsync.passCookiesFor
 import com.mochyy.mochymusic.ui.screens.settings.importsync.showBrowserSignInSheet
 import com.mochyy.mochymusic.ui.screens.settings.importsync.spotifySignedInCookie
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderSquircle
@@ -40,7 +42,9 @@ fun PopupSheetState.showModuleSignInSheet(module: MochyModule, viewModel: Module
     val spec = module.signIn ?: return
     val id = module.info.id
     val trusted = (id == ServiceIds.APPLE_MUSIC || id == ServiceIds.SPOTIFY) && viewModel.isOfficialOrBuiltIn(id)
-    if (!isAllowedSignInUrl(spec.startUrl, trusted) || spec.sessionOrigins.any { !isAllowedSignInUrl(it, trusted) }) {
+    if (!isAllowedSignInUrl(spec.startUrl, trusted) ||
+        spec.sessionOrigins.any { !isAllowedSignInUrl(it, trusted) } ||
+        spec.cookieOrigins.any { !isAllowedSignInUrl(it, trusted) }) {
         onDone(AccountState.Expired(com.mochyy.mochymusic.App.string(R.string.s3_sign_in_blocked)))
         return
     }
@@ -51,10 +55,11 @@ fun PopupSheetState.showModuleSignInSheet(module: MochyModule, viewModel: Module
     }
     val apple = trusted && importService == AccountService.APPLE_MUSIC
     val startUrl = if (apple) requireNotNull(AccountService.APPLE_MUSIC.loginUrl) else spec.startUrl
+    val moduleIcon = viewModel.entries.value.firstOrNull { it.id == id }?.icon
     showBrowserSignInSheet(
         title = { stringResource(R.string.module_sign_in_to, module.info.name) },
         icon = {
-            if (importService != null) ProviderSquircle(importService, size = 38.dp) else ModuleLogo(id, module.info.name, size = 38)
+            if (importService != null) ProviderSquircle(importService, size = 38.dp) else ModuleLogo(id, module.info.name, size = 38, art = moduleIcon)
         },
         startUrl = startUrl,
     ) { onUrlChange, close, modifier ->
@@ -75,12 +80,18 @@ fun PopupSheetState.showModuleSignInSheet(module: MochyModule, viewModel: Module
             onTick = { view ->
                 importService?.onSignInTick(
                     view,
+                    onHeader = { name, value, url -> viewModel.onSignInHeader(id, name, value, url, finish) },
                     onApplePageProbe = { viewModel.onApplePageProbe(id, it, finish) },
                     onCookies = { viewModel.onAppleCookies(id, it, finish) },
                 )
                 if (id == ServiceIds.SPOTIFY) {
                     spotifySignedInCookie()?.let { spDc ->
                         viewModel.onSignInHeader(id, ServiceHeaders.SPOTIFY_COOKIE, spDc, "https://open.spotify.com/", finish)
+                    }
+                }
+                if (spec.cookieOrigins.isNotEmpty()) {
+                    passCookiesFor(spec.cookieOrigins)?.let { cookies ->
+                        viewModel.onSignInHeader(id, "cookie", cookies, spec.cookieOrigins.first(), finish)
                     }
                 }
             },

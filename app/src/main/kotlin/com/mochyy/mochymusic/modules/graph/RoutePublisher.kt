@@ -48,7 +48,10 @@ object RoutePublisher {
         )
         ModuleMetadata.sources = info.filter { it.adds(ModuleFeature.Metadata) }.mapNotNull { it.module as? MetadataModule }
         // an integration that's switched off can't sync, search or show up anywhere; its page finds it through the registry to sign in
-        ServiceIntegrationBackend.setModules(list.filter { it.enabled }.mapNotNull { SlotCandidates.integration(it.module) })
+        ServiceIntegrationBackend.setModules(
+            list.filter { it.enabled }.mapNotNull { SlotCandidates.integration(it.module) },
+            list.associate { it.id to it.icon },
+        )
     }
 
     // the catalog stays loaded while anything that leans on it is plugged in, so album and artist pages keep working

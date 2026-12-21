@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.backend
 
 import com.mochyy.mochymusic.module.AccountState
+import com.mochyy.mochymusic.module.IntegrationCapability
 import com.mochyy.mochymusic.module.IntegrationCategory
 import com.mochyy.mochymusic.module.IntegrationSearchResult
 import com.mochyy.mochymusic.module.IntegrationShelf
@@ -19,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
 object ServiceIntegrationBackend {
 
     private val byId = ConcurrentHashMap<String, ServiceIntegrationModule>()
+    private val icons = ConcurrentHashMap<String, String>()
 
     private val _modules = MutableStateFlow<List<ServiceIntegrationModule>>(emptyList())
     val modules: StateFlow<List<ServiceIntegrationModule>> = _modules.asStateFlow()
@@ -27,12 +29,19 @@ object ServiceIntegrationBackend {
     private val _stateVersion = MutableStateFlow(0)
     val stateVersion: StateFlow<Int> = _stateVersion.asStateFlow()
 
-    fun setModules(list: List<ServiceIntegrationModule>) {
+    fun setModules(list: List<ServiceIntegrationModule>, moduleIcons: Map<String, String?> = emptyMap()) {
         byId.clear()
+        icons.clear()
         list.forEach { byId[it.serviceId] = it }
+        moduleIcons.forEach { (id, art) ->
+            art?.trim()?.takeIf { it.isNotEmpty() }?.let { icons[id] = it }
+        }
         _modules.value = list
         _stateVersion.value++
     }
+
+    /** the icon an installed integration module or its pack brought, for the existing provider surfaces */
+    fun iconOf(serviceId: String?): String? = serviceId?.let(icons::get)
 
     fun notifyAccountChanged() {
         _stateVersion.value++
@@ -50,6 +59,19 @@ object ServiceIntegrationBackend {
     suspend fun resolveLink(serviceId: String, url: String): ResolvedLinkResult? {
         val module = byId[serviceId] ?: return null
         return runCatching { module.resolveLink(url) }.getOrNull()
+    }
+
+    /** asks the installed integration modules that accept this link's host, in graph order, until one resolves it */
+    suspend fun resolveLinkByUrl(url: String): Pair<String, ResolvedLinkResult>? {
+        val host = runCatching { java.net.URI(url.trim()).host?.lowercase()?.trimEnd('.') }.getOrNull()
+        for (module in _modules.value) {
+            if (IntegrationCapability.LinkResolve !in module.integrationCapabilities) continue
+            val hosts = module.linkHosts
+            if (host != null && hosts.isNotEmpty() && hosts.none { host == it || host.endsWith(".$it") }) continue
+            val resolved = runCatching { module.resolveLink(url) }.getOrNull()?.takeIf { it.tracks.isNotEmpty() } ?: continue
+            return module.serviceId to resolved
+        }
+        return null
     }
 
     suspend fun search(serviceId: String, query: String, limit: Int = 20): IntegrationSearchResult {

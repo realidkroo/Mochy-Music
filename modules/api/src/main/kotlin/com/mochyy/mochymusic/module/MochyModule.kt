@@ -136,6 +136,8 @@ data class SignInSpec(
     val desktopSite: Boolean,
     val title: String,
     val subtitle: String,
+    /** origins whose cookies mochy hands to the module as a "cookie" header while its sign-in page is open: signed-in session cookies, csrf tokens, or similar */
+    val cookieOrigins: List<String> = emptyList(),
 )
 
 sealed interface AccountState {
@@ -233,6 +235,21 @@ interface SourceModule : MochyModule {
 
     /** step by step self-test for the test button; the host adds the cdm part */
     suspend fun diagnose(track: TrackQuery, picks: Map<String, String>, report: (DiagnosticStep) -> Unit): ResolveResult
+
+    /** true when the module can still play an anonymous catalog while signed out; a module that needs an account for playback keeps the default */
+    val worksSignedOut: Boolean get() = false
+}
+
+/** a source module that can search its own catalog for the provider search chips and play a picked row */
+interface CatalogSourceModule : SourceModule {
+    /** catalog rows matching [query], best first */
+    suspend fun searchCatalog(query: String): List<CatalogTrack>
+
+    /** resolves a row [searchCatalog] returned, by id, under the module's [picks] */
+    suspend fun catalogStream(id: String, track: TrackQuery, picks: Map<String, String>): SourceStream?
+
+    /** short format label on the provider's search rows ("AAC", "FLAC"); null lets the app show none */
+    val catalogBadge: String? get() = null
 }
 
 /** a server a module plays from, as its page lists it; built-in ones can't be removed */

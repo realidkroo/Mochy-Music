@@ -5,6 +5,7 @@ package com.mochyy.mochymusic.module.bridge
 import com.mochyy.mochymusic.module.CanvasModule
 import com.mochyy.mochymusic.module.CatalogModule
 import com.mochyy.mochymusic.module.CatalogSessionConfig
+import com.mochyy.mochymusic.module.CatalogSourceModule
 import com.mochyy.mochymusic.module.CoverModule
 import com.mochyy.mochymusic.module.ExtendedMetadataModule
 import com.mochyy.mochymusic.module.HttpRequest
@@ -139,6 +140,12 @@ class ModuleSide : ModuleBridge, SurfaceBridge {
         "libExpose.start" -> JsonNull.also { (module as com.mochyy.mochymusic.module.LibExpose.Provider).onAppStart() }
         "verifyAccount" -> Wire.accountToJson(module.verifyAccount())
         "resolve" -> Wire.resultToJson(source().resolve(Wire.trackFrom(args.obj("track")), Wire.mapFrom(args["picks"])), ::licenseId)
+        "catalogSearch" -> Wire.encode((module as? CatalogSourceModule)?.searchCatalog(args.text("query").orEmpty()).orEmpty())
+        "catalogStream" -> (module as? CatalogSourceModule)?.catalogStream(
+            args.text("id").orEmpty(),
+            Wire.trackFrom(args.obj("track")),
+            Wire.mapFrom(args["picks"]),
+        )?.let { Wire.streamToJson(it, ::licenseId) } ?: JsonNull
         "diagnose" -> {
             val result = source().diagnose(Wire.trackFrom(args.obj("track")), Wire.mapFrom(args["picks"])) { step ->
                 reply.step(Wire.stepToJson(step).toString())

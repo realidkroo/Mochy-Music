@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.module
 
+import kotlinx.serialization.Serializable
 import java.text.Normalizer
 import kotlin.math.abs
 import kotlin.math.exp
@@ -9,6 +10,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** a song in a service's catalog, as its search returns it */
+@Serializable
 class CatalogTrack(
     val id: String,
     val title: String,

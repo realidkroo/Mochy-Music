@@ -330,7 +330,7 @@ private fun LibraryImportFlow(onClose: () -> Unit) {
                         apiHosts = session.service.apiHosts,
                         desktopSite = session.service.desktopSite,
                         onHeader = session::onHeader,
-                        onTick = { view -> session.service.onSignInTick(view, session::onApplePageProbe, session::onCookies) },
+                        onTick = { view -> session.service.onSignInTick(view, session::onHeader, session::onApplePageProbe, session::onCookies) },
                         onExit = ::closeBrowser,
                         onUrlChange = onUrlChange,
                         onLoadingChange = onLoadingChange,

@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -17,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.importer.LinkSource
 import com.mochyy.mochymusic.importer.account.AccountService
 import com.mochyy.mochymusic.ui.component.SettingsGroup
@@ -33,6 +36,8 @@ fun ImportProvidersScreen(
 ) {
     var linkSource by rememberSaveable { mutableStateOf<LinkSource?>(null) }
     val mochyBackupLabel = stringResource(R.string.import_mochy_backup_title)
+    val integrationModules by ServiceIntegrationBackend.modules.collectAsState()
+    val importServices = remember(integrationModules) { AccountService.all(integrationModules) }
 
     // some file managers label .csv as text/plain or octet-stream, so don't filter too hard
     val backupPicker =
@@ -48,12 +53,7 @@ fun ImportProvidersScreen(
             title = stringResource(R.string.import_providers_signin_header),
             style = SettingsGroupStyle.Grouped,
             items =
-                listOf(
-                    AccountService.SPOTIFY,
-                    AccountService.APPLE_MUSIC,
-                    AccountService.YOUTUBE_MUSIC,
-                    AccountService.TIDAL,
-                ).map { service ->
+                importServices.map { service ->
                     SettingsItem(
                         title = { Text(service.label) },
                         highlightKey = "${service.label} account",

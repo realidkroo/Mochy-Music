@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.importsync
 
+import android.webkit.CookieManager
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +29,13 @@ import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderSquircle
 
 // the browser sheet's own grey, the same as the library import's browser
 internal val SignInSheetSurface = Color(0xFF1C1C1C)
+
+/** the cookies a module declared for sign-in handoff, deduplicated into one Cookie header; null when none are set yet */
+internal fun passCookiesFor(origins: List<String>): String? = runCatching {
+    origins.mapNotNull { origin ->
+        CookieManager.getInstance().getCookie(origin)?.takeIf { it.isNotBlank() }
+    }.distinct().joinToString("; ").takeIf { it.isNotBlank() }
+}.getOrNull()
 
 // what a sign-in sheet's page gets: where to report the address it's on, a way to close the sheet, and the size to fill
 typealias SignInPage = @Composable (onUrlChange: (String) -> Unit, close: () -> Unit, modifier: Modifier) -> Unit

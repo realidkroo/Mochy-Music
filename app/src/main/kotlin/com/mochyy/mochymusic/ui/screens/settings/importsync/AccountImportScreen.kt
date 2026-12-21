@@ -236,22 +236,30 @@ private fun openSpotifyLibraryWhenSignedIn(view: WebView) {
 /** everything a sign-in page's periodic tick does for this service */
 internal fun AccountService.onSignInTick(
     view: WebView,
+    onHeader: (name: String, value: String, url: String) -> Unit,
     onApplePageProbe: (String?) -> Unit,
     onCookies: (String?) -> Unit,
 ) {
-    when (this) {
-        AccountService.SPOTIFY -> {
+    when (builtIn) {
+        AccountService.BuiltIn.SPOTIFY -> {
             openSpotifyLibraryWhenSignedIn(view)
         }
 
-        AccountService.APPLE_MUSIC -> {
+        AccountService.BuiltIn.APPLE_MUSIC -> {
             if (!isPlayerPage(view.url, playerOrigins)) return
             view.evaluateJavascript(ApplePageProbeJs, onApplePageProbe)
             onCookies(CookieManager.getInstance().getCookie("https://music.apple.com"))
         }
 
-        AccountService.TIDAL, AccountService.YOUTUBE_MUSIC -> {
+        AccountService.BuiltIn.TIDAL, AccountService.BuiltIn.YOUTUBE_MUSIC -> {
             Unit
+        }
+
+        null -> {
+            val spec = moduleId?.let { com.mochyy.mochymusic.backend.ServiceIntegrationBackend.module(it) }?.signIn ?: return
+            if (spec.cookieOrigins.isNotEmpty()) {
+                passCookiesFor(spec.cookieOrigins)?.let { onHeader("cookie", it, spec.cookieOrigins.first()) }
+            }
         }
     }
 }
@@ -330,7 +338,7 @@ fun AccountImportScreen(
                 apiHosts = service.apiHosts,
                 desktopSite = service.desktopSite,
                 onHeader = viewModel::onHeader,
-                onTick = { view -> service.onSignInTick(view, viewModel::onApplePageProbe, viewModel::onCookies) },
+                onTick = { view -> service.onSignInTick(view, viewModel::onHeader, viewModel::onApplePageProbe, viewModel::onCookies) },
                 onExit = close,
                 onUrlChange = onUrlChange,
                 modifier = modifier,

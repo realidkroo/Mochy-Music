@@ -1108,7 +1108,19 @@ class HomeViewModel @Inject constructor(
         for (id in extras) {
             val module = ServiceIntegrationBackend.module(id) ?: continue
             val feed = runCatching { ServiceHomeProvider.loadHomeFeed(context, database, hideExplicit, module) }.getOrNull() ?: continue
-            val rows = feed.categories.mapNotNull { row -> row.copy(items = row.items.withoutAi(hideAi)).takeIf { it.items.isNotEmpty() } }
+            val categoryRows = feed.categories.mapNotNull { row -> row.copy(items = row.items.withoutAi(hideAi)).takeIf { it.items.isNotEmpty() } }
+            val shelfRows = feed.homePage.sections.mapIndexedNotNull { index, section ->
+                val items = section.items.withoutAi(hideAi)
+                if (items.isEmpty()) null else HomeCategory(
+                    id = "svc_${id}_shelf_${index}_${section.title.hashCode()}",
+                    kind = HomeCategory.Kind.ServiceShelf,
+                    title = section.title,
+                    items = items,
+                    thumbnailUrl = section.thumbnail,
+                    label = section.label ?: module.info.name,
+                )
+            }
+            val rows = (categoryRows + shelfRows).distinctBy { it.id }
             if (rows.isEmpty()) continue
             rows.groupBy { it.kind }.forEach { (kind, found) -> categoryParts[kind] = categoryParts[kind].orEmpty() + found }
             homeCategories.value = HomeRecommender.arrange(categoryParts.toMap())

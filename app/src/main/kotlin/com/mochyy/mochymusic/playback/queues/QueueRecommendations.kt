@@ -94,7 +94,7 @@ object QueueRecommendations {
         ServiceIds.SPOTIFY -> ImportSource.SPOTIFY
         ServiceIds.APPLE_MUSIC -> ImportSource.APPLE_MUSIC
         ServiceIds.NAVIDROME -> ImportSource.NAVIDROME
-        else -> ImportSource.OTHER
+        else -> ImportSource.fromKey(serviceId) ?: ImportSource.OTHER
     }
 
     private const val Tag = "QueueRecommendations"

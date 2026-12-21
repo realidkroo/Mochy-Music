@@ -28,6 +28,7 @@ import com.mochyy.mochymusic.module.ModuleField
 import com.mochyy.mochymusic.module.ModuleFields
 import com.mochyy.mochymusic.module.ModuleHost
 import com.mochyy.mochymusic.module.ModuleStorage
+import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.module.WebCheck
 import com.mochyy.mochymusic.module.bridge.BridgedModule
 import com.mochyy.mochymusic.module.jiosaavn.JioSaavnModule
@@ -165,8 +166,11 @@ data class ModuleEntry(
         return value.takeIf(ModuleUrlGuard::isSafeRemoteUrl)
     }
 
-    /** switched on and, when it needs an account, signed in: only then does anything it adds show up */
-    val active: Boolean get() = enabled && account is AccountState.SignedIn
+    /** switched on and able to work now: signed in when it needs an account, or a source that also plays signed out */
+    val active: Boolean get() = enabled && when (account) {
+        is AccountState.SignedIn -> true
+        else -> (module as? SourceModule)?.worksSignedOut == true
+    }
 
     fun adds(feature: ModuleFeature): Boolean = feature in module.adds
 }

@@ -36,10 +36,11 @@ internal fun importedServices(
     playlists: List<Playlist>,
     playlistSources: Map<String, ImportSource>,
     albums: Map<ImportSource, ImportedAlbums>,
+    installedServices: List<ImportSource> = emptyList(),
 ): List<ImportedService> {
     val playlistsBySource = playlists.groupBy { playlistSources[it.id] }
     val songsBySource = songSources.associateBy { it.source }
-    val extra = (songsBySource.keys + playlistsBySource.keys.filterNotNull())
+    val extra = (songsBySource.keys + playlistsBySource.keys.filterNotNull() + installedServices)
         .filter { it.isListed && it !in ImportedTabServices }
         .sortedBy { it.ordinal }
     return (ImportedTabServices + extra).map { source ->

@@ -1,6 +1,7 @@
 package com.mochyy.mochymusic.module.jiosaavn
 
 import com.mochyy.mochymusic.module.AccountState
+import com.mochyy.mochymusic.module.CatalogSourceModule
 import com.mochyy.mochymusic.module.CatalogTrack
 import com.mochyy.mochymusic.module.DiagnosticStep
 import com.mochyy.mochymusic.module.HttpRequest
@@ -28,7 +29,9 @@ import javax.crypto.spec.SecretKeySpec
 import kotlin.io.encoding.Base64
 
 /** jiosaavn's catalog as plain aac files up to 320 kbps, no account and no drm; it has no lossless and misses many big international labels */
-class JioSaavnModule : SourceModule {
+class JioSaavnModule : CatalogSourceModule {
+
+    override val catalogBadge: String = "AAC"
 
     override val info = ModuleInfo(
         id = Id,
@@ -125,7 +128,7 @@ class JioSaavnModule : SourceModule {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SaavnSong>?) = size > 128
     })
 
-    fun searchCatalog(query: String): List<CatalogTrack> {
+    override suspend fun searchCatalog(query: String): List<CatalogTrack> {
         val response = host.http(HttpRequest(searchUrl(query, 25), headers = headers))
         if (!response.ok) throw java.io.IOException("Catalog unavailable")
         return songsIn(response.text).take(25).distinctBy { it.catalog.id }.map { song ->
@@ -134,7 +137,7 @@ class JioSaavnModule : SourceModule {
         }
     }
 
-    fun catalogStream(id: String, track: TrackQuery, picks: Map<String, String>): SourceStream? {
+    override suspend fun catalogStream(id: String, track: TrackQuery, picks: Map<String, String>): SourceStream? {
         val song = selected[id] ?: run {
             searchCatalog("${track.title} ${track.artists.firstOrNull().orEmpty()}".trim())
             selected[id]

@@ -4,19 +4,22 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.mochyy.mochymusic.App
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.importer.ImportedTrack
 import com.mochyy.mochymusic.importer.obj
 import com.mochyy.mochymusic.importer.string
 import com.mochyy.mochymusic.importer.toImportedTrack
 import com.mochyy.mochymusic.module.AccountState
+import com.mochyy.mochymusic.module.IntegrationCapability
 import com.mochyy.mochymusic.module.IntegrationPlaylist
+import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import java.util.concurrent.ConcurrentHashMap
 
-enum class AccountService(
+data class AccountService(
     val route: String,
     val label: String,
     // where sign-in starts, null for youtube music which uses the app's own account
@@ -29,51 +32,100 @@ enum class AccountService(
     val apiHosts: Set<String> = emptySet(),
     // tidal's web player turns phones away so it opens as a desktop site from the start
     val desktopSite: Boolean = false,
+    // set when an installed ServiceIntegrationModule provides this import provider; null for the built-in ones
+    val moduleId: String? = null,
+    // the module's own description for the existing provider picker; null for built-ins that keep the app's strings
+    val description: String? = null,
 ) {
-    SPOTIFY(
-        route = "spotify",
-        label = "Spotify",
-        loginUrl = "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F",
-        webOrigins = listOf(
-            "https://accounts.spotify.com",
-            "https://open.spotify.com",
-            "https://www.spotify.com",
-            "https://spotify.com",
-            "https://challenge.spotify.com",
-            "https://api.spotify.com",
-            "https://api-partner.spotify.com",
-        ),
-        playerOrigins = setOf("https://open.spotify.com"),
-        apiHosts = setOf("spotify.com"),
-    ),
-    APPLE_MUSIC(
-        route = "apple_music",
-        label = "Apple Music",
-        // Start on the public player. Library routes require an existing session.
-        loginUrl = "https://music.apple.com/",
-        desktopSite = true,
-        webOrigins = listOf("https://music.apple.com", "https://idmsa.apple.com", "https://authorize.music.apple.com", "https://www.apple.com"),
-        playerOrigins = setOf("https://music.apple.com"),
-        apiHosts = setOf("apple.com"),
-    ),
-    TIDAL(
-        route = "tidal",
-        label = "Tidal",
-        loginUrl = "https://listen.tidal.com/login",
-        webOrigins = listOf("https://listen.tidal.com", "https://login.tidal.com", "https://tidal.com"),
-        playerOrigins = setOf("https://listen.tidal.com", "https://tidal.com"),
-        apiHosts = setOf("tidal.com"),
-        desktopSite = true,
-    ),
-    YOUTUBE_MUSIC(
-        route = "youtube_music",
-        label = "YouTube Music",
-        loginUrl = null,
-        webOrigins = emptyList(),
-    );
+    enum class BuiltIn { SPOTIFY, APPLE_MUSIC, TIDAL, YOUTUBE_MUSIC }
+
+    val builtIn: BuiltIn?
+        get() = when {
+            moduleId != null -> null
+            route == SPOTIFY.route -> BuiltIn.SPOTIFY
+            route == APPLE_MUSIC.route -> BuiltIn.APPLE_MUSIC
+            route == TIDAL.route -> BuiltIn.TIDAL
+            route == YOUTUBE_MUSIC.route -> BuiltIn.YOUTUBE_MUSIC
+            else -> null
+        }
 
     companion object {
-        fun fromRoute(route: String?): AccountService? = entries.firstOrNull { it.route == route }
+        val SPOTIFY = AccountService(
+            route = "spotify",
+            label = "Spotify",
+            loginUrl = "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F",
+            webOrigins = listOf(
+                "https://accounts.spotify.com",
+                "https://open.spotify.com",
+                "https://www.spotify.com",
+                "https://spotify.com",
+                "https://challenge.spotify.com",
+                "https://api.spotify.com",
+                "https://api-partner.spotify.com",
+            ),
+            playerOrigins = setOf("https://open.spotify.com"),
+            apiHosts = setOf("spotify.com"),
+        )
+        val APPLE_MUSIC = AccountService(
+            route = "apple_music",
+            label = "Apple Music",
+            // Start on the public player. Library routes require an existing session.
+            loginUrl = "https://music.apple.com/",
+            desktopSite = true,
+            webOrigins = listOf("https://music.apple.com", "https://idmsa.apple.com", "https://authorize.music.apple.com", "https://www.apple.com"),
+            playerOrigins = setOf("https://music.apple.com"),
+            apiHosts = setOf("apple.com"),
+        )
+        val TIDAL = AccountService(
+            route = "tidal",
+            label = "Tidal",
+            loginUrl = "https://listen.tidal.com/login",
+            webOrigins = listOf("https://listen.tidal.com", "https://login.tidal.com", "https://tidal.com"),
+            playerOrigins = setOf("https://listen.tidal.com", "https://tidal.com"),
+            apiHosts = setOf("tidal.com"),
+            desktopSite = true,
+        )
+        val YOUTUBE_MUSIC = AccountService(
+            route = "youtube_music",
+            label = "YouTube Music",
+            loginUrl = null,
+            webOrigins = emptyList(),
+        )
+
+        private val builtIns = listOf(SPOTIFY, APPLE_MUSIC, TIDAL, YOUTUBE_MUSIC)
+        private val builtInModuleIds = setOf(ServiceIds.SPOTIFY, ServiceIds.APPLE_MUSIC)
+
+        /** installed integration modules that can bring a library in through the existing import screens */
+        fun integrationServices(modules: List<ServiceIntegrationModule> = ServiceIntegrationBackend.all()): List<AccountService> =
+            modules.filter { module ->
+                module.info.id !in builtInModuleIds &&
+                    module.signIn != null &&
+                    module.integrationCapabilities.any {
+                        it == IntegrationCapability.Playlists || it == IntegrationCapability.LikedSongs || it == IntegrationCapability.LibrarySongs
+                    }
+            }.map { module ->
+                val spec = module.signIn
+                AccountService(
+                    route = module.serviceId,
+                    label = module.info.name,
+                    loginUrl = spec?.startUrl,
+                    webOrigins = spec?.origins.orEmpty(),
+                    playerOrigins = spec?.sessionOrigins.orEmpty(),
+                    apiHosts = emptySet(),
+                    desktopSite = spec?.desktopSite ?: false,
+                    moduleId = module.serviceId,
+                    description = module.info.description,
+                )
+            }
+
+        fun all(modules: List<ServiceIntegrationModule> = ServiceIntegrationBackend.all()): List<AccountService> =
+            builtIns + integrationServices(modules)
+
+        fun fromRoute(route: String?): AccountService? {
+            if (route == null) return null
+            return builtIns.firstOrNull { it.route == route }
+                ?: integrationServices().firstOrNull { it.route == route }
+        }
     }
 }
 
@@ -379,15 +431,19 @@ internal class ServiceIntegrationAccountLibrary(
     }
 
     companion object {
-        suspend fun fromModule(module: ServiceIntegrationModule?): AccountLibrary? {
+        suspend fun fromModule(module: ServiceIntegrationModule?, verified: AccountState? = null): AccountLibrary? {
             if (module == null) return null
-            if (module.accountState() !is AccountState.SignedIn) return null
-            val verified = runCatching { module.verifyAccount() }.getOrNull() ?: return null
-            if (verified !is AccountState.SignedIn) return null
+            val state = if (verified != null) {
+                verified
+            } else {
+                if (module.accountState() !is AccountState.SignedIn) return null
+                runCatching { module.verifyAccount() }.getOrNull() ?: return null
+            }
+            if (state !is AccountState.SignedIn) return null
             val profile = module.profile()
             return ServiceIntegrationAccountLibrary(
                 module = module,
-                accountName = profile?.displayName ?: verified.label,
+                accountName = profile?.displayName ?: state.label,
                 accountPhotoUrl = profile?.avatarUrl,
             )
         }

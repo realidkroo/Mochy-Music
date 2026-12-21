@@ -23,6 +23,7 @@ import com.mochyy.mochymusic.module.ModuleServer
 import com.mochyy.mochymusic.module.ResolveResult
 import com.mochyy.mochymusic.module.ServerListModule
 import com.mochyy.mochymusic.module.ServerProblem
+import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.module.StreamDrm
 import com.mochyy.mochymusic.module.TrackQuery
 import com.mochyy.mochymusic.modules.CatalogModule
@@ -200,8 +201,9 @@ class ModulesViewModel @Inject constructor(
     }
 
     fun signOut(id: String) {
-        registry.module(id)?.signOut()
-        modules.setEnabled(id, false)
+        val module = registry.module(id)
+        module?.signOut()
+        if ((module as? SourceModule)?.worksSignedOut == true) registry.refresh() else modules.setEnabled(id, false)
         com.mochyy.mochymusic.backend.ServiceIntegrationBackend.notifyAccountChanged()
         _steps.value = emptyList()
     }

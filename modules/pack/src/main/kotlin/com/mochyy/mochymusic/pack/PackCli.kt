@@ -18,6 +18,12 @@ data class PackBuildSpec(
     val sourceUrl: String? = null,
     val minAppVersion: String? = null,
     val moduleApiVersion: Int = 4,
+    /** payload path of the pack's square icon (e.g. "assets/icon.png") */
+    val iconPath: String? = null,
+    /** payload path of the pack's wide banner */
+    val bannerPath: String? = null,
+    /** a folder next to pack.json whose files are bundled under assets/ in the payload */
+    val assetsDir: String? = null,
     val providers: List<PackProviderSpec> = emptyList(),
 )
 
@@ -82,6 +88,46 @@ object PackCli {
                 enabledByDefault = p.enabledByDefault,
             )
         }
+        val payloadFiles = linkedMapOf("code/providers.apk" to apkBytes)
+        fun addAsset(source: File, payloadPath: String) {
+            if (!source.isFile) return
+            val relative = sanitizePayloadPath(payloadPath) ?: return
+            payloadFiles[relative] = source.readBytes()
+        }
+        spec.assetsDir?.takeIf { it.isNotBlank() }?.let { dirName ->
+            val root = File(specFile.parentFile, dirName)
+            if (root.isDirectory) {
+                root.walkTopDown().filter { it.isFile }.forEach { file ->
+                    val relative = file.relativeTo(root).invariantSeparatorsPath
+                    addAsset(file, "assets/$relative")
+                }
+            }
+        }
+        spec.iconPath?.takeIf { it.isNotBlank() }?.let { iconPath ->
+            val payloadPath = sanitizePayloadPath(iconPath) ?: throw IllegalArgumentException("Unsafe iconPath: $iconPath")
+            if (payloadPath !in payloadFiles) {
+                val direct = File(specFile.parentFile, iconPath)
+                val underAssets = spec.assetsDir?.takeIf { it.isNotBlank() }?.let { dir ->
+                    File(File(specFile.parentFile, dir), payloadPath.removePrefix("assets/"))
+                }
+                addAsset(direct.takeIf { it.isFile } ?: underAssets ?: direct, payloadPath)
+            }
+            require(payloadPath in payloadFiles) { "Icon asset not found for iconPath: $iconPath" }
+        }
+        spec.bannerPath?.takeIf { it.isNotBlank() }?.let { bannerPath ->
+            val payloadPath = sanitizePayloadPath(bannerPath) ?: throw IllegalArgumentException("Unsafe bannerPath: $bannerPath")
+            if (payloadPath !in payloadFiles) {
+                val direct = File(specFile.parentFile, bannerPath)
+                val underAssets = spec.assetsDir?.takeIf { it.isNotBlank() }?.let { dir ->
+                    File(File(specFile.parentFile, dir), payloadPath.removePrefix("assets/"))
+                }
+                addAsset(direct.takeIf { it.isFile } ?: underAssets ?: direct, payloadPath)
+            }
+            require(payloadPath in payloadFiles) { "Banner asset not found for bannerPath: $bannerPath" }
+        }
+        val resolvedIcon = spec.iconPath?.takeIf { it.isNotBlank() }?.let(::sanitizePayloadPath)
+        val resolvedBanner = spec.bannerPath?.takeIf { it.isNotBlank() }?.let(::sanitizePayloadPath)
+
         val draft = MochyPackIndex(
             packId = spec.packId,
             name = spec.name,
@@ -93,6 +139,8 @@ object PackCli {
             minAppVersion = spec.minAppVersion,
             builtAtEpochMs = System.currentTimeMillis(),
             codePath = "code/providers.apk",
+            iconPath = resolvedIcon,
+            bannerPath = resolvedBanner,
             providers = providerEntries,
         )
 
@@ -101,7 +149,7 @@ object PackCli {
             outputFile = outFile,
             moduleApiVersion = spec.moduleApiVersion,
             draftIndex = draft,
-            payloadFiles = mapOf("code/providers.apk" to apkBytes),
+            payloadFiles = payloadFiles,
             signed = signed,
         )
 
@@ -111,6 +159,9 @@ object PackCli {
         }
         println("Compiled ${outFile.path} (${output.totalBytes} bytes, sha256=${output.packSha256})")
     }
+
+    private fun sanitizePayloadPath(path: String): String? =
+        MochyPackReader.sanitizeRelativePath(path.trim().replace('\\', '/'))
 
     private fun validateDexEntries(apkFile: File, entryClasses: List<String>) {
         val dexBlobs = mutableListOf<String>()

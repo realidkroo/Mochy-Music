@@ -10,6 +10,7 @@ object ServiceIds {
     const val APPLE_MUSIC = "applemusic"
     const val SPOTIFY = "spotify"
     const val NAVIDROME = "navidrome"
+    const val SOUNDCLOUD = "soundcloud"
 }
 
 /** pseudo-headers exchanged between Mochy's sign-in sheets and service modules */
@@ -201,6 +202,9 @@ interface ServiceIntegrationModule : MochyModule {
     val serviceId: String get() = info.id
 
     val integrationCapabilities: Set<IntegrationCapability>
+
+    /** hosts whose links [resolveLink] accepts (lowercase, e.g. "soundcloud.com"); empty lets the host try the module for any link */
+    val linkHosts: Set<String> get() = emptySet()
 
     /** cached or verified account profile for the integration screen header */
     fun profile(): IntegrationProfile? = null

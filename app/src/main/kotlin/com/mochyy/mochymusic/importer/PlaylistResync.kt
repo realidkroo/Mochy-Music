@@ -186,7 +186,7 @@ class PlaylistResync @Inject constructor(
         ImportSource.SPOTIFY -> AccountService.SPOTIFY
         ImportSource.APPLE_MUSIC -> AccountService.APPLE_MUSIC
         ImportSource.TIDAL -> AccountService.TIDAL
-        else -> null
+        else -> AccountService.fromRoute(source.key)
     }
 
     private fun LinkSource.importSource(): ImportSource = when (this) {

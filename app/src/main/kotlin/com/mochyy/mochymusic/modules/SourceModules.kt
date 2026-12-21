@@ -4,8 +4,9 @@ package com.mochyy.mochymusic.modules
 
 import android.content.Context
 import android.media.AudioDeviceInfo
-import com.mochyy.mochymusic.module.CatalogTrack
-import com.mochyy.mochymusic.module.jiosaavn.JioSaavnModule
+import com.mochyy.mochymusic.module.CatalogSourceModule
+import com.mochyy.mochymusic.module.MochyModule
+import com.mochyy.mochymusic.module.bridge.BridgedModule
 import com.mochyy.mochymusic.modules.web.ProviderRow
 import com.mochyy.mochymusic.modules.web.WebModule
 import com.mochyy.mochymusic.modules.web.ProviderCatalog
@@ -107,9 +108,17 @@ class SourceModules @Inject constructor(
         return current.map { if (it in shown && reordered.isNotEmpty()) reordered.removeFirst() else it } + reordered
     }
 
-    /** whether [id] can play anything now: catalog backend when a pack is active, a module when on and signed in, and a module that can't even answer is passed over */
-    fun isUsable(id: String): Boolean = isEnabled(id) &&
-        ((id == YouTubeId && CatalogBackend.isAvailable.value) || runCatching { module(id)?.accountState() }.getOrNull() is AccountState.SignedIn)
+    /** whether [id] can play anything now: catalog backend when a pack is active, a module when on and signed in or able to play anonymously, and a module that can't even answer is passed over */
+    fun isUsable(id: String): Boolean = isEnabled(id) && when {
+        id == YouTubeId -> CatalogBackend.isAvailable.value
+        else -> runCatching {
+            val source = module(id) ?: return@runCatching false
+            when (source.accountState()) {
+                is AccountState.SignedIn -> true
+                else -> source.worksSignedOut
+            }
+        }.getOrDefault(false)
+    }
 
     /** whether [id] can play now and isn't paused in the app graph's stream stack */
     fun isUsableForStream(id: String): Boolean = isUsable(id) && !AppRoutes.isPaused(Slot.Stream, id)
@@ -123,10 +132,19 @@ class SourceModules @Inject constructor(
         if (!AppRoutes.isLive(Slot.Stream)) return emptyList()
         return entries.value.mapNotNull { entry ->
             val source = entry.module
-            val catalog = source is MonochromeModule || source is JioSaavnModule || (source is WebModule && source.manifest.playsSongs)
-            if (entry.enabled && catalog && !AppRoutes.isPaused(Slot.Search, entry.id) &&
+            val catalog = catalogSourceOf(source) != null || (source is WebModule && source.manifest.playsSongs)
+            val usable = source is WebModule || entry.account is AccountState.SignedIn ||
+                (source as? SourceModule)?.worksSignedOut == true
+            if (entry.enabled && catalog && usable && !AppRoutes.isPaused(Slot.Search, entry.id) &&
                 !AppRoutes.isPaused(Slot.Stream, entry.id)) entry.id to source.info.name else null
         }
+    }
+
+    // a bridged module always implements CatalogSourceModule; only its own flag says it really searches a catalog
+    private fun catalogSourceOf(source: MochyModule?): CatalogSourceModule? = when (source) {
+        is BridgedModule -> source.takeIf { it.supportsCatalogSource }
+        is CatalogSourceModule -> source
+        else -> null
     }
 
     internal suspend fun searchCatalog(id: String, query: String, page: Pair<String, String>? = null): List<ProviderRow> {
@@ -142,13 +160,10 @@ class SourceModules @Inject constructor(
 
     private suspend fun searchRows(id: String, query: String, page: Pair<String, String>?): List<ProviderRow> {
         val source = module(id) ?: return emptyList()
-        val tracks = when (source) {
-            is WebModule -> return source.search(query, playbackPicks(id, source), page)
-            is MonochromeModule -> source.searchCatalog(query)
-            is JioSaavnModule -> source.searchCatalog(query)
-            else -> return emptyList()
-        }
-        return tracks.map { ProviderRow(it, if (source is MonochromeModule) "FLAC" else "AAC", null, null, false) }
+        if (source is WebModule) return source.search(query, playbackPicks(id, source), page)
+        val catalog = catalogSourceOf(source) ?: return emptyList()
+        val tracks = catalog.searchCatalog(query)
+        return tracks.map { ProviderRow(it, catalog.catalogBadge, null, null, false) }
     }
 
     internal suspend fun exact(mediaId: String, track: TrackQuery, download: Boolean = false): Route.Module? {
@@ -159,12 +174,10 @@ class SourceModules @Inject constructor(
         } else if (!isUsableForStream(id)) return null
         val picks = if (download) downloadPicks(id) else playbackPicks(id, source)
         val request = resolveScope.async {
-            when (source) {
-                is WebModule -> source.exact(row, track, picks)
-                is MonochromeModule -> source.catalogStream(CatalogTrack(row, track.title, track.artists.joinToString(),
-                    track.album, track.durationMs, track.isrc), track)
-                is JioSaavnModule -> source.catalogStream(row, track, picks)
-                else -> null
+            if (source is WebModule) {
+                source.exact(row, track, picks)
+            } else {
+                catalogSourceOf(source)?.catalogStream(row, track, picks)
             }
         }
         val stream = try {

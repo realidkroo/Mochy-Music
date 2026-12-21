@@ -75,6 +75,10 @@ internal object Wire {
         val category: String? = null,
         val subcategory: String? = null,
         val flairs: List<String> = emptyList(),
+        val worksSignedOut: Boolean = false,
+        val isCatalogSource: Boolean = false,
+        val catalogBadge: String? = null,
+        val linkHosts: List<String> = emptyList(),
     )
 
     val Empty = JsonObject(emptyMap())
@@ -136,6 +140,18 @@ internal object Wire {
             put("subcategory", module.subcategory)
             put("flairs", strings(module.flairs))
         }
+        if (module is com.mochyy.mochymusic.module.SourceModule) {
+            put("worksSignedOut", module.worksSignedOut)
+        }
+        if (module is com.mochyy.mochymusic.module.CatalogSourceModule) {
+            put("isCatalogSource", true)
+            put("catalogBadge", module.catalogBadge)
+        } else {
+            put("isCatalogSource", false)
+        }
+        if (module is ServiceIntegrationModule) {
+            put("linkHosts", strings(module.linkHosts))
+        }
     }
 
     fun aboutFrom(o: JsonObject) = About(
@@ -160,6 +176,10 @@ internal object Wire {
         category = o.text("category"),
         subcategory = o.text("subcategory"),
         flairs = o.strings("flairs"),
+        worksSignedOut = o.bool("worksSignedOut"),
+        isCatalogSource = o.bool("isCatalogSource"),
+        catalogBadge = o.text("catalogBadge"),
+        linkHosts = o.strings("linkHosts"),
     )
 
     private fun infoToJson(info: ModuleInfo) = buildJsonObject {
@@ -189,6 +209,7 @@ internal object Wire {
         put("desktopSite", spec.desktopSite)
         put("title", spec.title)
         put("subtitle", spec.subtitle)
+        put("cookieOrigins", strings(spec.cookieOrigins))
     }
 
     private fun signInFrom(o: JsonObject) = SignInSpec(
@@ -198,6 +219,7 @@ internal object Wire {
         desktopSite = o.bool("desktopSite"),
         title = o.text("title").orEmpty(),
         subtitle = o.text("subtitle").orEmpty(),
+        cookieOrigins = o.strings("cookieOrigins"),
     )
 
     fun accountToJson(state: AccountState) = buildJsonObject {
@@ -343,7 +365,7 @@ internal object Wire {
         return ResolveResult.Unavailable(o.text("unavailable") ?: NoAnswer)
     }
 
-    private fun streamToJson(stream: SourceStream, licenseId: (LicenseServer) -> String) = buildJsonObject {
+    fun streamToJson(stream: SourceStream, licenseId: (LicenseServer) -> String) = buildJsonObject {
         put("url", stream.url)
         put("format", stream.format.name)
         put("headers", mapToJson(stream.headers))
@@ -367,7 +389,7 @@ internal object Wire {
         put("sampleRateHz", stream.sampleRateHz)
     }
 
-    private fun streamFrom(o: JsonObject, license: (String) -> LicenseServer): SourceStream {
+    fun streamFrom(o: JsonObject, license: (String) -> LicenseServer): SourceStream {
         val matched = o.obj("matched")
         val widevine = o["widevine"] as? JsonObject
         return SourceStream(

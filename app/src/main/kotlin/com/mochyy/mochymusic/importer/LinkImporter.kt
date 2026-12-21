@@ -115,9 +115,16 @@ object LinkImporter {
             LinkSource.TIDAL -> fetchTidal(resolved)
             LinkSource.DEEZER -> fetchDeezer(resolved)
             LinkSource.YOUTUBE -> fetchYouTube(resolved)
-            LinkSource.SOUNDCLOUD -> SoundCloudLink.fetch(resolved)
+            LinkSource.SOUNDCLOUD -> fetchSoundCloud(resolved)
             null -> throw LinkImportException(App.string(R.string.s3_link_paste_supported))
         }
+    }
+
+    // soundcloud links are read by an installed module that brings LinkResolve; without one the paste says it couldn't be read
+    private suspend fun fetchSoundCloud(url: String): ParsedImport {
+        val (serviceId, resolved) = ServiceIntegrationBackend.resolveLinkByUrl(url)
+            ?: throw LinkImportException(App.string(R.string.s3_link_soundcloud_unreadable))
+        return resolved.toParsedImport(ImportSource.fromKey(serviceId) ?: ImportSource.OTHER)
     }
 
     private fun kindName(type: String): String = runCatching {
