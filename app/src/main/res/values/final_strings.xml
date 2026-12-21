@@ -213,4 +213,11 @@
     <string name="final_no_account_needed">No account needed</string>
     <string name="final_server_reachable">server reachable</string>
     <string name="final_servers_reachable_count">%1$d of %2$d servers reachable</string>
+
+    <!-- Remaining settings search aliases -->
+    <string name="final_settings_search_preload_whole_mobile">Whole song on mobile data</string>
+    <string name="final_settings_search_preload_ahead_mobile">Songs ahead on mobile data</string>
+    <string name="final_settings_search_preload_seconds_mobile">Seconds on mobile data</string>
+    <string name="final_settings_search_provider_order">Provider order</string>
+    <string name="final_settings_search_page_module_manager">Module Manager</string>
 </resources>

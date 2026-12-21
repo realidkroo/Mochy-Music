@@ -213,4 +213,11 @@
     <string name="final_no_account_needed">Không cần tài khoản</string>
     <string name="final_server_reachable">máy chủ phản hồi</string>
     <string name="final_servers_reachable_count">%1$d/%2$d máy chủ phản hồi</string>
+
+    <!-- Remaining settings search aliases -->
+    <string name="final_settings_search_preload_whole_mobile">Cả bài trên dữ liệu di động</string>
+    <string name="final_settings_search_preload_ahead_mobile">Số bài phía trước trên dữ liệu di động</string>
+    <string name="final_settings_search_preload_seconds_mobile">Số giây trên dữ liệu di động</string>
+    <string name="final_settings_search_provider_order">Thứ tự nguồn phát</string>
+    <string name="final_settings_search_page_module_manager">Quản lý Mô-đun</string>
 </resources>
