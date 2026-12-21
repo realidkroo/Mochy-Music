@@ -229,7 +229,14 @@ internal class WebModule(
             } catch (e: java.io.IOException) {
                 failure = e.message
                 null
-            } ?: return
+            }
+            if (stream == null) {
+                // Evict stale search ticket (e.g. expired Serein sr_ ID) so the next
+                // play re-searches cleanly instead of looping on a dead ID.
+                matches.remove(key, row)
+                directStreams.remove("$asked|${row.id}")
+                return
+            }
             if (!DeviceDecoders.canPlay(stream)) return
             val found = stream.copy(matched = MatchedTrack(row.id, row.title, row.artist, row.album, row.durationMs, confidence))
             if (best == null || qualityRank(found) > qualityRank(requireNotNull(best))) best = found
@@ -254,7 +261,7 @@ internal class WebModule(
                 val candidates = ranked.filter { candidate ->
                     val duration = candidate.track.durationMs
                     candidate.score >= threshold && (duration == null || track.durationMs == null ||
-                        kotlin.math.abs(duration - requireNotNull(track.durationMs)) <= 3000L)
+                        kotlin.math.abs(duration - requireNotNull(track.durationMs)) <= 5000L)
                 }.sortedByDescending { (it.track.id in atmosRows) == atmos }
                 for (item in candidates) {
                     probe(item.track, item.score)
@@ -347,11 +354,12 @@ internal class WebModule(
         if (offered.isEmpty()) return TidalNames.getValue(tier)
         val hiRes = offered.filter { HiResWords.containsMatchIn(it) }
         val lossless = offered.filter { LosslessWords.containsMatchIn(it) && it !in hiRes }
+        val exactLossless = lossless.filterNot { it.contains("auto", ignoreCase = true) }
         val lossy = offered.filter { it !in hiRes && it !in lossless }
         val high = lossy.firstOrNull { HighWords.containsMatchIn(it) }
         return when (tier) {
-            OptionHiRes -> hiRes.firstOrNull() ?: lossless.firstOrNull()
-            OptionLossless -> lossless.firstOrNull() ?: hiRes.firstOrNull()
+            OptionHiRes -> hiRes.firstOrNull() ?: exactLossless.firstOrNull() ?: lossless.firstOrNull()
+            OptionLossless -> exactLossless.firstOrNull() ?: lossless.firstOrNull() ?: hiRes.firstOrNull()
             OptionLow -> lossy.firstOrNull { LowWords.containsMatchIn(it) } ?: high
             else -> high ?: lossy.firstOrNull()
         } ?: setting?.defaultValue ?: offered.first()
@@ -535,8 +543,8 @@ internal class WebModule(
         const val AtmosCodec = "DOLBY ATMOS"
 
         val TidalNames = mapOf(OptionLossless to "LOSSLESS", OptionHiRes to "HI_RES_LOSSLESS", OptionHigh to "HIGH", OptionLow to "LOW")
-        val HiResWords = Regex("""hi[-_ ]?res|24[-_ ]?bit|max""", RegexOption.IGNORE_CASE)
-        val LosslessWords = Regex("""lossless|flac|alac|hi[-_ ]?fi|\bcd\b|16[-_ ]?bit""", RegexOption.IGNORE_CASE)
+        val HiResWords = Regex("""hi[-_ ]?res|24[-_ ]?bit|max|\buhd\b""", RegexOption.IGNORE_CASE)
+        val LosslessWords = Regex("""lossless|flac|alac|hi[-_ ]?fi|\bcd\b|\bhd\b|16[-_ ]?bit""", RegexOption.IGNORE_CASE)
         val HighWords = Regex("""high|320|256|normal|standard""", RegexOption.IGNORE_CASE)
         val LowWords = Regex("""low|96|128|min""", RegexOption.IGNORE_CASE)
         val AtmosOnWords = Regex("""auto|on|1|true|yes|always""", RegexOption.IGNORE_CASE)
