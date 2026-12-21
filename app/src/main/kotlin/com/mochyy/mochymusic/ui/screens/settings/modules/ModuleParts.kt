@@ -175,18 +175,15 @@ private fun localizedAccountLabel(label: String): String {
     val prefix = "$NO_ACCOUNT_LABEL · "
     if (!label.startsWith(prefix)) return label
     val tail = label.removePrefix(prefix)
-    val localizedTail = when {
-        tail == "server reachable" -> serverReachable
-        else -> {
-            val count = Regex("""^(\d+) of (\d+) servers reachable$""").matchEntire(tail)
-            if (count != null) {
-                String.format(serverCountFormat, count.groupValues[1].toInt(), count.groupValues[2].toInt())
-            } else {
-                tail
-            }
-        }
+    if (tail == "server reachable") return "$noAccount · $serverReachable"
+    val count = Regex("""^(\d+) of (\d+) servers reachable$""").matchEntire(tail)
+    if (count != null) {
+        val reachable = count.groupValues[1].toIntOrNull()
+        val total = count.groupValues[2].toIntOrNull()
+        if (reachable == null || total == null) return label
+        return "$noAccount · ${String.format(serverCountFormat, reachable, total)}"
     }
-    return "$noAccount · $localizedTail"
+    return "$noAccount · $tail"
 }
 
 /** on or off, and the account it's on, in one short line */
@@ -197,7 +194,7 @@ internal fun moduleStatus(entry: ModuleEntry): String = when (val account = entr
     is AccountState.Expired -> if (entry.module.signIn == null) account.reason else stringResource(R.string.module_status_expired, account.reason)
     is AccountState.SignedIn -> stringResource(
         if (entry.enabled) R.string.module_status_on else R.string.module_status_off,
-        localizedAccountLabel(account.label),
+        if (entry.module.signIn == null) localizedAccountLabel(account.label) else account.label,
     )
 }
 
