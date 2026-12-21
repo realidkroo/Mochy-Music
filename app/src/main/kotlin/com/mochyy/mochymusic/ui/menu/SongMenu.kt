@@ -142,6 +142,13 @@ fun SongMenu(
 
     val isPinned by remember(database, song.id) { database.speedDialDao.isPinned(song.id) }.collectAsState(initial = false)
 
+    val removeHistoryItem = removeFromHistoryMenuItem(
+        songId = song.id,
+        thumbnail = song.song.thumbnailUrl,
+        onDismiss = onDismiss,
+        forceShow = event != null,
+    )
+
     // the track an import brought this song in as, offers choose different version and makes refetch search for that track agian rather than only refresh this song's details
     val importMatch by produceState<TrackMatch?>(initialValue = null, song.id) {
         value = ImportedVersions.trackFor(context, database, song.id)
@@ -586,25 +593,7 @@ fun SongMenu(
                             }
                         )
                     )
-                    if (event != null) {
-                        add(
-                            Material3MenuItemData(
-                                title = { Text(text = stringResource(R.string.remove_from_history)) },
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.delete),
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    onDismiss()
-                                    database.query {
-                                        delete(event)
-                                    }
-                                }
-                            )
-                        )
-                    }
+                    removeHistoryItem?.let { add(it) }
                     if (playlistSong != null) {
                         add(
                             Material3MenuItemData(
