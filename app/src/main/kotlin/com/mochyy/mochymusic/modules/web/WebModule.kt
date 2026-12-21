@@ -233,8 +233,7 @@ internal class WebModule(
                 null
             }
             if (stream == null) {
-                // Evict stale search ticket (e.g. expired Serein sr_ ID) so the next
-                // play re-searches cleanly instead of looping on a dead ID.
+                // forget a dead search id (they expire), or every next play keeps asking for it and fails the same way
                 matches.remove(key, row)
                 directStreams.remove("$asked|${row.id}")
                 return

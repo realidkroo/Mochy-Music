@@ -165,6 +165,9 @@ internal fun featureLabel(feature: ModuleFeature): Int = when (feature) {
     ModuleFeature.Integration -> R.string.module_adds_integration
 }
 
+// built once, this runs for every module row on each recomposition
+private val ServersReachable = Regex("""^(\d+) of (\d+) servers reachable$""")
+
 /** module labels come from module code as English text; translate the account part at the app display layer */
 @Composable
 private fun localizedAccountLabel(label: String): String {
@@ -176,7 +179,7 @@ private fun localizedAccountLabel(label: String): String {
     if (!label.startsWith(prefix)) return label
     val tail = label.removePrefix(prefix)
     if (tail == "server reachable") return "$noAccount · $serverReachable"
-    val count = Regex("""^(\d+) of (\d+) servers reachable$""").matchEntire(tail)
+    val count = ServersReachable.matchEntire(tail)
     if (count != null) {
         val reachable = count.groupValues[1].toIntOrNull()
         val total = count.groupValues[2].toIntOrNull()

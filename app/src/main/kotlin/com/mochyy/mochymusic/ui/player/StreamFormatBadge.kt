@@ -100,7 +100,7 @@ private val MorphBlur = 3.dp
 fun streamBadgeText(facts: StreamFacts?, showSampleRate: Boolean): String? {
     val codec = facts?.codec ?: return null
     val rate = facts.sampleRate?.takeIf { showSampleRate && it > 0 } ?: return codec
+    // written as the design writes it, "44,1 KHz", whatever the phone's language
     val tenths = (rate + 50) / 100
-    val rateText = if (tenths % 10 == 0) "${tenths / 10} kHz" else "${tenths / 10}.${tenths % 10} kHz"
-    return "$codec · $rateText"
+    return "$codec · ${tenths / 10},${tenths % 10} KHz"
 }
