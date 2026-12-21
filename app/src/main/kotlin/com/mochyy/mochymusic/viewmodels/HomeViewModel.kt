@@ -52,6 +52,7 @@ import com.mochyy.mochymusic.utils.FeedVideoKind
 import com.mochyy.mochymusic.utils.HomeVideo
 import com.mochyy.mochymusic.utils.AiMusicFilter
 import com.mochyy.mochymusic.utils.NotRecommended
+import com.mochyy.mochymusic.utils.HistoryActions
 import com.mochyy.mochymusic.utils.RecommendationFilter
 import com.mochyy.mochymusic.utils.isAiMusic
 import com.mochyy.mochymusic.utils.withoutAi
@@ -73,6 +74,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.Deferred
@@ -1364,6 +1366,9 @@ class HomeViewModel @Inject constructor(
 
     // a song you said not to recommend, or anything by an artist you blocked, leaves its row the moment you say so and never comes back on a reload
     private fun dropUnwantedFromRows() {
+        recentlyPlayed.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
+        mostPlayedSongsForHome.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
+        recentHistorySongs.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
         quickPicks.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
         keepListening.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
         forgottenFavorites.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
@@ -1398,6 +1403,15 @@ class HomeViewModel @Inject constructor(
     init {
         RecapStrings.bind(context)
         dropUnwantedFromRows()
+
+        // a song removed from history leaves the history rows straight away, and undo brings it back
+        viewModelScope.launch(Dispatchers.IO) {
+            HistoryActions.changes.drop(1).collect {
+                loadRecentlyPlayed()
+                loadMostPlayedForHome()
+                loadRecentHistory()
+            }
+        }
 
         // every finished import brings new songs, playlists and likes: rebuild Home around them
         viewModelScope.launch {
