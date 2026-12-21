@@ -37,6 +37,10 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
+    <style name="Theme.ChyLogs" parent="Theme.mochy">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+
     <!-- Widget Theme with Material 3 colors fallback for API < 31 -->
     <style name="Theme.Widget.mochy" parent="@android:style/Theme.DeviceDefault">
         <item name="android:fontFamily">@font/inter</item>

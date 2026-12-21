@@ -229,6 +229,7 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Hide AI music", "App behaviour", "general_settings", "ai artificial intelligence generated cover suno udio slop filter recommendations radio autoplay home", R.string.settings_hide_ai_music),
     SettingsEntry("Artists you marked as AI", "App behaviour", "general_settings", "ai artists hidden blocked marked show again unblock recommendations", R.string.settings_ai_artists),
     SettingsEntry("Blocked artists", "App behaviour", "general_settings", "block blocked artists hide unblock recommendations dont recommend", R.string.blocked_artists_title),
+    SettingsEntry("Chy'Logs", "App behaviour", "general_settings", "logs log logcat debug crash anr playback report bug chylog", R.string.chylog_title),
 
     // Playback
     SettingsEntry("Playback", "Playback", PlaybackSettingsRoute, "background bluetooth shuffle skip silence mute queue failure"),

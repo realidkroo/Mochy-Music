@@ -85,6 +85,8 @@ class App : Application(), SingletonImageLoader.Factory {
         appContextRef = this
         // the pack sandbox is a locked process with no files, so none of mochy's start-up can run in it
         if (com.mochyy.mochymusic.modules.pack.sandbox.PackSandbox.isSandboxProcess()) return
+        // chylog is cilok
+        if (com.mochyy.mochymusic.utils.chylog.ChyLog.isLogProcess()) return
         // init random-key vault first so transfer restore and settings can use it right away
         com.mochyy.mochymusic.utils.SecretVault.init(this)
         com.mochyy.mochymusic.importer.transfer.TransferRestore.applyPending(this)
@@ -98,6 +100,8 @@ class App : Application(), SingletonImageLoader.Factory {
         if (BuildConfig.DEBUG || BuildConfig.BUILD_TYPE == "fast") {
             Timber.plant(Timber.DebugTree())
         }
+        // mboh
+        if (isMainProcess(this)) com.mochyy.mochymusic.utils.chylog.ChyLog.start(this)
 
         PreferencesCache.start(this, applicationScope)
         com.mochyy.mochymusic.profiles.ProfileIdentity.start(this, applicationScope)

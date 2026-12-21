@@ -410,11 +410,12 @@ class MusicService :
         }
     }
 
-    // what keeps songs off the exclusive output right now: audio pass lists them and the router reads them
     private val _passBlockers = MutableStateFlow<Set<PassBlocker>>(emptySet())
     val passBlockers: StateFlow<Set<PassBlocker>> = _passBlockers.asStateFlow()
     // each player's stats for nerds; weak like the spectra, so a released player takes its own along
     private val playerInspectors = java.util.WeakHashMap<Player, StreamInspector>()
+    // pindahin prabowo belah jadi dua
+    private var chyLogPlayers = 0
 
     /** what [player]'s song really is on its way out, for stream info */
     fun inspectorOf(player: Player): StreamInspector? = playerInspectors[player]
@@ -1933,6 +1934,8 @@ class MusicService :
         playerEqProcessors[player] = eqProcessor
         playerInspectors[player] = inspector
         player.addAnalyticsListener(inspector)
+        // chy'logs' playback log, only built for a launch it was turned on for
+        com.mochyy.mochymusic.utils.chylog.ChyLog.playbackListener("player ${++chyLogPlayers}")?.let(player::addAnalyticsListener)
         player.setPreferredAudioDevice(audioOutputs.preferredDevice())
 
         player.apply {

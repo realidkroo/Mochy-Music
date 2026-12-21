@@ -107,6 +107,26 @@
             android:excludeFromRecents="true"
             android:process=":crash" />
 
+        <activity
+            android:name=".ui.screens.chylog.ChyLogsActivity"
+            android:exported="false"
+            android:label="@string/chylog_title"
+            android:launchMode="singleTask"
+            android:process=":chylog"
+            android:taskAffinity="${applicationId}.chylog"
+            android:theme="@style/Theme.ChyLogs" />
+
+        <provider
+            android:name=".utils.chylog.ChyLogFileProvider"
+            android:authorities="${applicationId}.chylog"
+            android:exported="false"
+            android:grantUriPermissions="true"
+            android:process=":chylog">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/chylog_paths" />
+        </provider>
+
         <!-- dedicated lock screen player host in its own task so dismissing it never exposes the app library while locked -->
         <activity
             android:name=".ui.player.lockscreen.LockScreenActivity"

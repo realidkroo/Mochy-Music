@@ -99,6 +99,7 @@ fun AppBehaviourSettingsScreen(navController: NavController) {
         SettingsSection(stringResource(R.string.settings_section_recommendations), recommendationItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_lyrics), lyricsItems(navController).matching(query))
         SettingsSection(stringResource(R.string.settings_section_streaming), streamingShareItems().matching(query))
+        SettingsSection(stringResource(R.string.settings_section_logs), logItems().matching(query))
         SettingsSection(stringResource(R.string.settings_related), relatedItems(navController).matching(query))
         Spacer(Modifier.height(140.dp))
     }
@@ -463,6 +464,22 @@ private fun lyricsItems(navController: NavController): List<SettingsItem> {
                     onOpenModule = { id -> navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.moduleRoute(id)) },
                     onOpenGraph = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.appmanager.appManagerRoute(com.mochyy.mochymusic.modules.graph.Slot.Lyrics)) },
                 )
+            },
+        ),
+    )
+}
+
+// chy'logs opens in its own process, the same screen the launcher's long press opens
+@Composable
+private fun logItems(): List<SettingsItem> {
+    val context = LocalContext.current
+    return listOf(
+        linkItem(
+            key = "Chy'Logs",
+            title = stringResource(R.string.chylog_title),
+            icon = painterResource(R.drawable.shortcut_chylog),
+            onClick = {
+                context.startActivity(android.content.Intent(context, com.mochyy.mochymusic.ui.screens.chylog.ChyLogsActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             },
         ),
     )
