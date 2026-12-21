@@ -228,6 +228,7 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Override lyrics sorting", "App behaviour", "general_settings", "lyrics sources provider order sort priority duet word sync apple music", R.string.settings_lyrics_sources),
     SettingsEntry("Hide AI music", "App behaviour", "general_settings", "ai artificial intelligence generated cover suno udio slop filter recommendations radio autoplay home", R.string.settings_hide_ai_music),
     SettingsEntry("Artists you marked as AI", "App behaviour", "general_settings", "ai artists hidden blocked marked show again unblock recommendations", R.string.settings_ai_artists),
+    SettingsEntry("Blocked artists", "App behaviour", "general_settings", "block blocked artists hide unblock recommendations dont recommend", R.string.blocked_artists_title),
 
     // Playback
     SettingsEntry("Playback", "Playback", PlaybackSettingsRoute, "background bluetooth shuffle skip silence mute queue failure"),

@@ -616,6 +616,19 @@ fun PlayerActionMenu(
                         },
                     )
                 }
+                // the playing song's main artist can be blocked, nothing of theirs gets recommended again
+                val mainArtist = currentMetadata?.artists?.firstOrNull { it.name.isNotBlank() }
+                if (steered == null && mainArtist != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRow(
+                        icon = R.drawable.block,
+                        title = stringResource(R.string.block_artist_menu, mainArtist.name),
+                        onClick = {
+                            onDismiss()
+                            playerConnection.blockCurrentArtist()
+                        },
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(SectionGap))
 

@@ -106,6 +106,7 @@ class App : Application(), SingletonImageLoader.Factory {
         applicationScope.launch(kotlinx.coroutines.Dispatchers.IO) { (dataStore as? com.mochyy.mochymusic.utils.SecretPreferences)?.sealLeftovers() }
         com.mochyy.mochymusic.utils.NotRecommended.init(this)
         com.mochyy.mochymusic.utils.AiMusicFilter.init(this)
+        com.mochyy.mochymusic.utils.BlockedArtists.init(this)
 
         // defer one-time db cleanup and migrations until after launch intro so frame 1 skips sqlite contention
         applicationScope.launch(Dispatchers.IO) {
@@ -389,6 +390,23 @@ class App : Application(), SingletonImageLoader.Factory {
         /** Localized string for code without a context. */
         fun string(@StringRes id: Int, vararg args: Any): String = appContext().getString(id, *args)
 
+        // what the sync remembers about one youtube account, dropped on sign out and on an account switch so the next one starts clean and never gets the last one's likes
+        suspend fun forgetYouTubeSyncState(context: Context) {
+            context.dataStore.edit { settings ->
+                settings.remove(LastFullSyncKey)
+                settings.remove(YtSyncHoldKey)
+                settings.remove(SelectedYtmPlaylistsKey)
+                settings.remove(YtSyncSourcesTaggedKey)
+                settings.remove(YtHistoryLastSeenKey)
+            }
+            com.mochyy.mochymusic.importer.YouTubeLikesMemory.clear(context)
+            com.mochyy.mochymusic.importer.PendingYouTubeLikes.clear(context)
+            com.mochyy.mochymusic.importer.PendingYouTubePlaylists.clear(context)
+            com.mochyy.mochymusic.importer.PlaylistAddedHere.clearAll(context)
+            com.mochyy.mochymusic.importer.SyncUndo.clear(context)
+            com.mochyy.mochymusic.playback.YouTubePlayReporter.clearSentPlays()
+        }
+
         suspend fun forgetAccount(context: Context) {
             Timber.d("forgetAccount: Starting logout process")
 
@@ -403,12 +421,8 @@ class App : Application(), SingletonImageLoader.Factory {
                 settings.remove(AccountEmailKey)
                 settings.remove(AccountChannelHandleKey)
                 settings.remove(YtAccountIsPremiumKey)
-                settings.remove(LastFullSyncKey)
-                settings.remove(YtSyncHoldKey)
-                settings.remove(SelectedYtmPlaylistsKey)
-                settings.remove(YtSyncSourcesTaggedKey)
-                settings.remove(YtHistoryLastSeenKey)
             }
+            forgetYouTubeSyncState(context)
             Timber.d("forgetAccount: DataStore preferences cleared")
 
             Timber.d("forgetAccount: Clearing YouTube object auth state")
@@ -418,12 +432,6 @@ class App : Application(), SingletonImageLoader.Factory {
             CatalogBackend.authUser = null
             CatalogBackend.pageId = null
             CatalogBackend.accountIsPremium = null
-            com.mochyy.mochymusic.importer.YouTubeLikesMemory.clear(context)
-            com.mochyy.mochymusic.importer.PendingYouTubeLikes.clear(context)
-            com.mochyy.mochymusic.importer.PendingYouTubePlaylists.clear(context)
-            com.mochyy.mochymusic.importer.PlaylistAddedHere.clearAll(context)
-            com.mochyy.mochymusic.importer.SyncUndo.clear(context)
-            com.mochyy.mochymusic.playback.YouTubePlayReporter.clearSentPlays()
 
             Timber.d("forgetAccount: Clearing only YouTube/Google WebView session (preserving Spotify/Apple/Tidal)")
             withContext(Dispatchers.Main) {

@@ -30,6 +30,8 @@ import com.mochyy.mochymusic.constants.HideVideoSongsKey
 import com.mochyy.mochymusic.constants.HideYoutubeShortsKey
 import com.mochyy.mochymusic.constants.OfflineModeKey
 import com.mochyy.mochymusic.constants.InnerTubeCookieKey
+import com.mochyy.mochymusic.constants.PageIdKey
+import com.mochyy.mochymusic.constants.AuthUserKey
 import com.mochyy.mochymusic.constants.QuickPicks
 import com.mochyy.mochymusic.constants.QuickPicksKey
 import com.mochyy.mochymusic.db.MusicDatabase
@@ -50,6 +52,7 @@ import com.mochyy.mochymusic.utils.FeedVideoKind
 import com.mochyy.mochymusic.utils.HomeVideo
 import com.mochyy.mochymusic.utils.AiMusicFilter
 import com.mochyy.mochymusic.utils.NotRecommended
+import com.mochyy.mochymusic.utils.RecommendationFilter
 import com.mochyy.mochymusic.utils.isAiMusic
 import com.mochyy.mochymusic.utils.withoutAi
 import com.mochyy.mochymusic.utils.SongVersions
@@ -1359,8 +1362,42 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    // a song you said not to recommend, or anything by an artist you blocked, leaves its row the moment you say so and never comes back on a reload
+    private fun dropUnwantedFromRows() {
+        quickPicks.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
+        keepListening.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
+        forgottenFavorites.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
+        dailyDiscover.keepWanted { it?.filterNot { item -> RecommendationFilter.unwanted(item.recommendation) } }
+        userRecommendedSongs.keepWanted { it.filterNot(RecommendationFilter::unwanted) }
+        allTimeHits.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
+        similarRecommendations.keepWanted { rows ->
+            rows?.mapNotNull { row ->
+                if (RecommendationFilter.unwanted(row.title)) null
+                else row.copy(items = row.items.filterNot(RecommendationFilter::unwanted)).takeIf { it.items.isNotEmpty() }
+            }
+        }
+        // sections stay in place even when emptied, the promoted and video rows are picked by their index
+        homePage.keepWanted { page ->
+            page?.copy(sections = page.sections.map { section ->
+                if (section.isSpeedDial) section else section.copy(items = section.items.filterNot(RecommendationFilter::unwanted))
+            })
+        }
+    }
+
+    // runs again whenever the row or the lists change; compare-and-set so a newer load landing meanwhile is never overwritten
+    private fun <T> MutableStateFlow<T>.keepWanted(prune: (T) -> T) {
+        viewModelScope.launch(Dispatchers.Default) {
+            combine(this@keepWanted, RecommendationFilter.changes) { value, _ -> value }.collect { value ->
+                if (value == null || RecommendationFilter.isEmpty) return@collect
+                val pruned = prune(value)
+                if (pruned != value) compareAndSet(value, pruned)
+            }
+        }
+    }
+
     init {
         RecapStrings.bind(context)
+        dropUnwantedFromRows()
 
         // every finished import brings new songs, playlists and likes: rebuild Home around them
         viewModelScope.launch {
@@ -1409,15 +1446,19 @@ class HomeViewModel @Inject constructor(
             syncUtils.tryAutoSync()
         }
 
-        // distinct so any other preference write no longer re-fetches the account, collectlatest so a cookie change mid fetch wins instead of being dropped
+        // distinct so any other preference write no longer re-fetches the account, collectlatest so a cookie or channel change mid fetch wins instead of being dropped
         viewModelScope.launch(Dispatchers.IO) {
             var isFirstCookie = true
+            var lastCookie: String? = null
             context.dataStore.data
-                .map { it[InnerTubeCookieKey] }
+                .map { Triple(it[InnerTubeCookieKey], it[PageIdKey], it[AuthUserKey]) }
                 .distinctUntilChanged()
-                .collectLatest { cookie ->
+                .collectLatest { (cookie, _, _) ->
                     val signedInLater = !isFirstCookie
+                    // the same login moved onto another channel, whose home and playlists are its own
+                    val switchedAccount = signedInLater && !cookie.isNullOrEmpty() && cookie == lastCookie
                     isFirstCookie = false
+                    lastCookie = cookie
 
                     if (!cookie.isNullOrEmpty()) {
                         CatalogBackend.cookie = cookie
@@ -1429,7 +1470,7 @@ class HomeViewModel @Inject constructor(
                             reportException(it)
                         }
                         // the first load() fetches these itself, a later sign-in has to do it here
-                        if (signedInLater) loadAccountPlaylists()
+                        if (switchedAccount) refresh() else if (signedInLater) loadAccountPlaylists()
                     } else {
                         accountName.value = context.getString(R.string.ui_account_guest)
                         accountImageUrl.value = null

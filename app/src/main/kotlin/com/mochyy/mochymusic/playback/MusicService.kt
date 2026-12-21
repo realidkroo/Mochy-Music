@@ -248,7 +248,7 @@ import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.playback.queues.filterExplicit
 import com.mochyy.mochymusic.playback.queues.filterVideoSongs
 import com.mochyy.mochymusic.utils.AiMusicFilter
-import com.mochyy.mochymusic.utils.NotRecommended
+import com.mochyy.mochymusic.utils.RecommendationFilter
 import com.mochyy.mochymusic.utils.withoutAi
 import com.mochyy.mochymusic.utils.CoilBitmapLoader
 import com.mochyy.mochymusic.utils.NetworkConnectivityObserver
@@ -2986,13 +2986,12 @@ class MusicService :
     private suspend fun loadInfiniteQueueItems(): List<MediaItem> {
         val queued = HashSet<String>()
         for (i in 0 until player.mediaItemCount) queued += player.getMediaItemAt(i).mediaId
-        val hidden = NotRecommended.songs
         val hideAi = AiMusicFilter.isOn
         return com.mochyy.mochymusic.playback.queues.QueueRecommendations.next(
             context = this,
             database = database,
             seed = player.currentMetadata,
-            keep = { items -> items.filter { it.mediaId !in queued && it.mediaId !in hidden && !(hideAi && AiMusicFilter.looksAi(it)) } },
+            keep = { items -> items.filter { it.mediaId !in queued && !RecommendationFilter.unwanted(it) && !(hideAi && AiMusicFilter.looksAi(it)) } },
             catalog = ::loadCatalogRadio,
         )
     }
@@ -3001,10 +3000,9 @@ class MusicService :
         // only songs not queued yet count, a radio that repeats the queue has to fall through to the next source
         val queued = HashSet<String>()
         for (i in 0 until player.mediaItemCount) queued += player.getMediaItemAt(i).mediaId
-        // the songs you said not to recommend again never get lined up, and neither does ai-made music while that filter is on
-        val hidden = NotRecommended.songs
+        // the songs you said not to recommend again and blocked artists never get lined up, and neither does ai-made music while that filter is on
         val hideAi = AiMusicFilter.isOn
-        fun MediaItem.unwanted() = mediaId in hidden || (hideAi && AiMusicFilter.looksAi(this))
+        fun MediaItem.unwanted() = RecommendationFilter.unwanted(this) || (hideAi && AiMusicFilter.looksAi(this))
         fun List<MediaItem>.fresh() = filter { it.mediaId !in queued && !it.unwanted() }
 
         // an album's own radio goes first, it follows the whole album better than a radio of its last song
@@ -3122,7 +3120,7 @@ class MusicService :
         val hideVideoSongs = dataStore.get(HideVideoSongsKey, false)
         var moreFrom: Queue = radioQueue
         fun List<MediaItem>.cleanRadio(): List<MediaItem> {
-            val noSelf = filter { it.mediaId != currentMediaId && it.mediaId !in NotRecommended }.withoutAi()
+            val noSelf = filter { it.mediaId != currentMediaId && !RecommendationFilter.unwanted(it) }.withoutAi()
             val noExplicit = noSelf.filterExplicit(hideExplicit)
             val noVideo = noExplicit.filterVideoSongs(hideVideoSongs)
             return noVideo.ifEmpty { noExplicit }.distinctBy { it.mediaId }
@@ -3232,7 +3230,7 @@ class MusicService :
                 if (generation != queueGeneration || player.currentMediaItem?.mediaId != currentId) return@launch
                 val filtered = result.items
                     .map { it.toMediaItem() }
-                    .filter { it.mediaId != currentId && it.mediaId !in NotRecommended }
+                    .filter { it.mediaId != currentId && !RecommendationFilter.unwanted(it) }
                     .withoutAi()
                     .let { list ->
                         val noExplicit = list.filterExplicit(hideExplicit)

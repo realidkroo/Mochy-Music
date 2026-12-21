@@ -1203,7 +1203,7 @@ fun HomeScreen(
             homePage?.sections.orEmpty().forEachIndexed { index, section ->
                 val kind = feedVideoKinds[index]
                 if (index == promotedHomeSectionIndex || kind == FeedVideoKind.Live || kind == FeedVideoKind.MusicVideos ||
-                    (section.isSpeedDial && homeStyle == HomeStyle.MOCHYY)
+                    (section.isSpeedDial && homeStyle == HomeStyle.MOCHYY) || section.items.isEmpty()
                 ) return@forEachIndexed
                 list.add(HomeSection.HomePageSection(index, section.title))
                 if (showHits && !insertedHits) {
