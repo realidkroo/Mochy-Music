@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mochyy.mochymusic.App
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.constants.SelectedYtmPlaylistsKey
 import com.mochyy.mochymusic.constants.YtSyncHoldKey
 import com.mochyy.mochymusic.db.MusicDatabase
@@ -20,9 +21,12 @@ import com.mochyy.mochymusic.importer.LinkImporter
 import com.mochyy.mochymusic.importer.MusicImportService
 import com.mochyy.mochymusic.importer.MochyCsvExporter
 import com.mochyy.mochymusic.importer.ParsedImport
+import com.mochyy.mochymusic.importer.YouTubeAccountSwitch
 import com.mochyy.mochymusic.importer.YouTubeSyncManager
 import com.mochyy.mochymusic.importer.YtSyncState
 import com.mochyy.mochymusic.importer.parseImportCsv
+import com.mochyy.mochymusic.module.catalog.CatalogAccount
+import com.mochyy.mochymusic.module.catalog.extractBrandPageId
 import com.mochyy.mochymusic.utils.SyncState
 import com.mochyy.mochymusic.utils.dataStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -34,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -180,6 +185,53 @@ class ImportSyncViewModel @Inject constructor(
     fun bringBackLikes() = youTubeSync.bringBackLikes()
     fun clearYouTubeMessage() = youTubeSync.clearMessage()
     fun refreshYouTubeMeta() = youTubeSync.refreshMeta()
+
+    // the channels the youtube login can switch to, null while they're being asked for
+    private val _ytAccounts = MutableStateFlow<List<CatalogAccount>?>(null)
+    val ytAccounts: StateFlow<List<CatalogAccount>?> = _ytAccounts.asStateFlow()
+
+    // the channel being switched to, so its row can spin and the others wait
+    private val _ytSwitchingTo = MutableStateFlow<CatalogAccount?>(null)
+    val ytSwitchingTo: StateFlow<CatalogAccount?> = _ytSwitchingTo.asStateFlow()
+
+    // the signed-in channel's picture for the page's header
+    private val _ytAvatar = MutableStateFlow<String?>(null)
+    val ytAvatar: StateFlow<String?> = _ytAvatar.asStateFlow()
+
+    fun loadYouTubeAccounts() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val accounts = markCurrent(CatalogBackend.accounts().getOrNull().orEmpty())
+            _ytAccounts.value = accounts
+            _ytAvatar.value = accounts.firstOrNull { it.selected }?.thumbnailUrl
+                ?: CatalogBackend.accountInfo().getOrNull()?.thumbnailUrl
+        }
+    }
+
+    // youtube's own tick can lag a switch, so the channel the session points at now wins when exactly one matches it
+    private fun markCurrent(accounts: List<CatalogAccount>): List<CatalogAccount> {
+        val authUser = CatalogBackend.authUser ?: "0"
+        val pageId = CatalogBackend.pageId
+        val current = accounts.filter { (it.authUser ?: "0") == authUser && extractBrandPageId(it.pageId, it.dataSyncId) == pageId }
+        if (current.size != 1) return accounts
+        return accounts.map { it.copy(selected = it === current.first()) }
+    }
+
+    fun switchYouTubeAccount(account: CatalogAccount, onSwitched: () -> Unit) {
+        if (_ytSwitchingTo.value != null) return
+        _ytSwitchingTo.value = account
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                YouTubeAccountSwitch.switchTo(context, account)
+                youTubeSync.refreshMeta()
+                loadYouTubeAccounts()
+            } finally {
+                _ytSwitchingTo.value = null
+            }
+            withContext(Dispatchers.Main) { onSwitched() }
+            // the new channel's library comes in straight away instead of waiting for the next automatic sync
+            youTubeSync.syncNow()
+        }
+    }
     fun cleanupDuplicatePlaylists() = youTubeSync.cleanupDuplicates()
     fun clearSyncedContent() = youTubeSync.clearSyncedContent()
 
