@@ -176,6 +176,50 @@ class SignInPolicyTest {
     }
 
     @Test
+    fun communityOriginsRejectAlternateHttpsPortsAndNormalizeDefault443() {
+        val authority = SignInAuthority.CommunityPack(
+            packId = "com.mochyy.pack.soundcloud",
+            signerSha256 = "signer-a",
+            hosts = soundcloudDomains,
+        )
+        val grant = SignInGrant("com.mochyy.pack.soundcloud", "signer-a", soundcloudDomains)
+        val altPort = spec(
+            startUrl = "https://soundcloud.com:8443/signin",
+            origins = listOf("https://soundcloud.com:8443", "https://secure.soundcloud.com"),
+            sessionOrigins = setOf("https://soundcloud.com:8443"),
+            cookieOrigins = listOf("https://soundcloud.com:8443"),
+        )
+        assertNull(validateSignInSpec(altPort, trusted = false, allowedDomains = soundcloudDomains))
+        assertNull(authorizeSignIn(altPort, trusted = false, authority = authority, approval = grant))
+        assertNull(signInOriginKey("https://soundcloud.com:8443"))
+        assertEquals("https://soundcloud.com", signInOriginKey("https://soundcloud.com:443"))
+        assertTrue(
+            passCookiesByOrigin(
+                altPort,
+                trusted = false,
+                allowedDomains = soundcloudDomains,
+                consented = true,
+                readCookie = { "cookie" },
+            ).isEmpty(),
+        )
+        assertNull(
+            validateSignInSpec(
+                spec(cookieOrigins = listOf("https://secure.soundcloud.com:8443")),
+                trusted = false,
+                allowedDomains = soundcloudDomains,
+            ),
+        )
+        assertNotNull(
+            validateSignInSpec(
+                spec(startUrl = "https://soundcloud.com:443/signin"),
+                trusted = false,
+                allowedDomains = soundcloudDomains,
+            ),
+        )
+        assertNull(validateSignInSpec(altPort, trusted = false, requireDeclaredHosts = false))
+    }
+
+    @Test
     fun consentGrantIsBoundToExactPackSignerAndHostSet() {
         val authority = SignInAuthority.CommunityPack(
             packId = "com.mochyy.pack.soundcloud",

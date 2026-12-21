@@ -24,15 +24,14 @@ import com.mochyy.mochymusic.viewmodels.ModulesViewModel
 
 /** opens the module's sign-in; [onDone] hears how it went once the account is in, the sheet closes itself */
 fun PopupSheetState.showModuleSignInSheet(module: MochyModule, viewModel: ModulesViewModel, onDone: (AccountState) -> Unit) {
-    val spec = module.signIn ?: return
     val id = module.info.id
     val trusted = (id == ServiceIds.APPLE_MUSIC || id == ServiceIds.SPOTIFY) && viewModel.isOfficialOrBuiltIn(id)
-    val authorized = viewModel.authorizeSignIn(module, trusted)
-    if (authorized == null) {
+    val initial = viewModel.authorizeLiveSignIn(module, trusted)
+    if (initial == null) {
         onDone(AccountState.Expired(com.mochyy.mochymusic.App.string(R.string.s3_sign_in_blocked)))
         return
     }
-    val validated = authorized.spec
+    val validated = initial.authorization.spec
     val importService = if (trusted) when (id) {
         ServiceIds.APPLE_MUSIC -> AccountService.APPLE_MUSIC
         ServiceIds.SPOTIFY -> AccountService.SPOTIFY
@@ -53,6 +52,37 @@ fun PopupSheetState.showModuleSignInSheet(module: MochyModule, viewModel: Module
             close()
             onDone(state)
         }
+        var denied = false
+        fun deny() {
+            if (denied) return
+            denied = true
+            finish(AccountState.Expired(com.mochyy.mochymusic.App.string(R.string.s3_sign_in_blocked)))
+        }
+        // every delivery rechecks the exact live module instance and current approval before touching its headers
+        fun deliverHeader(name: String, value: String, url: String) {
+            if (denied) return
+            if (!viewModel.onSignInHeader(module, trusted, validated, name, value, url, finish)) deny()
+        }
+        fun deliverCookies() {
+            if (denied) return
+            val live = viewModel.authorizeLiveSignIn(module, trusted, validated)
+            if (live == null) {
+                deny()
+                return
+            }
+            val authorization = live.authorization
+            val authority = authorization.authority
+            passCookiesByOrigin(
+                authorization.spec,
+                authorization.trusted,
+                allowedDomains = (authority as? SignInAuthority.CommunityPack)?.hosts.orEmpty(),
+                reservedHosts = viewModel.signInReservedHosts(id),
+                consented = true,
+                requireDeclaredHosts = authority is SignInAuthority.CommunityPack,
+            ).forEach { handoff ->
+                if (!denied) deliverHeader("cookie", handoff.cookies, handoff.origin)
+            }
+        }
         DisposableEffect(Unit) {
             viewModel.resetSignIn()
             onDispose { }
@@ -61,34 +91,26 @@ fun PopupSheetState.showModuleSignInSheet(module: MochyModule, viewModel: Module
             startUrl = startUrl,
             playerOrigins = validated.sessionOrigins,
             apiHosts = importService?.apiHosts.orEmpty(),
-            desktopSite = apple || spec.desktopSite,
-            onHeader = { name, value, at -> viewModel.onSignInHeader(id, name, value, at, finish) },
+            desktopSite = apple || validated.desktopSite,
+            onHeader = { name, value, url -> deliverHeader(name, value, url) },
             onTick = { view ->
                 importService?.onSignInTick(
                     context,
                     view,
-                    onHeader = { name, value, url -> viewModel.onSignInHeader(id, name, value, url, finish) },
-                    onApplePageProbe = { viewModel.onApplePageProbe(id, it, finish) },
-                    onCookies = { viewModel.onAppleCookies(id, it, finish) },
+                    onHeader = { name, value, url -> deliverHeader(name, value, url) },
+                    onApplePageProbe = { raw ->
+                        if (!viewModel.onApplePageProbe(module, trusted, validated, raw, finish)) deny()
+                    },
+                    onCookies = { cookies ->
+                        if (!viewModel.onAppleCookies(module, trusted, validated, cookies, finish)) deny()
+                    },
                 )
-                if (importService == AccountService.SPOTIFY) {
+                if (!denied && importService == AccountService.SPOTIFY) {
                     spotifySignedInCookie()?.let { spDc ->
-                        viewModel.onSignInHeader(id, ServiceHeaders.SPOTIFY_COOKIE, spDc, "https://open.spotify.com/", finish)
+                        deliverHeader(ServiceHeaders.SPOTIFY_COOKIE, spDc, "https://open.spotify.com/")
                     }
                 }
-                if (validated.cookieOrigins.isNotEmpty()) {
-                    val authority = authorized.authority
-                    passCookiesByOrigin(
-                        validated,
-                        authorized.trusted,
-                        allowedDomains = (authority as? SignInAuthority.CommunityPack)?.hosts.orEmpty(),
-                        reservedHosts = viewModel.signInReservedHosts(id),
-                        consented = true,
-                        requireDeclaredHosts = authority is SignInAuthority.CommunityPack,
-                    ).forEach { handoff ->
-                        viewModel.onSignInHeader(id, "cookie", handoff.cookies, handoff.origin, finish)
-                    }
-                }
+                if (!denied && validated.cookieOrigins.isNotEmpty()) deliverCookies()
             },
             onExit = close,
             onUrlChange = onUrlChange,

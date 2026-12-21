@@ -148,6 +148,51 @@ data class SignInSpec(
         title: String,
         subtitle: String,
     ) : this(startUrl, origins, sessionOrigins, desktopSite, title, subtitle, emptyList())
+
+    /** API 4 binaries call the six-field copy; keep its JVM descriptor and preserve any API 5 cookie origins */
+    @Deprecated("Binary compatibility with API 4", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        startUrl: String,
+        origins: List<String>,
+        sessionOrigins: Set<String>,
+        desktopSite: Boolean,
+        title: String,
+        subtitle: String,
+    ): SignInSpec = copy(startUrl, origins, sessionOrigins, desktopSite, title, subtitle, cookieOrigins)
+
+    companion object {
+        /** API 4 binaries call the old copy$default descriptor; delegate to the seven-field copy with old defaults */
+        @JvmStatic
+        @JvmName("copy\$default")
+        @Deprecated("Binary compatibility with API 4", level = DeprecationLevel.HIDDEN)
+        fun copyDefaultForApi4(
+            spec: SignInSpec,
+            startUrl: String?,
+            origins: List<String>?,
+            sessionOrigins: Set<String>?,
+            desktopSite: Boolean,
+            title: String?,
+            subtitle: String?,
+            mask: Int,
+            marker: Any?,
+        ): SignInSpec {
+            val copiedStart = if (mask and 1 != 0) spec.startUrl else requireNotNull(startUrl)
+            val copiedOrigins = if (mask and 2 != 0) spec.origins else requireNotNull(origins)
+            val copiedSession = if (mask and 4 != 0) spec.sessionOrigins else requireNotNull(sessionOrigins)
+            val copiedDesktop = if (mask and 8 != 0) spec.desktopSite else desktopSite
+            val copiedTitle = if (mask and 16 != 0) spec.title else requireNotNull(title)
+            val copiedSubtitle = if (mask and 32 != 0) spec.subtitle else requireNotNull(subtitle)
+            return spec.copy(
+                copiedStart,
+                copiedOrigins,
+                copiedSession,
+                copiedDesktop,
+                copiedTitle,
+                copiedSubtitle,
+                spec.cookieOrigins,
+            )
+        }
+    }
 }
 
 sealed interface AccountState {

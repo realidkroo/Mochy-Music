@@ -1,6 +1,7 @@
 // validates every browser sign-in contract before a module's origin, session or cookie is used
 package com.mochyy.mochymusic.modules.security
 
+import com.mochyy.mochymusic.module.MochyModule
 import com.mochyy.mochymusic.module.SignInSpec
 import java.net.URI
 
@@ -27,6 +28,26 @@ data class AuthorizedSignIn(
     val trusted: Boolean,
 )
 
+/** binds a sign-in surface to the exact live module instance and a fresh authorization from current approval */
+data class LiveSignInBinding(
+    val module: MochyModule,
+    val authorization: AuthorizedSignIn,
+)
+
+internal fun bindLiveSignIn(
+    expected: MochyModule,
+    expectedSpec: SignInSpec?,
+    live: MochyModule?,
+    authorize: (MochyModule) -> AuthorizedSignIn?,
+): LiveSignInBinding? {
+    val current = live ?: return null
+    if (current !== expected) return null
+    val expectedSignIn = expectedSpec ?: expected.signIn ?: return null
+    val authorized = authorize(current) ?: return null
+    if (current.signIn != expectedSignIn || authorized.spec != expectedSignIn) return null
+    return LiveSignInBinding(current, authorized)
+}
+
 data class SignInGrant(
     val packId: String,
     val signer: String,
@@ -52,9 +73,11 @@ private fun hostsOverlap(first: String, second: String): Boolean =
 
 internal fun isAllowedSignInUrl(url: String, trusted: Boolean): Boolean {
     if (!url.startsWith("https://", ignoreCase = true)) return false
+    val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return false
+    if (!trusted && uri.port != -1 && uri.port != 443) return false
     if (!ModuleUrlGuard.isSafeRemoteUrl(url)) return false
     if (trusted) return true
-    val host = runCatching { URI(url).host?.lowercase()?.trimEnd('.') }.getOrNull() ?: return false
+    val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
     return ProtectedSignInHosts.none { blocked -> host == blocked || host.endsWith(".$blocked") }
 }
 
@@ -64,9 +87,10 @@ internal fun signInOriginKey(raw: String): String? {
     val scheme = uri.scheme?.lowercase() ?: return null
     if (scheme != "https") return null
     if (!uri.rawUserInfo.isNullOrEmpty()) return null
+    // community sign-in only uses default HTTPS (443); alternate HTTPS ports would bypass host-only grants
+    if (uri.port != -1 && uri.port != 443) return null
     val host = uri.host?.lowercase()?.trimEnd('.')?.takeIf { it.isNotBlank() } ?: return null
-    val port = if (uri.port > 0 && uri.port != 443) ":${uri.port}" else ""
-    return "https://$host$port"
+    return "https://$host"
 }
 
 private fun isOriginOnly(raw: String): Boolean {

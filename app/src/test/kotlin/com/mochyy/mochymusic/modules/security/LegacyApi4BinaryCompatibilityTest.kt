@@ -1,6 +1,7 @@
 package com.mochyy.mochymusic.modules.security
 
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
+import com.mochyy.mochymusic.module.SignInSpec
 import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.modules.isSupportedModuleApiVersion
 import kotlinx.coroutines.runBlocking
@@ -55,6 +56,34 @@ class LegacyApi4BinaryCompatibilityTest {
 
         // new optional capabilities default safely when the old binary doesn't implement them
         assertFalse(module.worksSignedOut)
+    }
+
+    @Test
+    fun realCompiledApi4CopyCallsLinkAgainstApi5SignInSpec() {
+        val caller = loadLegacy("LegacyApi4SpecCopyCaller")
+        val type = caller.javaClass
+        val api5 = SignInSpec(
+            startUrl = "https://legacy.example/signin",
+            origins = listOf("https://legacy.example"),
+            sessionOrigins = setOf("https://legacy.example"),
+            desktopSite = true,
+            title = "API 5 title",
+            subtitle = "API 5 subtitle",
+            cookieOrigins = listOf("https://legacy.example"),
+        )
+        val defaulted = type.getMethod("copyWithDefaults", SignInSpec::class.java).invoke(caller, api5) as SignInSpec
+        assertEquals("copied", defaulted.title)
+        assertFalse(defaulted.desktopSite)
+        assertEquals(api5.cookieOrigins, defaulted.cookieOrigins)
+
+        val explicit = type.getMethod("copyExplicit", SignInSpec::class.java).invoke(caller, api5) as SignInSpec
+        assertEquals("explicit", explicit.title)
+        assertEquals("sub", explicit.subtitle)
+        assertTrue(explicit.desktopSite)
+        assertEquals(api5.cookieOrigins, explicit.cookieOrigins)
+
+        val origins = type.getMethod("copyOrigins", SignInSpec::class.java).invoke(caller, api5) as List<*>
+        assertEquals(listOf("https://copied.example"), origins)
     }
 
     @Test

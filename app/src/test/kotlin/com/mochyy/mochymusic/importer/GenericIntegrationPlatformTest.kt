@@ -89,9 +89,13 @@ class GenericIntegrationPlatformTest {
     @Test
     fun installedIntegrationModulesBecomeImportProviders() {
         try {
+            val domains = setOf("soundcloud.com", "secure.soundcloud.com")
             ServiceIntegrationBackend.setModules(
                 listOf(soundcloud),
-                moduleDomains = mapOf("soundcloud" to setOf("soundcloud.com", "secure.soundcloud.com")),
+                moduleDomains = mapOf("soundcloud" to domains),
+                moduleAuthorities = mapOf(
+                    "soundcloud" to SignInAuthority.CommunityPack("com.mochyy.pack.soundcloud", "signer", domains),
+                ),
             )
             val services = AccountService.integrationServices(listOf(soundcloud))
             assertEquals(1, services.size)
@@ -208,6 +212,12 @@ class GenericIntegrationPlatformTest {
                     "alpha" to setOf("alpha.example"),
                     "zeta" to setOf("zeta.example"),
                 ),
+                moduleAuthorities = mapOf(
+                    "alpha" to SignInAuthority.CommunityPack("pack.alpha", "signer", setOf("alpha.example")),
+                    "zeta" to SignInAuthority.CommunityPack("pack.zeta", "signer", setOf("zeta.example")),
+                    "invalid_cookie" to SignInAuthority.Legacy,
+                    "protected" to SignInAuthority.Legacy,
+                ),
             )
             assertEquals(builtIns, AccountService.all(emptyList()))
             val services = AccountService.all(listOf(zeta, invalidCookie, alpha, protectedHost))
@@ -265,6 +275,37 @@ class GenericIntegrationPlatformTest {
         )
         assertEquals("Night Drive", viaModule.playlists.keys.single())
         assertEquals(ImportSource.SOUNDCLOUD, viaModule.provider)
+    }
+
+    @Test
+    fun missingAuthorityIsDeniedAndSnapshotCopiesCallerData() {
+        try {
+            val modules = mutableListOf<ServiceIntegrationModule>(soundcloud)
+            val domains = mutableMapOf("soundcloud" to mutableSetOf("soundcloud.com"))
+            val authorities = mutableMapOf<String, SignInAuthority>()
+            ServiceIntegrationBackend.setModules(
+                modules,
+                moduleDomains = domains,
+                moduleAuthorities = authorities,
+            )
+            modules.clear()
+            assertEquals(listOf(soundcloud), ServiceIntegrationBackend.all())
+            assertNull(ServiceIntegrationBackend.validateSignIn(soundcloud))
+            assertNull(
+                ServiceIntegrationBackend.authorizationFor(
+                    "soundcloud",
+                    spec,
+                    trusted = false,
+                    approval = SignInGrant("com.mochyy.pack.soundcloud", "signer", setOf("soundcloud.com")),
+                ),
+            )
+            domains["soundcloud"]!!.add("evil.example")
+            authorities["soundcloud"] = SignInAuthority.Legacy
+            assertEquals(setOf("soundcloud.com"), ServiceIntegrationBackend.signInDomainsOf("soundcloud"))
+            assertNull(ServiceIntegrationBackend.validateSignIn(soundcloud))
+        } finally {
+            ServiceIntegrationBackend.setModules(emptyList())
+        }
     }
 
     @Test

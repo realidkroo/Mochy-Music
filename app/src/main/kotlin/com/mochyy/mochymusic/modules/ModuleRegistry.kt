@@ -385,8 +385,12 @@ class ModuleRegistry @Inject constructor(
         return originDomains(origin)
     }
 
+    /** returns [module] only while it is the exact instance currently loaded, never a replacement for the same id */
+    fun liveModule(module: MochyModule): MochyModule? =
+        modules.firstOrNull { it.first === module }?.first
+
     fun signInAuthority(module: MochyModule): SignInAuthority? =
-        modules.firstOrNull { it.first === module || it.first.info.id == module.info.id }?.second?.let(::signInAuthorityFor)
+        modules.firstOrNull { it.first === module }?.second?.let(::signInAuthorityFor)
 
     fun signInReservedHosts(id: String): Set<String> = buildSet {
         addAll(protectedSignInHosts())
@@ -399,17 +403,19 @@ class ModuleRegistry @Inject constructor(
     }
 
     fun validateSignIn(module: MochyModule, trusted: Boolean): SignInSpec? {
-        val spec = module.signIn ?: return null
-        val authority = signInAuthority(module) ?: return null
-        val reserved = if (authority is SignInAuthority.CommunityPack) signInReservedHosts(module.info.id) else emptySet()
+        val live = liveModule(module) ?: return null
+        val spec = live.signIn ?: return null
+        val authority = signInAuthority(live) ?: return null
+        val reserved = if (authority is SignInAuthority.CommunityPack) signInReservedHosts(live.info.id) else emptySet()
         return validateSignInForAuthority(spec, trusted, authority, reserved)
     }
 
     fun authorizeSignIn(module: MochyModule, trusted: Boolean): AuthorizedSignIn? {
-        val spec = module.signIn ?: return null
-        val authority = signInAuthority(module) ?: return null
-        val reserved = if (authority is SignInAuthority.CommunityPack) signInReservedHosts(module.info.id) else emptySet()
-        return SignInConsent.authorize(context, module.info.id, spec, trusted, authority, reserved)
+        val live = liveModule(module) ?: return null
+        val spec = live.signIn ?: return null
+        val authority = signInAuthority(live) ?: return null
+        val reserved = if (authority is SignInAuthority.CommunityPack) signInReservedHosts(live.info.id) else emptySet()
+        return SignInConsent.authorize(context, live.info.id, spec, trusted, authority, reserved)
     }
 
     fun all(): List<MochyModule> = modules.map { it.first }

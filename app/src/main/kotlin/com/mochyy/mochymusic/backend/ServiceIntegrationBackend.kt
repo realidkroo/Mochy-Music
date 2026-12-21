@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.backend
 
+import android.content.Context
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.IntegrationCapability
 import com.mochyy.mochymusic.module.IntegrationCategory
@@ -9,7 +10,6 @@ import com.mochyy.mochymusic.module.IntegrationSearchResult
 import com.mochyy.mochymusic.module.IntegrationShelf
 import com.mochyy.mochymusic.module.IntegrationTopStats
 import com.mochyy.mochymusic.module.IntegrationTrack
-import android.content.Context
 import com.mochyy.mochymusic.module.ResolvedLinkResult
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
 import com.mochyy.mochymusic.module.SignInSpec
@@ -17,21 +17,30 @@ import com.mochyy.mochymusic.modules.security.AuthorizedSignIn
 import com.mochyy.mochymusic.modules.security.ModuleUrlGuard
 import com.mochyy.mochymusic.modules.security.SignInAuthority
 import com.mochyy.mochymusic.modules.security.SignInConsent
+import com.mochyy.mochymusic.modules.security.SignInGrant
 import com.mochyy.mochymusic.modules.security.protectedSignInHosts
+import com.mochyy.mochymusic.modules.security.signInGrantMatches
 import com.mochyy.mochymusic.modules.security.signInOriginHost
 import com.mochyy.mochymusic.modules.security.validateSignInForAuthority
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.flow.update
 
 /** tracks loaded ServiceIntegrationModule instances and routes search, recommendations, link matching & memory trimming */
 object ServiceIntegrationBackend {
 
-    private val byId = ConcurrentHashMap<String, ServiceIntegrationModule>()
-    private val icons = ConcurrentHashMap<String, String>()
-    private val domainsById = ConcurrentHashMap<String, Set<String>>()
-    private val authoritiesById = ConcurrentHashMap<String, SignInAuthority>()
+    private data class Snapshot(
+        val modules: List<ServiceIntegrationModule> = emptyList(),
+        val byId: Map<String, ServiceIntegrationModule> = emptyMap(),
+        val icons: Map<String, String> = emptyMap(),
+        val domainsById: Map<String, Set<String>> = emptyMap(),
+        val authoritiesById: Map<String, SignInAuthority> = emptyMap(),
+    )
+
+    // one immutable snapshot, swapped atomically after every map is built; readers never see a half-updated registry
+    @Volatile
+    private var snapshot = Snapshot()
 
     private val _modules = MutableStateFlow<List<ServiceIntegrationModule>>(emptyList())
     val modules: StateFlow<List<ServiceIntegrationModule>> = _modules.asStateFlow()
@@ -40,49 +49,54 @@ object ServiceIntegrationBackend {
     private val _stateVersion = MutableStateFlow(0)
     val stateVersion: StateFlow<Int> = _stateVersion.asStateFlow()
 
+    @Synchronized
     fun setModules(
         list: List<ServiceIntegrationModule>,
         moduleIcons: Map<String, String?> = emptyMap(),
         moduleDomains: Map<String, Set<String>> = emptyMap(),
         moduleAuthorities: Map<String, SignInAuthority> = emptyMap(),
     ) {
-        byId.clear()
-        icons.clear()
-        domainsById.clear()
-        authoritiesById.clear()
-        list.forEach { byId[it.serviceId] = it }
-        moduleIcons.forEach { (id, art) ->
-            art?.trim()?.takeIf { it.isNotEmpty() }?.let { icons[id] = it }
+        val copiedModules = list.toList()
+        val copiedIcons = buildMap<String, String> {
+            moduleIcons.forEach { (id, art) ->
+                art?.trim()?.takeIf { it.isNotEmpty() }?.let { put(id, it) }
+            }
         }
-        moduleDomains.forEach { (id, hosts) ->
-            domainsById[id] = hosts.map { it.trim().lowercase().trimEnd('.') }.filter { it.isNotEmpty() }.toSet()
+        val copiedDomains = moduleDomains.mapValues { (_, hosts) ->
+            hosts.map { it.trim().lowercase().trimEnd('.') }.filter { it.isNotEmpty() }.toSet()
         }
-        authoritiesById.putAll(moduleAuthorities)
-        _modules.value = list
-        _stateVersion.value++
+        val copiedAuthorities = moduleAuthorities.toMap()
+        val next = Snapshot(
+            modules = copiedModules,
+            byId = copiedModules.associateBy { it.serviceId },
+            icons = copiedIcons,
+            domainsById = copiedDomains,
+            authoritiesById = copiedAuthorities,
+        )
+        // publish the complete snapshot first; flows observe only fully-resolved modules
+        snapshot = next
+        _modules.value = next.modules
+        _stateVersion.update { it + 1 }
     }
 
-    fun signInDomainsOf(serviceId: String): Set<String> = domainsById[serviceId].orEmpty()
+    fun signInDomainsOf(serviceId: String): Set<String> = snapshot.domainsById[serviceId].orEmpty()
 
     fun signInReservedHosts(serviceId: String): Set<String> = buildSet {
+        val current = snapshot
         addAll(protectedSignInHosts())
-        domainsById.filterKeys { it != serviceId }.values.forEach(::addAll)
-        _modules.value.filter { it.serviceId != serviceId }.forEach { mod ->
+        current.domainsById.filterKeys { it != serviceId }.values.forEach(::addAll)
+        current.modules.filter { it.serviceId != serviceId }.forEach { mod ->
             mod.signIn?.origins.orEmpty().forEach { origin ->
                 signInOriginHost(origin)?.let(::add)
             }
         }
     }
 
-    private fun authorityOf(serviceId: String): SignInAuthority =
-        authoritiesById[serviceId] ?: if (domainsById[serviceId].isNullOrEmpty()) {
-            SignInAuthority.Legacy
-        } else {
-            SignInAuthority.CommunityPack(packId = "", signerSha256 = null, hosts = domainsById[serviceId].orEmpty())
-        }
+    // an unknown/missing authority is denied; never silently promote a module to Mochy's legacy trust
+    private fun authorityOf(serviceId: String): SignInAuthority? = snapshot.authoritiesById[serviceId]
 
     fun validateSignIn(serviceId: String, spec: SignInSpec, trusted: Boolean = false): SignInSpec? {
-        val authority = authorityOf(serviceId)
+        val authority = authorityOf(serviceId) ?: return null
         val reserved = if (authority is SignInAuthority.CommunityPack) signInReservedHosts(serviceId) else emptySet()
         return validateSignInForAuthority(spec, trusted, authority, reserved)
     }
@@ -91,7 +105,7 @@ object ServiceIntegrationBackend {
         validateSignIn(module.serviceId, module.signIn ?: return null, trusted)
 
     fun authorizeSignIn(context: Context, serviceId: String, spec: SignInSpec?, trusted: Boolean = false): AuthorizedSignIn? {
-        val authority = authorityOf(serviceId)
+        val authority = authorityOf(serviceId) ?: return null
         val reserved = if (authority is SignInAuthority.CommunityPack) signInReservedHosts(serviceId) else emptySet()
         return SignInConsent.authorize(context, serviceId, spec, trusted, authority, reserved)
     }
@@ -104,34 +118,33 @@ object ServiceIntegrationBackend {
         serviceId: String,
         spec: SignInSpec?,
         trusted: Boolean,
-        approval: com.mochyy.mochymusic.modules.security.SignInGrant?,
+        approval: SignInGrant?,
     ): AuthorizedSignIn? {
-        val authority = authorityOf(serviceId)
+        val authority = authorityOf(serviceId) ?: return null
         val reserved = if (authority is SignInAuthority.CommunityPack) signInReservedHosts(serviceId) else emptySet()
         val validated = spec?.let { validateSignInForAuthority(it, trusted, authority, reserved) } ?: return null
-        if (!trusted && authority is SignInAuthority.CommunityPack &&
-            !com.mochyy.mochymusic.modules.security.signInGrantMatches(approval, authority, validated)) return null
+        if (!trusted && authority is SignInAuthority.CommunityPack && !signInGrantMatches(approval, authority, validated)) return null
         return AuthorizedSignIn(validated, authority, trusted)
     }
 
     /** the icon an installed integration module or its pack brought, for the existing provider surfaces */
-    fun iconOf(serviceId: String?): String? = serviceId?.let(icons::get)
+    fun iconOf(serviceId: String?): String? = serviceId?.let { snapshot.icons[it] }
 
     fun notifyAccountChanged() {
-        _stateVersion.value++
+        _stateVersion.update { it + 1 }
     }
 
-    fun module(serviceId: String): ServiceIntegrationModule? = byId[serviceId]
+    fun module(serviceId: String): ServiceIntegrationModule? = snapshot.byId[serviceId]
 
-    fun all(): List<ServiceIntegrationModule> = _modules.value
+    fun all(): List<ServiceIntegrationModule> = snapshot.modules
 
-    fun isInstalled(serviceId: String): Boolean = byId.containsKey(serviceId)
+    fun isInstalled(serviceId: String): Boolean = snapshot.byId.containsKey(serviceId)
 
     fun isSignedIn(serviceId: String): Boolean =
-        byId[serviceId]?.accountState() is AccountState.SignedIn
+        snapshot.byId[serviceId]?.accountState() is AccountState.SignedIn
 
     suspend fun resolveLink(serviceId: String, url: String): ResolvedLinkResult? {
-        val module = byId[serviceId] ?: return null
+        val module = snapshot.byId[serviceId] ?: return null
         return runCatching { module.resolveLink(url) }.getOrNull()
     }
 
@@ -142,7 +155,8 @@ object ServiceIntegrationBackend {
         val uri = runCatching { java.net.URI(text) }.getOrNull() ?: return null
         if (uri.rawUserInfo != null) return null
         val host = uri.host?.lowercase()?.trimEnd('.')?.takeIf { it.isNotEmpty() } ?: return null
-        for (module in _modules.value) {
+        val current = snapshot
+        for (module in current.modules) {
             if (IntegrationCapability.LinkResolve !in module.integrationCapabilities) continue
             val hosts = module.linkHosts.map { it.trim().lowercase().trimEnd('.') }.filter { it.isNotEmpty() }.toSet()
             if (host !in hosts) continue
@@ -153,17 +167,17 @@ object ServiceIntegrationBackend {
     }
 
     suspend fun search(serviceId: String, query: String, limit: Int = 20): IntegrationSearchResult {
-        val module = byId[serviceId] ?: return IntegrationSearchResult()
+        val module = snapshot.byId[serviceId] ?: return IntegrationSearchResult()
         return runCatching { module.search(query, limit) }.getOrDefault(IntegrationSearchResult())
     }
 
     suspend fun personalizedShelves(serviceId: String): List<IntegrationShelf> {
-        val module = byId[serviceId] ?: return emptyList()
+        val module = snapshot.byId[serviceId] ?: return emptyList()
         return runCatching { module.personalizedShelves() }.getOrDefault(emptyList())
     }
 
     suspend fun categories(serviceId: String): List<IntegrationCategory> {
-        val module = byId[serviceId] ?: return emptyList()
+        val module = snapshot.byId[serviceId] ?: return emptyList()
         return runCatching { module.categories() }.getOrDefault(emptyList())
     }
 
@@ -173,12 +187,12 @@ object ServiceIntegrationBackend {
         seedArtists: List<String> = emptyList(),
         limit: Int = 25,
     ): List<IntegrationTrack> {
-        val module = byId[serviceId] ?: return emptyList()
+        val module = snapshot.byId[serviceId] ?: return emptyList()
         return runCatching { module.recommendations(seedTracks, seedArtists, limit) }.getOrDefault(emptyList())
     }
 
     suspend fun topStats(serviceId: String, timeRange: String = "short_term", limit: Int = 25): IntegrationTopStats {
-        val module = byId[serviceId] ?: return IntegrationTopStats(timeRange)
+        val module = snapshot.byId[serviceId] ?: return IntegrationTopStats(timeRange)
         return runCatching { module.topStats(timeRange, limit) }.getOrDefault(IntegrationTopStats(timeRange))
     }
 
@@ -190,12 +204,12 @@ object ServiceIntegrationBackend {
         durationMs: Long? = null,
         isrc: String? = null,
     ): String? {
-        val module = byId[serviceId] ?: return null
+        val module = snapshot.byId[serviceId] ?: return null
         return runCatching { module.matchTrackLink(title, artists, album, durationMs, isrc) }.getOrNull()
     }
 
     fun trimMemory() {
-        _modules.value.forEach { runCatching { it.trimMemory() } }
+        snapshot.modules.forEach { runCatching { it.trimMemory() } }
         ServiceLinkResolver.trimMemory()
     }
 }
