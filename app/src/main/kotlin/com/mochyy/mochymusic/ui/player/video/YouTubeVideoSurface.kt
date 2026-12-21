@@ -35,6 +35,7 @@ import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.constants.VideoQuality
 import com.mochyy.mochymusic.constants.VideoQualityKey
 import com.mochyy.mochymusic.ui.component.GlassState
+import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.ui.player.LetterboxStabilizer
 import com.mochyy.mochymusic.ui.player.SongVideo
@@ -290,7 +291,9 @@ fun YouTubeVideoSurface(
             modifier = modifier
                 .onSizeChanged { viewSize = it }
                 .graphicsLayer { this.alpha = alpha }
-                .then(if (glassState != null) Modifier.glassRoot(glassState, isActive = glassActive) else Modifier),
+                .then(if (glassState != null) Modifier.glassRoot(glassState, isActive = glassActive) else Modifier)
+                // inside the glass, so a new frame neither repaints the whole window nor records the glass again, the frame clips the picture so nothing draws outside
+                .damageBoundary(),
         )
     }
 }
