@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.core.content.edit
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.importer.account.AccountService
+import com.mochyy.mochymusic.module.ServiceIntegrationModule
 import com.mochyy.mochymusic.module.SignInSpec
 
 object SignInConsent {
@@ -78,11 +79,14 @@ object SignInConsent {
 }
 
 /** dynamic service sign-in never opens a WebView or reads cookies unless this returns an authorized, consented contract */
-internal fun AccountService.captureAuthorization(context: Context): AuthorizedSignIn? {
+internal fun AccountService.captureAuthorization(context: Context, expected: ServiceIntegrationModule? = null): AuthorizedSignIn? {
     if (builtIn != null) return null
     val id = moduleId ?: return null
-    val spec = ServiceIntegrationBackend.module(id)?.signIn ?: return null
-    return ServiceIntegrationBackend.authorizeSignIn(context, id, spec)
+    if (expected != null) {
+        return expected.takeIf { it.serviceId == id }?.let { ServiceIntegrationBackend.authorizeSignIn(context, it) }
+    }
+    val live = ServiceIntegrationBackend.module(id) ?: return null
+    return ServiceIntegrationBackend.authorizeSignIn(context, live)
 }
 
 internal fun AccountService.isCaptureAuthorized(context: Context): Boolean =

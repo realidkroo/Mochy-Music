@@ -309,6 +309,113 @@ class GenericIntegrationPlatformTest {
     }
 
     @Test
+    fun nestedAuthorityHostsAreCopiedAndReadFromOneExpectedLiveSnapshot() {
+        try {
+            val callerHosts = mutableSetOf("soundcloud.com", "secure.soundcloud.com")
+            val callerDomains = mutableSetOf("soundcloud.com", "secure.soundcloud.com")
+            val callerAuthorities = mutableMapOf<String, SignInAuthority>(
+                "soundcloud" to SignInAuthority.CommunityPack(
+                    packId = "com.mochyy.pack.soundcloud",
+                    signerSha256 = "signer-a",
+                    hosts = callerHosts,
+                ),
+            )
+            val approval = SignInGrant("com.mochyy.pack.soundcloud", "signer-a", setOf("soundcloud.com", "secure.soundcloud.com"))
+            ServiceIntegrationBackend.setModules(
+                listOf(soundcloud),
+                moduleDomains = mapOf("soundcloud" to callerDomains),
+                moduleAuthorities = callerAuthorities,
+            )
+            val before = ServiceIntegrationBackend.authorizationFor(soundcloud, trusted = false, approval = approval)
+            assertNotNull(before)
+            assertTrue(before!!.authority is SignInAuthority.CommunityPack)
+            val exposedHosts = (before.authority as SignInAuthority.CommunityPack).hosts
+            assertTrue(runCatching { (exposedHosts as MutableSet<String>).add("evil.example") }.isFailure)
+
+            callerHosts += "evil.example"
+            callerDomains += "evil.example"
+            callerAuthorities["soundcloud"] = SignInAuthority.Legacy
+
+            val after = ServiceIntegrationBackend.authorizationFor(soundcloud, trusted = false, approval = approval)
+            assertNotNull(after)
+            assertEquals(
+                setOf("soundcloud.com", "secure.soundcloud.com"),
+                (after!!.authority as SignInAuthority.CommunityPack).hosts,
+            )
+            assertEquals(
+                setOf("soundcloud.com", "secure.soundcloud.com"),
+                ServiceIntegrationBackend.signInDomainsOf("soundcloud"),
+            )
+
+            val replacement = FakeIntegrationModule(
+                info = ModuleInfo("soundcloud", "SoundCloud", "1.0", "Replacement"),
+                integrationCapabilities = setOf(IntegrationCapability.Playlists),
+                signIn = spec,
+            )
+            ServiceIntegrationBackend.setModules(
+                listOf(replacement),
+                moduleDomains = mapOf("soundcloud" to callerDomains),
+                moduleAuthorities = mapOf(
+                    "soundcloud" to SignInAuthority.CommunityPack(
+                        packId = "com.mochyy.pack.soundcloud",
+                        signerSha256 = "signer-a",
+                        hosts = setOf("soundcloud.com", "secure.soundcloud.com"),
+                    ),
+                ),
+            )
+            assertNull(ServiceIntegrationBackend.validateSignIn(soundcloud))
+            assertNull(ServiceIntegrationBackend.authorizationFor(soundcloud, trusted = false, approval = approval))
+            assertNotNull(ServiceIntegrationBackend.validateSignIn(replacement))
+            assertNotNull(ServiceIntegrationBackend.authorizationFor(replacement, trusted = false, approval = approval))
+        } finally {
+            ServiceIntegrationBackend.setModules(emptyList())
+        }
+    }
+
+    @Test
+    fun validationKeepsOneCapturedSnapshotWhenTheModuleSwapsItDuringSpecRead() {
+        val replacement = FakeIntegrationModule(
+            info = ModuleInfo("soundcloud", "SoundCloud", "1.0", "Replacement"),
+            integrationCapabilities = setOf(IntegrationCapability.Playlists),
+            signIn = spec,
+        )
+        var swapped = false
+        val swapping = object : ServiceIntegrationModule {
+            override val info = ModuleInfo("soundcloud", "SoundCloud", "1.0", "Swapping")
+            override val adds = setOf(ModuleFeature.Integration)
+            override val integrationCapabilities = setOf(IntegrationCapability.Playlists)
+            override val signIn: SignInSpec?
+                get() {
+                    if (!swapped) {
+                        swapped = true
+                        ServiceIntegrationBackend.setModules(listOf(replacement), moduleAuthorities = emptyMap())
+                    }
+                    return spec
+                }
+            override fun attach(host: ModuleHost) = Unit
+            override suspend fun resolveLink(url: String): ResolvedLinkResult? = null
+        }
+        try {
+            ServiceIntegrationBackend.setModules(
+                listOf(swapping),
+                moduleDomains = mapOf("soundcloud" to setOf("soundcloud.com", "secure.soundcloud.com")),
+                moduleAuthorities = mapOf(
+                    "soundcloud" to SignInAuthority.CommunityPack(
+                        packId = "com.mochyy.pack.soundcloud",
+                        signerSha256 = "signer-a",
+                        hosts = setOf("soundcloud.com", "secure.soundcloud.com"),
+                    ),
+                ),
+            )
+            assertNotNull(ServiceIntegrationBackend.validateSignIn(swapping))
+            assertTrue(swapped)
+            assertNull(ServiceIntegrationBackend.validateSignIn(swapping))
+        } finally {
+            ServiceIntegrationBackend.setModules(emptyList())
+        }
+    }
+
+    @Test
     fun captureAuthorizationIsDeniedUntilExactSignerAndHostConsentMatches() {
         try {
             val domains = setOf("soundcloud.com", "secure.soundcloud.com")

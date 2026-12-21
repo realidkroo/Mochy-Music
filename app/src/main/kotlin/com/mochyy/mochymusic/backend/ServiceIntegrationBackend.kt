@@ -20,6 +20,7 @@ import com.mochyy.mochymusic.modules.security.SignInConsent
 import com.mochyy.mochymusic.modules.security.SignInGrant
 import com.mochyy.mochymusic.modules.security.protectedSignInHosts
 import com.mochyy.mochymusic.modules.security.signInGrantMatches
+import com.mochyy.mochymusic.modules.security.normalizeSignInHost
 import com.mochyy.mochymusic.modules.security.signInOriginHost
 import com.mochyy.mochymusic.modules.security.validateSignInForAuthority
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,7 +37,30 @@ object ServiceIntegrationBackend {
         val icons: Map<String, String> = emptyMap(),
         val domainsById: Map<String, Set<String>> = emptyMap(),
         val authoritiesById: Map<String, SignInAuthority> = emptyMap(),
-    )
+    ) {
+        fun reservedHosts(serviceId: String): Set<String> = buildSet {
+            addAll(protectedSignInHosts())
+            domainsById.filterKeys { it != serviceId }.values.forEach(::addAll)
+            modules.filter { it.serviceId != serviceId }.forEach { mod ->
+                mod.signIn?.origins.orEmpty().forEach { origin ->
+                    signInOriginHost(origin)?.let(::add)
+                }
+            }
+        }
+
+        fun live(module: ServiceIntegrationModule): ServiceIntegrationModule? =
+            byId[module.serviceId]?.takeIf { it === module }
+    }
+
+    private fun immutableHosts(hosts: Collection<String>): Set<String> =
+        java.util.Collections.unmodifiableSet(LinkedHashSet(hosts))
+
+    private fun copyAuthority(authority: SignInAuthority): SignInAuthority = when (authority) {
+        SignInAuthority.Legacy -> SignInAuthority.Legacy
+        is SignInAuthority.CommunityPack -> authority.copy(
+            hosts = immutableHosts(authority.hosts.map(::normalizeSignInHost).filter { it.isNotEmpty() }),
+        )
+    }
 
     // one immutable snapshot, swapped atomically after every map is built; readers never see a half-updated registry
     @Volatile
@@ -56,19 +80,21 @@ object ServiceIntegrationBackend {
         moduleDomains: Map<String, Set<String>> = emptyMap(),
         moduleAuthorities: Map<String, SignInAuthority> = emptyMap(),
     ) {
-        val copiedModules = list.toList()
-        val copiedIcons = buildMap<String, String> {
+        val copiedModules = java.util.Collections.unmodifiableList(list.toList())
+        val copiedIcons = java.util.Collections.unmodifiableMap(buildMap<String, String> {
             moduleIcons.forEach { (id, art) ->
                 art?.trim()?.takeIf { it.isNotEmpty() }?.let { put(id, it) }
             }
-        }
-        val copiedDomains = moduleDomains.mapValues { (_, hosts) ->
-            hosts.map { it.trim().lowercase().trimEnd('.') }.filter { it.isNotEmpty() }.toSet()
-        }
-        val copiedAuthorities = moduleAuthorities.toMap()
+        })
+        val copiedDomains = java.util.Collections.unmodifiableMap(moduleDomains.mapValues { (_, hosts) ->
+            immutableHosts(hosts.map { it.trim().lowercase().trimEnd('.') }.filter { it.isNotEmpty() })
+        })
+        val copiedAuthorities = java.util.Collections.unmodifiableMap(moduleAuthorities.mapValues { (_, authority) ->
+            copyAuthority(authority)
+        })
         val next = Snapshot(
             modules = copiedModules,
-            byId = copiedModules.associateBy { it.serviceId },
+            byId = java.util.Collections.unmodifiableMap(copiedModules.associateBy { it.serviceId }),
             icons = copiedIcons,
             domainsById = copiedDomains,
             authoritiesById = copiedAuthorities,
@@ -81,37 +107,79 @@ object ServiceIntegrationBackend {
 
     fun signInDomainsOf(serviceId: String): Set<String> = snapshot.domainsById[serviceId].orEmpty()
 
-    fun signInReservedHosts(serviceId: String): Set<String> = buildSet {
-        val current = snapshot
-        addAll(protectedSignInHosts())
-        current.domainsById.filterKeys { it != serviceId }.values.forEach(::addAll)
-        current.modules.filter { it.serviceId != serviceId }.forEach { mod ->
-            mod.signIn?.origins.orEmpty().forEach { origin ->
-                signInOriginHost(origin)?.let(::add)
-            }
-        }
-    }
+    fun signInReservedHosts(serviceId: String): Set<String> = snapshot.reservedHosts(serviceId)
 
     // an unknown/missing authority is denied; never silently promote a module to Mochy's legacy trust
-    private fun authorityOf(serviceId: String): SignInAuthority? = snapshot.authoritiesById[serviceId]
-
-    fun validateSignIn(serviceId: String, spec: SignInSpec, trusted: Boolean = false): SignInSpec? {
-        val authority = authorityOf(serviceId) ?: return null
-        val reserved = if (authority is SignInAuthority.CommunityPack) signInReservedHosts(serviceId) else emptySet()
+    private fun validateInSnapshot(
+        current: Snapshot,
+        serviceId: String,
+        spec: SignInSpec,
+        trusted: Boolean,
+    ): SignInSpec? {
+        val authority = current.authoritiesById[serviceId] ?: return null
+        val reserved = if (authority is SignInAuthority.CommunityPack) current.reservedHosts(serviceId) else emptySet()
         return validateSignInForAuthority(spec, trusted, authority, reserved)
     }
 
-    fun validateSignIn(module: ServiceIntegrationModule, trusted: Boolean = false): SignInSpec? =
-        validateSignIn(module.serviceId, module.signIn ?: return null, trusted)
-
-    fun authorizeSignIn(context: Context, serviceId: String, spec: SignInSpec?, trusted: Boolean = false): AuthorizedSignIn? {
-        val authority = authorityOf(serviceId) ?: return null
-        val reserved = if (authority is SignInAuthority.CommunityPack) signInReservedHosts(serviceId) else emptySet()
+    private fun authorizeInSnapshot(
+        context: Context,
+        current: Snapshot,
+        serviceId: String,
+        spec: SignInSpec?,
+        trusted: Boolean,
+    ): AuthorizedSignIn? {
+        val authority = current.authoritiesById[serviceId] ?: return null
+        val reserved = if (authority is SignInAuthority.CommunityPack) current.reservedHosts(serviceId) else emptySet()
         return SignInConsent.authorize(context, serviceId, spec, trusted, authority, reserved)
     }
 
-    fun authorizeSignIn(context: Context, module: ServiceIntegrationModule, trusted: Boolean = false): AuthorizedSignIn? =
-        authorizeSignIn(context, module.serviceId, module.signIn, trusted)
+    private fun authorizationInSnapshot(
+        current: Snapshot,
+        serviceId: String,
+        spec: SignInSpec?,
+        trusted: Boolean,
+        approval: SignInGrant?,
+    ): AuthorizedSignIn? {
+        val authority = current.authoritiesById[serviceId] ?: return null
+        val reserved = if (authority is SignInAuthority.CommunityPack) current.reservedHosts(serviceId) else emptySet()
+        val validated = spec?.let { validateSignInForAuthority(it, trusted, authority, reserved) } ?: return null
+        if (!trusted && authority is SignInAuthority.CommunityPack && !signInGrantMatches(approval, authority, validated)) return null
+        return AuthorizedSignIn(
+            validated,
+            authority,
+            trusted,
+            java.util.Collections.unmodifiableSet(LinkedHashSet(reserved)),
+        )
+    }
+
+    fun validateSignIn(serviceId: String, spec: SignInSpec, trusted: Boolean = false): SignInSpec? {
+        val current = snapshot
+        val live = current.byId[serviceId] ?: return null
+        if (live.signIn !== spec) return null
+        return validateInSnapshot(current, serviceId, spec, trusted)
+    }
+
+    fun validateSignIn(module: ServiceIntegrationModule, trusted: Boolean = false): SignInSpec? {
+        val current = snapshot
+        val live = current.live(module) ?: return null
+        val spec = live.signIn ?: return null
+        return validateInSnapshot(current, live.serviceId, spec, trusted)
+    }
+
+    fun authorizeSignIn(context: Context, serviceId: String, spec: SignInSpec?, trusted: Boolean = false): AuthorizedSignIn? {
+        val current = snapshot
+        val live = current.byId[serviceId] ?: return null
+        val liveSpec = live.signIn ?: return null
+        if (liveSpec !== spec) return null
+        return authorizeInSnapshot(context, current, serviceId, liveSpec, trusted)
+    }
+
+    fun authorizeSignIn(context: Context, module: ServiceIntegrationModule, trusted: Boolean = false): AuthorizedSignIn? {
+        val current = snapshot
+        val live = current.live(module) ?: return null
+        val spec = live.signIn ?: return null
+        return authorizeInSnapshot(context, current, live.serviceId, spec, trusted)
+    }
 
     /** pure authorization check used by tests without an Android context */
     internal fun authorizationFor(
@@ -120,11 +188,23 @@ object ServiceIntegrationBackend {
         trusted: Boolean,
         approval: SignInGrant?,
     ): AuthorizedSignIn? {
-        val authority = authorityOf(serviceId) ?: return null
-        val reserved = if (authority is SignInAuthority.CommunityPack) signInReservedHosts(serviceId) else emptySet()
-        val validated = spec?.let { validateSignInForAuthority(it, trusted, authority, reserved) } ?: return null
-        if (!trusted && authority is SignInAuthority.CommunityPack && !signInGrantMatches(approval, authority, validated)) return null
-        return AuthorizedSignIn(validated, authority, trusted)
+        val current = snapshot
+        val live = current.byId[serviceId] ?: return null
+        val liveSpec = live.signIn ?: return null
+        if (liveSpec !== spec) return null
+        return authorizationInSnapshot(current, serviceId, liveSpec, trusted, approval)
+    }
+
+    /** pure authorization check for the exact expected live module against one captured snapshot */
+    internal fun authorizationFor(
+        module: ServiceIntegrationModule,
+        trusted: Boolean,
+        approval: SignInGrant?,
+    ): AuthorizedSignIn? {
+        val current = snapshot
+        val live = current.live(module) ?: return null
+        val spec = live.signIn ?: return null
+        return authorizationInSnapshot(current, live.serviceId, spec, trusted, approval)
     }
 
     /** the icon an installed integration module or its pack brought, for the existing provider surfaces */

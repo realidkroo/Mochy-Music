@@ -76,7 +76,7 @@ fun PopupSheetState.showModuleSignInSheet(module: MochyModule, viewModel: Module
                 authorization.spec,
                 authorization.trusted,
                 allowedDomains = (authority as? SignInAuthority.CommunityPack)?.hosts.orEmpty(),
-                reservedHosts = viewModel.signInReservedHosts(id),
+                reservedHosts = authorization.reservedHosts,
                 consented = true,
                 requireDeclaredHosts = authority is SignInAuthority.CommunityPack,
             ).forEach { handoff ->

@@ -472,12 +472,12 @@ internal fun isPlayerPage(url: String?, playerOrigins: Set<String>): Boolean {
     val target = runCatching { java.net.URI(url) }.getOrNull() ?: return false
     val tScheme = target.scheme?.lowercase() ?: return false
     val tHost = target.host?.lowercase()?.trimEnd('.') ?: return false
-    val tPort = if (target.port > 0) target.port else defaultPort(tScheme)
+    val tPort = resolvedPort(target, tScheme) ?: return false
     return playerOrigins.any { raw ->
         val allowed = runCatching { java.net.URI(raw) }.getOrNull() ?: return@any false
         val aScheme = allowed.scheme?.lowercase() ?: return@any false
         val aHost = allowed.host?.lowercase()?.trimEnd('.') ?: return@any false
-        val aPort = if (allowed.port > 0) allowed.port else defaultPort(aScheme)
+        val aPort = resolvedPort(allowed, aScheme) ?: return@any false
         tScheme == aScheme && tHost == aHost && tPort == aPort
     }
 }
@@ -490,7 +490,7 @@ internal fun isAllowedRequestUrl(url: String?, playerOrigins: Set<String>, apiHo
     val scheme = target.scheme?.lowercase() ?: return false
     if (scheme != "https") return false
     val host = target.host?.lowercase()?.trimEnd('.') ?: return false
-    val port = if (target.port > 0) target.port else 443
+    val port = resolvedPort(target, scheme) ?: return false
     if (port != 443) return false
     return apiHosts.any { raw ->
         val domain = raw.lowercase().trim().trimStart('.').trimEnd('.')
@@ -502,6 +502,13 @@ private fun defaultPort(scheme: String): Int = when (scheme) {
     "https" -> 443
     "http" -> 80
     else -> -1
+}
+
+// java.net.URI reports -1 when no port was written and 0 for an explicit ":0"; only an absent port gets the default
+private fun resolvedPort(uri: java.net.URI, scheme: String): Int? = when (val port = uri.port) {
+    -1 -> defaultPort(scheme).takeIf { it > 0 }
+    0 -> null
+    else -> port
 }
 
 private const val LOG_TAG = "SignInWeb"

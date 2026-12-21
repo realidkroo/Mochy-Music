@@ -27,6 +27,9 @@ class SpotifyImportTest {
 
         assertFalse(isAllowedRequestUrl("http://api-partner.spotify.com/pathfinder/v2/query", origins, apiHosts))
         assertFalse(isAllowedRequestUrl("https://api-partner.spotify.com:8443/pathfinder/v2/query", origins, apiHosts))
+        assertFalse(isAllowedRequestUrl("https://api-partner.spotify.com:0/pathfinder/v2/query", origins, apiHosts))
+        assertFalse(isAllowedRequestUrl("https://open.spotify.com:0/api/token", origins, apiHosts))
+        assertTrue(isAllowedRequestUrl("https://api-partner.spotify.com:443/pathfinder/v2/query", origins, apiHosts))
         assertFalse(isAllowedRequestUrl("https://spotify.com.evil.com/pathfinder/v2/query", origins, apiHosts))
         assertFalse(isAllowedRequestUrl("https://evilspotify.com/v1/me", origins, apiHosts))
         // without apiHosts, third-party modules stay restricted to exact playerOrigins

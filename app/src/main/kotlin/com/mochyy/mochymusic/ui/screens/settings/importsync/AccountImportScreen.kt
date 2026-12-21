@@ -261,8 +261,8 @@ internal fun AccountService.onSignInTick(
 
         null -> {
             val id = moduleId ?: return
-            val spec = ServiceIntegrationBackend.module(id)?.signIn ?: return
-            val authorized = ServiceIntegrationBackend.authorizeSignIn(context, id, spec) ?: return
+            val live = ServiceIntegrationBackend.module(id) ?: return
+            val authorized = ServiceIntegrationBackend.authorizeSignIn(context, live) ?: return
             val validated = authorized.spec
             if (validated.cookieOrigins.isNotEmpty()) {
                 val authority = authorized.authority
@@ -270,7 +270,7 @@ internal fun AccountService.onSignInTick(
                     validated,
                     authorized.trusted,
                     allowedDomains = (authority as? SignInAuthority.CommunityPack)?.hosts.orEmpty(),
-                    reservedHosts = ServiceIntegrationBackend.signInReservedHosts(id),
+                    reservedHosts = authorized.reservedHosts,
                     consented = true,
                     requireDeclaredHosts = authority is SignInAuthority.CommunityPack,
                 ).forEach { handoff ->
@@ -326,7 +326,7 @@ fun AccountImportScreen(
     val dynamicModuleId = service.moduleId
     val dynamicAuthorization = remember(dynamicModuleId) {
         dynamicModuleId?.let { id ->
-            ServiceIntegrationBackend.module(id)?.signIn?.let { ServiceIntegrationBackend.authorizeSignIn(context, id, it) }
+            ServiceIntegrationBackend.module(id)?.let { ServiceIntegrationBackend.authorizeSignIn(context, it) }
         }
     }
     val dynamicValidated = dynamicAuthorization?.spec

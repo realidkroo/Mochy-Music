@@ -65,7 +65,11 @@ internal fun isYouTubeMusicOrigin(url: String?): Boolean {
     val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return false
     val scheme = uri.scheme?.lowercase() ?: return false
     val host = uri.host?.lowercase() ?: return false
-    val port = if (uri.port > 0) uri.port else 443
+    val port = when (uri.port) {
+        -1 -> 443
+        0 -> return false
+        else -> uri.port
+    }
     return scheme == "https" && host == "music.youtube.com" && port == 443
 }
 

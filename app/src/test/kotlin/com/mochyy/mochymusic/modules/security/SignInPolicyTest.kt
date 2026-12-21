@@ -192,6 +192,7 @@ class SignInPolicyTest {
         assertNull(validateSignInSpec(altPort, trusted = false, allowedDomains = soundcloudDomains))
         assertNull(authorizeSignIn(altPort, trusted = false, authority = authority, approval = grant))
         assertNull(signInOriginKey("https://soundcloud.com:8443"))
+        assertNull(signInOriginKey("https://soundcloud.com:0"))
         assertEquals("https://soundcloud.com", signInOriginKey("https://soundcloud.com:443"))
         assertTrue(
             passCookiesByOrigin(
@@ -217,6 +218,15 @@ class SignInPolicyTest {
             ),
         )
         assertNull(validateSignInSpec(altPort, trusted = false, requireDeclaredHosts = false))
+        val zeroPort = spec(
+            startUrl = "https://soundcloud.com:0/signin",
+            origins = listOf("https://soundcloud.com:0", "https://secure.soundcloud.com"),
+            sessionOrigins = setOf("https://soundcloud.com:0"),
+            cookieOrigins = listOf("https://soundcloud.com:0"),
+        )
+        assertNull(validateSignInSpec(zeroPort, trusted = false, allowedDomains = soundcloudDomains))
+        assertNull(validateSignInSpec(zeroPort, trusted = true))
+        assertNull(authorizeSignIn(zeroPort, trusted = false, authority = authority, approval = grant))
     }
 
     @Test
@@ -258,7 +268,15 @@ class SignInPolicyTest {
         val approval = SignInGrant("com.mochyy.pack.soundcloud", "signer-a", soundcloudDomains)
         assertNull(authorizeSignIn(spec(), trusted = false, authority = authority, approval = null))
         assertNull(authorizeSignIn(spec(), trusted = false, authority = authority, approval = approval.copy(signer = "signer-b")))
-        assertNotNull(authorizeSignIn(spec(), trusted = false, authority = authority, approval = approval))
+        val authorized = authorizeSignIn(
+            spec(),
+            trusted = false,
+            authority = authority,
+            approval = approval,
+            reservedHosts = setOf("reserved.example"),
+        )
+        assertNotNull(authorized)
+        assertEquals(setOf("reserved.example"), authorized!!.reservedHosts)
         // trusted built-ins never need a community consent record
         assertNotNull(authorizeSignIn(spec(), trusted = true, authority = SignInAuthority.Legacy, approval = null))
         // legacy Mochy-signed standalone apps keep their old no-consent policy

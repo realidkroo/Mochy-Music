@@ -198,10 +198,8 @@ class AccountImportSession(
     fun onHeader(name: String, value: String, url: String) {
         if (library != null) return
         if (service.builtIn == null) {
-            val id = service.moduleId ?: return
             val mod = module ?: return
-            if (ServiceIntegrationBackend.module(id) !== mod) return
-            if (service.captureAuthorization(context) == null) return
+            if (service.captureAuthorization(context, mod) == null) return
             runCatching { mod.onSignInHeader(name, value, url) }
         } else {
             credentials.addHeader(name, value, url)

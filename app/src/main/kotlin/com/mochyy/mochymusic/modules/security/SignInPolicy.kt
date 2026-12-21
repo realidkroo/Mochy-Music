@@ -26,6 +26,8 @@ data class AuthorizedSignIn(
     val spec: SignInSpec,
     val authority: SignInAuthority,
     val trusted: Boolean,
+    /** exact reserved hosts captured with this authorization, never re-read from a later snapshot */
+    val reservedHosts: Set<String> = emptySet(),
 )
 
 /** binds a sign-in surface to the exact live module instance and a fresh authorization from current approval */
@@ -74,6 +76,7 @@ private fun hostsOverlap(first: String, second: String): Boolean =
 internal fun isAllowedSignInUrl(url: String, trusted: Boolean): Boolean {
     if (!url.startsWith("https://", ignoreCase = true)) return false
     val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return false
+    if (uri.port == 0) return false
     if (!trusted && uri.port != -1 && uri.port != 443) return false
     if (!ModuleUrlGuard.isSafeRemoteUrl(url)) return false
     if (trusted) return true
@@ -183,7 +186,12 @@ internal fun authorizeSignIn(
     spec ?: return null
     val validated = validateSignInForAuthority(spec, trusted, authority, reservedHosts) ?: return null
     if (!trusted && authority is SignInAuthority.CommunityPack && !signInGrantMatches(approval, authority, validated)) return null
-    return AuthorizedSignIn(validated, authority, trusted)
+    return AuthorizedSignIn(
+        validated,
+        authority,
+        trusted,
+        java.util.Collections.unmodifiableSet(LinkedHashSet(reservedHosts)),
+    )
 }
 
 /** only cookie origins from a fully validated, explicitly consented untrusted sign-in may be read from the shared WebView */

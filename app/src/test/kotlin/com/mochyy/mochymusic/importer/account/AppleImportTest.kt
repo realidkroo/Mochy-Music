@@ -15,5 +15,8 @@ class AppleImportTest {
         assertTrue(isPlayerPage("https://music.apple.com/id/browse", service.playerOrigins))
         assertFalse(isPlayerPage("https://authorize.music.apple.com/", service.playerOrigins))
         assertFalse(isPlayerPage("https://music.apple.com.example.org/", service.playerOrigins))
+        assertFalse(isPlayerPage("https://music.apple.com:0/id/browse", service.playerOrigins))
+        assertFalse(isPlayerPage("https://music.apple.com/id/browse", setOf("https://music.apple.com:0")))
+        assertTrue(isPlayerPage("https://music.apple.com:443/id/browse", service.playerOrigins))
     }
 }
