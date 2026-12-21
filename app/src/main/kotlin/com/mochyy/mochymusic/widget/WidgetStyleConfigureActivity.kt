@@ -94,6 +94,7 @@ import kotlinx.coroutines.delay
 class WidgetStyleConfigureActivity : ComponentActivity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var provider: ComponentName? = null
 
     // the running player, read for the live preview; null while nothing is playing
     private var musicService by mutableStateOf<MusicService?>(null)
@@ -138,8 +139,8 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
         }
 
         enableEdgeToEdge()
-        val component = AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider
-        val options = choicesFor(component?.className)
+        provider = AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider
+        val options = choicesFor(provider?.className)
         if (options.size < 2) {
             finish()
             return
@@ -168,9 +169,7 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
                         SharedTransitionLayout {
                         CompositionLocalProvider(LocalWidgetMorphScope provides this) {
                         BoxWithConstraints {
-                        // one width for every preview: the list card is the narrowest place a preview lives,
-                        // so the confirmation shows it at the same size instead of growing it, and the morph
-                        // has no size to animate
+                        // one width for every preview, the list card's, so the confirmation shows it at the same size and the morph has no size to animate
                         val columns = if (options.first().widthDp <= 140) 2 else 1
                         val previewWidth = (if (columns == 2) (maxWidth - 8.dp) / 2 else maxWidth) - 24.dp
                         AnimatedContent(
@@ -248,6 +247,15 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
                 ContextCompat.startForegroundService(this, redraw)
             } catch (_: Exception) {
             }
+        } else {
+            // nothing playing, so the widget's own receiver draws its idle card; android 11 and older never ask for it after a configure, and the widget sat there without working buttons
+            provider?.let {
+                sendBroadcast(
+                    Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                        .setComponent(it)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(appWidgetId)),
+                )
+            }
         }
         finish()
     }
@@ -255,7 +263,6 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
     private data class StyleOption(
         @LayoutRes val layout: Int,
         @StringRes val title: Int,
-        @StringRes val description: Int,
         val widthDp: Int,
         val heightDp: Int,
         val receiver: Class<*>? = null,
@@ -267,31 +274,26 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
             StyleOption(
                 R.layout.widget_np_2x2,
                 R.string.widget_config_style_lyrics,
-                R.string.widget_config_style_lyrics_desc,
                 140, 140,
             ),
             StyleOption(
                 R.layout.widget_np_art_2x2,
                 R.string.widget_config_style_artwork,
-                R.string.widget_config_style_artwork_desc,
                 140, 140,
             ),
             StyleOption(
                 R.layout.widget_np_art_2x2_s2,
                 R.string.widget_config_style_artwork_s2,
-                R.string.widget_config_style_artwork_s2_desc,
                 140, 140,
             ),
             StyleOption(
                 R.layout.widget_np_art_2x2_s3,
                 R.string.widget_config_style_artwork_s3,
-                R.string.widget_config_style_artwork_s3_desc,
                 140, 140,
             ),
             StyleOption(
                 R.layout.widget_turntable,
                 R.string.widget_config_style_turntable,
-                R.string.widget_np_turntable_2x2_description,
                 140, 140,
             ),
         )
@@ -301,49 +303,42 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
             StyleOption(
                 R.layout.widget_np_4x2,
                 R.string.widget_config_style_lyrics,
-                R.string.widget_config_style_lyrics_desc,
                 300, 138,
                 NowPlaying4x2WidgetReceiver::class.java,
             ),
             StyleOption(
                 R.layout.widget_np_art_4x2,
                 R.string.widget_config_style_artwork_4x2,
-                R.string.widget_config_style_artwork_4x2_desc,
                 300, 138,
                 NowPlaying4x2WidgetReceiver::class.java,
             ),
             StyleOption(
                 R.layout.widget_np_4x2_s2,
                 R.string.widget_config_style_s2,
-                R.string.widget_config_style_s2_desc,
                 380, 180,
                 NowPlaying4x2WidgetReceiver::class.java,
             ),
             StyleOption(
                 R.layout.widget_np_4x2_s3,
                 R.string.widget_config_style_s3,
-                R.string.widget_config_style_s3_desc,
                 380, 180,
                 NowPlaying4x2WidgetReceiver::class.java,
             ),
             StyleOption(
                 R.layout.widget_np_4x2_s4,
                 R.string.widget_config_style_s4,
-                R.string.widget_config_style_s4_desc,
                 380, 180,
                 NowPlaying4x2WidgetReceiver::class.java,
             ),
             StyleOption(
                 R.layout.widget_np_4x2_s5,
                 R.string.widget_config_style_s5,
-                R.string.widget_config_style_s5_desc,
                 380, 180,
                 NowPlaying4x2WidgetReceiver::class.java,
             ),
             StyleOption(
                 R.layout.widget_np_4x2_s6,
                 R.string.widget_config_style_s6,
-                R.string.widget_config_style_s6_desc,
                 380, 180,
                 NowPlaying4x2WidgetReceiver::class.java,
             ),
@@ -420,7 +415,7 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
         }
     }
 
-    // the second screen: the tapped style big and live, what it looks like, and the one button that actually saves it
+    // the second screen: the tapped style big and live, and the one button that actually saves it
     @Composable
     private fun StyleConfirm(option: StyleOption, previewWidth: Dp, state: WidgetPreviewState?, onBack: () -> Unit, onAdd: () -> Unit) {
         val haptics = LocalMochyHaptics.current
@@ -475,15 +470,7 @@ class WidgetStyleConfigureActivity : ComponentActivity() {
                     )
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = stringResource(option.description),
-                color = Color.White.copy(alpha = 0.64f),
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(32.dp))
             SheetPrimaryButton(stringResource(R.string.widget_config_add_to_home), onAdd, primary = true)
             // room under the button so it clears the navigation bar
             Spacer(Modifier.navigationBarsPadding().height(16.dp))

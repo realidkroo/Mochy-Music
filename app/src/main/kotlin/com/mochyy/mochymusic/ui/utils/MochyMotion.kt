@@ -16,7 +16,7 @@ internal object MochyMotion {
         visibilityThreshold = 0.0005f,
     )
 
-    /** The same sheet spring for size morphs (a sheet growing or shrinking to its new content). */
+    // the sheet's spring again, for a sheet growing or shrinking to fit new content
     val SheetSize: SpringSpec<IntSize> = spring(
         dampingRatio = 0.92f,
         stiffness = 340f,

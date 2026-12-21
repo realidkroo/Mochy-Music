@@ -50,8 +50,8 @@ class MochyWidgetManager @Inject constructor(
     private var npCircle: Bitmap? = null
     private var npAccent: Int = Color.WHITE
 
-    // Style 3's progressive blur, baked per widget size (a blur ramp tuned for one size looks wrong at another)
-    private val npProgressiveBackdrops = HashMap<Long, Bitmap>()
+    // the sharp-to-frosted backdrops, baked per widget size since a ramp made for one size looks wrong at another; oldest first, so the cap drops the oldest
+    private val npProgressiveBackdrops = LinkedHashMap<Long, Bitmap>()
 
     // widgets that already hold a full drawing of this song, so a tick only sends them text and nothing flashes
     private val npDrawn = HashSet<Int>()
@@ -77,9 +77,7 @@ class MochyWidgetManager @Inject constructor(
     /** One update at a time: they share the cached artwork, and they no longer run on one thread. */
     private val updating = kotlinx.coroutines.sync.Mutex()
 
-    // redraws every placed widget off the main thread: the system calls and bitmap work used to run on it
-    // every 200ms while music played, taking frames from whatever was on screen. It also does nothing at all,
-    // not even load the artwork, when no widget is placed.
+    // redraws every placed widget off the main thread since the system calls and bitmap work here used to run on it every 200ms while music played and took frames from whatever was on screen, and does nothing at all not even load the artwork when no widget is placed
     suspend fun updateWidgets(
         title: String,
         artist: String,
@@ -478,13 +476,13 @@ class MochyWidgetManager @Inject constructor(
         val views = RemoteViews(context.packageName, layout)
         views.setTextViewText(R.id.widget_np_title, title)
         views.setTextViewText(R.id.widget_np_artist, artist)
-        // Style 7 wears Style 3's backdrop: sharp at the top easing into the frosted blur toward the bottom
-        if (layout == R.layout.widget_np_4x2_s6) bindProgressiveBackdrop(views, options, albumArt, ProgressivePassesStyle7) else bindBackdrop(views)
+        // the full-bleed 4x2 wears the same sharp-to-frosted backdrop as the full-bleed 2x2, with a lighter blur
+        if (layout == R.layout.widget_np_4x2_s6) bindProgressiveBackdrop(views, options, albumArt, ProgressivePassesWide) else bindBackdrop(views)
         if (layout in ArtworkStyles) {
             npThumb?.let { views.setImageViewBitmap(R.id.widget_np_art, it) }
                 ?: views.setImageViewResource(R.id.widget_np_art, R.drawable.widget_np_art_placeholder_icon)
         }
-        // Style 1's watermark sits on the cover, so it only appears when there is a song's cover to sit on
+        // the watermark sits on the cover, so it only shows when there's a cover to sit on
         if (layout == R.layout.widget_np_4x2_s2) {
             views.setViewVisibility(R.id.widget_np_art_mark, if (npThumb != null) View.VISIBLE else View.GONE)
         }
@@ -526,7 +524,7 @@ class MochyWidgetManager @Inject constructor(
             ?: views.setImageViewResource(R.id.widget_np_backdrop, R.drawable.widget_np_art_placeholder)
     }
 
-    // Style 3's backdrop, baked (once) at this widget's own pixel size and reused until it is resized or the song changes
+    // the sharp-to-frosted backdrop, baked once at this widget's own pixel size and reused until it's resized or the song changes
     private fun bindProgressiveBackdrop(views: RemoteViews, options: Bundle, albumArt: Bitmap?, passes: Int = ProgressivePasses) {
         if (albumArt == null) {
             views.setImageViewResource(R.id.widget_np_backdrop, R.drawable.widget_np_art_placeholder)
@@ -540,10 +538,9 @@ class MochyWidgetManager @Inject constructor(
         // the pass count is part of the key, so a soft and a sharp bake of the same size can't share a cache entry
         val key = ((widthPx.toLong() shl 32) or heightPx.toLong()) * 31 + passes
         val baked = npProgressiveBackdrops.getOrPut(key) { progressiveBackdrop(albumArt, widthPx, heightPx, passes) }
-        // a widget dragged through many sizes shouldn't grow this without bound
+        // a widget dragged through many sizes shouldn't grow this without bound; never recycled, the picker's preview may still be drawing one
         while (npProgressiveBackdrops.size > ProgressiveCacheSize) {
-            val oldest = npProgressiveBackdrops.keys.first()
-            npProgressiveBackdrops.remove(oldest)?.recycle()
+            npProgressiveBackdrops.remove(npProgressiveBackdrops.keys.first())
         }
         views.setImageViewBitmap(R.id.widget_np_backdrop, baked)
     }
@@ -620,8 +617,7 @@ class MochyWidgetManager @Inject constructor(
         return Bitmap.createBitmap(from, width, height, Bitmap.Config.ARGB_8888)
     }
 
-    // Style 3's background: sharp at the top easing into the frosted blur toward the bottom, baked at the widget's own size
-    // so the ramp starts at the same share of the height whatever size the widget is
+    // sharp at the top easing into the frosted blur toward the bottom, baked at the widget's own size so the ramp starts at the same share of the height
     private fun progressiveBackdrop(source: Bitmap, widthPx: Int, heightPx: Int, passes: Int = ProgressivePasses): Bitmap {
         val width = widthPx.coerceIn(1, ProgressiveMaxPx)
         val height = heightPx.coerceIn(1, ProgressiveMaxPx)
@@ -682,22 +678,30 @@ class MochyWidgetManager @Inject constructor(
     private fun blurPass(from: IntArray, into: IntArray, width: Int, height: Int, horizontal: Boolean) {
         val radius = BackdropBlur
         val taps = radius * 2 + 1
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                var a = 0
-                var r = 0
-                var g = 0
-                var b = 0
-                for (k in -radius..radius) {
-                    val sx = if (horizontal) (x + k).coerceIn(0, width - 1) else x
-                    val sy = if (horizontal) y else (y + k).coerceIn(0, height - 1)
-                    val pixel = from[sy * width + sx]
-                    a += pixel ushr 24
-                    r += (pixel shr 16) and 0xFF
-                    g += (pixel shr 8) and 0xFF
-                    b += pixel and 0xFF
-                }
-                into[y * width + x] = ((a / taps) shl 24) or ((r / taps) shl 16) or ((g / taps) shl 8) or (b / taps)
+        val length = if (horizontal) width else height
+        val step = if (horizontal) 1 else width
+        // a running sum along each row or column: the pixel entering the window is added and the one leaving dropped, so a wide blur costs what a narrow one does
+        for (line in 0 until if (horizontal) height else width) {
+            val base = if (horizontal) line * width else line
+            var a = 0
+            var r = 0
+            var g = 0
+            var b = 0
+            for (k in -radius..radius) {
+                val pixel = from[base + k.coerceIn(0, length - 1) * step]
+                a += pixel ushr 24
+                r += (pixel shr 16) and 0xFF
+                g += (pixel shr 8) and 0xFF
+                b += pixel and 0xFF
+            }
+            for (i in 0 until length) {
+                into[base + i * step] = ((a / taps) shl 24) or ((r / taps) shl 16) or ((g / taps) shl 8) or (b / taps)
+                val leaving = from[base + (i - radius).coerceIn(0, length - 1) * step]
+                val entering = from[base + (i + radius + 1).coerceIn(0, length - 1) * step]
+                a += (entering ushr 24) - (leaving ushr 24)
+                r += ((entering shr 16) and 0xFF) - ((leaving shr 16) and 0xFF)
+                g += ((entering shr 8) and 0xFF) - ((leaving shr 8) and 0xFF)
+                b += (entering and 0xFF) - (leaving and 0xFF)
             }
         }
     }
@@ -809,12 +813,12 @@ class MochyWidgetManager @Inject constructor(
         const val BackdropTint = 0xFF0A0A16.toInt()
         const val BackdropTintStrength = 0.2f
         const val ThumbPx = 192
-        // Style 3's progressive blur: bake at most this many pixels a side, start blurring past this share of the height, and keep a few sizes
+        // the sharp-to-frosted backdrop: at most this many pixels a side, blurring past this share of the height, and a few sizes kept
         const val ProgressiveMaxPx = 420
         const val ProgressiveStart = 0.55f
         const val ProgressivePasses = 15
-        // Style 7 reuses the ramp with a lighter blur, it already has the dark overlay for contrast
-        const val ProgressivePassesStyle7 = 3
+        // the full-bleed 4x2 takes a lighter blur, its dark overlay already keeps the text readable
+        const val ProgressivePassesWide = 3
         const val ProgressiveCacheSize = 4
         const val Default2x2Px = 110
 
@@ -831,7 +835,7 @@ class MochyWidgetManager @Inject constructor(
     }
 }
 
-/** Everything one widget drawing needs, shared by the home screen widgets and the style picker's live preview. */
+// everything one widget drawing needs, shared by the home screen widgets and the style picker's live preview
 data class WidgetPreviewState(
     val title: String,
     val artist: String,
