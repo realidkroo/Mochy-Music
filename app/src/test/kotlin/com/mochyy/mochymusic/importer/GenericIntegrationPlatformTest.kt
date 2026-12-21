@@ -20,6 +20,8 @@ import com.mochyy.mochymusic.module.ModuleInfo
 import com.mochyy.mochymusic.module.ResolvedLinkResult
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
 import com.mochyy.mochymusic.module.SignInSpec
+import com.mochyy.mochymusic.modules.security.SignInAuthority
+import com.mochyy.mochymusic.modules.security.SignInGrant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -263,6 +265,44 @@ class GenericIntegrationPlatformTest {
         )
         assertEquals("Night Drive", viaModule.playlists.keys.single())
         assertEquals(ImportSource.SOUNDCLOUD, viaModule.provider)
+    }
+
+    @Test
+    fun captureAuthorizationIsDeniedUntilExactSignerAndHostConsentMatches() {
+        try {
+            val domains = setOf("soundcloud.com", "secure.soundcloud.com")
+            ServiceIntegrationBackend.setModules(
+                listOf(soundcloud),
+                moduleDomains = mapOf("soundcloud" to domains),
+                moduleAuthorities = mapOf(
+                    "soundcloud" to SignInAuthority.CommunityPack(
+                        packId = "com.mochyy.pack.soundcloud",
+                        signerSha256 = "signer-a",
+                        hosts = domains,
+                    ),
+                ),
+            )
+            val approval = SignInGrant("com.mochyy.pack.soundcloud", "signer-a", domains)
+            assertNull(ServiceIntegrationBackend.authorizationFor("soundcloud", spec, trusted = false, approval = null))
+            assertNotNull(ServiceIntegrationBackend.authorizationFor("soundcloud", spec, trusted = false, approval = approval))
+            assertNull(
+                ServiceIntegrationBackend.authorizationFor(
+                    "soundcloud",
+                    spec,
+                    trusted = false,
+                    approval = approval.copy(signer = "signer-b"),
+                ),
+            )
+            val subdomain = spec.copy(
+                startUrl = "https://api.soundcloud.com/signin",
+                origins = listOf("https://api.soundcloud.com"),
+                sessionOrigins = setOf("https://api.soundcloud.com"),
+                cookieOrigins = listOf("https://api.soundcloud.com"),
+            )
+            assertNull(ServiceIntegrationBackend.authorizationFor("soundcloud", subdomain, trusted = false, approval = approval))
+        } finally {
+            ServiceIntegrationBackend.setModules(emptyList())
+        }
     }
 
     @Test

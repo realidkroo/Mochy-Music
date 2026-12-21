@@ -137,8 +137,18 @@ data class SignInSpec(
     val title: String,
     val subtitle: String,
     /** origins whose cookies mochy hands to the module as a "cookie" header while its sign-in page is open: signed-in session cookies, csrf tokens, or similar */
-    val cookieOrigins: List<String> = emptyList(),
-)
+    val cookieOrigins: List<String>,
+) {
+    /** the old API 4 six-argument constructor remains a real JVM constructor so already compiled standalone modules still link */
+    constructor(
+        startUrl: String,
+        origins: List<String>,
+        sessionOrigins: Set<String>,
+        desktopSite: Boolean,
+        title: String,
+        subtitle: String,
+    ) : this(startUrl, origins, sessionOrigins, desktopSite, title, subtitle, emptyList())
+}
 
 sealed interface AccountState {
     data object SignedOut : AccountState

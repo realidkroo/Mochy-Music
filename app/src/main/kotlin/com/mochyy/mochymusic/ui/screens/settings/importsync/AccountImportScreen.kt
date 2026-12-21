@@ -1,5 +1,6 @@
 package com.mochyy.mochymusic.ui.screens.settings.importsync
 
+import android.content.Context
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebView
@@ -42,8 +43,7 @@ import com.mochyy.mochymusic.importer.account.AccountImportState
 import com.mochyy.mochymusic.importer.account.AccountService
 import com.mochyy.mochymusic.importer.account.SPOTIFY_TOKEN_HEADER
 import com.mochyy.mochymusic.importer.account.WEB_PLAYER_QUERY_HEADER
-import com.mochyy.mochymusic.modules.security.SignInConsent
-import com.mochyy.mochymusic.modules.security.signInOriginKey
+import com.mochyy.mochymusic.modules.security.SignInAuthority
 import com.mochyy.mochymusic.ui.component.DefaultDialog
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
@@ -238,11 +238,11 @@ private fun openSpotifyLibraryWhenSignedIn(view: WebView) {
 
 /** everything a sign-in page's periodic tick does for this service */
 internal fun AccountService.onSignInTick(
+    context: Context,
     view: WebView,
     onHeader: (name: String, value: String, url: String) -> Unit,
     onApplePageProbe: (String?) -> Unit,
     onCookies: (String?) -> Unit,
-    cookieConsentGranted: Boolean = true,
 ) {
     when (builtIn) {
         AccountService.BuiltIn.SPOTIFY -> {
@@ -262,15 +262,20 @@ internal fun AccountService.onSignInTick(
         null -> {
             val id = moduleId ?: return
             val spec = ServiceIntegrationBackend.module(id)?.signIn ?: return
-            val validated = ServiceIntegrationBackend.validateSignIn(id, spec) ?: return
+            val authorized = ServiceIntegrationBackend.authorizeSignIn(context, id, spec) ?: return
+            val validated = authorized.spec
             if (validated.cookieOrigins.isNotEmpty()) {
-                passCookiesFor(
+                val authority = authorized.authority
+                passCookiesByOrigin(
                     validated,
-                    trusted = false,
-                    allowedDomains = ServiceIntegrationBackend.signInDomainsOf(id),
+                    authorized.trusted,
+                    allowedDomains = (authority as? SignInAuthority.CommunityPack)?.hosts.orEmpty(),
                     reservedHosts = ServiceIntegrationBackend.signInReservedHosts(id),
-                    consented = cookieConsentGranted,
-                )?.let { onHeader("cookie", it, validated.cookieOrigins.first()) }
+                    consented = true,
+                    requireDeclaredHosts = authority is SignInAuthority.CommunityPack,
+                ).forEach { handoff ->
+                    onHeader("cookie", handoff.cookies, handoff.origin)
+                }
             }
         }
     }
@@ -319,22 +324,18 @@ fun AccountImportScreen(
     }
 
     val dynamicModuleId = service.moduleId
-    val dynamicValidated = remember(dynamicModuleId) {
-        val id = dynamicModuleId ?: return@remember null
-        ServiceIntegrationBackend.module(id)?.signIn?.let { ServiceIntegrationBackend.validateSignIn(id, it) }
+    val dynamicAuthorization = remember(dynamicModuleId) {
+        dynamicModuleId?.let { id ->
+            ServiceIntegrationBackend.module(id)?.signIn?.let { ServiceIntegrationBackend.authorizeSignIn(context, id, it) }
+        }
     }
-    val dynamicOrigins = remember(dynamicValidated) {
-        dynamicValidated?.origins?.mapNotNull(::signInOriginKey)?.distinct().orEmpty()
-    }
-    var dynamicAllowed by remember(dynamicModuleId, dynamicOrigins) {
-        mutableStateOf(dynamicModuleId == null || SignInConsent.isApproved(context, dynamicModuleId, dynamicOrigins))
-    }
+    val dynamicValidated = dynamicAuthorization?.spec
 
     fun signInAgain() {
-        clearWebSession(dynamicValidated?.origins ?: service.webOrigins)
         if (dynamicModuleId != null) {
-            SignInConsent.revoke(context, dynamicModuleId)
-            dynamicAllowed = false
+            clearModuleWebSession(dynamicValidated?.origins ?: service.webOrigins)
+        } else {
+            clearWebSession(service.webOrigins)
         }
         viewModel.signInAgain()
     }
@@ -343,36 +344,16 @@ fun AccountImportScreen(
     val signingIn = state == AccountImportState.SigningIn
     var signInSheet by remember { mutableStateOf<PopupSheetHandle?>(null) }
     val pageAlive = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
-    if (signingIn && dynamicModuleId != null && dynamicValidated != null && !dynamicAllowed) {
-        DefaultDialog(
-            onDismiss = { navController.navigateUp() },
-            title = { Text(stringResource(R.string.account_import_signin_title, service.label)) },
-            buttons = {
-                TextButton(onClick = { navController.navigateUp() }) { Text(stringResource(R.string.modules_cancel)) }
-                TextButton(onClick = {
-                    SignInConsent.approve(context, dynamicModuleId, dynamicOrigins)
-                    dynamicAllowed = true
-                }) { Text(stringResource(R.string.module_approve_host)) }
-            },
-        ) {
-            Text(stringResource(R.string.module_requested_access))
-            dynamicOrigins.forEach { origin -> Text(origin) }
-        }
-    } else if (signingIn && dynamicModuleId != null && dynamicValidated == null) {
-        DefaultDialog(
-            onDismiss = { navController.navigateUp() },
-            buttons = { TextButton(onClick = { navController.navigateUp() }) { Text(stringResource(R.string.import_sync_btn_ok)) } },
-        ) {
-            Text(com.mochyy.mochymusic.App.string(R.string.s3_sign_in_blocked), style = MaterialTheme.typography.bodyLarge)
-        }
-    }
     // the service's own page opens in the sign-in sheet over this one and closes by itself once the session is read
-    LaunchedEffect(signingIn, dynamicAllowed, dynamicValidated) {
+    LaunchedEffect(signingIn, dynamicValidated) {
         if (!signingIn) {
             signInSheet?.dismiss()
             return@LaunchedEffect
         }
-        if (dynamicModuleId != null && (dynamicValidated == null || !dynamicAllowed)) return@LaunchedEffect
+        if (dynamicModuleId != null && dynamicValidated == null) {
+            viewModel.failSignIn(com.mochyy.mochymusic.App.string(R.string.s3_sign_in_blocked))
+            return@LaunchedEffect
+        }
         if (signInSheet != null) return@LaunchedEffect
         val startUrl = dynamicValidated?.startUrl ?: service.loginUrl.orEmpty()
         val playerOrigins = dynamicValidated?.sessionOrigins ?: service.playerOrigins
@@ -396,11 +377,11 @@ fun AccountImportScreen(
                 onHeader = viewModel::onHeader,
                 onTick = { view ->
                     service.onSignInTick(
+                        context,
                         view,
                         viewModel::onHeader,
                         viewModel::onApplePageProbe,
                         viewModel::onCookies,
-                        cookieConsentGranted = dynamicModuleId == null || dynamicAllowed,
                     )
                 },
                 onExit = close,

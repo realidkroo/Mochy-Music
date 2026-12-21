@@ -23,6 +23,7 @@ import com.mochyy.mochymusic.LocalSyncUtils
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.importer.account.AccountService
 import com.mochyy.mochymusic.module.SignInSpec
+import com.mochyy.mochymusic.modules.security.signInOriginKey
 import com.mochyy.mochymusic.modules.security.validatedCookieOrigins
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
@@ -32,21 +33,34 @@ import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderSquircle
 // the browser sheet's own grey, the same as the library import's browser
 internal val SignInSheetSurface = Color(0xFF1C1C1C)
 
-/** cookies for the module's validated, declared sign-in origins only, after explicit untrusted consent; null otherwise */
-internal fun passCookiesFor(
+/** one exact host's own cookie header; never aggregate sibling hosts into one handoff */
+internal data class CookieHandoff(val origin: String, val cookies: String)
+
+/**
+ * Reads cookies one exact origin at a time. Untrusted modules fail closed until consent is explicitly granted, and
+ * each returned handoff carries only the exact origin URL it was read from, never cookies joined across sibling hosts.
+ */
+internal fun passCookiesByOrigin(
     spec: SignInSpec,
     trusted: Boolean,
     allowedDomains: Set<String> = emptySet(),
     reservedHosts: Set<String> = emptySet(),
-    consented: Boolean = trusted,
-): String? {
-    val origins = validatedCookieOrigins(spec, trusted, allowedDomains, reservedHosts, consented) ?: return null
-    if (origins.isEmpty()) return null
-    return runCatching {
-        origins.mapNotNull { origin ->
-            CookieManager.getInstance().getCookie(origin)?.takeIf { it.isNotBlank() }
-        }.distinct().joinToString("; ").takeIf { it.isNotBlank() }
-    }.getOrNull()
+    consented: Boolean = false,
+    requireDeclaredHosts: Boolean = true,
+    readCookie: (String) -> String? = { CookieManager.getInstance().getCookie(it) },
+): List<CookieHandoff> {
+    val origins = validatedCookieOrigins(
+        spec,
+        trusted,
+        allowedDomains,
+        reservedHosts,
+        consented,
+        requireDeclaredHosts,
+    ) ?: return emptyList()
+    return origins.mapNotNull(::signInOriginKey).distinct().mapNotNull { origin ->
+        val cookies = runCatching { readCookie(origin) }.getOrNull()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        CookieHandoff(origin, cookies)
+    }
 }
 
 // what a sign-in sheet's page gets: where to report the address it's on, a way to close the sheet, and the size to fill

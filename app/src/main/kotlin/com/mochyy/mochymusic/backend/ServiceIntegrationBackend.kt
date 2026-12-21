@@ -9,13 +9,17 @@ import com.mochyy.mochymusic.module.IntegrationSearchResult
 import com.mochyy.mochymusic.module.IntegrationShelf
 import com.mochyy.mochymusic.module.IntegrationTopStats
 import com.mochyy.mochymusic.module.IntegrationTrack
+import android.content.Context
 import com.mochyy.mochymusic.module.ResolvedLinkResult
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
 import com.mochyy.mochymusic.module.SignInSpec
+import com.mochyy.mochymusic.modules.security.AuthorizedSignIn
 import com.mochyy.mochymusic.modules.security.ModuleUrlGuard
+import com.mochyy.mochymusic.modules.security.SignInAuthority
+import com.mochyy.mochymusic.modules.security.SignInConsent
 import com.mochyy.mochymusic.modules.security.protectedSignInHosts
 import com.mochyy.mochymusic.modules.security.signInOriginHost
-import com.mochyy.mochymusic.modules.security.validateSignInSpec
+import com.mochyy.mochymusic.modules.security.validateSignInForAuthority
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +31,7 @@ object ServiceIntegrationBackend {
     private val byId = ConcurrentHashMap<String, ServiceIntegrationModule>()
     private val icons = ConcurrentHashMap<String, String>()
     private val domainsById = ConcurrentHashMap<String, Set<String>>()
+    private val authoritiesById = ConcurrentHashMap<String, SignInAuthority>()
 
     private val _modules = MutableStateFlow<List<ServiceIntegrationModule>>(emptyList())
     val modules: StateFlow<List<ServiceIntegrationModule>> = _modules.asStateFlow()
@@ -39,10 +44,12 @@ object ServiceIntegrationBackend {
         list: List<ServiceIntegrationModule>,
         moduleIcons: Map<String, String?> = emptyMap(),
         moduleDomains: Map<String, Set<String>> = emptyMap(),
+        moduleAuthorities: Map<String, SignInAuthority> = emptyMap(),
     ) {
         byId.clear()
         icons.clear()
         domainsById.clear()
+        authoritiesById.clear()
         list.forEach { byId[it.serviceId] = it }
         moduleIcons.forEach { (id, art) ->
             art?.trim()?.takeIf { it.isNotEmpty() }?.let { icons[id] = it }
@@ -50,6 +57,7 @@ object ServiceIntegrationBackend {
         moduleDomains.forEach { (id, hosts) ->
             domainsById[id] = hosts.map { it.trim().lowercase().trimEnd('.') }.filter { it.isNotEmpty() }.toSet()
         }
+        authoritiesById.putAll(moduleAuthorities)
         _modules.value = list
         _stateVersion.value++
     }
@@ -66,11 +74,45 @@ object ServiceIntegrationBackend {
         }
     }
 
-    fun validateSignIn(serviceId: String, spec: SignInSpec, trusted: Boolean = false): SignInSpec? =
-        validateSignInSpec(spec, trusted, signInDomainsOf(serviceId), signInReservedHosts(serviceId))
+    private fun authorityOf(serviceId: String): SignInAuthority =
+        authoritiesById[serviceId] ?: if (domainsById[serviceId].isNullOrEmpty()) {
+            SignInAuthority.Legacy
+        } else {
+            SignInAuthority.CommunityPack(packId = "", signerSha256 = null, hosts = domainsById[serviceId].orEmpty())
+        }
+
+    fun validateSignIn(serviceId: String, spec: SignInSpec, trusted: Boolean = false): SignInSpec? {
+        val authority = authorityOf(serviceId)
+        val reserved = if (authority is SignInAuthority.CommunityPack) signInReservedHosts(serviceId) else emptySet()
+        return validateSignInForAuthority(spec, trusted, authority, reserved)
+    }
 
     fun validateSignIn(module: ServiceIntegrationModule, trusted: Boolean = false): SignInSpec? =
         validateSignIn(module.serviceId, module.signIn ?: return null, trusted)
+
+    fun authorizeSignIn(context: Context, serviceId: String, spec: SignInSpec?, trusted: Boolean = false): AuthorizedSignIn? {
+        val authority = authorityOf(serviceId)
+        val reserved = if (authority is SignInAuthority.CommunityPack) signInReservedHosts(serviceId) else emptySet()
+        return SignInConsent.authorize(context, serviceId, spec, trusted, authority, reserved)
+    }
+
+    fun authorizeSignIn(context: Context, module: ServiceIntegrationModule, trusted: Boolean = false): AuthorizedSignIn? =
+        authorizeSignIn(context, module.serviceId, module.signIn, trusted)
+
+    /** pure authorization check used by tests without an Android context */
+    internal fun authorizationFor(
+        serviceId: String,
+        spec: SignInSpec?,
+        trusted: Boolean,
+        approval: com.mochyy.mochymusic.modules.security.SignInGrant?,
+    ): AuthorizedSignIn? {
+        val authority = authorityOf(serviceId)
+        val reserved = if (authority is SignInAuthority.CommunityPack) signInReservedHosts(serviceId) else emptySet()
+        val validated = spec?.let { validateSignInForAuthority(it, trusted, authority, reserved) } ?: return null
+        if (!trusted && authority is SignInAuthority.CommunityPack &&
+            !com.mochyy.mochymusic.modules.security.signInGrantMatches(approval, authority, validated)) return null
+        return AuthorizedSignIn(validated, authority, trusted)
+    }
 
     /** the icon an installed integration module or its pack brought, for the existing provider surfaces */
     fun iconOf(serviceId: String?): String? = serviceId?.let(icons::get)

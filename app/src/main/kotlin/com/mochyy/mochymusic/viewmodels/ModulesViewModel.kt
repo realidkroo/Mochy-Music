@@ -35,13 +35,14 @@ import com.mochyy.mochymusic.modules.ModuleRegistry
 import com.mochyy.mochymusic.modules.SourceModules
 import com.mochyy.mochymusic.modules.pack.PackModules
 import com.mochyy.mochymusic.modules.pack.PreparedPack
-import com.mochyy.mochymusic.modules.security.SignInConsent
+import com.mochyy.mochymusic.modules.security.AuthorizedSignIn
+import com.mochyy.mochymusic.modules.security.SignInAuthority
 import com.mochyy.mochymusic.pack.PackModuleEntry
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.catalog.SongItem
 import org.json.JSONObject
 import com.mochyy.mochymusic.playback.custom.WidevineDrm
-import com.mochyy.mochymusic.ui.screens.settings.importsync.clearWebSession
+import com.mochyy.mochymusic.ui.screens.settings.importsync.clearModuleWebSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -144,15 +145,9 @@ class ModulesViewModel @Inject constructor(
 
     fun isOfficialOrBuiltIn(id: String): Boolean = registry.isOfficialOrBuiltIn(id)
 
-    fun validateSignIn(module: MochyModule, trusted: Boolean): SignInSpec? = registry.validateSignIn(module, trusted)
-
-    fun signInAllowedDomains(id: String): Set<String> = registry.signInAllowedDomains(id)
+    fun authorizeSignIn(module: MochyModule, trusted: Boolean): AuthorizedSignIn? = registry.authorizeSignIn(module, trusted)
 
     fun signInReservedHosts(id: String): Set<String> = registry.signInReservedHosts(id)
-
-    fun isSignInApproved(id: String, origins: List<String>): Boolean = SignInConsent.isApproved(context, id, origins)
-
-    fun approveSignIn(id: String, origins: List<String>) = SignInConsent.approve(context, id, origins)
 
     fun isOnThisPhone(id: String): Boolean = registry.isOnThisPhone(id)
 
@@ -219,9 +214,8 @@ class ModulesViewModel @Inject constructor(
         val module = registry.module(id)
         module?.signOut()
         val trusted = (id == ServiceIds.APPLE_MUSIC || id == ServiceIds.SPOTIFY) && registry.isOfficialOrBuiltIn(id)
-        if (!trusted && module?.signIn != null) {
-            registry.validateSignIn(module, trusted = false)?.let { clearWebSession(it.origins) }
-            SignInConsent.revoke(context, id)
+        if (!trusted && module?.signIn != null && registry.signInAuthority(module) is SignInAuthority.CommunityPack) {
+            registry.validateSignIn(module, trusted = false)?.let { clearModuleWebSession(it.origins) }
         }
         if ((module as? SourceModule)?.worksSignedOut == true) registry.refresh() else modules.setEnabled(id, false)
         com.mochyy.mochymusic.backend.ServiceIntegrationBackend.notifyAccountChanged()

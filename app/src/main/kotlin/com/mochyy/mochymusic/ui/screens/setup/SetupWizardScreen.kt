@@ -50,9 +50,10 @@ import com.mochyy.mochymusic.importer.account.AccountImportState
 import com.mochyy.mochymusic.importer.account.AccountService
 import com.mochyy.mochymusic.ui.component.SheetHandleRow
 import com.mochyy.mochymusic.ui.component.backdropClick
+import com.mochyy.mochymusic.modules.security.isCaptureAuthorized
 import com.mochyy.mochymusic.ui.screens.settings.importsync.CaptureWebContent
 import com.mochyy.mochymusic.ui.screens.settings.importsync.YouTubeLoginWebContent
-import com.mochyy.mochymusic.ui.screens.settings.importsync.clearWebSession
+import com.mochyy.mochymusic.ui.screens.settings.importsync.clearServiceWebSession
 import com.mochyy.mochymusic.ui.screens.settings.importsync.onSignInTick
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.AppTermsVersion
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.BeforeThatPage
@@ -269,6 +270,7 @@ fun SetupWizardScreen(
 
     fun openBrowser() {
         if (session == null || browserWanted) return
+        if (!session.service.isCaptureAuthorized(context)) return
         browserWanted = true
         browserShown = true
         scope.launch { browserPresence.animateTo(1f, BrowserSpring) }
@@ -504,7 +506,7 @@ fun SetupWizardScreen(
                                     browserOpen = browserWanted,
                                     onOpenBrowser = ::openBrowser,
                                     onRetry = {
-                                        clearWebSession(service.webOrigins)
+                                        clearServiceWebSession(service)
                                         session?.signInAgain()
                                         openBrowser()
                                     },
@@ -619,7 +621,7 @@ fun SetupWizardScreen(
             // the curtain between the welcome and the terms, drawn over everything while it sweeps
             if (wiping) WipeCurtain(progress = { wipe.value })
 
-            if (browserShown && session != null) {
+            if (browserShown && session != null && session.service.isCaptureAuthorized(context)) {
                 // dims the page behind, and a tap on that strip closes the browser
                 Box(
                     modifier = Modifier
@@ -651,7 +653,7 @@ fun SetupWizardScreen(
                             apiHosts = session.service.apiHosts,
                             desktopSite = session.service.desktopSite,
                             onHeader = session::onHeader,
-                            onTick = { view -> session.service.onSignInTick(view, session::onHeader, session::onApplePageProbe, session::onCookies) },
+                            onTick = { view -> session.service.onSignInTick(context, view, session::onHeader, session::onApplePageProbe, session::onCookies) },
                             onExit = ::closeBrowser,
                             onUrlChange = onUrlChange,
                             onLoadingChange = onLoadingChange,

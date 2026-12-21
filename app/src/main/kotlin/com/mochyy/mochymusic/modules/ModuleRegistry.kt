@@ -55,11 +55,14 @@ import com.mochyy.mochymusic.modules.pack.sandbox.PackSandbox
 import com.mochyy.mochymusic.modules.security.ModuleNetworkAccess
 import com.mochyy.mochymusic.modules.security.ModuleSanitizer
 import com.mochyy.mochymusic.modules.security.ModuleTraffic
+import com.mochyy.mochymusic.modules.security.AuthorizedSignIn
 import com.mochyy.mochymusic.modules.security.ModuleUrlGuard
 import com.mochyy.mochymusic.modules.security.SecretGuard
+import com.mochyy.mochymusic.modules.security.SignInAuthority
+import com.mochyy.mochymusic.modules.security.SignInConsent
 import com.mochyy.mochymusic.modules.security.protectedSignInHosts
 import com.mochyy.mochymusic.modules.security.signInOriginHost
-import com.mochyy.mochymusic.modules.security.validateSignInSpec
+import com.mochyy.mochymusic.modules.security.validateSignInForAuthority
 import com.mochyy.mochymusic.modules.security.UnverifiedCode
 import com.mochyy.mochymusic.modules.skin.ActiveSkin
 import com.mochyy.mochymusic.modules.skin.LookValues
@@ -131,7 +134,23 @@ sealed interface ModuleOrigin {
         val preinstalled: Boolean = false,
         /** hosts the pack was approved to reach; used to bind cookie/sign-in access to its own provider */
         val domains: Set<String> = emptySet(),
+        /** exact signing certificate digest of the community wrapper APK */
+        val signerSha256: String? = null,
     ) : ModuleOrigin
+}
+
+internal fun signInAuthorityFor(origin: ModuleOrigin): SignInAuthority = when (origin) {
+    is ModuleOrigin.Pack -> if (origin.official) {
+        SignInAuthority.Legacy
+    } else {
+        SignInAuthority.CommunityPack(origin.packId, origin.signerSha256, origin.domains)
+    }
+    is ModuleOrigin.Code -> if (origin.unverified) {
+        SignInAuthority.CommunityPack("code:${origin.fileName}", origin.owner.takeIf { it.isNotBlank() }, origin.domains)
+    } else {
+        SignInAuthority.Legacy
+    }
+    else -> SignInAuthority.Legacy
 }
 
 /** whether [module] may work for [account] right now: signed-in, or anonymously only while explicitly signed out */
@@ -366,6 +385,9 @@ class ModuleRegistry @Inject constructor(
         return originDomains(origin)
     }
 
+    fun signInAuthority(module: MochyModule): SignInAuthority? =
+        modules.firstOrNull { it.first === module || it.first.info.id == module.info.id }?.second?.let(::signInAuthorityFor)
+
     fun signInReservedHosts(id: String): Set<String> = buildSet {
         addAll(protectedSignInHosts())
         modules.filter { it.first.info.id != id }.forEach { (module, origin) ->
@@ -378,7 +400,16 @@ class ModuleRegistry @Inject constructor(
 
     fun validateSignIn(module: MochyModule, trusted: Boolean): SignInSpec? {
         val spec = module.signIn ?: return null
-        return validateSignInSpec(spec, trusted, signInAllowedDomains(module.info.id), signInReservedHosts(module.info.id))
+        val authority = signInAuthority(module) ?: return null
+        val reserved = if (authority is SignInAuthority.CommunityPack) signInReservedHosts(module.info.id) else emptySet()
+        return validateSignInForAuthority(spec, trusted, authority, reserved)
+    }
+
+    fun authorizeSignIn(module: MochyModule, trusted: Boolean): AuthorizedSignIn? {
+        val spec = module.signIn ?: return null
+        val authority = signInAuthority(module) ?: return null
+        val reserved = if (authority is SignInAuthority.CommunityPack) signInReservedHosts(module.info.id) else emptySet()
+        return SignInConsent.authorize(context, module.info.id, spec, trusted, authority, reserved)
     }
 
     fun all(): List<MochyModule> = modules.map { it.first }
@@ -913,6 +944,15 @@ class ModuleRegistry @Inject constructor(
                     !previous.providerIds.containsAll(prepared.index.providers.map { it.id }))) return null
         }
         val installed = MochyPackManager.install(context, prefs, prepared) ?: return null
+        if (!installed.info.official && reviewed) {
+            SignInConsent.approvePack(
+                context = context,
+                moduleIds = installed.providers.map { it.module.info.id },
+                packId = installed.info.packId,
+                signerSha256 = installed.info.signerSha256,
+                grantedHosts = prepared.domains,
+            )
+        }
         val packOrigin = ModuleOrigin.Pack(
             packId = installed.info.packId,
             packName = installed.info.name,
@@ -921,6 +961,7 @@ class ModuleRegistry @Inject constructor(
             iconPath = installed.info.iconPath,
             preinstalled = installed.info.preinstalled,
             domains = installed.info.domains,
+            signerSha256 = installed.info.signerSha256,
         )
         // an official pack may stand in for a module with the same id; a community one only ever replaces its own older copy
         val newIds = if (installed.info.official) installed.providers.map { it.module.info.id }.toSet() else emptySet()
@@ -972,6 +1013,7 @@ class ModuleRegistry @Inject constructor(
             runCatching { m.signOut() }
             closeCodeModule(m)
             val id = m.info.id
+            SignInConsent.revoke(context, id)
             scope.launch { folderFor(id).deleteRecursively() }
             context.getSharedPreferences(storageNameFor(id), Context.MODE_PRIVATE).edit { clear() }
             graphStore.forget(id)
@@ -1183,6 +1225,7 @@ class ModuleRegistry @Inject constructor(
                 iconPath = pack.info.iconPath,
                 preinstalled = pack.info.preinstalled,
                 domains = pack.info.domains,
+                signerSha256 = pack.info.signerSha256,
             )
             pack.providers.map { it.module to origin }
         }

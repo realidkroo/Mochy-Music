@@ -36,11 +36,12 @@ import com.mochyy.mochymusic.module.ServiceIntegrationModule
 import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.modules.ModuleRegistry
 import com.mochyy.mochymusic.modules.SourceModules
-import com.mochyy.mochymusic.modules.security.SignInConsent
+import com.mochyy.mochymusic.modules.security.SignInAuthority
 import com.mochyy.mochymusic.playback.PlayerConnection
 import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.component.TopToaster
+import com.mochyy.mochymusic.ui.screens.settings.importsync.clearModuleWebSession
 import com.mochyy.mochymusic.ui.screens.settings.importsync.clearWebSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -279,9 +280,8 @@ class ServiceIntegrationViewModel @Inject constructor(
                 clearWebSession(AccountService.SPOTIFY.webOrigins)
                 CanvasBackend.forgetSession()
             }
-            else -> if (signedOutModule?.signIn != null) {
-                registry.validateSignIn(signedOutModule, trusted = false)?.let { clearWebSession(it.origins) }
-                SignInConsent.revoke(context, id)
+            else -> if (signedOutModule?.signIn != null && registry.signInAuthority(signedOutModule) is SignInAuthority.CommunityPack) {
+                registry.validateSignIn(signedOutModule, trusted = false)?.let { clearModuleWebSession(it.origins) }
             }
         }
         ServiceIntegrationBackend.trimMemory()

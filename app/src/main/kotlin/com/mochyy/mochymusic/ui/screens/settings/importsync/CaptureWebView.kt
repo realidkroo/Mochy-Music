@@ -564,6 +564,42 @@ internal fun webSessionClearTargets(origins: List<String>): List<String> {
     return targets.toList()
 }
 
+/** exact granted origins only; sibling/parent hosts are never added implicitly */
+internal fun moduleWebSessionClearTargets(origins: List<String>): List<String> =
+    origins.mapNotNull { com.mochyy.mochymusic.modules.security.signInOriginKey(it) }.distinct()
+
+/** clears only a consented community module's exact granted host cookies, including its own host-scoped domain cookie */
+fun clearModuleWebSession(origins: List<String>) {
+    val cookies = CookieManager.getInstance()
+    val expired = "Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
+    val targets = moduleWebSessionClearTargets(origins)
+    val grantedHosts = targets.mapNotNull {
+        com.mochyy.mochymusic.modules.security.signInOriginHost(it)
+    }.toSet()
+    targets.forEach { origin ->
+        val host = com.mochyy.mochymusic.modules.security.signInOriginHost(origin) ?: return@forEach
+        val parentDomain = host.split('.').takeLast(2).joinToString(".")
+        cookies.getCookie(origin)?.split(';')?.forEach { pair ->
+            val name = pair.substringBefore('=').trim()
+            if (name.isNotEmpty()) {
+                cookies.setCookie(origin, "$name=; $expired; Path=/")
+                cookies.setCookie(origin, "$name=; $expired; Path=/; Secure")
+                if (parentDomain in grantedHosts) {
+                    cookies.setCookie(origin, "$name=; $expired; Path=/; Domain=.$parentDomain")
+                    cookies.setCookie(origin, "$name=; $expired; Path=/; Domain=.$parentDomain; Secure")
+                }
+            }
+        }
+        // web players keep their session in local storage too
+        WebStorage.getInstance().deleteOrigin(origin)
+    }
+    cookies.flush()
+}
+
+fun clearServiceWebSession(service: com.mochyy.mochymusic.importer.account.AccountService) {
+    if (service.moduleId != null) clearModuleWebSession(service.webOrigins) else clearWebSession(service.webOrigins)
+}
+
 // signs this app's web views out of one service so the next sign-in can pick another account cleanly
 fun clearWebSession(origins: List<String>) {
     val cookies = CookieManager.getInstance()

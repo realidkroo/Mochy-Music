@@ -1,7 +1,8 @@
 package com.mochyy.mochymusic.modules.security
 
 import com.mochyy.mochymusic.module.SignInSpec
-import com.mochyy.mochymusic.ui.screens.settings.importsync.webSessionClearTargets
+import com.mochyy.mochymusic.ui.screens.settings.importsync.moduleWebSessionClearTargets
+import com.mochyy.mochymusic.ui.screens.settings.importsync.passCookiesByOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -50,6 +51,39 @@ class SignInPolicyTest {
     }
 
     @Test
+    fun grantedHostDoesNotImplyItsSubdomains() {
+        val subSpec = spec(
+            startUrl = "https://api.soundcloud.com/signin",
+            origins = listOf("https://api.soundcloud.com"),
+            sessionOrigins = setOf("https://api.soundcloud.com"),
+            cookieOrigins = listOf("https://api.soundcloud.com"),
+        )
+        assertNull(validateSignInSpec(subSpec, trusted = false, allowedDomains = setOf("soundcloud.com")))
+        assertNotNull(validateSignInSpec(subSpec, trusted = false, allowedDomains = setOf("api.soundcloud.com")))
+        assertTrue(
+            passCookiesByOrigin(
+                subSpec,
+                trusted = false,
+                allowedDomains = setOf("soundcloud.com"),
+                consented = true,
+                readCookie = { "cookie" },
+            ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun rejectsHttpAndEmptySessionOrigins() {
+        assertNull(validateSignInSpec(spec(startUrl = "http://soundcloud.com/signin"), trusted = false, allowedDomains = soundcloudDomains))
+        assertNull(validateSignInSpec(spec(sessionOrigins = emptySet()), trusted = false, allowedDomains = soundcloudDomains))
+    }
+
+    @Test
+    fun untrustedModulesWithoutApprovedDomainsAreRejected() {
+        assertNull(validateSignInSpec(spec(), trusted = false))
+        assertNull(validateSignInSpec(spec(), trusted = false, allowedDomains = setOf("other.example")))
+    }
+
+    @Test
     fun untrustedModulesCannotTouchProtectedBuiltInOrigins() {
         val protectedSpec = spec(
             startUrl = "https://accounts.spotify.com/login",
@@ -95,46 +129,20 @@ class SignInPolicyTest {
     }
 
     @Test
-    fun cookieHandoffRequiresExplicitConsentAndValidatedOrigins() {
-        assertNull(validatedCookieOrigins(spec(), trusted = false, allowedDomains = soundcloudDomains, consented = false))
-        assertEquals(
-            listOf("https://soundcloud.com", "https://secure.soundcloud.com"),
-            validatedCookieOrigins(spec(), trusted = false, allowedDomains = soundcloudDomains, consented = true),
+    fun legacyStandalonePolicyKeepsProtectedBlockButNeedsNoPackDomains() {
+        val legacySpec = spec(
+            startUrl = "https://legacy.example/signin",
+            origins = listOf("https://legacy.example"),
+            sessionOrigins = setOf("https://legacy.example"),
+            cookieOrigins = emptyList(),
         )
-        assertNull(
-            validatedCookieOrigins(
-                spec(),
-                trusted = false,
-                allowedDomains = soundcloudDomains,
-                reservedHosts = setOf("soundcloud.com"),
-                consented = true,
-            ),
+        assertNotNull(validateSignInSpec(legacySpec, trusted = false, requireDeclaredHosts = false))
+        val protectedSpec = legacySpec.copy(
+            startUrl = "https://accounts.spotify.com/login",
+            origins = listOf("https://accounts.spotify.com"),
+            sessionOrigins = setOf("https://accounts.spotify.com"),
         )
-    }
-
-    @Test
-    fun consentMatchesExactCanonicalOriginSet() {
-        val origins = listOf("https://soundcloud.com", "https://secure.soundcloud.com")
-        assertTrue(signInConsentMatches(setOf("https://soundcloud.com", "https://secure.soundcloud.com"), origins))
-        assertTrue(signInConsentMatches(setOf("https://soundcloud.com/", "https://secure.soundcloud.com"), origins))
-        assertFalse(signInConsentMatches(setOf("https://soundcloud.com"), origins))
-        assertFalse(signInConsentMatches(setOf("https://soundcloud.com", "https://secure.soundcloud.com", "https://extra.example"), origins))
-        assertFalse(signInConsentMatches(emptySet(), origins))
-    }
-
-    @Test
-    fun signOutTargetsOnlyTheModulesOwnCookieDomains() {
-        val targets = webSessionClearTargets(listOf("https://soundcloud.com", "https://secure.soundcloud.com"))
-        assertEquals(
-            listOf(
-                "https://soundcloud.com",
-                "https://secure.soundcloud.com",
-            ),
-            targets,
-        )
-        assertFalse("https://open.spotify.com" in targets)
-        assertFalse("https://music.apple.com" in targets)
-        assertFalse("https://listen.tidal.com" in targets)
+        assertNull(validateSignInSpec(protectedSpec, trusted = false, requireDeclaredHosts = false))
     }
 
     @Test
@@ -168,14 +176,107 @@ class SignInPolicyTest {
     }
 
     @Test
-    fun rejectsHttpAndEmptySessionOrigins() {
-        assertNull(validateSignInSpec(spec(startUrl = "http://soundcloud.com/signin"), trusted = false, allowedDomains = soundcloudDomains))
-        assertNull(validateSignInSpec(spec(sessionOrigins = emptySet()), trusted = false, allowedDomains = soundcloudDomains))
+    fun consentGrantIsBoundToExactPackSignerAndHostSet() {
+        val authority = SignInAuthority.CommunityPack(
+            packId = "com.mochyy.pack.soundcloud",
+            signerSha256 = "signer-a",
+            hosts = soundcloudDomains,
+        )
+        val grant = SignInGrant("com.mochyy.pack.soundcloud", "signer-a", soundcloudDomains)
+        assertTrue(signInGrantMatches(grant, authority, spec()))
+        assertFalse(signInGrantMatches(null, authority, spec()))
+        assertFalse(signInGrantMatches(grant.copy(signer = "signer-b"), authority, spec()))
+        assertFalse(signInGrantMatches(grant.copy(packId = "other.pack"), authority, spec()))
+        assertFalse(signInGrantMatches(grant.copy(hosts = setOf("soundcloud.com")), authority, spec()))
+        assertFalse(
+            signInGrantMatches(
+                grant,
+                authority.copy(hosts = soundcloudDomains + "extra.example"),
+                spec(),
+            ),
+        )
+        assertFalse(
+            signInGrantMatches(
+                grant,
+                authority.copy(signerSha256 = null),
+                spec(),
+            ),
+        )
     }
 
     @Test
-    fun untrustedModulesWithoutApprovedDomainsAreRejected() {
-        assertNull(validateSignInSpec(spec(), trusted = false))
-        assertNull(validateSignInSpec(spec(), trusted = false, allowedDomains = setOf("other.example")))
+    fun communityAuthorizationDefaultsToDeniedUntilExactConsentGrantExists() {
+        val authority = SignInAuthority.CommunityPack(
+            packId = "com.mochyy.pack.soundcloud",
+            signerSha256 = "signer-a",
+            hosts = soundcloudDomains,
+        )
+        val approval = SignInGrant("com.mochyy.pack.soundcloud", "signer-a", soundcloudDomains)
+        assertNull(authorizeSignIn(spec(), trusted = false, authority = authority, approval = null))
+        assertNull(authorizeSignIn(spec(), trusted = false, authority = authority, approval = approval.copy(signer = "signer-b")))
+        assertNotNull(authorizeSignIn(spec(), trusted = false, authority = authority, approval = approval))
+        // trusted built-ins never need a community consent record
+        assertNotNull(authorizeSignIn(spec(), trusted = true, authority = SignInAuthority.Legacy, approval = null))
+        // legacy Mochy-signed standalone apps keep their old no-consent policy
+        val legacySpec = spec(
+            startUrl = "https://legacy.example/signin",
+            origins = listOf("https://legacy.example"),
+            sessionOrigins = setOf("https://legacy.example"),
+            cookieOrigins = emptyList(),
+        )
+        assertNotNull(authorizeSignIn(legacySpec, trusted = false, authority = SignInAuthority.Legacy, approval = null))
+    }
+
+    @Test
+    fun cookieHandoffRequiresExplicitConsentAndIsolatesEveryExactOrigin() {
+        val reads = mutableListOf<String>()
+        assertTrue(
+            passCookiesByOrigin(
+                spec(),
+                trusted = false,
+                allowedDomains = soundcloudDomains,
+                consented = false,
+                readCookie = { origin ->
+                    reads += origin
+                    "cookie-for-$origin"
+                },
+            ).isEmpty(),
+        )
+        assertTrue("no cookie may be read before consent", reads.isEmpty())
+
+        val originsRead = mutableListOf<String>()
+        val handoffs = passCookiesByOrigin(
+            spec(),
+            trusted = false,
+            allowedDomains = soundcloudDomains,
+            consented = true,
+            readCookie = { origin ->
+                originsRead += origin
+                "cookie-for-$origin"
+            },
+        )
+        assertEquals(listOf("https://soundcloud.com", "https://secure.soundcloud.com"), originsRead)
+        assertEquals(
+            listOf(
+                "https://soundcloud.com" to "cookie-for-https://soundcloud.com",
+                "https://secure.soundcloud.com" to "cookie-for-https://secure.soundcloud.com",
+            ),
+            handoffs.map { it.origin to it.cookies },
+        )
+        assertTrue(handoffs.none { "cookie-for-https://soundcloud.com" in it.cookies && it.origin != "https://soundcloud.com" })
+        assertTrue(handoffs.none { it.cookies.contains("cookie-for-https://soundcloud.com;") })
+    }
+
+    @Test
+    fun logoutClearTargetsStayExactAndDoNotAddSiblingHosts() {
+        assertEquals(
+            listOf("https://api.foo.example"),
+            moduleWebSessionClearTargets(listOf("https://api.foo.example")),
+        )
+        assertEquals(
+            listOf("https://soundcloud.com", "https://secure.soundcloud.com"),
+            moduleWebSessionClearTargets(listOf("https://soundcloud.com/", "https://secure.soundcloud.com")),
+        )
+        assertFalse("https://foo.example" in moduleWebSessionClearTargets(listOf("https://api.foo.example")))
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -38,12 +39,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.importer.account.AccountImportState
 import com.mochyy.mochymusic.importer.account.AccountService
+import com.mochyy.mochymusic.modules.security.isCaptureAuthorized
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.screens.settings.importsync.CaptureWebContent
 import com.mochyy.mochymusic.ui.screens.settings.importsync.YouTubeLoginWebContent
-import com.mochyy.mochymusic.ui.screens.settings.importsync.clearWebSession
+import com.mochyy.mochymusic.ui.screens.settings.importsync.clearServiceWebSession
 import com.mochyy.mochymusic.ui.screens.settings.importsync.onSignInTick
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.BehindScale
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.BrowserSpring
@@ -80,6 +82,7 @@ fun PopupSheetState.showLibraryImportSheet() {
 private fun LibraryImportFlow(onClose: () -> Unit) {
     val vm: OnboardingViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     val history = remember { mutableStateListOf(ImportStep.Providers) }
     var forward by remember { mutableStateOf(true) }
@@ -111,6 +114,7 @@ private fun LibraryImportFlow(onClose: () -> Unit) {
 
     fun openBrowser() {
         if (session == null || browserWanted) return
+        if (!session.service.isCaptureAuthorized(context)) return
         browserWanted = true
         browserShown = true
         scope.launch { browserPresence.animateTo(1f, BrowserSpring) }
@@ -259,7 +263,7 @@ private fun LibraryImportFlow(onClose: () -> Unit) {
                             browserOpen = browserWanted,
                             onOpenBrowser = ::openBrowser,
                             onRetry = {
-                                clearWebSession(service.webOrigins)
+                                clearServiceWebSession(service)
                                 session?.signInAgain()
                                 openBrowser()
                             },
@@ -298,7 +302,7 @@ private fun LibraryImportFlow(onClose: () -> Unit) {
             }
         }
 
-        if (browserShown && session != null) {
+        if (browserShown && session != null && session.service.isCaptureAuthorized(context)) {
             // dims the page behind, and a tap on that strip closes the browser
             Box(
                 modifier = Modifier
@@ -330,7 +334,7 @@ private fun LibraryImportFlow(onClose: () -> Unit) {
                         apiHosts = session.service.apiHosts,
                         desktopSite = session.service.desktopSite,
                         onHeader = session::onHeader,
-                        onTick = { view -> session.service.onSignInTick(view, session::onHeader, session::onApplePageProbe, session::onCookies) },
+                        onTick = { view -> session.service.onSignInTick(context, view, session::onHeader, session::onApplePageProbe, session::onCookies) },
                         onExit = ::closeBrowser,
                         onUrlChange = onUrlChange,
                         onLoadingChange = onLoadingChange,

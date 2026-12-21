@@ -22,6 +22,7 @@ import com.mochyy.mochymusic.module.bridge.BridgedModule
 import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.modules.ModuleMetadata
 import com.mochyy.mochymusic.modules.ModuleOrigin
+import com.mochyy.mochymusic.modules.signInAuthorityFor
 
 object RoutePublisher {
 
@@ -56,10 +57,12 @@ object RoutePublisher {
                 else -> emptySet()
             }
         }
+        val moduleAuthorities = list.associate { entry -> entry.id to signInAuthorityFor(entry.origin) }
         ServiceIntegrationBackend.setModules(
             list.filter { it.enabled }.mapNotNull { SlotCandidates.integration(it.module) },
             list.associate { it.id to it.icon },
             moduleDomains,
+            moduleAuthorities,
         )
     }
 

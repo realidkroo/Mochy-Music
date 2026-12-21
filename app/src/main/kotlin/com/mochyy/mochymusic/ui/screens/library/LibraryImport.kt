@@ -53,6 +53,7 @@ import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.importer.ImportProgress
 import com.mochyy.mochymusic.importer.ImportSource
 import com.mochyy.mochymusic.importer.account.AccountService
+import com.mochyy.mochymusic.module.ServiceIntegrationModule
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderSquircle
@@ -63,6 +64,18 @@ import com.mochyy.mochymusic.ui.theme.squarable
 import kotlin.math.ceil
 
 private val BannerShape by squarable { RoundedCornerShape(24.dp) }
+
+/** The upstream banner flows past these four services first, in this exact order. */
+private val BannerServices = listOf(
+    AccountService.SPOTIFY,
+    AccountService.APPLE_MUSIC,
+    AccountService.TIDAL,
+    AccountService.YOUTUBE_MUSIC,
+)
+
+/** Built-ins keep their upstream marquee order; enabled external providers append after them. */
+internal fun libraryBannerServices(integrationModules: List<ServiceIntegrationModule> = emptyList()): List<AccountService> =
+    BannerServices + AccountService.integrationServices(integrationModules)
 
 /** How long the marquee takes to carry one service's icon past - the whole set is four of these. */
 private const val MarqueeMsPerIcon = 2600
@@ -191,7 +204,7 @@ private fun ImportPromoBanner(onClick: () -> Unit, onDismiss: (() -> Unit)? = nu
 @Composable
 private fun ProviderMarquee(modifier: Modifier = Modifier) {
     val integrationModules by ServiceIntegrationBackend.modules.collectAsState()
-    val services = remember(integrationModules) { AccountService.all(integrationModules) }
+    val services = remember(integrationModules) { libraryBannerServices(integrationModules) }
     val tile = 56.dp
     val gap = 14.dp
     val setWidth = (tile + gap) * services.size

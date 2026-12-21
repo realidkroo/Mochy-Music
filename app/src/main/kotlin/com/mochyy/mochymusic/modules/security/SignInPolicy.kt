@@ -11,21 +11,44 @@ private val ProtectedSignInHosts = setOf(
     "last.fm", "libre.fm", "listenbrainz.org", "musicbrainz.org", "feed.mochy.fun", "mochy-module-feed.mochyy.workers.dev",
 )
 
+/** who is allowed to use a sign-in contract: Mochy-signed legacy modules keep the old policy until they move to a consented pack */
+sealed interface SignInAuthority {
+    data object Legacy : SignInAuthority
+    data class CommunityPack(
+        val packId: String,
+        val signerSha256: String?,
+        val hosts: Set<String>,
+    ) : SignInAuthority
+}
+
+data class AuthorizedSignIn(
+    val spec: SignInSpec,
+    val authority: SignInAuthority,
+    val trusted: Boolean,
+)
+
+data class SignInGrant(
+    val packId: String,
+    val signer: String,
+    val hosts: Set<String>,
+)
+
 internal fun protectedSignInHosts(): Set<String> = ProtectedSignInHosts
+
+internal fun normalizeSignInHost(raw: String): String =
+    raw.trim().lowercase().trimEnd('.').removePrefix("*.").removePrefix(".")
 
 internal fun signInOriginHost(raw: String): String? =
     runCatching { URI(raw.trim()).host?.lowercase()?.trimEnd('.') }.getOrNull()?.takeIf { it.isNotBlank() }
 
-private fun normalizeDomain(raw: String): String =
-    raw.trim().lowercase().trimEnd('.').removePrefix("*.").removePrefix(".")
-
-private fun hostMatchesDomain(host: String, domain: String): Boolean {
-    val clean = normalizeDomain(domain)
-    return clean.isNotEmpty() && (host == clean || host.endsWith(".$clean"))
-}
-
 private fun normalizeDomains(domains: Set<String>): Set<String> =
-    domains.map(::normalizeDomain).filter { it.isNotEmpty() }.toSet()
+    domains.map(::normalizeSignInHost).filter { it.isNotEmpty() }.toSet()
+
+// exact host only: an approved host never implies its subdomains or siblings
+private fun hostIsGranted(host: String, domain: String): Boolean = host == normalizeSignInHost(domain)
+
+private fun hostsOverlap(first: String, second: String): Boolean =
+    first == second || first.endsWith(".$second") || second.endsWith(".$first")
 
 internal fun isAllowedSignInUrl(url: String, trusted: Boolean): Boolean {
     if (!url.startsWith("https://", ignoreCase = true)) return false
@@ -56,12 +79,15 @@ private fun isOriginOnly(raw: String): Boolean {
  * Returns [spec] only when every URL and origin is https and safe, the sign-in starts inside its declared origins,
  * session origins stay inside those same declared origins, and cookie origins are both declared and allowed.
  * [trusted] is only for Mochy's own Apple Music/Spotify specs, which may pass through the protected login hosts.
+ * [requireDeclaredHosts] requires every declared host to appear exactly in [allowedDomains]; legacy Mochy-signed
+ * standalone modules keep the old protected-host-only policy and skip that pack-domain restriction.
  */
 internal fun validateSignInSpec(
     spec: SignInSpec,
     trusted: Boolean,
     allowedDomains: Set<String> = emptySet(),
     reservedHosts: Set<String> = emptySet(),
+    requireDeclaredHosts: Boolean = true,
 ): SignInSpec? {
     if (!isAllowedSignInUrl(spec.startUrl, trusted)) return null
     val startOrigin = signInOriginKey(spec.startUrl) ?: return null
@@ -75,17 +101,65 @@ internal fun validateSignInSpec(
             !isOriginOnly(it) || !isAllowedSignInUrl(it, trusted) || signInOriginKey(it) !in declared
         }) return null
     if (!trusted) {
-        val allowed = normalizeDomains(allowedDomains)
-        if (allowed.isEmpty()) return null
         val hosts = declared.mapNotNull(::signInOriginHost)
         if (hosts.size != declared.size) return null
-        if (hosts.any { host -> allowed.none { hostMatchesDomain(host, it) } }) return null
+        if (requireDeclaredHosts) {
+            val allowed = normalizeDomains(allowedDomains)
+            if (allowed.isEmpty()) return null
+            if (hosts.any { host -> allowed.none { hostIsGranted(host, it) } }) return null
+        }
         val reserved = normalizeDomains(reservedHosts)
-        if (hosts.any { host ->
-                reserved.any { blocked -> hostMatchesDomain(host, blocked) || hostMatchesDomain(blocked, host) }
-            }) return null
+        if (hosts.any { host -> reserved.any { blocked -> hostsOverlap(host, blocked) } }) return null
     }
     return spec
+}
+
+internal fun validateSignInForAuthority(
+    spec: SignInSpec,
+    trusted: Boolean,
+    authority: SignInAuthority,
+    reservedHosts: Set<String> = emptySet(),
+): SignInSpec? = when {
+    trusted -> validateSignInSpec(spec, trusted = true)
+    authority is SignInAuthority.CommunityPack ->
+        validateSignInSpec(spec, trusted = false, allowedDomains = authority.hosts, reservedHosts = reservedHosts, requireDeclaredHosts = true)
+    else -> validateSignInSpec(spec, trusted = false, requireDeclaredHosts = false)
+}
+
+/** every exact host a validated sign-in may touch; no host implies another */
+internal fun signInRequiredHosts(spec: SignInSpec): Set<String> = buildSet {
+    (spec.origins + spec.sessionOrigins + spec.cookieOrigins).forEach { origin ->
+        signInOriginHost(origin)?.let(::add)
+    }
+}
+
+/** consent is bound to the exact pack, signer key and exact host set granted at install; any change fails closed */
+internal fun signInGrantMatches(
+    grant: SignInGrant?,
+    authority: SignInAuthority.CommunityPack,
+    spec: SignInSpec,
+): Boolean {
+    grant ?: return false
+    val signer = authority.signerSha256?.trim().orEmpty()
+    if (signer.isEmpty() || authority.packId.isBlank()) return false
+    if (grant.packId != authority.packId || grant.signer != signer) return false
+    val grantedHosts = normalizeDomains(authority.hosts)
+    if (grantedHosts.isEmpty() || grant.hosts != grantedHosts) return false
+    val required = signInRequiredHosts(spec)
+    return required.isNotEmpty() && required.all { it in grantedHosts }
+}
+
+internal fun authorizeSignIn(
+    spec: SignInSpec?,
+    trusted: Boolean,
+    authority: SignInAuthority,
+    approval: SignInGrant?,
+    reservedHosts: Set<String> = emptySet(),
+): AuthorizedSignIn? {
+    spec ?: return null
+    val validated = validateSignInForAuthority(spec, trusted, authority, reservedHosts) ?: return null
+    if (!trusted && authority is SignInAuthority.CommunityPack && !signInGrantMatches(approval, authority, validated)) return null
+    return AuthorizedSignIn(validated, authority, trusted)
 }
 
 /** only cookie origins from a fully validated, explicitly consented untrusted sign-in may be read from the shared WebView */
@@ -95,17 +169,8 @@ internal fun validatedCookieOrigins(
     allowedDomains: Set<String> = emptySet(),
     reservedHosts: Set<String> = emptySet(),
     consented: Boolean,
+    requireDeclaredHosts: Boolean = true,
 ): List<String>? {
     if (!trusted && !consented) return null
-    return validateSignInSpec(spec, trusted, allowedDomains, reservedHosts)?.cookieOrigins
-}
-
-/** canonical set of origins the person must approve before an untrusted module's sign-in browser opens */
-internal fun signInConsentKey(origins: List<String>): Set<String> =
-    origins.mapNotNull(::signInOriginKey).toSet()
-
-internal fun signInConsentMatches(approved: Set<String>?, origins: List<String>): Boolean {
-    val wanted = signInConsentKey(origins)
-    val stored = approved?.mapNotNull(::signInOriginKey)?.toSet()
-    return wanted.isNotEmpty() && stored == wanted
+    return validateSignInSpec(spec, trusted, allowedDomains, reservedHosts, requireDeclaredHosts)?.cookieOrigins
 }

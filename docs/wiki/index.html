@@ -4318,7 +4318,7 @@ mochypck verify my-pack.mochypck    # every hash, exactly like mochy does
 mochypck extract my-pack.mochypck --out ./unpacked</code></pre>
 <p><code>inspect</code> prints something like this:</p>
 <pre><code>Mochy Pack: Starter Source Pack (example.starter) v1.0.0
-  Format / API : MPCK v1 / Module API 4
+  Format / API : MPCK v1 / Module API 5
   Signed       : false
   Capabilities : Lyrics, Covers
   Providers (1):
@@ -4809,7 +4809,7 @@ val cover = rememberCover(song)</code></pre>
 <tr><td>downloads</td><td><code>app/…/playback/DownloadUtil.kt</code></td></tr>
 </table></div>
 <h2>The contract and its version</h2>
-<p><code>:modules:api</code> is plain kotlin on purpose: no android, no media3, no http library, so a module can be built as its own apk and loaded at runtime. it has a version, <code>MODULE_API_VERSION</code> (now 3). a module app built for another version is skipped with a log line, so it can't crash mochy.</p>
+<p><code>:modules:api</code> is plain kotlin on purpose: no android, no media3, no http library, so a module can be built as its own apk and loaded at runtime. it has a version, <code>MODULE_API_VERSION</code> (now 5). an API 4 standalone module or API 4 pack still loads on an API 5 runtime; anything outside 4..5 is skipped with a log line, so it can't crash mochy.</p>
 <div class="tbl"><table>
 <tr><th>change</th><th>bump?</th></tr>
 <tr><td>add a new optional interface (like <code>ModuleArt</code>, <code>ModuleFields</code>, <code>MetadataModule</code>)</td><td>no</td></tr>
@@ -4820,11 +4820,24 @@ val cover = rememberCover(song)</code></pre>
 <tr><td>add a method to an interface modules implement, even with a default body</td><td><b>yes</b>, an older module app was built without it</td></tr>
 <tr><td>change what a value means (units, ranges)</td><td><b>yes</b></td></tr>
 </table></div>
-<p>after a bump every module app has to be rebuilt against the new api. built-in modules are rebuilt with mochy anyway.</p>
+<p>after a bump every module app has to be rebuilt against the new api. built-in modules are rebuilt with mochy anyway. the old six-argument <code>SignInSpec</code> constructor is kept as a real JVM constructor so already compiled API 4 standalone modules still link.</p>
+<h2>External provider hooks (API 5)</h2>
+<p>API 5 adds generic hooks so a community <code>.mochypck</code> can bring catalog, login, link and Home support without mochy hardcoding its brand. API 4 packs and standalone modules keep loading with these hooks off; an API 4 runtime rejects an API 5 pack before running its code.</p>
+<div class="tbl"><table>
+<tr><th>hook</th><th>what it does</th></tr>
+<tr><td><code>SignInSpec.cookieOrigins</code></td><td>exact cookie origins alongside <code>origins</code>/<code>sessionOrigins</code>; mochy reads each exact origin separately and only hands over cookies after exact-origin and signer-bound approval. community pack consent comes from the existing add-pack confirmation and is bound to pack id, APK signer sha-256 and the exact approved host set; protected/reserved hosts can't be claimed, siblings/subdomains are not implied, and sign-out clears only that provider's origins.</td></tr>
+<tr><td><code>CatalogSourceModule</code></td><td>provider-chip catalog search (<code>searchCatalog</code>) and stream lookup (<code>catalogStream</code>, optional <code>catalogBadge</code>) bridged through <code>Wire</code>, <code>ModuleSide</code> and <code>BridgedModule</code>.</td></tr>
+<tr><td><code>SourceModule.worksSignedOut</code></td><td><code>true</code> keeps an anonymous source usable while actually signed out; account-required and expired states stay inactive as before.</td></tr>
+<tr><td><code>ServiceIntegrationModule.linkHosts</code></td><td>exact hosts accepted by <code>resolveLink</code>; link resolution never forwards private or unrelated URLs to a module.</td></tr>
+<tr><td><code>ServiceIntegrationModule.matchTrackId</code></td><td>canonical service track id for write APIs; defaults to the id inside <code>matchTrackLink</code> for older modules.</td></tr>
+<tr><td><code>ServiceIntegrationModule.contributesExtraHomeShelves</code></td><td>explicit opt-in (default <code>false</code>) for appending a module's Home shelves after mochy's existing rows; disabled or not opted in leaves Home unchanged.</td></tr>
+</table></div>
+<p><code>BridgedModule.open</code> accepts API 3, 4 and 5 bridges; new JSON fields default off when an older pack omits them. Packs declare <code>moduleApiVersion</code> in <code>pack.json</code>; the compiler defaults it to 5 and the reader accepts legacy API 4..current. See <a href="../notes/mochypck.md"><code>docs/notes/mochypck.md</code></a> for the compiler flags and header range.</p>
 <h2>What a module can implement</h2>
 <div class="tbl"><table>
 <tr><th>interface</th><th>what it gives mochy</th></tr>
-<tr><td><code>SourceModule</code></td><td><code>resolve</code> and <code>diagnose</code> for songs. <code>track.videoId</code> is the song's youtube id when it came from youtube (null for local files), so a source keyed by it can skip the search</td></tr>
+<tr><td><code>SourceModule</code></td><td><code>resolve</code> and <code>diagnose</code> for songs. <code>track.videoId</code> is the song's youtube id when it came from youtube (null for local files), so a source keyed by it can skip the search; <code>worksSignedOut</code> allows anonymous use while signed out</td></tr>
+<tr><td><code>CatalogSourceModule</code></td><td><code>searchCatalog</code> and <code>catalogStream</code> for provider-chip search and playback; optional <code>catalogBadge</code></td></tr>
 <tr><td><code>LyricsModule</code></td><td><code>lyrics(track)</code> as lrc or plain lines</td></tr>
 <tr><td><code>MetadataModule</code></td><td><code>metadata(track)</code>, a <code>TrackMetadata</code></td></tr>
 <tr><td><code>LookModule</code></td><td><code>look</code>, a <code>LookSetting</code> name to its value</td></tr>
@@ -4884,7 +4897,7 @@ val cover = rememberCover(song)</code></pre>
 </ol>
 <p>keep r8 off in the packing project: mochy makes <code>ModuleSide</code> and your module class by name. only <code>com.mochyy.mochymusic.module.bridge.shared</code> crosses between the two class loaders. it's kept by name in mochy's r8 rules, and changing it means bumping <code>MODULE_API_VERSION</code>.</p>
 <h2>Module apps</h2>
-<p>an apk whose code runs inside mochy. it needs a <code>&lt;service&gt;</code> answering <code>com.mochyy.mochymusic.SOURCE_MODULE</code>, <code>&lt;meta-data android:name="com.mochyy.mochymusic.module.entry" android:value="your.module.EntryClass" /&gt;</code> on it, an entry class with a no-argument constructor implementing <code>MochyModule</code>, and to be <b>signed with mochy's own key</b> and built for the same api version. build against <code>:modules:api</code> as <code>compileOnly</code>. a module app replaces the built-in module with the same id.</p>
+<p>an apk whose code runs inside mochy. it needs a <code>&lt;service&gt;</code> answering <code>com.mochyy.mochymusic.SOURCE_MODULE</code>, <code>&lt;meta-data android:name="com.mochyy.mochymusic.module.entry" android:value="your.module.EntryClass" /&gt;</code> on it, an entry class with a no-argument constructor implementing <code>MochyModule</code>, and to be <b>signed with mochy's own key</b>. build against <code>:modules:api</code> as <code>compileOnly</code>. API 4 standalone module apps still load on API 5 runtimes (with the new hooks defaulting off); API 5 packs require an API 5 runtime. a module app replaces the built-in module with the same id.</p>
 <h2>Checking your change</h2>
 <pre><code>./gradlew :app:compileArm64FossDebugKotlin
 ./gradlew :modules:bridge:test

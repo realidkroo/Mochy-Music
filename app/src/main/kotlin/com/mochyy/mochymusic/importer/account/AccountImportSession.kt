@@ -17,6 +17,7 @@ import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
+import com.mochyy.mochymusic.modules.security.captureAuthorization
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -140,6 +141,13 @@ class AccountImportSession(
                     return@launch
                 }
             }
+            if (service.builtIn == null && service.captureAuthorization(context) == null) {
+                _state.value = AccountImportState.Failed(
+                    context.getString(R.string.s3_sign_in_blocked),
+                    signedOut = false,
+                )
+                return@launch
+            }
             _state.value = AccountImportState.SigningIn
             var retryJob: Job? = null
             try {
@@ -189,13 +197,20 @@ class AccountImportSession(
     /** From the web page's hook or request headers; may arrive on any thread. */
     fun onHeader(name: String, value: String, url: String) {
         if (library != null) return
-        val mod = module
-        if (mod != null) {
+        if (service.builtIn == null) {
+            val mod = module ?: return
+            if (service.captureAuthorization(context) == null) return
             runCatching { mod.onSignInHeader(name, value, url) }
         } else {
             credentials.addHeader(name, value, url)
         }
         connectSignal.trySend(Unit)
+    }
+
+    /** Fails closed when a dynamic provider has no valid signer/host approval before a browser capture can open. */
+    fun failSignIn(reason: String) {
+        connectJob?.cancel()
+        _state.value = AccountImportState.Failed(reason, signedOut = false)
     }
 
     /** Apple: tokens read straight from MusicKit in the page, as JSON {dev, user}. */

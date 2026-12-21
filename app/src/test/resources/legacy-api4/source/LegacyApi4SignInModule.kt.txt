@@ -1,0 +1,64 @@
+package com.mochyy.mochymusic.legacy
+
+import com.mochyy.mochymusic.module.DiagnosticStep
+import com.mochyy.mochymusic.module.ModuleFeature
+import com.mochyy.mochymusic.module.ModuleHost
+import com.mochyy.mochymusic.module.ModuleInfo
+import com.mochyy.mochymusic.module.ResolveResult
+import com.mochyy.mochymusic.module.SignInSpec
+import com.mochyy.mochymusic.module.SourceModule
+import com.mochyy.mochymusic.module.TrackQuery
+
+/** compiled against the API 4 contract, including its six-argument SignInSpec constructor */
+class LegacyApi4SignInModule : SourceModule {
+    override val info = ModuleInfo(
+        id = "legacy.api4",
+        name = "Legacy API 4",
+        version = "1.0.0",
+        description = "Standalone API 4 binary fixture",
+        apiVersion = 4,
+    )
+    override val adds = setOf(ModuleFeature.AudioSource)
+    override val signIn = SignInSpec(
+        startUrl = "https://legacy.example/signin",
+        origins = listOf("https://legacy.example"),
+        sessionOrigins = setOf("https://legacy.example"),
+        desktopSite = false,
+        title = "Legacy sign in",
+        subtitle = "Legacy subtitle",
+    )
+    override fun attach(host: ModuleHost) = Unit
+    override suspend fun resolve(track: TrackQuery, picks: Map<String, String>): ResolveResult =
+        ResolveResult.NotFound("legacy fixture")
+    override suspend fun diagnose(track: TrackQuery, picks: Map<String, String>, report: (DiagnosticStep) -> Unit): ResolveResult =
+        ResolveResult.NotFound("legacy fixture")
+}
+
+/** a second API 4 compiled class implementing the service integration contract that existed in API 4 */
+class LegacyApi4IntegrationModule : com.mochyy.mochymusic.module.ServiceIntegrationModule {
+    override val info = ModuleInfo(
+        id = "legacy.api4.integration",
+        name = "Legacy API 4 Integration",
+        version = "1.0.0",
+        description = "Standalone API 4 integration binary fixture",
+        apiVersion = 4,
+    )
+    override val adds = setOf(ModuleFeature.Integration)
+    override val integrationCapabilities = emptySet<com.mochyy.mochymusic.module.IntegrationCapability>()
+    override val signIn = SignInSpec(
+        startUrl = "https://legacy.example/signin",
+        origins = listOf("https://legacy.example"),
+        sessionOrigins = setOf("https://legacy.example"),
+        desktopSite = false,
+        title = "Legacy sign in",
+        subtitle = "Legacy subtitle",
+    )
+    override fun attach(host: ModuleHost) = Unit
+    override suspend fun matchTrackLink(
+        title: String,
+        artists: List<String>,
+        album: String?,
+        durationMs: Long?,
+        isrc: String?,
+    ): String = "https://soundcloud.com/artist/legacy-slug?i=legacy123"
+}
