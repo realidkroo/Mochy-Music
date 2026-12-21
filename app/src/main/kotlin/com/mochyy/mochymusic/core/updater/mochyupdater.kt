@@ -313,7 +313,7 @@ fun UpdateScreen(navController: NavHostController) {
                                                         downloadedFile = null
                                                         downloadProgress = 0f
                                                         scope.launch {
-                                                            snackbarHostState.showSnackbar("Update signature verification failed")
+                                                            snackbarHostState.showSnackbar(context.getString(R.string.s3_update_signature_failed))
                                                         }
                                                     }
                                                 }
@@ -699,7 +699,7 @@ suspend fun checkForUpdate(
 
                 val changelogList = mutableListOf<ChangelogSection>()
                 val headCommit = nightlyRunObject.optJSONObject("head_commit")
-                val commitMessage = headCommit?.optString("message") ?: "New features and bug fixes"
+                val commitMessage = headCommit?.optString("message") ?: context.getString(R.string.s3_update_new_features)
 
                 val subjectLine = commitMessage.lineSequence().firstOrNull { it.isNotBlank() } ?: commitMessage
                 changelogList.add(ChangelogSection(context.getString(R.string.changelog), listOf(subjectLine)))
@@ -708,7 +708,16 @@ suspend fun checkForUpdate(
                 val apkDownloadUrl = "https://nightly.link/realidkroo/Mochy-Music/workflows/nightly.yml/main/mochy-gms-nightly.zip"
 
                 withContext(Dispatchers.Main) {
-                    onSuccess(displayTag, true, changelogList, "~30", formattedReleaseDate, "Bleeding-edge nightly build from main branch.", null, apkDownloadUrl)
+                    onSuccess(
+                        displayTag,
+                        true,
+                        changelogList,
+                        "~30",
+                        formattedReleaseDate,
+                        context.getString(R.string.s3_update_nightly_description),
+                        null,
+                        apkDownloadUrl,
+                    )
                 }
                 return@withContext
             }

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="module_domains">Truy cập mạng tới %1$s</string>
+    <string name="module_key_change">Khóa ký đã thay đổi. Chỉ tiếp tục nếu bạn tin tưởng vân tay mới.\n%1$s</string>
+    <string name="module_search_failed">Nhà cung cấp này không tải được kết quả.</string>
+    <string name="module_upgraded">Đang phát %1$s từ %2$s</string>
+    <string name="module_traffic">Hoạt động mạng gần đây</string>
+    <string name="module_traffic_empty">Không có yêu cầu nào được ghi trong phiên này</string>
+    <string name="module_support_title">Ủng hộ %1$s</string>
+    <string name="module_support_visit">Truy cập %1$s</string>
+    <string name="module_support_mute">Ngừng nhắc nhở</string>
+    <string name="module_support_later">Để sau</string>
+    <string name="module_review_needed">Xem xét quyền mới của mô-đun này trước khi cập nhật.</string>
+    <string name="module_auto_web">Tự động áp dụng các bản cập nhật đã được duyệt</string>
+    <string name="module_network_permissions">Trang web được phép</string>
+    <string name="module_allow_host">Cho phép truy cập %1$s?</string>
+    <string name="module_allow_host_detail">%1$s có thể gửi tìm kiếm, thông tin bài hát và cài đặt mô-đun của bạn tới %2$s. Chỉ cho phép trang web bạn nhận ra. Bạn có thể tắt lại ở đây sau.</string>
+    <string name="module_approve_host">Cho phép trang web này</string>
+    <string name="module_script_isolated">Chạy trong tiến trình Android biệt lập. Quyền truy cập tệp và thư viện gốc của Mochy bị chặn.</string>
+    <string name="module_script_cert">Chứng chỉ tác giả\n%1$s</string>
+    <string name="module_no_network">Không có trang web nào được duyệt. Bạn có thể xem các yêu cầu HTTPS bị chặn trên trang mô-đun.</string>
+    <string name="module_script_incompatible">ZIP này không thể chạy biệt lập. Nó cần ID mô-đun duy nhất, tên trang web chính xác và mã Android tương thích không có thư viện gốc hay hiệu ứng âm thanh.</string>
+    <string name="module_unsigned_hash">Tệp chưa xác minh · SHA-256\n%1$s</string>
+    <string name="module_identity_change">Khóa ký hoặc tệp chưa xác minh đã thay đổi. Hãy kiểm tra vân tay với nhà phát triển trước khi tiếp tục.</string>
+    <string name="module_untrusted_detail">%1$s chạy biệt lập. Nó có thể chia sẻ dữ liệu bạn nhập và thông tin về việc nghe của bạn với các trang web được duyệt. Đừng bao giờ nhập mật khẩu Mochy.</string>
+    <string name="module_continue">Tiếp tục</string>
+    <string name="module_accept_risk">chấp nhận rủi ro</string>
+    <string name="module_allow_scripts">cho phép script</string>
+    <string name="module_grant_week">Cho phép script không tin cậy trong một tuần? Sau đó, Mochy sẽ ngừng chạy chúng cho đến khi bạn cho phép lại.</string>
+    <string name="module_grant_ongoing">Cho phép script không tin cậy cho đến khi bạn tắt trong Bảo mật &amp; quyền riêng tư? Các script đã được duyệt trước đó có thể chạy lại.</string>
+    <string name="module_kind">Loại mô-đun</string>
+    <string name="module_requested_access">Trang web yêu cầu</string>
+    <string name="module_more_hosts">+ %1$d nữa</string>
+    <string name="module_review_add">Bạn có muốn thêm mô-đun này không?</string>
+    <string name="module_review_update">Cập nhật mô-đun này?</string>
+</resources>

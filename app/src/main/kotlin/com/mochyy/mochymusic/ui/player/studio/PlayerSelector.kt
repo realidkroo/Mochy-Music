@@ -808,15 +808,19 @@ fun PlayerSelectorOverlay(
                         color = Color.White,
                         style = studioText(StudioType.Title, FontWeight.Bold),
                     )
+                    val lockTitles = LockScreenStyle.entries.associateWith { stringResource(it.selectorNameRes) }
+                    val styleTitles = PlayerStyle.entries.associateWith { stringResource(it.selectorNameRes) }
                     val subtitleText = if (inLockMode) {
                         lockStyles.getOrNull(focusedLock)?.let { style ->
-                            if (style == LockScreenStyle.MODULE) moduleLockStyles.getOrNull(focusedLock - firstModuleLockStyle)?.title ?: style.selectorName
-                            else style.selectorName
+                            if (style == LockScreenStyle.MODULE) {
+                                moduleLockStyles.getOrNull(focusedLock - firstModuleLockStyle)?.title ?: lockTitles.getValue(style)
+                            } else lockTitles.getValue(style)
                         }.orEmpty()
                     } else {
                         styles.getOrNull(focused)?.let { style ->
-                            if (style == PlayerStyle.MODULE) moduleStyleAt(styles, focused)?.title ?: style.selectorName
-                            else style.selectorName
+                            if (style == PlayerStyle.MODULE) {
+                                moduleStyleAt(styles, focused)?.title ?: styleTitles.getValue(style)
+                            } else styleTitles.getValue(style)
                         }.orEmpty()
                     }
                     AnimatedContent(

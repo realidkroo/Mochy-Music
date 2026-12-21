@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Style 1 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_np_gradient_4x2"
+    android:clipToOutline="true">
+
+    <ImageView
+        android:id="@+id/widget_np_backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/album_art"
+        android:scaleType="centerCrop"
+        android:src="@drawable/widget_np_art_placeholder" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:layout_marginVertical="16dp"
+        android:layout_marginHorizontal="17dp"
+        android:baselineAligned="false">
+
+        <FrameLayout
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent">
+
+            <ImageView
+                android:id="@+id/widget_np_art"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/album_art"
+                android:scaleType="centerCrop"
+                android:src="@drawable/widget_np_art_placeholder_icon" />
+
+            <!-- Mochy logo :3 -->
+            <ImageView
+                android:id="@+id/widget_np_art_mark"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="8dp"
+                android:layout_marginEnd="8dp"
+                android:alpha="0.8"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_mochy_mark"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="top"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/widget_np_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:gravity="center_horizontal"
+                        android:text="@string/widget_np_preview_title"
+                        android:textColor="#E6FFFFFF"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/widget_np_artist"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:gravity="center_horizontal"
+                        android:text="@string/widget_np_preview_artist"
+                        android:textColor="#FFFFFF"
+                        android:alpha="0.7"
+                        android:textSize="12sp"
+                        android:textStyle="bold"/>
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/widget_np_prev"
+                    android:layout_width="40dp"
+                    android:layout_height="match_parent"
+                    android:background="@null"
+                    android:contentDescription="@string/widget_np_previous"
+                    android:padding="0dp"
+                    android:scaleType="fitCenter"
+                    android:scaleX="1.2"
+                    android:scaleY="1.5"
+                    android:src="@drawable/avd_skip_previous" />
+
+                <ImageButton
+                    android:id="@+id/widget_np_play"
+                    android:layout_width="46dp"
+                    android:layout_height="match_parent"
+                    android:background="@null"
+                    android:contentDescription="@string/play_pause"
+                    android:padding="4dp"
+                    android:layout_marginHorizontal="4dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/avd_play_to_pause" />
+
+                <ImageButton
+                    android:id="@+id/widget_np_next"
+                    android:layout_width="40dp"
+                    android:layout_height="match_parent"
+                    android:background="@null"
+                    android:contentDescription="@string/widget_np_next"
+                    android:padding="0dp"
+                    android:scaleType="fitCenter"
+                    android:scaleX="1.2"
+                    android:scaleY="1.5"
+                    android:src="@drawable/avd_skip_next" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/widget_np_elapsed"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/widget_np_time_zero"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold"/>
+
+                <TextView
+                    android:id="@+id/widget_np_duration"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/widget_np_time_zero"
+                    android:textColor="#BFFFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/widget_np_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:layout_marginTop="3dp"
+                android:layout_marginBottom="4dp"
+                android:max="1000"
+                android:progress="0"
+                android:progressDrawable="@drawable/widget_np_progress" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

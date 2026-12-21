@@ -428,7 +428,7 @@ object ActiveSkin {
         return skin.playerShaders.mapNotNull { name ->
             val file = skin.fontFile(name)?.takeIf { it.isFile && it.length() <= MaxShaderBytes }
             if (file == null) {
-                problem("its shader $name isn't in the module, or is bigger than ${MaxShaderBytes / 1024} KB")
+                problem(com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_skin_shader_missing, name, MaxShaderBytes / 1024))
                 return@mapNotNull null
             }
             val key = "${if (native) "agsl" else "gles"}:${file.path}:${file.lastModified()}:${file.length()}"
@@ -437,20 +437,28 @@ object ActiveSkin {
             try {
                 val source = file.readText()
                 ShaderSecurityGuard.validate(source)?.let { rejected ->
-                    problem("$name: $rejected")
+                    problem(com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.sweep2_shader_error_prefix, name, rejected))
                     return@mapNotNull null
                 }
                 val program = if (native) {
                     SkinProgram(createAgslShader(source), DeclaredUniform.findAll(source).map { it.groupValues[1] }.toSet(), isNative = true)
                 } else {
                     val transpiled = AgslTranspiler.transpile(source) ?: run {
-                        if (name !in skin.customLyricShaders) problem("$name: shader has no main(float2) entry point")
+                        if (name !in skin.customLyricShaders) {
+                            problem(
+                                com.mochyy.mochymusic.App.string(
+                                    com.mochyy.mochymusic.R.string.sweep2_shader_error_prefix,
+                                    name,
+                                    com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_skin_shader_no_main),
+                                ),
+                            )
+                        }
                         return@mapNotNull null
                     }
                     // custom lyrics effect shaders sample text content and stay android 13+ to avoid per-line offscreen passes
                     if (transpiled.shaderInputs.isNotEmpty() || name in skin.customLyricShaders) return@mapNotNull null
                     GlFallbackEngine.compileBlocking(transpiled.glsl)?.let { err ->
-                        problem("$name: $err")
+                        problem(com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.sweep2_shader_error_prefix, name, err))
                         return@mapNotNull null
                     }
                     SkinProgram(transpiled, transpiled.declaredUniforms, isNative = false)
@@ -459,7 +467,13 @@ object ActiveSkin {
                 name to program
             } catch (e: Exception) {
                 Timber.tag("ActiveSkin").w(e, "Couldn't compile the look's shader $name")
-                problem("$name: " + (e.message?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.take(200) ?: e.javaClass.simpleName))
+                problem(
+                    com.mochyy.mochymusic.App.string(
+                        com.mochyy.mochymusic.R.string.sweep2_shader_error_prefix,
+                        name,
+                        e.message?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.take(200) ?: e.javaClass.simpleName,
+                    ),
+                )
                 null
             }
         }.toMap()
@@ -472,8 +486,19 @@ object ActiveSkin {
         // backdrop capture needs RenderNode (android 10+); older phones use look.fallback or mochy's frost
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return Compiled(null, null, isNative = false)
         val native = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-        val file = skin.fontFile(look.shader)?.takeIf { it.isFile } ?: return Compiled(null, "its shader file ${look.shader} isn't in the module", isNative = native)
-        if (file.length() > MaxShaderBytes) return Compiled(null, "its shader is bigger than ${MaxShaderBytes / 1024} KB", isNative = native)
+        val file = skin.fontFile(look.shader)?.takeIf { it.isFile }
+            ?: return Compiled(
+                null,
+                com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_skin_shader_file_missing, look.shader),
+                isNative = native,
+            )
+        if (file.length() > MaxShaderBytes) {
+            return Compiled(
+                null,
+                com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_skin_shader_too_big, MaxShaderBytes / 1024),
+                isNative = native,
+            )
+        }
         val key = "${if (native) "agsl" else "gles"}:${file.path}:${file.lastModified()}:${file.length()}"
         if (key == shaderKey && shader != null) return Compiled(shader, null, shaderDrawsPill, isNative = native, source = shaderSource)
         return try {
@@ -481,7 +506,15 @@ object ActiveSkin {
             ShaderSecurityGuard.validate(source)?.let { rejected ->
                 shaderKey = null
                 shader = null
-                return Compiled(null, rejected, isNative = native)
+                return Compiled(
+                    null,
+                    com.mochyy.mochymusic.App.string(
+                        com.mochyy.mochymusic.R.string.sweep2_shader_error_prefix,
+                        look.shader,
+                        rejected,
+                    ),
+                    isNative = native,
+                )
             }
             if (native) {
                 val made = createAgslShader(source)
@@ -492,11 +525,23 @@ object ActiveSkin {
                 shaderDrawsPill = DeclaredUniform.findAll(source).any { it.groupValues[1] == "pill" }
                 Compiled(made, null, shaderDrawsPill, isNative = true, source = source)
             } else {
-                val transpiled = AgslTranspiler.transpile(source) ?: return Compiled(null, "shader has no main(float2) entry point", isNative = false)
+                val transpiled = AgslTranspiler.transpile(source) ?: return Compiled(
+                    null,
+                    com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_skin_shader_no_main),
+                    isNative = false,
+                )
                 GlFallbackEngine.compileBlocking(transpiled.glsl)?.let { err ->
                     shaderKey = null
                     shader = null
-                    return Compiled(null, err, isNative = false)
+                    return Compiled(
+                        null,
+                        com.mochyy.mochymusic.App.string(
+                            com.mochyy.mochymusic.R.string.sweep2_shader_error_prefix,
+                            look.shader,
+                            err,
+                        ),
+                        isNative = false,
+                    )
                 }
                 shaderKey = key
                 shader = transpiled
@@ -508,7 +553,15 @@ object ActiveSkin {
             Timber.tag("ActiveSkin").w(e, "Couldn't compile the look's glass")
             shaderKey = null
             shader = null
-            Compiled(null, e.message?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.take(200) ?: e.javaClass.simpleName, isNative = native)
+            Compiled(
+                null,
+                com.mochyy.mochymusic.App.string(
+                    com.mochyy.mochymusic.R.string.sweep2_shader_error_prefix,
+                    look.shader,
+                    e.message?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.take(200) ?: e.javaClass.simpleName,
+                ),
+                isNative = native,
+            )
         }
     }
 

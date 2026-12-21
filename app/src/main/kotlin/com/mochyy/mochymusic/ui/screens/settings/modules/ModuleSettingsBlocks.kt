@@ -369,16 +369,18 @@ internal fun PageAppSettingBlock(block: PageBlock.AppSetting, glass: GlassState?
 
 @Composable
 private fun SafeToggleRow(spec: SafeAppSettings.Toggle, corner: Dp, glass: GlassState?, glassRadius: Float?) {
+    val title = safeSettingTitleRes(spec.id)?.let { stringResource(it) } ?: spec.title
+    val description = safeSettingDescriptionRes(spec.id)?.let { stringResource(it) } ?: spec.description
     if (spec.key == FloatingLyricsKey) {
         val (floating, onFloating) = rememberFloatingLyricsSwitch()
-        ToggleRowChrome(spec.title, spec.description, floating, onFloating, corner, glass, glassRadius)
+        ToggleRowChrome(title, description, floating, onFloating, corner, glass, glassRadius)
         return
     }
     var raw by rememberPreference(spec.key, spec.default)
     val shown = if (spec.inverted) !raw else raw
     ToggleRowChrome(
-        title = spec.title,
-        description = spec.description,
+        title = title,
+        description = description,
         checked = shown,
         onCheckedChange = { next -> raw = if (spec.inverted) !next else next },
         corner = corner,
@@ -423,6 +425,8 @@ private fun ToggleRowChrome(
 
 @Composable
 private fun SafeSliderRow(spec: SafeAppSettings.Slider, corner: Dp, glass: GlassState?, glassRadius: Float?) {
+    val title = safeSettingTitleRes(spec.id)?.let { stringResource(it) } ?: spec.title
+    val description = safeSettingDescriptionRes(spec.id)?.let { stringResource(it) } ?: spec.description
     var value by rememberPreference(spec.key, spec.default)
     val accent = MaterialTheme.colorScheme.primary
     val formatted = if ((spec.step ?: 1f) >= 1f) "${value.roundToInt()}${spec.unit}" else "${"%.1f".format(value)}${spec.unit}"
@@ -434,12 +438,12 @@ private fun SafeSliderRow(spec: SafeAppSettings.Slider, corner: Dp, glass: Glass
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text(spec.title, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White, modifier = Modifier.weight(1f))
+                Text(title, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White, modifier = Modifier.weight(1f))
                 Text(formatted, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = accent)
             }
-            if (spec.description.isNotBlank()) {
+            if (description.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
-                Text(spec.description, fontFamily = InterFontFamily, fontSize = 12.sp, color = LabColors.Secondary, maxLines = 2)
+                Text(description, fontFamily = InterFontFamily, fontSize = 12.sp, color = LabColors.Secondary, maxLines = 2)
             }
             Spacer(Modifier.height(4.dp))
             Slider(
@@ -457,6 +461,8 @@ private fun SafeSliderRow(spec: SafeAppSettings.Slider, corner: Dp, glass: Glass
 
 @Composable
 private fun SafeChoiceRow(spec: SafeAppSettings.Choice, corner: Dp, glass: GlassState?, glassRadius: Float?) {
+    val title = safeSettingTitleRes(spec.id)?.let { stringResource(it) } ?: spec.title
+    val description = safeSettingDescriptionRes(spec.id)?.let { stringResource(it) } ?: spec.description
     var value by rememberPreference(spec.key, spec.default)
     val accent = MaterialTheme.colorScheme.primary
     SettingsBlockSurface(
@@ -466,10 +472,10 @@ private fun SafeChoiceRow(spec: SafeAppSettings.Choice, corner: Dp, glass: Glass
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(spec.title, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White)
-            if (spec.description.isNotBlank()) {
+            Text(title, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White)
+            if (description.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
-                Text(spec.description, fontFamily = InterFontFamily, fontSize = 12.sp, color = LabColors.Secondary, maxLines = 2)
+                Text(description, fontFamily = InterFontFamily, fontSize = 12.sp, color = LabColors.Secondary, maxLines = 2)
             }
             Spacer(Modifier.height(10.dp))
             Row(
@@ -478,6 +484,7 @@ private fun SafeChoiceRow(spec: SafeAppSettings.Choice, corner: Dp, glass: Glass
             ) {
                 spec.options.forEach { (key, label) ->
                     val lit = value.equals(key, ignoreCase = true)
+                    val shownLabel = safeSettingOptionRes(spec.id, key)?.let { stringResource(it) } ?: label
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
@@ -486,7 +493,7 @@ private fun SafeChoiceRow(spec: SafeAppSettings.Choice, corner: Dp, glass: Glass
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     ) {
                         Text(
-                            label,
+                            shownLabel,
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp,

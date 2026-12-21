@@ -7,6 +7,8 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -108,5 +110,23 @@ internal object WsFrames {
         val b = read()
         if (b < 0) throw EOFException()
         return b
+    }
+}
+
+// sends on its own thread, one message after the other: rooms talk from the main thread, where android refuses anything on the network
+internal class WsWriter(private val output: OutputStream, private val masked: Boolean) {
+    private val queue = Executors.newSingleThreadExecutor { work -> Thread(work, "l2g-write").apply { isDaemon = true } }
+
+    fun send(opcode: Int, payload: ByteArray): Boolean =
+        runCatching { queue.execute { runCatching { WsFrames.write(output, opcode, payload, masked) } } }.isSuccess
+
+    /** what's waiting still goes out, then [last] runs and nothing more is sent */
+    fun finish(last: () -> Unit = {}) {
+        runCatching { queue.execute(last) }
+        queue.shutdown()
+    }
+
+    fun awaitSent(timeoutMs: Long) {
+        queue.awaitTermination(timeoutMs, TimeUnit.MILLISECONDS)
     }
 }

@@ -205,7 +205,7 @@ fun LocalPlaylistMenu(
                                     .padding(horizontal = 8.dp, vertical = 2.dp),
                             ) {
                                 Text(
-                                    text = if (mixItEnabled) "ON" else stringResource(R.string.mixit_beta),
+                                    text = if (mixItEnabled) stringResource(R.string.s3_state_on) else stringResource(R.string.mixit_beta),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = gold,

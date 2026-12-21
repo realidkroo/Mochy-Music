@@ -1462,8 +1462,13 @@ private fun CreatorRow(creators: List<CreatorUi>, onClick: ((CreatorUi) -> Unit)
         Text(
             text = when (creators.size) {
                 1 -> creators[0].name
-                2 -> "${creators[0].name} & ${creators[1].name}"
-                else -> "${creators[0].name}, ${creators[1].name} & ${creators.size - 2} more"
+                2 -> stringResource(R.string.sweep_ui1_creators_two, creators[0].name, creators[1].name)
+                else -> stringResource(
+                    R.string.sweep_ui1_creators_more,
+                    creators[0].name,
+                    creators[1].name,
+                    creators.size - 2,
+                )
             },
             style = PlaylistCreatorStyle,
             color = Color.White.copy(alpha = 0.88f),

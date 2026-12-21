@@ -16,11 +16,10 @@
     <string name="playlists">Playlists</string>
 
     <!-- Top bar -->
-    <string name="song_selection_confirm">Add %1$d selected tracks to “%2$s”?</string>
-    <string name="song_selection_failed">Could not finish that action. Your selection is still available.</string>
-    <plurals name="n_selected">
-        <item quantity="other">%d selected</item>
-    </plurals>
+    <string name="song_selection_failed">Couldn\'t add those songs. Try again.</string>
+    <string name="song_drop_title">Add to %1$s</string>
+    <string name="song_drop_add">Add</string>
+    <string name="song_carry_adding">+%1$d</string>
 
     <!-- Home -->
     <string name="history">History</string>

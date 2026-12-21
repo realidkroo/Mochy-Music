@@ -11,8 +11,24 @@
     <string name="widget_np_previous">Previous</string>
     <string name="widget_np_next">Next</string>
     <string name="widget_np_repeat">Repeat</string>
+    <string name="widget_np_shuffle">Shuffle</string>
     <string name="widget_np_lyrics_unavailable">Lyrics not available</string>
     <string name="widget_np_lyrics_loading">Finding lyrics…</string>
     <string name="widget_np_lyrics_not_synced">Lyrics aren\'t synced for this song</string>
     <string name="widget_np_time_zero">00:00</string>
+    <string name="widget_config_title">Widget style</string>
+    <string name="widget_config_style_lyrics">Lyrics</string>
+    <string name="widget_config_style_artwork">Style 1</string>
+    <string name="widget_config_style_artwork_s2">Style 2</string>
+    <string name="widget_config_style_artwork_s3">Style 3</string>
+    <string name="widget_config_style_turntable">Turntable</string>
+    <string name="widget_np_brand">Mochy Music</string>
+    <string name="widget_config_style_artwork_4x2">Style 1</string>
+    <string name="widget_config_style_s2">Style 2</string>
+    <string name="widget_config_style_s3">Style 3</string>
+    <string name="widget_config_style_s4">Style 4</string>
+    <string name="widget_config_style_s5">Style 5</string>
+    <string name="widget_config_style_s6">Style 6</string>
+    <string name="widget_config_add_to_home">Add to Home Screen</string>
+    <string name="widget_config_back">Back</string>
 </resources>

@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.module
 
 import com.mochyy.mochymusic.module.catalog.AccountInfo
+import com.mochyy.mochymusic.module.catalog.CatalogAccount
 import com.mochyy.mochymusic.module.catalog.AlbumItem
 import com.mochyy.mochymusic.module.catalog.AlbumPage
 import com.mochyy.mochymusic.module.catalog.ArtistEditorial
@@ -127,6 +128,8 @@ interface CatalogModule : MochyModule {
 
     // account, library, and playlist sync
     suspend fun accountInfo(): AccountInfo? = null
+    // every channel the login can switch to, the signed-in one marked selected
+    suspend fun accounts(): List<CatalogAccount> = emptyList()
     suspend fun musicHistory(hlOverride: String? = null, maxRequests: Int = 1): HistoryPage? = null
     suspend fun library(browseId: String, tabIndex: Int = 0): LibraryPage? = null
     suspend fun libraryContinuation(continuation: String): LibraryContinuationPage? = null

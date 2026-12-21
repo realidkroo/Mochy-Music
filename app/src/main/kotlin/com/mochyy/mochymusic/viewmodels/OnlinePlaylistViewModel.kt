@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.catalog.PlaylistItem
 import com.mochyy.mochymusic.module.catalog.SongItem
@@ -79,7 +80,7 @@ class OnlinePlaylistViewModel @Inject constructor(
                         startProactiveBackgroundLoading()
                     }
                 }.onFailure { throwable ->
-                    _error.value = throwable.message ?: "Failed to load playlist"
+                    _error.value = throwable.message ?: context.getString(R.string.sweep2_playlist_load_failed)
                     _isLoading.value = false
                     reportException(throwable)
                 }

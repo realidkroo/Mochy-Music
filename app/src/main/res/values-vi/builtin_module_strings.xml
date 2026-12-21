@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="builtin_module_apple_description">Phát gói đăng ký Apple Music của bạn ở AAC 256 với mọi hiệu ứng Audio Lab, và tích hợp danh sách phát, album, lịch sử và liên kết</string>
+    <string name="builtin_module_spotify_description">Kết nối tài khoản Spotify của bạn để dùng danh sách phát, album đã lưu, lịch sử nghe, sao chép liên kết và Canvas</string>
+    <string name="builtin_module_monochrome_description">FLAC không mất dữ liệu cho mọi bài hát Monochrome có, không cần tài khoản, với mọi hiệu ứng Audio Lab</string>
+    <string name="builtin_module_jiosaavn_description">Danh mục JioSaavn ở AAC tới 320 kbps, không cần tài khoản. Mạnh nhất với nhạc Ấn Độ</string>
+    <string name="builtin_module_stream">Luồng phát</string>
+    <string name="builtin_module_apple_aac_description">Luồng stereo tiêu chuẩn của Apple Music</string>
+    <string name="builtin_module_apple_he_description">Một phần tư dữ liệu, cho mạng chậm hoặc có giới hạn</string>
+    <string name="builtin_module_saavn_320_description">Tốt nhất của JioSaavn, 160 cho các bài không có</string>
+    <string name="builtin_module_saavn_160_description">Nửa dữ liệu, vẫn rõ</string>
+    <string name="builtin_module_saavn_96_description">Cho mạng chậm hoặc có giới hạn</string>
+    <string name="builtin_module_region">Khu vực</string>
+    <string name="builtin_module_account_region">Của tài khoản bạn</string>
+    <string name="builtin_module_account_region_description">Tìm kiếm trong danh mục quốc gia của tài khoản Apple bạn</string>
+    <string name="builtin_module_region_description">Tìm kiếm trong danh mục %1$s. Các bài hát mà quốc gia tài khoản của bạn không cấp phép có thể vẫn bị từ chối</string>
+</resources>

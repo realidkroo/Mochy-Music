@@ -41,7 +41,7 @@ import com.mochyy.mochymusic.link.remote.RemoteTarget
 import com.mochyy.mochymusic.extensions.toggleRepeatMode
 import com.mochyy.mochymusic.playback.queues.Queue
 import com.mochyy.mochymusic.utils.AiMusicFilter
-import com.mochyy.mochymusic.utils.NotRecommended
+import com.mochyy.mochymusic.utils.RecommendationActions
 import com.mochyy.mochymusic.utils.reportException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -725,7 +725,14 @@ class PlayerConnection(
         }
         val first = items.firstOrNull() ?: return
         TopToaster.show(
-            text = if (items.size == 1) "Added ${first.mediaMetadata.title ?: "song"} to Queue" else "Added ${items.size} songs to Queue",
+            text = if (items.size == 1) {
+                context.getString(
+                    R.string.s3_queue_added_song,
+                    first.mediaMetadata.title ?: context.getString(R.string.s3_queue_fallback_song),
+                )
+            } else {
+                context.getString(R.string.s3_queue_added_songs, items.size)
+            },
             thumbnail = first.mediaMetadata.artworkUri?.toString(),
             iconRes = R.drawable.queue_music,
         )
@@ -841,10 +848,17 @@ class PlayerConnection(
         }
         val first = removed.first().second
         TopToaster.show(
-            text = if (removed.size == 1) "Removed ${first.mediaMetadata.title ?: "song"} from queue" else "Removed ${removed.size} songs from queue",
+            text = if (removed.size == 1) {
+                context.getString(
+                    R.string.s3_queue_removed_song,
+                    first.mediaMetadata.title ?: context.getString(R.string.s3_queue_fallback_song),
+                )
+            } else {
+                context.getString(R.string.s3_queue_removed_songs, removed.size)
+            },
             thumbnail = first.mediaMetadata.artworkUri?.toString(),
             iconRes = R.drawable.queue_music,
-            actionLabel = "Undo",
+            actionLabel = context.getString(R.string.undo),
             onAction = {
                 // ascending, so each lands at its old index once the ones before it are back
                 removed.forEach { (index, item) -> player.addMediaItem(index.coerceAtMost(player.mediaItemCount), item) }
@@ -855,15 +869,16 @@ class PlayerConnection(
     // the song playing now stops coming back in autoplay, radios and home, and we skip past it right away
     fun stopRecommendingCurrent() {
         val metadata = player.currentMetadata ?: return
-        NotRecommended.add(metadata.id)
+        RecommendationActions.dontRecommend(context, metadata.id, metadata.thumbnailUrl)
         seekToNext()
-        TopToaster.show(
-            text = context.getString(R.string.not_recommended_done),
-            thumbnail = metadata.thumbnailUrl,
-            iconRes = R.drawable.thumb_down,
-            actionLabel = context.getString(R.string.undo),
-            onAction = { NotRecommended.remove(metadata.id) },
-        )
+    }
+
+    // the playing song's main artist stays out of home, radio and autoplay from now on, and we skip past the song right away
+    fun blockCurrentArtist() {
+        val metadata = player.currentMetadata ?: return
+        val artist = metadata.artists.firstOrNull { it.name.isNotBlank() } ?: return
+        RecommendationActions.blockArtist(context, artist, metadata.thumbnailUrl)
+        seekToNext()
     }
 
     // the playing song's artists count as ai from now on, so home, radio and autoplay leave them out, and we skip past the song right away

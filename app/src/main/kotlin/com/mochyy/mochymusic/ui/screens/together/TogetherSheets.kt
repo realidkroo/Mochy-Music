@@ -493,10 +493,17 @@ internal fun JoinRoomBody(
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     LaunchedEffect(code, password) {
-        if (code.length != 6 || joining || (needsPassword && password.isBlank())) return@LaunchedEffect
+        // no "already joining" check: a new code or password cancels the older try, which may not have unlocked yet
+        if (code.length != 6 || (needsPassword && password.isBlank())) return@LaunchedEffect
+        // wait until the password stops changing, so a half-typed one isn't tried
+        if (needsPassword) kotlinx.coroutines.delay(800)
         joining = true
-        val problem = if (local) together.joinLocal(code) else together.join(selected, code, password.takeIf { needsPassword })
-        joining = false
+        // a newer keystroke cancels this try, so always unlock the code boxes again
+        val problem = try {
+            if (local) together.joinLocal(code) else together.join(selected, code, password.takeIf { needsPassword })
+        } finally {
+            joining = false
+        }
         if (problem == null) {
             onEntered()
         } else {
@@ -695,14 +702,15 @@ private fun ActiveRoomSheetContent(
 
     val onCopyCode: () -> Unit = {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        cm?.setPrimaryClip(ClipData.newPlainText("room", room.code))
+        cm?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.final_clipboard_room), room.code))
         TopToaster.show(context.getString(R.string.together_code_copied), iconRes = R.drawable.content_copy)
     }
 
     // holding any other listener opens a mochy sheet to view their profile, transfer host, or remove them
     val onMemberAction: (RoomMember) -> Unit = { member ->
         val canViewProfile = !member.handle.isNullOrBlank() && navController != null
-        val canTransfer = room.isHost && !member.host && !member.away
+        // a same-wi-fi room runs on its first host's phone and ends when they leave, so handing host over there would mislead
+        val canTransfer = room.isHost && !member.host && !member.away && !room.local
         val canKick = room.isHost && !member.host
         if (canViewProfile || canTransfer || canKick) {
             popup.show(surface = TogetherColors.Sheet, tag = "together_member_action") {

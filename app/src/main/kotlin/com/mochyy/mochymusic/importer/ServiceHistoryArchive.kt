@@ -91,7 +91,7 @@ object ServiceHistoryArchive {
             key = key,
             track = track.copy(playedAtMs = playedAtMs),
             playedAtMs = playedAtMs,
-            contextName = "Played in Mochy",
+            contextName = context.getString(com.mochyy.mochymusic.R.string.s3_history_played_in_mochy),
             contextUrl = track.shareUrl,
             origin = "mochy",
             mirroredToRoom = true,

@@ -8,8 +8,6 @@
     <string name="byos_no_pack_body">스트리밍, 검색, 커버, 가사용 .mochypck 소스 팩을 추가하기 전까지 Mochy는 로컬 오프라인으로 작동해요.</string>
     <string name="byos_import_pack">.mochypck 가져오기</string>
     <string name="byos_open_modules">모듈 및 팩 관리</string>
-    <string name="modules_packs_section">모듈팩 (.mochypck)</string>
-    <string name="modules_packs_empty">탭해서 기기에 있는 .mochypck 소스 팩 가져오기</string>
     <string name="modules_pack_verified">인증된 공식 팩</string>
     <string name="modules_pack_community">커뮤니티 팩</string>
     <string name="modules_pack_preinstalled">기본 설치됨</string>

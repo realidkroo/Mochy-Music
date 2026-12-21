@@ -8,6 +8,7 @@ import android.content.Context
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.module.catalog.BrowseEndpoint
@@ -76,7 +77,8 @@ constructor(
                         if (rawCategories.isNotEmpty()) {
                             val grouped = LinkedHashMap<String, MutableList<MoodAndGenres.Item>>()
                             rawCategories.forEachIndexed { idx, cat ->
-                                val sectionTitle = cat.subtitle?.takeIf { it.isNotBlank() } ?: "${activeMod.info.name} Categories"
+                                val sectionTitle = cat.subtitle?.takeIf { it.isNotBlank() }
+                                    ?: context.getString(R.string.s3_categories_title, activeMod.info.name)
                                 val query = cat.query?.takeIf { it.isNotBlank() } ?: cat.title
                                 val browseId = "$SERVICE_CATEGORY_PREFIX${activeMod.serviceId}:$query"
                                 val color = cat.colorHex ?: DefaultCategoryPalette[idx % DefaultCategoryPalette.size]

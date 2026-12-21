@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="streaming_share_tile">스트리밍 앱</string>
+    <string name="streaming_share_tile_hint">Spotify, Apple Music 등</string>
+    <string name="streaming_share_title">스트리밍 앱으로 공유</string>
+    <string name="streaming_share_subtitle">다른 음악 서비스에서 이 곡 찾기</string>
+    <string name="streaming_share_local_file">기기 내 파일은 스트리밍 링크를 쓸 수 없어요. 온라인 소스가 있는 곡을 고르세요.</string>
+    <string name="streaming_share_finding">곡을 찾는 중…</string>
+    <string name="streaming_share_copy">링크 복사</string>
+    <string name="streaming_share_open">열기</string>
+    <string name="streaming_share_share">공유</string>
+    <string name="streaming_share_chooser">링크 공유</string>
+    <string name="streaming_share_another">다른 서비스 선택</string>
+    <string name="streaming_share_try_again">다시 시도</string>
+    <string name="streaming_share_copied">%1$s 링크를 복사했어요</string>
+    <string name="streaming_share_found_by">%1$s에서 찾음</string>
+    <string name="streaming_share_approximate">근사치: 정확한 곡이 아니라 %1$s 검색 결과가 열려요</string>
+    <string name="streaming_share_no_resolver">켜져 있는 링크 변환기가 없어요. 설정의 스트리밍 앱으로 공유에서 켜세요.</string>
+    <string name="streaming_share_offline">링크 변환기에 연결할 수 없어요. 인터넷 연결을 확인하고 다시 시도하세요.</string>
+    <string name="streaming_share_not_found">%1$s에서 이 곡을 찾지 못했어요.</string>
+    <string name="settings_share_streaming_title">스트리밍 앱으로 공유</string>
+    <string name="settings_share_streaming_desc">공유 시트에 항목을 추가해요. 곡 링크를 아래에서 고른 변환기로 보내요.</string>
+    <string name="settings_link_resolvers_title">링크 변환기</string>
+    <string name="settings_link_resolvers_desc">%2$d개 중 %1$d개 켜짐, 위에서부터 차례로 시도</string>
+    <string name="link_resolvers_sheet_title">링크 변환기</string>
+    <string name="link_resolvers_sheet_hint">곡을 찾을 때까지 위에서부터 차례로 시도해요. 길게 눌러 끌면 순서를 바꿀 수 있어요.</string>
+    <string name="link_resolvers_add">변환기 추가</string>
+    <string name="link_resolvers_restore">기본값으로 되돌리기</string>
+    <string name="link_resolvers_done">완료</string>
+    <string name="link_resolvers_remove">삭제</string>
+    <string name="link_resolvers_test">테스트</string>
+    <string name="link_resolvers_testing">테스트 중…</string>
+    <string name="link_resolvers_works">작동함</string>
+    <string name="link_resolvers_failed">실패, 다시 테스트</string>
+    <string name="link_resolvers_kurl_public">공개 Kurl 인스턴스</string>
+    <string name="link_resolvers_self_host">직접 Kurl 호스팅하기 (GitHub)</string>
+    <string name="link_resolvers_custom_title">Kurl 호환 변환기</string>
+    <string name="link_resolvers_custom_endpoint">주소 (예: https://kurl.example.workers.dev)</string>
+</resources>

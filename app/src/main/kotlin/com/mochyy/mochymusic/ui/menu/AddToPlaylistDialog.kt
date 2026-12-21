@@ -76,12 +76,11 @@ private const val RecentCount = 4
 // add to playlist as a sheet, a search field, the playlists used most recently, all the others and create playlist pinned below, shown through the popup system over whatever menu opened it, and the top song gives a playlist made right here its cover colours
 /** The top toast for songs just added to [playlist]: what went in, and Undo (not for a synced playlist, which YouTube has already been told about). */
 
-/** [context] words the toast in the app language; callers that cannot give one get the English wording. */
 internal fun announceAddedToPlaylist(
     database: com.mochyy.mochymusic.db.MusicDatabase,
     playlist: Playlist,
     ids: List<String>,
-    context: android.content.Context? = null,
+    context: android.content.Context,
 ) {
     if (ids.isEmpty()) return
     kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
@@ -89,20 +88,14 @@ internal fun announceAddedToPlaylist(
         val name = playlist.playlist.name
         com.mochyy.mochymusic.ui.component.TopToaster.show(
             text =
-                if (context != null) {
-                    if (ids.size == 1) {
-                        context.getString(R.string.pc_added_one, first?.title ?: context.getString(R.string.pc_song_fallback), name)
-                    } else {
-                        context.getString(R.string.pc_added_many, ids.size, name)
-                    }
-                } else if (ids.size == 1) {
-                    "Added ${first?.title ?: "song"} to $name"
+                if (ids.size == 1) {
+                    context.getString(R.string.pc_added_one, first?.title ?: context.getString(R.string.pc_song_fallback), name)
                 } else {
-                    "Added ${ids.size} songs to $name"
+                    context.getString(R.string.pc_added_many, ids.size, name)
                 },
             thumbnail = first?.thumbnailUrl,
             iconRes = R.drawable.playlist_add,
-            actionLabel = if (playlist.playlist.browseId == null) (context?.getString(R.string.undo) ?: "Undo") else null,
+            actionLabel = if (playlist.playlist.browseId == null) context.getString(R.string.undo) else null,
             onAction = { database.query { ids.chunked(500).forEach { removeAddedSongs(playlist.id, it, playlist.songCount) } } },
         )
     }

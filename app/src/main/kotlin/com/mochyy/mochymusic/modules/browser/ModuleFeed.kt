@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -67,7 +68,23 @@ data class FeedModule(
     val subcategory: String? = null,
     /** a free zip's copy on mochy's cdn, fetched without asking the feed; null until the feed has copied it, and always for paid ones */
     val zipUrl: String? = null,
+    /** what its maker said about ai art, shown as a note beside its flairs */
+    val ai: FeedAi = FeedAi.None,
+    /** this week's adds and last week's, for trending and its up or down arrow */
+    val weekly: Int = 0,
+    val lastWeek: Int = 0,
+    /** how many people saved it, and whether this person did */
+    val favourites: Int = 0,
+    val favourite: Boolean = false,
 )
+
+/** the forum's ai tags, or the maker's answer on the publish form */
+enum class FeedAi { None, Contains, Full }
+
+/** "Fully AI Generated" and "Contains AI Assets" say how a module was made, so the store shows them as a note and not as flairs */
+fun isAiTag(name: String): Boolean = AiTagPattern.containsMatchIn(name)
+
+private val AiTagPattern = Regex("fully\\s*ai|contains\\s*ai", RegexOption.IGNORE_CASE)
 
 /** how the store gets a module: its post's zip, a link added like a pasted one, a web page it opens, or a pack of several */
 enum class FeedInstall { Zip, Link, Web, Pack }
@@ -95,7 +112,13 @@ enum class StoreChart(val wire: String) {
     MustHave("must_have"),
     HiRes("hi_res"),
     Minigames("minigame"),
+    Trending("trending"),
+    Favourited("favourited"),
+    Newest("newest"),
     ;
+
+    /** the mods' own lists, which the feed sends under collections */
+    val isCollection: Boolean get() = this == MustHave || this == HiRes || this == Minigames
 
     companion object {
         fun fromWire(wire: String?): StoreChart? = entries.firstOrNull { it.wire == wire }
@@ -104,6 +127,24 @@ enum class StoreChart(val wire: String) {
 
 /** who's signed in, for the chip at the top; [member] is whether they're in mochy's bar */
 data class FeedPerson(val name: String, val avatar: String?, val member: Boolean, val invite: String?)
+
+/** the same page with one module's heart changed, in every list it's in */
+fun FeedResult.Modules.withFavourite(postId: String, on: Boolean, count: Int): FeedResult.Modules {
+    fun List<FeedModule>.swap() = map { if (it.id == postId) it.copy(favourite = on, favourites = count) else it }
+    return copy(
+        modules = modules.swap(),
+        chart = chart.swap(),
+        popular = popular.swap(),
+        collections = collections.mapValues { it.value.swap() },
+        trending = trending.swap(),
+        favourited = favourited.swap(),
+        newest = newest.swap(),
+        best = best.mapValues { it.value.swap() },
+    )
+}
+
+/** how a pasted sign-in token went */
+enum class RedeemResult { SignedIn, Wrong, TooMany, Offline, Unofficial }
 
 sealed interface FeedResult {
     /** [chart] is best from community in order, [categories] the forum's tags the chips offer, [popular] the most added first, [collections] the mods' charts */
@@ -114,6 +155,14 @@ sealed interface FeedResult {
         val categories: List<String>,
         val popular: List<FeedModule> = emptyList(),
         val collections: Map<StoreChart, List<FeedModule>> = emptyMap(),
+        /** this week's adds, most first */
+        val trending: List<FeedModule> = emptyList(),
+        /** the most saved first */
+        val favourited: List<FeedModule> = emptyList(),
+        /** changed in the last week, newest first */
+        val newest: List<FeedModule> = emptyList(),
+        /** the most added of a kind, for the store's best in rows */
+        val best: Map<FeedKind, List<FeedModule>> = emptyMap(),
     ) : FeedResult
     data class NotMember(val person: FeedPerson?, val invite: String?) : FeedResult
     data object SignedOut : FeedResult
@@ -199,10 +248,54 @@ class ModuleFeed @Inject constructor(
         }
         prefs.edit { remove(StateKey) }
         val session = redirect.getQueryParameter("session")?.takeIf { SessionPattern.matches(it) } ?: return false
+        keepSession(session)
+        return true
+    }
+
+    /** the token from the page after discord's sign-in, for a phone that didn't open mochy from it; false when it's wrong, used or ran out */
+    suspend fun redeemToken(token: String): RedeemResult = withContext(Dispatchers.IO) {
+        if (!isSetUp || !isAllowed()) return@withContext RedeemResult.Unofficial
+        val typed = token.uppercase().filter { it.isLetterOrDigit() }
+        if (typed.length != 8) return@withContext RedeemResult.Wrong
+        val body = JSONObject().put("token", typed).toString().toRequestBody("application/json".toMediaType())
+        val request = Request.Builder().url("$FeedUrl/redeem").post(body).build()
+        // signed like every other call, over no session since there isn't one yet
+        val (time, signature) = StoreSignature.sign(context, "POST", "/redeem", "") ?: return@withContext RedeemResult.Unofficial
+        val signed = request.newBuilder().header("X-Mochy-Time", time).header("X-Mochy-Sign", signature).build()
+        runCatching { client.newCall(signed).execute() }.getOrNull()?.use { reply ->
+            when (reply.code) {
+                200 -> {
+                    val session = runCatching { JSONObject(reply.body.string()).optString("session") }.getOrNull()
+                        ?.takeIf { SessionPattern.matches(it) } ?: return@withContext RedeemResult.Wrong
+                    prefs.edit { remove(StateKey) }
+                    keepSession(session)
+                    RedeemResult.SignedIn
+                }
+                429 -> RedeemResult.TooMany
+                else -> RedeemResult.Wrong
+            }
+        } ?: RedeemResult.Offline
+    }
+
+    private fun keepSession(session: String) {
         prefs.edit { putString(SessionKey, com.mochyy.mochymusic.utils.SecretVault.seal(session, com.mochyy.mochymusic.utils.SecretVault.ModuleFeedDomain)) }
         com.mochyy.mochymusic.modules.security.SecretGuard.register("module_feed", session)
         _session.value = session
-        return true
+    }
+
+    /** saves or drops the heart on [postId] for whoever is signed in; the new count, or null when it didn't go through */
+    suspend fun setFavourite(postId: String, on: Boolean): Int? = withContext(Dispatchers.IO) {
+        val session = _session.value ?: return@withContext null
+        val builder = Request.Builder().url("$FeedUrl/favourites/$postId")
+        val request = if (on) builder.put(ByteArray(0).toRequestBody()) else builder.delete()
+        val count = runCatching {
+            call(request, session)?.use { reply ->
+                if (reply.isSuccessful) JSONObject(reply.body.string()).optInt("favourites", -1).takeIf { it >= 0 } else null
+            }
+        }.getOrNull()
+        // the kept list moves with it, so going back to the store doesn't show the old heart for a minute
+        if (count != null) lastModules = lastModules?.let { Cached(it.at, it.session, it.page.withFavourite(postId, on, count)) }
+        count
     }
 
     suspend fun signOut() = withContext(Dispatchers.IO) {
@@ -365,8 +458,14 @@ class ModuleFeed @Inject constructor(
         val chart = idsOf(body.optJSONArray("chart"))
         val lists = body.optJSONObject("collections")
         val collections = StoreChart.entries
-            .filter { it != StoreChart.TopPicks && it != StoreChart.Popular }
+            .filter { it.isCollection }
             .associateWith { idsOf(lists?.optJSONArray(it.wire)) }
+        // the lists the store's own rows need are worked out here, on the feed's thread, so the screen only reads them
+        val weekAgo = System.currentTimeMillis() - 7 * 24 * 60 * 60_000L
+        val newest = modules.filter { (it.updated ?: 0L) >= weekAgo }.sortedByDescending { it.updated }.take(NewestMax)
+        val best = listOf(FeedKind.Source, FeedKind.Look).associateWith { kind ->
+            modules.filter { it.kind == kind }.sortedWith(compareByDescending<FeedModule> { it.downloads }.thenByDescending { it.updated ?: 0L }).take(BestMax)
+        }
         return FeedResult.Modules(
             person = personOf(body.optJSONObject("me")) ?: FeedPerson("", null, member = true, invite = null),
             modules = modules,
@@ -374,6 +473,10 @@ class ModuleFeed @Inject constructor(
             categories = body.optJSONArray("categories")?.let { names -> (0 until names.length()).map { names.optString(it) } }.orEmpty().filter { it.isNotBlank() },
             popular = idsOf(body.optJSONArray("popular")),
             collections = collections,
+            trending = idsOf(body.optJSONArray("trending")),
+            favourited = idsOf(body.optJSONArray("favourited")),
+            newest = newest,
+            best = best,
         )
     }
 
@@ -435,6 +538,15 @@ class ModuleFeed @Inject constructor(
                 category = item.optString("category").takeIf { it.isNotBlank() && !item.isNull("category") },
                 subcategory = item.optString("subcategory").takeIf { it.isNotBlank() && !item.isNull("subcategory") },
                 zipUrl = item.optString("zip").takeIf(OwnZipPattern::matches),
+                ai = when (item.optString("ai")) {
+                    "full" -> FeedAi.Full
+                    "contains" -> FeedAi.Contains
+                    else -> FeedAi.None
+                },
+                weekly = item.optInt("weekly", 0).coerceAtLeast(0),
+                lastWeek = item.optInt("lastWeek", 0).coerceAtLeast(0),
+                favourites = item.optInt("favourites", 0).coerceAtLeast(0),
+                favourite = item.optBoolean("favourite"),
             )
         }
     }
@@ -448,6 +560,9 @@ class ModuleFeed @Inject constructor(
         const val AssetsUrl = "https://cdn.mochy.fun"
 
         private const val SessionKey = "session"
+        // how many the store's best in rows and its new this week page hold
+        private const val BestMax = 3
+        private const val NewestMax = 30
         // the store's list is kept this long before it's asked for again
         private const val CacheMs = 60_000L
         // posts whose linked or web module this phone already said it added

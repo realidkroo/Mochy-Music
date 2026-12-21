@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.player.info
 
+import android.text.format.Formatter
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -40,6 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
+import com.mochyy.mochymusic.playback.NextPreload
+import com.mochyy.mochymusic.playback.Fetch
+import com.mochyy.mochymusic.modules.SourceModules
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.SignalPathKey
@@ -76,6 +80,7 @@ fun StreamInfoSheet(onDismiss: () -> Unit) {
     val stats = rememberStatsInput(service, song.id, song.duration * 1000L)
     val pass = rememberPassFacts(service)
     val levels by service.audioPass.levels.collectAsState()
+    val nextPreload by service.preloader.next.collectAsState()
     val (signalPathOn) = rememberPreference(SignalPathKey, defaultValue = true)
     // larping, the nerds get the level's gear story instead
     val larp = com.mochyy.mochymusic.ui.player.rememberLarpMode()
@@ -121,6 +126,10 @@ fun StreamInfoSheet(onDismiss: () -> Unit) {
                             if (index > 0) CardConnector()
                             StatCardView(card)
                         }
+                    }
+                    nextPreload?.let { next ->
+                        Spacer(Modifier.height(14.dp))
+                        StatCardView(StatCard(stringResource(R.string.stream_info_preload), preloadLines(next)))
                     }
                 }
             }
@@ -257,4 +266,47 @@ internal fun StatCardView(card: StatCard) {
         Spacer(Modifier.height(8.dp))
         card.lines.forEach { (label, value) -> StatLine(label, value) }
     }
+}
+
+// the preload card: where the next song plays from, then each module playback asks before youtube, then youtube with what it said
+@Composable
+private fun preloadLines(next: NextPreload): List<Pair<String, String>> {
+    val using = stringResource(R.string.stream_info_preload_using)
+    val ready = when (next) {
+        NextPreload.Working -> return listOf(using to stringResource(R.string.stream_info_preload_working))
+        NextPreload.OnPhone -> return listOf(using to stringResource(R.string.stream_info_preload_on_phone))
+        NextPreload.PausedBatterySaver -> return listOf(using to stringResource(R.string.stream_info_preload_paused_saver))
+        NextPreload.PausedLowBattery -> return listOf(using to stringResource(R.string.stream_info_preload_paused_battery))
+        is NextPreload.Ready -> next
+    }
+    val lines = mutableListOf(using to (ready.using ?: stringResource(R.string.stream_info_preload_none)))
+    ready.modules.forEach { (name, answer) ->
+        val text = answerText(answer)
+        val saved = ready.module?.takeIf { answer is SourceModules.Answer.Found }?.let { fetchText(it) }
+        lines += name to listOfNotNull(text, saved).joinToString(" · ")
+    }
+    ready.youTube?.let { lines += "YouTube" to fetchText(it) }
+    ready.whole?.let { lines += stringResource(R.string.stream_info_preload_whole) to fetchText(it) }
+    return lines
+}
+
+@Composable
+private fun answerText(answer: SourceModules.Answer?): String = when (answer) {
+    is SourceModules.Answer.Found -> stringResource(R.string.stream_info_preload_found, answer.quality)
+    SourceModules.Answer.NotFound -> stringResource(R.string.stream_info_preload_not_found)
+    SourceModules.Answer.Unavailable -> stringResource(R.string.stream_info_preload_unavailable)
+    SourceModules.Answer.Unplayable -> stringResource(R.string.stream_info_preload_unplayable)
+    SourceModules.Answer.NoAnswer -> stringResource(R.string.stream_info_preload_no_answer)
+    null -> stringResource(R.string.stream_info_preload_not_asked)
+}
+
+// its size, or why nothing was downloaded
+@Composable
+private fun fetchText(fetch: Fetch): String = when (fetch) {
+    is Fetch.Done ->
+        if (fetch.bytes > 0) stringResource(R.string.stream_info_preload_ready_size, Formatter.formatShortFileSize(LocalContext.current, fetch.bytes))
+        else stringResource(R.string.stream_info_preload_saved)
+    Fetch.Failed -> stringResource(R.string.stream_info_preload_failed)
+    Fetch.NotNeeded -> stringResource(R.string.stream_info_preload_not_needed)
+    Fetch.LookupOnly -> stringResource(R.string.stream_info_preload_lookup_only)
 }

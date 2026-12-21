@@ -203,7 +203,7 @@ private fun EditorHeader(statusTop: Dp, progress: () -> Float) {
         }
         Column(modifier = Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.ps_studio_styles), color = Color.White, style = studioText(StudioType.Title, FontWeight.Bold))
-            Text(PlayerStyle.FLAGSHIP.selectorName, color = Color.White.copy(alpha = 0.6f), style = studioText(StudioType.Subtitle, FontWeight.Medium))
+            Text(stringResource(PlayerStyle.FLAGSHIP.selectorNameRes), color = Color.White.copy(alpha = 0.6f), style = studioText(StudioType.Subtitle, FontWeight.Medium))
         }
     }
 }

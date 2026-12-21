@@ -90,7 +90,7 @@ fun NowPlayingSettingsScreen(navController: NavController) {
 @Composable
 private fun badgeItems(): List<SettingsItem> {
     val (formatBadge, onFormatBadgeChange) = rememberPreference(ShowFormatBadgeKey, defaultValue = true)
-    val (formatSampleRate, onFormatSampleRateChange) = rememberPreference(ShowFormatSampleRateKey, defaultValue = false)
+    val (formatSampleRate, onFormatSampleRateChange) = rememberPreference(ShowFormatSampleRateKey, defaultValue = true)
     return listOf(
         switchItem(
             key = "Audio format badge",

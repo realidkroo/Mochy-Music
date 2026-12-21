@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.importer.transfer.TransferExportStatus
 import com.mochyy.mochymusic.importer.transfer.TransferExporter
 import com.mochyy.mochymusic.importer.transfer.TransferImporter
@@ -93,7 +94,9 @@ class TransferViewModel @Inject constructor(
                 }
                 .onFailure {
                     Timber.e(it, "Import failed")
-                    _import.value = TransferStep.Failed(it.message ?: "Couldn't import that file. Try again.")
+                    _import.value = TransferStep.Failed(
+                        it.message ?: context.getString(R.string.s3_transfer_import_failed),
+                    )
                 }
         }
     }

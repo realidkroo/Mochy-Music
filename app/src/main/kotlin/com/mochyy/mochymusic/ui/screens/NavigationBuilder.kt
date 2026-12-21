@@ -925,13 +925,30 @@ fun NavGraphBuilder.navigationBuilder(
     // one of the store's charts on its own page, on the store's own list so it never asks the feed again
     coverSourceComposable(
         route = com.mochyy.mochymusic.ui.screens.settings.modules.ModuleChartRoutePattern,
-        arguments = listOf(navArgument("chart") { type = NavType.StringType }),
+        arguments = listOf(
+            navArgument("chart") { type = NavType.StringType },
+            navArgument("kind") { type = NavType.StringType; nullable = true; defaultValue = null },
+        ),
     ) { entry ->
         val browser = remember(entry) { navController.getBackStackEntry(com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute) }
         com.mochyy.mochymusic.ui.screens.settings.modules.ModuleChartScreen(
             navController = navController,
             chart = com.mochyy.mochymusic.modules.browser.StoreChart.fromWire(entry.arguments?.getString("chart"))
                 ?: com.mochyy.mochymusic.modules.browser.StoreChart.Popular,
+            viewModel = hiltViewModel(browser),
+            kind = com.mochyy.mochymusic.modules.browser.FeedKind.entries.firstOrNull { it.name == entry.arguments?.getString("kind") },
+        )
+    }
+    // a ranking's page: its leader, then each type's top three, each with its own ranked list
+    coverSourceComposable(
+        route = com.mochyy.mochymusic.ui.screens.settings.modules.ModuleRankingRoutePattern,
+        arguments = listOf(navArgument("chart") { type = NavType.StringType }),
+    ) { entry ->
+        val browser = remember(entry) { navController.getBackStackEntry(com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute) }
+        com.mochyy.mochymusic.ui.screens.settings.modules.ModuleRankingScreen(
+            navController = navController,
+            chart = com.mochyy.mochymusic.modules.browser.StoreChart.fromWire(entry.arguments?.getString("chart"))
+                ?: com.mochyy.mochymusic.modules.browser.StoreChart.Trending,
             viewModel = hiltViewModel(browser),
         )
     }

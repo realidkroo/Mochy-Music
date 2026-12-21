@@ -38,6 +38,7 @@ import coil3.compose.SubcomposeAsyncImage
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.ModuleFeature
+import com.mochyy.mochymusic.module.NO_ACCOUNT_LABEL
 import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
 import com.mochyy.mochymusic.modules.ModuleEntry
@@ -164,13 +165,40 @@ internal fun featureLabel(feature: ModuleFeature): Int = when (feature) {
     ModuleFeature.Integration -> R.string.module_adds_integration
 }
 
+// built once, this runs for every module row on each recomposition
+private val ServersReachable = Regex("""^(\d+) of (\d+) servers reachable$""")
+
+/** module labels come from module code as English text; translate the account part at the app display layer */
+@Composable
+private fun localizedAccountLabel(label: String): String {
+    val noAccount = stringResource(R.string.final_no_account_needed)
+    val serverReachable = stringResource(R.string.final_server_reachable)
+    val serverCountFormat = stringResource(R.string.final_servers_reachable_count)
+    if (label == NO_ACCOUNT_LABEL) return noAccount
+    val prefix = "$NO_ACCOUNT_LABEL · "
+    if (!label.startsWith(prefix)) return label
+    val tail = label.removePrefix(prefix)
+    if (tail == "server reachable") return "$noAccount · $serverReachable"
+    val count = ServersReachable.matchEntire(tail)
+    if (count != null) {
+        val reachable = count.groupValues[1].toIntOrNull()
+        val total = count.groupValues[2].toIntOrNull()
+        if (reachable == null || total == null) return label
+        return "$noAccount · ${String.format(serverCountFormat, reachable, total)}"
+    }
+    return "$noAccount · $tail"
+}
+
 /** on or off, and the account it's on, in one short line */
 @Composable
 internal fun moduleStatus(entry: ModuleEntry): String = when (val account = entry.account) {
     AccountState.SignedOut -> stringResource(R.string.module_status_signed_out)
     // a module with no account can't be signed in again, its reason is only that the server didn't answer
     is AccountState.Expired -> if (entry.module.signIn == null) account.reason else stringResource(R.string.module_status_expired, account.reason)
-    is AccountState.SignedIn -> stringResource(if (entry.enabled) R.string.module_status_on else R.string.module_status_off, account.label)
+    is AccountState.SignedIn -> stringResource(
+        if (entry.enabled) R.string.module_status_on else R.string.module_status_off,
+        if (entry.module.signIn == null) localizedAccountLabel(account.label) else account.label,
+    )
 }
 
 /** the dot beside a module's name: green while it's working for you */

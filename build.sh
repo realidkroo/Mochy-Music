@@ -119,6 +119,7 @@ gh_build() {
     if [ "$INSTALL_ON_DEVICES" = true ]; then
         local package="com.mochy.mochymusic"
         [ "$GH_TARGET" = "debug-arm64" ] && package="com.mochy.mochymusic.debug"
+        [ "$GH_TARGET" = "fast-arm64" ] && package="com.mochy.mochymusic.fast"
         local devices
         devices=$(adb devices | grep -v "^List" | grep -w "device" | cut -f1)
         if [ -z "$devices" ]; then
@@ -166,6 +167,7 @@ while [[ "$#" -gt 0 ]]; do
             echo "                           GitHub builds what's pushed. Pick what to build with one of:"
             echo "  -releasearm                signed release arm64 apk (the default for -gh)"
             echo "  -debugarm                  debug arm64 apk, signed with this Mac's debug key"
+            echo "  -fastarm                   fast arm64 apk: release speed without R8, debug key, its own app id"
             echo "  -releaseuniversal          signed release universal apk"
             echo "  -releaseboth               signed release arm64 and universal apks, built side by side"
             echo ""
@@ -216,6 +218,7 @@ while [[ "$#" -gt 0 ]]; do
         -gh|--github) GH_BUILD=true ;;
         -releasearm) GH_BUILD=true; GH_TARGET="release-arm64" ;;
         -debugarm) GH_BUILD=true; GH_TARGET="debug-arm64" ;;
+        -fastarm) GH_BUILD=true; GH_TARGET="fast-arm64" ;;
         -releaseuniversal) GH_BUILD=true; GH_TARGET="release-universal" ;;
         -releaseboth) GH_BUILD=true; GH_TARGET="release-both" ;;
         -k|--kill)

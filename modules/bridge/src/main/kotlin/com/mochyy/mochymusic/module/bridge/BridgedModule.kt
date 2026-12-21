@@ -48,6 +48,7 @@ import com.mochyy.mochymusic.module.bridge.shared.HostBridge
 import com.mochyy.mochymusic.module.bridge.shared.ModuleBridge
 import com.mochyy.mochymusic.module.bridge.shared.SurfaceBridge
 import com.mochyy.mochymusic.module.catalog.AccountInfo
+import com.mochyy.mochymusic.module.catalog.CatalogAccount
 import com.mochyy.mochymusic.module.catalog.AlbumItem
 import com.mochyy.mochymusic.module.catalog.AlbumPage
 import com.mochyy.mochymusic.module.catalog.ArtistEditorial
@@ -539,6 +540,9 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
 
     override suspend fun accountInfo(): AccountInfo? =
         Wire.decodeOrNull(call("accountInfo"))
+
+    override suspend fun accounts(): List<CatalogAccount> =
+        Wire.decodeOrDefault(call("accounts"), emptyList())
 
     override suspend fun musicHistory(hlOverride: String?, maxRequests: Int): HistoryPage? =
         Wire.decodeOrNull(call("musicHistory", buildJsonObject {

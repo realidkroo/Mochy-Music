@@ -184,7 +184,7 @@ internal fun RepoFiguresCard(
 internal fun RepoIssuesSection(
     stats: DevSpaceStats?,
     loading: Boolean,
-    error: String?,
+    @StringRes errorRes: Int?,
     onRetry: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -215,7 +215,7 @@ internal fun RepoIssuesSection(
                 }
 
                 stats == null -> {
-                    RetryNote(error ?: stringResource(R.string.dev_couldnt_reach_github), onRetry)
+                    RetryNote(stringResource(errorRes ?: R.string.dev_couldnt_reach_github), onRetry)
                 }
 
                 shown.isEmpty() -> {
@@ -234,9 +234,9 @@ internal fun RepoIssuesSection(
                     IssueList(shown, showAllOpen, context) { showAllOpen = true }
                 }
             }
-            if (stats != null && error != null) {
+            if (stats != null && errorRes != null) {
                 Spacer(Modifier.height(10.dp))
-                RetryNote(stringResource(R.string.dev_showing_last_numbers, error), onRetry)
+                RetryNote(stringResource(R.string.dev_showing_last_numbers, stringResource(errorRes)), onRetry)
             }
         }
 

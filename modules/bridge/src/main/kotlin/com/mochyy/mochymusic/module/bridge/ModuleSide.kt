@@ -210,6 +210,7 @@ class ModuleSide : ModuleBridge, SurfaceBridge {
         }
         "transcript" -> JsonPrimitive(catalog().transcript(args.text("videoId").orEmpty()))
         "accountInfo" -> catalog().accountInfo()?.let { Wire.encode(it) } ?: JsonNull
+        "accounts" -> Wire.encode(catalog().accounts())
         "musicHistory" -> catalog().musicHistory(args.text("hlOverride"), args.int("maxRequests") ?: 1)?.let { Wire.encode(it) } ?: JsonNull
         "library" -> catalog().library(args.text("browseId").orEmpty(), args.int("tabIndex") ?: 0)?.let { Wire.encode(it) } ?: JsonNull
         "libraryContinuation" -> catalog().libraryContinuation(args.text("continuation").orEmpty())?.let { Wire.encode(it) } ?: JsonNull

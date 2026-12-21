@@ -774,7 +774,7 @@ fun BottomSheet(
         }
     }
 
-// isolates the expanded flag read so settling open or starting close never recomposes the whole sheet
+// isolates the expanded flag read so settling open or starting close never recomposes the whole sheet, and keeps expandedModifier attached across a pull-down drag so detaching it mid-drag doesn't cancel the gesture
 @Composable
 private fun SheetExpandedHost(
     state: BottomSheetState,
@@ -784,7 +784,7 @@ private fun SheetExpandedHost(
 ) {
     Box(
         modifier = modifier
-            .then(if (state.isExpanded) expandedModifier else Modifier)
+            .then(if (state.isExpandedOrExpanding) expandedModifier else Modifier)
             .fillMaxSize()
             .nestedScroll(remember(state) { state.preUpPostDownNestedScrollConnection }),
         content = content,
@@ -955,6 +955,9 @@ class BottomSheetState(
 
     // open or on its way there, is expanded only holds once the open spring settles and drops on a window height change, so the player's menus and swipe down go by this instead
     val isExpandedOrExpanding by derivedStateOf { anchor() == expandedAnchor }
+
+    // dismissed or on its way there, so a song arriving mid-dismiss still brings the mini player back
+    val isDismissedOrDismissing by derivedStateOf { anchor() == dismissedAnchor }
 
     val progress by derivedStateOf {
         val span = expandedBound - collapsedBound

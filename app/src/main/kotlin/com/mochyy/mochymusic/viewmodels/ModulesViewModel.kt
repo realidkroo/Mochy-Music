@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.DiagnosticStep
 import com.mochyy.mochymusic.module.ItemListModule
@@ -349,7 +350,7 @@ class ModulesViewModel @Inject constructor(
         legacyAuth: Boolean,
     ): AccountState {
         val id = com.mochyy.mochymusic.module.ServiceIds.NAVIDROME
-        val module = registry.module(id) ?: return AccountState.Expired("Navidrome pack is not installed.")
+        val module = registry.module(id) ?: return AccountState.Expired(context.getString(R.string.s3_navidrome_pack_missing))
         val payload = JSONObject().apply {
             put("url", serverUrl.trim())
             put("username", username.trim())
@@ -365,7 +366,7 @@ class ModulesViewModel @Inject constructor(
                 )
                 module.verifyAccount()
             }.getOrElse { e ->
-                AccountState.Expired(e.message ?: "Failed to reach Navidrome server.")
+                AccountState.Expired(e.message ?: context.getString(R.string.s3_navidrome_unreachable))
             }
         }
         if (state is AccountState.SignedIn) {
@@ -471,7 +472,7 @@ class ModulesViewModel @Inject constructor(
             val result = withContext(Dispatchers.IO) {
                 runCatching { module.diagnose(track, modules.playbackPicks(id, module)) { report(it) } }
                     .getOrElse { e ->
-                        report(DiagnosticStep("Error", false, e.message ?: e.javaClass.simpleName))
+                        report(DiagnosticStep(context.getString(R.string.s3_module_step_error), false, e.message ?: e.javaClass.simpleName))
                         null
                     }
             }
@@ -479,24 +480,26 @@ class ModulesViewModel @Inject constructor(
             val drm = stream?.drm as? StreamDrm.Widevine
             var licensed = stream != null && drm == null
             if (drm != null) {
-                report(DiagnosticStep("License", null, "Asking for a license on this phone…"))
+                val licenseStep = context.getString(R.string.s3_module_step_license)
+                report(DiagnosticStep(licenseStep, null, context.getString(R.string.s3_module_test_license_asking)))
                 val outcome = withContext(Dispatchers.IO) { runCatching { checkWidevine(drm) } }
                 licensed = outcome.isSuccess
                 report(
                     outcome.fold(
-                        onSuccess = { DiagnosticStep("License", true, it) },
-                        onFailure = { DiagnosticStep("License", false, it.message ?: it.javaClass.simpleName) },
+                        onSuccess = { DiagnosticStep(licenseStep, true, it) },
+                        onFailure = { DiagnosticStep(licenseStep, false, it.message ?: it.javaClass.simpleName) },
                     )
                 )
             }
             // a license alone isn't proof since apple's enhanced streams licensed fine and then decrypted nothing, so the test ends by really decoding the start of the song
             if (stream != null && licensed) {
-                report(DiagnosticStep("Play", null, "Decoding the start of the song, muted…"))
+                val playStep = context.getString(R.string.s3_module_step_play)
+                report(DiagnosticStep(playStep, null, context.getString(R.string.s3_module_test_play_decoding)))
                 val outcome = runCatching { checkPlayback(id, stream) }
                 report(
                     outcome.fold(
-                        onSuccess = { DiagnosticStep("Play", true, it) },
-                        onFailure = { DiagnosticStep("Play", false, it.message ?: it.javaClass.simpleName) },
+                        onSuccess = { DiagnosticStep(playStep, true, it) },
+                        onFailure = { DiagnosticStep(playStep, false, it.message ?: it.javaClass.simpleName) },
                     )
                 )
             }
@@ -506,39 +509,51 @@ class ModulesViewModel @Inject constructor(
     }
 
     private suspend fun testLyrics(module: LyricsModule, track: TrackQuery) {
-        report(DiagnosticStep(StepLyrics, null, "Asking ${module.info.name} for the lyrics…"))
+        val step = context.getString(R.string.s3_module_step_lyrics)
+        report(DiagnosticStep(step, null, context.getString(R.string.s3_module_test_lyrics_asking, module.info.name)))
         val lyrics = withContext(Dispatchers.IO) { runCatching { module.lyrics(track) } }
         report(
             lyrics.fold(
                 onSuccess = { text ->
                     val lines = text?.lines()?.map { it.replace(LrcTime, "").trim() }?.filter { it.isNotEmpty() }.orEmpty()
                     val timed = text?.let { LrcTime.containsMatchIn(it) } == true
-                    if (lines.isEmpty()) DiagnosticStep(StepLyrics, false, "No lyrics for “${track.title}”")
-                    else DiagnosticStep(StepLyrics, true, "${lines.size} ${if (timed) "timed" else "plain"} lines · “${lines.first()}”")
+                    if (lines.isEmpty()) {
+                        DiagnosticStep(step, false, context.getString(R.string.s3_module_test_no_lyrics, track.title))
+                    } else {
+                        val kind = context.getString(if (timed) R.string.s3_module_test_timed else R.string.s3_module_test_plain)
+                        DiagnosticStep(step, true, context.getString(R.string.s3_module_test_lyrics_lines, lines.size, kind, lines.first()))
+                    }
                 },
-                onFailure = { DiagnosticStep(StepLyrics, false, it.message ?: it.javaClass.simpleName) },
+                onFailure = { DiagnosticStep(step, false, it.message ?: it.javaClass.simpleName) },
             )
         )
     }
 
     private suspend fun testMetadata(module: MetadataModule, track: TrackQuery) {
-        report(DiagnosticStep(StepInfo, null, "Asking ${module.info.name} about the song…"))
+        val step = context.getString(R.string.s3_module_step_info)
+        report(DiagnosticStep(step, null, context.getString(R.string.s3_module_test_info_asking, module.info.name)))
         val found = withContext(Dispatchers.IO) { runCatching { module.metadata(track) } }
         report(
             found.fold(
                 onSuccess = { info ->
-                    if (info == null) return@fold DiagnosticStep(StepInfo, false, "Nothing about “${track.title}”")
+                    if (info == null) return@fold DiagnosticStep(step, false, context.getString(R.string.s3_module_test_no_info, track.title))
                     val facts = listOfNotNull(
                         info.genres.firstOrNull(),
                         info.releaseDate,
                         info.album,
-                        info.writers.takeIf { it.isNotEmpty() }?.let { "written by ${it.joinToString(", ")}" },
+                        info.writers.takeIf { it.isNotEmpty() }?.let {
+                            context.getString(R.string.s3_module_test_written_by, it.joinToString(", "))
+                        },
                         info.label,
-                        info.about?.let { "says what it's about" },
+                        info.about?.let { context.getString(R.string.s3_module_test_says_about) },
                     )
-                    DiagnosticStep(StepInfo, true, facts.joinToString(" · ").ifBlank { "An answer with nothing in it" })
+                    DiagnosticStep(
+                        step,
+                        true,
+                        facts.joinToString(" · ").ifBlank { context.getString(R.string.s3_module_test_empty_answer) },
+                    )
                 },
-                onFailure = { DiagnosticStep(StepInfo, false, it.message ?: it.javaClass.simpleName) },
+                onFailure = { DiagnosticStep(step, false, it.message ?: it.javaClass.simpleName) },
             )
         )
     }
@@ -556,7 +571,7 @@ class ModulesViewModel @Inject constructor(
     @androidx.annotation.OptIn(UnstableApi::class)
     private suspend fun checkPlayback(id: String, stream: com.mochyy.mochymusic.module.SourceStream): String {
         val safe = com.mochyy.mochymusic.modules.security.ModuleUrlGuard.sanitizeStream(stream, registry.reachOf(id))
-            ?: throw java.io.IOException("Blocked unsafe stream URL")
+            ?: throw java.io.IOException(context.getString(R.string.s3_module_test_blocked_url))
         val drm = safe.drm as? StreamDrm.Widevine
         // http plus inline data: playlists (apple music hands its stream over as one), so a module still can't make exoplayer open file:// or content://; plain http on the home network goes over the lan client like playback's
         val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
@@ -592,10 +607,12 @@ class ModulesViewModel @Inject constructor(
                     android.util.Log.w("ModuleTest", "Test playback failed", e)
                     throw java.io.IOException(generateSequence<Throwable>(e) { it.cause }.last().message ?: e.errorCodeName)
                 }
-                if (player.currentPosition >= 2_000) return "Decoded ${player.currentPosition / 1000} s here (${safe.qualityLabel})"
+                if (player.currentPosition >= 2_000) {
+                    return context.getString(R.string.s3_module_test_play_decoded, player.currentPosition / 1000, safe.qualityLabel)
+                }
                 kotlinx.coroutines.delay(200)
             }
-            throw java.io.IOException("Didn't start playing within 20 s")
+            throw java.io.IOException(context.getString(R.string.s3_module_test_play_timeout))
         } finally {
             player.release()
         }
@@ -619,7 +636,7 @@ class ModulesViewModel @Inject constructor(
                 val request = mediaDrm.getKeyRequest(session, pssh, "audio/mp4", MediaDrm.KEY_TYPE_STREAMING, null)
                 mediaDrm.provideKeyResponse(session, drm.license.acquire(request.data))
             }
-            return "Licensed on this phone (Widevine ${level ?: "?"}, ${drm.initData.size} keys)"
+            return context.getString(R.string.s3_module_test_license_ok, level ?: "?", drm.initData.size)
         } finally {
             session?.let { runCatching { mediaDrm.closeSession(it) } }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) mediaDrm.close() else @Suppress("DEPRECATION") mediaDrm.release()
@@ -628,8 +645,6 @@ class ModulesViewModel @Inject constructor(
 
     private companion object {
         const val AppleApi = "https://amp-api.music.apple.com/"
-        const val StepLyrics = "Lyrics"
-        const val StepInfo = "Song info"
         val LrcTime = Regex("""\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?]""")
         // a zip for a module's list is read no further than this, the same ceiling the js modules put on one
         const val MaxItemsZipBytes = 25 * 1024 * 1024
