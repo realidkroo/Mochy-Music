@@ -2,11 +2,9 @@
 
 package com.mochyy.mochymusic.widget
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -24,7 +22,6 @@ import coil3.request.crossfade
 import androidx.media3.common.Player
 import androidx.palette.graphics.Palette
 import coil3.toBitmap
-import com.mochyy.mochymusic.MainActivity
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.MusicDatabase
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -44,19 +41,20 @@ class MochyWidgetManager @Inject constructor(
 
     private var cachedArtworkUri: String? = null
     private var cachedAlbumArt: Bitmap? = null
-    private var cachedRoundedAlbumArt: Bitmap? = null
-    private var cachedCircularAlbumArt: Bitmap? = null
 
     // the now playing widgets' frosted backdrop, rounded thumbnail and header colour, made once per song instead of every tick
     private var npArtworkUri: String? = null
     private var npBackdrop: Bitmap? = null
     private var npThumb: Bitmap? = null
+    // the turntable style's round cover
+    private var npCircle: Bitmap? = null
     private var npAccent: Int = Color.WHITE
+
+    // Style 3's progressive blur, baked per widget size (a blur ramp tuned for one size looks wrong at another)
+    private val npProgressiveBackdrops = HashMap<Long, Bitmap>()
 
     // widgets that already hold a full drawing of this song, so a tick only sends them text and nothing flashes
     private val npDrawn = HashSet<Int>()
-    // the classic widgets drawn for this song, and whether each got the full layout with a progress bar
-    private val classicDrawn = HashMap<Int, Boolean>()
 
     // two lyric blocks take turns: new lines go into the hidden one and the flipper crossfades to it
     private var lyricNow = ""
@@ -79,7 +77,9 @@ class MochyWidgetManager @Inject constructor(
     /** One update at a time: they share the cached artwork, and they no longer run on one thread. */
     private val updating = kotlinx.coroutines.sync.Mutex()
 
-    // redraws every placed widget off the main thread since the system calls and bitmap work here used to run on it every 200ms while music played and took frames from whatever was on screen, and does nothing at all not even load the artwork when no widget is placed
+    // redraws every placed widget off the main thread: the system calls and bitmap work used to run on it
+    // every 200ms while music played, taking frames from whatever was on screen. It also does nothing at all,
+    // not even load the artwork, when no widget is placed.
     suspend fun updateWidgets(
         title: String,
         artist: String,
@@ -94,10 +94,58 @@ class MochyWidgetManager @Inject constructor(
         progressOnly: Boolean = false,
         // one of Player.REPEAT_MODE_*, for the repeat button of the now playing 4x1 widget
         repeatMode: Int = 0,
+        // shown by the shuffle button of the 4x2 styles that have one
+        shuffleEnabled: Boolean = false,
     ) = withContext(Dispatchers.Default) {
         updating.withLock {
-            drawWidgets(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition, currentLyric, nextLyric, progressOnly, repeatMode)
+            drawWidgets(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition, currentLyric, nextLyric, progressOnly, repeatMode, shuffleEnabled)
         }
+    }
+
+    // one widget drawn exactly as the home screen would draw it, for the style picker's preview
+    suspend fun previewRemoteViews(
+        layout: Int,
+        receiver: Class<*>,
+        options: Bundle,
+        state: WidgetPreviewState,
+    ): RemoteViews = withContext(Dispatchers.Default) {
+        // the same lock the widget tick takes: both share the artwork caches and the lyric flipper index
+        updating.withLock {
+            val albumArt = state.artworkUri?.let { loadAlbumArt(it, 300) }
+                ?: cachedAlbumArt.takeIf { state.artworkUri == cachedArtworkUri }
+            prepareNowPlayingArtwork(state.artworkUri, albumArt)
+            drawPreview(layout, receiver, options, state, albumArt)
+        }
+    }
+
+    private fun drawPreview(
+        layout: Int,
+        receiver: Class<*>,
+        options: Bundle,
+        state: WidgetPreviewState,
+        albumArt: Bitmap?,
+    ): RemoteViews {
+
+        // bindLyric flips the shared flipper index, a preview must not move the placed widgets on to another line
+        val child2x2 = lyricChild2x2
+        val child4x2 = lyricChild4x2
+        val views = try {
+            when (layout) {
+                R.layout.widget_np_2x2 -> createNowPlaying2x2RemoteViews(state.title, state.artist, state.isPlaying, isCompact(options))
+                R.layout.widget_np_4x2 -> createNowPlaying4x2RemoteViews(state.title, state.artist, state.isPlaying, state.isLiked, state.duration, state.currentPosition)
+                R.layout.widget_np_4x1 -> createNowPlaying4x1RemoteViews(state.title, state.artist, albumArt?.let { getCircularBitmap(it) }, state.isPlaying, state.isLiked, state.repeatMode)
+                R.layout.widget_np_art_2x2, R.layout.widget_np_art_2x2_s2, R.layout.widget_np_art_2x2_s3, R.layout.widget_turntable ->
+                    create2x2RemoteViews(layout, state.title, state.artist, state.isPlaying, isCompact(options), options, albumArt)
+                else -> createStyled4x2RemoteViews(
+                    layout, receiver, state.title, state.artist, state.isPlaying, state.isLiked,
+                    state.duration, state.currentPosition, state.repeatMode, state.shuffleEnabled, options, albumArt,
+                )
+            }
+        } finally {
+            lyricChild2x2 = child2x2
+            lyricChild4x2 = child4x2
+        }
+        return views
     }
 
     // frees cached widget bitmaps when paused or when no widgets are placed
@@ -112,13 +160,12 @@ class MochyWidgetManager @Inject constructor(
     private fun clearArtworkCaches() {
         cachedArtworkUri = null
         cachedAlbumArt = null
-        cachedRoundedAlbumArt = null
-        cachedCircularAlbumArt = null
         npArtworkUri = null
         npBackdrop = null
         npThumb = null
+        npCircle = null
+        npProgressiveBackdrops.clear()
         npDrawn.clear()
-        classicDrawn.clear()
     }
 
     private suspend fun drawWidgets(
@@ -133,86 +180,39 @@ class MochyWidgetManager @Inject constructor(
         nextLyric: String,
         progressOnly: Boolean,
         repeatMode: Int,
+        shuffleEnabled: Boolean,
     ) {
         val appWidgetManager = AppWidgetManager.getInstance(context)
-        val componentName = ComponentName(context, MusicWidgetReceiver::class.java)
-        val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
-        val turntableComponentName = ComponentName(context, TurntableWidgetReceiver::class.java)
-        val turntableWidgetIds = if (progressOnly) IntArray(0) else appWidgetManager.getAppWidgetIds(turntableComponentName)
-        // both lyric widgets refresh on the tick so their line keeps up with the song
         val np2x2Ids = appWidgetManager.getAppWidgetIds(ComponentName(context, NowPlaying2x2WidgetReceiver::class.java))
         val np4x1Ids = if (progressOnly) IntArray(0) else appWidgetManager.getAppWidgetIds(ComponentName(context, NowPlaying4x1WidgetReceiver::class.java))
         val np4x2Ids = appWidgetManager.getAppWidgetIds(ComponentName(context, NowPlaying4x2WidgetReceiver::class.java))
-        hasLyricWidgets = np2x2Ids.isNotEmpty() || np4x2Ids.isNotEmpty()
-        hasTickingWidgets = widgetIds.isNotEmpty() || hasLyricWidgets
-        if (widgetIds.isEmpty() && turntableWidgetIds.isEmpty() &&
-            np2x2Ids.isEmpty() && np4x1Ids.isEmpty() && np4x2Ids.isEmpty()
-        ) {
+
+        // each placed widget draws in the style picked for it, whatever receiver it was placed through
+        val all2x2 = np2x2Ids.map { it to R.layout.widget_np_2x2 }
+        val all4x2 = np4x2Ids.map { it to R.layout.widget_np_4x2 }
+        val style2x2 = all2x2.associate { (id, defaultLayout) -> id to WidgetStyleStore.styleFor(context, id, defaultLayout) }
+        val style4x2 = all4x2.associate { (id, defaultLayout) -> id to WidgetStyleStore.styleFor(context, id, defaultLayout) }
+
+        // both lyric widgets refresh on the tick so their line keeps up with the song
+        hasLyricWidgets = style2x2.values.any { it == R.layout.widget_np_2x2 } || style4x2.values.any { it == R.layout.widget_np_4x2 }
+        hasTickingWidgets = hasLyricWidgets || style4x2.values.any { it in ProgressStyles }
+        if (all2x2.isEmpty() && all4x2.isEmpty() && np4x1Ids.isEmpty()) {
             if (!progressOnly) clearArtworkCaches()
             return
         }
 
         val albumArt: Bitmap?
-        val roundedAlbumArt: Bitmap?
-        val circularAlbumArt: Bitmap?
 
         if (artworkUri != null && artworkUri == cachedArtworkUri && cachedAlbumArt != null) {
             albumArt = cachedAlbumArt
-            roundedAlbumArt = cachedRoundedAlbumArt
-            circularAlbumArt = cachedCircularAlbumArt
         } else {
             albumArt = artworkUri?.let { loadAlbumArt(it, 300) }
-            roundedAlbumArt = albumArt?.let { getRoundedCornerBitmap(it, 48f) }
-            circularAlbumArt = albumArt?.let { getCircularBitmap(it) }
 
             cachedArtworkUri = artworkUri
             cachedAlbumArt = albumArt
-            cachedRoundedAlbumArt = roundedAlbumArt
-            cachedCircularAlbumArt = circularAlbumArt
-            classicDrawn.clear()
         }
 
-        if (widgetIds.isNotEmpty()) {
-            val level = if (duration > 0) ((currentPosition.toDouble() / duration.toDouble()) * 10000).toInt() else 0
-            widgetIds.forEach { widgetId ->
-                val options = appWidgetManager.getAppWidgetOptions(widgetId)
-                val full = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) >= 100
-                // a tick only moves the fill, and only on a widget still showing the full layout it was drawn with; a resized one is drawn again
-                if (progressOnly && classicDrawn[widgetId] == full) {
-                    if (full) {
-                        val partial = RemoteViews(context.packageName, R.layout.widget_music_player)
-                        partial.setInt(R.id.widget_progress_fill, "setImageLevel", level)
-                        appWidgetManager.partiallyUpdateAppWidget(widgetId, partial)
-                    }
-                } else {
-                    val views = createRemoteViewsForSize(
-                        options,
-                        title,
-                        artist,
-                        roundedAlbumArt,
-                        isPlaying,
-                        isLiked,
-                        duration,
-                        currentPosition,
-                    )
-                    appWidgetManager.updateAppWidget(widgetId, views)
-                    classicDrawn[widgetId] = full
-                }
-            }
-        }
-
-        if (turntableWidgetIds.isNotEmpty()) {
-            val turntableViews = createTurntableRemoteViews(
-                circularAlbumArt,
-                isPlaying,
-                isLiked
-            )
-            turntableWidgetIds.forEach { widgetId ->
-                appWidgetManager.updateAppWidget(widgetId, turntableViews)
-            }
-        }
-
-        if (np2x2Ids.isNotEmpty() || np4x2Ids.isNotEmpty()) {
+        if (all2x2.isNotEmpty() || all4x2.isNotEmpty() || np4x1Ids.isNotEmpty()) {
             prepareNowPlayingArtwork(artworkUri, albumArt)
         }
         val lyricChanged = advanceLyric(currentLyric, nextLyric)
@@ -220,8 +220,18 @@ class MochyWidgetManager @Inject constructor(
         val progressDue = progressSecondNow != progressSecond
         progressSecond = progressSecondNow
 
-        if (np2x2Ids.isNotEmpty()) {
-            val (full, tick) = np2x2Ids.toList().partition { !progressOnly || it !in npDrawn }
+        val lyric2x2Ids = all2x2.map { it.first }.filter { style2x2[it] == R.layout.widget_np_2x2 }
+        val styled2x2 = all2x2.map { it.first }
+            .filter { style2x2[it] != R.layout.widget_np_2x2 }
+            .groupBy { style2x2.getValue(it) }
+        val lyric4x2Ids = all4x2.map { it.first }.filter { style4x2[it] == R.layout.widget_np_4x2 }
+        // the styles that share one generic drawing path, grouped by the layout they picked
+        val styled4x2 = all4x2.map { it.first }
+            .filter { style4x2[it] != R.layout.widget_np_4x2 }
+            .groupBy { style4x2.getValue(it) }
+
+        if (lyric2x2Ids.isNotEmpty()) {
+            val (full, tick) = lyric2x2Ids.partition { !progressOnly || it !in npDrawn }
             full.forEach { id ->
                 val compact = isCompact(appWidgetManager.getAppWidgetOptions(id))
                 appWidgetManager.updateAppWidget(id, createNowPlaying2x2RemoteViews(title, artist, isPlaying, compact))
@@ -234,13 +244,43 @@ class MochyWidgetManager @Inject constructor(
             }
         }
 
+        styled2x2.forEach { (layout, ids) ->
+            if (!progressOnly) {
+                ids.forEach { id ->
+                    appWidgetManager.updateAppWidget(
+                        id,
+                        create2x2RemoteViews(layout, title, artist, isPlaying, isCompact(appWidgetManager.getAppWidgetOptions(id)), appWidgetManager.getAppWidgetOptions(id)),
+                    )
+                }
+            }
+        }
+
         if (np4x1Ids.isNotEmpty()) {
-            val views = createNowPlaying4x1RemoteViews(title, artist, circularAlbumArt, isPlaying, isLiked, repeatMode)
+            val views = createNowPlaying4x1RemoteViews(title, artist, albumArt?.let { getCircularBitmap(it) }, isPlaying, isLiked, repeatMode)
             np4x1Ids.forEach { appWidgetManager.updateAppWidget(it, views) }
         }
 
-        if (np4x2Ids.isNotEmpty()) {
-            val (full, tick) = np4x2Ids.toList().partition { !progressOnly || it !in npDrawn }
+        styled4x2.forEach { (layout, ids) ->
+            if (progressOnly) {
+                if (progressDue && layout in ProgressStyles) {
+                    val partial = RemoteViews(context.packageName, layout)
+                    bindProgress(partial, duration, currentPosition)
+                    appWidgetManager.partiallyUpdateAppWidget(ids.toIntArray(), partial)
+                }
+            } else {
+                ids.forEach { id ->
+                    val views = createStyled4x2RemoteViews(
+                        layout, NowPlaying4x2WidgetReceiver::class.java,
+                        title, artist, isPlaying, isLiked, duration, currentPosition, repeatMode, shuffleEnabled,
+                        appWidgetManager.getAppWidgetOptions(id), albumArt,
+                    )
+                    appWidgetManager.updateAppWidget(id, views)
+                }
+            }
+        }
+
+        if (lyric4x2Ids.isNotEmpty()) {
+            val (full, tick) = lyric4x2Ids.partition { !progressOnly || it !in npDrawn }
             if (full.isNotEmpty()) {
                 val views = createNowPlaying4x2RemoteViews(title, artist, isPlaying, isLiked, duration, currentPosition)
                 full.forEach { id ->
@@ -287,13 +327,68 @@ class MochyWidgetManager @Inject constructor(
         views.setViewVisibility(R.id.widget_np_next_a, nextVisibility)
         views.setViewVisibility(R.id.widget_np_next_b, nextVisibility)
         bindBackdrop(views)
-        views.setImageViewResource(R.id.widget_np_play, if (isPlaying) R.drawable.ic_np_pause else R.drawable.ic_np_play)
+        views.setImageViewResource(R.id.widget_np_play, playIconFor(isPlaying))
 
         val receiver = NowPlaying2x2WidgetReceiver::class.java
         views.setOnClickPendingIntent(android.R.id.background, NowPlayingWidgetIntents.openApp(context))
-        views.setOnClickPendingIntent(R.id.widget_np_prev, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_PREVIOUS, 0))
-        views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_PLAY_PAUSE, 1))
-        views.setOnClickPendingIntent(R.id.widget_np_next, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_NEXT, 2))
+        views.setOnClickPendingIntent(R.id.widget_np_prev, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PREVIOUS, 0))
+        views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PLAY_PAUSE, 1))
+        views.setOnClickPendingIntent(R.id.widget_np_next, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.NEXT, 2))
+        return views
+    }
+
+    // every 2x2 style but the lyric card: the layout decides which views exist, so each binding is guarded by layout
+    private fun create2x2RemoteViews(
+        layout: Int,
+        title: String,
+        artist: String,
+        isPlaying: Boolean,
+        compact: Boolean,
+        options: Bundle,
+        // the style picker previews with art it just loaded; the placed widgets use the cache the tick fills
+        albumArt: Bitmap? = cachedAlbumArt,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, layout)
+        val receiver = NowPlaying2x2WidgetReceiver::class.java
+        views.setOnClickPendingIntent(android.R.id.background, NowPlayingWidgetIntents.openApp(context))
+
+        if (layout == R.layout.widget_np_art_2x2 || layout == R.layout.widget_np_art_2x2_s2) {
+            views.setTextViewText(R.id.widget_np_title, title)
+            views.setTextViewText(R.id.widget_np_artist, artist)
+            bindBackdrop(views)
+            npThumb?.let { views.setImageViewBitmap(R.id.widget_np_art, it) }
+                ?: views.setImageViewResource(R.id.widget_np_art, R.drawable.widget_np_art_placeholder_icon)
+            views.setImageViewResource(R.id.widget_np_play, playIconFor(isPlaying))
+            views.setOnClickPendingIntent(R.id.widget_np_art, NowPlayingWidgetIntents.openApp(context))
+            views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PLAY_PAUSE, 0))
+            return views
+        }
+
+        if (layout == R.layout.widget_np_art_2x2_s3) {
+            views.setTextViewText(R.id.widget_np_title, title)
+            views.setTextViewText(R.id.widget_np_artist, artist)
+            bindProgressiveBackdrop(views, options, albumArt)
+            views.setImageViewResource(R.id.widget_np_play, playIconFor(isPlaying))
+            views.setOnClickPendingIntent(R.id.widget_np_prev, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PREVIOUS, 0))
+            views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PLAY_PAUSE, 1))
+            views.setOnClickPendingIntent(R.id.widget_np_next, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.NEXT, 2))
+            return views
+        }
+
+        if (layout == R.layout.widget_turntable) {
+            // the original turntable: round cover, play pill bottom left, previous and next pill top right
+            views.setImageViewBitmap(R.id.widget_turntable_album_art, npCircle ?: getCircularDefaultIcon())
+            views.setImageViewResource(
+                R.id.widget_turntable_play_pause,
+                if (isPlaying) R.drawable.ic_widget_pause_secondary else R.drawable.ic_widget_play_secondary,
+            )
+            views.setOnClickPendingIntent(R.id.widget_turntable_album_art, NowPlayingWidgetIntents.openApp(context))
+            views.setOnClickPendingIntent(R.id.widget_turntable_play_container, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PLAY_PAUSE, 1))
+            views.setOnClickPendingIntent(R.id.widget_turntable_prev_button, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PREVIOUS, 0))
+            views.setOnClickPendingIntent(R.id.widget_turntable_next_button, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.NEXT, 2))
+            return views
+        }
+
         return views
     }
 
@@ -307,9 +402,11 @@ class MochyWidgetManager @Inject constructor(
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_np_4x1)
         views.setTextViewText(R.id.widget_np_title, "$title - $artist")
+        bindBackdrop(views)
         views.setImageViewBitmap(R.id.widget_np_art, circularAlbumArt ?: getCircularDefaultIcon())
-        views.setImageViewResource(R.id.widget_np_play, if (isPlaying) R.drawable.ic_np_pause else R.drawable.ic_np_play)
-        views.setImageViewResource(R.id.widget_np_like, if (isLiked) R.drawable.ic_np_star_filled else R.drawable.ic_np_star)
+        views.setImageViewResource(R.id.widget_np_play, playIconFor(isPlaying))
+        views.setImageViewResource(R.id.widget_np_like, if (isLiked) R.drawable.favorite else R.drawable.favorite_border)
+        views.setFloat(R.id.widget_np_like, "setAlpha", if (isLiked) 1f else 0.4f)
         views.setImageViewResource(
             R.id.widget_np_repeat,
             when (repeatMode) {
@@ -318,15 +415,16 @@ class MochyWidgetManager @Inject constructor(
                 else -> R.drawable.ic_np_repeat
             }
         )
+        views.setFloat(R.id.widget_np_repeat, "setAlpha", if (repeatMode == Player.REPEAT_MODE_OFF) 0.4f else 1f)
 
         val receiver = NowPlaying4x1WidgetReceiver::class.java
         views.setOnClickPendingIntent(R.id.widget_np_art, NowPlayingWidgetIntents.openApp(context))
         views.setOnClickPendingIntent(R.id.widget_np_title, NowPlayingWidgetIntents.openApp(context))
-        views.setOnClickPendingIntent(R.id.widget_np_like, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_LIKE, 0))
-        views.setOnClickPendingIntent(R.id.widget_np_prev, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_PREVIOUS, 1))
-        views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_PLAY_PAUSE, 2))
-        views.setOnClickPendingIntent(R.id.widget_np_next, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_NEXT, 3))
-        views.setOnClickPendingIntent(R.id.widget_np_repeat, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_REPEAT, 4))
+        views.setOnClickPendingIntent(R.id.widget_np_like, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.LIKE, 0))
+        views.setOnClickPendingIntent(R.id.widget_np_prev, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PREVIOUS, 1))
+        views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PLAY_PAUSE, 2))
+        views.setOnClickPendingIntent(R.id.widget_np_next, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.NEXT, 3))
+        views.setOnClickPendingIntent(R.id.widget_np_repeat, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.REPEAT, 4))
         return views
     }
 
@@ -346,24 +444,108 @@ class MochyWidgetManager @Inject constructor(
         bindLyric(views, fresh = true, fourByTwo = true, staticLyric = staticLyric)
         bindBackdrop(views)
         npThumb?.let { views.setImageViewBitmap(R.id.widget_np_art, it) }
-            ?: views.setImageViewResource(R.id.widget_np_art, R.drawable.widget_np_art_placeholder)
-        views.setImageViewResource(R.id.widget_np_play, if (isPlaying) R.drawable.ic_np_pause else R.drawable.ic_np_play)
-        views.setImageViewResource(R.id.widget_np_like, if (isLiked) R.drawable.ic_np_star_filled else R.drawable.ic_np_star)
+            ?: views.setImageViewResource(R.id.widget_np_art, R.drawable.widget_np_art_placeholder_icon)
+        views.setImageViewResource(R.id.widget_np_play, playIconFor(isPlaying))
+        views.setImageViewResource(R.id.widget_np_like, if (isLiked) R.drawable.favorite else R.drawable.favorite_border)
+        views.setFloat(R.id.widget_np_like, "setAlpha", if (isLiked) 1f else 0.4f)
         bindProgress(views, duration, currentPosition)
 
         val receiver = NowPlaying4x2WidgetReceiver::class.java
         views.setOnClickPendingIntent(android.R.id.background, NowPlayingWidgetIntents.openApp(context))
         views.setOnClickPendingIntent(R.id.widget_np_art, NowPlayingWidgetIntents.openApp(context))
-        views.setOnClickPendingIntent(R.id.widget_np_prev, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_PREVIOUS, 0))
-        views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_PLAY_PAUSE, 1))
-        views.setOnClickPendingIntent(R.id.widget_np_next, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_NEXT, 2))
-        views.setOnClickPendingIntent(R.id.widget_np_like, NowPlayingWidgetIntents.broadcast(context, receiver, MusicWidgetReceiver.ACTION_LIKE, 3))
+        views.setOnClickPendingIntent(R.id.widget_np_prev, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PREVIOUS, 0))
+        views.setOnClickPendingIntent(R.id.widget_np_play, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.PLAY_PAUSE, 1))
+        views.setOnClickPendingIntent(R.id.widget_np_next, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.NEXT, 2))
+        views.setOnClickPendingIntent(R.id.widget_np_like, NowPlayingWidgetIntents.broadcast(context, receiver, WidgetActions.LIKE, 3))
         return views
     }
+
+    // the six 4x2 styles that are not the original lyric or artwork card: one drawing path, small differences per layout
+    private fun createStyled4x2RemoteViews(
+        layout: Int,
+        receiver: Class<*>,
+        title: String,
+        artist: String,
+        isPlaying: Boolean,
+        isLiked: Boolean,
+        duration: Long,
+        currentPosition: Long,
+        repeatMode: Int,
+        shuffleEnabled: Boolean,
+        options: Bundle,
+        albumArt: Bitmap?,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, layout)
+        views.setTextViewText(R.id.widget_np_title, title)
+        views.setTextViewText(R.id.widget_np_artist, artist)
+        // Style 7 wears Style 3's backdrop: sharp at the top easing into the frosted blur toward the bottom
+        if (layout == R.layout.widget_np_4x2_s6) bindProgressiveBackdrop(views, options, albumArt, ProgressivePassesStyle7) else bindBackdrop(views)
+        if (layout in ArtworkStyles) {
+            npThumb?.let { views.setImageViewBitmap(R.id.widget_np_art, it) }
+                ?: views.setImageViewResource(R.id.widget_np_art, R.drawable.widget_np_art_placeholder_icon)
+        }
+        // Style 1's watermark sits on the cover, so it only appears when there is a song's cover to sit on
+        if (layout == R.layout.widget_np_4x2_s2) {
+            views.setViewVisibility(R.id.widget_np_art_mark, if (npThumb != null) View.VISIBLE else View.GONE)
+        }
+        views.setImageViewResource(R.id.widget_np_play, playIconFor(isPlaying))
+        if (layout in ProgressStyles) bindProgress(views, duration, currentPosition)
+
+        views.setOnClickPendingIntent(android.R.id.background, NowPlayingWidgetIntents.openApp(context))
+        if (layout in ArtworkStyles) views.setOnClickPendingIntent(R.id.widget_np_art, NowPlayingWidgetIntents.openApp(context))
+        buttonsFor4x2(layout).forEach { (viewId, action) ->
+            views.setOnClickPendingIntent(viewId, NowPlayingWidgetIntents.broadcast(context, receiver, action, slotFor(action)))
+        }
+        // only bind a view the layout actually has, RemoteViews throws for a missing id
+        if (layout == R.layout.widget_np_4x2_s4) {
+            views.setImageViewResource(R.id.widget_np_like, if (isLiked) R.drawable.favorite else R.drawable.favorite_border)
+            views.setFloat(R.id.widget_np_like, "setAlpha", if (isLiked) 1f else 0.4f)
+        }
+        if (layout == R.layout.widget_np_4x2_s4 || layout == R.layout.widget_np_4x2_s5) {
+            views.setImageViewResource(
+                R.id.widget_np_repeat,
+                when (repeatMode) {
+                    Player.REPEAT_MODE_ALL -> R.drawable.ic_np_repeat_on
+                    Player.REPEAT_MODE_ONE -> R.drawable.ic_np_repeat_one
+                    else -> R.drawable.ic_np_repeat
+                }
+            )
+            views.setFloat(R.id.widget_np_repeat, "setAlpha", if (repeatMode == Player.REPEAT_MODE_OFF) 0.4f else 1f)
+            views.setImageViewResource(R.id.widget_np_shuffle, R.drawable.shuffle)
+            views.setFloat(R.id.widget_np_shuffle, "setAlpha", if (shuffleEnabled) 1f else 0.4f)
+        }
+        return views
+    }
+
+    // widgets can't animate, so each state shows the AVD's resting frame: play triangle when paused, pause bars when playing
+    private fun playIconFor(isPlaying: Boolean): Int =
+        if (isPlaying) R.drawable.avd_pause_to_play else R.drawable.avd_play_to_pause
 
     private fun bindBackdrop(views: RemoteViews) {
         npBackdrop?.let { views.setImageViewBitmap(R.id.widget_np_backdrop, it) }
             ?: views.setImageViewResource(R.id.widget_np_backdrop, R.drawable.widget_np_art_placeholder)
+    }
+
+    // Style 3's backdrop, baked (once) at this widget's own pixel size and reused until it is resized or the song changes
+    private fun bindProgressiveBackdrop(views: RemoteViews, options: Bundle, albumArt: Bitmap?, passes: Int = ProgressivePasses) {
+        if (albumArt == null) {
+            views.setImageViewResource(R.id.widget_np_backdrop, R.drawable.widget_np_art_placeholder)
+            return
+        }
+        val density = context.resources.displayMetrics.density
+        val widthPx = (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) * density).toInt()
+            .takeIf { it > 0 } ?: (Default2x2Px * density).toInt()
+        val heightPx = (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) * density).toInt()
+            .takeIf { it > 0 } ?: (Default2x2Px * density).toInt()
+        // the pass count is part of the key, so a soft and a sharp bake of the same size can't share a cache entry
+        val key = ((widthPx.toLong() shl 32) or heightPx.toLong()) * 31 + passes
+        val baked = npProgressiveBackdrops.getOrPut(key) { progressiveBackdrop(albumArt, widthPx, heightPx, passes) }
+        // a widget dragged through many sizes shouldn't grow this without bound
+        while (npProgressiveBackdrops.size > ProgressiveCacheSize) {
+            val oldest = npProgressiveBackdrops.keys.first()
+            npProgressiveBackdrops.remove(oldest)?.recycle()
+        }
+        views.setImageViewBitmap(R.id.widget_np_backdrop, baked)
     }
 
     private fun bindProgress(views: RemoteViews, duration: Long, position: Long) {
@@ -412,8 +594,10 @@ class MochyWidgetManager @Inject constructor(
         npArtworkUri = artworkUri
         npBackdrop = albumArt?.let { frostedBackdrop(it) }
         npThumb = albumArt?.let { thumbnailOf(it) }
+        npCircle = albumArt?.let { getCircularBitmap(it) }
         npAccent = albumArt?.let { accentOf(it) } ?: Color.WHITE
         // a new cover means every widget needs a full drawing again, bitmaps included
+        npProgressiveBackdrops.clear()
         npDrawn.clear()
     }
 
@@ -425,11 +609,74 @@ class MochyWidgetManager @Inject constructor(
         var from = IntArray(width * height).also { small.getPixels(it, 0, width, 0, 0, width, height) }
         if (small !== source) small.recycle()
         var into = IntArray(width * height)
-        repeat(2) {
+        repeat(3) {
             blurPass(from, into, width, height, horizontal = true)
             blurPass(into, from, width, height, horizontal = false)
         }
+        // bake a dark tint into the cover so white text stays readable now that the bottom shadow is gone
+        for (i in from.indices) {
+            from[i] = blendColors(from[i], BackdropTint, BackdropTintStrength)
+        }
         return Bitmap.createBitmap(from, width, height, Bitmap.Config.ARGB_8888)
+    }
+
+    // Style 3's background: sharp at the top easing into the frosted blur toward the bottom, baked at the widget's own size
+    // so the ramp starts at the same share of the height whatever size the widget is
+    private fun progressiveBackdrop(source: Bitmap, widthPx: Int, heightPx: Int, passes: Int = ProgressivePasses): Bitmap {
+        val width = widthPx.coerceIn(1, ProgressiveMaxPx)
+        val height = heightPx.coerceIn(1, ProgressiveMaxPx)
+
+        // centre-crop the cover to the widget's shape, then scale it to the size we bake
+        val targetAspect = width.toFloat() / height
+        val cropWidth: Int
+        val cropHeight: Int
+        if (source.width.toFloat() / source.height > targetAspect) {
+            cropHeight = source.height
+            cropWidth = (cropHeight * targetAspect).toInt().coerceIn(1, source.width)
+        } else {
+            cropWidth = source.width
+            cropHeight = (cropWidth / targetAspect).toInt().coerceIn(1, source.height)
+        }
+        val cropped = Bitmap.createBitmap(
+            source,
+            (source.width - cropWidth) / 2,
+            (source.height - cropHeight) / 2,
+            cropWidth,
+            cropHeight,
+        )
+        val sharpBitmap = Bitmap.createScaledBitmap(cropped, width, height, true)
+        if (cropped != source && cropped != sharpBitmap) cropped.recycle()
+
+        val sharp = IntArray(width * height).also { sharpBitmap.getPixels(it, 0, width, 0, 0, width, height) }
+        if (sharpBitmap != source) sharpBitmap.recycle()
+
+        // the fully frosted copy the bottom rows fade into
+        val blurred = sharp.copyOf()
+        val into = IntArray(width * height)
+        repeat(passes) {
+            blurPass(blurred, into, width, height, horizontal = true)
+            blurPass(into, blurred, width, height, horizontal = false)
+        }
+
+        val mixed = IntArray(width * height)
+        for (y in 0 until height) {
+            val t = ((y.toFloat() / height) - ProgressiveStart) / (1f - ProgressiveStart)
+            val alpha = if (t <= 0f) 0f else (t * t).coerceAtMost(1f)
+            val row = y * width
+            for (x in 0 until width) {
+                mixed[row + x] = if (alpha <= 0f) sharp[row + x] else blendColors(sharp[row + x], blurred[row + x], alpha)
+            }
+        }
+        return Bitmap.createBitmap(mixed, width, height, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun blendColors(from: Int, to: Int, alpha: Float): Int {
+        fun channel(shift: Int): Int {
+            val a = (from shr shift) and 0xFF
+            val b = (to shr shift) and 0xFF
+            return (a + (b - a) * alpha).toInt().coerceIn(0, 0xFF)
+        }
+        return (channel(24) shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }
 
     private fun blurPass(from: IntArray, into: IntArray, width: Int, height: Int, horizontal: Boolean) {
@@ -457,7 +704,7 @@ class MochyWidgetManager @Inject constructor(
 
     // the cover as a rounded square, scaled down so the widget isn't sent more pixels than it shows
     private fun thumbnailOf(source: Bitmap): Bitmap {
-        val rounded = getRoundedCornerBitmap(source, minOf(source.width, source.height) * 0.14f)
+        val rounded = getRoundedCornerBitmap(source, minOf(source.width, source.height) * 0.08f)
         val scaled = Bitmap.createScaledBitmap(rounded, ThumbPx, ThumbPx, true)
         if (scaled !== rounded) rounded.recycle()
         return scaled
@@ -474,75 +721,6 @@ class MochyWidgetManager @Inject constructor(
         val minutes = totalSeconds / 60L
         val seconds = totalSeconds % 60L
         return "%02d:%02d".format(java.util.Locale.ROOT, minutes, seconds)
-    }
-
-    private fun createRemoteViewsForSize(
-        options: Bundle,
-        title: String,
-        artist: String,
-        albumArt: Bitmap?,
-        isPlaying: Boolean,
-        isLiked: Boolean,
-        duration: Long,
-        currentPosition: Long
-    ): RemoteViews {
-        val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-        val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-
-        return when {
-            minWidth < 180 && minHeight < 100 -> {
-
-                createCompactSquareRemoteViews(albumArt, isPlaying)
-            }
-            minWidth >= 180 && minHeight < 100 -> {
-
-                createCompactWideRemoteViews(title, artist, albumArt, isPlaying, isLiked)
-            }
-            else -> {
-
-                createRemoteViews(title, artist, albumArt, isPlaying, isLiked, duration, currentPosition)
-            }
-        }
-    }
-
-    private fun createRemoteViews(
-        title: String,
-        artist: String,
-        albumArt: Bitmap?,
-        isPlaying: Boolean,
-        isLiked: Boolean,
-        duration: Long = 0,
-        currentPosition: Long = 0
-    ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_music_player)
-
-        views.setTextViewText(R.id.widget_song_title, title)
-        views.setTextViewText(R.id.widget_artist_name, artist)
-
-        if (albumArt != null) {
-            views.setImageViewBitmap(R.id.widget_album_art, albumArt)
-        } else {
-            views.setImageViewBitmap(R.id.widget_album_art, getRoundedDefaultIcon(48f))
-        }
-
-        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
-        views.setImageViewResource(R.id.widget_play_pause, playPauseIcon)
-
-        val likeIcon = if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav
-        views.setImageViewResource(R.id.widget_like_button, likeIcon)
-
-        if (duration > 0) {
-            val level = ((currentPosition.toDouble() / duration.toDouble()) * 10000).toInt()
-            views.setInt(R.id.widget_progress_fill, "setImageLevel", level)
-        } else {
-            views.setInt(R.id.widget_progress_fill, "setImageLevel", 0)
-        }
-
-        views.setOnClickPendingIntent(R.id.widget_album_art, getOpenAppIntent())
-        views.setOnClickPendingIntent(R.id.widget_play_pause_container, getPlayPauseIntent())
-        views.setOnClickPendingIntent(R.id.widget_like_button, getLikeIntent())
-
-        return views
     }
 
     private suspend fun loadAlbumArt(artworkUri: String, size: Int = 200): Bitmap? {
@@ -610,84 +788,6 @@ class MochyWidgetManager @Inject constructor(
         return output
     }
 
-    private fun createCompactSquareRemoteViews(
-        albumArt: Bitmap?,
-        isPlaying: Boolean
-    ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_compact_square)
-
-        if (albumArt != null) {
-            views.setImageViewBitmap(R.id.widget_compact_album_art, albumArt)
-        } else {
-            views.setImageViewBitmap(R.id.widget_compact_album_art, getRoundedDefaultIcon(48f))
-        }
-
-        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause_low else R.drawable.ic_widget_play_low
-        views.setImageViewResource(R.id.widget_compact_play_pause, playPauseIcon)
-
-        views.setOnClickPendingIntent(R.id.widget_compact_album_art, getOpenAppIntent())
-        views.setOnClickPendingIntent(R.id.widget_compact_play_container, getPlayPauseIntent())
-
-        return views
-    }
-
-    private fun createCompactWideRemoteViews(
-        title: String,
-        artist: String,
-        albumArt: Bitmap?,
-        isPlaying: Boolean,
-        isLiked: Boolean
-    ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_compact_wide)
-
-        views.setTextViewText(R.id.widget_wide_song_title, title)
-        views.setTextViewText(R.id.widget_wide_artist_name, artist)
-
-        if (albumArt != null) {
-            views.setImageViewBitmap(R.id.widget_wide_album_art, albumArt)
-        } else {
-
-            views.setImageViewBitmap(R.id.widget_wide_album_art, getRoundedDefaultIcon(48f))
-        }
-
-        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause_low else R.drawable.ic_widget_play_low
-        views.setImageViewResource(R.id.widget_wide_play_pause, playPauseIcon)
-
-        val likeIcon = if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav
-        views.setImageViewResource(R.id.widget_wide_like_button, likeIcon)
-
-        views.setOnClickPendingIntent(R.id.widget_wide_album_art, getOpenAppIntent())
-        views.setOnClickPendingIntent(R.id.widget_wide_play_container, getPlayPauseIntent())
-        views.setOnClickPendingIntent(R.id.widget_wide_like_button, getLikeIntent())
-
-        return views
-    }
-
-    private fun createTurntableRemoteViews(
-        circularAlbumArt: Bitmap?,
-        isPlaying: Boolean,
-        isLiked: Boolean
-    ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_turntable)
-
-        if (circularAlbumArt != null) {
-            views.setImageViewBitmap(R.id.widget_turntable_album_art, circularAlbumArt)
-        } else {
-
-            views.setImageViewBitmap(R.id.widget_turntable_album_art, getCircularDefaultIcon())
-        }
-
-        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause_secondary else R.drawable.ic_widget_play_secondary
-        views.setImageViewResource(R.id.widget_turntable_play_pause, playPauseIcon)
-
-        views.setOnClickPendingIntent(R.id.widget_turntable_album_art, getOpenAppIntent())
-        views.setOnClickPendingIntent(R.id.widget_turntable_play_container, getTurntablePlayPauseIntent())
-        views.setOnClickPendingIntent(R.id.widget_turntable_prev_button, getTurntablePreviousIntent())
-        views.setOnClickPendingIntent(R.id.widget_turntable_next_button, getTurntableNextIntent())
-
-        return views
-    }
-
     private fun getCircularDefaultIcon(): Bitmap {
         val drawable = context.packageManager.getApplicationIcon(context.packageName)
         val size = 300
@@ -700,94 +800,46 @@ class MochyWidgetManager @Inject constructor(
         return circular
     }
 
-    private fun getRoundedDefaultIcon(cornerRadius: Float): Bitmap {
-        val drawable = context.packageManager.getApplicationIcon(context.packageName)
-        val size = 300
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        drawable.setBounds(0, 0, size, size)
-        drawable.draw(canvas)
-        val rounded = getRoundedCornerBitmap(bitmap, cornerRadius)
-        bitmap.recycle()
-        return rounded
-    }
-
-    private fun getOpenAppIntent(): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java)
-        return PendingIntent.getActivity(
-            context,
-            0,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun getPlayPauseIntent(): PendingIntent {
-        val intent = Intent(context, MusicWidgetReceiver::class.java).apply {
-            action = MusicWidgetReceiver.ACTION_PLAY_PAUSE
-        }
-        return PendingIntent.getBroadcast(
-            context,
-            1,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun getLikeIntent(): PendingIntent {
-        val intent = Intent(context, MusicWidgetReceiver::class.java).apply {
-            action = MusicWidgetReceiver.ACTION_LIKE
-        }
-        return PendingIntent.getBroadcast(
-            context,
-            2,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun getTurntablePlayPauseIntent(): PendingIntent {
-        val intent = Intent(context, TurntableWidgetReceiver::class.java).apply {
-            action = TurntableWidgetReceiver.ACTION_TURNTABLE_PLAY_PAUSE
-        }
-        return PendingIntent.getBroadcast(
-            context,
-            3,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun getTurntableNextIntent(): PendingIntent {
-        val intent = Intent(context, TurntableWidgetReceiver::class.java).apply {
-            action = TurntableWidgetReceiver.ACTION_TURNTABLE_NEXT
-        }
-        return PendingIntent.getBroadcast(
-            context,
-            4,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun getTurntablePreviousIntent(): PendingIntent {
-        val intent = Intent(context, TurntableWidgetReceiver::class.java).apply {
-            action = TurntableWidgetReceiver.ACTION_TURNTABLE_PREVIOUS
-        }
-        return PendingIntent.getBroadcast(
-            context,
-            5,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
     private companion object {
         // a 2x2 shorter than this (in dp) drops the next lyric line
         const val CompactBelowDp = 140
-        // the frosted background: how many pixels it is made of, and how far each one is blurred
+        // the shared frosted background: how many pixels it is made of, how far each one is blurred, and the dark tint baked into it
         const val BackdropPx = 120
-        const val BackdropBlur = 3
+        const val BackdropBlur = 10
+        const val BackdropTint = 0xFF0A0A16.toInt()
+        const val BackdropTintStrength = 0.2f
         const val ThumbPx = 192
+        // Style 3's progressive blur: bake at most this many pixels a side, start blurring past this share of the height, and keep a few sizes
+        const val ProgressiveMaxPx = 420
+        const val ProgressiveStart = 0.55f
+        const val ProgressivePasses = 15
+        // Style 7 reuses the ramp with a lighter blur, it already has the dark overlay for contrast
+        const val ProgressivePassesStyle7 = 3
+        const val ProgressiveCacheSize = 4
+        const val Default2x2Px = 110
+
+        // the six styles drawn by createStyled4x2RemoteViews: which show progress, and which show a cover thumbnail
+        val ProgressStyles = setOf(
+            R.layout.widget_np_art_4x2,
+            R.layout.widget_np_4x2_s2, R.layout.widget_np_4x2_s3, R.layout.widget_np_4x2_s4, R.layout.widget_np_4x2_s5,
+        )
+        val ArtworkStyles = setOf(
+            R.layout.widget_np_art_4x2,
+            R.layout.widget_np_4x2_s2, R.layout.widget_np_4x2_s3, R.layout.widget_np_4x2_s4,
+            R.layout.widget_np_4x2_s5,
+        )
     }
 }
+
+/** Everything one widget drawing needs, shared by the home screen widgets and the style picker's live preview. */
+data class WidgetPreviewState(
+    val title: String,
+    val artist: String,
+    val artworkUri: String? = null,
+    val isPlaying: Boolean = false,
+    val isLiked: Boolean = false,
+    val duration: Long = 0,
+    val currentPosition: Long = 0,
+    val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    val shuffleEnabled: Boolean = false,
+)

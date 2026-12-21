@@ -265,7 +265,7 @@ import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.utils.get
 import com.mochyy.mochymusic.utils.reportException
 import com.mochyy.mochymusic.widget.MochyWidgetManager
-import com.mochyy.mochymusic.widget.MusicWidgetReceiver
+import com.mochyy.mochymusic.widget.WidgetActions
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -5501,31 +5501,35 @@ class MusicService :
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            MusicWidgetReceiver.ACTION_PLAY_PAUSE -> {
+            WidgetActions.PLAY_PAUSE -> {
                 if (player.isPlaying) player.pause() else player.play()
                 updateWidgetUI(player.isPlaying)
             }
-            MusicWidgetReceiver.ACTION_LIKE -> {
+            WidgetActions.LIKE -> {
                 toggleLike()
             }
-            MusicWidgetReceiver.ACTION_NEXT -> {
+            WidgetActions.NEXT -> {
                 player.seekToNext()
                 updateWidgetUI(player.isPlaying)
             }
-            MusicWidgetReceiver.ACTION_PREVIOUS -> {
+            WidgetActions.PREVIOUS -> {
                 player.seekToPrevious()
                 updateWidgetUI(player.isPlaying)
             }
-            MusicWidgetReceiver.ACTION_UPDATE_WIDGET -> {
+            WidgetActions.UPDATE_WIDGET -> {
                 updateWidgetUI(player.isPlaying)
             }
-            MusicWidgetReceiver.ACTION_REPEAT -> {
+            WidgetActions.REPEAT -> {
                 // off -> all -> one -> off, the same order as the repeat button in the player
                 player.repeatMode = when (player.repeatMode) {
                     REPEAT_MODE_OFF -> REPEAT_MODE_ALL
                     REPEAT_MODE_ALL -> REPEAT_MODE_ONE
                     else -> REPEAT_MODE_OFF
                 }
+                updateWidgetUI(player.isPlaying)
+            }
+            WidgetActions.SHUFFLE -> {
+                player.shuffleModeEnabled = !player.shuffleModeEnabled
                 updateWidgetUI(player.isPlaying)
             }
         }
@@ -5566,6 +5570,7 @@ class MusicService :
                     nextLyric = nextLyric,
                     progressOnly = progressOnly,
                     repeatMode = player.repeatMode,
+                    shuffleEnabled = player.shuffleModeEnabled,
                 )
                 // a lyric widget was just placed, so draw once more now that its lines get looked up
                 if (!lyricsShown && widgetManager.hasLyricWidgets) updateWidgetUI(isPlaying)
