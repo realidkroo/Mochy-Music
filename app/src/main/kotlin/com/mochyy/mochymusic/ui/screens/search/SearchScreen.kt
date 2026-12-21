@@ -1001,13 +1001,16 @@ private fun SuggestionResultRow(
     item: CatalogItem,
     onClick: () -> Unit,
 ) {
+    val albumLabel = stringResource(R.string.item_kind_album)
+    val artistLabel = stringResource(R.string.item_kind_artist)
+    val playlistLabel = stringResource(R.string.item_kind_playlist)
     val subtitle = when (item) {
         is SongItem -> item.artists.joinToString { it.name }
-        is AlbumItem -> "Album" + (item.artists?.takeIf { it.isNotEmpty() }
+        is AlbumItem -> albumLabel + (item.artists?.takeIf { it.isNotEmpty() }
             ?.let { " • " + it.joinToString { a -> a.name } } ?: "")
 
-        is ArtistItem -> "Artist"
-        is PlaylistItem -> "Playlist" + (item.author?.name?.let { " • $it" } ?: "")
+        is ArtistItem -> artistLabel
+        is PlaylistItem -> playlistLabel + (item.author?.name?.let { " • $it" } ?: "")
     }
 
     Row(

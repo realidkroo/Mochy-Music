@@ -668,6 +668,19 @@ fun SongMenu(
 
         item {
             Material3MenuGroup(
+                items = recommendationMenuItems(
+                    songId = song.id,
+                    thumbnail = song.song.thumbnailUrl,
+                    artist = song.artists.firstOrNull { it.name.isNotBlank() }?.let { com.mochyy.mochymusic.models.MediaMetadata.Artist(id = it.id, name = it.name) },
+                    onDismiss = onDismiss,
+                ),
+            )
+        }
+
+        item { Spacer(modifier = Modifier.height(12.dp)) }
+
+        item {
+            Material3MenuGroup(
                 items = buildList {
                     importMatch?.let { match ->
                         add(

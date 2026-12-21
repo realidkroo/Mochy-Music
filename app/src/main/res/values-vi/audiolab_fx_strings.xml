@@ -68,4 +68,13 @@
     <string name="fx_width">Độ rộng</string>
     <string name="fx_pre_delay">Trễ trước</string>
     <string name="fx_low_cut">Cắt trầm</string>
+    <string name="fx_replaygain">REPLAYGAIN</string>
+    <string name="fx_rg_album">Album</string>
+    <string name="fx_mode_crossfeed">Crossfeed</string>
+    <string name="fx_speed_nightcore">Nightcore</string>
+    <string name="fx_reverb_title">Reverb</string>
+    <string name="fx_reverb_plate">Plate</string>
+    <string name="fx_presets">Cài đặt sẵn</string>
+    <string name="fx_presets_place">Hiệu ứng âm thanh</string>
+    <string name="fx_preset_hint">Chuyến lái xe đêm khuya</string>
 </resources>

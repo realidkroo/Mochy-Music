@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
+import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -24,10 +25,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.mochyy.mochymusic.LocalAppContentObscured
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.modules.security.ShaderSecurityGuard
 import com.mochyy.mochymusic.modules.skin.ActiveSkin
 import com.mochyy.mochymusic.modules.skin.ModuleSkin
@@ -61,16 +64,16 @@ private object PageShaderCache {
     private val compiled = android.util.LruCache<String, SkinProgram>(MaxCachedShaders)
 
     // a shader the file hasn't changed since compiling comes straight back, so reopening a page costs nothing
-    suspend fun load(file: File): PageProgram = withContext(Dispatchers.Default) {
-        if (!file.isFile) return@withContext PageProgram.Broken("${file.name} isn't in the module")
-        if (file.length() > MaxShaderBytes) return@withContext PageProgram.Broken("${file.name} is bigger than ${MaxShaderBytes / 1024} KB")
+    suspend fun load(context: Context, file: File): PageProgram = withContext(Dispatchers.Default) {
+        if (!file.isFile) return@withContext PageProgram.Broken(context.getString(R.string.sweep2_shader_file_missing, file.name))
+        if (file.length() > MaxShaderBytes) return@withContext PageProgram.Broken(context.getString(R.string.sweep2_shader_file_too_big, file.name, MaxShaderBytes / 1024))
         val native = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         val key = "${if (native) "agsl" else "gles"}:${file.path}:${file.lastModified()}:${file.length()}"
         compiled.get(key)?.let { return@withContext PageProgram.Ready(it) }
         try {
             val source = file.readText()
             ShaderSecurityGuard.validate(source)?.let { rejected ->
-                return@withContext PageProgram.Broken("${file.name}: $rejected")
+                return@withContext PageProgram.Broken(context.getString(R.string.sweep2_shader_error_prefix, file.name, rejected))
             }
             val program = if (native) {
                 SkinProgram(
@@ -80,12 +83,12 @@ private object PageShaderCache {
                 )
             } else {
                 val transpiled = AgslTranspiler.transpile(source)
-                    ?: return@withContext PageProgram.Broken("${file.name}: couldn't convert shader for this Android version")
+                    ?: return@withContext PageProgram.Broken(context.getString(R.string.sweep2_shader_convert_failed, file.name))
                 if (transpiled.shaderInputs.isNotEmpty()) {
-                    return@withContext PageProgram.Broken("${file.name}: nested shader inputs need Android 13")
+                    return@withContext PageProgram.Broken(context.getString(R.string.sweep2_shader_nested_inputs, file.name))
                 }
                 GlFallbackEngine.compileBlocking(transpiled.glsl)?.let { err ->
-                    return@withContext PageProgram.Broken("${file.name}: $err")
+                    return@withContext PageProgram.Broken(context.getString(R.string.sweep2_shader_error_prefix, file.name, err))
                 }
                 SkinProgram(
                     shader = transpiled,
@@ -96,7 +99,13 @@ private object PageShaderCache {
             compiled.put(key, program)
             PageProgram.Ready(program)
         } catch (e: Exception) {
-            PageProgram.Broken("${file.name}: " + (e.message?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.take(200) ?: e.javaClass.simpleName))
+            PageProgram.Broken(
+                context.getString(
+                    R.string.sweep2_shader_error_prefix,
+                    file.name,
+                    e.message?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.take(200) ?: e.javaClass.simpleName,
+                ),
+            )
         }
     }
 
@@ -107,8 +116,10 @@ private object PageShaderCache {
 // the compiled shader for source, null while it compiles; native on android 13+ and transpiled gles 3.0 below
 @Composable
 internal fun rememberPageProgram(skin: ModuleSkin, source: SkinShaderSource): PageProgram? {
+    val context = LocalContext.current
     val state by produceState<PageProgram?>(null, skin, source.file) {
-        value = skin.fontFile(source.file)?.let { PageShaderCache.load(it) } ?: PageProgram.Broken("${source.file} isn't in the module")
+        value = skin.fontFile(source.file)?.let { PageShaderCache.load(context, it) }
+            ?: PageProgram.Broken(context.getString(R.string.sweep2_shader_file_missing, source.file))
     }
     return state
 }

@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.importer.account
 
+import android.content.Context
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.importer.ImportedTrack
 import com.mochyy.mochymusic.importer.array
@@ -29,7 +31,7 @@ object AppleMusicConnector : AccountConnector {
 
     @Volatile private var cachedWebDevToken: String? = null
 
-    override suspend fun connect(credentials: CapturedCredentials): AccountLibrary? {
+    override suspend fun connect(credentials: CapturedCredentials, context: Context): AccountLibrary? {
         val userToken = credentials.appleUserToken ?: return null
         val developerTokens = credentials.untriedBearers("apple.com").ifEmpty {
             listOfNotNull(credentials.newestBearer("apple.com") ?: fetchWebDeveloperToken())
@@ -46,6 +48,7 @@ object AppleMusicConnector : AccountConnector {
                         ?: front?.string("id")?.uppercase()
                     return AppleMusicLibrary(
                         headers = headers,
+                        context = context,
                         accountName = storefrontName?.let { "Apple Music ($it)" },
                     )
                 }
@@ -106,6 +109,7 @@ private fun artworkUrl(template: String): String =
 
 private class AppleMusicLibrary(
     private val headers: Map<String, String>,
+    private val context: Context,
     override val accountName: String? = null,
 ) : AccountLibrary {
 
@@ -114,7 +118,7 @@ private class AppleMusicLibrary(
         forEachPage("$HOST/v1/me/library/playlists?limit=100") { item ->
             val id = item.string("id") ?: return@forEachPage
             val attributes = item["attributes"].obj()
-            val name = attributes?.string("name") ?: "Untitled playlist"
+            val name = attributes?.string("name") ?: context.getString(R.string.msg_untitled_playlist)
             val isFavorites = attributes != null && AppleMusicFavorites.isFavoriteSongs(
                 name = attributes.string("name"),
                 explicitFlag = (attributes["isFavoriteSongs"] as? JsonPrimitive)?.booleanOrNull,
@@ -123,7 +127,7 @@ private class AppleMusicLibrary(
                 id = id,
                 name = name,
                 trackCount = null,
-                subtitle = if (isFavorites) "Imports as Liked songs" else null,
+                subtitle = if (isFavorites) context.getString(R.string.msg_imports_as_liked_songs) else null,
                 isLiked = isFavorites,
                 coverUrl = attributes?.get("artwork").obj()?.string("url")?.let(::artworkUrl),
             )
@@ -135,9 +139,9 @@ private class AppleMusicLibrary(
             libraryAt,
             RemotePlaylist(
                 id = LIBRARY_SONGS_ID,
-                name = "Library songs",
+                name = context.getString(R.string.msg_library_songs),
                 trackCount = null,
-                subtitle = "Every song in your library, into Library → Songs",
+                subtitle = context.getString(R.string.msg_apple_library_songs_subtitle),
                 isLibrary = true,
             ),
         )

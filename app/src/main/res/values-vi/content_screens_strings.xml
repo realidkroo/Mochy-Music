@@ -93,4 +93,43 @@
     <string name="album_other_versions">Các phiên bản khác</string>
     <string name="album_releases_for_you">Phát hành dành cho bạn</string>
     <string name="album_load_failed">Không thể tải album này. Nhấn để thử lại</string>
+    <string name="about_mochy_music_version">Mochy Music | %1$s</string>
+    <string name="about_license_offline_title">GNU General Public License v3.0</string>
+    <string name="about_license_offline_subtitle">Đọc toàn bộ giấy phép GPL-3.0 ngoại tuyến</string>
+    <string name="about_license_loading">Đang tải nội dung giấy phép…</string>
+    <string name="about_license_open_online">Xem trên GitHub \u2192</string>
+    <string name="about_license_failed">Không thể đọc tệp giấy phép đi kèm.</string>
+    <string name="item_kind_album">Album</string>
+    <string name="item_kind_video">Video</string>
+    <string name="search_category_users">Người dùng Mochy</string>
+    <string name="search_category_video">Video</string>
+    <string name="search_category_album">Album</string>
+    <string name="search_users_sign_in">Đăng nhập vào Mochy Socials để tìm người dùng</string>
+    <string name="search_users_sign_in_action">Mở Socials</string>
+    <string name="search_users_min_chars">Nhập ít nhất 2 ký tự để tìm người dùng Mochy</string>
+    <string name="search_users_empty">Không tìm thấy người dùng Mochy nào</string>
+    <string name="search_users_see_all">Xem tất cả</string>
+    <string name="donate_thank_you_title">Arigatou! :3</string>
+    <string name="album_explicit_tag">Nội dung nhạy cảm</string>
+    <string name="playlist_menu_duplicates">Xóa bản trùng</string>
+    <string name="playlist_menu_duplicates_desc">Xem lại các bài hát xuất hiện nhiều lần trong danh sách này</string>
+    <string name="duplicates_title">Bài trùng lặp</string>
+    <string name="duplicates_looking">Đang tìm những bài hát xuất hiện hai lần trong danh sách này…</string>
+    <string name="duplicates_none">Mỗi bài hát trong danh sách phát này chỉ xuất hiện một lần.</string>
+    <string name="duplicates_hint">Các bản sao được tích sẽ bị xóa. Cùng một bài hát thì được tích sẵn cho bạn, còn các phiên bản khác như video nhạc sẽ được giữ nguyên trừ khi bạn tích chúng.</string>
+    <string name="duplicates_group">%1$s · %2$s</string>
+    <string name="duplicates_row_first">Đầu tiên trong danh sách phát · #%1$d</string>
+    <string name="duplicates_row_same">Cùng bài hát · #%1$d</string>
+    <string name="duplicates_row_video">Video nhạc · #%1$d</string>
+    <string name="duplicates_row_version">Phiên bản khác · #%1$d</string>
+    <string name="duplicates_nothing_ticked">Tích một bản sao để xóa nó</string>
+    <string name="duplicates_removing">Đang xóa…</string>
+    <plurals name="duplicates_remove">
+        <item quantity="one">Xóa %d bài hát</item>
+        <item quantity="other">Xóa %d bài hát</item>
+    </plurals>
+    <plurals name="duplicates_removed">
+        <item quantity="one">Đã xóa %1$d bản trùng khỏi %2$s</item>
+        <item quantity="other">Đã xóa %1$d bản trùng khỏi %2$s</item>
+    </plurals>
 </resources>

@@ -25,7 +25,7 @@ class CopyMatch(val lagMs: Long, val sure: Boolean, val levelDb: Float?)
 // the rules for moving a playing song onto a better copy, and the sums that line the two copies up
 internal object QualityAutoUpgrade {
     // a copy this much longer or shorter is a live cut or an edit, not the same recording
-    const val MaxDurationDiffMs = 2_000L
+    const val MaxDurationDiffMs = 5_000L
     // a found copy is reused when the song comes round again soon, and a miss isn't asked about again for a while
     const val UpgradedMemoryMs = 15 * 60_000L
     const val MissedMemoryMs = 15 * 60_000L
@@ -73,8 +73,7 @@ internal object QualityAutoUpgrade {
     }
 
     fun durationMatches(playingMs: Long, copyMs: Long): Boolean =
-        playingMs > 0L && copyMs > 0L &&
-            abs(playingMs - copyMs) <= (playingMs / 75).coerceIn(400L, MaxDurationDiffMs)
+        playingMs > 0L && copyMs > 0L && abs(playingMs - copyMs) <= MaxDurationDiffMs
 
     // lines the copy up against the main by where the notes start, which two masters share even when their tone doesn't, then says how much louder the copy is
     fun compare(main: List<SpectrumFrame>, copy: List<SpectrumFrame>): CopyMatch? {

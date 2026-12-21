@@ -74,31 +74,31 @@ class YouTubeSyncManager @Inject constructor(
         }
     }
 
-    fun syncNow() = launchTask("Syncing with YouTube Music…") {
+    fun syncNow() = launchTask(context.getString(R.string.msg_yt_syncing)) {
         requireOnlineAndSignedIn()
         context.dataStore.edit { it[YtSyncHoldKey] = false }
         syncUtils.performFullSyncSuspend(manual = true, includeHistory = false)
         if (context.dataStore.get(YtPullHistoryKey, true)) {
-            setLabel("Syncing YouTube listening history…")
+            setLabel(context.getString(R.string.msg_yt_syncing_history))
             val copied = syncUtils.pullYouTubeHistory(SyncUtils.HISTORY_PAGES_FULL, manual = true)
             if (copied == 0) {
-                "Synced your YouTube Music library, playlists and history."
+                context.getString(R.string.msg_yt_synced_library_history)
             } else {
-                "Synced. $copied new ${if (copied == 1) "play" else "plays"} added from YouTube history."
+                context.resources.getQuantityString(R.plurals.msg_yt_synced_with_plays, copied, copied)
             }
         } else {
-            "Synced your likes, library and playlists."
+            context.getString(R.string.msg_yt_synced_likes_library_playlists)
         }
     }
 
-    fun pullHistoryNow() = launchTask("Syncing YouTube listening history…") {
+    fun pullHistoryNow() = launchTask(context.getString(R.string.msg_yt_syncing_history)) {
         requireOnlineAndSignedIn()
         val copied = syncUtils.pullYouTubeHistory(SyncUtils.HISTORY_PAGES_FULL, manual = true)
-        if (copied == 0) "Your listening history is already up to date."
-        else "$copied new ${if (copied == 1) "play" else "plays"} copied from YouTube Music."
+        if (copied == 0) context.getString(R.string.msg_yt_history_up_to_date)
+        else context.resources.getQuantityString(R.plurals.msg_yt_plays_copied, copied, copied)
     }
 
-    fun undoLastSync(withYouTube: Boolean) = launchTask("Undoing the last sync…") {
+    fun undoLastSync(withYouTube: Boolean) = launchTask(context.getString(R.string.msg_yt_undoing_last_sync)) {
         if (!SyncUndo.canUndo(context)) return@launchTask context.getString(R.string.yt_sync_undo_nothing)
         if (withYouTube) requireOnlineAndSignedIn()
         val failed = SyncUndo.undo(context, database, withYouTube)
@@ -117,7 +117,7 @@ class YouTubeSyncManager @Inject constructor(
         else context.resources.getQuantityString(R.plurals.yt_sync_lost_likes_done, back, back)
     }
 
-    fun uploadLocalPlaylists() = launchTask("Uploading playlists to YouTube Music…") {
+    fun uploadLocalPlaylists() = launchTask(context.getString(R.string.msg_yt_uploading_playlists)) {
         requireOnlineAndSignedIn()
         val keepOffYouTube = context.dataStore.get(YtExcludeImportsKey, false)
         val locals = database.playlistsByNameAsc().first().filter {
@@ -125,11 +125,11 @@ class YouTubeSyncManager @Inject constructor(
                 it.playlist.id != PlaylistEntity.LIKED_PLAYLIST_ID && it.playlist.id != PlaylistEntity.DOWNLOADED_PLAYLIST_ID &&
                 !(keepOffYouTube && database.getImportedPlaylist(it.playlist.id)?.source?.let { s -> s != ImportSource.YOUTUBE_MUSIC.key } == true)
         }
-        if (locals.isEmpty()) return@launchTask "Every local playlist is already synced with YouTube Music."
+        if (locals.isEmpty()) return@launchTask context.getString(R.string.msg_yt_all_playlists_synced)
         var created = 0
         val failed = mutableListOf<String>()
         locals.forEachIndexed { index, playlist ->
-            setLabel("Uploading \"${playlist.playlist.name}\" (${index + 1}/${locals.size})")
+            setLabel(context.getString(R.string.msg_yt_uploading_playlist_progress, playlist.playlist.name, index + 1, locals.size))
             if (YouTubePlaylistMirror.mirror(context, database, playlist.playlist.id, playlist.playlist.name)) {
                 PendingYouTubePlaylists.confirmCreate(context, playlist.playlist.id)
                 created++
@@ -139,19 +139,22 @@ class YouTubeSyncManager @Inject constructor(
             delay(350)
         }
         buildString {
-            append("Uploaded $created ${if (created == 1) "playlist" else "playlists"} to YouTube Music.")
-            if (failed.isNotEmpty()) append(" Failed: ${failed.joinToString(", ")}.")
+            append(context.resources.getQuantityString(R.plurals.msg_yt_uploaded_playlists, created, created))
+            if (failed.isNotEmpty()) {
+                append(' ')
+                append(context.getString(R.string.msg_yt_upload_failed_suffix, failed.joinToString(", ")))
+            }
         }
     }
 
-    fun cleanupDuplicates() = launchTask("Cleaning up duplicate playlists…") {
+    fun cleanupDuplicates() = launchTask(context.getString(R.string.msg_yt_cleaning_duplicates)) {
         syncUtils.cleanupDuplicatePlaylistsSuspend()
-        "Checked for and removed any duplicate synced playlists."
+        context.getString(R.string.msg_yt_duplicates_checked)
     }
 
-    fun clearSyncedContent() = launchTask("Clearing synced YouTube content…") {
+    fun clearSyncedContent() = launchTask(context.getString(R.string.msg_yt_clearing_synced)) {
         syncUtils.clearAllSyncedContentSuspend()
-        "Cleared synced YouTube likes, library items and playlists from this phone."
+        context.getString(R.string.msg_yt_cleared_synced_content)
     }
 
     fun clearMessage() {
@@ -163,8 +166,8 @@ class YouTubeSyncManager @Inject constructor(
     private class SyncPreconditionException(message: String) : Exception(message)
 
     private suspend fun requireOnlineAndSignedIn() {
-        if (!syncUtils.hasYouTubeAccount()) throw SyncPreconditionException("Sign in to YouTube Music first.")
-        if (!context.isInternetConnected()) throw SyncPreconditionException("No internet connection. Changes are queued for when you're back online.")
+        if (!syncUtils.hasYouTubeAccount()) throw SyncPreconditionException(context.getString(R.string.msg_yt_sign_in_first))
+        if (!context.isInternetConnected()) throw SyncPreconditionException(context.getString(R.string.msg_yt_offline_queued))
     }
 
     private fun setLabel(label: String) {
@@ -179,13 +182,13 @@ class YouTubeSyncManager @Inject constructor(
             try {
                 message = block()
             } catch (e: CancellationException) {
-                message = "Stopped."
+                message = context.getString(R.string.import_progress_status_stopped)
                 throw e
             } catch (e: SyncPreconditionException) {
                 message = e.message
             } catch (e: Exception) {
                 Timber.e(e, "YouTube sync task failed")
-                message = "Something went wrong: ${e.message ?: e.javaClass.simpleName}"
+                message = context.getString(R.string.msg_yt_something_wrong, e.message ?: e.javaClass.simpleName)
             } finally {
                 val lastSynced = runCatching { context.dataStore.get(LastFullSyncKey, 0L) }.getOrDefault(0L)
                 _state.value = YtSyncState(

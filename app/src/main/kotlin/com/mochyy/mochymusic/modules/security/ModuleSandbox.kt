@@ -3,6 +3,9 @@
 package com.mochyy.mochymusic.modules.security
 
 import androidx.datastore.preferences.core.Preferences
+import androidx.annotation.StringRes
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.AlbumsFromLikedSongsKey
 import com.mochyy.mochymusic.constants.AnimationSpeedKey
 import com.mochyy.mochymusic.constants.AudioNormalizationKey
@@ -114,35 +117,46 @@ internal object ShaderSecurityGuard {
     private val NumericLiteral = Regex("""-?\d+""")
     private val EvalCall = Regex("""\.\s*eval\s*\(""")
 
+    private fun reason(@StringRes id: Int, fallback: String, vararg args: Any): String =
+        runCatching { App.string(id, *args) }.getOrDefault(fallback)
+
     /** returns null when safe, or a short reason why the shader was refused */
     fun validate(source: String): String? {
-        if (source.isBlank()) return "shader is empty"
-        if (source.toByteArray(Charsets.UTF_8).size > MaxShaderBytes) return "shader exceeds ${MaxShaderBytes / 1024} KB"
+        if (source.isBlank()) return reason(R.string.final_shader_empty, "shader is empty")
+        if (source.toByteArray(Charsets.UTF_8).size > MaxShaderBytes) {
+            return reason(R.string.final_shader_too_big, "shader exceeds ${MaxShaderBytes / 1024} KB", MaxShaderBytes / 1024)
+        }
         if (source.any { (it.code < 0x20 && it != '\n' && it != '\r' && it != '\t') || it.code == 0x7F }) {
-            return "shader contains illegal control characters"
+            return reason(R.string.final_shader_control_chars, "shader contains illegal control characters")
         }
         val stripped = stripComments(source)
         if (ForbiddenDirective.containsMatchIn(stripped)) {
-            return "preprocessor directive not allowed in module shader"
+            return reason(R.string.final_shader_directive, "preprocessor directive not allowed in module shader")
         }
         if (UnboundedLoop.containsMatchIn(stripped)) {
-            return "unbounded while/do loop not allowed in module shader"
+            return reason(R.string.final_shader_unbounded_while, "unbounded while/do loop not allowed in module shader")
         }
         val loops = ForHeader.findAll(stripped).toList()
         if (loops.size > MaxLoops) {
-            return "too many loops in module shader (max $MaxLoops)"
+            return reason(R.string.final_shader_too_many_loops, "too many loops in module shader (max $MaxLoops)", MaxLoops)
         }
         for (match in loops) {
             val cond = match.groupValues[2].trim()
-            if (cond.isEmpty()) return "unbounded for loop not allowed in module shader"
+            if (cond.isEmpty()) {
+                return reason(R.string.final_shader_unbounded_for, "unbounded for loop not allowed in module shader")
+            }
             val bounds = NumericLiteral.findAll(cond).mapNotNull { it.value.toIntOrNull() }.toList()
             if (bounds.any { abs(it) > MaxLoopIterations }) {
-                return "for loop bound exceeds sandbox limit ($MaxLoopIterations)"
+                return reason(
+                    R.string.final_shader_loop_bound,
+                    "for loop bound exceeds sandbox limit ($MaxLoopIterations)",
+                    MaxLoopIterations,
+                )
             }
         }
         val evals = EvalCall.findAll(stripped).count()
         if (evals > MaxEvalCalls) {
-            return "too many shader sample calls (max $MaxEvalCalls)"
+            return reason(R.string.final_shader_too_many_samples, "too many shader sample calls (max $MaxEvalCalls)", MaxEvalCalls)
         }
         return null
     }
@@ -336,12 +350,12 @@ internal object SafeAppSettings {
         Choice(
             "homestyle", "customisation", "Home style", "Top layout of the Home tab", HomeStyleKey,
             default = HomeStyle.MOCHYY.name,
-            options = HomeStyle.entries.map { it.name to it.displayName },
+            options = HomeStyle.entries.map { it.name to it.name },
         ),
         Choice(
             "playliststyle", "customisation", "Playlist style", "Header layout for playlists and albums", PlaylistStyleKey,
             default = PlaylistStyle.FLOW.name,
-            options = PlaylistStyle.entries.map { it.name to it.displayName },
+            options = PlaylistStyle.entries.map { it.name to it.name },
         ),
         Slider("coverrounding", "customisation", "Cover rounding", "Corner radius on album art", ThumbnailCornerRadiusKey, default = 16f, min = 0f, max = 45f, step = 1f, unit = "dp"),
         Choice(
@@ -379,7 +393,7 @@ internal object SafeAppSettings {
         Choice(
             "lyricsmotion", "lyrics", "Lyrics animation", "How the active line animates", LyricsMotionStyleKey,
             default = LyricsMotionStyle.MOTION.name,
-            options = LyricsMotionStyle.entries.map { it.name to it.displayName },
+            options = LyricsMotionStyle.entries.map { it.name to it.name },
         ),
         Toggle("lyricsbloom", "lyrics", "High quality bloom", "Extra soft glow pass on active lyrics", LyricsHighBloomKey, default = true),
         Toggle("lyricssoftlight", "lyrics", "Tinted lyrics", "Softly tint inactive lyrics with cover tones", LyricsSoftLightKey, default = true),
@@ -393,7 +407,7 @@ internal object SafeAppSettings {
         Toggle("youtubecaptiontranslation", "lyrics", "Translations from YouTube", "Use uploaded YouTube caption translations", YouTubeCaptionTranslationKey, default = true),
         Toggle("synclyricstovideo", "lyrics", "Sync lyrics to music videos", "Align lyric timestamps with video intros", SyncLyricsToVideoKey, default = false),
         Toggle("formatbadge", "now_playing", "Audio format badge", "Show codec badge beside the song title", ShowFormatBadgeKey, default = true),
-        Toggle("formatsamplerate", "now_playing", "Show sample rate", "Include sample rate in the format badge", ShowFormatSampleRateKey, default = false),
+        Toggle("formatsamplerate", "now_playing", "Show sample rate", "Include sample rate in the format badge", ShowFormatSampleRateKey, default = true),
 
         // canvas & video
         Toggle("animatedcanvas", "canvas", "Animated canvas", "Looping artwork motion on the player", CanvasThumbnailAnimationKey, default = true),

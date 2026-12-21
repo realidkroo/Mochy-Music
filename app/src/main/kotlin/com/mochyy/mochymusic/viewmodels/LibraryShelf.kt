@@ -2,7 +2,9 @@
 
 package com.mochyy.mochymusic.viewmodels
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.entities.Artist
 import com.mochyy.mochymusic.db.entities.Playlist
@@ -27,15 +29,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 // which slice, the key is its part of the routes and of the song lists' names and the label names the queue its songs play in
-enum class LibraryShelfKind(val key: String, val label: String) {
+enum class LibraryShelfKind(val key: String, @StringRes val labelRes: Int) {
     /** The user's own audio files, imported from the phone or its folders. */
-    Local("local", "Local"),
+    Local("local", R.string.ui_library_shelf_local),
 
     /** Songs the player kept whole in its cache while streaming them. */
-    Cached("cached", "Cached"),
+    Cached("cached", R.string.ui_library_shelf_cached),
 
     /** Songs downloaded for offline. */
-    Downloaded("downloaded", "Downloaded"),
+    Downloaded("downloaded", R.string.ui_library_shelf_downloaded),
 }
 
 // one slice of the library and everything that comes from its songs, refreshartists runs while the artists are watched for artists nothing else fetches pictures for

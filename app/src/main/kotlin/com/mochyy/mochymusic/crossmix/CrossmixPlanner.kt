@@ -1,7 +1,9 @@
 package com.mochyy.mochymusic.crossmix
 
+import android.content.Context
 import com.mochyy.mochymusic.constants.CrossmixLength
 import com.mochyy.mochymusic.lyrics.LyricsUtils
+import com.mochyy.mochymusic.mixit.MixItPlanner
 import com.mochyy.mochymusic.mixit.MixItSpec
 import kotlin.math.abs
 import kotlin.math.ln
@@ -47,7 +49,9 @@ data class CrossmixPlan(
     val effectiveTailBeats: Int get() = mixIt?.tailBeats ?: style.tailBeats
 
     /** display name for logs and status */
-    val displayLabel: String get() = mixIt?.label ?: style.label
+    fun displayLabel(context: Context): String = mixIt?.let {
+        MixItPlanner.transitionName(context, it.presetName, it.outEffect, it.inEffect, it.bassSwap)
+    } ?: style.label
 
     /** incoming media time heard at a transition beat */
     fun inMediaAt(beat: Float): Double = inCueMs + (beat - effectiveSwapBeat) * inMediaPerBeat

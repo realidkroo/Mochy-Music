@@ -385,7 +385,7 @@ private fun FindModulesContent(
                             if (firstId != null) {
                                 if (added.skipped.isNotEmpty()) {
                                     val lines = added.skipped.joinToString("\n") {
-                                        context.getString(R.string.modules_pack_skipped, it.name, it.reason.replaceFirstChar(Char::lowercase))
+                                        context.getString(R.string.modules_pack_skipped, it.name, plainBundledProblem(context, it.reason))
                                     }
                                     Toast.makeText(context, lines, Toast.LENGTH_LONG).show()
                                 }

@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.constants
 
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -12,6 +13,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.module.catalog.IpVersion
 
 val IsFirstRunKey = booleanPreferencesKey("isFirstRun")
@@ -57,10 +59,10 @@ val SwipeRightActionKey = stringPreferencesKey("swipeRightAction")
 val SwipeLeftActionKey = stringPreferencesKey("swipeLeftAction")
 
 // the top layout of the home tab, picked in customisation settings
-enum class HomeStyle(val displayName: String) {
-    MOCHYY("Mochyy"),
-    LISTEN_NOW("Listen now"),
-    HOP_IN("Hop in"),
+enum class HomeStyle(@StringRes val labelRes: Int) {
+    MOCHYY(R.string.final_home_style_mochyy),
+    LISTEN_NOW(R.string.final_home_style_listen_now),
+    HOP_IN(R.string.home_hop_in),
 }
 
 val HomeStyleKey = stringPreferencesKey("homeStyle")
@@ -68,10 +70,10 @@ val HomeSectionOrderKey = stringPreferencesKey("homeSectionOrder")
 val HomeHiddenSectionsKey = stringPreferencesKey("homeHiddenSections")
 
 // how playlist and album headers are laid out at the top of the page
-enum class PlaylistStyle(val displayName: String) {
-    FLOW("Flow"),
-    CLASSIC("Classic"),
-    MINIMAL("Minimal"),
+enum class PlaylistStyle(@StringRes val labelRes: Int) {
+    FLOW(R.string.final_playlist_style_flow),
+    CLASSIC(R.string.ps_ipod_classic),
+    MINIMAL(R.string.final_playlist_style_minimal),
 }
 
 val PlaylistStyleKey = stringPreferencesKey("playlistStyle")
@@ -773,24 +775,24 @@ enum class PlayerCoverStyle {
 }
 
 // whole player presets picked in the player selector, the flagship can be edited, the turntable has its disc label and the poster its visualizer, and the others are complete designs of their own that can each be turned sideways
-enum class PlayerStyle(val displayName: String, val selectorName: String) {
+enum class PlayerStyle(@StringRes val displayNameRes: Int, @StringRes val selectorNameRes: Int) {
     // the flagship as it is now: frosted cover fade, moving cover colours, the new buttons and bottom bar
-    FLAGSHIP("Flagship", "Flagship"),
+    FLAGSHIP(R.string.final_player_style_flagship, R.string.final_player_style_flagship),
     /** the flagship with a record player for its cover, whose arm is the seek bar */
-    TURNTABLE("Turntable", "Turntable"),
+    TURNTABLE(R.string.ps_cover_turntable, R.string.ps_cover_turntable),
     // the song's youtube video across the whole screen, turned sideways, with its lyrics in a pane
-    VIDEO("Full video", "Full video"),
+    VIDEO(R.string.video_mode, R.string.video_mode),
     // the ipod classic, click wheel and all, browsing the library from inside the player
-    IPOD("iPod", "iPod"),
-    POSTER("Poster", "Poster"),
-    TIMELINE("Timeline", "Timeline"),
-    LYRICS("Lyrics", "Lyrics stage"),
+    IPOD(R.string.final_player_style_ipod, R.string.final_player_style_ipod),
+    POSTER(R.string.final_player_style_poster, R.string.final_player_style_poster),
+    TIMELINE(R.string.final_player_style_timeline, R.string.final_player_style_timeline),
+    LYRICS(R.string.final_player_style_lyrics, R.string.final_player_style_lyrics_stage),
     // a big quiet clock for the nightstand, with the song a swipe away, that can stay up over the lock screen
-    BEDSIDE("Bedside clock", "Big clock"),
+    BEDSIDE(R.string.final_player_style_bedside_clock, R.string.final_player_style_big_clock),
     // the nightstand as two tiles side by side, the music on one and the lyrics or a clock on the other, each scrolled on its own
-    BEDSIDE_TILES("Bedside", "Bedside"),
+    BEDSIDE_TILES(R.string.final_player_style_bedside, R.string.final_player_style_bedside),
     // a look module's own player, drawn from its layout; kept last so the others keep their places, and only offered while such a module is on
-    MODULE("Module", "Module");
+    MODULE(R.string.final_player_style_module, R.string.final_player_style_module);
 
     val editable: Boolean get() = this == FLAGSHIP || this == TURNTABLE || this == POSTER || this == IPOD || isBedside
 
@@ -840,11 +842,11 @@ enum class PlayerStyle(val displayName: String, val selectorName: String) {
 val PlayerStyleKey = stringPreferencesKey("playerStyle")
 
 // lock screen players picked from the lock screen side of the selector pill; OFF keeps the phone's own lock screen
-enum class LockScreenStyle(val displayName: String, val selectorName: String) {
-    OFF("Off", "Off"),
-    FLAGSHIP("Flagship", "Flagship"),
-    TURNTABLE("Turntable", "Turntable"),
-    MODULE("Module", "Module");
+enum class LockScreenStyle(@StringRes val displayNameRes: Int, @StringRes val selectorNameRes: Int) {
+    OFF(R.string.link_transition_off, R.string.link_transition_off),
+    FLAGSHIP(R.string.final_player_style_flagship, R.string.final_player_style_flagship),
+    TURNTABLE(R.string.ps_cover_turntable, R.string.ps_cover_turntable),
+    MODULE(R.string.final_player_style_module, R.string.final_player_style_module);
 
     companion object {
         // built-in lock screen cards in the selector, Flagship and Turntable first and Off at the end
@@ -929,11 +931,11 @@ val PlayerMenuSlotsKey = stringPreferencesKey("playerMenuSlots")
 val PlayerSideButtonKey = stringPreferencesKey("playerSideButton")
 
 /** what sits at the bottom of the player, under the play buttons */
-enum class PlayerBottomBarStyle(val displayName: String) {
+enum class PlayerBottomBarStyle(@StringRes val displayNameRes: Int) {
     /** the lyrics and queue cards, one behind the other */
-    STACK("Stack"),
+    STACK(R.string.final_bottom_bar_stack),
     /** the phone's volume, with the lyrics and queue buttons under it */
-    VOLUME("Volume"),
+    VOLUME(R.string.volume),
 }
 
 val PlayerBottomBarStyleKey = stringPreferencesKey("playerBottomBarStyle")
@@ -1094,22 +1096,21 @@ val LyricsMotionStyleKey = stringPreferencesKey("lyricsMotionStyle")
 
 // risesWords: words rise and lines cascade (style 1's motion), shaded: the agsl glow and wave run on top
 enum class LyricsMotionStyle(
-    val displayName: String,
-    val description: String,
+    @StringRes val labelRes: Int,
     val risesWords: Boolean,
     val shaded: Boolean,
 ) {
     /** Style 1: words rise into place as they're sung, held notes swell and glow, lines cascade. */
-    MOTION("Style 1", "Words rise as they're sung, long notes swell, lines cascade", risesWords = true, shaded = true),
+    MOTION(R.string.appearance_style_1, risesWords = true, shaded = true),
 
     /** Style 2: the original - a wave across the sung letters, the list scrolls as one piece. */
-    LEGACY("Style 2", "The original wave across the sung letters", risesWords = false, shaded = true),
+    LEGACY(R.string.appearance_style_2, risesWords = false, shaded = true),
 
     // style 1 without the shader, for phones that struggle with it
-    BORING("Boring", "Style 1's rise, without the glow", risesWords = true, shaded = false),
+    BORING(R.string.customise_style_boring, risesWords = true, shaded = false),
 
     // style 2 without the shader, just the colour sweeping along
-    PLAIN("Plain", "Style 2's sweep, without the glow or the wave", risesWords = false, shaded = false);
+    PLAIN(R.string.customise_style_plain, risesWords = false, shaded = false);
 
     // the same motion with the shader switched off, used when moving people off the old shader switch
     val withoutShader: LyricsMotionStyle get() = if (risesWords) BORING else PLAIN

@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.importer.account
 
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -46,7 +48,7 @@ internal object AccountHttp {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        throw AccountImportException("Couldn't reach $service. Check your connection.")
+        throw AccountImportException(App.string(R.string.s3_account_cant_reach, service))
     }
 
     suspend fun post(url: String, headers: Map<String, String>, body: String, service: String): Response = try {
@@ -58,7 +60,7 @@ internal object AccountHttp {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        throw AccountImportException("Couldn't reach $service. Check your connection.")
+        throw AccountImportException(App.string(R.string.s3_account_cant_reach, service))
     }
 
     fun parse(body: String): JsonObject? = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
@@ -74,20 +76,20 @@ internal object AccountHttp {
             val response = get(url, headers, service)
             when {
                 response.status in 200..299 ->
-                    return parse(response.body) ?: throw AccountImportException("$service sent something we couldn't read.")
+                    return parse(response.body) ?: throw AccountImportException(App.string(R.string.s3_account_unreadable, service))
                 response.status == 429 || response.status == 502 || response.status == 503 -> {
                     val waitSeconds = (response.retryAfterSeconds ?: (2L shl attempt)).coerceIn(1, 30)
                     delay(waitSeconds * 1000)
                 }
                 response.status == 401 ->
-                    throw AccountImportException("$service signed you out. Sign in again.", signedOut = true)
+                    throw AccountImportException(App.string(R.string.s3_account_signed_out, service), signedOut = true)
                 response.status == 404 && notFoundAsNull -> return null
                 response.status == 403 ->
-                    throw AccountImportException("$service won't share this one (403).")
-                else -> throw AccountImportException("$service answered with an error (${response.status}).")
+                    throw AccountImportException(App.string(R.string.s3_account_forbidden, service))
+                else -> throw AccountImportException(App.string(R.string.s3_account_error, service, response.status))
             }
         }
-        throw AccountImportException("$service is busy right now. Try again in a minute.")
+        throw AccountImportException(App.string(R.string.s3_account_busy, service))
     }
 
     private const val MAX_ATTEMPTS = 5

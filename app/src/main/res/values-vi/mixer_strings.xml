@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- mixer entry card on audio fx -->
+    <string name="mixer_card_title">Bộ trộn âm thanh</string>
+    <string name="mixer_open">Mở</string>
+    <plurals name="mixer_effect_count">
+        <item quantity="one">%d hiệu ứng</item>
+        <item quantity="other">%d hiệu ứng</item>
+    </plurals>
+
+    <!-- mixer page -->
+    <string name="mixer_back_audio_fx">Hiệu ứng âm thanh</string>
+    <string name="mixer_switch">Bộ trộn âm thanh</string>
+    <string name="mixer_mixes">Cài đặt sẵn</string>
+    <string name="mixer_save_mix">Lưu</string>
+    <string name="mixer_save_mix_hint">Tên cài đặt sẵn</string>
+    <string name="mixer_reset_mix">Đặt lại</string>
+    <string name="mixer_delete_mix">Xóa</string>
+    <string name="mixer_rename_mix">Đổi tên</string>
+    <string name="mixer_buses">Kênh</string>
+    <string name="mixer_add_bus">Mới</string>
+    <string name="mixer_bus_name">Kênh %1$d</string>
+    <string name="mixer_master">Master</string>
+    <string name="mixer_mute">M</string>
+    <string name="mixer_solo">S</string>
+    <string name="mixer_mute_label">Tắt tiếng</string>
+    <string name="mixer_solo_label">Nghe riêng</string>
+    <string name="mixer_takes_song">Đầu vào</string>
+    <string name="mixer_strip_fx">FX</string>
+    <string name="mixer_strip_fx_count">%1$d FX</string>
+    <string name="mixer_fader_label">Mức âm %1$s</string>
+    <string name="mixer_pan_label">Pan %1$s</string>
+    <string name="mixer_clip">Clip</string>
+    <string name="mixer_db">%1$s dB</string>
+
+    <!-- loudness -->
+    <string name="mixer_loudness">Độ lớn âm</string>
+    <string name="mixer_lufs_momentary">Tức thời</string>
+    <string name="mixer_lufs_short">Ngắn</string>
+    <string name="mixer_lufs_integrated">Tích hợp</string>
+    <string name="mixer_lufs_range">Phạm vi</string>
+    <string name="mixer_true_peak">Đỉnh thật</string>
+    <string name="mixer_loudness_reset">Đặt lại</string>
+
+    <!-- sends -->
+    <string name="mixer_routing">Đường gửi</string>
+    <string name="mixer_send_to">Tới %1$s</string>
+
+    <!-- channel / effects chain page -->
+    <string name="mixer_bus_title">Hiệu ứng</string>
+    <string name="mixer_bus_settings">Kênh</string>
+    <string name="mixer_bus_input">Đầu vào bài hát</string>
+    <string name="mixer_bus_focus">Tập trung</string>
+    <string name="mixer_focus_all">Toàn bộ bản trộn</string>
+    <string name="mixer_focus_mid">Giữa (Mid)</string>
+    <string name="mixer_focus_side">Hai bên</string>
+    <string name="mixer_focus_left">Trái</string>
+    <string name="mixer_focus_right">Phải</string>
+    <string name="mixer_focus_centre">Kênh giữa</string>
+    <string name="mixer_focus_lfe">Loa siêu trầm</string>
+    <string name="mixer_focus_rear">Phía sau</string>
+    <string name="mixer_focus_surround">Vòm</string>
+    <string name="mixer_focus_top_front">Trên trước</string>
+    <string name="mixer_focus_top_rear">Trên sau</string>
+    <string name="mixer_bus_name_hint">Đổi tên</string>
+    <string name="mixer_bus_colour">Màu</string>
+    <string name="mixer_remove_bus">Gỡ bỏ</string>
+    <string name="mixer_effects">Hiệu ứng</string>
+    <string name="mixer_no_effects">Không có hiệu ứng</string>
+    <string name="mixer_add_effect">Thêm hiệu ứng</string>
+    <string name="mixer_effects_full">Đã đạt giới hạn hiệu ứng</string>
+
+    <!-- effect slot -->
+    <string name="mixer_move_up">Chuyển lên</string>
+    <string name="mixer_move_down">Chuyển xuống</string>
+    <string name="mixer_remove_effect">Gỡ bỏ</string>
+    <string name="mixer_slot_missing">Thiếu hiệu ứng</string>
+    <string name="mixer_slot_missing_body">Mô-đun đã tắt hoặc bị gỡ</string>
+    <string name="mixer_decay_whole">Độ ngân</string>
+    <string name="mixer_decay_bass">Bass</string>
+    <string name="mixer_decay_treble">Treble</string>
+    <string name="mixer_decay_long">dài</string>
+    <string name="mixer_problem_compile">Lỗi biên dịch: %1$s</string>
+    <string name="mixer_problem_slow">Đã tạm dừng (giới hạn CPU)</string>
+    <string name="mixer_problem_numbers">Đã tắt tiếng vì đầu ra không hợp lệ</string>
+    <string name="mixer_problem_no_sample">Thiếu phần @sample</string>
+    <string name="mixer_problem_memory">Hết bộ nhớ</string>
+    <string name="mixer_problem_other">Hiệu ứng không khởi động được</string>
+    <string name="mixer_problem_resume">Tiếp tục</string>
+    <string name="mixer_edit_script">Chỉnh sửa script</string>
+    <string name="mixer_console_show">Bảng điều khiển</string>
+    <string name="mixer_console_hide">Ẩn bảng điều khiển</string>
+    <string name="mixer_console_empty">Không có đầu ra</string>
+
+    <!-- add effect sheet -->
+    <string name="mixer_add_title">Thêm hiệu ứng</string>
+    <string name="mixer_add_scripts">Script</string>
+    <string name="mixer_new_script">Script mới</string>
+    <string name="mixer_open_script">Nhập tệp .eel</string>
+    <string name="mixer_from_module">%1$s</string>
+    <string name="mixer_script_unreadable">Không mở được tệp .eel</string>
+
+    <!-- script editor -->
+    <string name="liveprog_page_title">Trình soạn script</string>
+    <string name="liveprog_name_hint">Tên script</string>
+    <string name="liveprog_check">Kiểm tra</string>
+    <string name="liveprog_apply">Áp dụng</string>
+    <string name="liveprog_builds">OK</string>
+    <string name="liveprog_save_file">Xuất</string>
+    <string name="liveprog_saved">Đã lưu</string>
+    <string name="liveprog_no_knobs">Không có núm vặn</string>
+    <plurals name="liveprog_knobs_found">
+        <item quantity="one">%d núm vặn</item>
+        <item quantity="other">%d núm vặn</item>
+    </plurals>
+    <string name="liveprog_unsaved">Chưa lưu</string>
+</resources>

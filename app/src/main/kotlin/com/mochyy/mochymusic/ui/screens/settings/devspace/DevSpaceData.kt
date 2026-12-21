@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.devspace
 
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.core.updater.GithubOwner
 import com.mochyy.mochymusic.core.updater.GithubRepo
 import kotlinx.coroutines.Dispatchers
@@ -53,12 +54,12 @@ data class DevSpaceStats(
 object DevSpaceRepository {
     private val stats = MutableStateFlow<DevSpaceStats?>(null)
     private val loadingFlag = MutableStateFlow(false)
-    private val errorFlag = MutableStateFlow<String?>(null)
+    private val errorFlag = MutableStateFlow<Int?>(null)
     private val mutex = Mutex()
 
     val current: StateFlow<DevSpaceStats?> = stats.asStateFlow()
     val loading: StateFlow<Boolean> = loadingFlag.asStateFlow()
-    val error: StateFlow<String?> = errorFlag.asStateFlow()
+    val error: StateFlow<Int?> = errorFlag.asStateFlow()
 
     private const val Api = "https://api.github.com"
     private const val Repo = "$GithubOwner/$GithubRepo"
@@ -73,14 +74,14 @@ object DevSpaceRepository {
         try {
             val since = DateTimeFormatter.ISO_INSTANT.format(Instant.ofEpochMilli(sinceMillis))
             val old = stats.value ?: DevSpaceStats()
-            var failure: String? = null
+            var failure: Int? = null
             fun <T> guarded(block: () -> T): T? = try {
                 block()
             } catch (e: RateLimited) {
-                failure = "GitHub's rate limit is reached, try again in a few minutes"
+                failure = R.string.s3_dev_rate_limited
                 null
             } catch (e: Exception) {
-                failure = failure ?: "Couldn't reach GitHub"
+                failure = failure ?: R.string.dev_couldnt_reach_github
                 null
             }
 

@@ -136,6 +136,39 @@ internal val LocalizedSettingsTitles = mapOf(
     "Swipe left" to R.string.customise_swipe_left,
     "Swipe down anywhere to close" to R.string.customise_swipe_down_anywhere,
     "Open with your finger" to R.string.customise_swipe_up_follows,
+    "Preload from source modules" to R.string.settings_preload_modules,
+    "Preload the whole next song" to R.string.settings_preload_whole,
+    "Whole song on mobile data" to R.string.final_settings_search_preload_whole_mobile,
+    "Songs ahead to preload" to R.string.settings_preload_ahead,
+    "Seconds of next song to preload" to R.string.settings_preload_seconds,
+    "Songs ahead on mobile data" to R.string.final_settings_search_preload_ahead_mobile,
+    "Seconds on mobile data" to R.string.final_settings_search_preload_seconds_mobile,
+    "Transition" to R.string.lab_transition,
+    "Blend skips" to R.string.settings_blend_skips,
+    "Equalizer" to R.string.lab_equalizer,
+    "AutoEQ" to R.string.eqx_tab_autoeq,
+    "Reverb" to R.string.lab_effect_reverb,
+    "Loudness" to R.string.lab_effect_loudness,
+    "Audio Normalization" to R.string.audio_normalization,
+    "Spatial audio" to R.string.fx_spatial_title,
+    "Playback speed" to R.string.fx_speed_title,
+    "Exponential volume" to R.string.fx_volume_title,
+    "Provider order" to R.string.final_settings_search_provider_order,
+    "Now Playing" to R.string.now_playing,
+    "Send likes" to R.string.scrobble_send_likes,
+    "Music cache limit" to R.string.storage_cache_limit,
+    "Manage downloads" to R.string.storage_manage_downloads,
+    "Remove all downloads" to R.string.storage_remove_downloads,
+    "Device integration" to R.string.devices_title,
+    "Import & sync" to R.string.experimental_import_sync_title,
+    "Big disc cover styles" to R.string.experimental_big_disc_title,
+    "Music haptics" to R.string.experimental_music_haptics_title,
+    "Cipher" to R.string.experimental_cipher_title,
+    "Playback diagnostics" to R.string.experimental_playback_diagnostics_title,
+    "Repeat initial setup" to R.string.experimental_repeat_setup_title,
+    "Cache floatie" to R.string.experimental_cache_floatie_title,
+    "Show where songs play from" to R.string.experimental_show_stream_source_title,
+    "Force playback" to R.string.experimental_force_playback_title,
 )
 
 internal val LocalizedSettingsPages = mapOf(
@@ -149,6 +182,9 @@ internal val LocalizedSettingsPages = mapOf(
     "Audio Quality" to R.string.aq_page_title,
     "Modules" to R.string.settings_modules_category,
     "Integrations" to R.string.integrations,
+    "Module Manager" to R.string.final_settings_search_page_module_manager,
+    "Experimental" to R.string.experimental_settings_title,
+    "Import & sync" to R.string.experimental_import_sync_title,
 )
 
 internal val SettingsIndex = listOf(
@@ -192,6 +228,8 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Override lyrics sorting", "App behaviour", "general_settings", "lyrics sources provider order sort priority duet word sync apple music", R.string.settings_lyrics_sources),
     SettingsEntry("Hide AI music", "App behaviour", "general_settings", "ai artificial intelligence generated cover suno udio slop filter recommendations radio autoplay home", R.string.settings_hide_ai_music),
     SettingsEntry("Artists you marked as AI", "App behaviour", "general_settings", "ai artists hidden blocked marked show again unblock recommendations", R.string.settings_ai_artists),
+    SettingsEntry("Blocked artists", "App behaviour", "general_settings", "block blocked artists hide unblock recommendations dont recommend", R.string.blocked_artists_title),
+    SettingsEntry("Chy'Logs", "App behaviour", "general_settings", "logs log logcat debug crash anr playback report bug chylog", R.string.chylog_title),
 
     // Playback
     SettingsEntry("Playback", "Playback", PlaybackSettingsRoute, "background bluetooth shuffle skip silence mute queue failure"),

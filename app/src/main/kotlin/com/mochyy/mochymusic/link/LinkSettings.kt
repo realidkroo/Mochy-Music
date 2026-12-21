@@ -251,7 +251,7 @@ internal class LinkSettings(context: Context) {
             section = R.string.link_section_player,
             title = R.string.link_setting_player_style,
             follows = false,
-            options = { context, _ -> stylesOn(context).map { it.name to it.selectorName } },
+            options = { context, _ -> stylesOn(context).map { it.name to context.getString(it.selectorNameRes) } },
             read = { prefs, _ -> prefs[PlayerStyleKey] ?: PlayerStyle.FLAGSHIP.name },
             write = { context, _, value ->
                 val style = stylesOn(context).first { it.name == value }

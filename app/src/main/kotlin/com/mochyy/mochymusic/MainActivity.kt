@@ -1189,25 +1189,26 @@ class MainActivity : ComponentActivity() {
                                             derivedStateOf { playerBottomSheetState.progress >= 0.6f }
                                         }
                                         // the bar slides away as the player opens, and freezes translation past 0.6 once alpha reaches 0 so invisible chrome stops moving and firing layout callbacks
-                                        val barMotion = Modifier
+                                        val barVisual = Modifier
                                             .align(Alignment.BottomCenter)
                                             .launchRise(order = 3)
                                             .height(bottomInset + navPadding)
-                                            // the fading tabs ignore taps once the player starts opening, checked as each touch comes in
-                                            .pointerInput(playerBottomSheetState) {
-                                                awaitPointerEventScope {
-                                                    while (true) {
-                                                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                                                        if (playerBottomSheetState.progress > 0.01f) event.changes.forEach { it.consume() }
-                                                    }
-                                                }
-                                            }
                                             .graphicsLayer {
                                                 val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
                                                 val a = (1f - progress / 0.6f).coerceIn(0f, 1f)
                                                 alpha = a
                                                 translationY = navBarTotalHeight.toPx() * progress.coerceAtMost(0.6f)
                                             }
+                                        // the fading tabs ignore taps once the player starts opening, checked as each touch comes in; kept off the wide bar's full-width wrapper boxes so they never swallow touches meant for siblings underneath
+                                        val barTapGuard = Modifier.pointerInput(playerBottomSheetState) {
+                                            awaitPointerEventScope {
+                                                while (true) {
+                                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                    if (playerBottomSheetState.progress > 0.01f) event.changes.forEach { it.consume() }
+                                                }
+                                            }
+                                        }
+                                        val barMotion = barVisual.then(barTapGuard)
                                         val chromeObscured = remember(chromeHidden) { { chromeHidden.value } }
                                         val withPlayerNow: (() -> Float)? = if (wideBar != null) {
                                             // the wide pill shrinks onto the tabs while nothing is playing, only allocated on tablets/landscape
@@ -1224,7 +1225,7 @@ class MainActivity : ComponentActivity() {
                                                 bar = wideBar,
                                                 withPlayer = withPlayerNow,
                                                 pureBlack = pureBlack,
-                                                modifier = barMotion.fillMaxWidth(),
+                                                modifier = barVisual.fillMaxWidth(),
                                                 obscured = chromeObscured,
                                             )
                                         }
@@ -1275,14 +1276,16 @@ class MainActivity : ComponentActivity() {
                                                     selectedTabRoute = selectedTabRoute,
                                                     onItemClick = onNavItemClick,
                                                     onSearchDoubleTap = onSearchDoubleTap,
-                                                    modifier = barMotion.fillMaxWidth(),
+                                                    modifier = barVisual.fillMaxWidth(),
+                                                    rowModifier = barTapGuard,
                                                 )
                                             }
                                             com.mochyy.mochymusic.ui.component.WideBarExtras(
                                                 bar = wideBar,
                                                 withPlayer = withPlayerNow,
                                                 shown = !playerBottomSheetState.isDismissed,
-                                                modifier = barMotion.fillMaxWidth(),
+                                                modifier = barVisual.fillMaxWidth(),
+                                                rowModifier = barTapGuard,
                                             )
                                         } else {
                                             // isolate nav route reads here so switching tabs only recomposes the bar, never the player sheet
@@ -1769,7 +1772,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
             com.mochyy.mochymusic.ui.component.TopToaster.show(
-                if (done == 0) "Couldn't import that" else "Imported $done song${if (done != 1) "s" else ""} to Mochy",
+                if (done == 0) {
+                    getString(R.string.final_shared_audio_import_failed)
+                } else {
+                    resources.getQuantityString(R.plurals.final_shared_audio_imported, done, done)
+                },
             )
         }
         return true

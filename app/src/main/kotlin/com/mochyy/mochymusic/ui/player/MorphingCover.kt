@@ -2264,7 +2264,7 @@ private class CanvasMirror {
     var ready by mutableStateOf(false)
 }
 
-// the cover's canvas over the picture, built once the open spring has nearly settled and kept until the sheet is down, closing it fades with the sheet and stops playing once gone
+// the cover's canvas over the picture, built once the open spring has nearly settled and kept until the sheet is down, closing the sheet or opening a page fades it out and it stops playing once gone
 @Composable
 private fun CoverCanvasLayer(
     trackInfo: TrackInfo,
@@ -2344,7 +2344,8 @@ private fun CoverCanvasLayer(
             sampleActive = { !appObscured.value && progressProvider() > 0.98f && lyricsProgressProvider() < 0.85f },
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = sheetFade(progressProvider()) }
+                // gone under the lyrics and queue pages like the video, so their header shows the still cover instead of a frozen frame
+                .graphicsLayer { alpha = sheetFade(progressProvider()) * (1f - lyricsProgressProvider()).coerceIn(0f, 1f) }
                 // recorded only once it has a frame, until then the mirror keeps the last song's
                 .then(if (mirror != null) Modifier.glassRoot(mirror.glass, isActive = { playing && mirror.ready && !appObscured.value && lyricsProgressProvider() < 0.92f }) else Modifier)
         )
