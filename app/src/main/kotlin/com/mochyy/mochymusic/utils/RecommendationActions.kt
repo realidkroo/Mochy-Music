@@ -30,4 +30,16 @@ object RecommendationActions {
             onAction = { BlockedArtists.unblock(added) },
         )
     }
+
+    // letting a blocked artist back in, from the same menu that blocked them; undo blocks them again
+    fun unblockArtist(context: Context, artist: MediaMetadata.Artist, thumbnail: String?) {
+        BlockedArtists.unblock(artist)
+        TopToaster.show(
+            text = context.getString(R.string.unblock_artist_done, artist.name),
+            thumbnail = thumbnail,
+            iconRes = R.drawable.block,
+            actionLabel = context.getString(R.string.undo),
+            onAction = { BlockedArtists.block(listOf(artist)) },
+        )
+    }
 }

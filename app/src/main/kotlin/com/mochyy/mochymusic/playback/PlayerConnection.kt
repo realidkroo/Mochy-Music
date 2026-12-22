@@ -881,6 +881,13 @@ class PlayerConnection(
         seekToNext()
     }
 
+    // letting the playing song's main artist back in; the song itself keeps playing
+    fun unblockCurrentArtist() {
+        val metadata = player.currentMetadata ?: return
+        val artist = metadata.artists.firstOrNull { it.name.isNotBlank() } ?: return
+        RecommendationActions.unblockArtist(context, artist, metadata.thumbnailUrl)
+    }
+
     // the playing song's artists count as ai from now on, so home, radio and autoplay leave them out, and we skip past the song right away
     fun markCurrentAsAi() {
         val metadata = player.currentMetadata ?: return

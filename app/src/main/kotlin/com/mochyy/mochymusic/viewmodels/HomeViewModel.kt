@@ -53,6 +53,7 @@ import com.mochyy.mochymusic.utils.HomeVideo
 import com.mochyy.mochymusic.utils.AiMusicFilter
 import com.mochyy.mochymusic.utils.NotRecommended
 import com.mochyy.mochymusic.utils.HistoryActions
+import com.mochyy.mochymusic.utils.BlockedArtists
 import com.mochyy.mochymusic.utils.RecommendationFilter
 import com.mochyy.mochymusic.utils.isAiMusic
 import com.mochyy.mochymusic.utils.withoutAi
@@ -1381,6 +1382,31 @@ class HomeViewModel @Inject constructor(
                 else row.copy(items = row.items.filterNot(RecommendationFilter::unwanted)).takeIf { it.items.isNotEmpty() }
             }
         }
+        // the category rows ("try something new", "because you listen to", "more like") and the rest of home's recommendation shelves follow the same rule, a row seeded by a blocked artist goes entirely
+        homeCategories.keepWanted { rows ->
+            rows?.mapNotNull { row ->
+                val endpoint = row.endpoint
+                if (endpoint?.isArtistEndpoint == true && BlockedArtists.blocks(endpoint.browseId, row.title)) null
+                else row.copy(items = row.items.filterNot(RecommendationFilter::unwanted)).takeIf { it.items.isNotEmpty() }
+            }
+        }
+        explorePage.keepWanted { page ->
+            page?.copy(newReleaseAlbums = page.newReleaseAlbums.filterNot(RecommendationFilter::unwanted))
+        }
+        communityPlaylists.keepWanted { playlists ->
+            playlists?.mapNotNull { item ->
+                item.copy(songs = item.songs.filterNot(RecommendationFilter::unwanted)).takeIf { it.songs.isNotEmpty() }
+            }
+        }
+        liveShows.keepWanted { it?.filterNot { video -> RecommendationFilter.unwanted(video.item) } }
+        musicVideos.keepWanted { it?.filterNot { video -> RecommendationFilter.unwanted(video.item) } }
+        artistListItems.keepWanted { groups ->
+            groups?.mapNotNull { group ->
+                if (BlockedArtists.blocks(group.artistId, group.artistName)) null
+                else group.copy(items = group.items.filterNot(RecommendationFilter::unwanted)).takeIf { it.items.isNotEmpty() }
+            }
+        }
+        starterSongs.keepWanted { it?.filterNot { starter -> RecommendationFilter.unwanted(starter.song) } }
         // sections stay in place even when emptied, the promoted and video rows are picked by their index
         homePage.keepWanted { page ->
             page?.copy(sections = page.sections.map { section ->
