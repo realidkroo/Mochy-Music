@@ -1,9 +1,18 @@
 package com.mochyy.mochymusic.ui.player.lockscreen
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -20,8 +29,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.mochyy.mochymusic.LocalPlayerConnection
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.LockScreenIosCardShowCodecBadgeKey
 import com.mochyy.mochymusic.constants.LockScreenIosCardShowLyricsKey
 import com.mochyy.mochymusic.constants.LockScreenIosCardSurfaceStyleKey
@@ -49,8 +62,8 @@ import com.mochyy.mochymusic.utils.rememberPreference
  * iOS-style expanded player lock screen preset ("IOS_CARD"):
  * 3 clear zones:
  * 1. Top prominent clock & date header.
- * 2. Center square artwork card with smooth rounded corners.
- * 3. Compact frosted/glass/solid bottom card with left-aligned title/artist, like button, progress with times, and centered transport row.
+ * 2. Center square artwork card with smooth rounded corners matching the card junction.
+ * 3. Compact frosted/glass/solid bottom card with left-aligned title/artist, high-contrast like button, progress with times, and centered transport row.
  */
 @Composable
 fun IosCardLockScreen(
@@ -164,18 +177,18 @@ fun IosCardLockScreen(
                 Spacer(Modifier.height(10.dp))
             }
 
-            // Zones 2 & 3: Unified Media Block (Artwork Cover + Bottom Card sharing exact same width)
+            // Zones 2 & 3: Unified Media Block with matching radii (no micro-halos)
             Column(
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                // Zone 2: Square Artwork Card
+                // Zone 2: Square Artwork Card with matching bottom corners
                 val coverSize = (w - 48.dp).coerceIn(210.dp, 330.dp)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(coverSize)
-                        .shadow(elevation = 16.dp, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 16.dp, bottomEnd = 16.dp))
-                        .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 16.dp, bottomEnd = 16.dp))
+                        .shadow(elevation = 16.dp, shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 10.dp, bottomEnd = 10.dp))
+                        .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 10.dp, bottomEnd = 10.dp))
                         .background(Color(0xFF1E2026)),
                 ) {
                     if (artworkUrl != null) {
@@ -190,31 +203,31 @@ fun IosCardLockScreen(
                     }
                 }
 
-                // Minimal distance (4.dp) between artwork cover and bottom card
-                Spacer(Modifier.height(4.dp))
+                // Zero distance with matching top corners on card to prevent micro-halos
+                Spacer(Modifier.height(0.dp))
 
-                // Zone 3: Bottom Frosted Card (left-aligned title/artist, like button, progress with times, centered transport)
+                // Zone 3: Bottom Frosted Card with matching top corners
                 val cardBackground = when (surfaceStyle) {
                     "GLASS" -> Color.White.copy(alpha = 0.08f)
                     "SOLID" -> Color(0xFF16181D).copy(alpha = 0.88f)
                     else -> Color.White.copy(alpha = 0.14f) // FROSTED
                 }
                 val cardBorder = when (surfaceStyle) {
-                    "GLASS" -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.05f)))
-                    "SOLID" -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.03f)))
-                    else -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.10f)))
+                    "GLASS" -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.06f)))
+                    "SOLID" -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.04f)))
+                    else -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.12f)))
                 }
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 26.dp, bottomEnd = 26.dp))
+                        .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 28.dp, bottomEnd = 28.dp))
                         .background(cardBackground)
-                        .border(width = 1.dp, brush = cardBorder, shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 26.dp, bottomEnd = 26.dp))
+                        .border(width = 1.dp, brush = cardBorder, shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 28.dp, bottomEnd = 28.dp))
                         .padding(horizontal = 20.dp, vertical = 18.dp),
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        // Left-aligned Title & Artist + Like Button on right
+                        // Left-aligned Title & Artist + High-Contrast Like Button on right
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth(),
@@ -259,7 +272,7 @@ fun IosCardLockScreen(
                                 }
                             }
                             Spacer(Modifier.width(12.dp))
-                            FlagshipLockLikeButton(
+                            IosCardHighContrastLikeButton(
                                 liked = track.liked,
                                 enabled = live,
                                 onClick = { connection?.toggleLike() },
@@ -325,6 +338,58 @@ fun IosCardLockScreen(
                 }
             }
         }
+    }
+}
+
+// High-contrast like button with increased translucent background opacity and subtle white border for clear visibility on bright/brown album covers
+@Composable
+private fun IosCardHighContrastLikeButton(
+    liked: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.82f else 1f,
+        animationSpec = spring(dampingRatio = 0.52f, stiffness = 700f),
+        label = "iosLikePress",
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (liked) Color.White else Color.White.copy(alpha = 0.32f),
+        animationSpec = tween(200),
+        label = "iosLikeContainer",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (liked) Color(0xFF141416) else Color.White,
+        animationSpec = tween(200),
+        label = "iosLikeTint",
+    )
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(32.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(containerColor)
+            .border(width = 0.75.dp, color = Color.White.copy(alpha = 0.38f), shape = CircleShape)
+            .then(
+                if (enabled) Modifier.clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                ) else Modifier
+            ),
+    ) {
+        Icon(
+            painter = painterResource(if (liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill),
+            contentDescription = stringResource(R.string.ps_action_like),
+            tint = iconTint,
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 
