@@ -376,7 +376,7 @@ fun FlagshipLockScreen(
 
 // circular like button on the right of the title row matching the flagship player's heart pill
 @Composable
-private fun FlagshipLockLikeButton(
+internal fun FlagshipLockLikeButton(
     liked: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -427,7 +427,7 @@ private fun FlagshipLockLikeButton(
 
 // clean pill progress bar with direct drag & tap seek on the lock screen
 @Composable
-private fun LockScreenProgressBar(
+internal fun LockScreenProgressBar(
     position: LivePosition,
     duration: Long,
     interactive: Boolean,
