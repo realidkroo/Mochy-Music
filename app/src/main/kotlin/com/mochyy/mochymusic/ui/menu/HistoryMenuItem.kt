@@ -16,7 +16,8 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.Material3MenuItemData
 import com.mochyy.mochymusic.utils.HistoryActions
 
-// remove from history for any song menu, not just the history screen: shown when the song has plays to remove, or when the caller already knows it does (a history row, a remote history token); onRemoved carries that caller's extra half, like telling youtube, which undo does not take back
+// Shown when the song has plays to remove, or forceShow when the caller knows it does.
+// onRemoved is the caller's extra half (e.g. telling YouTube); undo does not take it back.
 @Composable
 fun removeFromHistoryMenuItem(
     songId: String,

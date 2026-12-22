@@ -41,7 +41,6 @@ fun recommendationMenuItems(
     }
 }
 
-// block or unblock, whichever the artist is not right now, so a blocked artist's menu is also where they come back
 @Composable
 fun blockArtistMenuItem(artist: MediaMetadata.Artist, thumbnail: String?, onDismiss: () -> Unit): Material3MenuItemData {
     val context = LocalContext.current

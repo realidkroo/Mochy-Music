@@ -31,7 +31,6 @@ object RecommendationActions {
         )
     }
 
-    // letting a blocked artist back in, from the same menu that blocked them; undo blocks them again
     fun unblockArtist(context: Context, artist: MediaMetadata.Artist, thumbnail: String?) {
         BlockedArtists.unblock(artist)
         TopToaster.show(

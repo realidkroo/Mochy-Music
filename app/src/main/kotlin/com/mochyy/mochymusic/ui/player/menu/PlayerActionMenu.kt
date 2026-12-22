@@ -622,7 +622,6 @@ fun PlayerActionMenu(
                         },
                     )
                 }
-                // the playing song's main artist can be blocked, nothing of theirs gets recommended again; a blocked one can be let back in here
                 if (steered == null && mainArtist != null) {
                     val isBlocked = isMainArtistBlocked
                     Spacer(modifier = Modifier.height(8.dp))
