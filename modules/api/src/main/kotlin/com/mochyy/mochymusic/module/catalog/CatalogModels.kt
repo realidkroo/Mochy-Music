@@ -95,6 +95,8 @@ data class WatchEndpoint(
         const val MUSIC_VIDEO_TYPE_OMV = "MUSIC_VIDEO_TYPE_OMV"
         const val MUSIC_VIDEO_TYPE_UGC = "MUSIC_VIDEO_TYPE_UGC"
         const val MUSIC_VIDEO_TYPE_ATV = "MUSIC_VIDEO_TYPE_ATV"
+        // podcast episodes are audio shows, not music videos; YouTube gives them their own type
+        const val MUSIC_VIDEO_TYPE_PODCAST_EPISODE = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
     }
 }
 
@@ -117,6 +119,7 @@ data class BrowseEndpoint(
         const val MUSIC_PAGE_TYPE_USER_CHANNEL = "MUSIC_PAGE_TYPE_USER_CHANNEL"
         const val MUSIC_PAGE_TYPE_TRACK_LYRICS = "MUSIC_PAGE_TYPE_TRACK_LYRICS"
         const val MUSIC_PAGE_TYPE_TRACK_RELATED = "MUSIC_PAGE_TYPE_TRACK_RELATED"
+        const val MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE = "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE"
     }
 }
 
@@ -162,7 +165,13 @@ data class SongItem(
     val externalShareUrl: String? = null,
 ) : CatalogItem() {
     val isVideoSong: Boolean
-        get() = musicVideoType != null && musicVideoType != WatchEndpoint.MUSIC_VIDEO_TYPE_ATV
+        get() = musicVideoType != null &&
+            musicVideoType != WatchEndpoint.MUSIC_VIDEO_TYPE_ATV &&
+            musicVideoType != WatchEndpoint.MUSIC_VIDEO_TYPE_PODCAST_EPISODE
+
+    // podcast episodes play like songs but YouTube labels them so a player can show the show name
+    val isPodcastEpisode: Boolean
+        get() = musicVideoType == WatchEndpoint.MUSIC_VIDEO_TYPE_PODCAST_EPISODE
 
     override val shareLink: String
         get() = externalShareUrl.orEmpty()
@@ -226,6 +235,8 @@ data class SearchFilter(val value: String) {
         val FILTER_ARTIST = SearchFilter("EgWKAQIgAWoKEAkQChAFEAMQBA%3D%3D")
         val FILTER_FEATURED_PLAYLIST = SearchFilter("EgeKAQQoADgBagwQDhAKEAMQBRAJEAQ%3D")
         val FILTER_COMMUNITY_PLAYLIST = SearchFilter("EgeKAQQoAEABagoQAxAEEAoQCRAF")
+        // podcast episodes, the same param music.youtube.com sends for its Episodes chip
+        val FILTER_EPISODES = SearchFilter("EgWKAQJIAWoKEAkQChAFEAMQBA%3D%3D")
     }
 }
 

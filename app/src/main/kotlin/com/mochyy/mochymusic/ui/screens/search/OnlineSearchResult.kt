@@ -79,6 +79,7 @@ import com.mochyy.mochymusic.module.IntegrationTrack
 import com.mochyy.mochymusic.module.catalog.SearchFilter.Companion.FILTER_ALBUM
 import com.mochyy.mochymusic.module.catalog.SearchFilter.Companion.FILTER_ARTIST
 import com.mochyy.mochymusic.module.catalog.SearchFilter.Companion.FILTER_COMMUNITY_PLAYLIST
+import com.mochyy.mochymusic.module.catalog.SearchFilter.Companion.FILTER_EPISODES
 import com.mochyy.mochymusic.module.catalog.SearchFilter.Companion.FILTER_FEATURED_PLAYLIST
 import com.mochyy.mochymusic.module.catalog.SearchFilter.Companion.FILTER_SONG
 import com.mochyy.mochymusic.module.catalog.SearchFilter.Companion.FILTER_VIDEO
@@ -137,6 +138,7 @@ private val SearchCategories: List<SearchCategory> = listOf(
     SearchCategory.Catalog(R.string.search_category_video, FILTER_VIDEO),
     SearchCategory.Catalog(R.string.search_category_album, FILTER_ALBUM),
     SearchCategory.Catalog(R.string.search_category_playlist, FILTER_COMMUNITY_PLAYLIST),
+    SearchCategory.Catalog(R.string.search_category_episodes, FILTER_EPISODES),
     SearchCategory.Catalog(R.string.search_category_featured, FILTER_FEATURED_PLAYLIST),
 )
 
@@ -1023,7 +1025,11 @@ private fun TopResultCard(
     modifier: Modifier = Modifier,
 ) {
     val kind = when (item) {
-        is SongItem -> if (item.isVideoSong) stringResource(R.string.item_kind_video) else stringResource(R.string.item_kind_song)
+        is SongItem -> when {
+            item.isPodcastEpisode -> stringResource(R.string.item_kind_episode)
+            item.isVideoSong -> stringResource(R.string.item_kind_video)
+            else -> stringResource(R.string.item_kind_song)
+        }
         is AlbumItem -> stringResource(R.string.item_kind_album)
         is ArtistItem -> stringResource(R.string.item_kind_artist)
         is PlaylistItem -> stringResource(R.string.item_kind_playlist)
@@ -1031,7 +1037,9 @@ private fun TopResultCard(
     val detail = when (item) {
         is SongItem -> listOfNotNull(
             kind,
-            item.artists.joinToString { it.name }.takeIf { it.isNotBlank() }?.let { stringResource(R.string.search_by_artist, it) },
+            episodeShowName(item)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { stringResource(R.string.search_by_artist, it) },
             item.duration?.let { formatDuration(it) },
         ).joinToString("  •  ")
 
@@ -1199,8 +1207,10 @@ private fun ResultRow(
     val artistLabel = stringResource(R.string.item_kind_artist)
     val playlistLabel = stringResource(R.string.item_kind_playlist)
     val subtitle = when (item) {
+        // a filtered podcast episode carries the air date as its artist and the show as its album;
+        // the summary rows already resolve the show into the artist line
         is SongItem -> listOfNotNull(
-            item.artists.joinToString { it.name }.takeIf { it.isNotBlank() },
+            episodeShowName(item)?.takeIf { it.isNotBlank() },
             item.duration?.let { formatDuration(it) },
         ).joinToString("  •  ")
 
@@ -1277,10 +1287,21 @@ private fun ResultRow(
 // pressing a result lights a pill from one side of the screen to the other
 private val ResultRowHighlight = RoundedHighlight(cornerRadius = 100.dp, spillX = (-10).dp)
 
+/** the show a podcast episode belongs to; songs keep their artists line */
+private fun episodeShowName(item: SongItem): String? =
+    if (item.isPodcastEpisode) item.album?.name ?: item.artists.joinToString { it.name }
+    else item.artists.joinToString { it.name }
+
 private fun formatDuration(seconds: Int): String {
-    val minutes = seconds / 60
+    val hours = seconds / 3600
+    val minutes = seconds % 3600 / 60
     val remainder = seconds % 60
-    return "$minutes:${remainder.toString().padStart(2, '0')}"
+    // podcast episodes run past an hour, where 90:00 reads wrong
+    return if (hours > 0) {
+        "$hours:${minutes.toString().padStart(2, '0')}:${remainder.toString().padStart(2, '0')}"
+    } else {
+        "$minutes:${remainder.toString().padStart(2, '0')}"
+    }
 }
 
 @Composable
