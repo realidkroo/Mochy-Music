@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 object HistoryActions {
@@ -19,7 +20,8 @@ object HistoryActions {
     private val changeCount = MutableStateFlow(0)
     val changes: StateFlow<Int> get() = changeCount
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // one at a time, so a removal and its undo can never interleave
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
     fun removeSong(context: Context, database: MusicDatabase, songId: String, thumbnail: String?) {
         scope.launch {
@@ -29,7 +31,7 @@ object HistoryActions {
                 if (removed.isNotEmpty()) deleteEventsForSong(songId)
             }
             if (removed.isEmpty()) return@launch
-            changeCount.value++
+            changeCount.update { it + 1 }
             TopToaster.show(
                 text = context.getString(R.string.removed_from_history_done),
                 thumbnail = thumbnail,
@@ -38,7 +40,7 @@ object HistoryActions {
                 onAction = {
                     scope.launch {
                         database.withTransaction { removed.forEach { insert(it) } }
-                        changeCount.value++
+                        changeCount.update { it + 1 }
                     }
                 },
             )
