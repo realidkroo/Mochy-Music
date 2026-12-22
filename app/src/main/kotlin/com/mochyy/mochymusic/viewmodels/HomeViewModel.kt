@@ -1382,7 +1382,7 @@ class HomeViewModel @Inject constructor(
                 else row.copy(items = row.items.filterNot(RecommendationFilter::unwanted)).takeIf { it.items.isNotEmpty() }
             }
         }
-        // the category rows ("try something new", "because you listen to", "more like") and the rest of home's recommendation shelves follow the same rule, a row seeded by a blocked artist goes entirely
+        // a category row seeded by a blocked artist goes entirely
         homeCategories.keepWanted { rows ->
             rows?.mapNotNull { row ->
                 val endpoint = row.endpoint
@@ -1415,12 +1415,25 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    // runs again whenever the row or the lists change; compare-and-set so a newer load landing meanwhile is never overwritten
+    // the last value each row was loaded with, before pruning, and what pruning last made of it
+    private val unprunedRows = ConcurrentHashMap<MutableStateFlow<*>, Any>()
+    private val prunedRows = ConcurrentHashMap<MutableStateFlow<*>, Any>()
+
+    // Prunes from the loaded snapshot, not the current value, so undoing a block or a
+    // don't-recommend puts the song back where it was. A value that is not our own
+    // pruned output is a fresh load and becomes the new snapshot.
     private fun <T> MutableStateFlow<T>.keepWanted(prune: (T) -> T) {
         viewModelScope.launch(Dispatchers.Default) {
             combine(this@keepWanted, RecommendationFilter.changes) { value, _ -> value }.collect { value ->
-                if (value == null || RecommendationFilter.isEmpty) return@collect
-                val pruned = prune(value)
+                if (value == null) return@collect
+                @Suppress("UNCHECKED_CAST")
+                val source = if (value == prunedRows[this@keepWanted]) {
+                    unprunedRows[this@keepWanted] as T
+                } else {
+                    value.also { unprunedRows[this@keepWanted] = it as Any }
+                }
+                val pruned = if (RecommendationFilter.isEmpty) source else prune(source)
+                prunedRows[this@keepWanted] = pruned as Any
                 if (pruned != value) compareAndSet(value, pruned)
             }
         }
@@ -1430,7 +1443,6 @@ class HomeViewModel @Inject constructor(
         RecapStrings.bind(context)
         dropUnwantedFromRows()
 
-        // a song removed from history leaves the history rows straight away, and undo brings it back
         viewModelScope.launch(Dispatchers.IO) {
             HistoryActions.changes.drop(1).collect {
                 loadRecentlyPlayed()
