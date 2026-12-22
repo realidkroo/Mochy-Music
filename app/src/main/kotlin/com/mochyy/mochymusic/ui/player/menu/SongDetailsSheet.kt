@@ -56,6 +56,7 @@ import com.mochyy.mochymusic.ui.player.info.SongAboutLoader
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.resize
+import com.mochyy.mochymusic.utils.BlockedArtists
 import com.mochyy.mochymusic.backend.CatalogBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -75,6 +76,7 @@ fun SongDetailsSheet(
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val metadata by playerConnection.mediaMetadata.collectAsState()
+    val blockedArtistChanges by BlockedArtists.changes.collectAsState()
     val song = metadata ?: return
     // stream info is about the song really playing: until a stream is found for it there's nothing to show
     val streaming by remember(song.id) {
@@ -147,6 +149,35 @@ fun SongDetailsSheet(
                         onClick = { showStream = true },
                     ) {
                         DetailGlyph(R.drawable.graphic_eq)
+                    }
+                    if (steering == null) {
+                        DetailRow(
+                            title = stringResource(R.string.not_recommended_menu),
+                            onClick = {
+                                closeSheet()
+                                playerConnection.stopRecommendingCurrent()
+                            },
+                        ) {
+                            DetailGlyph(R.drawable.thumb_down)
+                        }
+                        song.artists.firstOrNull { it.name.isNotBlank() }?.let { artist ->
+                            val isBlocked = remember(blockedArtistChanges, artist) {
+                                BlockedArtists.blocks(artist.id, artist.name)
+                            }
+                            DetailRow(
+                                title = stringResource(
+                                    if (isBlocked) R.string.unblock_artist_menu else R.string.block_artist_menu,
+                                    artist.name,
+                                ),
+                                onClick = {
+                                    closeSheet()
+                                    if (isBlocked) playerConnection.unblockCurrentArtist()
+                                    else playerConnection.blockCurrentArtist()
+                                },
+                            ) {
+                                DetailGlyph(R.drawable.block)
+                            }
+                        }
                     }
                 }
 

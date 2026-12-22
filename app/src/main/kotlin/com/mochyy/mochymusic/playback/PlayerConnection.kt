@@ -29,6 +29,7 @@ import com.mochyy.mochymusic.extensions.isManualQueued
 import com.mochyy.mochymusic.extensions.withAutoplay
 import com.mochyy.mochymusic.extensions.metadata
 import com.mochyy.mochymusic.models.MediaMetadata
+import com.mochyy.mochymusic.utils.BlockedArtists
 import com.mochyy.mochymusic.songedit.SongEdits
 import com.mochyy.mochymusic.playback.MusicService.MusicBinder
 import com.mochyy.mochymusic.link.isTelevision
@@ -873,15 +874,36 @@ class PlayerConnection(
         seekToNext()
     }
 
-    // the playing song's main artist stays out of home, radio and autoplay from now on, and we skip past the song right away
+    // Blocks the playing song's main artist, skips the song, and clears their other
+    // songs from the queue. Undo unblocks and puts the queue back.
     fun blockCurrentArtist() {
         val metadata = player.currentMetadata ?: return
         val artist = metadata.artists.firstOrNull { it.name.isNotBlank() } ?: return
-        RecommendationActions.blockArtist(context, artist, metadata.thumbnailUrl)
+        val added = BlockedArtists.block(listOf(artist))
+        val current = player.currentMediaItemIndex
+        val indices = (0 until player.mediaItemCount).filter { index ->
+            index != current && player.getMediaItemAt(index).metadata?.artists.orEmpty().any { queued ->
+                if (!artist.id.isNullOrBlank()) queued.id == artist.id
+                else queued.name.equals(artist.name, ignoreCase = true)
+            }
+        }
+        val removed = indices.map { it to player.getMediaItemAt(it) }
+        indices.asReversed().forEach { player.removeMediaItem(it) }
         seekToNext()
+        TopToaster.show(
+            text = context.getString(R.string.block_artist_done, artist.name),
+            thumbnail = metadata.thumbnailUrl,
+            iconRes = R.drawable.block,
+            actionLabel = context.getString(R.string.undo),
+            onAction = {
+                BlockedArtists.unblock(added)
+                removed.forEach { (index, item) ->
+                    player.addMediaItem(index.coerceAtMost(player.mediaItemCount), item)
+                }
+            },
+        )
     }
 
-    // letting the playing song's main artist back in; the song itself keeps playing
     fun unblockCurrentArtist() {
         val metadata = player.currentMetadata ?: return
         val artist = metadata.artists.firstOrNull { it.name.isNotBlank() } ?: return
