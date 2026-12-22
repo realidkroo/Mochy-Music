@@ -48,6 +48,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import com.mochyy.mochymusic.constants.ShowMiniLyricsKey
+import com.mochyy.mochymusic.utils.rememberPreference
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
@@ -333,7 +335,8 @@ internal fun PlayerBottomCardStack(
                     ownGrowth = if (page == PlayerPage.LYRICS) lyricsGrowth else queueGrowth,
                     otherGrowth = if (page == PlayerPage.LYRICS) queueGrowth else lyricsGrowth,
                 ) {
-                    if (page == PlayerPage.LYRICS) {
+                    val (showMiniLyrics) = rememberPreference(ShowMiniLyricsKey, defaultValue = false)
+                    if (page == PlayerPage.LYRICS && showMiniLyrics) {
                         MiniLyricsTicker(
                             lines = lines,
                             loaded = lyricsEntity != null,
@@ -343,7 +346,7 @@ internal fun PlayerBottomCardStack(
                                 .fillMaxSize()
                                 .padding(start = LyricContentStart, end = LyricContentStart),
                         )
-                    } else {
+                    } else if (page != PlayerPage.LYRICS) {
                         QueueCardContent(
                             nextTitle = nextSong?.title,
                             nextArtist = nextSong?.artist,

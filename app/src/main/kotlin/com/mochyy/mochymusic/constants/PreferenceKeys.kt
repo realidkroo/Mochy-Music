@@ -1165,6 +1165,7 @@ enum class CanvasOrder(val sources: List<CanvasSource>) {
 }
 /** The player's format badge beside the title (OPUS, AAC, FLAC...) */
 val ShowFormatBadgeKey = booleanPreferencesKey("showFormatBadge")
+val ShowMiniLyricsKey = booleanPreferencesKey("showMiniLyrics")
 /** The badge also says the stream's sample rate */
 val ShowFormatSampleRateKey = booleanPreferencesKey("showFormatSampleRate")
 val SwipeSensitivityKey = floatPreferencesKey("swipeSensitivity")
@@ -1549,3 +1550,7 @@ val FontCustomizerConfigKey = stringPreferencesKey("fontCustomizerConfig")
 
 // true = redesigned grid settings layout (default), false = classic list layout
 val SettingsGridViewKey = booleanPreferencesKey("settingsGridView")
+
+val LockScreenIosCardShowLyricsKey = booleanPreferencesKey("lockScreenIosCardShowLyrics")
+val LockScreenIosCardShowCodecBadgeKey = booleanPreferencesKey("lockScreenIosCardShowCodecBadge")
+val LockScreenIosCardSurfaceStyleKey = stringPreferencesKey("lockScreenIosCardSurfaceStyle")
