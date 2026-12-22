@@ -85,11 +85,11 @@ import com.mochyy.mochymusic.ui.component.SheetDownloadCard
 import com.mochyy.mochymusic.ui.component.SheetHeaderGap
 import com.mochyy.mochymusic.ui.component.SheetIcon
 import com.mochyy.mochymusic.ui.menu.AddToPlaylistDialog
+import com.mochyy.mochymusic.ui.menu.rememberIsBlocked
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.ui.screens.devices.rememberDevicesLink
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.rememberEnumPreference
-import com.mochyy.mochymusic.utils.BlockedArtists
 import com.mochyy.mochymusic.utils.rememberPreference
 import kotlinx.coroutines.flow.flowOf
 import com.mochyy.mochymusic.ui.component.RemoteFocus
@@ -123,11 +123,8 @@ fun PlayerActionMenu(
 
     // The song playing right now - what add to playlist, library and download act on.
     val currentMetadata by playerConnection.mediaMetadata.collectAsState()
-    val blockedArtistChanges by BlockedArtists.changes.collectAsState()
     val mainArtist = currentMetadata?.artists?.firstOrNull { it.name.isNotBlank() }
-    val isMainArtistBlocked = remember(blockedArtistChanges, mainArtist) {
-        mainArtist?.let { BlockedArtists.blocks(it.id, it.name) } ?: false
-    }
+    val isMainArtistBlocked = rememberIsBlocked(mainArtist)
     val songId = currentMetadata?.id
     val download by remember(downloadUtil, songId) {
         if (songId != null) downloadUtil.getDownload(songId) else flowOf(null)
@@ -623,17 +620,16 @@ fun PlayerActionMenu(
                     )
                 }
                 if (steered == null && mainArtist != null) {
-                    val isBlocked = isMainArtistBlocked
                     Spacer(modifier = Modifier.height(8.dp))
                     MenuRow(
                         icon = R.drawable.block,
                         title = stringResource(
-                            if (isBlocked) R.string.unblock_artist_menu else R.string.block_artist_menu,
+                            if (isMainArtistBlocked) R.string.unblock_artist_menu else R.string.block_artist_menu,
                             mainArtist.name,
                         ),
                         onClick = {
                             onDismiss()
-                            if (isBlocked) playerConnection.unblockCurrentArtist()
+                            if (isMainArtistBlocked) playerConnection.unblockCurrentArtist()
                             else playerConnection.blockCurrentArtist()
                         },
                     )

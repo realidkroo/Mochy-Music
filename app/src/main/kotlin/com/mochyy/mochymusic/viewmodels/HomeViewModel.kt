@@ -52,8 +52,8 @@ import com.mochyy.mochymusic.utils.FeedVideoKind
 import com.mochyy.mochymusic.utils.HomeVideo
 import com.mochyy.mochymusic.utils.AiMusicFilter
 import com.mochyy.mochymusic.utils.NotRecommended
-import com.mochyy.mochymusic.utils.HistoryActions
 import com.mochyy.mochymusic.utils.BlockedArtists
+import com.mochyy.mochymusic.utils.HistoryActions
 import com.mochyy.mochymusic.utils.RecommendationFilter
 import com.mochyy.mochymusic.utils.isAiMusic
 import com.mochyy.mochymusic.utils.withoutAi
@@ -1415,9 +1415,8 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    // the last value each row was loaded with, before pruning, and what pruning last made of it
-    private val unprunedRows = ConcurrentHashMap<MutableStateFlow<*>, Any>()
-    private val prunedRows = ConcurrentHashMap<MutableStateFlow<*>, Any>()
+    // each row's loaded snapshot and what pruning last made of it
+    private val rowSnapshots = ConcurrentHashMap<MutableStateFlow<*>, Pair<Any, Any>>()
 
     // Prunes from the loaded snapshot, not the current value, so undoing a block or a
     // don't-recommend puts the song back where it was. A value that is not our own
@@ -1426,14 +1425,13 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.Default) {
             combine(this@keepWanted, RecommendationFilter.changes) { value, _ -> value }.collect { value ->
                 if (value == null) return@collect
+                val snapshot = rowSnapshots[this@keepWanted]
                 @Suppress("UNCHECKED_CAST")
-                val source = if (value == prunedRows[this@keepWanted]) {
-                    unprunedRows[this@keepWanted] as T
-                } else {
-                    value.also { unprunedRows[this@keepWanted] = it as Any }
-                }
+                val source = if (snapshot != null && (value === snapshot.second || value == snapshot.second)) {
+                    snapshot.first as T
+                } else value
                 val pruned = if (RecommendationFilter.isEmpty) source else prune(source)
-                prunedRows[this@keepWanted] = pruned as Any
+                rowSnapshots[this@keepWanted] = (source as Any) to (pruned as Any)
                 if (pruned != value) compareAndSet(value, pruned)
             }
         }

@@ -5,20 +5,30 @@ package com.mochyy.mochymusic.utils
 import android.content.Context
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.MusicDatabase
+import com.mochyy.mochymusic.db.entities.Event
 import com.mochyy.mochymusic.ui.component.TopToaster
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 object HistoryActions {
     // ticks on removal and undo, so Home reloads its history rows
     private val changeCount = MutableStateFlow(0)
     val changes: StateFlow<Int> get() = changeCount
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     fun removeSong(context: Context, database: MusicDatabase, songId: String, thumbnail: String?) {
-        database.transaction {
-            val removed = eventsForSong(songId)
-            if (removed.isEmpty()) return@transaction
-            deleteEventsForSong(songId)
+        scope.launch {
+            var removed = emptyList<Event>()
+            database.withTransaction {
+                removed = eventsForSong(songId)
+                if (removed.isNotEmpty()) deleteEventsForSong(songId)
+            }
+            if (removed.isEmpty()) return@launch
             changeCount.value++
             TopToaster.show(
                 text = context.getString(R.string.removed_from_history_done),
@@ -26,8 +36,8 @@ object HistoryActions {
                 iconRes = R.drawable.delete,
                 actionLabel = context.getString(R.string.undo),
                 onAction = {
-                    database.transaction {
-                        removed.forEach { insert(it) }
+                    scope.launch {
+                        database.withTransaction { removed.forEach { insert(it) } }
                         changeCount.value++
                     }
                 },

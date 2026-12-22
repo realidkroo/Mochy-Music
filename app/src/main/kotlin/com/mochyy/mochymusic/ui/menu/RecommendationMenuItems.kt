@@ -42,10 +42,17 @@ fun recommendationMenuItems(
 }
 
 @Composable
+fun rememberIsBlocked(artist: MediaMetadata.Artist?): Boolean {
+    val blockedChanges by BlockedArtists.changes.collectAsState()
+    return remember(blockedChanges, artist) {
+        artist?.let { BlockedArtists.blocks(it.id, it.name) } ?: false
+    }
+}
+
+@Composable
 fun blockArtistMenuItem(artist: MediaMetadata.Artist, thumbnail: String?, onDismiss: () -> Unit): Material3MenuItemData {
     val context = LocalContext.current
-    val blockedChanges by BlockedArtists.changes.collectAsState()
-    val isBlocked = remember(blockedChanges, artist) { BlockedArtists.blocks(artist.id, artist.name) }
+    val isBlocked = rememberIsBlocked(artist)
     return Material3MenuItemData(
         title = {
             Text(

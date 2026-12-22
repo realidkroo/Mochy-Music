@@ -50,13 +50,13 @@ import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.models.MediaMetadata
+import com.mochyy.mochymusic.ui.menu.rememberIsBlocked
 import com.mochyy.mochymusic.ui.player.info.AboutPreviewCard
 import com.mochyy.mochymusic.ui.player.info.SongAbout
 import com.mochyy.mochymusic.ui.player.info.SongAboutLoader
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.resize
-import com.mochyy.mochymusic.utils.BlockedArtists
 import com.mochyy.mochymusic.backend.CatalogBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -76,7 +76,6 @@ fun SongDetailsSheet(
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val metadata by playerConnection.mediaMetadata.collectAsState()
-    val blockedArtistChanges by BlockedArtists.changes.collectAsState()
     val song = metadata ?: return
     // stream info is about the song really playing: until a stream is found for it there's nothing to show
     val streaming by remember(song.id) {
@@ -161,9 +160,7 @@ fun SongDetailsSheet(
                             DetailGlyph(R.drawable.thumb_down)
                         }
                         song.artists.firstOrNull { it.name.isNotBlank() }?.let { artist ->
-                            val isBlocked = remember(blockedArtistChanges, artist) {
-                                BlockedArtists.blocks(artist.id, artist.name)
-                            }
+                            val isBlocked = rememberIsBlocked(artist)
                             DetailRow(
                                 title = stringResource(
                                     if (isBlocked) R.string.unblock_artist_menu else R.string.block_artist_menu,

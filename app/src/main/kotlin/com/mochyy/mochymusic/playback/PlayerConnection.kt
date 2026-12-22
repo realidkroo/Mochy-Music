@@ -29,7 +29,6 @@ import com.mochyy.mochymusic.extensions.isManualQueued
 import com.mochyy.mochymusic.extensions.withAutoplay
 import com.mochyy.mochymusic.extensions.metadata
 import com.mochyy.mochymusic.models.MediaMetadata
-import com.mochyy.mochymusic.utils.BlockedArtists
 import com.mochyy.mochymusic.songedit.SongEdits
 import com.mochyy.mochymusic.playback.MusicService.MusicBinder
 import com.mochyy.mochymusic.link.isTelevision
@@ -879,7 +878,6 @@ class PlayerConnection(
     fun blockCurrentArtist() {
         val metadata = player.currentMetadata ?: return
         val artist = metadata.artists.firstOrNull { it.name.isNotBlank() } ?: return
-        val added = BlockedArtists.block(listOf(artist))
         val current = player.currentMediaItemIndex
         val indices = (0 until player.mediaItemCount).filter { index ->
             index != current && player.getMediaItemAt(index).metadata?.artists.orEmpty().any { queued ->
@@ -888,20 +886,21 @@ class PlayerConnection(
             }
         }
         val removed = indices.map { it to player.getMediaItemAt(it) }
-        indices.asReversed().forEach { player.removeMediaItem(it) }
+        // block first, so autoplay refill after the skip already leaves the artist out
+        RecommendationActions.blockArtist(context, artist, metadata.thumbnailUrl) {
+            removed.forEach { (index, item) ->
+                player.addMediaItem(index.coerceAtMost(player.mediaItemCount), item)
+            }
+        }
+        // back to front in contiguous runs, so earlier indices stay valid
+        var end = indices.size - 1
+        while (end >= 0) {
+            var start = end
+            while (start > 0 && indices[start - 1] == indices[start] - 1) start--
+            player.removeMediaItems(indices[start], indices[end] + 1)
+            end = start - 1
+        }
         seekToNext()
-        TopToaster.show(
-            text = context.getString(R.string.block_artist_done, artist.name),
-            thumbnail = metadata.thumbnailUrl,
-            iconRes = R.drawable.block,
-            actionLabel = context.getString(R.string.undo),
-            onAction = {
-                BlockedArtists.unblock(added)
-                removed.forEach { (index, item) ->
-                    player.addMediaItem(index.coerceAtMost(player.mediaItemCount), item)
-                }
-            },
-        )
     }
 
     fun unblockCurrentArtist() {

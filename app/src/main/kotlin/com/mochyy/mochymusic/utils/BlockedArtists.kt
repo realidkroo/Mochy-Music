@@ -33,8 +33,7 @@ object BlockedArtists {
 
     fun unblock(keys: Collection<String>) = marks.unmark(keys)
 
-    fun unblock(artist: MediaMetadata.Artist) =
-        unblock(listOf(artist.id?.takeIf { it.isNotBlank() } ?: artist.name.trim().lowercase()))
+    fun unblock(artist: MediaMetadata.Artist) = unblock(listOf(marks.keyFor(artist.id, artist.name)))
 
     fun blocks(item: CatalogItem): Boolean = when (item) {
         is SongItem -> marks.anyMarked(item.artists)
