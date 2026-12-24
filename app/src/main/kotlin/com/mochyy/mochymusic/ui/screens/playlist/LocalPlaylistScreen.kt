@@ -706,6 +706,7 @@ fun LocalPlaylistScreen(
                     PlaylistHeader(
                         onSearchClick = { isSearching = true },
                         title = currentPlaylist.playlist.name,
+                        description = currentPlaylist.playlist.description,
                         creators = creators,
                         onCreatorClick = onCreatorClick,
                         stats = playlistStats(
