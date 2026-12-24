@@ -192,10 +192,10 @@ internal data class WebModuleManifest(
             ((element as? JsonPrimitive) ?: ((element as? JsonObject)?.get("name") as? JsonPrimitive))?.contentOrNull?.lowercase()
         }.toSet()
 
-    // anything that changes how mochy looks or what it shows: settings, players, a font, a glass, a nav bar, a mini player, floating lyrics, app background, sheet/menu style, pages, menu rows
+    // anything that changes how mochy looks or what it shows: settings, players, a font, a glass, a nav bar, a mini player, floating lyrics, app background, sheet/menu style, pages, sheets, menu rows
     val changesLook: Boolean
         get() = look.isNotEmpty() || player != null || players != null || lockScreen != null || lockScreens != null || bar != null || mini != null || font != null || pages != null || actions != null || glass != null ||
-            floating != null || background != null || appBackground != null || sheet != null || menu != null || theme != null ||
+            floating != null || background != null || appBackground != null || sheet != null || menu != null || sheets != null || theme != null ||
             settings.any { it.changesLook }
 
     /** brings effects for the mixer */
@@ -224,7 +224,7 @@ internal data class WebModuleManifest(
         }
 
         private val SiteKeys = listOf("start_url", "display", "short_name", "icons")
-        private val ModuleKeys = listOf("resources", "look", "player", "players", "lockScreen", "lockScreens", "bar", "mini", "font", "pages", "actions", "glass", "floating", "background", "appBackground", "sheet", "menu", "theme", "audio")
+        private val ModuleKeys = listOf("resources", "look", "player", "players", "lockScreen", "lockScreens", "bar", "mini", "font", "pages", "actions", "glass", "floating", "background", "appBackground", "sheet", "menu", "sheets", "theme", "audio")
 
         // people paste the manifest's own link as often as the service's, both end up as the service's base
         fun baseOf(link: String): String? {

@@ -11,8 +11,10 @@ import androidx.compose.runtime.remember
 import com.mochyy.mochymusic.lyrics.LyricsEntry
 import com.mochyy.mochymusic.lyrics.LyricsUtils
 import com.mochyy.mochymusic.modules.skin.SkinLyricField
+import com.mochyy.mochymusic.modules.skin.SkinLoopField
 import com.mochyy.mochymusic.modules.skin.SkinPlayerField
 import com.mochyy.mochymusic.modules.skin.SkinQueueField
+import com.mochyy.mochymusic.playback.SectionLoopState
 import com.mochyy.mochymusic.ui.player.lockscreen.rememberLockScreenTime
 import com.mochyy.mochymusic.utils.makeTimeString
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -161,8 +163,20 @@ private fun fillPlayer(text: String, context: SkinContext): String {
             }
         }
     }
+    if (SkinLoopField.containsMatchIn(filled)) {
+        val (start, end) = when (val loop = context.live.loopState) {
+            SectionLoopState.Off -> "" to ""
+            is SectionLoopState.AwaitingEnd -> loopMarker(loop.startMs) to ""
+            is SectionLoopState.Range -> loopMarker(loop.startMs) to loopMarker(loop.endMs)
+        }
+        filled = filled
+            .replace("{loopStart}", start, ignoreCase = true)
+            .replace("{loopEnd}", end, ignoreCase = true)
+    }
     return filled
 }
+
+private fun loopMarker(ms: Long): String = "${makeTimeString(ms)}.${ms / 100 % 10}"
 
 private fun fillNextToken(key: String, queue: SkinQueue): String {
     val body = key.removePrefix("next")

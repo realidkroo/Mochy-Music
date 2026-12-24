@@ -91,7 +91,13 @@ enum class SkinFlag(val key: String) {
     /** the stream playing now is lossless */
     Lossless("@lossless"),
     /** the song has a few words about it to show, from {about} */
-    About("@about");
+    About("@about"),
+    /** a section loop's start marker is set */
+    LoopSet("@loopSet"),
+    /** the start marker is set and waiting for an end marker */
+    LoopAwaiting("@loopAwaiting"),
+    /** a section loop is armed */
+    Looping("@looping");
 
     companion object {
         fun of(key: String): SkinFlag? {
@@ -99,6 +105,9 @@ enum class SkinFlag(val key: String) {
             return entries.firstOrNull { it.key.equals(clean, ignoreCase = true) } ?: when (clean.lowercase()) {
                 "@next" -> HasNext
                 "@prev", "@previous" -> HasPrev
+                "@loop", "@hasloop", "@loopstart" -> LoopSet
+                "@looppending", "@awaitingloop" -> LoopAwaiting
+                "@loopactive" -> Looping
                 else -> null
             }
         }

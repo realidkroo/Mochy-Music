@@ -65,6 +65,7 @@ import com.mochyy.mochymusic.modules.skin.SkinTarget
 import com.mochyy.mochymusic.modules.skin.TimeKind
 import com.mochyy.mochymusic.playback.ExoDownloadService
 import com.mochyy.mochymusic.playback.PlayerConnection
+import com.mochyy.mochymusic.playback.SectionLoopState
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.player.menu.openModuleTarget
@@ -154,6 +155,7 @@ internal fun rememberSkinMenuExtras(context: SkinContext): List<StyleMenuExtra> 
     return listOfNotNull(customise) + visibleItems.map { item ->
         val on = rememberTargetOn(item.target, context)
         val toggles = (item.target as? SkinTarget.Control)?.kind in Toggles ||
+            ((item.target as? SkinTarget.Action)?.target as? ActionTarget.Control)?.kind in Toggles ||
             (item.target as? SkinTarget.Action)?.target is ActionTarget.SetField ||
             (item.target as? SkinTarget.Action)?.target is ActionTarget.SetAppSetting
         StyleMenuExtra(
@@ -206,6 +208,10 @@ private fun rememberTargetOn(target: SkinTarget, context: SkinContext): Boolean 
             val (on) = com.mochyy.mochymusic.utils.rememberPreference(FloatingLyricsKey, defaultValue = false)
             on
         }
+        ButtonKind.LoopMark, ButtonKind.LoopStart ->
+            connection.service.sectionLoopState.collectAsState().value != SectionLoopState.Off
+        ButtonKind.LoopEnd ->
+            connection.service.sectionLoopState.collectAsState().value is SectionLoopState.Range
         else -> false
     }
 }
@@ -349,6 +355,7 @@ internal fun rememberTargetRunner(context: SkinContext): (SkinTarget) -> Unit {
                         if (context.lockScreen) {
                             when (val a = target.target) {
                                 is ActionTarget.Control -> runBtn(a.kind)
+                                is ActionTarget.Seek -> connection?.seekModuleTarget(a)
                                 is ActionTarget.SetField -> {
                                     val next = a.value ?: if (registry.fieldValues(context.skin.moduleId)[a.key].equals("true", true)) "false" else "true"
                                     registry.setField(context.skin.moduleId, a.key, next)
@@ -365,6 +372,7 @@ internal fun rememberTargetRunner(context: SkinContext): (SkinTarget) -> Unit {
                             openRoute = context.actions.onOpenRoute,
                             onOpenSheet = openSheet,
                             onControl = runBtn,
+                            onSeek = { seek -> connection?.seekModuleTarget(seek) },
                             onSetField = { key, value ->
                                 val next = value ?: if (registry.fieldValues(context.skin.moduleId)[key].equals("true", true)) "false" else "true"
                                 registry.setField(context.skin.moduleId, key, next)
@@ -423,9 +431,43 @@ private val SafeLockScreenButtons = setOf(
     ButtonKind.Previous, ButtonKind.Next, ButtonKind.Like,
     ButtonKind.Shuffle, ButtonKind.Repeat,
     ButtonKind.Forward, ButtonKind.Rewind, ButtonKind.Forward30, ButtonKind.Rewind30, ButtonKind.Restart,
+    ButtonKind.LoopMark, ButtonKind.LoopStart, ButtonKind.LoopEnd, ButtonKind.LoopClear,
     ButtonKind.VolumeUp, ButtonKind.VolumeDown, ButtonKind.Mute,
     ButtonKind.Close, ButtonKind.Back, ButtonKind.Unlock,
 )
+
+internal fun PlayerConnection.seekModuleTarget(target: ActionTarget.Seek) {
+    val end = effectiveDurationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
+    val position = if (target.relative) {
+        val current = effectivePositionMs.coerceIn(0L, end)
+        current + target.positionMs.coerceIn(-current, end - current)
+    } else target.positionMs.coerceIn(0L, end)
+    seekTo(position)
+}
+
+internal fun PlayerConnection.runPlaybackControl(kind: ButtonKind): Boolean {
+    when (kind) {
+        ButtonKind.PlayPause -> togglePlayPause()
+        ButtonKind.Play -> player.play()
+        ButtonKind.Pause -> player.pause()
+        ButtonKind.Previous -> seekToPrevious()
+        ButtonKind.Next -> seekToNext()
+        ButtonKind.Like -> toggleLike()
+        ButtonKind.Shuffle -> toggleShuffle()
+        ButtonKind.Repeat -> toggleRepeat()
+        ButtonKind.Forward -> seekModuleTarget(ActionTarget.Seek(SeekStepMs, relative = true))
+        ButtonKind.Rewind -> seekModuleTarget(ActionTarget.Seek(-SeekStepMs, relative = true))
+        ButtonKind.Forward30 -> seekModuleTarget(ActionTarget.Seek(SeekBigStepMs, relative = true))
+        ButtonKind.Rewind30 -> seekModuleTarget(ActionTarget.Seek(-SeekBigStepMs, relative = true))
+        ButtonKind.Restart -> seekTo(0L)
+        ButtonKind.LoopMark -> service.markSectionLoop()
+        ButtonKind.LoopStart -> service.setSectionLoopStart()
+        ButtonKind.LoopEnd -> service.setSectionLoopEnd()
+        ButtonKind.LoopClear -> service.clearSectionLoop()
+        else -> return false
+    }
+    return true
+}
 
 private fun runControl(
     kind: ButtonKind,
@@ -438,14 +480,10 @@ private fun runControl(
 ) {
     if (context.lockScreen && kind !in SafeLockScreenButtons) return
     when (kind) {
-        ButtonKind.PlayPause -> connection?.togglePlayPause()
-        ButtonKind.Play -> connection?.player?.play()
-        ButtonKind.Pause -> connection?.player?.pause()
-        ButtonKind.Previous -> connection?.seekToPrevious()
-        ButtonKind.Next -> connection?.seekToNext()
-        ButtonKind.Like -> connection?.toggleLike()
-        ButtonKind.Shuffle -> connection?.toggleShuffle()
-        ButtonKind.Repeat -> connection?.toggleRepeat()
+        ButtonKind.PlayPause, ButtonKind.Play, ButtonKind.Pause,
+        ButtonKind.Previous, ButtonKind.Next, ButtonKind.Like,
+        ButtonKind.Shuffle, ButtonKind.Repeat, ButtonKind.Restart,
+        ButtonKind.LoopMark, ButtonKind.LoopStart, ButtonKind.LoopEnd, ButtonKind.LoopClear -> connection?.runPlaybackControl(kind)
         ButtonKind.Lyrics -> context.actions.onLyrics?.invoke()
         ButtonKind.Queue -> context.actions.onQueue?.invoke()
         ButtonKind.Forward -> {
@@ -458,7 +496,6 @@ private fun runControl(
             connection?.seekTo((context.position.positionMs() + SeekBigStepMs).coerceAtMost(end))
         }
         ButtonKind.Rewind30 -> connection?.seekTo((context.position.positionMs() - SeekBigStepMs).coerceAtLeast(0L))
-        ButtonKind.Restart -> connection?.seekTo(0L)
         ButtonKind.OtherMenu -> context.actions.onOtherMenu()
         ButtonKind.Artist -> connection?.mediaMetadata?.value?.artists?.firstOrNull()?.id?.let(context.actions.onOpenArtist)
         ButtonKind.Album -> connection?.mediaMetadata?.value?.album?.id?.let(context.actions.onOpenAlbum)
@@ -556,6 +593,8 @@ internal fun iconForButton(kind: ButtonKind, on: Boolean = false): Int = when (k
     ButtonKind.Queue -> R.drawable.queue_music
     ButtonKind.Forward, ButtonKind.Forward30 -> R.drawable.forward
     ButtonKind.Rewind, ButtonKind.Rewind30, ButtonKind.Restart -> R.drawable.replay
+    ButtonKind.LoopMark, ButtonKind.LoopStart, ButtonKind.LoopEnd -> if (on) R.drawable.repeat_on else R.drawable.repeat
+    ButtonKind.LoopClear -> R.drawable.repeat
     ButtonKind.OtherMenu -> R.drawable.more_vert
     ButtonKind.Artist -> R.drawable.artist
     ButtonKind.Album -> R.drawable.album
@@ -596,6 +635,7 @@ private fun iconFor(target: SkinTarget, on: Boolean): Int = when (target) {
     is SkinTarget.Action -> when (val a = target.target) {
         is ActionTarget.Control -> iconForButton(a.kind, on)
         is ActionTarget.Sheet -> iconForSheet(a.kind)
+        is ActionTarget.Seek -> if (a.relative && a.positionMs < 0L) R.drawable.replay else R.drawable.forward
         is ActionTarget.Search -> R.drawable.search_outline
         is ActionTarget.Route -> R.drawable.navigate_next
         is ActionTarget.SetField, is ActionTarget.SetAppSetting -> R.drawable.tune
@@ -625,6 +665,7 @@ internal fun iconForSheet(kind: SheetKind): Int = when (kind) {
 private val Toggles = setOf(
     ButtonKind.Like, ButtonKind.Shuffle, ButtonKind.Repeat, ButtonKind.PlayPause,
     ButtonKind.Library, ButtonKind.Download, ButtonKind.Pin, ButtonKind.FloatingLyrics,
+    ButtonKind.LoopMark, ButtonKind.LoopStart, ButtonKind.LoopEnd,
 )
 private const val SeekStepMs = 10_000L
 private const val SeekBigStepMs = 30_000L

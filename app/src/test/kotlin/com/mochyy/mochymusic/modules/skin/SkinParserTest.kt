@@ -21,7 +21,121 @@ class SkinParserTest {
             "local.test", "Test", m.player, m.font, m.pages, files, base,
             m.actions, m.glass, m.players, m.bar, m.mini,
             floating = m.floating, background = m.background, appBackground = m.appBackground,
-            sheet = m.sheet, menu = m.menu,
+            sheet = m.sheet, menu = m.menu, sheets = m.sheets,
+        )
+    }
+
+    @Test
+    fun `timestamp seek, relative seek, and section loop primitives parse for actions and sheets`() {
+        val parsed = requireNotNull(skin("""
+            {
+              "id": "playback-primitives",
+              "name": "Playback Primitives",
+              "version": "1.0",
+              "actions": [
+                { "title": "Loop controls", "openSheet": "controls" },
+                { "title": "Best part", "seek": "1:15.5" },
+                { "title": "Intro", "seek": 45000 },
+                { "title": "Back 5s", "seekBy": -5000 },
+                { "title": "Skip 15s", "seekBy": "+15s" }
+              ],
+              "sheets": {
+                "controls": {
+                  "look": "mochy",
+                  "blocks": [
+                    { "type": "progress", "style": "thin" },
+                    { "type": "lyrics", "style": "flow", "height": 170, "size": 13, "align": "start", "timestamps": true, "seek": true, "when": "@lyrics" },
+                    { "type": "text", "text": "{loopStart} · {loopEnd}", "when": "@looping" },
+                    { "type": "text", "text": "{loopStart}", "when": "@loopAwaiting" },
+                    { "type": "button", "action": "loopStart", "when": "!@loopSet" },
+                    { "type": "button", "action": "loopEnd", "when": "@loopAwaiting" },
+                    { "type": "button", "action": "loopClear", "when": "@loopSet" },
+                    { "type": "button", "action": "loopMark" },
+                    { "type": "box", "seek": "1:30", "blocks": [{ "type": "text", "text": "1:30" }] },
+                    { "type": "box", "seekBy": -5000, "blocks": [{ "type": "text", "text": "-5s" }] }
+                  ]
+                }
+              }
+            }
+        """.trimIndent()))
+        assertEquals(
+            listOf(
+                ActionTarget.ModuleSheet("controls"),
+                ActionTarget.Seek(75_500L, relative = false),
+                ActionTarget.Seek(45_000L, relative = false),
+                ActionTarget.Seek(-5_000L, relative = true),
+                ActionTarget.Seek(15_000L, relative = true),
+            ),
+            parsed.actions.map { it.target },
+        )
+        val sheetLayout = parsed.sheets.single().layout
+        assertTrue(sheetLayout.loop)
+        assertTrue(sheetLayout.lyrics)
+        assertTrue(sheetLayout.playerFields)
+        assertEquals(setOf(SkinFlag.Lyrics, SkinFlag.Looping, SkinFlag.LoopAwaiting, SkinFlag.LoopSet), sheetLayout.flags)
+        assertEquals(
+            listOf(ButtonKind.LoopStart, ButtonKind.LoopEnd, ButtonKind.LoopClear, ButtonKind.LoopMark),
+            sheetLayout.all.filterIsInstance<SkinBlock.Button>().map { (it.target as SkinTarget.Control).kind },
+        )
+        assertEquals(
+            listOf(ActionTarget.Seek(90_000L, relative = false), ActionTarget.Seek(-5_000L, relative = true)),
+            sheetLayout.all.filterIsInstance<SkinBlock.Box>().mapNotNull { (it.target as? SkinTarget.Action)?.target },
+        )
+    }
+
+    @Test
+    fun `playback primitives also work in unrelated player menus and custom pages`() {
+        val parsed = requireNotNull(skin("""
+            {
+              "id": "chapter-controls",
+              "name": "Chapter controls",
+              "player": {
+                "blocks": [{"type": "button", "seek": "45s"}],
+                "menu": [{"title": "Replay 5s", "seekBy": -5000}]
+              },
+              "pages": [{"id": "chapters", "title": "Chapters", "blocks": [
+                {"type": "actionButton", "text": "Chapter two", "seek": "1:02:03.5"},
+                {"type": "actionButton", "text": "Mark section", "action": "loopMark"}
+              ]}]
+            }
+        """.trimIndent()))
+        val player = requireNotNull(parsed.player)
+        assertEquals(SkinTarget.Action(ActionTarget.Seek(45_000L)), player.all.filterIsInstance<SkinBlock.Button>().single().target)
+        assertEquals(SkinTarget.Action(ActionTarget.Seek(-5_000L, relative = true)), player.menu.single().target)
+        assertEquals(
+            listOf(ActionTarget.Seek(3_723_500L), ActionTarget.Control(ButtonKind.LoopMark)),
+            parsed.pages.single().blocks.filterIsInstance<PageBlock.ActionButton>().map { it.target },
+        )
+    }
+
+    @Test
+    fun `a manifest with only sheets still counts as a look module`() {
+        val raw = """{ "id": "sheet-only", "name": "Sheet Only", "sheets": { "panel": { "blocks": [{ "type": "text", "text": "Hi" }] } } }"""
+        val m = manifest(raw)
+        assertTrue(m.changesLook)
+        assertFalse(m.playsSongs)
+        assertFalse(WebModuleManifest.isWebsite(raw))
+    }
+
+    @Test
+    fun `invalid seek timestamps are ignored cleanly`() {
+        val parsed = skin("""
+            {
+              "id": "bad-seek",
+              "name": "Bad Seek",
+              "actions": [
+                { "title": "Neg", "seek": -100 },
+                { "title": "Fractional negative", "seek": -0.5 },
+                { "title": "Zero delta", "seekBy": 0 },
+                { "title": "Bad time", "seek": "1:99" },
+                { "title": "Valid", "seek": "0:30" },
+                { "title": "Very long", "seek": "9223372036854775807:59" }
+              ]
+            }
+        """.trimIndent())
+        assertEquals(
+            listOf(ActionTarget.Seek(30_000L), ActionTarget.Seek(86_400_000L)),
+            parsed?.actions?.map { it.target },
         )
     }
 

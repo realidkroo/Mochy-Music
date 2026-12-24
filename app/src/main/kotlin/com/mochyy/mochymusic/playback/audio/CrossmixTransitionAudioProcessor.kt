@@ -11,6 +11,7 @@ import com.mochyy.mochymusic.crossmix.headroom
 import com.mochyy.mochymusic.constants.TransportEffect
 import com.mochyy.mochymusic.mixit.MixItScriptEvaluator
 import com.mochyy.mochymusic.mixit.MixItSpec
+import com.mochyy.mochymusic.playback.SectionLoopFade
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -64,6 +65,7 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
     )
 
     @Volatile private var armedScript: ArmedScript? = null
+    @Volatile internal var sectionLoopFade: SectionLoopFade? = null
     private var nextArmGeneration = 0
     private var renderedGeneration = 0
     private val script: Script? get() = armedScript?.script
@@ -194,7 +196,23 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
 
     override fun isActive(): Boolean = pendingSupported
 
-    fun canBypass(): Boolean = armedScript == null || sampleRate <= 0
+    fun canBypass(bytes: Int): Boolean {
+        if (sampleRate <= 0 || channels <= 0) return true
+        if (armedScript != null) return false
+        val fade = sectionLoopFade ?: return true
+        val timestamp = pendingTimestampUs
+        val startFrame = if (timestamp != Long.MIN_VALUE) {
+            (timestamp - streamOffsetUs) * sampleRate / 1_000_000.0
+        } else {
+            if (!clockValid) return true
+            mediaFrame
+        }
+        if (startFrame <= -sampleRate) return true
+        val frameMs = 1_000.0 / sampleRate
+        val startMs = startFrame * frameMs
+        val frames = bytes / (channels * 2)
+        return !fade.affects(startMs, startMs + frames * frameMs)
+    }
 
     // keeps the track clock in step without copying audio buffers while no transition is armed
     fun advanceIdleClock(bytes: Int) {
@@ -224,6 +242,20 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
 
         val armed = armedScript
         if (armed == null || sampleRate <= 0) {
+            val fade = sectionLoopFade
+            if (fade != null && clockValid && sampleRate > 0) {
+                val frameMs = 1_000.0 / sampleRate
+                val startMs = mediaFrame * frameMs
+                if (fade.affects(startMs, startMs + frames * frameMs)) {
+                    inputBuffer.order(ByteOrder.nativeOrder())
+                    for (frame in 0 until frames) {
+                        val gain = fade.gainAt(startMs + frame * frameMs)
+                        repeat(channels) {
+                            output.putShort((inputBuffer.short * gain).roundToInt().toShort())
+                        }
+                    }
+                }
+            }
             output.put(inputBuffer)
             output.flip()
             mediaFrame += frames
@@ -279,6 +311,7 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
         }
         outputBuffer = EmptyBuffer
         inputEnded = false
+        pendingTimestampUs = Long.MIN_VALUE
         clockValid = false
         // a discontinuity after the transition has been heard ends it for this side, so the track carries on untouched rather than replaying the transition from wherever it landed
         if (scriptHeard) {
