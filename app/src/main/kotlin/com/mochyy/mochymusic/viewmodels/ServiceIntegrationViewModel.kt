@@ -33,12 +33,15 @@ import com.mochyy.mochymusic.module.IntegrationProfile
 import com.mochyy.mochymusic.module.IntegrationTrack
 import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
+import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.modules.ModuleRegistry
 import com.mochyy.mochymusic.modules.SourceModules
+import com.mochyy.mochymusic.modules.security.SignInAuthority
 import com.mochyy.mochymusic.playback.PlayerConnection
 import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.component.TopToaster
+import com.mochyy.mochymusic.ui.screens.settings.importsync.clearModuleWebSession
 import com.mochyy.mochymusic.ui.screens.settings.importsync.clearWebSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -268,13 +271,17 @@ class ServiceIntegrationViewModel @Inject constructor(
         val id = boundServiceId ?: return
         tabJob?.cancel()
         previewJob?.cancel()
-        module(id)?.signOut()
-        modules.setEnabled(id, false)
+        val signedOutModule = module(id)
+        signedOutModule?.signOut()
+        if ((signedOutModule as? SourceModule)?.worksSignedOut == true) registry.refresh() else modules.setEnabled(id, false)
         when (id) {
             ServiceIds.APPLE_MUSIC -> clearWebSession(AccountService.APPLE_MUSIC.webOrigins)
             ServiceIds.SPOTIFY -> {
                 clearWebSession(AccountService.SPOTIFY.webOrigins)
                 CanvasBackend.forgetSession()
+            }
+            else -> if (signedOutModule?.signIn != null && registry.signInAuthority(signedOutModule) is SignInAuthority.CommunityPack) {
+                registry.validateSignIn(signedOutModule, trusted = false)?.let { clearModuleWebSession(it.origins) }
             }
         }
         ServiceIntegrationBackend.trimMemory()
@@ -718,7 +725,7 @@ class ServiceIntegrationViewModel @Inject constructor(
         ServiceIds.APPLE_MUSIC -> ImportSource.APPLE_MUSIC
         ServiceIds.SPOTIFY -> ImportSource.SPOTIFY
         ServiceIds.NAVIDROME -> ImportSource.NAVIDROME
-        else -> null
+        else -> ImportSource.fromKey(serviceId)
     }
 
     override fun onCleared() {

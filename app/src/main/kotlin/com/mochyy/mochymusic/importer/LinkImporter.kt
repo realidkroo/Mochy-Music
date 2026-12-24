@@ -7,6 +7,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.backend.completed
+import com.mochyy.mochymusic.module.ResolvedLinkResult
 import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.module.catalog.CatalogArtistRef as Artist
 import io.ktor.client.HttpClient
@@ -115,9 +116,21 @@ object LinkImporter {
             LinkSource.TIDAL -> fetchTidal(resolved)
             LinkSource.DEEZER -> fetchDeezer(resolved)
             LinkSource.YOUTUBE -> fetchYouTube(resolved)
-            LinkSource.SOUNDCLOUD -> SoundCloudLink.fetch(resolved)
+            LinkSource.SOUNDCLOUD -> fetchSoundCloud(resolved)
             null -> throw LinkImportException(App.string(R.string.s3_link_paste_supported))
         }
+    }
+
+    // an installed module with an exact matching host resolves first; without one keep upstream's built-in reader
+    internal suspend fun fetchSoundCloud(
+        url: String,
+        resolveModule: suspend (String) -> Pair<String, ResolvedLinkResult>? = ServiceIntegrationBackend::resolveLinkByUrl,
+        readBuiltIn: suspend (String) -> ParsedImport = SoundCloudLink::fetch,
+    ): ParsedImport {
+        resolveModule(url)?.let { (serviceId, resolved) ->
+            return resolved.toParsedImport(ImportSource.fromKey(serviceId) ?: ImportSource.OTHER)
+        }
+        return readBuiltIn(url)
     }
 
     private fun kindName(type: String): String = runCatching {

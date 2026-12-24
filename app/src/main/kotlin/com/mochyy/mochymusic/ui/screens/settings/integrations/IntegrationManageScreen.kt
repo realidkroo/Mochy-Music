@@ -31,12 +31,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.constants.AppleMusicSyncHistoryKey
-import com.mochyy.mochymusic.constants.AppleMusicSyncLikesKey
-import com.mochyy.mochymusic.constants.AppleMusicSyncPlaylistsKey
-import com.mochyy.mochymusic.constants.NavidromeSyncHistoryKey
-import com.mochyy.mochymusic.constants.NavidromeSyncLikesKey
-import com.mochyy.mochymusic.constants.NavidromeSyncPlaylistsKey
+import com.mochyy.mochymusic.importer.serviceSyncKeys
 import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.modules.graph.Slot
 import com.mochyy.mochymusic.modules.graph.SlotRows
@@ -122,13 +117,13 @@ private fun UsedIn(serviceId: String, slots: Map<Slot, SlotView>, onOpen: (Slot)
 // what keeps in step while the service is in sync to, one switch each
 @Composable
 private fun WhatSyncs(serviceId: String) {
-    val keys = syncKeysOf(serviceId) ?: return
+    val keys = serviceSyncKeys(serviceId)
     DiscordSectionTitle(stringResource(R.string.integration_what_syncs))
     DiscordCard {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SyncSwitch(stringResource(R.string.svc_sync_likes_title), keys[0])
-            SyncSwitch(stringResource(R.string.svc_sync_playlists_title), keys[1])
-            SyncSwitch(stringResource(R.string.svc_sync_history_title), keys[2])
+            SyncSwitch(stringResource(R.string.svc_sync_likes_title), keys.syncLikes)
+            SyncSwitch(stringResource(R.string.svc_sync_playlists_title), keys.syncPlaylists)
+            SyncSwitch(stringResource(R.string.svc_sync_history_title), keys.syncHistory)
         }
     }
 }
@@ -140,13 +135,6 @@ private fun SyncSwitch(title: String, key: Preferences.Key<Boolean>) {
         Text(title, color = DiscordColors.Primary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         AppSwitch(checked = on, onCheckedChange = setOn)
     }
-}
-
-// likes, playlists, history
-private fun syncKeysOf(serviceId: String): List<Preferences.Key<Boolean>>? = when (serviceId) {
-    ServiceIds.APPLE_MUSIC -> listOf(AppleMusicSyncLikesKey, AppleMusicSyncPlaylistsKey, AppleMusicSyncHistoryKey)
-    ServiceIds.NAVIDROME -> listOf(NavidromeSyncLikesKey, NavidromeSyncPlaylistsKey, NavidromeSyncHistoryKey)
-    else -> null
 }
 
 private fun subtitleOf(serviceId: String): Int = when (serviceId) {

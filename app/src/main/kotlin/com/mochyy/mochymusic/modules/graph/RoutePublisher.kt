@@ -21,6 +21,8 @@ import com.mochyy.mochymusic.module.MultiLyricsModule
 import com.mochyy.mochymusic.module.bridge.BridgedModule
 import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.modules.ModuleMetadata
+import com.mochyy.mochymusic.modules.ModuleOrigin
+import com.mochyy.mochymusic.modules.signInAuthorityFor
 
 object RoutePublisher {
 
@@ -48,7 +50,20 @@ object RoutePublisher {
         )
         ModuleMetadata.sources = info.filter { it.adds(ModuleFeature.Metadata) }.mapNotNull { it.module as? MetadataModule }
         // an integration that's switched off can't sync, search or show up anywhere; its page finds it through the registry to sign in
-        ServiceIntegrationBackend.setModules(list.filter { it.enabled }.mapNotNull { SlotCandidates.integration(it.module) })
+        val moduleDomains = list.associate { entry ->
+            entry.id to when (val origin = entry.origin) {
+                is ModuleOrigin.Pack -> origin.domains
+                is ModuleOrigin.Code -> origin.domains
+                else -> emptySet()
+            }
+        }
+        val moduleAuthorities = list.associate { entry -> entry.id to signInAuthorityFor(entry.origin) }
+        ServiceIntegrationBackend.setModules(
+            list.filter { it.enabled }.mapNotNull { SlotCandidates.integration(it.module) },
+            list.associate { it.id to it.icon },
+            moduleDomains,
+            moduleAuthorities,
+        )
     }
 
     // the catalog stays loaded while anything that leans on it is plugged in, so album and artist pages keep working

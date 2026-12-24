@@ -34,7 +34,7 @@ class BundledModulesTest {
     private fun write(modules: List<PackModuleEntry>, extra: Map<String, ByteArray> = emptyMap()) = temp.newFile().also { out ->
         MochyPackWriter.write(
             outputFile = out,
-            moduleApiVersion = 4,
+            moduleApiVersion = 5,
             draftIndex = MochyPackIndex(packId = "test.pack", name = "Test", version = "1.0", providers = listOf(provider), modules = modules),
             payloadFiles = mapOf("code/providers.apk" to "apk".toByteArray()) + extra,
         )
@@ -60,7 +60,7 @@ class BundledModulesTest {
             ),
             mapOf("modules/neon.zip" to look),
         )
-        val verified = MochyPackReader.verify(out, expectedApiVersion = 4)
+        val verified = MochyPackReader.verify(out, expectedApiVersion = 5)
         assertTrue("Expected verified, got $verified", verified is PackVerifyResult.Verified)
         val modules = (verified as PackVerifyResult.Verified).index.modules
         assertEquals(2, modules.size)

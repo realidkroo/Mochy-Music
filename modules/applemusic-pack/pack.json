@@ -5,7 +5,7 @@
   "versionCode": 3,
   "description": "Standalone Apple Music module: Widevine AAC 256 / HE-AAC 64 streaming, catalog search, Listen Now recommendations, playlists, Favorite Songs, Library Songs, saved albums, all-time history sync, and Apple Music links.",
   "author": "Mochy",
-  "moduleApiVersion": 4,
+  "moduleApiVersion": 5,
   "providers": [
     {
       "id": "applemusic",

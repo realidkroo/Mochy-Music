@@ -35,6 +35,9 @@ import com.mochyy.mochymusic.ui.menu.rememberResyncAll
 import com.mochyy.mochymusic.LocalPlayerAwareWindowInsets
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.LocalPlayerConnection
+import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
+import com.mochyy.mochymusic.importer.ImportSource
+import com.mochyy.mochymusic.importer.account.AccountService
 import com.mochyy.mochymusic.constants.HideLibraryImportBannerKey
 import com.mochyy.mochymusic.constants.LocalFolderViewKey
 import com.mochyy.mochymusic.viewmodels.LibraryShelfKind
@@ -173,8 +176,13 @@ fun LibraryHomeScreen(
         val grouped = remember(viewModel) {
             combine(
                 viewModel.importedSources, viewModel.playlists, viewModel.playlistSources, viewModel.importedAlbums,
-                ::importedServices,
-            ).flowOn(Dispatchers.Default)
+                ServiceIntegrationBackend.modules,
+            ) { songSources, playlists, playlistSources, albums, modules ->
+                importedServices(
+                    songSources, playlists, playlistSources, albums,
+                    AccountService.all(modules).mapNotNull { ImportSource.fromKey(it.route) },
+                )
+            }.flowOn(Dispatchers.Default)
         }
         val initial = remember { importedServices(emptyList(), emptyList(), emptyMap(), emptyMap()) }
         grouped.collectAsStateWithLifecycle(initial).value

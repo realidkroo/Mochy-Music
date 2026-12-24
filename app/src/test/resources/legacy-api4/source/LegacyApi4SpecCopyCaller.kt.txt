@@ -1,0 +1,14 @@
+package com.mochyy.mochymusic.legacy
+
+import com.mochyy.mochymusic.module.SignInSpec
+
+/** compiled against the API 4 six-field SignInSpec so copy/copy$default use the old JVM descriptors */
+class LegacyApi4SpecCopyCaller {
+    fun copyWithDefaults(spec: SignInSpec): SignInSpec = spec.copy(title = "copied", desktopSite = false)
+
+    fun copyExplicit(spec: SignInSpec): SignInSpec =
+        spec.copy(spec.startUrl, spec.origins, spec.sessionOrigins, true, "explicit", "sub")
+
+    fun copyOrigins(spec: SignInSpec): List<String> =
+        spec.copy(origins = listOf("https://copied.example")).origins
+}

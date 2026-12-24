@@ -4,7 +4,7 @@ package com.mochyy.mochymusic.module
 
 import java.io.File
 
-const val MODULE_API_VERSION = 4
+const val MODULE_API_VERSION = 5
 
 data class ModuleInfo(
     /** stable, lowercase: "applemusic" */
@@ -136,7 +136,64 @@ data class SignInSpec(
     val desktopSite: Boolean,
     val title: String,
     val subtitle: String,
-)
+    /** origins whose cookies mochy hands to the module as a "cookie" header while its sign-in page is open: signed-in session cookies, csrf tokens, or similar */
+    val cookieOrigins: List<String>,
+) {
+    /** the old API 4 six-argument constructor remains a real JVM constructor so already compiled standalone modules still link */
+    constructor(
+        startUrl: String,
+        origins: List<String>,
+        sessionOrigins: Set<String>,
+        desktopSite: Boolean,
+        title: String,
+        subtitle: String,
+    ) : this(startUrl, origins, sessionOrigins, desktopSite, title, subtitle, emptyList())
+
+    /** API 4 binaries call the six-field copy; keep its JVM descriptor and preserve any API 5 cookie origins */
+    @Deprecated("Binary compatibility with API 4", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        startUrl: String,
+        origins: List<String>,
+        sessionOrigins: Set<String>,
+        desktopSite: Boolean,
+        title: String,
+        subtitle: String,
+    ): SignInSpec = copy(startUrl, origins, sessionOrigins, desktopSite, title, subtitle, cookieOrigins)
+
+    companion object {
+        /** API 4 binaries call the old copy$default descriptor; delegate to the seven-field copy with old defaults */
+        @JvmStatic
+        @JvmName("copy\$default")
+        @Deprecated("Binary compatibility with API 4", level = DeprecationLevel.HIDDEN)
+        fun copyDefaultForApi4(
+            spec: SignInSpec,
+            startUrl: String?,
+            origins: List<String>?,
+            sessionOrigins: Set<String>?,
+            desktopSite: Boolean,
+            title: String?,
+            subtitle: String?,
+            mask: Int,
+            marker: Any?,
+        ): SignInSpec {
+            val copiedStart = if (mask and 1 != 0) spec.startUrl else requireNotNull(startUrl)
+            val copiedOrigins = if (mask and 2 != 0) spec.origins else requireNotNull(origins)
+            val copiedSession = if (mask and 4 != 0) spec.sessionOrigins else requireNotNull(sessionOrigins)
+            val copiedDesktop = if (mask and 8 != 0) spec.desktopSite else desktopSite
+            val copiedTitle = if (mask and 16 != 0) spec.title else requireNotNull(title)
+            val copiedSubtitle = if (mask and 32 != 0) spec.subtitle else requireNotNull(subtitle)
+            return spec.copy(
+                copiedStart,
+                copiedOrigins,
+                copiedSession,
+                copiedDesktop,
+                copiedTitle,
+                copiedSubtitle,
+                spec.cookieOrigins,
+            )
+        }
+    }
+}
 
 sealed interface AccountState {
     data object SignedOut : AccountState
@@ -233,6 +290,21 @@ interface SourceModule : MochyModule {
 
     /** step by step self-test for the test button; the host adds the cdm part */
     suspend fun diagnose(track: TrackQuery, picks: Map<String, String>, report: (DiagnosticStep) -> Unit): ResolveResult
+
+    /** true when the module can still play an anonymous catalog while signed out; a module that needs an account for playback keeps the default */
+    val worksSignedOut: Boolean get() = false
+}
+
+/** a source module that can search its own catalog for the provider search chips and play a picked row */
+interface CatalogSourceModule : SourceModule {
+    /** catalog rows matching [query], best first */
+    suspend fun searchCatalog(query: String): List<CatalogTrack>
+
+    /** resolves a row [searchCatalog] returned, by id, under the module's [picks] */
+    suspend fun catalogStream(id: String, track: TrackQuery, picks: Map<String, String>): SourceStream?
+
+    /** short format label on the provider's search rows ("AAC", "FLAC"); null lets the app show none */
+    val catalogBadge: String? get() = null
 }
 
 /** a server a module plays from, as its page lists it; built-in ones can't be removed */

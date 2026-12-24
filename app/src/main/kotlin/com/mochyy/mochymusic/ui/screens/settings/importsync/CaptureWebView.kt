@@ -255,7 +255,7 @@ fun CaptureWebContent(
         CaptureBridge { name, value, url ->
             // require the main frame to be on the exact player origin while allowing api calls to the service's own subdomains
             val activeUrl = currentMainUrl.get()
-            if (playerOrigins.isEmpty() || (isPlayerPage(activeUrl, playerOrigins) && isAllowedRequestUrl(url, playerOrigins, apiHosts))) {
+            if (playerOrigins.isNotEmpty() && isPlayerPage(activeUrl, playerOrigins) && isAllowedRequestUrl(url, playerOrigins, apiHosts)) {
                 currentOnHeader(name, value, url)
             }
         }
@@ -338,10 +338,8 @@ fun CaptureWebContent(
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url?.toString().orEmpty()
-                if (playerOrigins.isNotEmpty()) {
-                    val activeUrl = currentMainUrl.get()
-                    if (!isPlayerPage(activeUrl, playerOrigins) || !isAllowedRequestUrl(url, playerOrigins, apiHosts)) return null
-                }
+                val activeUrl = currentMainUrl.get()
+                if (!isPlayerPage(activeUrl, playerOrigins) || !isAllowedRequestUrl(url, playerOrigins, apiHosts)) return null
                 request.requestHeaders?.forEach { (name, value) ->
                     if (name.lowercase() in SESSION_HEADERS) currentOnHeader(name, value, url)
                 }
@@ -474,12 +472,12 @@ internal fun isPlayerPage(url: String?, playerOrigins: Set<String>): Boolean {
     val target = runCatching { java.net.URI(url) }.getOrNull() ?: return false
     val tScheme = target.scheme?.lowercase() ?: return false
     val tHost = target.host?.lowercase()?.trimEnd('.') ?: return false
-    val tPort = if (target.port > 0) target.port else defaultPort(tScheme)
+    val tPort = resolvedPort(target, tScheme) ?: return false
     return playerOrigins.any { raw ->
         val allowed = runCatching { java.net.URI(raw) }.getOrNull() ?: return@any false
         val aScheme = allowed.scheme?.lowercase() ?: return@any false
         val aHost = allowed.host?.lowercase()?.trimEnd('.') ?: return@any false
-        val aPort = if (allowed.port > 0) allowed.port else defaultPort(aScheme)
+        val aPort = resolvedPort(allowed, aScheme) ?: return@any false
         tScheme == aScheme && tHost == aHost && tPort == aPort
     }
 }
@@ -492,7 +490,7 @@ internal fun isAllowedRequestUrl(url: String?, playerOrigins: Set<String>, apiHo
     val scheme = target.scheme?.lowercase() ?: return false
     if (scheme != "https") return false
     val host = target.host?.lowercase()?.trimEnd('.') ?: return false
-    val port = if (target.port > 0) target.port else 443
+    val port = resolvedPort(target, scheme) ?: return false
     if (port != 443) return false
     return apiHosts.any { raw ->
         val domain = raw.lowercase().trim().trimStart('.').trimEnd('.')
@@ -504,6 +502,13 @@ private fun defaultPort(scheme: String): Int = when (scheme) {
     "https" -> 443
     "http" -> 80
     else -> -1
+}
+
+// java.net.URI reports -1 when no port was written and 0 for an explicit ":0"; only an absent port gets the default
+private fun resolvedPort(uri: java.net.URI, scheme: String): Int? = when (val port = uri.port) {
+    -1 -> defaultPort(scheme).takeIf { it > 0 }
+    0 -> null
+    else -> port
 }
 
 private const val LOG_TAG = "SignInWeb"
@@ -554,10 +559,8 @@ private fun destroyLater(webView: WebView) {
     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ webView.destroy() }, 500)
 }
 
-// signs this app's web views out of one service so the next sign-in can pick another account cleanly
-fun clearWebSession(origins: List<String>) {
-    val cookies = CookieManager.getInstance()
-    val expired = "Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
+/** exact origins and their parent cookie domains that sign-out clears for one provider only */
+internal fun webSessionClearTargets(origins: List<String>): List<String> {
     val targets = LinkedHashSet<String>()
     origins.forEach { origin ->
         targets += origin
@@ -565,7 +568,50 @@ fun clearWebSession(origins: List<String>) {
         val parentDomain = host.split('.').takeLast(2).joinToString(".")
         if (parentDomain.isNotEmpty()) targets += "https://$parentDomain"
     }
+    return targets.toList()
+}
+
+/** exact granted origins only; sibling/parent hosts are never added implicitly */
+internal fun moduleWebSessionClearTargets(origins: List<String>): List<String> =
+    origins.mapNotNull { com.mochyy.mochymusic.modules.security.signInOriginKey(it) }.distinct()
+
+/** clears only a consented community module's exact granted host cookies, including its own host-scoped domain cookie */
+fun clearModuleWebSession(origins: List<String>) {
+    val cookies = CookieManager.getInstance()
+    val expired = "Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
+    val targets = moduleWebSessionClearTargets(origins)
+    val grantedHosts = targets.mapNotNull {
+        com.mochyy.mochymusic.modules.security.signInOriginHost(it)
+    }.toSet()
     targets.forEach { origin ->
+        val host = com.mochyy.mochymusic.modules.security.signInOriginHost(origin) ?: return@forEach
+        val parentDomain = host.split('.').takeLast(2).joinToString(".")
+        cookies.getCookie(origin)?.split(';')?.forEach { pair ->
+            val name = pair.substringBefore('=').trim()
+            if (name.isNotEmpty()) {
+                cookies.setCookie(origin, "$name=; $expired; Path=/")
+                cookies.setCookie(origin, "$name=; $expired; Path=/; Secure")
+                if (parentDomain in grantedHosts) {
+                    cookies.setCookie(origin, "$name=; $expired; Path=/; Domain=.$parentDomain")
+                    cookies.setCookie(origin, "$name=; $expired; Path=/; Domain=.$parentDomain; Secure")
+                }
+            }
+        }
+        // web players keep their session in local storage too
+        WebStorage.getInstance().deleteOrigin(origin)
+    }
+    cookies.flush()
+}
+
+fun clearServiceWebSession(service: com.mochyy.mochymusic.importer.account.AccountService) {
+    if (service.moduleId != null) clearModuleWebSession(service.webOrigins) else clearWebSession(service.webOrigins)
+}
+
+// signs this app's web views out of one service so the next sign-in can pick another account cleanly
+fun clearWebSession(origins: List<String>) {
+    val cookies = CookieManager.getInstance()
+    val expired = "Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
+    webSessionClearTargets(origins).forEach { origin ->
         val host = origin.removePrefix("https://").substringBefore('/')
         val parentDomain = host.split('.').takeLast(2).joinToString(".")
         cookies.getCookie(origin)?.split(';')?.forEach { pair ->

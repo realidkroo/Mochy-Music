@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,28 +22,61 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.importer.account.AccountService
 import com.mochyy.mochymusic.ui.component.rememberResourcePainter
+import com.mochyy.mochymusic.ui.screens.settings.modules.artModel
 import com.mochyy.mochymusic.ui.theme.CircleShape
 
 @Composable
 internal fun ProviderSquircle(service: AccountService, size: Dp = 40.dp, modifier: Modifier = Modifier) {
-    val art = when (service) {
+    if (service.moduleId != null) {
+        val art = com.mochyy.mochymusic.backend.ServiceIntegrationBackend.iconOf(service.moduleId)
+        val model = remember(art) { artModel(art) }
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(SquircleShape)
+                .background(Color.White.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (model != null) {
+                AsyncImage(
+                    model = model,
+                    contentDescription = service.label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Text(
+                    text = service.label.trim().take(1).uppercase(),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = (size.value * 0.42f).sp,
+                )
+            }
+        }
+        return
+    }
+    val art = when (service.builtIn) {
         // logo on its own black square
-        AccountService.SPOTIFY -> ProviderArt(R.drawable.provider_spotify, SolidColor(Color(0xFF191414)))
+        AccountService.BuiltIn.SPOTIFY -> ProviderArt(R.drawable.provider_spotify, SolidColor(Color(0xFF191414)))
         // round logo on white: zoomed inside the black disc so no white edge draws a light ring
-        AccountService.TIDAL -> ProviderArt(R.drawable.provider_tidal, SolidColor(Color.Black), circular = true, zoom = 1.06f)
+        AccountService.BuiltIn.TIDAL -> ProviderArt(R.drawable.provider_tidal, SolidColor(Color.Black), circular = true, zoom = 1.06f)
         // red disc: red behind it, so the squircle reads as one red icon
-        AccountService.YOUTUBE_MUSIC -> ProviderArt(R.drawable.provider_youtube_music, SolidColor(Color(0xFFFF0000)), zoom = 1.06f)
+        AccountService.BuiltIn.YOUTUBE_MUSIC -> ProviderArt(R.drawable.provider_youtube_music, SolidColor(Color(0xFFFF0000)), zoom = 1.06f)
         // already an app icon with rounded corners; enlarged a touch so its own corners fall outside
-        AccountService.APPLE_MUSIC -> ProviderArt(
+        AccountService.BuiltIn.APPLE_MUSIC -> ProviderArt(
             R.drawable.provider_apple_music,
             Brush.verticalGradient(listOf(Color(0xFFFA5C70), Color(0xFFFA2D48))),
             zoom = 1.1f,
         )
+        null -> ProviderArt(R.drawable.integration, SolidColor(Color(0xFF3A3A40)))
     }
     Box(
         modifier = modifier

@@ -5,7 +5,7 @@
   "versionCode": 1,
   "description": "Standalone Navidrome / OpenSubsonic module: bit-perfect lossless FLAC & transcoded streaming, Home & Search replacement, playlists, Starred Songs, albums, genres, similar-song mixes, and two-way sync.",
   "author": "Mochy",
-  "moduleApiVersion": 4,
+  "moduleApiVersion": 5,
   "providers": [
     {
       "id": "navidrome",

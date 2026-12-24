@@ -6,6 +6,8 @@ import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.CanvasModule
 import com.mochyy.mochymusic.module.CatalogModule
 import com.mochyy.mochymusic.module.CatalogSessionConfig
+import com.mochyy.mochymusic.module.CatalogSourceModule
+import com.mochyy.mochymusic.module.CatalogTrack
 import com.mochyy.mochymusic.module.CoverModule
 import com.mochyy.mochymusic.module.DiagnosticStep
 import com.mochyy.mochymusic.module.ExtendedMetadataModule
@@ -39,7 +41,9 @@ import com.mochyy.mochymusic.module.ResolvedLinkResult
 import com.mochyy.mochymusic.module.ServerListModule
 import com.mochyy.mochymusic.module.ServerProblem
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
+import com.mochyy.mochymusic.module.serviceTrackIdFromLink
 import com.mochyy.mochymusic.module.SourceModule
+import com.mochyy.mochymusic.module.SourceStream
 import com.mochyy.mochymusic.module.TrackMetadata
 import com.mochyy.mochymusic.module.TrackQuery
 import com.mochyy.mochymusic.module.bridge.shared.BridgeReply
@@ -103,6 +107,7 @@ import kotlin.io.encoding.Base64
 // core features plus byos pack capabilities (catalog, multi-lyrics, cover, canvas, extended metadata) are gated by adds and about flags
 open class BridgedModule private constructor(private val bridge: ModuleBridge, about: Wire.About) :
     SourceModule,
+    CatalogSourceModule,
     LyricsModule,
     MultiLyricsModule,
     LookModule,
@@ -138,7 +143,12 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     val supportsCanvas: Boolean = about.isCanvas
     val supportsExtendedMetadata: Boolean = about.isExtendedMetadata
     val supportsServiceIntegration: Boolean = about.isServiceIntegration
+    val supportsCatalogSource: Boolean = about.isCatalogSource
     override val integrationCapabilities: Set<IntegrationCapability> = about.integrationCapabilities
+    override val linkHosts: Set<String> = about.linkHosts.toSet()
+    override val contributesExtraHomeShelves: Boolean = about.contributesExtraHomeShelves
+    override val worksSignedOut: Boolean = about.worksSignedOut
+    override val catalogBadge: String? = about.catalogBadge
 
     /** live framebuffer surface when the zip's code implements SurfaceModule; null for older or non-surface zips */
     val surface: SurfaceBridge? = (bridge as? SurfaceBridge)?.takeIf { runCatching { it.hasSurface() }.getOrDefault(false) }
@@ -172,6 +182,19 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
 
     override suspend fun diagnose(track: TrackQuery, picks: Map<String, String>, report: (DiagnosticStep) -> Unit): ResolveResult =
         Wire.resultFrom(call("diagnose", songArgs(track, picks)) { report(Wire.stepFrom(Wire.objectOf(it))) }, ::license)
+
+    override suspend fun searchCatalog(query: String): List<CatalogTrack> =
+        if (!supportsCatalogSource) emptyList() else Wire.decodeOrDefault(
+            call("catalogSearch", buildJsonObject { put("query", query) }),
+            emptyList(),
+        )
+
+    override suspend fun catalogStream(id: String, track: TrackQuery, picks: Map<String, String>): SourceStream? =
+        if (!supportsCatalogSource) null else (call("catalogStream", buildJsonObject {
+            put("id", id)
+            put("track", Wire.trackToJson(track))
+            put("picks", Wire.mapToJson(picks))
+        }) as? JsonObject)?.let { Wire.streamFrom(it, ::license) }
 
     override suspend fun lyrics(track: TrackQuery): String? =
         (call("lyrics", buildJsonObject { put("track", Wire.trackToJson(track)) }) as? JsonPrimitive)?.contentOrNull
@@ -390,6 +413,31 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
             durationMs?.let { put("durationMs", it) }
             isrc?.let { put("isrc", it) }
         }) as? JsonPrimitive)?.contentOrNull
+
+    override suspend fun matchTrackId(
+        title: String,
+        artists: List<String>,
+        album: String?,
+        durationMs: Long?,
+        isrc: String?,
+    ): String? {
+        if (!supportsServiceIntegration) return null
+        val answer = runCatching {
+            call("integrationMatchTrackId", buildJsonObject {
+                put("title", title)
+                put("artists", Wire.strings(artists))
+                album?.let { put("album", it) }
+                durationMs?.let { put("durationMs", it) }
+                isrc?.let { put("isrc", it) }
+            })
+        }
+        // API 4 packs predate the direct id call; fall back to the id inside their existing matching link
+        return if (answer.isSuccess) {
+            (answer.getOrNull() as? JsonPrimitive)?.contentOrNull
+        } else {
+            serviceTrackIdFromLink(matchTrackLink(title, artists, album, durationMs, isrc))
+        }
+    }
 
     override suspend fun setTrackLiked(trackId: String, liked: Boolean): Boolean =
         supportsServiceIntegration && (call("integrationSetTrackLiked", buildJsonObject {
@@ -726,7 +774,7 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
         fun open(bridge: ModuleBridge, entry: String): BridgedModule {
             val about = Wire.aboutFrom(Wire.objectOf(bridge.open(entry)))
             val version = about.info.apiVersion
-            if (version != MODULE_API_VERSION && version != 3) {
+            if (version !in 3..MODULE_API_VERSION) {
                 throw IOException("It's made for module API $version, this Mochy has $MODULE_API_VERSION")
             }
             if (about.info.id.isBlank()) throw IOException("It doesn't say what it is")

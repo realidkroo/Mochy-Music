@@ -1,5 +1,6 @@
 package com.mochyy.mochymusic.ui.screens.settings.importsync
 
+import android.content.Context
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebView
@@ -35,12 +36,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil3.compose.rememberAsyncImagePainter
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.constants.YtmSyncKey
 import com.mochyy.mochymusic.importer.ResyncStart
 import com.mochyy.mochymusic.importer.account.AccountImportState
 import com.mochyy.mochymusic.importer.account.AccountService
 import com.mochyy.mochymusic.importer.account.SPOTIFY_TOKEN_HEADER
 import com.mochyy.mochymusic.importer.account.WEB_PLAYER_QUERY_HEADER
+import com.mochyy.mochymusic.modules.security.SignInAuthority
 import com.mochyy.mochymusic.ui.component.DefaultDialog
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
@@ -235,23 +238,45 @@ private fun openSpotifyLibraryWhenSignedIn(view: WebView) {
 
 /** everything a sign-in page's periodic tick does for this service */
 internal fun AccountService.onSignInTick(
+    context: Context,
     view: WebView,
+    onHeader: (name: String, value: String, url: String) -> Unit,
     onApplePageProbe: (String?) -> Unit,
     onCookies: (String?) -> Unit,
 ) {
-    when (this) {
-        AccountService.SPOTIFY -> {
+    when (builtIn) {
+        AccountService.BuiltIn.SPOTIFY -> {
             openSpotifyLibraryWhenSignedIn(view)
         }
 
-        AccountService.APPLE_MUSIC -> {
+        AccountService.BuiltIn.APPLE_MUSIC -> {
             if (!isPlayerPage(view.url, playerOrigins)) return
             view.evaluateJavascript(ApplePageProbeJs, onApplePageProbe)
             onCookies(CookieManager.getInstance().getCookie("https://music.apple.com"))
         }
 
-        AccountService.TIDAL, AccountService.YOUTUBE_MUSIC -> {
+        AccountService.BuiltIn.TIDAL, AccountService.BuiltIn.YOUTUBE_MUSIC -> {
             Unit
+        }
+
+        null -> {
+            val id = moduleId ?: return
+            val live = ServiceIntegrationBackend.module(id) ?: return
+            val authorized = ServiceIntegrationBackend.authorizeSignIn(context, live) ?: return
+            val validated = authorized.spec
+            if (validated.cookieOrigins.isNotEmpty()) {
+                val authority = authorized.authority
+                passCookiesByOrigin(
+                    validated,
+                    authorized.trusted,
+                    allowedDomains = (authority as? SignInAuthority.CommunityPack)?.hosts.orEmpty(),
+                    reservedHosts = authorized.reservedHosts,
+                    consented = true,
+                    requireDeclaredHosts = authority is SignInAuthority.CommunityPack,
+                ).forEach { handoff ->
+                    onHeader("cookie", handoff.cookies, handoff.origin)
+                }
+            }
         }
     }
 }
@@ -298,8 +323,20 @@ fun AccountImportScreen(
         }
     }
 
+    val dynamicModuleId = service.moduleId
+    val dynamicAuthorization = remember(dynamicModuleId) {
+        dynamicModuleId?.let { id ->
+            ServiceIntegrationBackend.module(id)?.let { ServiceIntegrationBackend.authorizeSignIn(context, it) }
+        }
+    }
+    val dynamicValidated = dynamicAuthorization?.spec
+
     fun signInAgain() {
-        clearWebSession(service.webOrigins)
+        if (dynamicModuleId != null) {
+            clearModuleWebSession(dynamicValidated?.origins ?: service.webOrigins)
+        } else {
+            clearWebSession(service.webOrigins)
+        }
         viewModel.signInAgain()
     }
 
@@ -308,16 +345,24 @@ fun AccountImportScreen(
     var signInSheet by remember { mutableStateOf<PopupSheetHandle?>(null) }
     val pageAlive = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
     // the service's own page opens in the sign-in sheet over this one and closes by itself once the session is read
-    LaunchedEffect(signingIn) {
+    LaunchedEffect(signingIn, dynamicValidated) {
         if (!signingIn) {
             signInSheet?.dismiss()
             return@LaunchedEffect
         }
+        if (dynamicModuleId != null && dynamicValidated == null) {
+            viewModel.failSignIn(com.mochyy.mochymusic.App.string(R.string.s3_sign_in_blocked))
+            return@LaunchedEffect
+        }
         if (signInSheet != null) return@LaunchedEffect
+        val startUrl = dynamicValidated?.startUrl ?: service.loginUrl.orEmpty()
+        val playerOrigins = dynamicValidated?.sessionOrigins ?: service.playerOrigins
+        val apiHosts = if (dynamicModuleId != null) emptySet() else service.apiHosts
+        val desktopSite = dynamicValidated?.desktopSite ?: service.desktopSite
         signInSheet = overlay.showBrowserSignInSheet(
             title = { stringResource(R.string.account_import_signin_title, service.label) },
             icon = { ProviderSquircle(service, size = 38.dp) },
-            startUrl = service.loginUrl.orEmpty(),
+            startUrl = startUrl,
             onClosed = {
                 signInSheet = null
                 // closed by hand before signing in finished: leave the page, as the full page's back used to
@@ -325,12 +370,20 @@ fun AccountImportScreen(
             },
         ) { onUrlChange, close, modifier ->
             CaptureWebContent(
-                startUrl = service.loginUrl.orEmpty(),
-                playerOrigins = service.playerOrigins,
-                apiHosts = service.apiHosts,
-                desktopSite = service.desktopSite,
+                startUrl = startUrl,
+                playerOrigins = playerOrigins,
+                apiHosts = apiHosts,
+                desktopSite = desktopSite,
                 onHeader = viewModel::onHeader,
-                onTick = { view -> service.onSignInTick(view, viewModel::onApplePageProbe, viewModel::onCookies) },
+                onTick = { view ->
+                    service.onSignInTick(
+                        context,
+                        view,
+                        viewModel::onHeader,
+                        viewModel::onApplePageProbe,
+                        viewModel::onCookies,
+                    )
+                },
                 onExit = close,
                 onUrlChange = onUrlChange,
                 modifier = modifier,

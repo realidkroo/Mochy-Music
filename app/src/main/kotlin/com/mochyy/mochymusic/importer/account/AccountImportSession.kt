@@ -14,6 +14,10 @@ import com.mochyy.mochymusic.importer.ResyncRead
 import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.utils.get
 import com.mochyy.mochymusic.backend.CatalogBackend
+import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
+import com.mochyy.mochymusic.module.AccountState
+import com.mochyy.mochymusic.module.ServiceIntegrationModule
+import com.mochyy.mochymusic.modules.security.captureAuthorization
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,11 +63,13 @@ class AccountImportSession(
     private val context: Context,
     private val scope: CoroutineScope,
 ) {
-    private val connector: AccountConnector? = when (service) {
-        AccountService.SPOTIFY -> SpotifyConnector
-        AccountService.APPLE_MUSIC -> AppleMusicConnector
-        AccountService.TIDAL -> TidalConnector
-        AccountService.YOUTUBE_MUSIC -> null
+    private val module: ServiceIntegrationModule? = service.moduleId?.let { ServiceIntegrationBackend.module(it) }
+
+    private val connector: AccountConnector? = when (service.builtIn) {
+        AccountService.BuiltIn.SPOTIFY -> SpotifyConnector
+        AccountService.BuiltIn.APPLE_MUSIC -> AppleMusicConnector
+        AccountService.BuiltIn.TIDAL -> TidalConnector
+        AccountService.BuiltIn.YOUTUBE_MUSIC, null -> null
     }
 
     private val _state = MutableStateFlow<AccountImportState>(
@@ -96,7 +102,7 @@ class AccountImportSession(
     private var lastChoosing: AccountImportState.Choosing? = null
 
     fun start() {
-        if (service == AccountService.YOUTUBE_MUSIC) refreshYouTube() else startSignIn(allowReuseModule = true)
+        if (service.builtIn == AccountService.BuiltIn.YOUTUBE_MUSIC) refreshYouTube() else startSignIn(allowReuseModule = true)
     }
 
     /** Signs in like an import does, then reads only [targets]. */
@@ -115,10 +121,13 @@ class AccountImportSession(
             if (allowReuseModule) {
                 val existing = try {
                     kotlinx.coroutines.withTimeoutOrNull(5_000) {
-                        when (service) {
-                            AccountService.APPLE_MUSIC -> AppleMusicConnector.fromExistingModule()
-                            AccountService.SPOTIFY -> SpotifyConnector.fromExistingModule()
-                            else -> null
+                        when {
+                            module != null -> ServiceIntegrationAccountLibrary.fromModule(module)
+                            else -> when (service.builtIn) {
+                                AccountService.BuiltIn.APPLE_MUSIC -> AppleMusicConnector.fromExistingModule()
+                                AccountService.BuiltIn.SPOTIFY -> SpotifyConnector.fromExistingModule()
+                                else -> null
+                            }
                         }
                     }
                 } catch (e: Exception) {
@@ -132,6 +141,13 @@ class AccountImportSession(
                     return@launch
                 }
             }
+            if (service.builtIn == null && service.captureAuthorization(context) == null) {
+                _state.value = AccountImportState.Failed(
+                    context.getString(R.string.s3_sign_in_blocked),
+                    signedOut = false,
+                )
+                return@launch
+            }
             _state.value = AccountImportState.SigningIn
             var retryJob: Job? = null
             try {
@@ -140,7 +156,12 @@ class AccountImportSession(
                     retryJob = null
                     if (library != null) break
                     try {
-                        val connected = connector?.connect(credentials, context) ?: continue
+                        val connected = if (module != null) {
+                            val verified = module.verifyAccount()
+                            if (verified is AccountState.SignedIn) ServiceIntegrationAccountLibrary.fromModule(module, verified) else null
+                        } else {
+                            connector?.connect(credentials, context)
+                        } ?: continue
 
                         library = connected
                         afterConnect()
@@ -151,7 +172,7 @@ class AccountImportSession(
                         Timber.w(e, "${service.label} connect attempt was cut short")
                     } catch (e: AccountRetryLater) {
                         val waitMs = e.seconds.coerceAtLeast(1) * 1000L
-                        if (service == AccountService.APPLE_MUSIC) {
+                        if (service.builtIn == AccountService.BuiltIn.APPLE_MUSIC) {
                             // Periodic player events must not defeat the server's retry delay.
                             delay(waitMs)
                             connectSignal.trySend(Unit)
@@ -176,8 +197,20 @@ class AccountImportSession(
     /** From the web page's hook or request headers; may arrive on any thread. */
     fun onHeader(name: String, value: String, url: String) {
         if (library != null) return
-        credentials.addHeader(name, value, url)
+        if (service.builtIn == null) {
+            val mod = module ?: return
+            if (service.captureAuthorization(context, mod) == null) return
+            runCatching { mod.onSignInHeader(name, value, url) }
+        } else {
+            credentials.addHeader(name, value, url)
+        }
         connectSignal.trySend(Unit)
+    }
+
+    /** Fails closed when a dynamic provider has no valid signer/host approval before a browser capture can open. */
+    fun failSignIn(reason: String) {
+        connectJob?.cancel()
+        _state.value = AccountImportState.Failed(reason, signedOut = false)
     }
 
     /** Apple: tokens read straight from MusicKit in the page, as JSON {dev, user}. */
@@ -207,13 +240,15 @@ class AccountImportSession(
     /** Forget this session (the caller clears the web cookies) and sign in again. */
     fun signInAgain() {
         workJob?.cancel()
+        val mod = module
+        if (mod != null) runCatching { mod.signOut() }
         credentials.clear()
         library = null
-        if (service == AccountService.YOUTUBE_MUSIC) refreshYouTube() else startSignIn(allowReuseModule = false)
+        if (service.builtIn == AccountService.BuiltIn.YOUTUBE_MUSIC) refreshYouTube() else startSignIn(allowReuseModule = false)
     }
 
     fun refreshYouTube() {
-        if (service != AccountService.YOUTUBE_MUSIC) return
+        if (service.builtIn != AccountService.BuiltIn.YOUTUBE_MUSIC) return
         scope.launch(Dispatchers.IO) {
             if (!context.isUserLoggedIn()) {
                 _state.value = AccountImportState.NeedsYouTubeSignIn
@@ -357,7 +392,7 @@ class AccountImportSession(
                 warnings = if (failed.isEmpty()) emptyList() else listOf(
                     context.getString(R.string.final_account_couldnt_read_warning, failed.joinToString(", ")),
                 ),
-                provider = ImportSource.fromKey(service.route),
+                provider = ImportSource.fromKey(service.route) ?: ImportSource.OTHER,
                 playlistCovers = covers,
                 playlistOrigins = origins,
             )

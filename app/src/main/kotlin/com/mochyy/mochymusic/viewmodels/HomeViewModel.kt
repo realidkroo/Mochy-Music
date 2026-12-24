@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
+import com.mochyy.mochymusic.module.ServiceIntegrationModule
 import com.mochyy.mochymusic.module.catalog.AlbumItem
 import com.mochyy.mochymusic.module.catalog.CatalogArtistRef as Artist
 import com.mochyy.mochymusic.module.catalog.ArtistItem
@@ -100,6 +101,14 @@ data class CommunityPlaylistItem(
     val playlist: PlaylistItem,
     val songs: List<SongItem>
 )
+
+/** adds module shelves after the existing Home rows without touching, filtering or reordering those rows */
+internal fun appendServiceShelfRows(existing: List<HomeCategory>, shelves: List<HomeCategory>): List<HomeCategory> =
+    if (shelves.isEmpty()) existing else existing + shelves
+
+/** only modules that explicitly opt in contribute extra Home shelves; built-in extra services stay untouched by default */
+internal fun extraHomeShelvesFor(module: ServiceIntegrationModule, shelves: List<HomeCategory>): List<HomeCategory> =
+    if (module.contributesExtraHomeShelves) shelves else emptyList()
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -1099,19 +1108,39 @@ class HomeViewModel @Inject constructor(
         com.mochyy.mochymusic.modules.graph.AppRoutes.sources(com.mochyy.mochymusic.modules.graph.Slot.Home)
             .contains(com.mochyy.mochymusic.modules.graph.SlotItems.Catalog)
 
-    // services further down the home stack add their shelves under the main feed, each row labelled with the service
+    // services further down the home stack add their category rows as before; their extra shelves are appended after
+    // the unchanged arranged rows so installing a module never edits or reorders the existing Home feed
     private suspend fun loadExtraServiceShelves() {
         val extras = com.mochyy.mochymusic.modules.graph.AppRoutes.extraHomeServices()
         if (extras.isEmpty()) return
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
         val hideAi = hidesAi()
+        val extraShelves = mutableListOf<HomeCategory>()
         for (id in extras) {
             val module = ServiceIntegrationBackend.module(id) ?: continue
             val feed = runCatching { ServiceHomeProvider.loadHomeFeed(context, database, hideExplicit, module) }.getOrNull() ?: continue
             val rows = feed.categories.mapNotNull { row -> row.copy(items = row.items.withoutAi(hideAi)).takeIf { it.items.isNotEmpty() } }
-            if (rows.isEmpty()) continue
-            rows.groupBy { it.kind }.forEach { (kind, found) -> categoryParts[kind] = categoryParts[kind].orEmpty() + found }
-            homeCategories.value = HomeRecommender.arrange(categoryParts.toMap())
+            if (rows.isNotEmpty()) {
+                rows.groupBy { it.kind }.forEach { (kind, found) -> categoryParts[kind] = categoryParts[kind].orEmpty() + found }
+                homeCategories.value = HomeRecommender.arrange(categoryParts.toMap())
+            }
+            if (module.contributesExtraHomeShelves) {
+                val shelves = feed.homePage.sections.mapIndexedNotNull { index, section ->
+                    val items = section.items.withoutAi(hideAi)
+                    if (items.isEmpty()) null else HomeCategory(
+                        id = "svc_${module.serviceId}_shelf_${index}_${section.title.hashCode()}",
+                        kind = HomeCategory.Kind.ServiceShelf,
+                        title = section.title,
+                        items = items,
+                        thumbnailUrl = section.thumbnail,
+                        label = section.label ?: module.info.name,
+                    )
+                }
+                extraShelves += extraHomeShelvesFor(module, shelves)
+            }
+        }
+        if (extraShelves.isNotEmpty()) {
+            homeCategories.value = appendServiceShelfRows(homeCategories.value.orEmpty(), extraShelves)
         }
     }
 

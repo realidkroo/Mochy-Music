@@ -42,6 +42,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.importer.account.AccountImportState
 import com.mochyy.mochymusic.importer.account.AccountService
 import com.mochyy.mochymusic.importer.account.RemotePlaylist
@@ -139,13 +143,18 @@ internal fun ProviderListPage(
         subtitle = subtitle,
         footer = { OnbButton(stringResource(R.string.onb_go_back), onClick = onBack, style = OnbButtonStyle.Secondary) },
     ) {
+        val integrationModules by ServiceIntegrationBackend.modules.collectAsState()
+        val services = remember(integrationModules) { AccountService.all(integrationModules) }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf(
-                AccountService.SPOTIFY to stringResource(R.string.onb_provider_spotify_desc),
-                AccountService.APPLE_MUSIC to stringResource(R.string.onb_provider_apple_desc),
-                AccountService.YOUTUBE_MUSIC to stringResource(R.string.onb_provider_youtube_desc),
-                AccountService.TIDAL to stringResource(R.string.onb_provider_tidal_desc),
-            ).forEach { (service, description) ->
+            services.forEach { service ->
+                val builtInDescription = when (service.builtIn) {
+                    AccountService.BuiltIn.SPOTIFY -> R.string.onb_provider_spotify_desc
+                    AccountService.BuiltIn.APPLE_MUSIC -> R.string.onb_provider_apple_desc
+                    AccountService.BuiltIn.YOUTUBE_MUSIC -> R.string.onb_provider_youtube_desc
+                    AccountService.BuiltIn.TIDAL -> R.string.onb_provider_tidal_desc
+                    null -> null
+                }
+                val description = if (builtInDescription != null) stringResource(builtInDescription) else service.description.orEmpty()
                 OnbCard(modifier = Modifier.fillMaxWidth(), onClick = { onPick(service) }, shape = RoundedCornerShape(20.dp)) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),

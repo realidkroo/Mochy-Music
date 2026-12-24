@@ -45,6 +45,14 @@ class TrackMatcherTest {
     }
 
     @Test
+    fun extractsTheCanonicalTrackIdFromShareLinks() {
+        assertEquals("123", serviceTrackIdFromLink("https://music.apple.com/us/song/name/456?i=123"))
+        assertEquals("abc", serviceTrackIdFromLink("https://open.spotify.com/track/abc?si=1"))
+        assertEquals("night-drive", serviceTrackIdFromLink("https://soundcloud.com/artist/sets/night-drive/"))
+        assertEquals(null, serviceTrackIdFromLink(null))
+    }
+
+    @Test
     fun rejectsLiveAndSlowedForStudioQuery() {
         val query = TrackQuery(title = "Blinding Lights", artists = listOf("The Weeknd"), durationMs = 200_000L)
         val slowed = CatalogTrack(id = "slow", title = "Blinding Lights (Slowed + Reverb)", artist = "The Weeknd", durationMs = 245_000L)

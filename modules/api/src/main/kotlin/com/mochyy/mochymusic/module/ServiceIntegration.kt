@@ -10,6 +10,7 @@ object ServiceIds {
     const val APPLE_MUSIC = "applemusic"
     const val SPOTIFY = "spotify"
     const val NAVIDROME = "navidrome"
+    const val SOUNDCLOUD = "soundcloud"
 }
 
 /** pseudo-headers exchanged between Mochy's sign-in sheets and service modules */
@@ -176,6 +177,13 @@ data class IntegrationTopStats(
     val topArtists: List<IntegrationArtist> = emptyList(),
 )
 
+/** canonical service track id inside a share link; services whose links use slugs override [ServiceIntegrationModule.matchTrackId] */
+fun serviceTrackIdFromLink(link: String?): String? {
+    val url = link?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    Regex("[?&]i=([^&#]+)").find(url)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+    return url.substringBefore('?').substringBefore('#').trimEnd('/').substringAfterLast('/').takeIf { it.isNotBlank() }
+}
+
 /** parsed playlist, album, or single track resolved from a public or signed-in service link */
 @Serializable
 data class ResolvedLinkResult(
@@ -201,6 +209,12 @@ interface ServiceIntegrationModule : MochyModule {
     val serviceId: String get() = info.id
 
     val integrationCapabilities: Set<IntegrationCapability>
+
+    /** exact hosts whose links [resolveLink] accepts (lowercase, e.g. "soundcloud.com"); empty means generic link resolution never asks this module */
+    val linkHosts: Set<String> get() = emptySet()
+
+    /** true only when a module explicitly opts into appending extra Home shelves below the existing rows; default false preserves upstream Home */
+    val contributesExtraHomeShelves: Boolean get() = false
 
     /** cached or verified account profile for the integration screen header */
     fun profile(): IntegrationProfile? = null
@@ -253,6 +267,15 @@ interface ServiceIntegrationModule : MochyModule {
         durationMs: Long? = null,
         isrc: String? = null,
     ): String? = null
+
+    /** canonical service track id for write APIs, matched from the same song metadata; defaults to the id inside [matchTrackLink] */
+    suspend fun matchTrackId(
+        title: String,
+        artists: List<String>,
+        album: String? = null,
+        durationMs: Long? = null,
+        isrc: String? = null,
+    ): String? = serviceTrackIdFromLink(matchTrackLink(title, artists, album, durationMs, isrc))
 
     /** two-way write: like/unlike (or love/unlove) a track by service track id */
     suspend fun setTrackLiked(trackId: String, liked: Boolean): Boolean = false

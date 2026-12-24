@@ -282,5 +282,7 @@ class AppSecurityHardeningTest {
         assertFalse(isYouTubeMusicOrigin("https://music.youtube.com.evil.com/"))
         assertFalse(isYouTubeMusicOrigin("http://music.youtube.com/"))
         assertFalse(isYouTubeMusicOrigin("https://music.youtube.com:8443/"))
+        assertFalse(isYouTubeMusicOrigin("https://music.youtube.com:0/"))
+        assertTrue(isYouTubeMusicOrigin("https://music.youtube.com:443/"))
     }
 }

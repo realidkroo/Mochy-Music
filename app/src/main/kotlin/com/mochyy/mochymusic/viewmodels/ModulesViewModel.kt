@@ -20,9 +20,13 @@ import com.mochyy.mochymusic.module.MetadataModule
 import com.mochyy.mochymusic.module.ModuleFeature
 import com.mochyy.mochymusic.module.ModuleItem
 import com.mochyy.mochymusic.module.ModuleServer
+import com.mochyy.mochymusic.module.MochyModule
 import com.mochyy.mochymusic.module.ResolveResult
+import com.mochyy.mochymusic.module.ServiceIds
+import com.mochyy.mochymusic.module.SignInSpec
 import com.mochyy.mochymusic.module.ServerListModule
 import com.mochyy.mochymusic.module.ServerProblem
+import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.module.StreamDrm
 import com.mochyy.mochymusic.module.TrackQuery
 import com.mochyy.mochymusic.modules.CatalogModule
@@ -31,11 +35,15 @@ import com.mochyy.mochymusic.modules.ModuleRegistry
 import com.mochyy.mochymusic.modules.SourceModules
 import com.mochyy.mochymusic.modules.pack.PackModules
 import com.mochyy.mochymusic.modules.pack.PreparedPack
+import com.mochyy.mochymusic.modules.security.LiveSignInBinding
+import com.mochyy.mochymusic.modules.security.SignInAuthority
+import com.mochyy.mochymusic.modules.security.bindLiveSignIn
 import com.mochyy.mochymusic.pack.PackModuleEntry
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.catalog.SongItem
 import org.json.JSONObject
 import com.mochyy.mochymusic.playback.custom.WidevineDrm
+import com.mochyy.mochymusic.ui.screens.settings.importsync.clearModuleWebSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -138,6 +146,16 @@ class ModulesViewModel @Inject constructor(
 
     fun isOfficialOrBuiltIn(id: String): Boolean = registry.isOfficialOrBuiltIn(id)
 
+    internal fun authorizeLiveSignIn(
+        module: MochyModule,
+        trusted: Boolean,
+        expectedSpec: SignInSpec? = module.signIn,
+    ): LiveSignInBinding? = bindLiveSignIn(module, expectedSpec, registry.liveModule(module)) { live ->
+        registry.authorizeSignIn(live, trusted)
+    }
+
+    fun signInReservedHosts(id: String): Set<String> = registry.signInReservedHosts(id)
+
     fun isOnThisPhone(id: String): Boolean = registry.isOnThisPhone(id)
 
     fun setLocalNetwork(id: String, on: Boolean) = registry.setLocalNetwork(id, on)
@@ -200,8 +218,13 @@ class ModulesViewModel @Inject constructor(
     }
 
     fun signOut(id: String) {
-        registry.module(id)?.signOut()
-        modules.setEnabled(id, false)
+        val module = registry.module(id)
+        module?.signOut()
+        val trusted = (id == ServiceIds.APPLE_MUSIC || id == ServiceIds.SPOTIFY) && registry.isOfficialOrBuiltIn(id)
+        if (!trusted && module?.signIn != null && registry.signInAuthority(module) is SignInAuthority.CommunityPack) {
+            registry.validateSignIn(module, trusted = false)?.let { clearModuleWebSession(it.origins) }
+        }
+        if ((module as? SourceModule)?.worksSignedOut == true) registry.refresh() else modules.setEnabled(id, false)
         com.mochyy.mochymusic.backend.ServiceIntegrationBackend.notifyAccountChanged()
         _steps.value = emptyList()
     }
@@ -324,18 +347,30 @@ class ModulesViewModel @Inject constructor(
         return ItemsOutcome.AddedAsModule(check.name)
     }
 
-    /** a header from the sign-in page; [onDone] runs once, when the account is in */
-    fun onSignInHeader(id: String, name: String, value: String, url: String, onDone: (AccountState) -> Unit) {
-        val module = registry.module(id) ?: return
-        if (signedIn.get() || !module.onSignInHeader(name, value, url)) return
-        if (!signedIn.compareAndSet(false, true)) return
+    /** delivers a header only to the exact live module instance after rechecking current approval; false fails closed */
+    fun onSignInHeader(
+        module: MochyModule,
+        trusted: Boolean,
+        expectedSpec: SignInSpec?,
+        name: String,
+        value: String,
+        url: String,
+        onDone: (AccountState) -> Unit,
+    ): Boolean {
+        val bound = bindLiveSignIn(module, expectedSpec, registry.liveModule(module)) { live ->
+            registry.authorizeSignIn(live, trusted)
+        } ?: return false
+        val live = bound.module
+        if (signedIn.get() || !live.onSignInHeader(name, value, url)) return true
+        if (!signedIn.compareAndSet(false, true)) return true
         viewModelScope.launch {
-            val state = withContext(Dispatchers.IO) { runCatching { module.verifyAccount() }.getOrNull() } ?: module.accountState()
+            val state = withContext(Dispatchers.IO) { runCatching { live.verifyAccount() }.getOrNull() } ?: live.accountState()
             // signing in is asking for it: the module plays from now on
-            if (state is AccountState.SignedIn) modules.setEnabled(id, true) else modules.refresh()
+            if (state is AccountState.SignedIn) modules.setEnabled(live.info.id, true) else modules.refresh()
             com.mochyy.mochymusic.backend.ServiceIntegrationBackend.notifyAccountChanged()
             onDone(state)
         }
+        return true
     }
 
     fun resetSignIn() {
@@ -379,24 +414,48 @@ class ModulesViewModel @Inject constructor(
     }
 
     /** what the import's musickit probe read off music.apple.com: the same two tokens the web player sends as headers */
-    fun onApplePageProbe(id: String, raw: String?, onDone: (AccountState) -> Unit) {
-        if (raw.isNullOrBlank() || raw == "null") return
-        val tokens = runCatching { JSONObject(raw) }.getOrNull() ?: return
+    fun onApplePageProbe(
+        module: MochyModule,
+        trusted: Boolean,
+        expectedSpec: SignInSpec?,
+        raw: String?,
+        onDone: (AccountState) -> Unit,
+    ): Boolean {
+        if (raw.isNullOrBlank() || raw == "null") return true
+        val tokens = runCatching { JSONObject(raw) }.getOrNull() ?: return true
+        var delivered = true
         tokens.optString("dev").takeIf { it.length > 20 && it != "null" }?.let {
-            onSignInHeader(id, "authorization", "Bearer $it", AppleApi, onDone)
+            delivered = onSignInHeader(module, trusted, expectedSpec, "authorization", "Bearer $it", AppleApi, onDone) && delivered
         }
         tokens.optString("user").takeIf { it.length > 20 && it != "null" }?.let {
-            onSignInHeader(id, "media-user-token", it, AppleApi, onDone)
+            delivered = onSignInHeader(module, trusted, expectedSpec, "media-user-token", it, AppleApi, onDone) && delivered
         }
+        return delivered
     }
 
     /** apple also keeps the user token as a cookie on music.apple.com */
-    fun onAppleCookies(id: String, cookies: String?, onDone: (AccountState) -> Unit) {
+    fun onAppleCookies(
+        module: MochyModule,
+        trusted: Boolean,
+        expectedSpec: SignInSpec?,
+        cookies: String?,
+        onDone: (AccountState) -> Unit,
+    ): Boolean {
+        var delivered = true
         cookies?.split(';')?.forEach { pair ->
             if (pair.substringBefore('=').trim().equals("media-user-token", ignoreCase = true)) {
-                onSignInHeader(id, "media-user-token", pair.substringAfter('=').trim(), "https://music.apple.com/", onDone)
+                delivered = onSignInHeader(
+                    module,
+                    trusted,
+                    expectedSpec,
+                    "media-user-token",
+                    pair.substringAfter('=').trim(),
+                    "https://music.apple.com/",
+                    onDone,
+                ) && delivered
             }
         }
+        return delivered
     }
 
     // ---- finding and adding modules ----

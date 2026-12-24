@@ -109,7 +109,7 @@ constructor(
                         ServiceIds.SPOTIFY -> ImportSource.SPOTIFY
                         ServiceIds.APPLE_MUSIC -> ImportSource.APPLE_MUSIC
                         ServiceIds.NAVIDROME -> ImportSource.NAVIDROME
-                        else -> ImportSource.OTHER
+                        else -> ImportSource.fromKey(activeService.serviceId) ?: ImportSource.OTHER
                     }
                     val matcher = if (CatalogBackend.isAvailable.value) {
                         TrackMatcher(ImportMatches.get(context), importSource)

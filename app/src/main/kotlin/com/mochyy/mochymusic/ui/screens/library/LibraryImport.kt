@@ -27,7 +27,9 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,9 +49,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.importer.ImportProgress
 import com.mochyy.mochymusic.importer.ImportSource
 import com.mochyy.mochymusic.importer.account.AccountService
+import com.mochyy.mochymusic.module.ServiceIntegrationModule
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderSquircle
@@ -59,7 +63,9 @@ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
 import kotlin.math.ceil
 
-/** The services the banner flows past - the ones an account can be imported from. */
+private val BannerShape by squarable { RoundedCornerShape(24.dp) }
+
+/** The upstream banner flows past these four services first, in this exact order. */
 private val BannerServices = listOf(
     AccountService.SPOTIFY,
     AccountService.APPLE_MUSIC,
@@ -67,7 +73,9 @@ private val BannerServices = listOf(
     AccountService.YOUTUBE_MUSIC,
 )
 
-private val BannerShape by squarable { RoundedCornerShape(24.dp) }
+/** Built-ins keep their upstream marquee order; enabled external providers append after them. */
+internal fun libraryBannerServices(integrationModules: List<ServiceIntegrationModule> = emptyList()): List<AccountService> =
+    BannerServices + AccountService.integrationServices(integrationModules)
 
 /** How long the marquee takes to carry one service's icon past - the whole set is four of these. */
 private const val MarqueeMsPerIcon = 2600
@@ -96,7 +104,10 @@ internal val ImportSource.cardLabel: String
 /** A source's app icon, or - for one with no icon of ours - a neutral squircle with a note in it. */
 @Composable
 internal fun ImportSourceIcon(source: ImportSource, size: Dp, modifier: Modifier = Modifier) {
-    val service = source.service()
+    val integrationModules by ServiceIntegrationBackend.modules.collectAsState()
+    val service = remember(source, integrationModules) {
+        source.service() ?: AccountService.all(integrationModules).firstOrNull { it.route == source.key }
+    }
     if (service != null) {
         ProviderSquircle(service, size = size, modifier = modifier)
     } else {
@@ -192,9 +203,11 @@ private fun ImportPromoBanner(onClick: () -> Unit, onDismiss: (() -> Unit)? = nu
 // the services' icons in a row that carries on past both edges of the card moving left forever, one set of icons is its own period so the row slides one set's width before starting over, moved in a graphics layer so it costs a redraw a frame and no recomposition
 @Composable
 private fun ProviderMarquee(modifier: Modifier = Modifier) {
+    val integrationModules by ServiceIntegrationBackend.modules.collectAsState()
+    val services = remember(integrationModules) { libraryBannerServices(integrationModules) }
     val tile = 56.dp
     val gap = 14.dp
-    val setWidth = (tile + gap) * BannerServices.size
+    val setWidth = (tile + gap) * services.size
     val setPx = with(LocalDensity.current) { setWidth.toPx() }
 
     val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
@@ -204,7 +217,7 @@ private fun ProviderMarquee(modifier: Modifier = Modifier) {
         rememberInfiniteTransition(label = "providerMarquee").animateFloat(
             initialValue = 0f,
             targetValue = setPx,
-            animationSpec = infiniteRepeatable(tween(MarqueeMsPerIcon * BannerServices.size, easing = LinearEasing)),
+            animationSpec = infiniteRepeatable(tween(MarqueeMsPerIcon * services.size, easing = LinearEasing)),
             label = "providerMarqueeTravel",
         )
     }
@@ -220,7 +233,7 @@ private fun ProviderMarquee(modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(gap),
         ) {
             repeat(sets) {
-                BannerServices.forEach { service ->
+                services.forEach { service ->
                     ProviderSquircle(service, size = tile)
                 }
             }

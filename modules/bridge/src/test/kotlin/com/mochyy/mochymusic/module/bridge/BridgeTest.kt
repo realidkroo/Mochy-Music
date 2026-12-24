@@ -1,6 +1,7 @@
 package com.mochyy.mochymusic.module.bridge
 
 import com.mochyy.mochymusic.module.AccountState
+import com.mochyy.mochymusic.module.CatalogSourceModule
 import com.mochyy.mochymusic.module.DiagnosticStep
 import com.mochyy.mochymusic.module.HttpRequest
 import com.mochyy.mochymusic.module.HttpResponse
@@ -189,6 +190,16 @@ class BridgeTest {
     }
 
     @Test
+    fun legacyApi4IntegrationStillLoadsWithNewHooksOff() = runBlocking {
+        val (module, _) = open(LegacyApi4IntegrationModule::class.java.name)
+        assertEquals(4, module.info.apiVersion)
+        assertTrue(module.supportsServiceIntegration)
+        assertFalse(module.contributesExtraHomeShelves)
+        assertTrue(module.linkHosts.isEmpty())
+        assertTrue(module.playlists().isEmpty())
+    }
+
+    @Test
     fun aModuleMadeForAnotherApiIsTurnedAway() {
         try {
             open(OldModule::class.java.name)
@@ -230,9 +241,11 @@ class BridgeTest {
     fun serviceIntegrationCrossesTheBridgeWithFullClientAndWriteApis() = runBlocking {
         val (module, host) = open(FakeIntegrationModule::class.java.name)
         assertTrue(module.supportsServiceIntegration)
+        assertTrue(module.contributesExtraHomeShelves)
         assertEquals(setOf(ModuleFeature.Integration), module.adds)
         assertEquals("Mochy", module.profile()?.displayName)
         assertEquals("https://open.spotify.com/track/abc", module.shareUrlFor("track", "abc"))
+        assertEquals(setOf("open.spotify.com"), module.linkHosts)
 
         val pls = module.playlists()
         assertEquals(1, pls.size)
@@ -262,6 +275,10 @@ class BridgeTest {
             "https://open.spotify.com/track/matched_espresso",
             module.matchTrackLink("Espresso", listOf("Sabrina Carpenter")),
         )
+        assertEquals(
+            "id_matched_espresso",
+            module.matchTrackId("Espresso", listOf("Sabrina Carpenter")),
+        )
 
         assertTrue(module.setTrackLiked("t1", true))
         assertEquals("true", host.saved["liked:t1"])
@@ -276,5 +293,36 @@ class BridgeTest {
 
         module.trimMemory()
         assertEquals("true", host.saved["trimmed"])
+    }
+
+    @Test
+    fun catalogSourceAndCookieOriginsCrossTheBridge() = runBlocking {
+        val (module, _) = open(FakeCatalogSourceModule::class.java.name)
+        assertTrue(module.supportsCatalogSource)
+        assertTrue(module.worksSignedOut)
+        assertEquals("AAC", module.catalogBadge)
+        assertEquals(listOf("https://catalog.example", "https://api.catalog.example"), module.signIn?.cookieOrigins)
+        assertEquals(AccountState.SignedOut, module.accountState())
+
+        val source = module as CatalogSourceModule
+        val rows = source.searchCatalog("night")
+        assertEquals(1, rows.size)
+        assertEquals("night song", rows.single().title)
+        assertEquals("Catalog Artist", rows.single().artist)
+
+        val stream = source.catalogStream("c1", TrackQuery("night song", listOf("Catalog Artist")), emptyMap())
+        assertEquals("https://cdn.example/c1/playlist.m3u8", stream?.url)
+        assertEquals(StreamFormat.Hls, stream?.format)
+        assertEquals(mapOf("Referer" to "https://catalog.example"), stream?.headers)
+        assertEquals("AAC", stream?.codec)
+        assertEquals(null, source.catalogStream("missing", TrackQuery("x", emptyList()), emptyMap()))
+    }
+
+    @Test
+    fun aModuleWithoutCatalogSourceStillAnswersNoCatalogRows() = runBlocking {
+        val (module, _) = open()
+        assertFalse(module.supportsCatalogSource)
+        assertTrue(module.searchCatalog("x").isEmpty())
+        assertEquals(null, module.catalogStream("x", TrackQuery("x", emptyList()), emptyMap()))
     }
 }

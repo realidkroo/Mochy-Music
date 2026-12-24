@@ -4,7 +4,9 @@ package com.mochyy.mochymusic.importer
 
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
@@ -26,6 +28,7 @@ import com.mochyy.mochymusic.extensions.isInternetConnected
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.modules.graph.AppRoutes
+import com.mochyy.mochymusic.module.IntegrationCapability
 import com.mochyy.mochymusic.module.IntegrationPlaylist
 import com.mochyy.mochymusic.module.IntegrationTrack
 import com.mochyy.mochymusic.module.ServiceIds
@@ -75,6 +78,38 @@ data class ServiceSyncStatus(
     val archivedHistoryCount: Int = 0,
 )
 
+/** the preferences that drive one service's two-way sync; Apple Music and Navidrome keep their existing keys, any other module gets its own */
+data class ServiceSyncKeys(
+    val syncHistory: Preferences.Key<Boolean>,
+    val syncLikes: Preferences.Key<Boolean>,
+    val syncPlaylists: Preferences.Key<Boolean>,
+    val lastSync: Preferences.Key<Long>,
+)
+
+fun serviceSyncKeys(serviceId: String): ServiceSyncKeys = when (serviceId) {
+    ServiceIds.NAVIDROME -> ServiceSyncKeys(
+        syncHistory = NavidromeSyncHistoryKey,
+        syncLikes = NavidromeSyncLikesKey,
+        syncPlaylists = NavidromeSyncPlaylistsKey,
+        lastSync = LastNavidromeSyncKey,
+    )
+    ServiceIds.APPLE_MUSIC -> ServiceSyncKeys(
+        syncHistory = AppleMusicSyncHistoryKey,
+        syncLikes = AppleMusicSyncLikesKey,
+        syncPlaylists = AppleMusicSyncPlaylistsKey,
+        lastSync = LastAppleMusicSyncKey,
+    )
+    else -> {
+        val safe = serviceId.trim().lowercase().replace(Regex("[^a-z0-9_.-]"), "_")
+        ServiceSyncKeys(
+            syncHistory = booleanPreferencesKey("service_sync_${safe}_history"),
+            syncLikes = booleanPreferencesKey("service_sync_${safe}_likes"),
+            syncPlaylists = booleanPreferencesKey("service_sync_${safe}_playlists"),
+            lastSync = longPreferencesKey("last_${safe}_sync"),
+        )
+    }
+}
+
 /**
  * Fast, parallelized, low-RAM two-way library sync & permanent all-time listening history archive
  * for separate Spotify, Apple Music, and Navidrome service packs.
@@ -97,27 +132,14 @@ class ServiceSyncEngine @Inject constructor(
 
     private fun mutexFor(serviceId: String): Mutex = perServiceMutex.computeIfAbsent(serviceId) { Mutex() }
 
-    private data class ServicePrefKeys(
-        val syncHistory: Preferences.Key<Boolean>,
-        val syncLikes: Preferences.Key<Boolean>,
-        val syncPlaylists: Preferences.Key<Boolean>,
-        val lastSync: Preferences.Key<Long>,
-    )
+    private fun keysFor(serviceId: String): ServiceSyncKeys = serviceSyncKeys(serviceId)
 
-    private fun keysFor(serviceId: String): ServicePrefKeys = when (serviceId) {
-        ServiceIds.NAVIDROME -> ServicePrefKeys(
-            syncHistory = NavidromeSyncHistoryKey,
-            syncLikes = NavidromeSyncLikesKey,
-            syncPlaylists = NavidromeSyncPlaylistsKey,
-            lastSync = LastNavidromeSyncKey,
-        )
-        else -> ServicePrefKeys(
-            syncHistory = AppleMusicSyncHistoryKey,
-            syncLikes = AppleMusicSyncLikesKey,
-            syncPlaylists = AppleMusicSyncPlaylistsKey,
-            lastSync = LastAppleMusicSyncKey,
-        )
-    }
+    private fun supportedServices(): List<String> = ServiceIntegrationBackend.all()
+        .filter { module -> module.integrationCapabilities.any { it in SyncCapabilities } }
+        .map { it.serviceId }
+
+    private fun isSupported(serviceId: String): Boolean =
+        ServiceIntegrationBackend.module(serviceId)?.integrationCapabilities?.any { it in SyncCapabilities } == true
 
     fun refreshMeta(serviceId: String) {
         scope.launch {
@@ -132,7 +154,7 @@ class ServiceSyncEngine @Inject constructor(
     /** syncs every signed-in service in the app graph's sync to stack, at most every 5 minutes; an expired session waits for a new sign in instead of failing over and over */
     fun syncConnectedInBackground() {
         if (!context.isInternetConnected()) return
-        AppRoutes.syncTargets().filter { it in SupportedServices }.forEach { serviceId ->
+        AppRoutes.syncTargets().filter(::isSupported).forEach { serviceId ->
             val now = System.currentTimeMillis()
             val last = lastAutoSyncMs[serviceId] ?: 0L
             if (now - last < AUTO_SYNC_COOLDOWN_MS) return@forEach
@@ -188,7 +210,7 @@ class ServiceSyncEngine @Inject constructor(
         if (song.localUri != null || song.id.startsWith("LOCAL_")) return
         val now = System.currentTimeMillis()
         val artistStr = song.artists.joinToString(", ") { it.name }
-        SupportedServices.forEach { serviceId ->
+        supportedServices().forEach { serviceId ->
             scope.launch {
                 // a pack's sign in is asked across its sandbox, so not on the main thread every song that ends
                 if (!ServiceIntegrationBackend.isSignedIn(serviceId) || !AppRoutes.syncsTo(serviceId)) return@launch
@@ -232,13 +254,13 @@ class ServiceSyncEngine @Inject constructor(
     ) {
         if (!context.isInternetConnected()) return
         scope.launch {
-            SupportedServices.forEach { serviceId ->
+            supportedServices().forEach { serviceId ->
                 if (!ServiceIntegrationBackend.isSignedIn(serviceId) || !AppRoutes.syncsTo(serviceId)) return@forEach
                 if (!context.dataStore.get(keysFor(serviceId).syncLikes, true)) return@forEach
                 if (keptOut(serviceId, importedFrom)) return@forEach
                 val mod = ServiceIntegrationBackend.module(serviceId) ?: return@forEach
-                val link = runCatching { mod.matchTrackLink(title, artists, album, durationMs, null) }.getOrNull() ?: return@forEach
-                val trackId = extractIdFromShareUrl(link) ?: return@forEach
+                val trackId = runCatching { mod.matchTrackId(title, artists, album, durationMs, null) }
+                    .getOrNull()?.takeIf { it.isNotBlank() } ?: return@forEach
                 runCatching { mod.setTrackLiked(trackId, liked) }
             }
         }
@@ -271,15 +293,14 @@ class ServiceSyncEngine @Inject constructor(
             val mod = ServiceIntegrationBackend.module(serviceId) ?: return@launch
             val sending = songs.filterNot { keptOut(serviceId, database.importSourcesOf(it.id).toSet()) }
             val remoteTrackIds = sending.mapNotNull { song ->
-                val link = runCatching {
-                    mod.matchTrackLink(
+                runCatching {
+                    mod.matchTrackId(
                         title = song.title,
                         artists = song.artists.map { it.name },
                         album = song.album?.title,
                         durationMs = song.duration.takeIf { it > 0 }?.times(1000L),
                     )
-                }.getOrNull()
-                link?.let(::extractIdFromShareUrl)
+                }.getOrNull()?.takeIf { it.isNotBlank() }
             }
             if (remoteTrackIds.isNotEmpty()) {
                 runCatching { mod.addTracksToPlaylist(remoteId, remoteTrackIds) }
@@ -289,7 +310,7 @@ class ServiceSyncEngine @Inject constructor(
 
     /** whether the first sign in to [serviceId] should ask about imports first: it syncs the library, nobody answered yet, and other platforms brought music in */
     suspend fun needsImportChoice(serviceId: String): Boolean = withContext(Dispatchers.IO) {
-        if (serviceId !in SupportedServices) return@withContext false
+        if (!isSupported(serviceId)) return@withContext false
         if (context.dataStore.data.first().contains(keepOtherImportsOutKey(serviceId))) return@withContext false
         // youtube music is mochy's own library already, and the service's own imports are what it syncs anyway
         val notOthers = setOf(importSourceOf(serviceId).key, ImportSource.YOUTUBE_MUSIC.key)
@@ -618,18 +639,16 @@ class ServiceSyncEngine @Inject constructor(
         ServiceIds.SPOTIFY -> ImportSource.SPOTIFY
         ServiceIds.APPLE_MUSIC -> ImportSource.APPLE_MUSIC
         ServiceIds.NAVIDROME -> ImportSource.NAVIDROME
-        else -> ImportSource.OTHER
+        else -> ImportSource.fromKey(serviceId) ?: ImportSource.OTHER
     }
 
     private fun serviceIdForImportKey(sourceKey: String): String? = when (sourceKey) {
         ImportSource.SPOTIFY.key -> ServiceIds.SPOTIFY
         ImportSource.APPLE_MUSIC.key -> ServiceIds.APPLE_MUSIC
         ImportSource.NAVIDROME.key -> ServiceIds.NAVIDROME
-        else -> null
+        else -> ServiceIntegrationBackend.module(sourceKey)?.serviceId
     }
 
-    // an apple music song link ends with its album, so the song's own id is read from ?i= first; liking the album id liked nothing
-    private fun extractIdFromShareUrl(url: String): String? = ServiceLinkResolver.trackIdOf(url)
 
     private fun updateStatus(serviceId: String, transform: (ServiceSyncStatus) -> ServiceSyncStatus) {
         _status.update { map ->
@@ -647,7 +666,11 @@ class ServiceSyncEngine @Inject constructor(
     companion object {
         private const val AUTO_SYNC_COOLDOWN_MS = 5L * 60 * 1000
         private const val MATCH_CONCURRENCY = 6
-        private val SupportedServices = listOf(ServiceIds.APPLE_MUSIC, ServiceIds.NAVIDROME)
+        private val SyncCapabilities = setOf(
+            IntegrationCapability.WriteLibrary,
+            IntegrationCapability.WritePlaylists,
+            IntegrationCapability.History,
+        )
 
         fun from(context: Context): ServiceSyncEngine? = runCatching {
             EntryPointAccessors.fromApplication(context.applicationContext, Accessor::class.java).serviceSyncEngine()

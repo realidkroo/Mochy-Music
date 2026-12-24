@@ -5,7 +5,7 @@
   "versionCode": 3,
   "description": "Import your Spotify playlists, liked songs and albums, copy Spotify links, and use Spotify canvas.",
   "author": "Mochy",
-  "moduleApiVersion": 4,
+  "moduleApiVersion": 5,
   "providers": [
     {
       "id": "spotify",

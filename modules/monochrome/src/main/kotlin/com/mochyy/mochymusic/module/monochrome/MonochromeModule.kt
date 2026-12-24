@@ -1,6 +1,7 @@
 package com.mochyy.mochymusic.module.monochrome
 
 import com.mochyy.mochymusic.module.AccountState
+import com.mochyy.mochymusic.module.CatalogSourceModule
 import com.mochyy.mochymusic.module.CatalogTrack
 import com.mochyy.mochymusic.module.DiagnosticStep
 import com.mochyy.mochymusic.module.HttpRequest
@@ -40,7 +41,9 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 // lossless flac from monochrome's conductor v2 api, and from any server people add off a monochrome site (docs/notes/modules.md)
-class MonochromeModule : SourceModule, ServerListModule {
+class MonochromeModule : CatalogSourceModule, ServerListModule {
+
+    override val catalogBadge: String = "FLAC"
 
     override val info = ModuleInfo(
         id = Id,
@@ -151,7 +154,7 @@ class MonochromeModule : SourceModule, ServerListModule {
         return result
     }
 
-    fun searchCatalog(query: String): List<CatalogTrack> {
+    override suspend fun searchCatalog(query: String): List<CatalogTrack> {
         for (server in all.filter { downReason(it) == null && rateLimitRemainingS(it.url) == 0L }.take(2)) {
             var response = host.httpOrNull(searchRequest(server, query, 25, liveSession()?.value?.takeIf { needsSession(server) })) ?: continue
             if (response.code == 401 && server.kind == Kind.Conductor && needsSession(server)) {
@@ -171,6 +174,9 @@ class MonochromeModule : SourceModule, ServerListModule {
         }
         return null
     }
+
+    override suspend fun catalogStream(id: String, track: TrackQuery, picks: Map<String, String>): SourceStream? =
+        catalogStream(CatalogTrack(id, track.title, track.artists.joinToString(), track.album, track.durationMs, track.isrc), track)
 
     private fun resolveOn(server: Server, track: TrackQuery, report: (DiagnosticStep) -> Unit): ResolveResult {
         val waitLeftS = rateLimitRemainingS(server.url)

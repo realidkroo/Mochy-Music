@@ -95,6 +95,7 @@ class AccountImportViewModel @Inject constructor(
     fun onApplePageProbe(raw: String?) = session.onApplePageProbe(raw)
     fun onCookies(cookieHeader: String?) = session.onCookies(cookieHeader)
     fun signInAgain() = session.signInAgain()
+    fun failSignIn(reason: String) = session.failSignIn(reason)
     fun refreshYouTube() = session.refreshYouTube()
     fun retry() = session.retry()
     fun toggle(id: String) = session.toggle(id)
