@@ -230,9 +230,10 @@ constructor(
                 upsert(updatedSong)
 
                 updatedSong.thumbnailUrl?.let { url ->
-                    // disk-only precache so background downloads don't flood coil's ram cache with 1200 px covers
+                    // disk-only precache of the hi-res cover so offline playback has art ready without flooding ram
+                    val precacheUrl = url.resize(1200, 1200)
                     val request = ImageRequest.Builder(context)
-                        .data(url)
+                        .data(precacheUrl)
                         .memoryCachePolicy(CachePolicy.DISABLED)
                         .diskCachePolicy(CachePolicy.ENABLED)
                         .build()
