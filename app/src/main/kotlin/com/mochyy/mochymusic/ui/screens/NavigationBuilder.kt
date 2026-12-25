@@ -461,6 +461,27 @@ fun NavGraphBuilder.navigationBuilder(
         )
     }
 
+    coverSourceComposable(
+        route = "your_mix/{mixId}",
+        arguments = listOf(
+            navArgument("mixId") {
+                type = NavType.StringType
+            },
+        ),
+    ) { backStackEntry ->
+        val mixId = backStackEntry.arguments?.getString("mixId") ?: return@coverSourceComposable
+        // the mixes live on Home, so the page reads them from Home's own view model
+        val homeEntry = remember(backStackEntry) {
+            runCatching { navController.getBackStackEntry(Screens.Home.route) }.getOrNull()
+        }
+        val homeViewModel: HomeViewModel = if (homeEntry != null) hiltViewModel(homeEntry) else hiltViewModel()
+        MixDetailScreen(
+            navController = navController,
+            mixId = mixId,
+            homeViewModel = homeViewModel,
+        )
+    }
+
     coverSourceComposable("history") {
         HistoryScreen(navController = navController)
     }

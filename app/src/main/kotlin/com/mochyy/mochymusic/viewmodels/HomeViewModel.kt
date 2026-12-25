@@ -174,6 +174,24 @@ class HomeViewModel @Inject constructor(
     /** name of the installed service module currently replacing Home & algorithm (e.g. "Spotify", "Apple Music"), or null for default catalog */
     val activeHomeServiceName = MutableStateFlow<String?>(null)
 
+    /** "Your mixes": six mood mixes grown from your liked songs, library and what you've been playing */
+    val yourMixes = MutableStateFlow<List<HomeMix>?>(null)
+    private var yourMixesJob: Job? = null
+    @Volatile
+    private var yourMixesBuiltAt = 0L
+
+    /** true while new mixes are being made, so Home can say so instead of showing nothing */
+    val yourMixesLoading = MutableStateFlow(false)
+
+    /** the mixes already kept in the library, by [YourMixesBuilder.savedKey], so their button shows a tick */
+    val savedMixKeys = MutableStateFlow<Set<String>>(emptySet())
+
+    /** "mixes of your artists": a few mixes grown from the genres and artists you have the most of */
+    val styleMixes = MutableStateFlow<List<HomeMix>?>(null)
+
+    /** the ids of the mixes kept as playlists that renew every week */
+    val liveMixIds = MutableStateFlow<Set<String>>(emptySet())
+
     // keep video shelf flows lazy so offscreen home tabs stop holding active background combines
     val feedVideoKinds: StateFlow<Map<Int, FeedVideoKind>> = homePage
         .map { page ->
@@ -224,6 +242,7 @@ class HomeViewModel @Inject constructor(
 
     private val recommender = HomeRecommender(database, ::artistPage)
     private val signals = ListeningSignals(context)
+    private val yourMixesBuilder = YourMixesBuilder(context, database)
 
     val allLocalItems = MutableStateFlow<List<LocalItem>>(emptyList())
     val allYtItems = MutableStateFlow<List<CatalogItem>>(emptyList())
@@ -1087,12 +1106,131 @@ class HomeViewModel @Inject constructor(
                 if (starterSongs.value == null) starterSongs.value = emptyList()
             }
             if (!offlineMode) loadExtraServiceShelves()
+            loadYourMixes()
         } finally {
             // drop raw artist pages once the rows built from them are published
             artistPages.clear()
         }
         lastLoadAt = SystemClock.elapsedRealtime()
     }
+
+    // built on its own so it never holds up the rest of Home; the last mixes show at once from disk and are made again every few hours, or right away when [force]
+    private fun loadYourMixes(force: Boolean = false) {
+        if (yourMixesJob?.isActive == true) return
+        yourMixesJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                if (yourMixes.value == null) {
+                    yourMixesBuilder.cached()?.let { cached ->
+                        yourMixes.value = cached.mixes.moods
+                        styleMixes.value = cached.mixes.styles
+                        yourMixesBuiltAt = cached.builtAt
+                    }
+                }
+                refreshSavedMixes()
+                val fresh = System.currentTimeMillis() - yourMixesBuiltAt < YOUR_MIXES_MAX_AGE_MS
+                if (!force && fresh && yourMixes.value?.isNotEmpty() == true) return@launch
+
+                yourMixesLoading.value = true
+                val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+                val built = yourMixesBuilder.build(recommender.profile(signals), hideExplicit, hidesAi())
+                // a failed build keeps the mixes already on screen
+                if (built.moods.isNotEmpty() || yourMixes.value == null) yourMixes.value = built.moods
+                if (built.styles.isNotEmpty() || styleMixes.value == null) styleMixes.value = built.styles
+                if (built.moods.isNotEmpty() || built.styles.isNotEmpty()) {
+                    yourMixesBuiltAt = System.currentTimeMillis()
+                    refreshLiveMixes(built.moods + built.styles)
+                }
+                refreshSavedMixes()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reportException(e)
+            } finally {
+                yourMixesLoading.value = false
+            }
+        }
+    }
+
+    /** the button next to "Your mixes": new mixes now instead of waiting for the next ones */
+    fun rebuildYourMixes() = loadYourMixes(force = true)
+
+    // a saved mix whose playlist was deleted since loses its tick and can be saved again
+    private suspend fun refreshSavedMixes() {
+        val saved = yourMixesBuilder.savedMixes()
+        val stillThere = saved.filter { (_, playlistId) -> database.playlist(playlistId).first() != null }
+        if (stillThere.size != saved.size) yourMixesBuilder.rememberSaved(stillThere)
+        savedMixKeys.value = stillThere.keys
+
+        val live = yourMixesBuilder.liveMixes()
+        val liveThere = live.filter { (_, entry) -> database.playlist(entry.playlistId).first() != null }
+        if (liveThere.size != live.size) yourMixesBuilder.rememberLive(liveThere)
+        liveMixIds.value = liveThere.keys
+    }
+
+    // a weekly playlist a week old gets the songs of the newest mix of the same kind, keeping its name
+    private suspend fun refreshLiveMixes(mixes: List<HomeMix>) {
+        val now = System.currentTimeMillis()
+        val live = yourMixesBuilder.liveMixes().toMutableMap()
+        var changed = false
+        live.forEach { (mixId, entry) ->
+            if (now - entry.refreshedAt < LIVE_MIX_EVERY_MS) return@forEach
+            val mix = mixes.firstOrNull { it.id == mixId } ?: return@forEach
+            val playlist = database.playlist(entry.playlistId).first()?.playlist ?: return@forEach
+            writePlaylistSongs(playlist.copy(thumbnailUrl = mix.thumbnailUrl, lastUpdateTime = java.time.LocalDateTime.now()), mix, replace = true)
+            live[mixId] = entry.copy(refreshedAt = now)
+            changed = true
+        }
+        if (changed) yourMixesBuilder.rememberLive(live)
+    }
+
+    private fun writePlaylistSongs(playlist: com.mochyy.mochymusic.db.entities.PlaylistEntity, mix: HomeMix, replace: Boolean) {
+        database.transaction {
+            if (replace) {
+                clearPlaylist(playlist.id)
+                update(playlist)
+            } else {
+                insert(playlist)
+            }
+            mix.songs.forEachIndexed { index, song ->
+                insert(song)
+                insert(
+                    com.mochyy.mochymusic.db.entities.PlaylistSongMap(
+                        songId = song.id,
+                        playlistId = playlist.id,
+                        position = index,
+                    ),
+                )
+            }
+        }
+    }
+
+    /**
+     * keeps a mix as a playlist of your own in the library, songs and order as they are now; with [live]
+     * the playlist gets this mix's newest songs every week. false when it's already there, so it isn't saved twice
+     */
+    fun saveMixToLibrary(mix: HomeMix, name: String, live: Boolean = false): Boolean {
+        if (mix.songs.isEmpty()) return false
+        val key = yourMixesBuilder.savedKey(mix)
+        if (if (live) mix.id in liveMixIds.value else key in savedMixKeys.value) return false
+        val playlist = com.mochyy.mochymusic.db.entities.PlaylistEntity(
+            name = name,
+            bookmarkedAt = java.time.LocalDateTime.now(),
+            isEditable = true,
+            thumbnailUrl = mix.thumbnailUrl,
+        )
+        if (live) {
+            liveMixIds.value = liveMixIds.value + mix.id
+            yourMixesBuilder.rememberLive(yourMixesBuilder.liveMixes() + (mix.id to LiveMix(playlist.id, System.currentTimeMillis())))
+        } else {
+            savedMixKeys.value = savedMixKeys.value + key
+            yourMixesBuilder.rememberSaved(yourMixesBuilder.savedMixes() + (key to playlist.id))
+        }
+        writePlaylistSongs(playlist, mix, replace = false)
+        return true
+    }
+
+    /** what tells a mix apart when marking it saved */
+    fun mixSavedKey(mix: HomeMix): String = yourMixesBuilder.savedKey(mix)
 
     // the catalog's own home only loads while it's in the app graph's home stack; unplugged, home keeps to your library
     private fun homeUsesCatalog(): Boolean =

@@ -168,6 +168,7 @@ import com.mochyy.mochymusic.utils.FeedVideoKind
 import com.mochyy.mochymusic.utils.HomeVideo
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.viewmodels.HomeCategory
+import com.mochyy.mochymusic.viewmodels.HomeMix
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.flow.drop
@@ -209,6 +210,8 @@ sealed class HomeSection(val id: String) {
     data object DontForgetTheseSongs : HomeSection("dont_forget_these_songs")
     data object AccountPlaylists : HomeSection("account_playlists")
     data object Pinned : HomeSection("pinned")
+    data object YourMixes : HomeSection("your_mixes")
+    data object StyleMixes : HomeSection("style_mixes")
     data object FromTheCommunity : HomeSection("from_the_community")
     data object ArtistList : HomeSection("artist_list")
     data object AllTimeHits : HomeSection("all_time_hits")
@@ -715,6 +718,10 @@ fun HomeScreen(
     val feedVideoKinds by viewModel.feedVideoKinds.collectAsStateWithLifecycle()
     val feedVideoRows by viewModel.feedVideoRows.collectAsStateWithLifecycle()
     val homeCategories by viewModel.homeCategories.collectAsStateWithLifecycle()
+    val yourMixes by viewModel.yourMixes.collectAsStateWithLifecycle()
+    val yourMixesLoading by viewModel.yourMixesLoading.collectAsStateWithLifecycle()
+    val savedMixKeys by viewModel.savedMixKeys.collectAsStateWithLifecycle()
+    val styleMixes by viewModel.styleMixes.collectAsStateWithLifecycle()
     val activeHomeServiceName by viewModel.activeHomeServiceName.collectAsStateWithLifecycle()
 
     val speedDialItems by viewModel.speedDialItems.collectAsStateWithLifecycle()
@@ -1133,6 +1140,45 @@ fun HomeScreen(
         )
     }
 
+    // a mix card: a tap opens the mix's page, a long press plays it shuffled, and the button on the cover keeps it in the library
+    fun shuffleMix(mix: HomeMix, title: String) {
+        val items = mix.songs.shuffled().map { it.toMediaItem() }
+        if (items.isNotEmpty()) playerConnection.playQueue(ListQueue(title = title, items = items))
+    }
+    val mixCard: @Composable (HomeMix) -> Unit = { mix ->
+        val mixTitle = mixTitle(mix)
+        val savedKey = remember(mix) { viewModel.mixSavedKey(mix) }
+        val openSongs = { navController.navigate("your_mix/${android.net.Uri.encode(mix.id)}") }
+        val shuffleNow = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            shuffleMix(mix, mixTitle)
+        }
+        HomeCoverCard(
+            title = mixTitle,
+            subtitle = mix.subtitle,
+            thumbnailUrl = mix.thumbnailUrl,
+            cover = {
+                MixCover(
+                    mix = mix,
+                    title = mixTitle,
+                    saved = savedKey in savedMixKeys,
+                    onOpen = openSongs,
+                    onShuffle = shuffleNow,
+                    onSave = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        saveYourMix(context, viewModel, mix, mixTitle)
+                    },
+                )
+            },
+            modifier = Modifier.combinedClickable(
+                interactionSource = null,
+                indication = HomeCardHighlight,
+                onClick = openSongs,
+                onLongClick = shuffleNow,
+            ),
+        )
+    }
+
     // the song rows of the paged grids: Most Played numbers them, History and Don't Forget don't
     val rankedTrackRow: @Composable (Int, Song) -> Unit = { index, song ->
         HomeTrackRow(
@@ -1179,6 +1225,8 @@ fun HomeScreen(
 
             if (recentlyPlayed?.isNotEmpty() == true) list.add(HomeSection.RecentlyPlayed)
             if (pinnedItems.isNotEmpty()) list.add(HomeSection.Pinned)
+            if (yourMixes?.isNotEmpty() == true || yourMixesLoading) list.add(HomeSection.YourMixes)
+            if (styleMixes?.isNotEmpty() == true) list.add(HomeSection.StyleMixes)
             if (userRecommendedSongs.isNotEmpty()) list.add(HomeSection.RecommendedForYou)
             if (mostPlayedSongsForHome?.isNotEmpty() == true) list.add(HomeSection.MostPlayed)
             addCategories()
@@ -1501,6 +1549,45 @@ fun HomeScreen(
                                 }
                                 homeItem("pinned_list", revealSeen, "cardRow") {
                                     HomeCardRow("pinned", items, revealSeen, key = { it.id }, content = ytItemCard)
+                                }
+                            }
+                        }
+                        HomeSection.StyleMixes -> {
+                            homeItem("style_mixes_title", revealSeen, "title") {
+                                HomeSectionTitle(title = stringResource(R.string.home_style_mixes))
+                            }
+                            homeItem("style_mixes_list", revealSeen, "cardRow") {
+                                HomeCardRow("style_mixes", styleMixes.orEmpty(), revealSeen, key = { it.id }, content = mixCard)
+                            }
+                        }
+                        HomeSection.YourMixes -> {
+                            homeItem("your_mixes_title", revealSeen, "title") {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        HomeSectionTitle(title = stringResource(R.string.home_your_mixes))
+                                    }
+                                    MixRebuildButton(
+                                        loading = yourMixesLoading,
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            viewModel.rebuildYourMixes()
+                                        },
+                                    )
+                                }
+                            }
+                            val mixes = yourMixes.orEmpty()
+                            if (mixes.isNotEmpty()) {
+                                homeItem("your_mixes_list", revealSeen, "cardRow") {
+                                    HomeCardRow("your_mixes", mixes, revealSeen, key = { it.id }, content = mixCard)
+                                }
+                            } else {
+                                homeItem("your_mixes_building", revealSeen, "text") {
+                                    Text(
+                                        text = stringResource(R.string.mix_building),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color.White.copy(alpha = 0.6f),
+                                        modifier = Modifier.padding(horizontal = HomeContentInset, vertical = 12.dp),
+                                    )
                                 }
                             }
                         }
@@ -2054,3 +2141,95 @@ fun HomeScreen(
     }
     }
 }
+
+/** a mix's cover: its first song's art under the mix's colour, the mix's name and a button that saves it, ticked once it's saved */
+@Composable
+private fun MixCover(
+    mix: HomeMix,
+    title: String,
+    saved: Boolean,
+    onOpen: () -> Unit,
+    onShuffle: () -> Unit,
+    onSave: () -> Unit,
+) {
+    val tint = Color(mix.color)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .combinedClickable(onClick = onOpen, onLongClick = onShuffle),
+    ) {
+        AsyncImage(
+            model = mix.thumbnailUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to tint.copy(alpha = 0.15f),
+                        0.55f to tint.copy(alpha = 0.6f),
+                        1f to tint.copy(alpha = 0.95f),
+                    ),
+                ),
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 2,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 10.dp, end = 46.dp, bottom = 10.dp),
+        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(8.dp)
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = if (saved) 0.55f else 0.35f))
+                .clickable(onClick = onSave),
+        ) {
+            Icon(
+                painter = painterResource(if (saved) R.drawable.check else R.drawable.playlist_add),
+                contentDescription = stringResource(if (saved) R.string.mix_already_saved else R.string.mix_save_to_library),
+                tint = Color.White,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+/** the round button next to "Your mixes" that makes new ones; a spinner while they're being made */
+@Composable
+private fun MixRebuildButton(loading: Boolean, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .padding(end = HomeContentInset, bottom = 6.dp)
+            .size(36.dp)
+            .clip(CircleShape)
+            .clickable(enabled = !loading, onClick = onClick),
+    ) {
+        if (loading) {
+            androidx.compose.material3.CircularProgressIndicator(
+                color = Color.White.copy(alpha = 0.8f),
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(18.dp),
+            )
+        } else {
+            Icon(
+                painter = painterResource(R.drawable.refresh),
+                contentDescription = stringResource(R.string.mix_rebuild),
+                tint = Color.White.copy(alpha = 0.8f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
