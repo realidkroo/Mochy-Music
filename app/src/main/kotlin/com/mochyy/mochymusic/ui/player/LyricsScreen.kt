@@ -197,6 +197,9 @@ fun LyricsScreen(
 
     onImmersiveChange: (Boolean) -> Unit = {},
 
+    // keeps controls up while an overlay like the chevron menu is open
+    pauseImmersiveProvider: () -> Boolean = { false },
+
     isSheetDragging: Boolean = false,
 
     isSheetDraggingProvider: (() -> Boolean)? = null,
@@ -364,8 +367,8 @@ fun LyricsScreen(
 
     LaunchedEffect(immersive, listState) {
         if (immersive) return@LaunchedEffect
-        snapshotFlow { userScrollingState.value }.collectLatest { scrolling ->
-            if (!scrolling) {
+        snapshotFlow { userScrollingState.value || pauseImmersiveProvider() }.collectLatest { paused ->
+            if (!paused) {
                 delay(ImmersiveDelayMs)
                 immersive = true
             }
