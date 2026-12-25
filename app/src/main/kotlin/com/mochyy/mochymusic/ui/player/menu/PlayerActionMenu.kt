@@ -85,6 +85,7 @@ import com.mochyy.mochymusic.ui.component.SheetDownloadCard
 import com.mochyy.mochymusic.ui.component.SheetHeaderGap
 import com.mochyy.mochymusic.ui.component.SheetIcon
 import com.mochyy.mochymusic.ui.menu.AddToPlaylistDialog
+import com.mochyy.mochymusic.ui.menu.rememberIsBlocked
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.ui.screens.devices.rememberDevicesLink
 import com.mochyy.mochymusic.ui.utils.resize
@@ -122,6 +123,8 @@ fun PlayerActionMenu(
 
     // The song playing right now - what add to playlist, library and download act on.
     val currentMetadata by playerConnection.mediaMetadata.collectAsState()
+    val mainArtist = currentMetadata?.artists?.firstOrNull { it.name.isNotBlank() }
+    val isMainArtistBlocked = rememberIsBlocked(mainArtist)
     val songId = currentMetadata?.id
     val download by remember(downloadUtil, songId) {
         if (songId != null) downloadUtil.getDownload(songId) else flowOf(null)
@@ -616,16 +619,18 @@ fun PlayerActionMenu(
                         },
                     )
                 }
-                // the playing song's main artist can be blocked, nothing of theirs gets recommended again
-                val mainArtist = currentMetadata?.artists?.firstOrNull { it.name.isNotBlank() }
                 if (steered == null && mainArtist != null) {
                     Spacer(modifier = Modifier.height(8.dp))
                     MenuRow(
                         icon = R.drawable.block,
-                        title = stringResource(R.string.block_artist_menu, mainArtist.name),
+                        title = stringResource(
+                            if (isMainArtistBlocked) R.string.unblock_artist_menu else R.string.block_artist_menu,
+                            mainArtist.name,
+                        ),
                         onClick = {
                             onDismiss()
-                            playerConnection.blockCurrentArtist()
+                            if (isMainArtistBlocked) playerConnection.unblockCurrentArtist()
+                            else playerConnection.blockCurrentArtist()
                         },
                     )
                 }

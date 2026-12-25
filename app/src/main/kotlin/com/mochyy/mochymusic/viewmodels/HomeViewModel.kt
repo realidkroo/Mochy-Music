@@ -52,6 +52,8 @@ import com.mochyy.mochymusic.utils.FeedVideoKind
 import com.mochyy.mochymusic.utils.HomeVideo
 import com.mochyy.mochymusic.utils.AiMusicFilter
 import com.mochyy.mochymusic.utils.NotRecommended
+import com.mochyy.mochymusic.utils.BlockedArtists
+import com.mochyy.mochymusic.utils.HistoryActions
 import com.mochyy.mochymusic.utils.RecommendationFilter
 import com.mochyy.mochymusic.utils.isAiMusic
 import com.mochyy.mochymusic.utils.withoutAi
@@ -73,6 +75,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.Deferred
@@ -1364,6 +1367,9 @@ class HomeViewModel @Inject constructor(
 
     // a song you said not to recommend, or anything by an artist you blocked, leaves its row the moment you say so and never comes back on a reload
     private fun dropUnwantedFromRows() {
+        recentlyPlayed.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
+        mostPlayedSongsForHome.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
+        recentHistorySongs.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
         quickPicks.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
         keepListening.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
         forgottenFavorites.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
@@ -1376,6 +1382,31 @@ class HomeViewModel @Inject constructor(
                 else row.copy(items = row.items.filterNot(RecommendationFilter::unwanted)).takeIf { it.items.isNotEmpty() }
             }
         }
+        // a category row seeded by a blocked artist goes entirely
+        homeCategories.keepWanted { rows ->
+            rows?.mapNotNull { row ->
+                val endpoint = row.endpoint
+                if (endpoint?.isArtistEndpoint == true && BlockedArtists.blocks(endpoint.browseId, row.title)) null
+                else row.copy(items = row.items.filterNot(RecommendationFilter::unwanted)).takeIf { it.items.isNotEmpty() }
+            }
+        }
+        explorePage.keepWanted { page ->
+            page?.copy(newReleaseAlbums = page.newReleaseAlbums.filterNot(RecommendationFilter::unwanted))
+        }
+        communityPlaylists.keepWanted { playlists ->
+            playlists?.mapNotNull { item ->
+                item.copy(songs = item.songs.filterNot(RecommendationFilter::unwanted)).takeIf { it.songs.isNotEmpty() }
+            }
+        }
+        liveShows.keepWanted { it?.filterNot { video -> RecommendationFilter.unwanted(video.item) } }
+        musicVideos.keepWanted { it?.filterNot { video -> RecommendationFilter.unwanted(video.item) } }
+        artistListItems.keepWanted { groups ->
+            groups?.mapNotNull { group ->
+                if (BlockedArtists.blocks(group.artistId, group.artistName)) null
+                else group.copy(items = group.items.filterNot(RecommendationFilter::unwanted)).takeIf { it.items.isNotEmpty() }
+            }
+        }
+        starterSongs.keepWanted { it?.filterNot { starter -> RecommendationFilter.unwanted(starter.song) } }
         // sections stay in place even when emptied, the promoted and video rows are picked by their index
         homePage.keepWanted { page ->
             page?.copy(sections = page.sections.map { section ->
@@ -1384,12 +1415,23 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    // runs again whenever the row or the lists change; compare-and-set so a newer load landing meanwhile is never overwritten
+    // each row's loaded snapshot and what pruning last made of it
+    private val rowSnapshots = ConcurrentHashMap<MutableStateFlow<*>, Pair<Any, Any>>()
+
+    // Prunes from the loaded snapshot, not the current value, so undoing a block or a
+    // don't-recommend puts the song back where it was. A value that is not our own
+    // pruned output is a fresh load and becomes the new snapshot.
     private fun <T> MutableStateFlow<T>.keepWanted(prune: (T) -> T) {
         viewModelScope.launch(Dispatchers.Default) {
             combine(this@keepWanted, RecommendationFilter.changes) { value, _ -> value }.collect { value ->
-                if (value == null || RecommendationFilter.isEmpty) return@collect
-                val pruned = prune(value)
+                if (value == null) return@collect
+                val snapshot = rowSnapshots[this@keepWanted]
+                @Suppress("UNCHECKED_CAST")
+                val source = if (snapshot != null && (value === snapshot.second || value == snapshot.second)) {
+                    snapshot.first as T
+                } else value
+                val pruned = if (RecommendationFilter.isEmpty) source else prune(source)
+                rowSnapshots[this@keepWanted] = (source as Any) to (pruned as Any)
                 if (pruned != value) compareAndSet(value, pruned)
             }
         }
@@ -1398,6 +1440,14 @@ class HomeViewModel @Inject constructor(
     init {
         RecapStrings.bind(context)
         dropUnwantedFromRows()
+
+        viewModelScope.launch(Dispatchers.IO) {
+            HistoryActions.changes.drop(1).collect {
+                loadRecentlyPlayed()
+                loadMostPlayedForHome()
+                loadRecentHistory()
+            }
+        }
 
         // every finished import brings new songs, playlists and likes: rebuild Home around them
         viewModelScope.launch {

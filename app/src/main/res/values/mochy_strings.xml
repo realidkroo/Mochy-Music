@@ -1220,10 +1220,13 @@
     <string name="about_song_nothing_yet">%1$s doesn\'t have anything about this song yet.</string>
     <string name="not_recommended_menu">Don\'t recommend this again</string>
     <string name="not_recommended_done">We won\'t recommend this song again</string>
+    <string name="removed_from_history_done">Removed from history</string>
     <string name="ai_music_menu">This is AI music</string>
     <string name="ai_music_done">We\'ll keep %1$s out of your recommendations</string>
     <string name="block_artist_menu">Block %1$s</string>
     <string name="block_artist_done">%1$s won\'t show up in your recommendations</string>
+    <string name="unblock_artist_menu">Unblock %1$s</string>
+    <string name="unblock_artist_done">%1$s can show up in your recommendations again</string>
     <string name="blocked_artists_title">Blocked artists</string>
     <string name="blocked_artists_empty">No blocked artists</string>
     <string name="blocked_artists_unblock">Unblock</string>

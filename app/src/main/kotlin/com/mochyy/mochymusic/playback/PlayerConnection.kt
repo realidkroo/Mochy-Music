@@ -873,12 +873,40 @@ class PlayerConnection(
         seekToNext()
     }
 
-    // the playing song's main artist stays out of home, radio and autoplay from now on, and we skip past the song right away
+    // Blocks the playing song's main artist, skips the song, and clears their other
+    // songs from the queue. Undo unblocks and puts the queue back.
     fun blockCurrentArtist() {
         val metadata = player.currentMetadata ?: return
         val artist = metadata.artists.firstOrNull { it.name.isNotBlank() } ?: return
-        RecommendationActions.blockArtist(context, artist, metadata.thumbnailUrl)
+        val current = player.currentMediaItemIndex
+        val indices = (0 until player.mediaItemCount).filter { index ->
+            index != current && player.getMediaItemAt(index).metadata?.artists.orEmpty().any { queued ->
+                if (!artist.id.isNullOrBlank()) queued.id == artist.id
+                else queued.name.equals(artist.name, ignoreCase = true)
+            }
+        }
+        val removed = indices.map { it to player.getMediaItemAt(it) }
+        // block first, so autoplay refill after the skip already leaves the artist out
+        RecommendationActions.blockArtist(context, artist, metadata.thumbnailUrl) {
+            removed.forEach { (index, item) ->
+                player.addMediaItem(index.coerceAtMost(player.mediaItemCount), item)
+            }
+        }
+        // back to front in contiguous runs, so earlier indices stay valid
+        var end = indices.size - 1
+        while (end >= 0) {
+            var start = end
+            while (start > 0 && indices[start - 1] == indices[start] - 1) start--
+            player.removeMediaItems(indices[start], indices[end] + 1)
+            end = start - 1
+        }
         seekToNext()
+    }
+
+    fun unblockCurrentArtist() {
+        val metadata = player.currentMetadata ?: return
+        val artist = metadata.artists.firstOrNull { it.name.isNotBlank() } ?: return
+        RecommendationActions.unblockArtist(context, artist, metadata.thumbnailUrl)
     }
 
     // the playing song's artists count as ai from now on, so home, radio and autoplay leave them out, and we skip past the song right away

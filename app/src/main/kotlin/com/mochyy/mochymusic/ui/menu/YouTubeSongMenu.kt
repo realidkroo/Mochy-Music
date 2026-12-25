@@ -113,6 +113,24 @@ fun YouTubeSongMenu(
     val coroutineScope = rememberCoroutineScope()
     val syncUtils = LocalSyncUtils.current
     val isPinned by remember(database, song.id) { database.speedDialDao.isPinned(song.id) }.collectAsState(initial = false)
+
+    val removeHistoryItem = removeFromHistoryMenuItem(
+        songId = song.id,
+        thumbnail = song.thumbnail,
+        onDismiss = onDismiss,
+        forceShow = song.historyRemoveToken != null,
+        onRemoved = {
+            val token = song.historyRemoveToken
+            coroutineScope.launch {
+                if (token != null) {
+                    CatalogBackend.feedback(listOf(token))
+                    delay(500)
+                }
+                onHistoryRemoved()
+            }
+        },
+    )
+
     val artists = remember {
         song.artists.mapNotNull {
             it.id?.let { artistId ->
@@ -395,27 +413,7 @@ fun YouTubeSongMenu(
         item {
             Material3MenuGroup(
                 items = buildList {
-                    if (song.historyRemoveToken != null) {
-                        add(
-                            Material3MenuItemData(
-                                title = { Text(text = stringResource(R.string.remove_from_history)) },
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.delete),
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    coroutineScope.launch {
-                                        CatalogBackend.feedback(listOf(song.historyRemoveToken!!))
-                                        delay(500)
-                                        onHistoryRemoved()
-                                        onDismiss()
-                                    }
-                                }
-                            )
-                        )
-                    }
+                    removeHistoryItem?.let { add(it) }
                     add(
                         Material3MenuItemData(
                             title = {
