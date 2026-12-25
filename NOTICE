@@ -1,0 +1,24 @@
+Dragon Music — Attribution & Notice
+====================================
+
+Dragon is free, open-source software licensed under GPL-3.0.
+
+This app started life as a fork of Mochy Music by realidkroo:
+https://github.com/realidkroo/mochy-music
+
+Mochy Music itself builds on the work of other open-source projects,
+whose original credits and notices are preserved in README.md and LICENSE:
+- ViviMusic by vivizzz007Z (https://github.com/vivizzz007/vivi-music)
+- Metrolist by Mostafa Alagamy (https://github.com/mostafaalagamy/Metrolist)
+- InnertubeX by nyxiereal (https://github.com/metrolistGroup/innertubex)
+- SimpMusic by maxrave-dev (https://github.com/maxrave-dev/SimpMusic)
+- RiMusic / InnerTube by fast4x (https://github.com/fast4x/RiMusic)
+- Archivetune by Rukamori (https://github.com/rukamori/ArchiveTune)
+- LRCLib by tranxuanthang (https://github.com/tranxuanthang/lrclib)
+- Monochrome Music (https://github.com/monochrome-music/monochrome)
+- AutoEq (https://autoeq.app)
+- Kurl by John Shields (https://github.com/johnshields/kurl)
+- Redomi by acszo (https://github.com/acszo/Redomi)
+
+This fork adds Dragon branding (name and icon) and an on-device AI DJ mood assistant.
+All existing copyright notices, credits, and the GPL-3.0 license remain in place.

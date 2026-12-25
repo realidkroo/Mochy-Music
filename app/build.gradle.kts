@@ -1,3 +1,4 @@
+// Build script for Dragon, originally descended from Mochy (https://github.com/realidkroo/mochy-music) by realidkroo.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import com.android.build.api.dsl.ApplicationExtension
 import java.util.Properties

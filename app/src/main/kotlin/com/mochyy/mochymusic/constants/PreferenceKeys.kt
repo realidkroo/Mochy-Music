@@ -1501,3 +1501,9 @@ val FontCustomizerConfigKey = stringPreferencesKey("fontCustomizerConfig")
 
 // true = redesigned grid settings layout (default), false = classic list layout
 val SettingsGridViewKey = booleanPreferencesKey("settingsGridView")
+
+// On-device AI DJ settings (all processing stays local on the phone)
+val AiDjModeKey = stringPreferencesKey("aiDjMode")
+val AiDjLocalServerUrlKey = stringPreferencesKey("aiDjLocalServerUrl")
+val AiDjLocalModelNameKey = stringPreferencesKey("aiDjLocalModelName")
+val AiDjIncludeOnlineKey = booleanPreferencesKey("aiDjIncludeOnline")

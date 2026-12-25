@@ -1,4 +1,5 @@
 // App.kt
+// Dragon — forked from Mochy Music by realidkroo (https://github.com/realidkroo/mochy-music), GPL-3.0.
 
 package com.mochyy.mochymusic
 

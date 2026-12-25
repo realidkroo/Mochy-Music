@@ -4,6 +4,8 @@
 
   <sub>What is Mochy Music? its a sleek modern cool music player for android, open source, packed with features and doesn’t collect ur data >_< !! oh and, still in beta! so please expect some bug :)</sub>
   <br/>
+  <sub><b>Dragon</b> is a custom build based on <a href="https://github.com/realidkroo/mochy-music">Mochy Music</a> by realidkroo (GPL-3.0), featuring Dragon branding and a local on-device AI DJ.</sub>
+  <br/>
 <p align="center">
 <a href="https://trendshift.io/repositories/305501?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-305501" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/305501" alt="realidkroo%2FMochy-Music | Trendshift" width="250" height="55"/>
 </a>
@@ -244,6 +246,7 @@ Forks are welcome, that's what open source is for! Just two asks:
 
 ## These incredible project helped mochy a lot! check them out too :3
 
+- **Mochy Music** by [realidkroo](https://github.com/realidkroo) ([Repository](https://github.com/realidkroo/mochy-music)) -- The original open-source player Dragon grew out of.
 - **ViviMusic** by [vivizzz007Z](https://github.com/vivizzz007Z) )[Their repo](https://github.com/vivizzz007/vivi-music)) -- For the base app. This app is a fork from this project.
 - **Metrolist** by [Mostafa Alagamy](https://github.com/mostafaalagamy) ([Repository](https://github.com/mostafaalagamy/Metrolist)) -- For the base framework.
 - **SimpMusic** by [maxrave-dev](https://github.com/maxrave-dev) ([Repository](https://github.com/maxrave-dev/SimpMusic)) -- For the lyrics API provider.

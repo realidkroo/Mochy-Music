@@ -66,6 +66,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
 import com.mochyy.mochymusic.ui.component.BlurEffectCache
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -1955,7 +1958,9 @@ fun HomeScreen(
                         popupSheets = menuState,
                         showEditHome = true,
                     )
-                    Box(
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier
                             .launchRise(order = 0, distance = HomeTopBarRise)
                             .graphicsLayer {
@@ -1964,41 +1969,77 @@ fun HomeScreen(
                                 scaleY = scale
                                 transformOrigin = TransformOrigin(1f, 0.5f)
                             }
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(50))
-                            .clickable(onClick = openProfilePopup),
-                        contentAlignment = Alignment.CenterEnd
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(vertical = 4.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
+                                .clickable { navController.navigate("social") },
+                            contentAlignment = Alignment.Center
                         ) {
-                            val avatarBoundsModifier = profileAnchorMod
-                            if (profileImageUrl != null) {
-                                AsyncImage(
-                                    model = profileImageRequest,
-                                    placeholder = painterResource(R.drawable.person),
-                                    error = painterResource(R.drawable.person),
-                                    contentDescription = stringResource(R.string.profile_label),
-                                    modifier = avatarBoundsModifier
-                                        .size(36.dp)
-                                        .clip(CircleShape),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                Box(
-                                    modifier = avatarBoundsModifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.person),
+                            Icon(
+                                imageVector = Icons.Rounded.Group,
+                                contentDescription = stringResource(R.string.social_title),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
+                                .clickable { navController.navigate("ai_dj") },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = stringResource(R.string.ai_dj_title),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(50))
+                                .clickable(onClick = openProfilePopup),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            ) {
+                                val avatarBoundsModifier = profileAnchorMod
+                                if (profileImageUrl != null) {
+                                    AsyncImage(
+                                        model = profileImageRequest,
+                                        placeholder = painterResource(R.drawable.person),
+                                        error = painterResource(R.drawable.person),
                                         contentDescription = stringResource(R.string.profile_label),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = avatarBoundsModifier
+                                            .size(36.dp)
+                                            .clip(CircleShape),
+                                        contentScale = ContentScale.Crop
                                     )
+                                } else {
+                                    Box(
+                                        modifier = avatarBoundsModifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.person),
+                                            contentDescription = stringResource(R.string.profile_label),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
                                 }
                             }
                         }

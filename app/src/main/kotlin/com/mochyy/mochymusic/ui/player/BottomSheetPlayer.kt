@@ -385,10 +385,6 @@ private fun PlayerSheet(
     androidx.compose.runtime.LaunchedEffect(liveSeamColor) {
         GlobalTrackAuraState.updateColors(liveSeamColor, liveSeamColor.copy(alpha = 0.45f))
     }
-            if (props.size >= 2) GlobalTrackAuraState.updateColors(props[0], props[1])
-            else if (props.size == 1) GlobalTrackAuraState.updateColors(props[0])
-        }
-    }
     // what sits under the play buttons: the card deck or the volume bar
     val (barStyle, onBarStyle) = rememberEnumPreference(FlagshipBottomBarStyleKey, PlayerBottomBarStyle.STACK)
     val cardLook = FlagshipCardLook

@@ -15,3 +15,7 @@ A Material 3 YouTube Music client for Android
 - Android Auto support
 - Personalized quick picks
 - Material 3
+- On-device AI DJ for mood-based song suggestions, playback, and playlists
+
+<br><b>Credits:</b>
+Dragon is a forked app from Mochy Music by realidkroo (https://github.com/realidkroo/mochy-music), licensed under GPL-3.0.

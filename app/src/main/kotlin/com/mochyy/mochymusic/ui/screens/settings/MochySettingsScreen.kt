@@ -468,6 +468,17 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                         isGridView = isGridView,
                         onSelectGrid = setGridView,
                     )
+
+                    Text(
+                        text = stringResource(R.string.dragon_mochy_credit),
+                        fontFamily = InterFontFamily,
+                        fontSize = 12.sp,
+                        color = Color.White.copy(alpha = 0.55f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                    )
                 }
             }
 

@@ -1034,4 +1034,25 @@ fun NavGraphBuilder.navigationBuilder(
     coverSourceComposable("library/artists") {
         com.mochyy.mochymusic.ui.screens.library.LibraryArtistsScreen(navController = navController)
     }
+
+    composable("ai_dj") {
+        com.mochyy.mochymusic.ui.screens.ai.AiDjScreen(navController = navController)
+    }
+
+    composable("social") {
+        com.mochyy.mochymusic.ui.screens.social.FriendsScreen(navController = navController)
+    }
+
+    composable(
+        route = "social/chat/{friendUid}",
+        arguments = listOf(
+            navArgument("friendUid") { type = NavType.StringType },
+        ),
+    ) { backStackEntry ->
+        val friendUid = backStackEntry.arguments?.getString("friendUid").orEmpty()
+        com.mochyy.mochymusic.ui.screens.social.FriendChatScreen(
+            navController = navController,
+            friendUid = friendUid,
+        )
+    }
 }

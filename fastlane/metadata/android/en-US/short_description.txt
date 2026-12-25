@@ -1,1 +1,1 @@
-A Material 3 YouTube Music client for Android
+Dragon music player with local AI DJ — built on top of Mochy Music

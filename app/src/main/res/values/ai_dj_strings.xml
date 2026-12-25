@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_dj_title">AI DJ</string>
+    <string name="ai_dj_subtitle">On-device mood assistant</string>
+    <string name="ai_dj_library_desc">Tell how you feel — plays &amp; builds playlists locally</string>
+    <string name="ai_dj_input_hint">Tell me how your day went or what mood you want…</string>
+    <string name="ai_dj_send">Send</string>
+    <string name="ai_dj_settings">AI Engine Settings</string>
+    <string name="ai_dj_clear">Clear chat</string>
+    <string name="ai_dj_play_all">Play all</string>
+    <string name="ai_dj_queue_all">Queue</string>
+    <string name="ai_dj_save_playlist">Make playlist</string>
+    <string name="ai_dj_open_playlist">Open playlist</string>
+    <string name="ai_dj_playing_now">Playing now</string>
+    <string name="ai_dj_queued">Added to queue</string>
+    <string name="ai_dj_thinking">Reading your vibe &amp; picking tracks…</string>
+    <string name="ai_dj_source_library">Library</string>
+    <string name="ai_dj_source_online">Online</string>
+    <string name="ai_dj_empty_title">How are you feeling today?</string>
+    <string name="ai_dj_empty_body">Describe your day, emotions, or ask me to play music or create a playlist. Everything runs locally on your phone — no cloud AI or API keys needed.</string>
+    <string name="dragon_mochy_credit">Dragon runs on the foundation of Mochy Music by realidkroo — github.com/realidkroo/mochy-music</string>
+</resources>
