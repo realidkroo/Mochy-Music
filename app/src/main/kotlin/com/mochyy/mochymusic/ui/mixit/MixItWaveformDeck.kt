@@ -59,11 +59,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.crossmix.TrackAnalysis
 import com.mochyy.mochymusic.db.entities.PlaylistTransition
 import com.mochyy.mochymusic.mixit.MixItEffect
@@ -652,26 +654,34 @@ internal fun MixItWaveformDeck(
                 val inStackTop = lane2Top + (laneHeight - (badgePx * 2f + gapPx)) / 2f
 
                 YellowDeckBadge(
-                    label = if (outFx != MixItEffect.NONE && outFx != MixItEffect.CROSSFADE) outFx.shortLabel.take(3) else "Fx",
+                    label = if (outFx != MixItEffect.NONE && outFx != MixItEffect.CROSSFADE) {
+                        stringResource(outFx.shortLabelRes).take(3)
+                    } else {
+                        stringResource(R.string.mixit_badge_fx)
+                    },
                     highlighted = outFx != MixItEffect.NONE && outFx != MixItEffect.CROSSFADE,
                     onClick = onOpenOutEffects,
                     modifier = Modifier.offset { IntOffset(outColX.roundToInt(), outStackTop.roundToInt()) },
                 )
                 YellowDeckBadge(
-                    label = "Mix",
+                    label = stringResource(R.string.mixit_badge_mix),
                     highlighted = outMixActive,
                     onClick = onOpenOutMix,
                     modifier = Modifier.offset { IntOffset(outColX.roundToInt(), (outStackTop + badgePx + gapPx).roundToInt()) },
                 )
 
                 YellowDeckBadge(
-                    label = if (inFx != MixItEffect.NONE && inFx != MixItEffect.CROSSFADE) inFx.shortLabel.take(3) else "Fx",
+                    label = if (inFx != MixItEffect.NONE && inFx != MixItEffect.CROSSFADE) {
+                        stringResource(inFx.shortLabelRes).take(3)
+                    } else {
+                        stringResource(R.string.mixit_badge_fx)
+                    },
                     highlighted = inFx != MixItEffect.NONE && inFx != MixItEffect.CROSSFADE,
                     onClick = onOpenInEffects,
                     modifier = Modifier.offset { IntOffset(inColX.roundToInt(), inStackTop.roundToInt()) },
                 )
                 YellowDeckBadge(
-                    label = "Mix",
+                    label = stringResource(R.string.mixit_badge_mix),
                     highlighted = inMixActive,
                     onClick = onOpenInMix,
                     modifier = Modifier.offset { IntOffset(inColX.roundToInt(), (inStackTop + badgePx + gapPx).roundToInt()) },

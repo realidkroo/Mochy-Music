@@ -5,6 +5,7 @@ import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 
 internal object MochyMotion {
@@ -13,6 +14,12 @@ internal object MochyMotion {
         dampingRatio = 0.92f,
         stiffness = 340f,
         visibilityThreshold = 0.0005f,
+    )
+
+    // the sheet's spring again, for a sheet growing or shrinking to fit new content
+    val SheetSize: SpringSpec<IntSize> = spring(
+        dampingRatio = 0.92f,
+        stiffness = 340f,
     )
 
     // player sheet expand and collapse spring with critically smooth landing and sub-pixel threshold so closing never snaps at the end

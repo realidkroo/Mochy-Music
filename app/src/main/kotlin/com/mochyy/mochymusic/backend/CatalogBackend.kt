@@ -368,6 +368,10 @@ object CatalogBackend {
     suspend fun accountInfo(): Result<AccountInfo> =
         withBackendNonNull { it.accountInfo() }
 
+    // every channel the signed-in login can switch to; empty from a pack too old to tell
+    suspend fun accounts(): Result<List<com.mochyy.mochymusic.module.catalog.CatalogAccount>> =
+        withBackend { it.accounts() }
+
     suspend fun musicHistory(hlOverride: String? = null, maxRequests: Int = 1): Result<HistoryPage> =
         withBackendNonNull { it.musicHistory(hlOverride, maxRequests) }
 

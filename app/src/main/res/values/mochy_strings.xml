@@ -601,9 +601,6 @@
     <string name="widget_description">Music player widget with playback controls</string>
     <string name="queue_widget_description">Music player with queue preview</string>
     <string name="turntable_widget_description">Circular music widget with play and like controls</string>
-    <string name="widget_music_player">Music Player</string>
-    <string name="widget_turntable">Turntable</string>
-
     <!-- Player Client Settings -->
     <string name="player_client">Player client</string>
     <string name="player_client_android_vr">Android VR</string>
@@ -1225,6 +1222,11 @@
     <string name="not_recommended_done">We won\'t recommend this song again</string>
     <string name="ai_music_menu">This is AI music</string>
     <string name="ai_music_done">We\'ll keep %1$s out of your recommendations</string>
+    <string name="block_artist_menu">Block %1$s</string>
+    <string name="block_artist_done">%1$s won\'t show up in your recommendations</string>
+    <string name="blocked_artists_title">Blocked artists</string>
+    <string name="blocked_artists_empty">No blocked artists</string>
+    <string name="blocked_artists_unblock">Unblock</string>
     <string name="atmos_streaming_note">Apple encodes Atmos for FairPlay only and Monochrome streams stereo FLAC, so Atmos comes from a module added from a link: set its Dolby Atmos choice to Atmos. Your own surround files are rendered too.</string>
 
     <!-- skips that cross over, the studio version of music videos, recent searches -->

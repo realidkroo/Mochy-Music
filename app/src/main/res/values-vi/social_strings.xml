@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- socials page -->
+    <string name="socials_title">Mạng xã hội</string>
+    <string name="socials_privacy">Chính sách quyền riêng tư</string>
+    <string name="socials_login_discord">Đăng nhập và kết nối với Discord</string>
+    <string name="socials_connecting">Đang kết nối với Mochy…</string>
+    <string name="socials_or_listen">hoặc nghe cùng nhau</string>
+    <string name="socials_third_party">bởi máy chủ bên thứ ba</string>
+    <string name="socials_local">cục bộ</string>
+    <string name="socials_offline">Không thể kết nối máy chủ của Mochy. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="socials_discord_failed">Discord không cho phép đăng nhập. Hãy thử lại.</string>
+    <string name="socials_server_failed">Máy chủ của Mochy gặp sự cố. Hãy thử lại sau giây lát.</string>
+    <string name="socials_fork_title">Chỉ bản Mochy chính thức</string>
+    <string name="socials_unofficial">Bản dựng này không phải Mochy chính thức, nên máy chủ của Mochy đã chặn kết nối.</string>
+    <string name="socials_open_from_menu">Mạng xã hội</string>
+
+    <!-- profile -->
+    <plurals name="social_mutuals">
+        <item quantity="one">%d bạn chung</item>
+        <item quantity="other">%d bạn chung</item>
+    </plurals>
+    <plurals name="social_followers">
+        <item quantity="one">%d người theo dõi</item>
+        <item quantity="other">%d người theo dõi</item>
+    </plurals>
+    <string name="social_all_time">mọi thời gian</string>
+    <string name="social_this_year">năm nay</string>
+    <string name="social_this_month">tháng này</string>
+    <string name="social_this_week">tuần này</string>
+    <string name="social_time_hm">%1$d giờ %2$d phút</string>
+    <string name="social_time_m">%1$d phút</string>
+    <string name="social_actions">Hành động</string>
+    <string name="social_listen_together">Nghe\ncùng nhau</string>
+    <string name="social_local_listen_together">Nghe cùng nhau\ncục bộ</string>
+    <string name="social_shared_playlists">danh sách phát được chia sẻ</string>
+    <string name="social_shared_albums">album được chia sẻ</string>
+    <string name="social_shared_artists">nghệ sĩ được chia sẻ</string>
+    <string name="social_edit_profile">Chỉnh sửa hồ sơ</string>
+    <string name="social_follow">theo dõi %1$s trên Mochy</string>
+    <string name="social_following">đang theo dõi %1$s</string>
+    <string name="social_private">Hồ sơ này là riêng tư</string>
+    <string name="social_logout">Đăng xuất</string>
+    <string name="social_delete_profile">Xóa hồ sơ</string>
+    <string name="social_delete_title">Xóa hồ sơ của bạn?</string>
+    <string name="social_delete_body">Hồ sơ, các danh sách phát được chia sẻ và những người bạn theo dõi sẽ bị xóa khỏi máy chủ của Mochy. Nhạc trên điện thoại này vẫn còn.</string>
+    <string name="social_delete_confirm">Xóa</string>
+    <string name="social_delete_failed">Không xóa được hồ sơ của bạn. Hãy thử lại sau giây lát.</string>
+    <string name="social_follow_failed">Không thể theo dõi lúc này. Hãy thử lại.</string>
+    <string name="social_sign_in_to_follow">Đăng nhập ở trang Mạng xã hội để theo dõi mọi người</string>
+    <string name="social_not_found">Không có ai ở đây. Hồ sơ đó không tồn tại hoặc đã bị xóa.</string>
+    <string name="social_more">Thêm</string>
+    <string name="social_copy_profile_link">Sao chép liên kết hồ sơ</string>
+
+    <!-- edit profile -->
+    <string name="social_banner_hint">chỉ nhận liên kết, hỗ trợ png, jpg, gif</string>
+    <string name="social_banner_title">Liên kết ảnh bìa</string>
+    <string name="social_banner_placeholder">https://…</string>
+    <string name="social_banner_paste">Dán</string>
+    <string name="social_banner_save">Lưu</string>
+    <string name="social_banner_remove">Gỡ ảnh bìa</string>
+    <string name="social_profile_name">Tên hồ sơ</string>
+    <string name="social_local_pic_note">Thao tác này chỉ đổi ảnh của bạn trong ứng dụng. Để đổi ảnh công khai, hãy đổi trên Discord. </string>
+    <string name="social_local_pic_note_bold">Ảnh cục bộ chỉ hiện trong ứng dụng, nên mạng xã hội sẽ hiện hồ sơ của bạn không có ảnh.</string>
+    <string name="social_local_pic_note_faint"> Gỡ ảnh cục bộ để hiện ảnh Discord của bạn công khai.</string>
+    <string name="social_local_pic_remove">Gỡ ảnh cục bộ</string>
+    <string name="social_hide_time">Ẩn thời gian nghe</string>
+    <string name="social_private_profile">Hồ sơ riêng tư</string>
+    <string name="social_saved">Đã lưu hồ sơ</string>
+    <string name="social_save_failed">Không lưu được. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="social_banner_expiring">Liên kết Discord ngừng hoạt động sau một ngày. Hãy dùng dịch vụ lưu ảnh như Imgur thay thế.</string>
+    <string name="social_banner_too_big">Ảnh đó vượt quá 5 MB. Hãy thử ảnh nhỏ hơn.</string>
+    <string name="social_banner_not_picture">Liên kết đó không phải ảnh. Hãy dùng liên kết kết thúc bằng .png, .jpg hoặc .gif.</string>
+    <string name="social_banner_bad_link">Hãy dùng liên kết https tới một ảnh trên mạng.</string>
+    <string name="social_banner_unreachable">Không mở được liên kết đó. Hãy kiểm tra và thử lại.</string>
+
+    <!-- people lists and search -->
+    <string name="social_followers_title">Người theo dõi</string>
+    <string name="social_following_title">Đang theo dõi</string>
+    <string name="social_mutuals_title">Bạn chung</string>
+    <string name="social_no_followers">Chưa có người theo dõi</string>
+    <string name="social_no_following">Chưa theo dõi ai</string>
+    <string name="social_no_mutuals">Chưa có bạn chung</string>
+    <string name="social_private_list">Chỉ bạn chung mới thấy những người ở đây.</string>
+    <string name="social_people">Mọi người</string>
+    <string name="social_follow_short">Theo dõi</string>
+    <string name="social_following_short">Đang theo dõi</string>
+    <string name="social_handle">\@%1$s</string>
+
+    <string name="social_show_on_profile">Hiện trong hồ sơ của tôi</string>
+    <string name="social_remove_from_profile">Ẩn khỏi hồ sơ</string>
+    <string name="social_hide">Ẩn</string>
+    <string name="social_added_to_profile">Đã hiện trong hồ sơ của bạn</string>
+    <string name="social_removed_from_profile">Đã ẩn khỏi hồ sơ của bạn</string>
+
+    <!-- shared playlists -->
+    <string name="playlist_collaborate">Cộng tác</string>
+    <string name="playlist_invite_title">Mời cộng tác viên</string>
+    <string name="playlist_invite_expires">Liên kết hết hạn sau 1 giờ</string>
+    <string name="playlist_invite_making">Đang tạo liên kết…</string>
+    <string name="playlist_invite_failed">Không tạo được liên kết mời. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="playlist_invite_full">Danh sách phát này đã có năm người.</string>
+    <string name="playlist_share_signed_out">Đăng nhập ở trang Mạng xã hội để chia sẻ danh sách phát</string>
+    <string name="playlist_copy_invite">Sao chép liên kết mời</string>
+    <string name="playlist_stop_sharing">Ngừng chia sẻ</string>
+    <string name="playlist_leave_shared">Rời danh sách phát được chia sẻ</string>
+    <string name="playlist_stop_following">Ngừng theo dõi</string>
+    <string name="playlist_stop_failed">Không kết nối được máy chủ của Mochy. Hãy thử lại sau giây lát.</string>
+    <string name="playlist_opening">Đang mở danh sách phát được chia sẻ…</string>
+    <string name="playlist_join_full">Danh sách phát đó đã có năm người.</string>
+    <string name="playlist_join_expired">Lời mời đó đã hết hạn. Hãy xin liên kết mới.</string>
+    <string name="playlist_join_signed_out">Đăng nhập ở trang Mạng xã hội để tham gia danh sách phát được chia sẻ</string>
+    <string name="playlist_open_failed">Không mở được danh sách phát đó. Có thể nó là riêng tư hoặc đã bị xóa.</string>
+
+    <!-- listen 2gather -->
+    <string name="together_title">Listen 2gather</string>
+    <string name="together_join">Tham gia phòng\ncó sẵn</string>
+    <string name="together_make">Tạo phòng\nmới</string>
+    <string name="together_footer">Listen 2gather cần một máy chủ. Bạn có thể tự lưu trữ máy chủ của mình, và mochy.fun có hướng dẫn cho việc đó. Nhấn vào nút ở trên cùng để dùng máy chủ khác: màu xanh nghĩa là Mochy kết nối được, màu đỏ nghĩa là không. Máy chủ riêng của Mochy cần đăng nhập Discord.</string>
+    <string name="together_servers">Máy chủ</string>
+    <string name="together_add_server">Thêm máy chủ</string>
+    <string name="together_server_hint">l2g.example.com</string>
+    <string name="together_server_bad">Đó không giống địa chỉ máy chủ.</string>
+    <string name="together_remove_server">Gỡ</string>
+    <string name="together_create_title">Tạo phòng</string>
+    <string name="together_create_subtitle">Cùng tạo phòng Listen 2gather của bạn</string>
+    <plurals name="together_people">
+        <item quantity="one">người</item>
+        <item quantity="other">người</item>
+    </plurals>
+    <string name="together_options">tùy chọn</string>
+    <string name="together_room_based">Bật chế độ theo phòng</string>
+    <string name="together_make_room">Tạo phòng</string>
+    <string name="together_join_title">Tham gia phòng</string>
+    <string name="together_enter_code">nhập mã phòng</string>
+    <string name="together_password">Mật khẩu phòng</string>
+    <string name="together_seat_title">Phòng #%1$s</string>
+    <string name="together_seat_welcome">Chào mừng! Bạn đang ở phòng của %1$s. Chủ phòng đã bật nghe cùng nhau theo phòng, hãy chọn chỗ của bạn!</string>
+    <string name="together_room_title">Phòng của %1$s</string>
+    <string name="together_host_tag">%1$s (chủ phòng)</string>
+    <plurals name="together_listeners">
+        <item quantity="one">người nghe</item>
+        <item quantity="other">người nghe</item>
+    </plurals>
+    <string name="together_listening_to">đang nghe</string>
+    <string name="together_room_code">mã phòng</string>
+    <string name="together_leave">Rời phòng</string>
+    <string name="together_end">Kết thúc phòng</string>
+    <string name="together_use_3d">Dùng 3D Sims</string>
+    <string name="together_code_copied">Đã sao chép mã phòng</string>
+    <string name="together_reset_view">Đặt lại chế độ xem</string>
+    <string name="together_kick">Đuổi khỏi phòng</string>
+    <string name="together_transfer_host">Chuyển quyền chủ phòng</string>
+    <string name="together_view_profile">Xem hồ sơ</string>
+    <string name="together_host_transferred">%1$s giờ là chủ phòng</string>
+    <string name="together_host_role">Chủ phòng</string>
+    <string name="together_nothing">Chưa phát gì</string>
+    <string name="together_nothing_sub">Chủ phòng sẽ chọn bài hát đầu tiên</string>
+    <string name="together_reconnecting">Đang kết nối lại…</string>
+    <string name="together_suggest">Đề xuất với phòng</string>
+    <string name="together_suggested">Đã đề xuất với phòng</string>
+    <string name="together_not_member">Phòng trên máy chủ của Mochy dành cho thành viên máy chủ Discord của Mochy.</string>
+    <string name="together_official_only_short">Chỉ Mochy chính thức</string>
+    <string name="together_unofficial_app">Máy chủ chính thức của Mochy chỉ cho phép bản dựng Mochy chính thức.</string>
+    <string name="together_signed_out">Đăng nhập ở trang Mạng xã hội để dùng máy chủ của Mochy.</string>
+    <string name="together_no_room">Không có phòng nào với mã đó.</string>
+    <string name="together_room_full">Phòng đó đã đầy.</string>
+    <string name="together_bad_password">Mật khẩu đó không đúng.</string>
+    <string name="together_offline">Không kết nối được máy chủ. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="together_too_many">Máy chủ hiện đã đầy. Hãy thử lại sau giây lát.</string>
+    <string name="together_cant_play">Bài hát này không có trong các nguồn của bạn, nên được bỏ qua ở đây.</string>
+    <string name="together_ended">Phòng đã kết thúc.</string>
+    <string name="together_host_left">Chủ phòng đã rời đi, nên phòng đã kết thúc.</string>
+    <string name="together_kicked">Chủ phòng đã đưa bạn ra khỏi phòng.</string>
+    <string name="together_seat_taken">Vừa có người nhận chỗ đó.</string>
+    <string name="together_lost">Mất kết nối với phòng.</string>
+</resources>

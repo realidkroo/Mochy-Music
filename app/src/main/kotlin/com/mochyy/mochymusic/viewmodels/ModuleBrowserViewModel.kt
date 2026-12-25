@@ -13,6 +13,8 @@ import com.mochyy.mochymusic.modules.browser.FeedKind
 import com.mochyy.mochymusic.modules.browser.FeedModule
 import com.mochyy.mochymusic.modules.browser.FeedResult
 import com.mochyy.mochymusic.modules.browser.ModuleFeed
+import com.mochyy.mochymusic.modules.browser.RedeemResult
+import com.mochyy.mochymusic.modules.browser.withFavourite
 import com.mochyy.mochymusic.modules.browser.PackItem
 import com.mochyy.mochymusic.utils.dataStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -71,6 +73,22 @@ class ModuleBrowserViewModel @Inject constructor(
 
     fun signInUri(): Uri? = feed.signInUri()
 
+    /** the heart on a module: it turns at once, and turns back if the feed says no */
+    fun toggleFavourite(module: FeedModule) {
+        val page = _page.value as? FeedResult.Modules ?: return
+        val on = !module.favourite
+        _page.value = page.withFavourite(module.id, on, (module.favourites + if (on) 1 else -1).coerceAtLeast(0))
+        viewModelScope.launch {
+            val count = feed.setFavourite(module.id, on)
+            val now = _page.value as? FeedResult.Modules ?: return@launch
+            _page.value = if (count != null) now.withFavourite(module.id, on, count) else now.withFavourite(module.id, module.favourite, module.favourites)
+            if (count == null) com.mochyy.mochymusic.ui.component.TopToaster.error(context.getString(com.mochyy.mochymusic.R.string.module_store_favourite_failed))
+        }
+    }
+
+    /** a token pasted from the sign-in page; the store loads again once it signs in */
+    suspend fun redeemToken(token: String): RedeemResult = feed.redeemToken(token).also { if (it == RedeemResult.SignedIn) reload(fresh = true) }
+
     fun signOut() {
         viewModelScope.launch { feed.signOut() }
     }
@@ -100,13 +118,14 @@ class ModuleBrowserViewModel @Inject constructor(
     }
 }
 
-/** the modules a search and a category chip leave, in the order the feed gave them; a null category is all of them */
-fun List<FeedModule>.matching(query: String, category: String?): List<FeedModule> {
+/** the modules a search and a category chip leave, in the order the feed gave them; a null category is all of them, [favouritesChip] the ones this person saved */
+fun List<FeedModule>.matching(query: String, category: String?, favouritesChip: String? = null): List<FeedModule> {
     val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
     // a paid forum's modules carry no paid tag of their own, so the paid chip goes by the module instead
     val paidChip = category != null && PaidWords.containsMatchIn(category)
+    val savedChip = category != null && category == favouritesChip
     return filter { module ->
-        val fits = category == null || category in module.tags || (paidChip && module.paid)
+        val fits = category == null || (savedChip && module.favourite) || (!savedChip && category in module.tags) || (paidChip && module.paid)
         val text = "${module.name} ${module.author.orEmpty()} ${module.blurb} ${module.tags.joinToString(" ")}".lowercase()
         fits && words.all { it in text }
     }

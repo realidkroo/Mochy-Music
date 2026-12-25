@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sweep_ui1_creators_two">%1$s &amp; %2$s</string>
+    <string name="sweep_ui1_creators_more">%1$s, %2$s và %3$d người khác</string>
+    <string name="sweep_ui1_artist_albums_title">Album của %1$s</string>
+    <string name="sweep_ui1_artist_songs_in_library">%1$s trong thư viện của bạn</string>
+    <plurals name="sweep_ui1_track_count">
+        <item quantity="other">%1$d bài hát</item>
+    </plurals>
+
+    <string name="sweep_ui1_reading_source_playlist">Đang đọc danh sách phát %1$s…</string>
+    <string name="sweep_ui1_link_source">liên kết</string>
+    <string name="sweep_ui1_reading_file">Đang đọc tệp…</string>
+    <string name="sweep_ui1_file_too_big">Tệp này quá lớn để làm bản xuất danh sách phát.</string>
+    <string name="sweep_ui1_no_songs_in_file">Không có bài hát nào trong tệp đó. Tệp cần có hàng tiêu đề với ít nhất một cột \"Track name\".</string>
+    <string name="sweep_ui1_couldnt_read_csv">Không thể đọc tệp đó. Hãy đảm bảo đó là bản xuất .csv.</string>
+    <string name="sweep_ui1_couldnt_open_file">Không thể mở tệp đó</string>
+    <string name="sweep_ui1_couldnt_write_file">Không thể ghi tệp</string>
+    <string name="sweep_ui1_export_done">Đã xuất %1$d bài hát đã thích và %2$d danh sách phát (%3$d bài hát).</string>
+    <string name="sweep_ui1_export_failed">Xuất thất bại: %1$s</string>
+
+    <string name="sweep_ui1_artist_highlight">Nổi bật</string>
+    <string name="sweep_ui1_release_single">Đĩa đơn</string>
+
+    <string name="sweep_ui1_ipod_album_load_failed">Không thể tải album này, hãy kiểm tra kết nối của bạn</string>
+
+    <string name="sweep_ui1_genre_chill">Nhạc nhịp chậm, thư giãn - downtempo điện tử, indie nhẹ nhàng, soul êm dịu và beat lo-fi. Ý tưởng này bắt nguồn từ các phòng chill-out trong câu lạc bộ thập niên 90, nơi DJ giữ một phòng thứ hai chậm rãi bên cạnh sàn nhảy, và từ đó trở thành cách nói ngắn gọn cho thứ âm nhạc thong thả.</string>
+    <string name="sweep_ui1_genre_commute">Nhạc dành cho những chặng di chuyển: nhịp đều, hook mạnh và bài hát đủ rõ để vượt qua tiếng ồn giao thông cùng một chiếc tai nghe rẻ tiền. Nghiêng về pop, hip-hop và những ca khúc quen tai hơn là thứ đòi hỏi sự tập trung.</string>
+    <string name="sweep_ui1_genre_energize">Những bản nhạc nhịp nhanh, giàu năng lượng khi bạn cần tiếp sức - dance, pop-punk, điện tử big-room và hip-hop nhịp nhanh. Được chọn vì sức bật: tempo nhanh, sản xuất tươi sáng và đoạn điệp khúc xuất hiện sớm.</string>
+    <string name="sweep_ui1_genre_feel_good">Thứ âm nhạc ấm áp, giọng trưởng, vui vẻ thật lòng, lấy từ soul, funk, disco và pop tươi sáng qua mọi thập kỷ. Không hẳn là một thể loại mà là một lời bảo đảm - không có gì ở đây làm tụt mood của bạn.</string>
+    <string name="sweep_ui1_genre_focus">Âm nhạc được tinh chỉnh để nằm ở phía sau: ambient, cổ điển hiện đại, hip-hop không lời và điện tử tối giản. Phần lớn không lời có chủ đích, vì lời hát sẽ tranh sự chú ý của bạn với việc đọc và viết.</string>
+    <string name="sweep_ui1_genre_gaming">Nhạc để nghe lâu khi chơi: điện tử, synthwave, metal, phonk và nhạc game phối dàn nhạc. Được làm để trụ được hàng giờ mà không giảm cường độ hay bắt bạn phải dõi theo.</string>
+    <string name="sweep_ui1_genre_party">Nhạc sàn nhảy: house, hip-hop, Latin, Afrobeats và pop mà ai cũng đã thuộc lời. Được xếp theo hơi thở của cả căn phòng chứ không phải cho tai nghe - quen tai, to và cuốn không ngừng.</string>
+    <string name="sweep_ui1_genre_romance">Những bài hát chậm rãi về mong nhớ một ai đó, từ soul cổ điển và quiet storm đến R&amp;B đương đại và ballad của ca sĩ - nhạc sĩ. Dòng chảy đi từ doo-wop thập niên 50 và Motown thẳng tới bedroom pop hiện đại.</string>
+    <string name="sweep_ui1_genre_sad">Âm nhạc để ngồi lại cùng nỗi buồn thay vì gạt nó đi - ballad, nhạc chia tay, slowcore, torch song và indie u buồn. Giọng thứ, nhịp chậm và những ca từ không có hồi kết.</string>
+    <string name="sweep_ui1_genre_sleep">Nhẹ, chậm và hầu như không có beat: drone ambient, piano, dây mềm và những âm sắc gần với thiên nhiên. Bắt nguồn từ Music for Airports (1978) của Brian Eno và ý tưởng rằng âm nhạc có thể vừa dễ bỏ qua vừa thú vị.</string>
+    <string name="sweep_ui1_genre_workout">Nhạc dựa trên nhịp độ để tập luyện - thường 120–150 BPM, khoảng mà nhịp chạy của hầu hết mọi người rơi vào. Hip-hop, EDM, hard rock và drill, được chọn vì nhịp đều và sức đẩy liên tục.</string>
+    <string name="sweep_ui1_genre_african">Âm nhạc của cả một lục địa, không phải một âm thanh duy nhất: Afrobeats từ Lagos và Accra, amapiano từ Nam Phi, highlife, soukous và Afrobeat đúng nghĩa - phong cách chơi kèn đồng, giàu chính trị mà Fela Kuti dựng lên ở Nigeria thập niên 1970.</string>
+    <string name="sweep_ui1_genre_arabic">Từ tarab phối dàn nhạc của Umm Kulthum và Abdel Halim Hafez đến pop Khaleeji hiện đại và mahraganat Ai Cập. Xây trên maqam - hệ thống điệu thức với những quãng nhỏ hơn nửa cung phương Tây, nên thoạt đầu nghe có thể khó định vị.</string>
+    <string name="sweep_ui1_genre_blues">Sinh ra ở đồng bằng Mississippi khoảng năm 1900 từ ca lao động, tiếng hò ngoài đồng và thánh ca. Dạng mười hai ô nhịp, blue note và lối hát đối đáp là nền tảng trực tiếp của jazz, R&amp;B, rock and roll và gần như mọi thứ sau đó.</string>
+    <string name="sweep_ui1_genre_bollywood_indian">Nhạc phim là dòng chính: ca sĩ playback, dàn dựng hoành tráng và những ca khúc viết cho màn ảnh, bên cạnh truyền thống cổ điển Hindustani và Carnatic, bhangra và pop Ấn Độ độc lập.</string>
+    <string name="sweep_ui1_genre_country">Âm nhạc bản địa Mỹ từ vùng nông thôn miền Nam, truy về các ban dây thập niên 1920 và phiên thu Bristol năm 1927 đã ghi Jimmie Rodgers và gia đình Carter. Ca từ kể chuyện, ngôn ngữ giản dị, và một đường thẳng từ honky-tonk đến country sân vận động ngày nay.</string>
+    <string name="sweep_ui1_genre_dance_electronic">Âm nhạc làm từ máy móc cho những căn phòng đông người - house Chicago và techno Detroit thập niên 80, rồi đến rave, trance, garage, dubstep và mọi thứ mà các lễ hội đã sản sinh từ đó.</string>
+    <string name="sweep_ui1_genre_decades">Danh mục theo thời kỳ. Mỗi thập kỷ tập hợp những gì thực sự lên bảng xếp hạng và những gì còn ở lại sau đó - hữu ích cả để hoài niệm lẫn để nghe xem dòng chính thay đổi nhanh đến mức nào.</string>
+    <string name="sweep_ui1_genre_family">Nhạc để nghe cùng nhau khi có trẻ nhỏ trong phòng: nhạc phim, những bài hát hát theo và pop được chọn vì thật sự phù hợp mọi lứa tuổi chứ không chỉ là vô hại.</string>
+    <string name="sweep_ui1_genre_folk_acoustic">Những ca khúc được mang bởi giọng hát và nhạc cụ mộc, từ ballad truyền thống qua làn sóng hồi sinh thập niên 60 - Dylan, Baez, Nick Drake - đến các ca sĩ - nhạc sĩ đương đại. Lời trước, hòa âm sau.</string>
+    <string name="sweep_ui1_genre_hip_hop">Từ những bữa tiệc khu phố ở Bronx thập niên 1970, nơi DJ Kool Herc lặp các break của đĩa funk, đến dòng nhạc phổ thông thống trị thế giới. Bốn yếu tố - MC, DJ, nhảy và graffiti - trong đó hai yếu tố đầu trở thành ngành công nghiệp thu âm.</string>
+    <string name="sweep_ui1_genre_indie_alternative">Những gì nằm ngoài các hãng lớn, rồi tự trở thành dòng chính của riêng nó: post-punk, college rock, alternative thập niên 90 và làn sóng indie thập niên 2000. Ban đầu được định nghĩa bởi ai phát hành, sau đó bởi âm thanh.</string>
+    <string name="sweep_ui1_genre_j_pop">Nhạc pop Nhật Bản như một hệ sinh thái khép kín - nhóm thần tượng, sản phẩm gắn với anime và phim truyền hình, city pop hồi sinh thập niên 80, và một thị trường nội địa đủ lớn để chưa bao giờ cần nghe giống bất cứ nơi nào khác.</string>
+    <string name="sweep_ui1_genre_jazz">New Orleans, đầu thập niên 1900: blues và ragtime gặp dàn nhạc kèn đồng. Ứng tác là điều cốt lõi, và truyền thống chảy qua swing, bebop, modal, free và fusion mà không bao giờ đứng yên.</string>
+    <string name="sweep_ui1_genre_k_pop">Nhạc pop Hàn Quốc xây trên hệ thống đào tạo và A&amp;R khắt khe, pha trộn pop phương Tây, hip-hop và R&amp;B với vũ đạo dày đặc và sản xuất hình ảnh. Một ngành xuất khẩu toàn cầu từ khoảng năm 2010.</string>
+    <string name="sweep_ui1_genre_latin">Reggaeton, salsa, bachata, cumbia, nhạc vùng Mexico và Latin pop - những truyền thống vùng Caribbean, Nam Mỹ và Mexico giờ đã nằm thường trực trên các bảng xếp hạng toàn cầu.</string>
+    <string name="sweep_ui1_genre_metal">Nặng hơn, to hơn và nhanh hơn blues rock mà nó bắt nguồn: Black Sabbath năm 1970 hạ tone thành thứ thực sự đáng sợ, rồi tách ra thành thrash, death, black, doom và metalcore.</string>
+    <string name="sweep_ui1_genre_pop">Bất cứ thứ gì dòng chính đang là lúc này. Được định nghĩa bởi ý đồ chứ không phải nhạc cụ - viết để tiếp cận tối đa, xây trên hook, và liên tục hấp thụ những gì đang ăn khách ở các thể loại khác.</string>
+    <string name="sweep_ui1_genre_rnb_soul">Rhythm and blues từ thập niên 1940, rồi soul như kỹ thuật gospel áp lên ca khúc đời thường - Motown, Stax, Philadelphia. R&amp;B đương đại giữ truyền thống giọng hát trên nền sản xuất chậm hơn, nhiều điện tử hơn.</string>
+    <string name="sweep_ui1_genre_reggae">Jamaica, cuối thập niên 1960: ska và rocksteady chậm lại, trọng âm dời sang phách lệch, bass được đẩy lên trước. Cũng là nơi khai sinh dub, và qua đó là chính văn hóa remix.</string>
+    <string name="sweep_ui1_genre_rock">Guitar điện là trung tâm của nhạc phổ thông, từ rock and roll thập niên 50 qua British Invasion, hard rock, punk và alternative. Đủ rộng để gần như vô nghĩa và đủ đặc trưng để không thể nhầm lẫn.</string>
+    <string name="sweep_ui1_genre_soundtracks_musicals">Âm nhạc được viết để phục vụ một thứ khác - nhạc phim, nhạc kịch sân khấu và nhạc game. Được sáng tác theo hình ảnh và cốt truyện, nên khi đứng riêng nó vẫn hoạt động theo cách rất khác.</string>
+    <string name="sweep_ui1_genre_fallback">Danh sách phát, album và nghệ sĩ nổi bật trong %1$s.</string>
+</resources>

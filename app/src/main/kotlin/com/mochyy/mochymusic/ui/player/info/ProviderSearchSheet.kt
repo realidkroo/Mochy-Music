@@ -657,7 +657,7 @@ private fun cleanInitialSearchQuery(song: MediaMetadata): String {
 
 private fun parseManualTrackQuery(raw: String): TrackQuery {
     val trimmed = raw.trim()
-    val sep = listOf(" - ", " – ", " - ").firstOrNull { trimmed.contains(it) }
+    val sep = listOf(" - ", " \u2013 ", " \u2014 ").firstOrNull { trimmed.contains(it) }
     return if (sep != null) {
         val parts = trimmed.split(sep, limit = 2)
         TrackQuery(

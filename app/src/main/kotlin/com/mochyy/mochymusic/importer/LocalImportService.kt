@@ -181,7 +181,7 @@ class LocalImportService @Inject constructor(
 
     private fun Pending.toItem() = TransferItem(
         key = uri.toString(),
-        title = title.ifEmpty { "Song" },
+        title = title.ifEmpty { context.getString(R.string.s3_local_import_song_fallback) },
         subtitle = subtitle,
         artworkUrl = artworkUrl,
         state = TransferState.Waiting,

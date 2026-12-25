@@ -10,6 +10,8 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.core.content.ContextCompat
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import com.music.shazamkit.Shazam
 import com.music.shazamkit.models.RecognitionStatus
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +44,7 @@ object MusicRecognitionService {
     @SuppressLint("MissingPermission")
     suspend fun recognize(context: Context): RecognitionStatus = withContext(Dispatchers.IO) {
         if (!hasRecordPermission(context)) {
-            return@withContext RecognitionStatus.Error("Microphone permission not granted")
+            return@withContext RecognitionStatus.Error(context.getString(R.string.s3_recognition_mic_permission))
         }
 
         _recognitionStatus.value = RecognitionStatus.Listening
@@ -64,7 +66,9 @@ object MusicRecognitionService {
                 decodedAudio,
                 VibraSignature.REQUIRED_SAMPLE_RATE
             ).getOrElse { error ->
-                _recognitionStatus.value = RecognitionStatus.Error("Failed to resample audio: ${error.message}")
+                _recognitionStatus.value = RecognitionStatus.Error(
+                    context.getString(R.string.s3_recognition_resample_failed, error.message.orEmpty()),
+                )
                 return@withContext _recognitionStatus.value
             }
 
@@ -80,7 +84,9 @@ object MusicRecognitionService {
             val signature = try {
                 VibraSignature.fromI16(resampledAudio.data)
             } catch (e: Exception) {
-                _recognitionStatus.value = RecognitionStatus.Error("Failed to generate fingerprint: ${e.message}")
+                _recognitionStatus.value = RecognitionStatus.Error(
+                    context.getString(R.string.s3_recognition_fingerprint_failed, e.message.orEmpty()),
+                )
                 return@withContext _recognitionStatus.value
             }
 
@@ -93,9 +99,9 @@ object MusicRecognitionService {
                     _recognitionStatus.value = RecognitionStatus.Success(recognitionResult)
                 },
                 onFailure = { error ->
-                    val message = error.message ?: "Unknown error"
+                    val message = error.message ?: context.getString(R.string.s3_unknown_error)
                     _recognitionStatus.value = if (message.contains("No match", ignoreCase = true)) {
-                        RecognitionStatus.NoMatch("No matches found. Try again with clearer audio.")
+                        RecognitionStatus.NoMatch(context.getString(R.string.s3_recognition_no_match))
                     } else {
                         RecognitionStatus.Error(message)
                     }
@@ -104,7 +110,7 @@ object MusicRecognitionService {
 
             _recognitionStatus.value
         } catch (e: Exception) {
-            _recognitionStatus.value = RecognitionStatus.Error(e.message ?: "Recognition failed")
+            _recognitionStatus.value = RecognitionStatus.Error(e.message ?: context.getString(R.string.s3_recognition_failed))
             _recognitionStatus.value
         }
     }
@@ -131,7 +137,7 @@ object MusicRecognitionService {
 
         try {
             if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
-                error("Microphone is unavailable")
+                error(App.string(R.string.s3_recognition_mic_unavailable))
             }
             audioRecord.startRecording()
 

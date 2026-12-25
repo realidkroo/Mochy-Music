@@ -46,6 +46,19 @@ data class AccountInfo(
     val isPremium: Boolean? = null,
 )
 
+// one channel the signed-in google login can act as (its own, a brand account, or another login on the same cookie), with the ids that switch to it
+@Serializable
+data class CatalogAccount(
+    val name: String,
+    val handle: String? = null,
+    val email: String? = null,
+    val thumbnailUrl: String? = null,
+    val selected: Boolean = false,
+    val authUser: String? = null,
+    val pageId: String? = null,
+    val dataSyncId: String? = null,
+)
+
 // one slice of a song's "most replayed" graph: where it starts, how long it runs, and how hot it is from 0 to 1
 @Serializable
 data class ReplayMarker(

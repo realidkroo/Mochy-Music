@@ -281,7 +281,11 @@ internal object SurfaceSession {
     internal fun sanitizeError(raw: String?): String {
         val redacted = SecretGuard.redact(raw.orEmpty())
         val cleaned = redacted.replace(ControlChars, " ").trim().take(MaxErrorChars)
-        return cleaned.ifBlank { "engine error" }
+        return cleaned.ifBlank {
+            runCatching {
+                com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.final_surface_engine_error)
+            }.getOrDefault("engine error")
+        }
     }
 
     private const val Tag = "ModuleSurface"

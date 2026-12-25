@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sweep2_shader_file_missing">%1$s không có trong mô-đun</string>
+    <string name="sweep2_shader_file_too_big">%1$s lớn hơn %2$d KB</string>
+    <string name="sweep2_shader_error_prefix">%1$s: %2$s</string>
+    <string name="sweep2_shader_convert_failed">%1$s: không thể chuyển đổi shader cho phiên bản Android này</string>
+    <string name="sweep2_shader_nested_inputs">%1$s: đầu vào shader lồng nhau cần Android 13</string>
+    <string name="sweep2_update_github_unreachable">Không thể kết nối tới GitHub</string>
+    <string name="sweep2_update_headline">Có bản cập nhật rồi~!</string>
+    <string name="sweep2_changelog_empty">Chưa có nhật ký thay đổi cho bản phát hành này.</string>
+    <string name="sweep2_onboarding_open_failed">Không thể mở tệp đó.</string>
+    <string name="sweep2_onboarding_no_songs">Không có bài hát nào trong tệp đó.</string>
+    <string name="sweep2_onboarding_read_failed">Không thể đọc tệp đó. Hãy chắc chắn đây là tệp sao lưu .csv.</string>
+    <string name="sweep2_playlist_load_failed">Không thể tải danh sách phát</string>
+    <string name="sweep2_autoeq_db_unreachable">Không thể kết nối tới cơ sở dữ liệu AutoEq</string>
+    <string name="sweep2_autoeq_load_failed">Không thể tải %1$s. Hãy kiểm tra kết nối của bạn.</string>
+    <string name="sweep2_preview_unavailable">Không thể nghe thử âm thanh</string>
+    <string name="sweep2_preview_stream_failed">Không thể tải luồng âm thanh để nghe thử</string>
+    <string name="sweep2_preview_timeout">Hết thời gian chờ khi đang tải bản nghe thử</string>
+    <string name="sweep2_preview_format_unavailable">Không thể nghe thử định dạng âm thanh của bài hát này</string>
+    <string name="sweep2_preview_stopped">Đã dừng nghe thử</string>
+    <string name="sweep2_unknown_song">Không rõ tên bài hát</string>
+    <string name="sweep2_import_reading_playlist">Đang đọc \"%1$s\" trên %2$s</string>
+    <string name="sweep2_playlist_not_in_library">Danh sách phát đó không còn trong thư viện của bạn nữa.</string>
+    <string name="sweep2_check_connection_retry">Hãy kiểm tra kết nối và thử lại.</string>
+</resources>

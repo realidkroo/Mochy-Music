@@ -147,7 +147,7 @@ internal object MochyPackManager {
         }.getOrDefault(false)
         if (!copied) {
             stagedFile.delete()
-            return PackCheckOutcome.Invalid("File couldn't be read or exceeds size limit")
+            return PackCheckOutcome.Invalid(com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_pack_read_failed))
         }
 
         val verified = when (val result = MochyPackReader.verify(stagedFile, expectedApiVersion = MODULE_API_VERSION)) {
@@ -160,11 +160,11 @@ internal object MochyPackManager {
 
         if (verified.index.providers.isEmpty()) {
             stagedFile.delete()
-            return PackCheckOutcome.Invalid("Pack declares no providers")
+            return PackCheckOutcome.Invalid(com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_pack_no_providers))
         }
         if (verified.index.codePath.isBlank()) {
             stagedFile.delete()
-            return PackCheckOutcome.Invalid("Pack declares no compiled code payload")
+            return PackCheckOutcome.Invalid(com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_pack_no_code_payload))
         }
 
         // inspect apk signing cert to distinguish official mochy-signed packs from community packs
@@ -195,11 +195,11 @@ internal object MochyPackManager {
         // community code only runs in the sandbox, so turn away what the sandbox can't hold before anyone says yes
         if (!official) {
             val reason = when {
-                signerSha256 == null -> "Community provider APKs need one verified signing certificate"
-                !PackSandbox.isSupported -> "Community packs need Android 8 or newer"
-                verified.index.nativeAbis.isNotEmpty() -> "Community packs can't bring native libraries, only packs signed by Mochy can"
-                dexCount == 0 -> "Pack has no code in it"
-                dexCount > 1 && Build.VERSION.SDK_INT < 27 -> "This pack needs Android 8.1 or newer"
+                signerSha256 == null -> com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_pack_signer_required)
+                !PackSandbox.isSupported -> com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_pack_needs_android8)
+                verified.index.nativeAbis.isNotEmpty() -> com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_pack_no_native)
+                dexCount == 0 -> com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_pack_no_code)
+                dexCount > 1 && Build.VERSION.SDK_INT < 27 -> com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_pack_needs_android81)
                 else -> null
             }
             if (reason != null) {

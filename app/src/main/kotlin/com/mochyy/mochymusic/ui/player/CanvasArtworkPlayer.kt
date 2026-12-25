@@ -44,6 +44,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import com.mochyy.mochymusic.LocalAppContentObscured
 import com.mochyy.mochymusic.constants.CanvasBestQualityKey
 import com.mochyy.mochymusic.constants.KeepCanvasesKey
+import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.utils.rememberDataSaverActive
 import com.mochyy.mochymusic.utils.rememberPreference
 import kotlinx.coroutines.flow.first
@@ -352,7 +353,10 @@ fun CanvasArtworkPlayer(
                 )
             }
         },
-        modifier = modifier.graphicsLayer { this.alpha = alphaState.value },
+        modifier = modifier
+            .graphicsLayer { this.alpha = alphaState.value }
+            // every video frame otherwise repainted the whole window and re-blurred every glass layer on it, the frame clips the zoomed picture so nothing draws outside
+            .damageBoundary(),
     )
 }
 

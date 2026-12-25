@@ -213,8 +213,8 @@ fun LocalPlaylistScreen(
     val mixItFallback = remember(playlist?.playlist?.mixItFallback) {
         MixItFallbackMode.fromName(playlist?.playlist?.mixItFallback)
     }
-    val fallbackLabel = remember(mixItFallback, appTransitionMode, manualCrossfadeDuration) {
-        fallbackDisplayLabel(mixItFallback, appTransitionMode, manualCrossfadeDuration.roundToInt())
+    val fallbackLabel = remember(context, mixItFallback, appTransitionMode, manualCrossfadeDuration) {
+        fallbackDisplayLabel(context, mixItFallback, appTransitionMode, manualCrossfadeDuration.roundToInt())
     }
     val activeCustomCount = remember(songs, transitions) {
         if (songs.size < 2 || transitions.isEmpty()) 0
@@ -675,6 +675,8 @@ fun LocalPlaylistScreen(
                     .align(Alignment.BottomCenter),
             )
         },
+        // songs carried here from somewhere else drop anywhere on the page
+        modifier = Modifier.playlistDrop(playlist, wholePage = true),
     ) {
         val currentPlaylist = playlist
         if (currentPlaylist == null) {
@@ -700,7 +702,7 @@ fun LocalPlaylistScreen(
                 val isThisQueue = queueTitleState.value == currentPlaylist.playlist.name &&
                     (!mixItEnabled || activePlaylistIdState.value == currentPlaylist.id)
                 val savedRemote = currentPlaylist.playlist.browseId != null && !currentPlaylist.playlist.isEditable
-                Column(modifier = Modifier.fillMaxWidth().playlistDrop(currentPlaylist)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     PlaylistHeader(
                         onSearchClick = { isSearching = true },
                         title = currentPlaylist.playlist.name,

@@ -165,10 +165,10 @@ fun TopPlaylistScreen(
         onShuffleClick = { play(shuffled = true) },
         query = query,
         onQueryChange = { query = it },
-        searchPlaceholder = "Search your top songs",
+        searchPlaceholder = stringResource(R.string.ui_search_top_songs),
         onBackClick = { navController.navigateUp() },
         onBackLongClick = { navController.backToMain() },
-        creator = "mochy",
+        creator = stringResource(R.string.app_name),
         onMoreClick = {
             menuState.show {
                 TopPlaylistMenu(

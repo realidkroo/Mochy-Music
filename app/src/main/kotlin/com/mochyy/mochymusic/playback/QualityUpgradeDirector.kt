@@ -138,13 +138,14 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
             val codec = StreamFacts.codecOf(decoded.sampleMimeType) ?: return
             if (codec !in setOf("FLAC", "ALAC", "PCM")) return
             if (previous != null && decoded.sampleRate <= maxOf(48000, outgoing.audioFormat?.sampleRate ?: 0)) return
+            val promoteDrift = abs(loading.currentPosition - outgoing.currentPosition - alignment.offsetMs)
             if (host.currentPlayer !== outgoing || !host.canSwap() || !outgoing.isPlaying || !loading.isPlaying ||
                 outgoing.currentMediaItem?.mediaId != mediaId || loading.currentMediaItem?.mediaId != mediaId ||
-                abs(loading.currentPosition - outgoing.currentPosition - alignment.offsetMs) > 80L) return
+                promoteDrift > MaxDirectDriftMs) return
             standby = null
             host.promote(loading, outgoing, found)
             promoted = true
-            if (alignment.crossfade) fade(loading, outgoing, alignment.offsetMs)
+            if (alignment.crossfade && promoteDrift <= LooseToleranceMs) fade(loading, outgoing, alignment.offsetMs)
         } finally {
             if (standby === copy) standby = null
             if (promoted) host.finish(outgoing) else copy?.let(host::discard)
@@ -154,12 +155,6 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
                 host.onMissed(mediaId)
                 host.note(mediaId, "Stayed on ${found.fromCodec}: $why")
             }
-        }
-        if (previous == null && found.providerId.startsWith("web.") && (host.currentPlayer.audioFormat?.sampleRate ?: 0) <= 48000) {
-            delay(4500)
-            val player = host.currentPlayer
-            if (player === copy && player.currentMediaItem?.mediaId == mediaId && player.isPlaying && host.canSwap() &&
-                player.duration - player.currentPosition > host.tailReservedMs() + 20_000L) run(mediaId, found)
         }
     }
 
@@ -237,7 +232,7 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
             true
         } ?: return null
         val drift = abs(copy.currentPosition - main.currentPosition - offsetMs)
-        if (drift > 80L) return null
+        if (drift > MaxDirectDriftMs) return null
         return Alignment(offsetMs, crossfade = drift <= LooseToleranceMs)
     }
 
@@ -381,21 +376,22 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
         const val LoadLeadMs = 1_500L
         const val SeekTimeoutMs = 5_000L
         const val PlayTimeoutMs = 1_500L
-        const val StartLeadMs = 450L
+        const val StartLeadMs = 300L
         const val MaxLeadMs = 4_000L
         // a guess at how long a started player takes to be heard, learned on every try
         const val FirstStartLatencyMs = 60L
         const val MaxStartCorrectionMs = 80L
-        const val SettleMs = 1_200L
-        // about 400 ms of frames, so the position steps the player reports average out
-        const val DriftSamples = 25
-        const val MaxTries = 3
-        const val ClockToleranceMs = 15L
-        const val LooseToleranceMs = 40L
-        const val DirectSwitchSeekTimeoutMs = 400L
+        const val SettleMs = 600L
+        // about 160 ms of frames, so the position steps the player reports average out
+        const val DriftSamples = 10
+        const val MaxTries = 2
+        const val ClockToleranceMs = 30L
+        const val LooseToleranceMs = 80L
+        const val MaxDirectDriftMs = 250L
+        const val DirectSwitchSeekTimeoutMs = 2_500L
         const val MusicToleranceMs = 10L
-        const val ListenMs = 1_800L
-        const val LookBackMs = 2_600L
+        const val ListenMs = 1_100L
+        const val LookBackMs = 1_800L
         const val LookAheadMs = 400L
         // room left after the swap before crossfade or crossmix want the song's end
         const val MinRoomMs = 8_000L

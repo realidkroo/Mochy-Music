@@ -65,7 +65,7 @@ internal class WebModule(
         id = WebModuleManifest.idFor(base, manifest),
         name = manifest.name.ifBlank { siteName },
         version = manifest.version.ifBlank { "1" },
-        description = manifest.description.ifBlank { "Added from $siteName" },
+        description = manifest.description.ifBlank { resources.getString(R.string.s3_web_module_added_from, siteName) },
         author = manifest.author,
     )
 
@@ -182,9 +182,10 @@ internal class WebModule(
         val response = runCatching { requests.get(url) { host.http(HttpRequest(url, headers = headers)) } }.getOrNull()
         return if (response?.ok == true) {
             host.storage.set("unreachable", null)
-            AccountState.SignedIn("$NO_ACCOUNT_LABEL · $siteName answers")
+            AccountState.SignedIn(resources.getString(R.string.s3_web_account_answers, NO_ACCOUNT_LABEL, siteName))
         } else {
-            val reason = "$siteName didn't answer (${response?.code ?: "offline"})"
+            val reason = resources.getString(R.string.s3_web_didnt_answer, siteName) +
+                " (${response?.code ?: resources.getString(R.string.s3_web_offline)})"
             markUnreachable(reason)
             AccountState.Expired(reason)
         }
@@ -202,9 +203,9 @@ internal class WebModule(
     override suspend fun resolve(track: TrackQuery, picks: Map<String, String>): ResolveResult = diagnose(track, picks) {}
 
     override suspend fun diagnose(track: TrackQuery, picks: Map<String, String>, report: (DiagnosticStep) -> Unit): ResolveResult {
-        if (ModuleFeature.AudioSource !in adds) return ResolveResult.Unavailable("${info.name} doesn't play songs")
+        if (ModuleFeature.AudioSource !in adds) return ResolveResult.Unavailable(resources.getString(R.string.s3_web_doesnt_play, info.name))
         if (httpOff) {
-            report(DiagnosticStep("Find the song", false, resources.getString(R.string.module_http_off)))
+            report(DiagnosticStep(resources.getString(R.string.s3_web_step_find), false, resources.getString(R.string.module_http_off)))
             return ResolveResult.Unavailable(resources.getString(R.string.module_http_off))
         }
         val tier = picks[ChoiceQuality]?.takeIf { it in TidalNames } ?: OptionLossless
@@ -213,9 +214,10 @@ internal class WebModule(
         val asked = "$tier|$atmos"
         val key = listOf(track.title, track.artists, track.durationMs, track.album, track.isrc, asked, settings.current()).toString()
         if (System.currentTimeMillis() - (misses[key] ?: 0L) < MissMemoryMs) {
-            return ResolveResult.NotFound("Not on ${info.name}")
+            return ResolveResult.NotFound(resources.getString(R.string.s3_web_not_on, info.name))
         }
-        report(DiagnosticStep("Find the song", null, "Searching ${info.name}…"))
+        val findStep = resources.getString(R.string.s3_web_step_find)
+        report(DiagnosticStep(findStep, null, resources.getString(R.string.s3_web_searching, info.name)))
         val tried = mutableSetOf<String>()
         var best: SourceStream? = null
         var failure: String? = null
@@ -229,7 +231,13 @@ internal class WebModule(
             } catch (e: java.io.IOException) {
                 failure = e.message
                 null
-            } ?: return
+            }
+            if (stream == null) {
+                // forget a dead search id (they expire), or every next play keeps asking for it and fails the same way
+                matches.remove(key, row)
+                directStreams.remove("$asked|${row.id}")
+                return
+            }
             if (!DeviceDecoders.canPlay(stream)) return
             val found = stream.copy(matched = MatchedTrack(row.id, row.title, row.artist, row.album, row.durationMs, confidence))
             if (best == null || qualityRank(found) > qualityRank(requireNotNull(best))) best = found
@@ -254,7 +262,7 @@ internal class WebModule(
                 val candidates = ranked.filter { candidate ->
                     val duration = candidate.track.durationMs
                     candidate.score >= threshold && (duration == null || track.durationMs == null ||
-                        kotlin.math.abs(duration - requireNotNull(track.durationMs)) <= 3000L)
+                        kotlin.math.abs(duration - requireNotNull(track.durationMs)) <= 5000L)
                 }.sortedByDescending { (it.track.id in atmosRows) == atmos }
                 for (item in candidates) {
                     probe(item.track, item.score)
@@ -265,16 +273,20 @@ internal class WebModule(
         }
         val stream = best
         if (stream == null) {
-            val reason = failure ?: if (tried.isEmpty()) "No matching recording on ${info.name}" else "No playable stream"
-            report(DiagnosticStep("Find the song", false, reason))
+            val reason = failure ?: if (tried.isEmpty()) {
+                resources.getString(R.string.s3_web_no_match, info.name)
+            } else {
+                resources.getString(R.string.s3_web_no_stream)
+            }
+            report(DiagnosticStep(findStep, false, reason))
             if (failure != null || tried.isNotEmpty()) return ResolveResult.Unavailable(reason)
             misses[key] = System.currentTimeMillis()
             return ResolveResult.NotFound(reason)
         }
         val found = stream.matched
         matches[key] = CatalogTrack(found.id, found.title, found.artist, found.album, found.durationMs)
-        report(DiagnosticStep("Find the song", true, "${found.title} · ${found.artist}"))
-        report(DiagnosticStep("Stream", true, stream.qualityLabel))
+        report(DiagnosticStep(findStep, true, "${found.title} · ${found.artist}"))
+        report(DiagnosticStep(resources.getString(R.string.s3_web_step_stream), true, stream.qualityLabel))
         return ResolveResult.Found(stream)
     }
 
@@ -293,7 +305,7 @@ internal class WebModule(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            throw java.io.IOException("$siteName didn't answer")
+            throw java.io.IOException(resources.getString(R.string.s3_web_didnt_answer, siteName))
         }
         val root = runCatching { json.parseToJsonElement(response.text) as? JsonObject }.getOrNull()
         val error = (root?.get("error") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
@@ -347,11 +359,12 @@ internal class WebModule(
         if (offered.isEmpty()) return TidalNames.getValue(tier)
         val hiRes = offered.filter { HiResWords.containsMatchIn(it) }
         val lossless = offered.filter { LosslessWords.containsMatchIn(it) && it !in hiRes }
+        val exactLossless = lossless.filterNot { it.contains("auto", ignoreCase = true) }
         val lossy = offered.filter { it !in hiRes && it !in lossless }
         val high = lossy.firstOrNull { HighWords.containsMatchIn(it) }
         return when (tier) {
-            OptionHiRes -> hiRes.firstOrNull() ?: lossless.firstOrNull()
-            OptionLossless -> lossless.firstOrNull() ?: hiRes.firstOrNull()
+            OptionHiRes -> hiRes.firstOrNull() ?: exactLossless.firstOrNull() ?: lossless.firstOrNull()
+            OptionLossless -> exactLossless.firstOrNull() ?: lossless.firstOrNull() ?: hiRes.firstOrNull()
             OptionLow -> lossy.firstOrNull { LowWords.containsMatchIn(it) } ?: high
             else -> high ?: lossy.firstOrNull()
         } ?: setting?.defaultValue ?: offered.first()
@@ -419,7 +432,7 @@ internal class WebModule(
         val bits = (answer["bitDepth"] as? JsonPrimitive)?.doubleOrNull?.toInt()
             ?: BitsLabel.find(qualityText)?.groupValues?.get(1)?.toIntOrNull()
         val quality = listOfNotNull(answer.string("quality"), answer.string("audioQuality")).firstOrNull { it.isNotBlank() }
-        val label = quality ?: listOfNotNull(codec, bits?.let { "$it-bit" }, rate?.let { "${it / 1000.0} kHz".replace(".0 ", " ") }).joinToString(" · ").ifEmpty { "Stream" }
+        val label = quality ?: listOfNotNull(codec, bits?.let { "$it-bit" }, rate?.let { "${it / 1000.0} kHz".replace(".0 ", " ") }).joinToString(" · ").ifEmpty { resources.getString(R.string.s3_web_stream_fallback) }
         return SourceStream(
             url = url,
             format = format,
@@ -535,8 +548,8 @@ internal class WebModule(
         const val AtmosCodec = "DOLBY ATMOS"
 
         val TidalNames = mapOf(OptionLossless to "LOSSLESS", OptionHiRes to "HI_RES_LOSSLESS", OptionHigh to "HIGH", OptionLow to "LOW")
-        val HiResWords = Regex("""hi[-_ ]?res|24[-_ ]?bit|max""", RegexOption.IGNORE_CASE)
-        val LosslessWords = Regex("""lossless|flac|alac|hi[-_ ]?fi|\bcd\b|16[-_ ]?bit""", RegexOption.IGNORE_CASE)
+        val HiResWords = Regex("""hi[-_ ]?res|24[-_ ]?bit|max|\buhd\b""", RegexOption.IGNORE_CASE)
+        val LosslessWords = Regex("""lossless|flac|alac|hi[-_ ]?fi|\bcd\b|\bhd\b|16[-_ ]?bit""", RegexOption.IGNORE_CASE)
         val HighWords = Regex("""high|320|256|normal|standard""", RegexOption.IGNORE_CASE)
         val LowWords = Regex("""low|96|128|min""", RegexOption.IGNORE_CASE)
         val AtmosOnWords = Regex("""auto|on|1|true|yes|always""", RegexOption.IGNORE_CASE)

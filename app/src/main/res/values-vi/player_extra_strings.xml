@@ -28,4 +28,6 @@
     <string name="sheet_label_recents">gần đây</string>
     <string name="sheet_label_results">kết quả</string>
     <string name="sheet_label_all">tất cả</string>
+    <string name="ps_device_usb_audio">Âm thanh USB</string>
+    <string name="ps_device_usb_dac">USB DAC</string>
 </resources>

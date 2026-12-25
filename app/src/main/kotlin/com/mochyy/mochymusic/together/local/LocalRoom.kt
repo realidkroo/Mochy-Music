@@ -34,6 +34,7 @@ class LocalRoom(
     private val maxSize: Int = 6,
     private val now: () -> Long,
     private val onEnd: () -> Unit,
+    private val guestName: String = "Guest",
 ) {
     private data class Pos(val x: Double, val z: Double, val yaw: Double?)
     private class Member(
@@ -163,7 +164,7 @@ class LocalRoom(
             peer.spectator = true
             return conn.send(welcome(null))
         }
-        val name = msg.str("name")?.trim()?.take(32)?.takeIf { it.isNotEmpty() } ?: "Guest"
+        val name = msg.str("name")?.trim()?.take(32)?.takeIf { it.isNotEmpty() } ?: guestName
         val handle = msg.str("handle")?.trim()?.lowercase()?.takeIf { HandlePattern.matches(it) }
         val avatar = msg.str("avatar")?.takeIf { it.startsWith("https://") && it.length <= 500 }
         val isHost = msg.str("hostKey") == hostKey

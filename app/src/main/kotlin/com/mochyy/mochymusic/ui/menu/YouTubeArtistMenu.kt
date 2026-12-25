@@ -185,6 +185,7 @@ fun YouTubeArtistMenu(
             Material3MenuGroup(
                 items = listOfNotNull(
                     profileShare?.let { com.mochyy.mochymusic.ui.screens.social.profileShareItem(it, onDismiss) },
+                    blockArtistMenuItem(com.mochyy.mochymusic.models.MediaMetadata.Artist(id = artist.id, name = artist.title), artist.thumbnail, onDismiss),
                     Material3MenuItemData(
                         title = {
                             Text(text = if (libraryArtist?.artist?.bookmarkedAt != null) stringResource(R.string.subscribed) else stringResource(R.string.subscribe))

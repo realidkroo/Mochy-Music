@@ -13,7 +13,7 @@ on:
       build:
         description: 'What to build when there is no tag'
         type: choice
-        options: [ release-arm64, release-both, release-universal, debug-arm64 ]
+        options: [ release-arm64, release-both, release-universal, debug-arm64, fast-arm64 ]
         default: release-arm64
       from_run:
         description: 'Existing workflow run ID to turn into a draft release without rebuilding'
@@ -109,6 +109,8 @@ jobs:
             release-both) echo 'variant=release' >> "$GITHUB_OUTPUT"; echo 'abis=["arm64","universal"]' >> "$GITHUB_OUTPUT" ;;
             release-universal) echo 'variant=release' >> "$GITHUB_OUTPUT"; echo 'abis=["universal"]' >> "$GITHUB_OUTPUT" ;;
             debug-arm64) echo 'variant=debug' >> "$GITHUB_OUTPUT"; echo 'abis=["arm64"]' >> "$GITHUB_OUTPUT" ;;
+            # release speed without r8, signed with the debug key, to feel how smooth something is without waiting on a release
+            fast-arm64) echo 'variant=fast' >> "$GITHUB_OUTPUT"; echo 'abis=["arm64"]' >> "$GITHUB_OUTPUT" ;;
             *) echo "::error::don't know how to build $BUILD"; exit 1 ;;
           esac
 
@@ -127,7 +129,8 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       VARIANT: ${{ needs.plan.outputs.variant }}
       ABI: ${{ matrix.abi }}
-      PACKS: ${{ matrix.abi == fromJson(needs.plan.outputs.abis)[0] }}
+      # the provider packs only come in debug and release, so a fast build goes without them
+      PACKS: ${{ matrix.abi == fromJson(needs.plan.outputs.abis)[0] && needs.plan.outputs.variant != 'fast' }}
       RELEASE_CERT_SHA256: 76660fe9afde54a5850c1ea32753d3d49e9f5667dc7af09feaa1fd823de7da6a
       DEBUG_CERT_SHA256: a0ed962891984c29e8b7cbc06349795841d52ab20c93ae2d5adf118384bb1ba2
     steps:
@@ -158,7 +161,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ "$VARIANT" = "debug" ]; then
+          if [ "$VARIANT" != "release" ]; then
             needed="DEBUG_KEYSTORE_BASE64"
           else
             needed="RELEASE_KEYSTORE_BASE64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD"
@@ -169,7 +172,7 @@ jobs:
               exit 1
             fi
           done
-          if [ "$VARIANT" = "debug" ]; then
+          if [ "$VARIANT" != "release" ]; then
             mkdir -p ~/.android
             echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > ~/.android/debug.keystore
           else
@@ -208,6 +211,7 @@ jobs:
           suffix="FossRelease"
           packCap="Release"
           [ "$VARIANT" = "debug" ] && suffix="FossDebug" && packCap="Debug"
+          [ "$VARIANT" = "fast" ] && suffix="FossFast"
           case "$ABI" in
             arm64) tasks=":app:assembleArm64$suffix" ;;
             universal) tasks=":app:assembleUniversal$suffix" ;;
@@ -221,7 +225,7 @@ jobs:
       - name: Check the APK carries the right key
         run: |
           expected="$RELEASE_CERT_SHA256"
-          [ "$VARIANT" = "debug" ] && expected="$DEBUG_CERT_SHA256"
+          [ "$VARIANT" != "release" ] && expected="$DEBUG_CERT_SHA256"
           apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner
           mkdir -p out
           apk=$(find app/build/outputs/apk -name "app-$ABI-foss-$VARIANT.apk" | head -n 1)

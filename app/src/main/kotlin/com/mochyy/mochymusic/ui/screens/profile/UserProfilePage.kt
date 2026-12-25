@@ -102,7 +102,8 @@ internal val ProfileTagStyle = TextStyle(
     color = Color(0xFFB5B5B5),
 )
 
-internal fun profileTag(cardNumber: String) = "PROFILE USR#$cardNumber"
+@Composable
+internal fun profileTag(cardNumber: String) = stringResource(R.string.profile_tag, cardNumber)
 
 private val NameTagGap = 10.dp
 private val PillGrey = Color(0xFF2E2E2E)

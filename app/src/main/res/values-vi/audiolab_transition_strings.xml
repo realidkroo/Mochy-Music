@@ -25,4 +25,8 @@
     <string name="xmix_effect_reverb">Vang Reverb</string>
     <string name="xmix_effect_filter">Quét bộ lọc</string>
     <string name="xmix_test_title">Thử trên bài này</string>
+    <string name="xmix_title">Crossfade</string>
+    <string name="xmix_back">Audio Lab</string>
+    <string name="xmix_crossmix">CrossMix</string>
+    <string name="transition_gapless">Phát gapless không có crossfade</string>
 </resources>

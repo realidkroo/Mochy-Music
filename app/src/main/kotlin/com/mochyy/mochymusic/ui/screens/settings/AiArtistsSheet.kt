@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,16 +31,48 @@ import com.mochyy.mochymusic.ui.component.SheetOptionRow
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
 import com.mochyy.mochymusic.ui.utils.stableSystemBars
 import com.mochyy.mochymusic.utils.AiMusicFilter
+import com.mochyy.mochymusic.utils.BlockedArtists
+import kotlinx.coroutines.flow.StateFlow
 
 // the artists you told us make ai music, a tap on one lets them back into your recommendations
 fun PopupSheetState.showAiArtistsSheet() {
-    show { AiArtistsList() }
+    show {
+        MarkedArtistsList(
+            changes = AiMusicFilter.changes,
+            artists = { AiMusicFilter.artists },
+            title = R.string.ai_artists_title,
+            hint = { empty -> if (empty) R.string.ai_artists_empty else R.string.ai_artists_hint },
+            action = R.string.ai_artists_show_again,
+            onRelease = { AiMusicFilter.unmark(listOf(it)) },
+        )
+    }
+}
+
+// the artists you blocked, a tap on one unblocks them
+fun PopupSheetState.showBlockedArtistsSheet() {
+    show {
+        MarkedArtistsList(
+            changes = BlockedArtists.changes,
+            artists = { BlockedArtists.artists },
+            title = R.string.blocked_artists_title,
+            hint = { empty -> if (empty) R.string.blocked_artists_empty else null },
+            action = R.string.blocked_artists_unblock,
+            onRelease = { BlockedArtists.unblock(listOf(it)) },
+        )
+    }
 }
 
 @Composable
-private fun ColumnScope.AiArtistsList() {
-    val changes by AiMusicFilter.changes.collectAsState()
-    val artists = remember(changes) { AiMusicFilter.artists.entries.sortedBy { it.value.lowercase() }.map { it.key to it.value } }
+private fun ColumnScope.MarkedArtistsList(
+    changes: StateFlow<Int>,
+    artists: () -> Map<String, String>,
+    @StringRes title: Int,
+    hint: (empty: Boolean) -> Int?,
+    @StringRes action: Int,
+    onRelease: (key: String) -> Unit,
+) {
+    val changeCount by changes.collectAsState()
+    val sorted = remember(changeCount) { artists().entries.sortedBy { it.value.lowercase() }.map { it.key to it.value } }
     // the list reaches the screen's bottom edge, so its last row clears the gesture bar
     val navBottom = WindowInsets.stableSystemBars.asPaddingValues().calculateBottomPadding()
     LazyColumn(
@@ -50,24 +83,26 @@ private fun ColumnScope.AiArtistsList() {
             .weight(1f, fill = false),
     ) {
         item(key = "title", contentType = "title") {
-            SheetLabel(stringResource(R.string.ai_artists_title), Modifier.padding(start = 4.dp))
+            SheetLabel(stringResource(title), Modifier.padding(start = 4.dp))
         }
-        item(key = "hint", contentType = "hint") {
-            Text(
-                text = stringResource(if (artists.isEmpty()) R.string.ai_artists_empty else R.string.ai_artists_hint),
-                color = Color.White.copy(alpha = 0.55f),
-                fontSize = 13.sp,
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
-            )
+        hint(sorted.isEmpty())?.let { hintText ->
+            item(key = "hint", contentType = "hint") {
+                Text(
+                    text = stringResource(hintText),
+                    color = Color.White.copy(alpha = 0.55f),
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+                )
+            }
         }
-        items(artists, key = { it.first }, contentType = { "artist" }) { (key, name) ->
+        items(sorted, key = { it.first }, contentType = { "artist" }) { (key, name) ->
             SheetOptionRow(
                 title = name,
-                onClick = { AiMusicFilter.unmark(listOf(key)) },
+                onClick = { onRelease(key) },
                 leading = { SheetIcon(R.drawable.artist) },
                 trailing = {
                     Text(
-                        text = stringResource(R.string.ai_artists_show_again),
+                        text = stringResource(action),
                         color = Color.White.copy(alpha = 0.7f),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,

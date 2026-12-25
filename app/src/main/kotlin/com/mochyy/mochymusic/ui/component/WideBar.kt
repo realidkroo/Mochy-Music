@@ -208,6 +208,8 @@ fun WideBarTabs(
     modifier: Modifier = Modifier,
     // a second quick tap on Search: straight into typing
     onSearchDoubleTap: (() -> Unit)? = null,
+    // applied only to the tabs' own row so it never intercepts touches meant for the mini player beside it
+    rowModifier: Modifier = Modifier,
 ) {
     val selectedIndex = navigationItems.indexOfFirst { it.route == selectedTabRoute }
     val pill = rememberNavPill(selectedIndex)
@@ -217,6 +219,7 @@ fun WideBarTabs(
                 .offset { IntOffset(lerp(bar.tabsAloneStart, bar.tabsStart, withPlayer()).roundToPx(), bar.pillGap.roundToPx()) }
                 .width(bar.tabsWidth)
                 .height(bar.height)
+                .then(rowModifier)
                 .padding(horizontal = NavRowPadding)
                 // the wide bar's tabs sit apart from its glass, so mochy draws this pill even when the look's glass draws the nav bar's
                 .navHighlight(pill, navigationItems.size)
@@ -245,6 +248,8 @@ fun WideBarExtras(
     // with the player away the toggles aren't there at all: faded out they still sat on the last tabs and took their taps
     shown: Boolean,
     modifier: Modifier = Modifier,
+    // applied only to the toggles' own row so it never intercepts touches meant for the tabs or mini player beside it
+    rowModifier: Modifier = Modifier,
 ) {
     if (!shown) return
     val connection = LocalPlayerConnection.current ?: return
@@ -257,6 +262,7 @@ fun WideBarExtras(
                 .offset { IntOffset(lerp(bar.tabsAloneStart + bar.tabsWidth - bar.extrasWidth, bar.extrasStart, withPlayer()).roundToPx(), bar.pillGap.roundToPx()) }
                 .width(bar.extrasWidth)
                 .height(bar.height)
+                .then(rowModifier)
                 .padding(end = NavRowPadding)
                 .graphicsLayer { alpha = ((withPlayer() - 0.4f) / 0.6f).coerceIn(0f, 1f) },
             verticalAlignment = Alignment.CenterVertically,
