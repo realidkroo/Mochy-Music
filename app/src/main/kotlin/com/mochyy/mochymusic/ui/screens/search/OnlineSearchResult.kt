@@ -1037,9 +1037,7 @@ private fun TopResultCard(
     val detail = when (item) {
         is SongItem -> listOfNotNull(
             kind,
-            episodeShowName(item)
-                ?.takeIf { it.isNotBlank() }
-                ?.let { stringResource(R.string.search_by_artist, it) },
+            item.artists.joinToString { it.name }.takeIf { it.isNotBlank() }?.let { stringResource(R.string.search_by_artist, it) },
             item.duration?.let { formatDuration(it) },
         ).joinToString("  •  ")
 
@@ -1207,10 +1205,8 @@ private fun ResultRow(
     val artistLabel = stringResource(R.string.item_kind_artist)
     val playlistLabel = stringResource(R.string.item_kind_playlist)
     val subtitle = when (item) {
-        // a filtered podcast episode carries the air date as its artist and the show as its album;
-        // the summary rows already resolve the show into the artist line
         is SongItem -> listOfNotNull(
-            episodeShowName(item)?.takeIf { it.isNotBlank() },
+            item.artists.joinToString { it.name }.takeIf { it.isNotBlank() },
             item.duration?.let { formatDuration(it) },
         ).joinToString("  •  ")
 
@@ -1287,16 +1283,11 @@ private fun ResultRow(
 // pressing a result lights a pill from one side of the screen to the other
 private val ResultRowHighlight = RoundedHighlight(cornerRadius = 100.dp, spillX = (-10).dp)
 
-/** the show a podcast episode belongs to; songs keep their artists line */
-private fun episodeShowName(item: SongItem): String? =
-    if (item.isPodcastEpisode) item.album?.name ?: item.artists.joinToString { it.name }
-    else item.artists.joinToString { it.name }
-
 private fun formatDuration(seconds: Int): String {
     val hours = seconds / 3600
     val minutes = seconds % 3600 / 60
     val remainder = seconds % 60
-    // podcast episodes run past an hour, where 90:00 reads wrong
+    // long mixes and videos run past an hour, where 90:00 reads wrong
     return if (hours > 0) {
         "$hours:${minutes.toString().padStart(2, '0')}:${remainder.toString().padStart(2, '0')}"
     } else {

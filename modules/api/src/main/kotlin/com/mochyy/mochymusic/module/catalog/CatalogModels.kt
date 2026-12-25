@@ -665,6 +665,15 @@ fun <T : CatalogItem> List<T>.filterExplicit(enabled: Boolean = true): List<T> =
 fun <T : CatalogItem> List<T>.filterVideoSongs(disableVideos: Boolean = false): List<T> =
     if (disableVideos) filterNot { it is SongItem && it.isVideoSong } else this
 
+/**
+ * search lists an episode as "air date • show", which parses as artist and album; this puts the show where
+ * the artist goes. the album goes away because a show isn't one
+ */
+fun List<CatalogItem>.withEpisodeShows(): List<CatalogItem> = map { item ->
+    val show = (item as? SongItem)?.takeIf { it.isPodcastEpisode }?.album
+    if (show == null) item else item.copy(artists = listOf(CatalogArtistRef(show.name)), album = null)
+}
+
 fun <T : CatalogItem> List<T>.filterYoutubeShorts(enabled: Boolean = false): List<T> =
     if (enabled) filterNot { (it is PlaylistItem && it.id.startsWith("SS")) || (it is SongItem && it.isLikelyShort) } else this
 

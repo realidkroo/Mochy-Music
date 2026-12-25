@@ -37,6 +37,24 @@ class PodcastSearchTest {
     }
 
     @Test
+    fun episodesShowTheirShowInsteadOfTheAirDate() {
+        val dated = song("ep", MUSIC_VIDEO_TYPE_PODCAST_EPISODE).copy(
+            artists = listOf(CatalogArtistRef("Sep 3")),
+            album = CatalogAlbumRef("Some Show", "MPSP1"),
+        )
+        val resolved = song("ep2", MUSIC_VIDEO_TYPE_PODCAST_EPISODE).copy(artists = listOf(CatalogArtistRef("Some Show")))
+        val track = song("song", MUSIC_VIDEO_TYPE_ATV).copy(
+            artists = listOf(CatalogArtistRef("Artist")),
+            album = CatalogAlbumRef("Album", "MPRE1"),
+        )
+
+        assertEquals(
+            listOf(dated.copy(artists = resolved.artists, album = null), resolved, track),
+            listOf(dated, resolved, track).withEpisodeShows(),
+        )
+    }
+
+    @Test
     fun episodesFilterSendsTheEpisodesChipParam() {
         // music.youtube.com's Episodes search chip; pods come back as podcast episodes
         assertEquals("EgWKAQJIAWoKEAkQChAFEAMQBA%3D%3D", SearchFilter.FILTER_EPISODES.value)
