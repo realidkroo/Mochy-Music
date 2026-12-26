@@ -983,6 +983,9 @@ val DefaultPlayerCoverStyle: PlayerCoverStyle
         PlayerCoverStyle.SQUARED
     }
 
+// the squared cover grows to fill the screen while a canvas or video plays on it; off by default
+val SquaredCanvasFillKey = booleanPreferencesKey("squaredCanvasFill")
+
 val ShowBigDiscStylesKey = booleanPreferencesKey("showBigDiscStyles")
 
 val DiscRotatingAnimationKey = booleanPreferencesKey("discRotatingAnimation")

@@ -14,6 +14,7 @@ import com.mochyy.mochymusic.constants.DiscRotatingAnimationKey
 import com.mochyy.mochymusic.constants.PlayVideoBackgroundKey
 import com.mochyy.mochymusic.constants.PlayerCoverStyle
 import com.mochyy.mochymusic.constants.PlayerCoverZoomKey
+import com.mochyy.mochymusic.constants.SquaredCanvasFillKey
 import com.mochyy.mochymusic.constants.YtVideoBackgroundLyricsSyncKey
 
 val PlayerCoverStyle.isDisc: Boolean
@@ -95,6 +96,15 @@ private fun animatedCanvasOption() = CoverOption.Switch(
 )
 
 @Composable
+private fun canvasFillOption() = CoverOption.Switch(
+    title = stringResource(R.string.ps_cover_canvas_fill),
+    description = stringResource(R.string.ps_cover_canvas_fill_desc),
+    icon = R.drawable.crop,
+    key = SquaredCanvasFillKey,
+    default = false,
+)
+
+@Composable
 private fun ytVideoOption() = CoverOption.Switch(
     title = stringResource(R.string.ps_cover_yt_video),
     description = stringResource(R.string.ps_cover_yt_video_desc),
@@ -150,7 +160,7 @@ private fun coverZoomOption() = CoverOption.Slider(
 @get:Composable
 val PlayerCoverStyle.options: List<CoverOption>
     get() = when (this) {
-        PlayerCoverStyle.SQUARED -> listOf(coverZoomOption(), animatedCanvasOption())
+        PlayerCoverStyle.SQUARED -> listOf(coverZoomOption(), animatedCanvasOption(), canvasFillOption())
         PlayerCoverStyle.EDGE_TO_EDGE -> {
             val ytVideo = ytVideoOption()
             listOf(coverZoomOption(), ytVideo, timestampMatchingOption(ytVideo), animatedCanvasOption())

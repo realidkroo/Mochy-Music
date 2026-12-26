@@ -220,6 +220,8 @@ private class MorphEndpointsPx(
     val statusTopPx: Float,
     val dpPx: Float,
     val coverOffset: () -> Float,
+    // how far an edge to edge cover has grown out of the squared box
+    val fullness: () -> Float,
     val targetArt: () -> FloatArray? = { null },
 ) {
     fun miniTextXPx(): Float = miniArtXPx + miniArtWidthProvider() + 12f * dpPx
@@ -237,7 +239,8 @@ private class MorphEndpointsPx(
             return
         }
         val offset = coverOffset()
-        if (offset == 0f) {
+        val full = if (boxedStage) 1f else fullness()
+        if (offset == 0f && full >= 1f) {
             out[0] = fullArtXPx
             out[1] = fullArtYPx
             out[2] = fullArtWidthPx
@@ -249,6 +252,12 @@ private class MorphEndpointsPx(
         out[1] = box.y
         out[2] = box.width
         out[3] = box.height
+        if (full >= 1f) return
+        val small = coverArtBoxF(true, fullWidthPx, fullHeightPx, statusTopPx, dpPx, offset)
+        out[0] = lerpF(small.x, box.x, full)
+        out[1] = lerpF(small.y, box.y, full)
+        out[2] = lerpF(small.width, box.width, full)
+        out[3] = lerpF(small.height, box.height, full)
     }
 
     fun fullArt(): FloatArray = FloatArray(4).also { fillFullArt(it) }
@@ -469,6 +478,10 @@ fun MorphingCover(
     forceVideoBackground: Boolean = false,
 
     coverStyle: PlayerCoverStyle = PlayerCoverStyle.EDGE_TO_EDGE,
+    // below 1 the edge to edge cover is on its way to or from the squared box
+    coverFullness: () -> Float = { 1f },
+    // told whether a canvas or video is what the playing song's cover shows
+    onCoverMovingChange: (Boolean) -> Unit = {},
 
     backgroundStyle: PlayerBackgroundStyle = PlayerBackgroundStyle.COVER_GRADIENT,
 
@@ -607,6 +620,7 @@ fun MorphingCover(
     }
 
     val currentCoverOffset by androidx.compose.runtime.rememberUpdatedState(coverOffsetProvider)
+    val currentFullness by androidx.compose.runtime.rememberUpdatedState(coverFullness)
     val endpointsPx = remember(endpoints, density, moduleCover) {
         with(density) {
             MorphEndpointsPx(
@@ -641,6 +655,7 @@ fun MorphingCover(
                 statusTopPx = statusBarTop.toPx(),
                 dpPx = density.density,
                 coverOffset = { currentCoverOffset() },
+                fullness = { currentFullness() },
                 targetArt = if (moduleCover) ({ com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.rect }) else ({ null }),
             )
         }
@@ -714,6 +729,26 @@ fun MorphingCover(
             value = false
         }
     }
+    // the playing song has no canvas to wait for
+    var canvasMissing by remember(trackInfo.mediaId) { mutableStateOf(false) }
+    var coverMoved by remember(trackInfo.mediaId) { mutableStateOf(false) }
+    val currentOnCoverMoving by androidx.compose.runtime.rememberUpdatedState(onCoverMovingChange)
+    val coverMoving = liveVideoShown || liveCanvasShown
+    val coverStill = canvasMissing && !isVideoActive
+    // the last song's shape is kept while this one's canvas is looked up, so two canvases in a row don't shrink and grow between them, and once a song's cover has moved it stays full through a closed player
+    LaunchedEffect(trackInfo.mediaId, coverMoving, coverStill) {
+        when {
+            coverMoving -> {
+                coverMoved = true
+                currentOnCoverMoving(true)
+            }
+            coverStill -> currentOnCoverMoving(false)
+            !coverMoved -> {
+                kotlinx.coroutines.delay(MovingCoverWaitMs)
+                currentOnCoverMoving(false)
+            }
+        }
+    }
     val currentThumbnail by androidx.compose.runtime.rememberUpdatedState(trackInfo.thumbnailUrl)
     // read while drawing: the moment the player starts closing, a page opens or the row moves, the picture is back
     val pictureHidden = { url: String? ->
@@ -744,7 +779,7 @@ fun MorphingCover(
         label = "canvasMirror",
     )
     // it leaves with the canvas as the sheet closes, so the picture and its own mirror take over together
-    val canvasMirrorAlpha = remember(canvasMirrorOn) { { canvasMirrorOn.value * canvasSheetFade(progressProvider()) } }
+    val canvasMirrorAlpha = remember(canvasMirrorOn) { { canvasMirrorOn.value * canvasSheetFade(progressProvider()) * currentFullness() } }
 
     // a change in capture visibility matters here, the sheet's changing position does not
     val captureActive = androidx.compose.runtime.rememberUpdatedState {
@@ -847,7 +882,7 @@ fun MorphingCover(
                 val expandedRadius = when {
                     intoModule -> com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.corner
                     coverStyle == PlayerCoverStyle.SQUARED -> SquaredCoverCornerRadius
-                    else -> 0.dp
+                    else -> SquaredCoverCornerRadius * (1f - currentFullness())
                 }
                 val base = lerp(ThumbnailCornerRadius, expandedRadius, coverGrowth(p, endpointsPx.growLate && !intoModule))
                 val radiusPx = with(density) { lerp(base, LyricsHeaderCornerRadius, lp).toPx() }
@@ -919,7 +954,7 @@ fun MorphingCover(
                         },
                         magnify = coverMagnify,
                         // a playing canvas has its own moving mirror in the backdrop, the still picture's would sit on top of it
-                        alpha = { reflectionFade(progressProvider(), lyricsProgressProvider()) * reflectionKept.value * (1f - canvasMirrorAlpha()) },
+                        alpha = { reflectionFade(progressProvider(), lyricsProgressProvider()) * reflectionKept.value * (1f - canvasMirrorAlpha()) * currentFullness() },
                         steady = frostedCover,
                         modifier = pictureModifier,
                     )
@@ -936,7 +971,7 @@ fun MorphingCover(
                 carousel = carousel,
                 playingUrl = trackInfo.thumbnailUrl,
                 live = ambient,
-                alpha = { reflectionFade(progressProvider(), lyricsProgressProvider()) },
+                alpha = { reflectionFade(progressProvider(), lyricsProgressProvider()) * currentFullness() },
                 modifier = Modifier.reflectionMorph(
                     progressProvider = progressProvider,
                     horizontalOffsetProvider = horizontalOffsetProvider,
@@ -1174,7 +1209,7 @@ fun MorphingCover(
                                 {
                                     // only on the full size cover, never the mini player's or the lyrics header's thumbnail
                                     val open = ((progressProvider() - 0.5f) / 0.45f).coerceIn(0f, 1f)
-                                    open * (1f - lyricsProgressProvider()).coerceIn(0f, 1f)
+                                    open * (1f - lyricsProgressProvider()).coerceIn(0f, 1f) * currentFullness()
                                 }
                             } else null,
                             bottomShare = if (frostedCover && coverBlur) FrostedEdgeFadeFraction else CoverEdgeFadeFraction,
@@ -1282,6 +1317,7 @@ fun MorphingCover(
                                     onFrameColors = if (playing && feedsAmbient) ambient?.let { it::live } else null,
                                     onLiveEnd = if (playing && feedsAmbient) ambient?.let { it::endLive } else null,
                                     onShowingChange = if (playing) { shown -> liveCanvasShown = shown } else null,
+                                    onCanvasFound = if (playing) { found -> canvasMissing = !found } else null,
                                     feedsMenu = playing,
                                     modifier = Modifier.coverBoxSized(fullArtBuf),
                                 )
@@ -2248,6 +2284,9 @@ private fun SheetBackdrop(
 // a video or canvas fades in over this long, so the picture under it stays until it's fully there
 private const val LiveCoverFadeInMs = 450L
 
+// how long a song's canvas or video gets to start before its cover counts as a still one
+private const val MovingCoverWaitMs = 5000L
+
 /** The sheet progress the canvas is built at: the open spring all but at rest. */
 private const val CanvasMountAt = 0.995f
 
@@ -2280,6 +2319,8 @@ private fun CoverCanvasLayer(
     onLiveEnd: (() -> Unit)? = null,
     // told when the canvas's picture is up over the cover, and when it's gone
     onShowingChange: ((Boolean) -> Unit)? = null,
+    // told once the lookup is over whether the song has a canvas to play
+    onCanvasFound: ((Boolean) -> Unit)? = null,
     // the playing song's canvas tells the player's menu what size it plays
     feedsMenu: Boolean = false,
     modifier: Modifier = Modifier,
@@ -2292,15 +2333,29 @@ private fun CoverCanvasLayer(
     val playerConnection = LocalPlayerConnection.current
     val canvasEnabled = rememberPreference(CanvasThumbnailAnimationKey, defaultValue = true).value && !alternateStyle
     val canvasWifiOnly by rememberPreference(CanvasWifiOnlyKey, defaultValue = true)
+    val currentOnCanvasFound by androidx.compose.runtime.rememberUpdatedState(onCanvasFound)
     var canvasArtwork by remember(trackInfo.mediaId, canvasEnabled, canvasWifiOnly) { mutableStateOf<CanvasArtwork?>(null) }
     LaunchedEffect(trackInfo.mediaId, trackInfo.title, trackInfo.artist, canvasEnabled, canvasWifiOnly) {
         val mediaId = trackInfo.mediaId
-        if (!canvasEnabled || mediaId.isBlank() || trackInfo.title.isBlank() || trackInfo.artist.isBlank()) return@LaunchedEffect
+        if (!canvasEnabled || mediaId.isBlank() || trackInfo.title.isBlank() || trackInfo.artist.isBlank()) {
+            currentOnCanvasFound?.invoke(false)
+            return@LaunchedEffect
+        }
 
         // the song's length tells a studio recording from a live one with the same title
         val durationSec = playerConnection?.mediaMetadata?.value
             ?.takeIf { it.id == mediaId }?.duration?.takeIf { it > 0 }
         canvasArtwork = findPlaybackCanvas(context, mediaId, trackInfo.title, trackInfo.artist, canvasWifiOnly, durationSec)
+        currentOnCanvasFound?.invoke(canvasArtwork?.preferredAnimationUrl != null)
+    }
+
+    // a mirror or a song handed over while the canvas already plays still learns it has a frame
+    var canvasReady by remember { mutableStateOf(false) }
+    LaunchedEffect(mirror, feedsMenu) {
+        if (canvasReady) {
+            mirror?.ready = true
+            onShowingChange?.invoke(true)
+        }
     }
 
     val mountedHolder = remember { booleanArrayOf(false) }
@@ -2335,6 +2390,7 @@ private fun CoverCanvasLayer(
 
             isPlaying = playing,
             onReadyChange = if (mirror == null && onLiveEnd == null && onShowingChange == null) null else { ready ->
+                canvasReady = ready
                 mirror?.ready = ready
                 onShowingChange?.invoke(ready)
                 if (!ready) onLiveEnd?.invoke()
