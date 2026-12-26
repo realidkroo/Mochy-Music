@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -167,15 +168,19 @@ fun TurntablePills(modifier: Modifier = Modifier, likeBurst: LikeBurstState? = n
     val pills: @Composable () -> Unit = {
         Pill {
             val liked = track.liked
-            PressScaleIcon(
-                icon = if (liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
-                tint = if (liked) Color.White else Color.White.copy(alpha = 0.85f),
-                onClick = {
-                    if (likeBurst != null) likeBurst.likeFromButton(LikeSlot.PLAYER, liked, connection::toggleLike)
-                    else connection.toggleLike()
-                },
-                modifier = Modifier.likeButtonTarget(likeBurst, LikeSlot.PLAYER),
-            )
+            val onLike = {
+                if (likeBurst != null) likeBurst.likeFromButton(LikeSlot.PLAYER, liked, connection::toggleLike)
+                else connection.toggleLike()
+            }
+            HeartHoldMenu(liked = liked, onLike = onLike) { onHold ->
+                PressScaleIcon(
+                    icon = if (liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
+                    tint = if (liked) Color.White else Color.White.copy(alpha = 0.85f),
+                    onClick = onLike,
+                    onLongClick = onHold,
+                    modifier = Modifier.likeButtonTarget(likeBurst, LikeSlot.PLAYER),
+                )
+            }
         }
         Pill {
             AnimatedPressScaleSkipButton(
@@ -245,8 +250,9 @@ private fun Pill(modifier: Modifier = Modifier, content: @Composable () -> Unit)
     ) { content() }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PressScaleIcon(icon: Int, tint: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PressScaleIcon(icon: Int, tint: Color, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.84f else 1f, spring(dampingRatio = 0.54f, stiffness = 720f), label = "pillPress")
@@ -254,7 +260,7 @@ private fun PressScaleIcon(icon: Int, tint: Color, onClick: () -> Unit, modifier
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
-            .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick),
+            .combinedClickable(interactionSource = interaction, indication = RemoteFocus, onLongClick = onLongClick, onClick = onClick),
     ) {
         androidx.compose.foundation.Image(
             painter = painterResource(icon),

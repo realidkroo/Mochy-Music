@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import com.mochyy.mochymusic.LocalSyncUtils
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.ui.component.Material3MenuItemData
@@ -16,12 +17,11 @@ import com.mochyy.mochymusic.utils.RecommendationActions
 // a song menu's last group: stop recommending this song, or block its main artist
 @Composable
 fun recommendationMenuItems(
-    songId: String,
-    thumbnail: String?,
-    artist: MediaMetadata.Artist?,
+    song: MediaMetadata,
     onDismiss: () -> Unit,
 ): List<Material3MenuItemData> {
     val context = LocalContext.current
+    val syncUtils = LocalSyncUtils.current
     return buildList {
         add(
             Material3MenuItemData(
@@ -29,11 +29,11 @@ fun recommendationMenuItems(
                 icon = { Icon(painter = painterResource(R.drawable.thumb_down), contentDescription = null) },
                 onClick = {
                     onDismiss()
-                    RecommendationActions.dontRecommend(context, songId, thumbnail)
+                    RecommendationActions.dontRecommend(context, syncUtils, song)
                 },
             ),
         )
-        artist?.takeIf { it.name.isNotBlank() }?.let { add(blockArtistMenuItem(it, thumbnail, onDismiss)) }
+        song.artists.firstOrNull { it.name.isNotBlank() }?.let { add(blockArtistMenuItem(it, song.thumbnailUrl, onDismiss)) }
     }
 }
 

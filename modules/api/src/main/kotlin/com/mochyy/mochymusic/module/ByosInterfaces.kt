@@ -134,6 +134,9 @@ interface CatalogModule : MochyModule {
     suspend fun library(browseId: String, tabIndex: Int = 0): LibraryPage? = null
     suspend fun libraryContinuation(continuation: String): LibraryContinuationPage? = null
     suspend fun likeVideo(videoId: String, like: Boolean): Boolean = false
+    // thumbs down, or taking it back; only asked of a source that says it takes dislikes
+    val takesDislikes: Boolean get() = false
+    suspend fun dislikeVideo(videoId: String, dislike: Boolean): Boolean = false
     suspend fun likePlaylist(playlistId: String, like: Boolean): Boolean = false
     suspend fun subscribeChannel(channelId: String, subscribe: Boolean): Boolean = false
     suspend fun toggleSongLibrary(songId: String, addToLibrary: Boolean): Boolean = false

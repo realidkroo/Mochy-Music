@@ -94,6 +94,17 @@ class BridgeTest {
     }
 
     @Test
+    fun aDislikeReachesTheCatalog() = runBlocking {
+        val (module, host) = open(DislikeCatalog::class.java.name)
+        assertTrue(module.takesDislikes)
+        assertTrue(module.dislikeVideo("abc", true))
+        assertTrue(module.dislikeVideo("abc", false))
+        assertEquals(listOf("abc true", "abc false"), host.logs)
+        // one that never heard of dislikes says no when asked
+        assertFalse(open(PlainCatalog::class.java.name).first.takesDislikes)
+    }
+
+    @Test
     fun theModuleRunsOnItsOwnCopyOfEverything() {
         val loader = isolated()
         assertNotSame(FakeModule::class.java, loader.loadClass(FakeModule::class.java.name))
@@ -265,6 +276,8 @@ class BridgeTest {
 
         assertTrue(module.setTrackLiked("t1", true))
         assertEquals("true", host.saved["liked:t1"])
+        assertTrue(module.setTrackDisliked("t1", true))
+        assertEquals("true", host.saved["disliked:t1"])
         val created = module.createServicePlaylist("My Mix", "Desc")
         assertEquals("My Mix", created?.name)
         assertTrue(module.renameServicePlaylist("pl1", "Renamed"))

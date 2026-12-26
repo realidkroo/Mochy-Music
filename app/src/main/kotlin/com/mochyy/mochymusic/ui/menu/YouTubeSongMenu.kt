@@ -487,9 +487,7 @@ fun YouTubeSongMenu(
         item {
             Material3MenuGroup(
                 items = recommendationMenuItems(
-                    songId = song.id,
-                    thumbnail = song.thumbnail,
-                    artist = song.artists.firstOrNull { it.name.isNotBlank() }?.let { MediaMetadata.Artist(id = it.id, name = it.name) },
+                    song = song.toMediaMetadata(),
                     onDismiss = onDismiss,
                 ),
             )

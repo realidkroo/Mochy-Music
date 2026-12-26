@@ -256,20 +256,24 @@ fun QueueScreen(
                     .clickable { if (immersive) immersive = false else onClose() },
             )
             Spacer(modifier = Modifier.weight(1f))
-            PressScaleActionButton(
-                icon = if (trackInfo.liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
-                tint = if (trackInfo.liked) Color.White else Color.White.copy(alpha = 0.85f),
-                containerColor = if (trackInfo.liked) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.15f),
-                onClick = {
-                    if (likeBurst != null) {
-                        likeBurst.likeFromButton(LikeSlot.QUEUE, trackInfo.liked, playerConnection::toggleLike)
-                    } else {
-                        playerConnection.toggleLike()
-                    }
-                },
-                hasShadow = false,
-                modifier = Modifier.likeButtonTarget(likeBurst, LikeSlot.QUEUE),
-            )
+            val onLike = {
+                if (likeBurst != null) {
+                    likeBurst.likeFromButton(LikeSlot.QUEUE, trackInfo.liked, playerConnection::toggleLike)
+                } else {
+                    playerConnection.toggleLike()
+                }
+            }
+            HeartHoldMenu(liked = trackInfo.liked, onLike = onLike) { onHold ->
+                PressScaleActionButton(
+                    icon = if (trackInfo.liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
+                    tint = if (trackInfo.liked) Color.White else Color.White.copy(alpha = 0.85f),
+                    containerColor = if (trackInfo.liked) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.15f),
+                    onClick = onLike,
+                    onLongClick = onHold,
+                    hasShadow = false,
+                    modifier = Modifier.likeButtonTarget(likeBurst, LikeSlot.QUEUE),
+                )
+            }
         }
 
         // Pack-driven YouTube Music Up Next mood filters (disabled by default in mochy-essentials; hidden when disabled or unsupported)

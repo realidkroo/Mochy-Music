@@ -1370,6 +1370,9 @@ class HomeViewModel @Inject constructor(
         dailyDiscover.keepWanted { it?.filterNot { item -> RecommendationFilter.unwanted(item.recommendation) } }
         userRecommendedSongs.keepWanted { it.filterNot(RecommendationFilter::unwanted) }
         allTimeHits.keepWanted { it?.filterNot(RecommendationFilter::unwanted) }
+        homeCategories.keepWanted { rows ->
+            rows?.mapNotNull { row -> row.copy(items = row.items.filterNot(RecommendationFilter::unwanted)).takeIf { it.items.isNotEmpty() } }
+        }
         similarRecommendations.keepWanted { rows ->
             rows?.mapNotNull { row ->
                 if (RecommendationFilter.unwanted(row.title)) null

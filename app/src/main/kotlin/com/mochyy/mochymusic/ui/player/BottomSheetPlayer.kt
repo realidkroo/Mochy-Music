@@ -1557,45 +1557,45 @@ private fun PlayerSheet(
                                     val lyricsSideIsLike = lyricsSideAction ==
                                         com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.LIKE
                                     val liked = trackInfoState.value.liked
-                                    PressScaleActionButton(
-                                        icon = if (lyricsSideIsLike) {
-                                            if (liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill
-                                        } else {
-                                            lyricsSideAction.icon
-                                        },
-                                        tint = if (lyricsSideActive) Color.White else Color.White.copy(alpha = 0.85f),
-                                        containerColor = if (lyricsSideActive) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.15f),
-                                        onClick = {
-                                            if (lyricsSideIsLike) {
-                                                val currentLiked = trackInfoState.value.liked
-                                                playerHaptics.play(if (currentLiked) com.mochyy.mochymusic.ui.component.HapticCue.UNLIKE else com.mochyy.mochymusic.ui.component.HapticCue.LIKE)
-                                                likeBurst.likeFromButton(LikeSlot.LYRICS, currentLiked, playerConnection::toggleLike)
+                                    val onLike = {
+                                        val currentLiked = trackInfoState.value.liked
+                                        playerHaptics.play(if (currentLiked) com.mochyy.mochymusic.ui.component.HapticCue.UNLIKE else com.mochyy.mochymusic.ui.component.HapticCue.LIKE)
+                                        likeBurst.likeFromButton(LikeSlot.LYRICS, currentLiked, playerConnection::toggleLike)
+                                    }
+                                    HeartHoldMenu(liked = liked, onLike = onLike) { onHold ->
+                                        PressScaleActionButton(
+                                            icon = if (lyricsSideIsLike) {
+                                                if (liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill
                                             } else {
-                                                onMenuAction(lyricsSideAction)
-                                            }
-                                        },
-                                        hasShadow = false,
-                                        modifier = Modifier
-                                            .then(
-                                                if (lyricsSideIsLike) Modifier.likeButtonTarget(likeBurst, LikeSlot.LYRICS)
-                                                else Modifier,
-                                            )
-                                            .graphicsLayer {
-                                                if (lyricsSideIsLike && likeMovesToLyrics()) {
-                                                    val side = rectSlots.sideButton
-                                                    val chevron = rectSlots.lyricsChevron
-                                                    if (side != null && chevron != null) {
-                                                        val k = 1f - lyricsProgressState.value
-                                                        translationX = (side.center.x - chevron.center.x) * k
-                                                        translationY = (side.center.y - (chevron.center.y + PageButtonStep.toPx())) * k
-                                                    } else {
-                                                        alpha = lyricsPageProgressState.value
-                                                    }
-                                                } else {
-                                                    openOutFromChevron(lyricsPageProgressState.value, PageButtonStep.toPx())
-                                                }
+                                                lyricsSideAction.icon
                                             },
-                                    )
+                                            tint = if (lyricsSideActive) Color.White else Color.White.copy(alpha = 0.85f),
+                                            containerColor = if (lyricsSideActive) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.15f),
+                                            onClick = { if (lyricsSideIsLike) onLike() else onMenuAction(lyricsSideAction) },
+                                            onLongClick = if (lyricsSideIsLike) onHold else null,
+                                            hasShadow = false,
+                                            modifier = Modifier
+                                                .then(
+                                                    if (lyricsSideIsLike) Modifier.likeButtonTarget(likeBurst, LikeSlot.LYRICS)
+                                                    else Modifier,
+                                                )
+                                                .graphicsLayer {
+                                                    if (lyricsSideIsLike && likeMovesToLyrics()) {
+                                                        val side = rectSlots.sideButton
+                                                        val chevron = rectSlots.lyricsChevron
+                                                        if (side != null && chevron != null) {
+                                                            val k = 1f - lyricsProgressState.value
+                                                            translationX = (side.center.x - chevron.center.x) * k
+                                                            translationY = (side.center.y - (chevron.center.y + PageButtonStep.toPx())) * k
+                                                        } else {
+                                                            alpha = lyricsPageProgressState.value
+                                                        }
+                                                    } else {
+                                                        openOutFromChevron(lyricsPageProgressState.value, PageButtonStep.toPx())
+                                                    }
+                                                },
+                                        )
+                                    }
                                 }
                                 if (queuePageMountedState.value) {
                                     val shuffleOn = transportStateHolder.value.shuffleModeEnabled

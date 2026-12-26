@@ -228,6 +228,11 @@ class FakeIntegrationModule : ServiceIntegrationModule {
         return true
     }
 
+    override suspend fun setTrackDisliked(trackId: String, disliked: Boolean): Boolean {
+        host.storage.set("disliked:$trackId", disliked.toString())
+        return true
+    }
+
     override suspend fun createServicePlaylist(name: String, description: String?) =
         IntegrationPlaylist(id = "created1", name = name, description = description)
 
