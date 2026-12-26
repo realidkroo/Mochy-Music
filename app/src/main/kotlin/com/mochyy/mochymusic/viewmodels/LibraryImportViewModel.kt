@@ -29,6 +29,7 @@ import com.mochyy.mochymusic.ui.component.TopToaster
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -113,25 +114,33 @@ class LibraryImportViewModel @Inject constructor(
         return started
     }
 
-    // re-scan brings back covers that went missing, gives songs in the saved music folders the lyrics and covers beside them, imports new files and offers to drop songs whose file is gone
+    private var repairJob: Job? = null
+
+    // re-scan imports new files and offers to drop songs whose file is gone, then brings back missing covers and gives songs the lyrics and covers beside them; the repairs read every song without a cover, minutes in a big library, so they never hold up the new songs
     suspend fun refreshLocal(): Rescan {
-        val (fixedCovers, scanned) = withContext(Dispatchers.IO) {
-            val fixed = LocalArtwork.repair(context, database, includeMissing = true)
-            fixed to LocalFolders.scanSaved(context)
-        }
-        if (fixedCovers > 0) {
-            TopToaster.show(
-                context.resources.getQuantityString(R.plurals.msg_covers_restored, fixedCovers, fixedCovers),
-                iconRes = R.drawable.library_music,
-            )
-        }
-        reportRepaired(LocalSongRepair.repair(context, database, scanned.files))
+        TopToaster.show(context.getString(R.string.lib_picker_looking), iconRes = R.drawable.library_music)
+        val scanned = withContext(Dispatchers.IO) { LocalFolders.scanSaved(context) }
         val (files, missing) = withContext(Dispatchers.IO) {
             val songs = database.localSongsByRowIdAsc().first().map { it.song }
             LocalFolders.onlyNew(context, scanned.files, knownLocalUris(withMediaStore = false)) to LocalMissingFiles.find(songs, scanned)
         }
         val started = files.isNotEmpty() && startFolderImport(files, emptyMessage = null)
+        repairInBackground(scanned)
         return Rescan(started = started, alreadyTold = reportScan(scanned, missing))
+    }
+
+    private fun repairInBackground(scanned: FolderScan) {
+        if (repairJob?.isActive == true) return
+        repairJob = viewModelScope.launch {
+            val fixedCovers = LocalArtwork.repair(context, database, includeMissing = true)
+            if (fixedCovers > 0) {
+                TopToaster.show(
+                    context.resources.getQuantityString(R.plurals.msg_covers_restored, fixedCovers, fixedCovers),
+                    iconRes = R.drawable.library_music,
+                )
+            }
+            reportRepaired(LocalSongRepair.repair(context, database, scanned.files))
+        }
     }
 
     private fun reportRepaired(count: Int) {

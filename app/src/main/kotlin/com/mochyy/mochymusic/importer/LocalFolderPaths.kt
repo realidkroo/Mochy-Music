@@ -48,6 +48,12 @@ object LocalFolderPaths {
         return relative.isEmpty() || relativeOf(other).startsWith("$relative/")
     }
 
+    /** true when a new file in [folder] belongs to a folder listed under scan here and not switched off; the top of a drive only stands for the files right in it, not for the whole drive */
+    fun isScanned(folder: String?, scanned: Collection<String>, hidden: Set<String>): Boolean =
+        folder != null &&
+            hidden.none { contains(it, folder) } &&
+            scanned.any { if (parentOf(it) == null) it == folder else contains(it, folder) }
+
     /** the folders of many local file links at once, a link whose folder can't be told is left out */
     suspend fun resolve(context: Context, links: Collection<String>): Map<String, String> = withContext(Dispatchers.IO) {
         val found = HashMap<String, String>(links.size)
