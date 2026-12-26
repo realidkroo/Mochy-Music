@@ -557,14 +557,32 @@ private fun HomeShell() {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_mochy_mark),
-                contentDescription = stringResource(R.string.app_name),
-                tint = Color.White,
-                modifier = Modifier
-                    .launchMarkTarget()
-                    .size(HomeMarkWidth, HomeMarkHeight)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_mochy_mark),
+                    contentDescription = stringResource(R.string.app_name),
+                    tint = Color.White,
+                    modifier = Modifier
+                        .launchMarkTarget()
+                        .size(HomeMarkWidth, HomeMarkHeight)
+                )
+                Text(
+                    text = stringResource(R.string.fork_brand_tag),
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    letterSpacing = (-0.2).sp,
+                    color = Color.White.copy(alpha = 0.78f),
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
             Box(
                 modifier = Modifier
                     .launchRise(order = 0, distance = HomeTopBarRise)
@@ -1932,26 +1950,56 @@ fun HomeScreen(
 
                     // the brand mark over the hero, swapped for a bold home once the hero scrolls away, and it's where the launch intro lands the splash mark
                     Box(contentAlignment = Alignment.CenterStart) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_mochy_mark),
-                            contentDescription = stringResource(R.string.app_name),
-                            tint = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White,
-                            modifier = Modifier
-                                .launchMarkTarget()
-                                .size(HomeMarkWidth, HomeMarkHeight)
-                                .graphicsLayer {
-                                    val p = topBarProgressState.value
-                                    val a = 1f - p
-                                    alpha = a
-                                    val scale = 1f - p * 0.25f
-                                    scaleX = scale
-                                    scaleY = scale
-                                    transformOrigin = TransformOrigin(0f, 0.5f)
-                                    // drop the blur once hidden and step by 3 px so the fade reuses ~5 tiny targets
-                                    val blurPx = ((p * 15f) / 3f).toInt() * 3f
-                                    renderEffect = if (a > 0.001f && blurPx > 0.5f) BlurEffectCache.element(blurPx) else null
-                                }
-                        )
+                        val heroInk = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_mochy_mark),
+                                contentDescription = stringResource(R.string.app_name),
+                                tint = heroInk,
+                                modifier = Modifier
+                                    .launchMarkTarget()
+                                    .size(HomeMarkWidth, HomeMarkHeight)
+                                    .graphicsLayer {
+                                        val p = topBarProgressState.value
+                                        val a = 1f - p
+                                        alpha = a
+                                        val scale = 1f - p * 0.25f
+                                        scaleX = scale
+                                        scaleY = scale
+                                        transformOrigin = TransformOrigin(0f, 0.5f)
+                                        // drop the blur once hidden and step by 3 px so the fade reuses ~5 tiny targets
+                                        val blurPx = ((p * 15f) / 3f).toInt() * 3f
+                                        renderEffect = if (a > 0.001f && blurPx > 0.5f) BlurEffectCache.element(blurPx) else null
+                                    }
+                            )
+                            Text(
+                                text = stringResource(R.string.fork_brand_tag),
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                                letterSpacing = (-0.2).sp,
+                                color = heroInk.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        val p = topBarProgressState.value
+                                        val a = 1f - p
+                                        alpha = a
+                                        val scale = 1f - p * 0.25f
+                                        scaleX = scale
+                                        scaleY = scale
+                                        transformOrigin = TransformOrigin(0f, 0.5f)
+                                        val blurPx = ((p * 15f) / 3f).toInt() * 3f
+                                        renderEffect = if (a > 0.001f && blurPx > 0.5f) BlurEffectCache.element(blurPx) else null
+                                    }
+                                    .clip(RoundedCornerShape(50))
+                                    .background(heroInk.copy(alpha = 0.14f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
 
                         Text(
                             text = stringResource(R.string.home),

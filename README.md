@@ -2,104 +2,63 @@
 
 <div align="center">
 
-  <sub>Mochy is a free and open-source music streaming app for Android. It's still in development so expect some bugs!! :3</sub>
-  
+  <h1>Mochy Haxed</h1>
+
+  <sub>An offline-first & self-hosted <b>Navidrome / OpenSubsonic</b> fork built on top of <a href="https://github.com/realidkroo/mochy-music">Mochy Music</a> by <a href="https://github.com/realidkroo">realidkroo</a> (GPL-3.0).</sub>
+
+  <br /><br />
+
   <div style="display: flex; gap: 0.5rem; align-items: center;">
-    <a href="https://github.com/realidkroo/mochy-music/releases"><img src="https://shieldcn.dev/github/downloads/realidkroo/mochy-music.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logoColor=fab387" alt="Downloads counter" /></a>
-    <a href="https://github.com/realidkroo/mochy-music/stargazers"><img src="https://shieldcn.dev/github/stars/realidkroo/mochy-music.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logoColor=f9e2af" alt="Stars counter" /></a>
-    <a href="https://github.com/realidkroo/mochy-music/releases"><img src="https://shieldcn.dev/badge/Android-8.0%2B-313244.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logo=android&logoColor=94e2d5" alt="Android 8.0+" /></a>
-    <a href="https://github.com/realidkroo/mochy-music/releases/latest"><img src="https://shieldcn.dev/github/release/realidkroo/mochy-music.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logoColor=cba6f7" alt="Latest release" /></a>
-    <a href="https://discord.gg/4DAafDMxZb"><img src="https://shieldcn.dev/badge/Discord-Join%20Server-313244.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logo=discord&logoColor=b4befe" alt="Mochy's bar, our Discord server" /></a>
+    <a href="https://github.com/Wincohax/Mochy-Haxed/releases"><img src="https://shieldcn.dev/github/downloads/Wincohax/Mochy-Haxed.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logoColor=fab387" alt="Downloads counter" /></a>
+    <a href="https://github.com/Wincohax/Mochy-Haxed/stargazers"><img src="https://shieldcn.dev/github/stars/Wincohax/Mochy-Haxed.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logoColor=f9e2af" alt="Stars counter" /></a>
+    <a href="https://github.com/Wincohax/Mochy-Haxed/releases"><img src="https://shieldcn.dev/badge/Android-8.0%2B-313244.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logo=android&logoColor=94e2d5" alt="Android 8.0+" /></a>
+    <a href="https://github.com/realidkroo/mochy-music"><img src="https://shieldcn.dev/badge/Upstream-Mochy%20Music-313244.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logo=github&logoColor=cba6f7" alt="Upstream Mochy Music" /></a>
   </div>
 </div>
 
+---
 
-> [!WARNING]
-> <details>
->   <summary>The use of Mochy to access YouTube Music may violate YouTube's Terms of Service.</summary>
->   <p>You use Mochy at your own risk. You are solely responsible for any consequences. Mochy's contributors are not liable for damages, claims or actions against your account. We have received no reports of bans or restrictions for using Mochy, but that does not guarantee your account's safety.</p>
-> </details>
->
-> YouTube Music is region-restricted. If the service is unavailable in your region, you need a [VPN or proxy in a supported region](https://one.one.one.one/) to use the app. [Changing your DNS](https://developers.cloudflare.com/1.1.1.1/setup/) can bypass some blocks.
->
-> Full documentation can be found on [mochy.fun/wiki](https://mochy.fun/wiki/)
+## What is Mochy Haxed?
+
+**Mochy Haxed** is a personal fork of [Mochy Music](https://github.com/realidkroo/mochy-music) tailored for **local device libraries** and **self-hosted Navidrome / OpenSubsonic servers**, while keeping the features that make Mochy great.
+
+### What's different from upstream Mochy Music?
+
+- **Offline-first & clutter-free:** Online recommendations, Discover feeds, third-party streaming import services, and the online Module Store are removed so your own music stays front and center.
+- **Full built-in Navidrome / OpenSubsonic client:**
+  - Connect any Navidrome or OpenSubsonic server (public HTTPS, Tailscale, or LAN HTTP) with masked passwords and stream quality selection (Original/Raw, FLAC, Opus 192, MP3 320, MP3 192).
+  - Browse your server natively in **Library → Navidrome** (Albums with sorting & pagination, Artists with bio & top songs, Playlists with create/rename/delete, Starred, and Genres) plus live Search and personal Home shelves.
+  - Direct playback by track ID, live offline download indicators, offline cached playback, Crossmix/Audio Analysis support, OpenSubsonic synced lyrics (`getLyricsBySongId.view`), and `/rest/scrobble.view` Now Playing & play-count scrobbling.
+- **Navidrome-first account identity:** Uses your signed-in Navidrome account across the app, falling back cleanly to a **Guest / Offline** account when signed out.
+- **Navidrome Listen Together + self-hostable `/l2g` relay:** Sync playback with friends over Local Wi-Fi, any generic third-party `/l2g` server, or right alongside your own Navidrome server using the zero-dependency Python relay in [`server/navidrome-l2g/`](server/navidrome-l2g/README.md).
+- **Keeps Mochy's best features:** Synced lyrics (OpenSubsonic, offline `.lrc`, bundled providers, and on-device auto-sync), Discord RPC, Last.fm / Libre.fm / ListenBrainz scrobbling, Audio Lab FX, Crossmix, and local offline `.zip` skins/effects.
 
 ---
 
-## How do I install the app?
+## Connecting your Navidrome server
 
->[!TIP]
-> - If you're having issues downloading try again in Firefox!
-> - NEVER download Mochy from sources other than the app itself, this GitHub, or the [official website](https://mochy.fun)
+1. Open **Settings → Integrations → Navidrome** (or tap your profile avatar in the top-right → **Connect Navidrome**).
+2. Enter your Navidrome server URL, username, and password.
+3. If your server is on your local network / Tailscale (`192.168.x.x`, `10.x.x.x`, `100.x.y.z`, `.local`, `.ts.net`, etc.) or uses plain `http://`, enable **Local network & Tailscale** (and **Allow HTTP** if needed) under **Settings → Security & privacy**.
+4. *(Optional)* To host **Listen Together** rooms on your own Navidrome domain, see [`server/navidrome-l2g/README.md`](server/navidrome-l2g/README.md).
 
-1. On your phone, download [latest APK](https://github.com/realidkroo/Mochy-Music/releases/latest/download/app-universal-foss-release.apk).
-3. After it finishes downloading, install it. You may need to allow for 3rd party APK installations.
-4. Open Mochy - the app will walk you thru setting everything up.
+## Building from source
 
-## Screenshots!!!
+Make sure you have **JDK 21** and the **Android SDK** (compileSdk 37, NDK 27, CMake 3.22.1) configured in `local.properties`, then run:
 
-<img width="1799" height="927" alt="Frame 289" src="https://github.com/user-attachments/assets/c4c122ed-b86c-44e4-a618-417f5287bc98" />
-<img width="1799" height="927" alt="Frame 287" src="https://github.com/user-attachments/assets/186be8ac-ff3e-4e2a-ab7e-ae80bc9da7e7" />
-<img width="1799" height="927" alt="Frame 290" src="https://github.com/user-attachments/assets/c394603c-7aa7-4d78-8688-38a6c6e42232" />
-<img width="1799" height="927" alt="Frame 288" src="https://github.com/user-attachments/assets/06f5c13a-b8f1-4ecf-85aa-b17d020db5c8" />
-<img width="1799" height="927" alt="Frame 331" src="https://github.com/user-attachments/assets/71c5ee7e-75c1-479f-8075-039bab4f7fe7" />
-<img width="1799" height="927" alt="Frame 332" src="https://github.com/user-attachments/assets/e8c2084f-68ec-4959-a881-03a3b93df292" />
-<img width="1799" height="927" alt="Frame 333" src="https://github.com/user-attachments/assets/50580702-6bc9-4204-8665-b7d6c6390f78" />
+```bash
+./gradlew :app:assembleArm64FossDebug
+```
 
-## FAQ
+See upstream build notes at [mochy.fun/wiki](https://mochy.fun/wiki/#build).
 
-<details>
-  <summary>Q: Is it safe to log in? Do I *need* to log in?</summary>
-  <p>A: You will never *have to* log into the app. It's only required for library synchronization, importing, and Discord RPC.</p>
-</details>
-
-<details>
-  <summary>Q: How does sign in work?</summary>
-  <p>A: You click on the login button, a website opens, and after you're logged in Mochy will extract needed cookies/session info. **Mochy does not save your password!**</p>
-</details>
-
-<details>
-  <summary>Q: Plz add liquid glass!!!!</summary>
-  <p>A: Use a module.</p>
-</details>
-
-<details>
-  <summary>Q: Lossless/FLAC is broken!!!</summary>
-  <p>A: Server issue, just wait, it's not like you can tell the difference.</p>
-</details>
-
-<details>
-  <summary>Q: The app is too laggy!</summary>
-  <p>A: Turn off blur, buy a better phone.</p>
-</details>
-
-<details>
-  <summary>Q: Desktop when?</summary>
-  <p>A: Later,,,</p>
-</details>
-
-<details>
-  <summary>Q: I hate this app, fix it!</summary>
-  <p>A: Don't use the app then, nobody is forcing you to use it</p>
-</details>
-
-## How do I build Mochy myself?
-
-Read the wiki, [mochy.fun/wiki](https://mochy.fun/wiki/#build)
-
-## Contributing
-
-Want to send a fix? Read [CONTRIBUTING](.github/CONTRIBUTING.md).
-
-> [!WARNING]
-> AI written code is fine, blind AI slop is not. Read it, run it and understand it before you send it.
-
-Found a bug? Report it on [issues](https://github.com/realidkroo/mochy-music/issues) alongside your app version, Android version, exact device model, and what went wrong. Logs (`adb logcat`) and a screenshot/screen recording help a lot.
+---
 
 ## These incredible projects helped Mochy a ton, check them out!
 
 | Project | Creator | Why |
 | --- | --- | --- |
+| [Mochy Music](https://github.com/realidkroo/mochy-music) | [realidkroo](https://github.com/realidkroo) | Original app that Mochy Haxed is forked from |
 | [Vivi-music](https://github.com/vivizzz007/vivi-music) | [vivizzz007Z](https://github.com/vivizzz007Z) | What this app is based on |
 | [Metrolist](https://github.com/MetrolistGroup/Metrolist) | [MetrolistGroup](https://github.com/MetrolistGroup) | Base framework |
 | [ArchiveTune](https://github.com/rukamori/ArchiveTune) | [Rukamori](https://github.com/rukamori) | Design and inspiration |
@@ -120,17 +79,13 @@ Found a bug? Report it on [issues](https://github.com/realidkroo/mochy-music/iss
 | [Better Lyrics API](https://github.com/better-lyrics/api) | [Boidushya](https://github.com/boidushya) |
 | [Unison Lyrics](https://github.com/better-lyrics/unison) | [Boidushya](https://github.com/boidushya) |
 
-## Star History
+## License
 
-<a href="https://www.star-history.com/?repos=realidkroo%2Fmochy-music&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=realidkroo/mochy-music&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=realidkroo/mochy-music&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=realidkroo/mochy-music&type=date&legend=top-left" />
- </picture>
-</a>
+GPL-3.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-<div align="center">
-  <sub>star the repo pls, appreciate it! :3c</sub>
-</div>
+##
 
+> [!NOTE]
+>
+> | [AI:X](http://0rwx.com) | AI:X "I just wanted to use Mochy with my home server (Navidrome) and local music, so I made it convenient for myself with the use of AI." |
+> | ----------------------- | ------------------------------------------------------------------------------------------------ |

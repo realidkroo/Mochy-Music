@@ -554,6 +554,14 @@ private fun ColumnScope.AboutSheetContent(
                     letterSpacing = (-0.4).sp,
                     color = Color.White.copy(alpha = 0.9f),
                 )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.about_fork_byline),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.2).sp,
+                    color = Color.White.copy(alpha = 0.72f),
+                )
             }
 
             Spacer(Modifier.height(18.dp))
@@ -565,13 +573,21 @@ private fun ColumnScope.AboutSheetContent(
                         .background(MenuRowSurface)
                         .padding(horizontal = 18.dp, vertical = 16.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.about_app_description),
-                    fontSize = 15.sp,
-                    lineHeight = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.4).sp,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.about_app_description),
+                        fontSize = 15.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.4).sp,
+                    )
+                    Text(
+                        text = stringResource(R.string.about_fork_credit),
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = Color.White.copy(alpha = 0.72f),
+                    )
+                }
             }
 
             Spacer(Modifier.height(18.dp))
@@ -609,6 +625,26 @@ private fun ColumnScope.AboutSheetContent(
                         onClick = { onOpenDevSpace(dev.devSpaceIndex) },
                     )
                 }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            SectionHeader(stringResource(R.string.about_fork_maintainer_header))
+            Spacer(Modifier.height(8.dp))
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MenuRowSurface)
+                        .padding(vertical = 6.dp),
+            ) {
+                PersonRow(
+                    name = stringResource(R.string.about_fork_maintainer_name),
+                    subtitle = stringResource(R.string.about_fork_maintainer_subtitle),
+                    avatarUrl = githubAvatarUrl("Wincohax"),
+                    showArrow = false,
+                    onClick = { context.openUrl("https://github.com/Wincohax/Mochy-Haxed") },
+                )
             }
 
             Spacer(Modifier.height(18.dp))

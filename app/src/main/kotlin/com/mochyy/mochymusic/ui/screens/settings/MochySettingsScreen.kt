@@ -514,12 +514,30 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
             titleBlockHeight = SettingsTitleBlockHeight,
             titleContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_mochy_mark),
-                        contentDescription = stringResource(R.string.app_name),
-                        tint = Color.White,
-                        modifier = Modifier.size(SettingsMarkSize),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_mochy_mark),
+                            contentDescription = stringResource(R.string.app_name),
+                            tint = Color.White,
+                            modifier = Modifier.size(SettingsMarkSize),
+                        )
+                        Text(
+                            text = stringResource(R.string.fork_brand_tag),
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            letterSpacing = (-0.2).sp,
+                            color = Color.White.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.14f))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
                     Text(
                         text = stringResource(R.string.settings),
                         fontFamily = InterFontFamily,

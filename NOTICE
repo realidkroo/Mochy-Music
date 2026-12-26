@@ -1,0 +1,34 @@
+Mochy Haxed — Credits & License Notice
+======================================
+
+Mochy Haxed (https://github.com/Wincohax/Mochy-Haxed) is a free, open-source
+GPL-3.0 fork based on Mochy Music by realidkroo:
+  https://github.com/realidkroo/mochy-music
+
+This fork modifies Mochy Music to focus on offline local music playback and
+first-class self-hosted Navidrome / OpenSubsonic server support (including
+synced lyrics, scrobbling, offline caching, Navidrome-first account identity,
+and self-hostable Listen Together rooms) while removing online streaming
+recommendations, third-party streaming import flows, and the online Module Store.
+
+Upstream projects & credits
+---------------------------
+Mochy Music itself builds on the work of these projects (all original credits
+and licenses remain intact):
+
+- Mochy Music — realidkroo (https://github.com/realidkroo/mochy-music)
+- ViviMusic — vivizzz007 (https://github.com/vivizzz007/vivi-music)
+- Metrolist — MetrolistGroup (https://github.com/MetrolistGroup/Metrolist)
+- ArchiveTune — Rukamori (https://github.com/rukamori/ArchiveTune)
+- Monochrome — monochrome-music (https://github.com/monochrome-music/monochrome)
+- AutoEq — https://autoeq.app
+- InnerTubeX — MetrolistGroup (https://github.com/MetrolistGroup/innertubex)
+- Kurl — John Shields (https://github.com/johnshields/kurl)
+- Redomi — acszo (https://github.com/acszo/Redomi)
+- Lyrics providers: SimpMusic, LRCLib, lrc.red, LyricsPlus, Better Lyrics API,
+  and Unison Lyrics.
+
+License
+-------
+Distributed under the GNU General Public License v3.0 (GPL-3.0).
+See LICENSE in the repository root for the full license text.

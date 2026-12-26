@@ -4,6 +4,13 @@
     <string name="about_app">About app</string>
     <string name="about_mochy_music_version">Mochy Music | %1$s</string>
     <string name="about_app_description">Mochy Music is a music app but\nkinda cool.</string>
+    <string name="about_fork_credit">Mochy Haxed started life as a fork of Mochy Music by realidkroo (https://github.com/realidkroo/mochy-music), adapted for offline local playback and self-hosted Navidrome servers.</string>
+    <string name="fork_brand_tag">Haxed by Wincohax</string>
+    <string name="fork_by_author">by Wincohax</string>
+    <string name="about_fork_byline">Mochy Haxed · by Wincohax</string>
+    <string name="about_fork_maintainer_header">Haxed by</string>
+    <string name="about_fork_maintainer_name">Wincohax</string>
+    <string name="about_fork_maintainer_subtitle">Mochy Haxed fork</string>
     <string name="about_actions">Actions</string>
     <string name="about_support_me">Support me please :3 \u2192</string>
     <string name="about_github">Mochy Music github \u2192</string>
