@@ -91,6 +91,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -237,6 +238,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
+import com.mochyy.mochymusic.ui.component.listensForBar
 
 private const val BackgroundZoomOnExpand = true
 
@@ -784,8 +786,12 @@ class MainActivity : ComponentActivity() {
                 val phoneMiniHeight = moduleMiniPill?.height ?: MiniPlayerHeight
 
                 // the row the tabs take along the bottom: the wide bar's shrinks with a short screen
-                val navRowHeight = wideBar?.rowHeight ?: NavigationBarHeight
-                val navPadding = if (slimNav && wideBar == null) SlimNavBarHeight else navRowHeight
+                val moduleBar = com.mochyy.mochymusic.modules.skin.ActiveSkin.bar.takeIf { wideBar == null }
+                // a look's bar can ask for more room than mochy's own, or next to none once it's gone
+                val moduleRoom = moduleBar?.bar?.room
+                val navRowHeight = wideBar?.rowHeight ?: moduleRoom ?: NavigationBarHeight
+                val navPadding = if (slimNav && wideBar == null && moduleRoom == null) SlimNavBarHeight else navRowHeight
+                val moduleBarFactor = moduleBar?.let { it.bar.size.factor(rootMaxWidth.value, it.values) } ?: 1f
 
                 val playerBottomSheetState = rememberBottomSheetState(
                     dismissedBound = 0.dp,
@@ -936,6 +942,8 @@ class MainActivity : ComponentActivity() {
 
 
                 val chromeScrollCollapse = remember { com.mochyy.mochymusic.ui.component.ChromeScrollCollapseState() }
+                val barStripPx by rememberUpdatedState(with(density) { (bottomInset + navPadding).toPx() })
+                val barStrip = remember { { barStripPx } }
                 val activeModuleBar = com.mochyy.mochymusic.modules.skin.ActiveSkin.bar
                 val collapseDensity = LocalDensity.current
                 LaunchedEffect(activeModuleBar, collapseDensity) {
@@ -958,6 +966,7 @@ class MainActivity : ComponentActivity() {
                         }
                         topAppBarScrollBehavior.state.resetHeightOffset()
                         chromeScrollCollapse.expand()
+                        chromeScrollCollapse.page.reset()
                     }
                 }
 
@@ -1268,6 +1277,14 @@ class MainActivity : ComponentActivity() {
                                                 pureBlack = pureBlack,
                                                 modifier = Modifier
                                                     .launchRise(order = 3)
+                                                    // a look's bar that slides away can take the mini player along, back in its place as the player opens
+                                                    .then(
+                                                        if (wideBar == null && chromeScrollCollapse.carryMini != null) {
+                                                            Modifier.graphicsLayer {
+                                                                translationY = (chromeScrollCollapse.carryMini?.invoke() ?: 0f) * (1f - (playerBottomSheetState.progress / 0.2f).coerceIn(0f, 1f))
+                                                            }
+                                                        } else Modifier
+                                                    )
                                                     .then(
                                                         if (foldsMini) {
                                                             Modifier.graphicsLayer {
@@ -1326,6 +1343,7 @@ class MainActivity : ComponentActivity() {
                                                     onSearchDoubleTap = onSearchDoubleTap,
                                                     currentPage = currentModulePage,
                                                     onOpenRoute = onOpenRoute,
+                                                    onBack = { navController.navigateUp() },
                                                     obscured = chromeObscured,
                                                     modifier = barMotion,
                                                 )
@@ -1337,6 +1355,7 @@ class MainActivity : ComponentActivity() {
                             },
                             modifier = Modifier
                                 .fillMaxSize()
+                                .listensForBar(chromeScrollCollapse.page, barStrip)
                                 .nestedScroll(chromeScrollCollapse.nestedScrollConnection)
                                 .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
                         ) {
@@ -1563,8 +1582,11 @@ class MainActivity : ComponentActivity() {
                             miniPill = miniPill,
                             width = rootMaxWidth,
                             height = rootMaxHeight,
-                            navTop = rootMaxHeight - bottomInset - navPadding + 8.dp,
-                            navHeight = if (wideBar == null) com.mochyy.mochymusic.ui.component.NavBarHeight else 0.dp,
+                            navTop = rootMaxHeight - bottomInset - navPadding + (moduleBar?.bar?.topGap(moduleBarFactor) ?: 8.dp),
+                            navHeight = when {
+                                wideBar != null || moduleBar?.bar?.hidden == true -> 0.dp
+                                else -> moduleBar?.bar?.drawnHeight(moduleBarFactor) ?: com.mochyy.mochymusic.ui.component.NavBarHeight
+                            },
                             topBarBottom = AppBarHeight + with(density) { windowsInsets.getTop(density).toDp() },
                             quiet = {
                                 inSetup || choosingProfile || specialOffer.holds || popupStates.any { it.isVisible } ||

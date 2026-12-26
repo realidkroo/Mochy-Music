@@ -179,10 +179,11 @@ internal fun PopupActionTile(menu: PopupMenuScope, icon: @Composable () -> Unit,
 /** the cards' row when the look turns them into rows: one under the other, whatever share of the row they asked for */
 @Composable
 internal fun PopupStackedActions(modifier: Modifier, content: @Composable RowScope.() -> Unit) {
-    Column(modifier.fillMaxWidth()) { StackedScope.content() }
+    Column(modifier.fillMaxWidth()) { LooseRowScope.content() }
 }
 
-private object StackedScope : RowScope {
+/** a row's scope that ignores shares and alignment, for laying a row's children out some other way */
+internal object LooseRowScope : RowScope {
     override fun Modifier.weight(weight: Float, fill: Boolean): Modifier = this
     override fun Modifier.align(alignment: Alignment.Vertical): Modifier = this
     override fun Modifier.alignBy(alignmentLine: androidx.compose.ui.layout.HorizontalAlignmentLine): Modifier = this

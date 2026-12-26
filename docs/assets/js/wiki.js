@@ -454,8 +454,8 @@
     var mobileRow = box.querySelector('[data-k="mobile"]').parentNode;
     mobileRow.style.opacity = on ? "1" : "0.4";
     document.getElementById("saverText").textContent = !on
-      ? "off: everything plays at the quality you picked."
-      : (mobile ? "on mobile data: " : "always: ") + "youtube plays its lightest stream, modules play High instead of lossless, and canvas covers and video backgrounds stay off.";
+      ? "off : evrything plays at the quality you picked."
+      : (mobile ? "on mobile data : " : "always : ") + "youtube plays its lightest stream, modules play High insted of lossless, and canvas covers and video backgrounds stay off.";
   }
   saver();
 
@@ -469,232 +469,232 @@
     var VIEWS = {
       shell: {
         zones: [
-          { id: "theme", cls: "zone", label: "Whole-App Theme & Font", key: "theme / font / look" },
-          { id: "appbg", cls: "zone", label: "App Background Layer", key: "appBackground" },
-          { id: "pages", cls: "zone zone-tall", label: "Active Screen (Home / Library / Artist / Settings)", key: "pages + replaces" },
-          { id: "mini", cls: "zone zone-pill", label: "Mini Player Pill", key: "mini" },
-          { id: "bar", cls: "zone zone-bar", label: "Bottom Nav Bar + Glass", key: "bar + glass", isBar: true },
+          { id: "theme", cls: "zone", label: "Whole app theme & font", key: "theme / font / look" },
+          { id: "appbg", cls: "zone", label: "App background layer", key: "appBackground" },
+          { id: "pages", cls: "zone zone-tall", label: "The screen youre on (home, library, artist, settings)", key: "pages + replaces" },
+          { id: "mini", cls: "zone zone-pill", label: "Mini player pill", key: "mini" },
+          { id: "bar", cls: "zone zone-bar", label: "Bottom nav bar + glass", key: "bar + glass", isBar: true },
         ],
       },
       player: {
         zones: [
-          { id: "pbg", cls: "zone", label: "Player Background & Layers", key: "player.background" },
-          { id: "phead", cls: "zone zone-pill", label: "Header Row & Chevron Menu", key: "header / menuButton / menuStyle" },
-          { id: "pcover", cls: "zone zone-cover", label: "Cover / Video / Canvas / Surface", key: "cover / surface" },
-          { id: "plyrics", cls: "zone", label: "Title, Artist, Lyrics & Live Info", key: "title / lyrics / {placeholders}" },
-          { id: "pctrls", cls: "zone", label: "Progress, Volume & Controls", key: "progress / controls / button" },
-          { id: "psheets", cls: "zone zone-pill", label: "Bottom Bar & Custom Sheets", key: "bottomBar / sheets / openSheet" },
+          { id: "pbg", cls: "zone", label: "Player background & layers", key: "player.background" },
+          { id: "phead", cls: "zone zone-pill", label: "Top row & chevron menu", key: "header / menuButton / menuStyle" },
+          { id: "pcover", cls: "zone zone-cover", label: "Cover, video, canvas or live surface", key: "cover / surface" },
+          { id: "plyrics", cls: "zone", label: "Title, artist, lyrics & live info", key: "title / lyrics / {placeholders}" },
+          { id: "pctrls", cls: "zone", label: "Progress, volume & controls", key: "progress / controls / button" },
+          { id: "psheets", cls: "zone zone-pill", label: "Bottom bar & your own sheets", key: "bottomBar / sheets / openSheet" },
         ],
       },
       overlays: {
         zones: [
-          { id: "opening", cls: "zone", label: "App Launch Scene", key: "opening / theme.startup" },
-          { id: "overlay", cls: "zone", label: "Rain, Snow & Overlays", key: "overlay" },
-          { id: "floating", cls: "zone zone-pill", label: "Floating Lyrics Overlay", key: "floating" },
-          { id: "lock", cls: "zone", label: "Lock Screen Player", key: "lockScreen / lockScreens" },
-          { id: "sheet", cls: "zone zone-tall", label: "Native Bottom Sheets & Menu", key: "sheet / menu / sheetPage" },
+          { id: "opening", cls: "zone", label: "Launch scene when app opens", key: "opening / theme.startup" },
+          { id: "overlay", cls: "zone", label: "Rain, snow & particle overlays", key: "overlay" },
+          { id: "floating", cls: "zone zone-pill", label: "Floating lyrics bubble", key: "floating" },
+          { id: "lock", cls: "zone", label: "Lock screen player", key: "lockScreen / lockScreens" },
+          { id: "sheet", cls: "zone zone-tall", label: "Native bottom sheets & menus", key: "sheet / menu / sheetPage" },
         ],
       },
       engine: {
         zones: [
-          { id: "catalog", cls: "zone", label: "Search, Home & Catalog", key: ".mochypck (CatalogModule)" },
-          { id: "streams", cls: "zone", label: "Audio Stream Sources", key: "GET /search + /stream/{id}" },
-          { id: "lyricsmeta", cls: "zone", label: "Lyrics & Song Info Providers", key: "GET /lyrics + /metadata" },
-          { id: "audiofx", cls: "zone", label: "Mixer Audio FX Chain", key: "audio (.eel / mochy_fx.h)" },
-          { id: "js", cls: "zone", label: "In-App JS Scripts & Code ZIPs", key: "JS Modules / code: module.apk" },
+          { id: "catalog", cls: "zone", label: "Search, home & whole catalog", key: ".mochypck (CatalogModule)" },
+          { id: "streams", cls: "zone", label: "Song streaming servers", key: "GET /search + /stream/{id}" },
+          { id: "lyricsmeta", cls: "zone", label: "Lyrics & song info servers", key: "GET /lyrics + /metadata" },
+          { id: "audiofx", cls: "zone", label: "Mixer audio effects", key: "audio (.eel / mochy_fx.h)" },
+          { id: "js", cls: "zone", label: "JS scripts & code zips", key: "JS Modules / code : module.apk" },
         ],
       },
     };
 
     var DETAILS = {
       theme: {
-        title: "Whole-App Theme, Look & Font",
+        title: "Whole app theme, look & font",
         keys: ["look", "font", "theme"],
-        fmt: "ZIP (or link for look only)",
-        desc: "Changes Mochy's own settings (accent color, pure black, cover radius, blur), swaps the app-wide font, or restyles corners, outlines, tap flicker, cover shaders, and screen shaders across every screen.",
+        fmt: "zip (or a link if its just look)",
+        desc: "changes mochy's own settngs like accent color, pure black, cover corners and blur. you can also swap the font evrywhere or restyle corners, switches, sliders, tap flicker, cover shaders and screen shaders across the whole app.",
         code: '{\n  "look": { "accentColor": "#f5e27a", "pureBlack": "true" },\n  "font": { "regular": "fonts/Mono.ttf", "scope": "app" },\n  "theme": { "corners": "square", "outline": 2 }\n}',
         href: "#modules-look",
-        go: "Open Look, Fonts & Theme",
+        go: "check out look, fonts & theme",
       },
       appbg: {
-        title: "App-Wide Background",
+        title: "App background",
         keys: ["appBackground", "background"],
-        fmt: "ZIP (shaders) or link",
-        desc: "Paints a live background behind non-sensitive screens (playing cover blur, ambient wash, gradient, image, or AGSL shader). Mochy's bars and glass automatically blur whatever you draw here.",
+        fmt: "zip for shaders, or a link",
+        desc: "paints a live backdrop behind mochy's screens (playing cover blur, ambient colors, gradients, images or an agsl shader). mochy's nav bar and glass automaticaly blur whatevr you draw back here.",
         code: '"appBackground": {\n  "type": "playingCover",\n  "blur": 48,\n  "dim": 0.5\n}',
         href: "#modules-floating",
-        go: "Open Floating, Sheets & App BG",
+        go: "check out floating, sheets & app bg",
       },
       pages: {
-        title: "Custom Pages & Screen Takeovers",
+        title: "Your own pages & screen takeovers",
         keys: ["pages", "replaces", "inSettings"],
-        fmt: "ZIP or link",
-        desc: "Add your own screens (up to 20) or replace Home, Search, Library, Artist, Album, Playlist, and Settings using live blocks (songs, playlists, homeFeed, artistBanner, appSetting) while keeping safe escape buttons.",
+        fmt: "zip or link",
+        desc: "add up to 20 pages of your own, or straight up replace home, search, library, artist, album, playlist and settings using real live blocks (songs, playlists, homeFeed, artistBanner, appSetting). mochy keeps escape buttons so nobody gets stuck.",
         code: '"pages": [{\n  "id": "my-album",\n  "replaces": ["album", "playlist"],\n  "blocks": [\n    { "type": "detailHeader" },\n    { "type": "songs", "source": "subject" }\n  ]\n}]',
         href: "#modules-pages",
-        go: "Open Custom Pages & Takeovers",
+        go: "check out pages & live blocks",
       },
       mini: {
-        title: "Custom Mini Player",
+        title: "Your own mini player",
         keys: ["mini"],
-        fmt: "ZIP or link",
-        desc: "Replaces the row inside the mini player pill next to the cover on phones. Uses the same block system as a player, and can adjust pill height (44-72 dp) and side margin (8-40 dp).",
+        fmt: "zip or link",
+        desc: "swaps out the row inside the mini player pill right next to the cover on phones. it uses the exact same block system as a full player, plus you can tweak the pill height (44 to 72 dp) and side gap (8 to 40 dp).",
         code: '"mini": {\n  "height": 58,\n  "blocks": [\n    { "type": "title", "size": 14 },\n    { "type": "button", "action": "playPause", "size": 34 },\n    { "type": "button", "action": "next", "size": 32 }\n  ]\n}',
         href: "#modules-glass--custom-mini-player",
-        go: "Open Mini Player docs",
+        go: "check out the mini player",
       },
       bar: {
-        title: "Custom Nav Bar & Glass Shader",
+        title: "Nav bar & glass shader",
         keys: ["bar", "glass"],
-        fmt: "ZIP (shaders require ZIP)",
-        desc: "glass swaps the AGSL shader behind the nav bar, wide bar, and mini player (native on Android 13+, GLES 3.0 fallback on 10-12). bar customizes tabs (up to 6), icons, indicator, scroll-collapse, and its own shader.",
+        fmt: "zip (shaders need a zip)",
+        desc: "glass swaps the agsl shader behind the nav bar, wide bar and mini player (native on android 13+, gles 3.0 fallback on 10 to 12). bar lets you pick up to 6 tabs, custm icons, indicator style, scroll collapse and its own shader.",
         code: '"glass": { "shader": "glass.agsl", "blur": 7, "margin": 22 },\n"bar": {\n  "tabs": ["home", "search", "library", "settings"],\n  "indicator": { "type": "pill" }\n}',
         href: "#modules-glass",
-        go: "Open Glass, Nav Bar & Mini",
+        go: "check out glass, nav bar & mini",
       },
       pbg: {
-        title: "Player Background & Stacked Layers",
+        title: "Player background & layers",
         keys: ["player.background", "dim"],
-        fmt: "ZIP (for shaders/local images)",
-        desc: "Stack up to 4 background layers: ambient, blurredCover, coverBlur, liveCover, color, gradient, image, or an AGSL shader. Glass boxes inside the player blur this backdrop.",
+        fmt: "zip for shaders or local pics",
+        desc: "stack up to 4 background layers behind your player : ambient, blurredCover, coverBlur, liveCover, color, gradient, image or an agsl shader. frosted boxes inside your player blur whatevr sits here.",
         code: '"background": [\n  { "type": "blurredCover" },\n  { "type": "gradient", "colors": ["#00000000", "#AA000000"] }\n]',
         href: "#modules-player-panels",
-        go: "Open Backgrounds, Panels & Blur",
+        go: "check out backgrounds & panels",
       },
       phead: {
-        title: "Player Header, Chevron & Bubble Menu",
+        title: "Top row, chevron & bubble menu",
         keys: ["header", "menuButton", "menuStyle", "menu"],
-        fmt: "ZIP or link",
-        desc: "Put blocks level with the top corner chevron, replace the chevron art, add up to 10 custom menu actions, and switch the popup layout between stack, pill, card, and grid.",
+        fmt: "zip or link",
+        desc: "drop blocks level with the top corner chevron, swap the chevron icon, add up to 10 menu items of your own, and switch the popup menu between stack, pill, card or grid.",
         code: '"menuStyle": { "layout": "grid", "columns": 3, "glass": 20 },\n"menu": [\n  { "title": "Sleep timer", "sheet": "sleepTimer" },\n  { "title": "Output", "sheet": "output" }\n]',
         href: "#modules-player-sheets",
-        go: "Open Menus, Sheets & Editor",
+        go: "check out menus, sheets & editor",
       },
       pcover: {
-        title: "Cover, Video, Canvas & Live Surface",
+        title: "Cover, video, canvas & live surface",
         keys: ["cover", "surface"],
-        fmt: "ZIP (surface needs signed code)",
-        desc: "Draw album art in any shape or size, play music videos or animated canvas loops over it, spin like vinyl, react to audio clocks/states, or host a live interactive SurfaceModule frame.",
+        fmt: "zip (surface needs signed code)",
+        desc: "put album art in any shape or size, play music videos or animated canvas loops over it, spin it like a vinyl, bounce it with the bass, or run a live interactive SurfaceModule canvas.",
         code: '{ "type": "cover", "corner": 24, "media": ["video", "animated"],\n  "states": { "@paused": { "scale": 0.9 } } }',
         href: "#modules-player",
-        go: "Open Player Layout & Blocks",
+        go: "check out player layout & blocks",
       },
       plyrics: {
-        title: "Lyrics, Queue & Live Placeholders",
+        title: "Lyrics, queue & live text info",
         keys: ["lyrics", "queue", "text"],
-        fmt: "ZIP or link",
-        desc: "Show expressive, flowing (style: flow), custom keyframe/shader (style: custom), or native (style: mochy) lyrics, live queue lists, and placeholders like {line}, {codec}, {khz}, {next}, {about}.",
+        fmt: "zip or link",
+        desc: "pick expressive lyrics, flowing lines (style flow), full custm keyframes and shaders (style custom) or mochy's own lyrics view (style mochy), plus inline queue lists and live placeholders like {line}, {codec}, {khz}, {next} and {about}.",
         code: '{ "type": "lyrics", "style": "flow", "height": 220,\n  "blur": 3, "sweep": true, "seek": true }',
         href: "#modules-player-lyrics",
-        go: "Open Lyrics, Queue & Live Info",
+        go: "check out lyrics, queue & info",
       },
       pctrls: {
-        title: "Progress, Controls, Volume & Callers",
+        title: "Progress, controls & animations",
         keys: ["progress", "controls", "volume", "button"],
-        fmt: "ZIP or link",
-        desc: "Wire any button or box to 55+ playback/app actions, 23 native sheets, custom sheets, safe routes, or setting toggles. Add keyframes driven by time, song progress, bass, mid, treble, line, or word.",
+        fmt: "zip or link",
+        desc: "hook any button or box up to 55+ playback controls, 23 native sheets, your own sheets, safe routes or settng toggles. drive keyframes from time, song progress, bass, mid, treble, lyric line or sung word.",
         code: '{ "type": "progress", "style": "thin" },\n{ "type": "controls", "size": 54 },\n{ "type": "button", "sheet": "output" }',
         href: "#modules-player-motion",
-        go: "Open Motion, Keyframes & States",
+        go: "check out motion, keyframes & states",
       },
       psheets: {
-        title: "Bottom Bar, Custom Sheets & Sub-Pages",
+        title: "Bottom bar, sheets & sub pages",
         keys: ["bottomBar", "sheets", "lyricsPage", "queuePage"],
-        fmt: "ZIP or link",
-        desc: "Use Mochy's cards/pills/volume bottom bar, define up to 12 player-block modal sheets (opened via openSheet), or replace the full-screen lyrics and queue pages.",
+        fmt: "zip or link",
+        desc: "drop in mochy's cards/pills/volume bottom bar, build up to 12 modal sheets out of player blocks (open them with openSheet), or replace the full screen lyrics and queue pages.",
         code: '"sheets": {\n  "sound": { "look": "own", "height": 0.5, "blocks": [\n    { "type": "volume", "style": "pill" }\n  ] }\n}',
         href: "#modules-player-sheets",
-        go: "Open Menus, Sheets & Editor",
+        go: "check out menus, sheets & editor",
       },
       opening: {
-        title: "App Launch Scene (Opening)",
+        title: "Launch scene when app opens",
         keys: ["opening", "theme.startup"],
-        fmt: "ZIP only",
-        desc: "Animate up to 14 layered images around Mochy's logo after launch (0.6-5 seconds, always/daily/off), or use theme.startup for a shader + typed boot lines.",
+        fmt: "zip only",
+        desc: "animate up to 14 layered pics around mochy's logo when the app launches (0.6 to 5 seconds, always/daily/off), or use theme.startup for a shader with typed boot lines.",
         code: '"opening": {\n  "seconds": 2.4,\n  "sky": ["#091224", "#1b2d4f"],\n  "layers": [ { "art": "art/sky.webp", "keys": [{ "at": 0, "alpha": 0 }, { "at": 0.4, "alpha": 1 }] } ]\n}',
         href: "#modules-opening",
-        go: "Open Your Own Opening",
+        go: "check out overlays & openings",
       },
       overlay: {
-        title: "Overlay (Rain, Snow, Own Pictures)",
+        title: "Overlays (rain, snow, own pics)",
         keys: ["overlay"],
-        fmt: "ZIP only",
-        desc: "Run a small simulation over the app: rain, snow, leaves, petals, confetti, bubbles, fireflies or your own pictures. It can splash or pile up on cards and bars, and a pile can be rolled into balls and stacked.",
+        fmt: "zip only",
+        desc: "run a lil simulation over the whole app : rain, snow, leaves, petals, confetti, bubbles, fireflies or your own sprites. rain can splash on cards and bars, and snow can pile up so people can roll balls and stack a snowman.",
         code: '"overlay": {\n  "kind": "rain",\n  "amount": 0.6,\n  "wind": 60\n}',
         href: "#modules-overlay",
-        go: "Open Your Own Overlay",
+        go: "check out overlays & openings",
       },
       floating: {
-        title: "Floating Lyrics Overlay",
+        title: "Floating lyrics bubble",
         keys: ["floating"],
-        fmt: "ZIP or link",
-        desc: "Style Mochy's system overlay lyrics pill: solid or gradient fill, corner radius, speech tail, cover shape, progress bar colors, font size, and Android 12+ window blur.",
+        fmt: "zip or link",
+        desc: "restyle mochy's floating lyrics pill over other apps : solid or gradient fill, corner rounding, speech tail, cover shape, progress bar colors, text size and android 12+ window blur.",
         code: '"floating": {\n  "bubble": ["#CC161420", "#CC241830"],\n  "corner": 22,\n  "tail": false,\n  "coverShape": "rounded"\n}',
         href: "#modules-floating",
-        go: "Open Floating, Sheets & App BG",
+        go: "check out floating, sheets & app bg",
       },
       lock: {
-        title: "Custom Lock Screen Player",
+        title: "Lock screen player",
         keys: ["lockScreen", "lockScreens"],
-        fmt: "ZIP or link",
-        desc: "Uses the same player block/keyframe format to build up to 6 lock screen layouts. Mochy automatically strips chevron menus, drag handles, and sub-pages for keyguard safety.",
+        fmt: "zip or link",
+        desc: "uses the exact same player blocks and keyframes to build up to 6 lock screen layouts. mochy automaticaly strips chevron menus, drag handles and sub pages so your lock screen stays safe.",
         code: '"lockScreen": {\n  "id": "minimal-lock",\n  "name": "Minimal Lock",\n  "blocks": [\n    { "type": "cover", "size": 0.6 },\n    { "type": "title" }, { "type": "controls" }\n  ]\n}',
         href: "#modules-player--lock-screen-players",
-        go: "Open Lock Screen Players",
+        go: "check out lock screen players",
       },
       sheet: {
-        title: "Native Bottom Sheets & Menu Style",
+        title: "Native bottom sheets & menus",
         keys: ["sheet", "menu", "sheetPage"],
-        fmt: "ZIP or link",
-        desc: "sheet restyles Mochy's built-in bottom sheets globally (legibility-clamped to >=86% opacity). sheetPage pops any of your custom pages inside a modal bottom sheet.",
+        fmt: "zip or link",
+        desc: "sheet recolors mochy's built in bottom sheets evrywhere (clamped to at least 86% opacity so text stays readable). sheetPage pops any of your custm pages inside a bottom sheet.",
         code: '"sheet": {\n  "surface": "#EB15151C",\n  "rowSurface": "#1CFFFFFF",\n  "corner": 28\n}',
         href: "#modules-floating--bubble-menu-and-native-sheets",
-        go: "Open Native Sheets & Bubble Menu",
+        go: "check out native sheets & menus",
       },
       catalog: {
-        title: "Full Catalog & Online Services (.mochypck)",
+        title: "Whole catalog & online stuff (.mochypck)",
         keys: ["CatalogModule", "CoverModule", "CanvasModule"],
-        fmt: ".mochypck (compiled Kotlin)",
-        desc: "Mochy ships offline by default (BYOS). A .mochypck binary pack bundles Kotlin providers for Search, Home, Artist/Album/Playlist pages, Streams, Lyrics, Covers, Canvas, and Account Sync.",
+        fmt: ".mochypck (compiled kotlin)",
+        desc: "mochy ships offline by defualt (BYOS). a .mochypck pack bundles kotlin providers for search, home, artist/album/playlist pages, streams, lyrics, covers, animated canvas and account sync.",
         code: '{\n  "id": "example.pack",\n  "providers": [{\n    "id": "example.catalog",\n    "capabilities": ["catalog", "search", "audio"],\n    "entryClass": "com.example.MyCatalog"\n  }]\n}',
         href: "#packs",
-        go: "Open Module Packs (.mochypck)",
+        go: "check out module packs",
       },
       streams: {
-        title: "HTTP Song Source (Web Module)",
-        keys: ["resources: search, stream", "domains"],
-        fmt: "HTTPS server (or local HTTP)",
-        desc: "Answer three plain GET endpoints (/manifest.json, /search, /stream/{id}). Mochy matches the exact recording with TrackMatcher and plays the stream through Audio Lab.",
+        title: "HTTP song source (web module)",
+        keys: ["resources : search, stream", "domains"],
+        fmt: "https server (or local http)",
+        desc: "answer three plain GET endpoints (/manifest.json, /search and /stream/{id}). mochy picks the exact studio recording with TrackMatcher and plays it thru audio lab.",
         code: '{\n  "id": "my-flac",\n  "resources": ["search", "stream"],\n  "domains": ["audio.example.org"]\n}',
         href: "#modules-web",
-        go: "Open Song Sources (HTTP)",
+        go: "check out song sources",
       },
       lyricsmeta: {
-        title: "Lyrics & Song Info Providers",
-        keys: ["resources: lyrics, metadata"],
-        fmt: "HTTPS server, JS script, or .mochypck",
-        desc: "Answer /lyrics with LRC (line-synced, word-synced, duets, background vocals) and /metadata with genres, release date, credits, label, coverUrl, and song story.",
+        title: "Lyrics & song info servers",
+        keys: ["resources : lyrics, metadata"],
+        fmt: "https server, js script or .mochypck",
+        desc: "answer /lyrics with LRC (line synced, word synced, duets, bg vocals) and /metadata with genres, release date, writers, producers, label, coverUrl and what the song is about.",
         code: '{\n  "id": "my-lyrics-info",\n  "resources": ["lyrics", "metadata"]\n}',
         href: "#modules-lyrics",
-        go: "Open Lyrics & Song Info",
+        go: "check out lyrics & song info",
       },
       audiofx: {
-        title: "Mixer Audio FX (LiveProg & Native)",
+        title: "Mixer audio effects",
         keys: ["audio", ".eel", "mochy_fx.h"],
-        fmt: "ZIP (.eel) or signed code ZIP (.so)",
-        desc: "Drop custom DSP effects into Audio FX -> Mixer. Anyone can ship sandboxed LiveProg (.eel) scripts with auto-generated knobs and presets. Heavy multi-channel/bitstream C++ DSP uses mochy_fx.h.",
+        fmt: "zip (.eel) or signed code zip (.so)",
+        desc: "drop your own DSP effects straight into audio fx -> mixer. anyone can ship sandboxed LiveProg (.eel) scripts with auto sliders and presets. heavy multi channel C++ DSP uses mochy_fx.h.",
         code: '"audio": [{\n  "id": "tape",\n  "name": "Tape Warmth",\n  "script": "dsp/tape.eel"\n}]',
         href: "#modules-audio",
-        go: "Open Audio FX",
+        go: "check out audio fx",
       },
       js: {
-        title: "JS Modules Scripts & Code ZIPs",
-        keys: ["searchTracks", "getTrackStreamUrl", "code: module.apk"],
-        fmt: ".js file/zip or module.apk in ZIP",
-        desc: "Run sandboxed JavaScript (QuickJS) inside JS Modules with zero server hosting, or bundle compiled Kotlin against :modules:api inside a reviewed community/signed ZIP.",
+        title: "JS scripts & code zips",
+        keys: ["searchTracks", "getTrackStreamUrl", "code : module.apk"],
+        fmt: ".js file/zip or module.apk in zip",
+        desc: "run sandboxed javascript (QuickJS) inside JS Modules with zero server hosting, or pack compiled kotlin against :modules:api inside a reviewed code zip.",
         code: 'module.exports = {\n  async searchTracks(query, limit, ctx) { ... },\n  async getTrackStreamUrl(id, quality, ctx) { ... }\n};',
         href: "#modules-js",
-        go: "Open JS Scripts & Code ZIPs",
+        go: "check out js scripts & code zips",
       },
     };
 
@@ -784,19 +784,19 @@
       var docLinks = [];
 
       if (isPack) {
-        pkgTitle = "Compiled .mochypck Pack (Kotlin + mochypck CLI)";
-        pkgDesc = "Use a .mochypck when you need full offline/online Kotlin code, custom catalog browsing, covers, canvas, or bundled UI zips.";
+        pkgTitle = "Compiled .mochypck pack (kotlin + mochypck CLI)";
+        pkgDesc = "go with a .mochypck when you need real kotlin code, a whole catalog, covers, canvas or bundled UI zips.";
         treeLines = [
           "my-pack/",
           "├── pack.json",
           "├── assets/",
           "│   └── icon.png",
-          "└── app/ (Android module -> app-release.apk)",
+          "└── app/ (android module -> app-release.apk)",
           "    └── src/main/",
           "        ├── assets/mochy-domains.txt",
           "        └── kotlin/.../MyProvider.kt",
           "",
-          "Output: my-pack.mochypck",
+          "output : my-pack.mochypck",
         ];
         manifest = {
           id: "you.my_pack",
@@ -815,12 +815,12 @@
           }],
         };
         docLinks = [
-          { href: "#packs", label: "How Packs Work" },
-          { href: "#packs-make", label: "Build a Pack (Kotlin & pack.json)" },
+          { href: "#packs", label: "how packs work" },
+          { href: "#packs-make", label: "build a pack" },
         ];
       } else if (isJs) {
-        pkgTitle = "JavaScript Script for JS Modules (No Server Needed)";
-        pkgDesc = "Runs inside JS Modules (QuickJS sandbox). Ship a single .js file or a .zip with index.json.";
+        pkgTitle = "JavaScript script for JS Modules (no server needed)";
+        pkgDesc = "runs right inside JS Modules in a sandbox. ship one .js file or a .zip with index.json.";
         treeLines = [
           "my-scripts.zip",
           "├── index.json",
@@ -836,26 +836,26 @@
           }],
         };
         docLinks = [
-          { href: "#modules-js", label: "JS Scripts & Code ZIPs" },
-          { href: "#modules-test", label: "Testing & Debugging" },
+          { href: "#modules-js", label: "js scripts & code zips" },
+          { href: "#modules-test", label: "testing it" },
         ];
       } else {
         if (hasHttp && !hasZipAssets && !selected.look) {
-          pkgTitle = "Web Module (HTTPS Server — paste URL in Mochy)";
-          pkgDesc = "Serve /manifest.json plus your chosen GET endpoints. No zip needed unless you also want to share it as a file.";
+          pkgTitle = "Web module (HTTPS server, people just paste your link)";
+          pkgDesc = "serve /manifest.json plus the GET endpoints you picked. no zip needed unless you wanna hand it out as a file too.";
         } else if (hasHttp) {
-          pkgTitle = "Hybrid ZIP + HTTPS Server (.mochyymodule.zip)";
-          pkgDesc = "Your ZIP holds local assets (fonts, shaders, layouts) and points to your HTTPS server via \"url\".";
+          pkgTitle = "Hybrid zip + HTTPS server (.mochyymodule.zip)";
+          pkgDesc = "your zip holds local stuff (fonts, shaders, layouts) and points to your server with \"url\".";
         } else {
-          pkgTitle = "Local ZIP Module (.mochyymodule.zip — 100% offline)";
-          pkgDesc = "Plain JSON + assets unpacked on the phone. Zero server required, zero untrusted code.";
+          pkgTitle = "Local zip module (.mochyymodule.zip, 100% offline)";
+          pkgDesc = "just plain json and assets unpacked on the phone. no server, no untrusted code.";
         }
 
         manifest = {
           id: "my-module",
           name: "My Module",
           version: "1.0",
-          description: "Short summary of what this module adds",
+          description: "what this module adds",
           author: "you",
           icon: "icon.png",
         };
@@ -867,21 +867,21 @@
 
         if (hasHttp) {
           var res = [];
-          if (selected.songs) { res.push("search", "stream"); treeLines.push("├── GET /search?q=...", "├── GET /stream/{id}"); docLinks.push({ href: "#modules-web", label: "Song Sources (HTTP)" }); }
-          if (selected.lyrics) { res.push("lyrics"); treeLines.push("├── GET /lyrics?title=..."); docLinks.push({ href: "#modules-lyrics", label: "Lyrics & Song Info" }); }
-          if (selected.meta) { res.push("metadata"); treeLines.push("├── GET /metadata?title=..."); if (!selected.lyrics) docLinks.push({ href: "#modules-lyrics", label: "Lyrics & Song Info" }); }
+          if (selected.songs) { res.push("search", "stream"); treeLines.push("├── GET /search?q=...", "├── GET /stream/{id}"); docLinks.push({ href: "#modules-web", label: "song sources" }); }
+          if (selected.lyrics) { res.push("lyrics"); treeLines.push("├── GET /lyrics?title=..."); docLinks.push({ href: "#modules-lyrics", label: "lyrics & song info" }); }
+          if (selected.meta) { res.push("metadata"); treeLines.push("├── GET /metadata?title=..."); if (!selected.lyrics) docLinks.push({ href: "#modules-lyrics", label: "lyrics & song info" }); }
           if (hasZipAssets || selected.look) manifest.url = "https://your-server.example";
           manifest.resources = res;
           manifest.domains = ["cdn.your-server.example"];
         }
         if (selected.look) {
           manifest.look = { pureBlack: "true", accentColor: "#F5E27A", thumbnailCornerRadius: "12" };
-          docLinks.push({ href: "#modules-look", label: "Look Settings, Fonts & Theme" });
+          docLinks.push({ href: "#modules-look", label: "look, fonts & theme" });
         }
         if (selected.font) {
           manifest.font = { regular: "fonts/Main-Regular.ttf", bold: "fonts/Main-Bold.ttf", scope: "app" };
           treeLines.push("├── fonts/Main-Regular.ttf");
-          if (!selected.look) docLinks.push({ href: "#modules-look--fonts", label: "Fonts" });
+          if (!selected.look) docLinks.push({ href: "#modules-look--fonts", label: "fonts" });
         }
         if (selected.player) {
           manifest.player = {
@@ -897,16 +897,16 @@
               { type: "space", grow: true },
             ],
           };
-          docLinks.push({ href: "#modules-player", label: "Player Layout & Blocks" });
+          docLinks.push({ href: "#modules-player", label: "player layout & blocks" });
         }
         if (selected.glass) {
           manifest.glass = { shader: "shaders/glass.agsl", blur: 7, margin: 22 };
           treeLines.push("├── shaders/glass.agsl");
-          docLinks.push({ href: "#modules-glass", label: "Glass, Nav Bar & Mini" });
+          docLinks.push({ href: "#modules-glass", label: "glass, nav bar & mini" });
         }
         if (selected.bar) {
           manifest.bar = { tabs: ["home", "search", "library", "settings"], labels: "selected" };
-          if (!selected.glass) docLinks.push({ href: "#modules-glass--custom-nav-bar", label: "Custom Nav Bar" });
+          if (!selected.glass) docLinks.push({ href: "#modules-glass--custom-nav-bar", label: "custom nav bar" });
         }
         if (selected.pages) {
           manifest.pages = [{
@@ -915,18 +915,18 @@
             inSettings: true,
             blocks: [{ type: "heading", text: "Hello" }, { type: "songs", source: "recent", layout: "row" }],
           }];
-          docLinks.push({ href: "#modules-pages", label: "Custom Pages & Live Blocks" });
+          docLinks.push({ href: "#modules-pages", label: "custom pages" });
         }
         if (selected.overlay) {
           manifest.overlay = { kind: "rain", amount: 0.6 };
-          docLinks.push({ href: "#modules-overlay", label: "Your Own Overlay" });
+          docLinks.push({ href: "#modules-overlay", label: "overlays & openings" });
         }
         if (selected.audio) {
           manifest.audio = [{ id: "warmth", name: "Tape Warmth", script: "dsp/warmth.eel" }];
           treeLines.push("├── dsp/warmth.eel");
-          docLinks.push({ href: "#modules-audio", label: "Audio FX (.eel)" });
+          docLinks.push({ href: "#modules-audio", label: "audio fx (.eel)" });
         }
-        docLinks.push({ href: "#modules-manifest", label: "manifest.json Reference" });
+        docLinks.push({ href: "#modules-manifest", label: "manifest.json guide" });
       }
 
       metaEl.innerHTML = "<b>" + pkgTitle + "</b><span>" + pkgDesc + "</span>";
@@ -995,15 +995,15 @@
         html +=
           '<div class="pipe-row' + (p.on ? "" : " off") + '">' +
           "<b>" + (idx + 1) + ". " + p.name + "</b>" +
-          '<button type="button" class="mini-btn" data-sp-toggle="' + idx + '">' + (p.on ? "Enabled" : "Off") + "</button>" +
+          '<button type="button" class="mini-btn" data-sp-toggle="' + idx + '">' + (p.on ? "on" : "off") + "</button>" +
           '<select data-sp-out="' + idx + '">' +
             '<option value="ok"' + (p.outcome === "ok" ? " selected" : "") + '>200 OK (FLAC 44.1 kHz)</option>' +
-            '<option value="404"' + (p.outcome === "404" ? " selected" : "") + '>404 / No TrackMatcher match</option>' +
-            '<option value="timeout"' + (p.outcome === "timeout" ? " selected" : "") + '>Timeout (&gt;12s -> cooldown 10m)</option>' +
-            '<option value="enc"' + (p.outcome === "enc" ? " selected" : "") + '>Encrypted stream (skipped)</option>' +
-            '<option value="rate"' + (p.outcome === "rate" ? " selected" : "") + '>384 kHz (decoder unsupported)</option>' +
+            '<option value="404"' + (p.outcome === "404" ? " selected" : "") + '>404 or no match</option>' +
+            '<option value="timeout"' + (p.outcome === "timeout" ? " selected" : "") + '>timed out (&gt;12s, waits 10 min)</option>' +
+            '<option value="enc"' + (p.outcome === "enc" ? " selected" : "") + '>encrypted stream (skipped)</option>' +
+            '<option value="rate"' + (p.outcome === "rate" ? " selected" : "") + '>384 kHz (phone cant decode it)</option>' +
           "</select>" +
-          (idx > 0 ? '<button type="button" class="mini-btn" data-sp-up="' + idx + '">Move up</button>' : "") +
+          (idx > 0 ? '<button type="button" class="mini-btn" data-sp-up="' + idx + '">move up</button>' : "") +
           "</div>";
       });
       html += '</div><div class="pipe-trace">';
@@ -1011,24 +1011,24 @@
       songProviders.forEach(function (p) {
         if (won) return;
         if (!p.on) {
-          html += '<div class="trace-line"><span class="trace-tag">SKIP</span><span>' + p.name + " is switched off (absent from provider order).</span></div>";
+          html += '<div class="trace-line"><span class="trace-tag">SKIP</span><span>' + p.name + " is switched off so mochy skips right past it.</span></div>";
           return;
         }
         if (p.outcome === "ok") {
           won = true;
-          html += '<div class="trace-line"><span class="trace-tag ok">PLAY</span><span>' + p.name + " -> /search -> TrackMatcher matched -> /stream/{id} -> decoder OK -> plays through Audio Lab.</span></div>";
+          html += '<div class="trace-line"><span class="trace-tag ok">PLAY</span><span>' + p.name + " -> /search -> TrackMatcher matched -> /stream/{id} -> decoder ok -> plays thru audio lab.</span></div>";
         } else if (p.outcome === "404") {
-          html += '<div class="trace-line"><span class="trace-tag warn">NEXT</span><span>' + p.name + " -> no studio match found. Trying next provider...</span></div>";
+          html += '<div class="trace-line"><span class="trace-tag warn">NEXT</span><span>' + p.name + " -> didnt find the studio song. trying the next one...</span></div>";
         } else if (p.outcome === "timeout") {
-          html += '<div class="trace-line"><span class="trace-tag err">WAIT</span><span>' + p.name + " -> timed out after 12s (paused for 10 min; 15s for local HTTP). Falling back...</span></div>";
+          html += '<div class="trace-line"><span class="trace-tag err">WAIT</span><span>' + p.name + " -> took over 12s (paused for 10 min, or 15s for local http). falling back...</span></div>";
         } else if (p.outcome === "enc") {
-          html += '<div class="trace-line"><span class="trace-tag warn">SKIP</span><span>' + p.name + ' -> returned "encrypted": true (no keys). Falling back...</span></div>';
+          html += '<div class="trace-line"><span class="trace-tag warn">SKIP</span><span>' + p.name + ' -> sent "encrypted" : true (mochy has no keys). falling back...</span></div>';
         } else {
-          html += '<div class="trace-line"><span class="trace-tag warn">SKIP</span><span>' + p.name + " -> phone decoder refused sample rate (retries Lossless, then falls back).</span></div>";
+          html += '<div class="trace-line"><span class="trace-tag warn">SKIP</span><span>' + p.name + " -> phone decoder cant play that sample rate (tries lossless once, then falls back).</span></div>";
         }
       });
       if (!won) {
-        html += '<div class="trace-line"><span class="trace-tag err">STOP</span><span>No active provider returned a playable stream.</span></div>';
+        html += '<div class="trace-line"><span class="trace-tag err">STOP</span><span>none of the active providers gave back a playable stream.</span></div>';
       }
       html += "</div>";
       stageEl.innerHTML = html;
@@ -1064,19 +1064,19 @@
         html +=
           '<div class="pipe-row' + (l.on ? "" : " off") + '">' +
           "<b>#" + (idx + 1) + " " + l.name + "</b>" +
-          '<button type="button" class="mini-btn" data-lk-toggle="' + idx + '">' + (l.on ? "Enabled" : "Off") + "</button>" +
-          (idx > 0 ? '<button type="button" class="mini-btn" data-lk-up="' + idx + '">Raise to top</button>' : "") +
+          '<button type="button" class="mini-btn" data-lk-toggle="' + idx + '">' + (l.on ? "on" : "off") + "</button>" +
+          (idx > 0 ? '<button type="button" class="mini-btn" data-lk-up="' + idx + '">put on top</button>' : "") +
           '<span style="font-size:12.5px;color:var(--soft)">' + tags + "</span>" +
           "</div>";
       });
       html += "</div>";
 
-      var winners = { glass: "Mochy frost", font: "Inter (default)", accentColor: "User's accent", players: [] };
+      var winners = { glass: "mochy frost", font: "Inter (defualt)", accentColor: "your own accent", players: [] };
       looks.forEach(function (l) {
         if (!l.on) return;
-        if (l.sets.glass && winners.glass === "Mochy frost") winners.glass = l.sets.glass + " (from " + l.name + ")";
-        if (l.sets.font && winners.font === "Inter (default)") winners.font = l.sets.font + " (from " + l.name + ")";
-        if (l.sets.accentColor && winners.accentColor === "User's accent") winners.accentColor = l.sets.accentColor + " (from " + l.name + ")";
+        if (l.sets.glass && winners.glass === "mochy frost") winners.glass = l.sets.glass + " (from " + l.name + ")";
+        if (l.sets.font && winners.font === "Inter (defualt)") winners.font = l.sets.font + " (from " + l.name + ")";
+        if (l.sets.accentColor && winners.accentColor === "your own accent") winners.accentColor = l.sets.accentColor + " (from " + l.name + ")";
         if (l.sets.player) winners.players.push(l.sets.player + " (" + l.name + ")");
       });
 
@@ -1084,8 +1084,8 @@
         '<div class="pipe-trace">' +
         '<div class="trace-line"><span class="trace-tag win">GLASS</span><span>' + winners.glass + "</span></div>" +
         '<div class="trace-line"><span class="trace-tag win">FONT</span><span>' + winners.font + "</span></div>" +
-        '<div class="trace-line"><span class="trace-tag win">ACCENT</span><span>' + winners.accentColor + " (user manual edit still overrides)</span></div>" +
-        '<div class="trace-line"><span class="trace-tag ok">PLAYERS</span><span>' + (winners.players.length ? winners.players.join(" + ") + " — players never overwrite each other in the style picker." : "Built-in styles only.") + "</span></div>" +
+        '<div class="trace-line"><span class="trace-tag win">ACCENT</span><span>' + winners.accentColor + " (if you change it by hand, yours still wins)</span></div>" +
+        '<div class="trace-line"><span class="trace-tag ok">PLAYERS</span><span>' + (winners.players.length ? winners.players.join(" + ") + ", players never cover each other in the style picker." : "just built in styles.") + "</span></div>" +
         "</div>";
       stageEl.innerHTML = html;
 
@@ -1114,21 +1114,21 @@
       var html =
         '<div class="pipe-list">' +
           '<div class="pipe-row">' +
-            "<b>Audio FX Module (.eel)</b>" +
-            '<button type="button" class="mini-btn" data-fx="enabled">Module: ' + (fxState.enabled ? "On" : "Off") + "</button>" +
-            '<button type="button" class="mini-btn" data-fx="bypass">Effect Bypass: ' + (fxState.bypass ? "Bypassed" : "Active") + "</button>" +
-            '<button type="button" class="mini-btn" data-fx="overload">Simulate Slow DSP: ' + (fxState.overload ? "Too slow" : "Realtime OK") + "</button>" +
+            "<b>Audio FX module (.eel)</b>" +
+            '<button type="button" class="mini-btn" data-fx="enabled">module : ' + (fxState.enabled ? "on" : "off") + "</button>" +
+            '<button type="button" class="mini-btn" data-fx="bypass">bypass : ' + (fxState.bypass ? "bypassed" : "active") + "</button>" +
+            '<button type="button" class="mini-btn" data-fx="overload">slow script : ' + (fxState.overload ? "too slow" : "keeping up") + "</button>" +
           "</div>" +
         "</div>" +
         '<div class="pipe-trace">' +
-          '<div class="trace-line"><span class="trace-tag ok">INPUT</span><span>Decoded PCM audio enters Mixer Bus -> @block / @sample.</span></div>' +
+          '<div class="trace-line"><span class="trace-tag ok">INPUT</span><span>decoded audio goes into your mixer bus -> @block / @sample.</span></div>' +
           (!fxState.enabled
-            ? '<div class="trace-line"><span class="trace-tag">DRY</span><span>Module is off -> effect passes dry audio through cleanly until re-enabled.</span></div>'
+            ? '<div class="trace-line"><span class="trace-tag">DRY</span><span>module is off -> dry audio passes straight thru till you flip it back on.</span></div>'
             : fxState.bypass
-              ? '<div class="trace-line"><span class="trace-tag">BYPASS</span><span>Effect bypassed with click-free crossfade to dry signal.</span></div>'
+              ? '<div class="trace-line"><span class="trace-tag">BYPASS</span><span>effect bypassed with a smooth fade so nothing clicks.</span></div>'
               : fxState.overload
-                ? '<div class="trace-line"><span class="trace-tag warn">PAUSED</span><span>Script missed realtime audio deadline -> Mochy auto-pauses it with a Resume button on its card (no audio crash).</span></div>'
-                : '<div class="trace-line"><span class="trace-tag win">DSP</span><span>LiveProg .eel runs sandboxed (NaN/Inf samples muted) -> Master Bus -> Output.</span></div>') +
+                ? '<div class="trace-line"><span class="trace-tag warn">PAUSED</span><span>script couldnt keep up in real time -> mochy auto pauses it with a resume button on its card (no crash).</span></div>'
+                : '<div class="trace-line"><span class="trace-tag win">DSP</span><span>LiveProg .eel runs sandboxed (NaN or Inf samples get muted) -> master bus -> output.</span></div>') +
         "</div>";
       stageEl.innerHTML = html;
 
@@ -1180,7 +1180,7 @@
         html += '<div class="pl-meta"><b>Track Title</b><span>Artist Name</span></div>';
       } else {
         html += '<div class="pl-mini-row"><div class="pl-mini-cov"></div><div class="pl-meta"><b>Track Title</b><span>Artist Name</span></div></div>';
-        html += '<div class="pl-lyr"><div>previous line faded</div><b>current sung line lit</b><div>next line coming up</div></div>';
+        html += '<div class="pl-lyr"><div>last line faded</div><b>line being sung rn</b><div>next line coming up</div></div>';
       }
       html += '<div class="pl-prog"><i></i></div>';
       html += '<div class="pl-ctrls"><span>&lt;&lt;</span><span class="play">' + (st.paused ? "&#9654;" : "||") + "</span><span>&gt;&gt;</span></div>";
@@ -1265,7 +1265,7 @@
       if (mode === "expanded") {
         stageEl.innerHTML =
           '<div class="chrome-bg-lines"><i></i><i></i><i></i></div>' +
-          '<div class="chrome-pill ' + cls + '"><span>Cover · Song Title — Artist</span><span>&lt;&lt; &nbsp;||&nbsp; &gt;&gt;</span></div>' +
+          '<div class="chrome-pill ' + cls + '"><span>Cover · Song Title, Artist</span><span>&lt;&lt; &nbsp;||&nbsp; &gt;&gt;</span></div>' +
           '<div class="chrome-pill ' + cls + '"><span style="color:var(--yellow)">Home</span><span>Search</span><span>Library</span><span>Settings</span></div>';
       } else {
         stageEl.innerHTML =
@@ -1278,11 +1278,11 @@
       }
 
       var notes = {
-        frost: "Mochy's default frost (bottomBar: FROSTED). Runs natively on Android 12+.",
-        glass: "Custom AGSL glass (glass.agsl). Native RuntimeShader on Android 13+, automatic GLES 3.0 + Dual-Kawase fallback on Android 10-12.",
-        fb: "Android 7-9 fallback (glass.fallback tint/rim/sheen). Zero backdrop capture overhead on older devices.",
+        frost: "mochy's defualt frost (bottomBar : FROSTED). runs natively on android 12+.",
+        glass: "your own agsl glass (glass.agsl). runs natively on android 13+, and automaticaly falls back to gles 3.0 + dual kawase on android 10 to 12.",
+        fb: "android 7 to 9 fallback (glass.fallback tint, rim and sheen). zero backdrop capture overhead on older phones.",
       };
-      noteEl.textContent = notes[mat] + (mode === "collapsed" ? " Scroll collapse active (bar.collapse.onScroll + mergeMini + standalone)." : "");
+      noteEl.textContent = notes[mat] + (mode === "collapsed" ? " scroll collapse is on (bar.collapse.onScroll + mergeMini + standalone)." : "");
     }
 
     matBtns.forEach(function (b) { b.addEventListener("click", function () { mat = b.dataset.chMat; render(); }); });
@@ -1307,34 +1307,34 @@
         req: "GET /search?q=benny%20blanco%20eastside&title=Eastside&artist=benny%20blanco&quality=LOSSLESS\nAccept: application/json\nUser-Agent: Mochy",
         res: '{\n  "tracks": [{\n    "id": "123",\n    "title": "Eastside",\n    "artist": "benny blanco, Halsey, Khalid",\n    "duration": 173,\n    "isrc": "USUM71809132"\n  }]\n}\n\n// then GET /stream/123?quality=LOSSLESS ->\n{\n  "url": "https://audio.example.org/123.flac",\n  "codec": "flac",\n  "quality": "LOSSLESS",\n  "sampleRate": 44100,\n  "bitDepth": 16\n}',
         steps: [
-          { tag: "ok", lbl: "HOST", text: "audio.example.org is listed in manifest.domains -> allowed over HTTPS." },
-          { tag: "ok", lbl: "MATCH", text: "TrackMatcher compares title, lead artist, ISRC, and duration (173s) so remixes/live cuts never win." },
-          { tag: "win", lbl: "PLAY", text: "Phone supports 44.1 kHz 16-bit FLAC -> Media3 streams with byte-range seeking and Audio Lab effects." },
+          { tag: "ok", lbl: "HOST", text: "audio.example.org is listed in manifest.domains so mochy lets it thru over https." },
+          { tag: "ok", lbl: "MATCH", text: "TrackMatcher checks title, main artist, isrc and length (173s) so remixes or live cuts dont sneak in." },
+          { tag: "win", lbl: "PLAY", text: "phone can decode 44.1 kHz 16 bit flac -> streams with seeking and all your audio lab effects still on." },
         ],
       },
       atmos: {
         req: "GET /search?q=artist%20track&quality=LOSSLESS&atmos=auto\nAccept: application/json",
         res: '{\n  "tracks": [\n    { "id": "s1", "title": "Track", "artist": "Artist", "duration": 210 },\n    { "id": "a1", "title": "Track", "artist": "Artist", "duration": 210, "atmos": true, "audioMode": "DOLBY_ATMOS" }\n  ]\n}',
         steps: [
-          { tag: "ok", lbl: "DECODER", text: "Mochy only sends atmos=auto when the phone has an E-AC-3 JOC or E-AC-3 decoder." },
-          { tag: "win", lbl: "PICK", text: "With Dolby Atmos enabled on the module's page, Mochy selects row a1 (atmos: true) and badges it DOLBY ATMOS." },
-          { tag: "warn", lbl: "STEREO", text: "With Stereo selected, row s1 is picked instead." },
+          { tag: "ok", lbl: "DECODER", text: "mochy only sends atmos=auto when the phone actualy has an E-AC-3 JOC or E-AC-3 decoder." },
+          { tag: "win", lbl: "PICK", text: "with dolby atmos turned on, mochy picks row a1 (atmos : true) and badges it DOLBY ATMOS." },
+          { tag: "warn", lbl: "STEREO", text: "with stereo picked, it goes with row s1 insted." },
         ],
       },
       lyrics: {
         req: "GET /lyrics?title=Eastside&artist=benny%20blanco%2C%20Halsey&album=Eastside&duration=173&isrc=USUM71809132",
         res: '{\n  "syncedLyrics": "[00:12.34]<00:12.34> When <00:12.60> I <00:12.82> was <00:13.05> young"\n}',
         steps: [
-          { tag: "ok", lbl: "RACE", text: "Asked in parallel with all other active lyrics sources." },
-          { tag: "win", lbl: "GRADE", text: "Word-synced (<mm:ss.xx>) beats line-synced ([mm:ss.xx]) beats plainLyrics." },
+          { tag: "ok", lbl: "RACE", text: "mochy asks all your active lyrics sources at the same time." },
+          { tag: "win", lbl: "GRADE", text: "word synced (<mm:ss.xx>) beats line synced ([mm:ss.xx]) beats plainLyrics." },
         ],
       },
       blocked: {
-        req: "GET /stream/123 -> returns url: https://unlisted-cdn.example/123.flac",
+        req: "GET /stream/123 -> returns url : https://unlisted-cdn.example/123.flac",
         res: '{\n  "url": "https://unlisted-cdn.example/123.flac",\n  "codec": "flac"\n}',
         steps: [
-          { tag: "err", lbl: "403", text: "unlisted-cdn.example is not the server host and not in manifest.domains -> blocked by ModuleUrlGuard." },
-          { tag: "warn", lbl: "FIX", text: 'Add "unlisted-cdn.example" to "domains": [...] in manifest.json (exact HTTPS hostnames, no wildcards).' },
+          { tag: "err", lbl: "403", text: "unlisted-cdn.example isnt your server host and isnt in manifest.domains -> blocked by ModuleUrlGuard." },
+          { tag: "warn", lbl: "FIX", text: 'add "unlisted-cdn.example" to "domains" in manifest.json (exact https hostnames, no wildcards).' },
         ],
       },
     };

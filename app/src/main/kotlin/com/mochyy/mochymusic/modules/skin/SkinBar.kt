@@ -3,8 +3,11 @@
 package com.mochyy.mochymusic.modules.skin
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.min
 
 @Immutable
 data class SkinBar(
@@ -43,7 +46,40 @@ data class SkinBar(
     val pillOverflow: Boolean = false,
     /** when true, omits forcing a dedicated Settings tab in the bar (Settings stays reachable via header profile & Home long-press) */
     val settingsInHeader: Boolean = false,
-)
+    /** gone from the screen, with only [handle] left to reach the tabs by */
+    val hidden: Boolean = false,
+    val handle: BarHandle = BarHandle(),
+    /** the room kept along the bottom of the screen for it, null for mochy's own */
+    val room: Dp? = null,
+    /** its own width, or as wide as its tabs at [tabWidth] each, instead of the screen's less its sides */
+    val width: Dp? = null,
+    val tabWidth: Dp? = null,
+    val align: SkinAlign = SkinAlign.Center,
+    /** stuck to the bottom of the screen and running under the gesture bar instead of floating over it */
+    val edge: Boolean = false,
+    /** tabs may stick out of the bar's shape */
+    val overflow: Boolean = false,
+    val image: BarImage? = null,
+    val border: Dp = 0.dp,
+    val borderColor: SkinColor? = null,
+    val labelSize: Float = 10f,
+    val labelWeight: FontWeight = FontWeight.SemiBold,
+    /** how the whole bar moves, and how each of its tabs does */
+    val motion: BarMotion? = null,
+    val tabMotion: BarMotion? = null,
+    val idleAfterMs: Int = 3000,
+    /** the module's own blocks in place of the tabs, laid out in a row like its mini player's */
+    val layout: SkinPlayer? = null,
+) {
+    /** folding into orbs needs the plain floating bar across the screen */
+    val folds: Boolean get() = collapse != null && !edge && width == null && tabWidth == null && layout == null
+
+    /** how tall it's drawn at [factor]: a bar that names its own room may fill it, the rest fit the room mochy keeps */
+    fun drawnHeight(factor: Float): Dp = min(height * factor, room ?: 64.dp)
+
+    /** how far down its room it starts */
+    fun topGap(factor: Float): Dp = if (edge) 0.dp else room?.let { ((it - drawnHeight(factor)) / 2).coerceAtLeast(0.dp) } ?: 8.dp
+}
 
 /** scroll-reactive compact bottom bar behavior: folds tabs into an active-tab circle + inline mini player + optional detached tab pill */
 @Immutable
@@ -63,7 +99,22 @@ data class BarCollapseConfig(
 
 /** one tab: one of mochy's pages or one of the module's own, its pictures (unlit and lit) and its words */
 @Immutable
-data class SkinBarTab(val target: BarTarget, val icon: String?, val iconOn: String?, val label: String?)
+data class SkinBarTab(
+    val target: BarTarget,
+    val icon: String?,
+    val iconOn: String?,
+    val label: String?,
+    /** this tab's own picture size, colours and ground, where it differs from the rest */
+    val size: Dp? = null,
+    val color: SkinColor? = null,
+    val active: SkinColor? = null,
+    val fill: SkinColor? = null,
+    val corner: Dp? = null,
+    /** how far it stands above the others */
+    val raise: Dp = 0.dp,
+    /** in place of the bar's tabMotion */
+    val motion: BarMotion? = null,
+)
 
 @Immutable
 sealed interface BarTarget {
@@ -72,6 +123,8 @@ sealed interface BarTarget {
     data class Page(val id: String) : BarTarget
     /** an allowlisted safe Mochy route (e.g. history, stats, mochy_settings, audio_lab, auto_playlist/liked) */
     data class Route(val route: String) : BarTarget
+    /** does something to the music instead of opening a page */
+    data class Action(val kind: ButtonKind) : BarTarget
 }
 
 enum class BarLabels { Never, Selected, Always }

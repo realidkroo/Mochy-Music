@@ -44,7 +44,7 @@ internal fun ProviderDetails(entry: ModuleEntry) {
         var enabled by remember(entry.id) { mutableStateOf(prefs.getBoolean(entry.id, false)) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.module_auto_web), color = Color.White, modifier = Modifier.weight(1f))
-            androidx.compose.material3.Switch(checked = enabled, onCheckedChange = {
+            com.mochyy.mochymusic.ui.component.AppSwitch(checked = enabled, onCheckedChange = {
                 enabled = it
                 prefs.edit().putBoolean(entry.id, it).apply()
             })
@@ -103,7 +103,7 @@ internal fun ProviderDetails(entry: ModuleEntry) {
             permissions.forEach { (host, allowed) ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(host, modifier = Modifier.weight(1f), color = Color.White, fontSize = 14.sp)
-                    androidx.compose.material3.Switch(checked = allowed, onCheckedChange = { on ->
+                    com.mochyy.mochymusic.ui.component.AppSwitch(checked = allowed, onCheckedChange = { on ->
                         if (on) askToAllow(host) else {
                             ModuleTraffic.setAllowed(entry.id, host, false, policyKey)
                             permissions = ModuleTraffic.hosts(entry.id)

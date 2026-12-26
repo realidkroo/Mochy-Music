@@ -50,6 +50,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import android.os.Build
@@ -391,6 +392,12 @@ private fun PlayerSheet(
     val cardLook = FlagshipCardLook
     StudioCameraEffect(studio, studioCapture, studioPieces, barStyle)
     val barLiftedState = remember { derivedStateOf { studioPieces.liftedPart == LiftedPart.BAR } }
+    val controlsTint = rememberControlsTint(
+        sheet = state,
+        colors = ambient,
+        enabled = isFlagship || backgroundStyle == PlayerBackgroundStyle.AMBIENT,
+        lifted = { studioPieces.lifted },
+    )
     val showDeck = showPlayerBottomCard && barStyle == PlayerBottomBarStyle.STACK
     val showVolumeBar = barStyle == PlayerBottomBarStyle.VOLUME
     val pillMorph = showVolumeBar
@@ -660,6 +667,8 @@ private fun PlayerSheet(
         scaleX = scale
         scaleY = scale
         alpha = (out * 4f).coerceIn(0f, 1f)
+        // faded draw by draw, in a buffer of its own the button's tint would have no backdrop to colour it
+        compositingStrategy = CompositingStrategy.ModulateAlpha
     }
 
     fun likeMovesToLyrics(): Boolean =
@@ -1184,6 +1193,7 @@ private fun PlayerSheet(
                         }
                     },
                     bottomFlush = showDeck,
+                    controlsTint = controlsTint,
                     bottom = { barModifier ->
                         when {
                             showVolumeBar -> FlagshipBottomBar(
@@ -1288,6 +1298,7 @@ private fun PlayerSheet(
 
             com.mochyy.mochymusic.ui.utils.OwnScope {
             if (queuePageMountedState.value && sheetShowingState.value) {
+                FadingTint(controlsTint, shown = { queuePageProgressState.value }) {
                 QueueScreen(
                     onClose = { transition.close() },
                     contentBottomInset = lyricsBottomInset,
@@ -1300,6 +1311,7 @@ private fun PlayerSheet(
                         .fillMaxSize()
                         .pageTransitionLayer(PlayerPage.QUEUE, transition, morph, pageLook) { queuePageProgressState.value },
                 )
+                }
             }
             }
 
@@ -1416,6 +1428,8 @@ private fun PlayerSheet(
                     cardGrowable = showDeck && !isTurntable,
                 )
             }
+            val controlsShown = { (1f - controlsHiddenState.value) * (if (isTurntable) turntablePageProgressState.value else 1f) }
+            FadingTint(controlsTint, shown = controlsShown) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -1426,7 +1440,7 @@ private fun PlayerSheet(
                     .offset { androidx.compose.ui.unit.IntOffset(0, layoutTweaks.controlsOffset().roundToInt()) }
                     .graphicsLayer {
                         val hidden = controlsHiddenState.value
-                        alpha = (1f - hidden) * (if (isTurntable) turntablePageProgressState.value else 1f)
+                        alpha = alphaBesideTint(controlsShown())
 
                         translationY = hidden * size.height * 0.55f
                         // hidden over the lyrics or behind the turntable's controls they let touches through, a layer that ate every touch used to block the lyrics, record and swipes
@@ -1488,6 +1502,7 @@ private fun PlayerSheet(
                             sideLayer = {
                                 val lp = lyricsProgressState.value
                                 if (lp <= 0f) return@SongInfoRow
+                                compositingStrategy = CompositingStrategy.ModulateAlpha
                                 if (likeMovesToLyrics()) {
                                     alpha = 0f
                                     return@SongInfoRow
@@ -1545,6 +1560,7 @@ private fun PlayerSheet(
                                             translationY = (from.center.y - to.center.y) * k
                                         } else {
                                             alpha = lp
+                                            compositingStrategy = CompositingStrategy.ModulateAlpha
                                         }
                                         if (showExpandMenu) alpha = 0f
                                     }
@@ -1590,6 +1606,7 @@ private fun PlayerSheet(
                                                         translationY = (side.center.y - (chevron.center.y + PageButtonStep.toPx())) * k
                                                     } else {
                                                         alpha = lyricsPageProgressState.value
+                                                        compositingStrategy = CompositingStrategy.ModulateAlpha
                                                     }
                                                 } else {
                                                     openOutFromChevron(lyricsPageProgressState.value, PageButtonStep.toPx())
@@ -1695,6 +1712,7 @@ private fun PlayerSheet(
                     PlayerTransportRow(modifier = transportModifier, flagshipGlyph = isTurntable)
                 }
             }
+            }
 
             // the turntable's own controls as its frame lays them out above the card, they give way to the flagship's while a page is up
             if (isTurntable) {
@@ -1754,6 +1772,7 @@ private fun PlayerSheet(
             screenWidth = screenWidth,
             screenHeight = screenHeight,
             controlsDrawShift = controlsDrawShift,
+            chevronTint = controlsTint,
         )
 
         // kept in a flow so opening lyrics or queue never recomposes the root player sheet

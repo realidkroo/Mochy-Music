@@ -70,6 +70,12 @@ internal class PopupOpening(val look: SkinPopup, val values: Map<String, String>
             if ((if (pages) look.pages else look.menus) != PopupShow.Popup || LookTheme.flickerMotion) return null
             return PopupOpening(look, sheet.values, PopupSource.recent())
         }
+
+        /** for a field's list of choices, which is a popup even in a look whose menus stay sheets */
+        fun forChoices(): PopupOpening? {
+            val sheet = ActiveSkin.sheet ?: return null
+            return sheet.popup?.let { PopupOpening(it, sheet.values, PopupSource.recent()) }
+        }
     }
 }
 

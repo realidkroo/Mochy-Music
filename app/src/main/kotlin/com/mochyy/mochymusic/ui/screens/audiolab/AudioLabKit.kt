@@ -91,21 +91,28 @@ import com.mochyy.mochymusic.LocalAppContentObscured
 import com.mochyy.mochymusic.eq.audio.AudioTap
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.DefaultPlayerSeekBarSlider
+import com.mochyy.mochymusic.ui.component.LocalMenuPopups
 import com.mochyy.mochymusic.ui.component.LocalNavAnimatedContentScope
+import com.mochyy.mochymusic.ui.component.LookChip
+import com.mochyy.mochymusic.ui.component.LookSegments
+import com.mochyy.mochymusic.ui.component.LookSelect
+import com.mochyy.mochymusic.ui.component.PopupOpening
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.component.reveal
 import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import kotlinx.coroutines.flow.first
 import com.mochyy.mochymusic.ui.component.RemoteFocus
+import com.mochyy.mochymusic.ui.theme.LookControls
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
 
 object LabColors {
-    val Card: Color get() = LookTheme.cardFill(Color(0xFF1C1C1E))
+    val Card: Color get() = LookControls.card ?: LookTheme.cardFill(Color(0xFF1C1C1E))
     val Stage: Color get() = LookTheme.background ?: Color(0xFF0E0E10)
     val StageLine: Color get() = LookTheme.line ?: Color(0xFF2E2E32)
     val Row: Color get() = LookTheme.cardFill(Color(0xFF26262A))
@@ -132,7 +139,7 @@ fun LabCard(
     padding: Dp = 14.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(26.dp)
+    val shape = LookControls.settings?.let { ExactCornerShape(it.corner) } ?: RoundedCornerShape(26.dp)
     val border = LookTheme.border
     Column(
         modifier = modifier
@@ -323,12 +330,12 @@ fun LabCollapsible(visible: Boolean, content: @Composable ColumnScope.() -> Unit
 fun LabSectionLabel(text: String, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
     Row(modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = text.uppercase(),
+            text = if (LookControls.settings?.headerUpper == false) text else text.uppercase(),
             fontFamily = InterFontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 12.sp,
-            letterSpacing = 1.4.sp,
-            color = LabColors.Secondary,
+            fontWeight = LookControls.settings?.headerWeight ?: FontWeight.SemiBold,
+            fontSize = (LookControls.settings?.headerSize ?: 12f).sp,
+            letterSpacing = if (LookControls.settings == null) 1.4.sp else 0.sp,
+            color = LookControls.settings?.let { LookControls.color(it.headerInk) } ?: LabColors.Secondary,
             modifier = Modifier.weight(1f),
         )
         actions()
@@ -389,6 +396,10 @@ fun LabChips(
 
 @Composable
 private fun LabChipPill(chip: LabChip, selected: Boolean, onSelect: (String) -> Unit, onLongPress: ((String) -> Unit)?) {
+    LookControls.chips?.let { look ->
+        LookChip(look, chip.label, selected, { onSelect(chip.key) }, onLongPress?.let { { it(chip.key) } }, chip.dot)
+        return
+    }
     val bg by animateColorAsState(if (selected) Color.White else LabColors.Chip, tween(180), label = "chipBg")
     val fg by animateColorAsState(if (selected) Color.Black else Color.White, tween(180), label = "chipFg")
     val interaction = remember { MutableInteractionSource() }
@@ -432,6 +443,10 @@ fun LabSegmented(
     height: Dp = 48.dp,
     bordered: Boolean = true,
 ) {
+    LookControls.segments?.let { look ->
+        LookSegments(look, options, selectedIndex, onSelect, modifier)
+        return
+    }
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
@@ -588,6 +603,12 @@ fun LabSelect(
     // a small picture in front of an option, by its place in the list
     leading: (@Composable (Int) -> Unit)? = null,
 ) {
+    val look = LookControls.select?.takeIf { it.popup && PopupOpening.forChoices() != null }
+    val popups = LocalMenuPopups.current
+    if (look != null && popups != null) {
+        LookSelect(look, popups, options, selectedIndex, onSelect, contentDescription, modifier, leading)
+        return
+    }
     var open by rememberSaveable { mutableStateOf(false) }
     val pillCorner = animateDpAsState(if (open) 16.dp else 20.dp, tween(LabSelectUnrollMs), label = "selectCorner")
     val chevron by animateFloatAsState(if (open) 180f else 0f, spring(dampingRatio = 0.8f, stiffness = 420f), label = "chevron")

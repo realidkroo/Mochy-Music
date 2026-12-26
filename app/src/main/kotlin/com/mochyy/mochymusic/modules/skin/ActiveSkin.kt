@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import kotlinx.serialization.json.JsonObject
 
 /** a module that can bring a skin: its own players, a font, a glass, a nav bar, pages */
 internal interface SkinSource {
@@ -135,6 +136,9 @@ data class ActiveTheme(
     /** the look's own controls and settings pages with its settings worked in, worked out once per change */
     val controls: SkinControls? by lazy { theme.controls?.boundTo(values)?.let(SkinControlsParser::controls) }
     val settings: SkinSettings? by lazy { theme.settings?.boundTo(values)?.let(SkinControlsParser::settings) }
+
+    /** where each swapped icon's picture is, by the name of mochy's icon */
+    val icons: Map<String, Any> by lazy { theme.icons.mapNotNull { (name, path) -> skin.resolve(path)?.let { name to it } }.toMap() }
 
     /** one of the theme's colours as the module's settings have it now, null for one it leaves to mochy */
     fun color(pick: ThemeColors.() -> SkinColor?): androidx.compose.ui.graphics.Color? = when (val c = theme.colors.pick()) {
@@ -353,7 +357,10 @@ object ActiveSkin {
                 val nextSheet = parts.sheet?.let { (skin, values) -> skin.sheet?.let { ActiveSheet(skin, it, values) } }?.also { it.popup }
                 val nextTheme = parts.theme?.let { (skin, values) -> skin.theme?.let { themeOf(skin, it, values, loadedPrograms) } }?.also { it.controls; it.settings }
                 val playerFonts = (parts.players + parts.lockScreens).mapNotNull { (skin, _) -> fonts[skin]?.let { skin.moduleId to it } }.toMap()
-                Loaded(parts.font?.let { fonts[it] }, playerFonts, compiled, loadedPrograms, problems, nextSheet, nextTheme)
+                val nextBar = parts.bar?.let { (skin, values) ->
+                    boundBar(skin, values)?.let { own -> ActiveBar(skin, own, values, own.shader?.let { loadedPrograms["${skin.moduleId}/${it.file}"] }) }
+                }
+                Loaded(parts.font?.let { fonts[it] }, playerFonts, compiled, loadedPrograms, problems, nextSheet, nextTheme, nextBar)
             }
             withContext(Dispatchers.Main) {
                 if (requested != parts) return@withContext
@@ -384,11 +391,7 @@ object ActiveSkin {
                 glassProblem = loaded.compiled.problem?.let { glassSkin?.moduleId.orEmpty() to it }
                 if (shaderProblems != loaded.problems) shaderProblems = loaded.problems
                 if (shaders != loaded.programs) shaders = loaded.programs
-                val nextBar = parts.bar?.let { (skin, values) ->
-                    val own = skin.bar ?: return@let null
-                    ActiveBar(skin, own, values, own.shader?.let { loaded.programs["${skin.moduleId}/${it.file}"] })
-                }
-                if (nextBar != bar) bar = nextBar
+                if (loaded.bar != bar) bar = loaded.bar
                 val nextMini = parts.mini?.let { (skin, values) -> skin.mini?.let { ActiveMini(skin, it, values) } }
                 if (nextMini != mini) mini = nextMini
                 val nextFloating = parts.floating?.let { (skin, values) -> skin.floating?.let { ActiveFloating(skin, it, values) } }
@@ -411,6 +414,22 @@ object ActiveSkin {
                 ready = true
             }
         }
+    }
+
+    // the last bar worked out, by what it was worked out from: a setting that has nothing to do with the bar leaves it alone, so its animations don't start over
+    private var barFrom: Pair<ModuleSkin, JsonObject>? = null
+    private var barMade: SkinBar? = null
+
+    // the bar with the module's settings worked into every value; null, so mochy's own bar, while the bar's own "when" doesn't hold
+    private fun boundBar(skin: ModuleSkin, values: Map<String, String>): SkinBar? {
+        val written = skin.barSource ?: return skin.bar
+        val bound = written.boundTo(values) ?: return null
+        val last = barFrom
+        if (last == null || last.first !== skin || last.second != bound) {
+            barMade = SkinBarParser.bar(bound, fromZip = skin.fromZip)
+            barFrom = skin to bound
+        }
+        return barMade
     }
 
     // the theme with the shaders its settings pick, the first of each list whose condition holds; a shader that didn't compile leaves that part as mochy's
@@ -458,6 +477,7 @@ object ActiveSkin {
         val problems: Map<String, String>,
         val sheet: ActiveSheet?,
         val theme: ActiveTheme?,
+        val bar: ActiveBar?,
     )
 
     // each of a skin's shader files, compiled once and kept while the file stays the same; [problem] hears the last thing that went wrong

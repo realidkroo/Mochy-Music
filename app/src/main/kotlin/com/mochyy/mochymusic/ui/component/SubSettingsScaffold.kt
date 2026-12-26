@@ -71,6 +71,8 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.motion.MotionGroup
 import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.search.rememberScrollCollapseProgress
+import com.mochyy.mochymusic.ui.theme.LookControls
+import com.mochyy.mochymusic.ui.theme.lookLine
 import kotlin.math.PI
 import kotlin.math.sin
 import com.mochyy.mochymusic.ui.theme.CircleShape
@@ -90,8 +92,6 @@ private val HeaderTopPadding = 16.dp
 private val BackButtonCenterY = HeaderTopPadding + BackButtonSize / 2
 
 private val ExpandedTitleTop = HeaderTopPadding + BackButtonSize + 12.dp
-
-private val CollapsedTitleX = BackButtonSize + 14.dp
 
 private val ExpandedHeaderHeight = 118.dp
 
@@ -236,6 +236,11 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
     titleBadge: (@Composable () -> Unit)?,
 ) {
     val headerFoundationColor = Color.Black
+    val bar = LookControls.settings?.bar
+    val backSize = bar?.button ?: BackButtonSize
+    // the look's small title size as a share of its big one, the way mochy's shrinks
+    val collapsedScale = bar?.let { it.titleSize / it.largeSize } ?: CollapsedTitleScale
+    var headerWidthPx by remember { mutableIntStateOf(0) }
     val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
     // only ever read in layout, draw or a snapshot flow, so the 900 ms morph doesn't recompose the scaffold every frame
     val collapseProgress by collapse
@@ -299,13 +304,17 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
                 .height(totalHeaderHeight)
                 .align(Alignment.TopCenter)
                 .padding(top = statusBarTop, start = PagePadding, end = PagePadding)
+                .onSizeChanged { headerWidthPx = it.width }
         ) {
             Box(
                 modifier = Modifier
-                    .padding(top = HeaderTopPadding)
-                    .size(BackButtonSize)
+                    .padding(top = BackButtonCenterY - backSize / 2)
+                    .size(backSize)
                     .clip(CircleShape)
-                    .lookFill(Color(0xFF2C2C2E), CircleShape)
+                    .then(
+                        if (bar == null) Modifier.lookFill(Color(0xFF2C2C2E), CircleShape)
+                        else Modifier.background(LookControls.color(bar.buttonFill)).lookLine(1.dp, bar.buttonBorder?.let { LookControls.color(it) }, CircleShape)
+                    )
                     .clickable {
                         haptics.play(HapticCue.TAP)
                         onBack()
@@ -315,7 +324,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
                 Icon(
                     painter = painterResource(R.drawable.arrow_back_ios),
                     contentDescription = stringResource(R.string.back_content_desc),
-                    tint = LookTheme.ink ?: Color.White,
+                    tint = bar?.let { LookControls.color(it.buttonInk) } ?: LookTheme.ink ?: Color.White,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -349,13 +358,16 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
                         val p = collapseProgress
 
                         transformOrigin = TransformOrigin(0f, 0f)
-                        val scale = lerp(1f, CollapsedTitleScale, p)
+                        val scale = lerp(1f, collapsedScale, p)
                         scaleX = scale
                         scaleY = scale
 
                         val collapsedTop =
-                            BackButtonCenterY.toPx() - (titleHeightPx * CollapsedTitleScale) / 2f
-                        translationX = lerp(0f, CollapsedTitleX.toPx(), p)
+                            BackButtonCenterY.toPx() - (titleHeightPx * collapsedScale) / 2f
+                        val besideBack = (backSize + 14.dp).toPx()
+                        // a long name still starts clear of the back button
+                        val collapsedLeft = if (bar?.centred == true) maxOf(besideBack, (headerWidthPx - size.width * collapsedScale) / 2f) else besideBack
+                        translationX = lerp(0f, collapsedLeft, p)
                         translationY = lerp(ExpandedTitleTop.toPx(), collapsedTop, p)
 
                         val blurPx = sin(p.coerceIn(0f, 1f) * PI.toFloat()) * TitleMorphMaxBlurPx
@@ -369,7 +381,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.headlineLarge,
+                    style = MaterialTheme.typography.headlineLarge.let { if (bar == null) it else it.copy(fontSize = bar.largeSize.sp, lineHeight = (bar.largeSize * 1.2f).sp) },
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -410,7 +422,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
                         shape = if (iconTappable) CircleShape else SearchPillShape
                         clip = true
                     }
-                    .background(LookTheme.cardFill(Color(0xFF2C2C2E)))
+                    .background(bar?.let { LookControls.color(it.buttonFill) } ?: LookTheme.cardFill(Color(0xFF2C2C2E)))
                     .then(LookTheme.border?.let { Modifier.border(it) } ?: Modifier)
             ) {
                 if (!iconTappable && !searchOverlayVisible) {
@@ -490,7 +502,7 @@ fun SubSettingsSearchBar(
                 .fillMaxWidth()
                 .height(52.dp)
                 .clip(SearchPillShape)
-                .lookFill(Color(0xFF1C1C1E), SearchPillShape)
+                .then(LookControls.card?.let { Modifier.background(it) } ?: Modifier.lookFill(Color(0xFF1C1C1E), SearchPillShape))
                 .padding(horizontal = 20.dp),
             contentAlignment = Alignment.CenterStart
         ) {

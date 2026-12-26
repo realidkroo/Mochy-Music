@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
@@ -68,7 +69,9 @@ import com.mochyy.mochymusic.constants.ShowFormatSampleRateKey
 import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.utils.rememberPreference
+import com.mochyy.mochymusic.ui.component.LocalBackdropTint
 import com.mochyy.mochymusic.ui.component.RemoteFocus
+import com.mochyy.mochymusic.ui.component.drawTinted
 
 @Composable
 fun SongInfoRow(
@@ -491,6 +494,7 @@ fun PressScaleActionButton(
 ) {
     val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     val interactionSource = remember { MutableInteractionSource() }
+    val backdropTint = LocalBackdropTint.current
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.86f else 1f,
@@ -525,8 +529,9 @@ fun PressScaleActionButton(
                         if (hasShadow) Modifier.shadow(elevation = 6.dp, shape = CircleShape, clip = false)
                         else Modifier
                     )
-                    .clip(CircleShape)
-                    .background(containerColor)
+                    .drawBehind {
+                        drawTinted(containerColor, backdropTint?.invoke() ?: 0f) { color, blend -> drawCircle(color, blendMode = blend) }
+                    }
             ) {
 
                 if (boldIcon) {

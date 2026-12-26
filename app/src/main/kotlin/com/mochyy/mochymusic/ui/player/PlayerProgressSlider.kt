@@ -51,6 +51,8 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.TransformOrigin
@@ -60,15 +62,21 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.PlayerHorizontalPadding
+import com.mochyy.mochymusic.ui.component.HiddenTint
+import com.mochyy.mochymusic.ui.component.LocalBackdropTint
 import com.mochyy.mochymusic.ui.component.SeekBarExpandSpring
+import com.mochyy.mochymusic.ui.component.liftInk
 import com.mochyy.mochymusic.ui.motion.MotionGroup
 import com.mochyy.mochymusic.ui.motion.curved
 import com.mochyy.mochymusic.ui.motion.spring
@@ -251,6 +259,15 @@ fun PlayerProgressSlider(
         animationSpec = SeekBarExpandSpring,
         label = "playerSeekExpand",
     )
+    val backdropTint = LocalBackdropTint.current
+    // a failed stream paints the bar red in a layer of its own, with no backdrop in it to take colour from
+    val barTint: (() -> Float)? = remember(backdropTint, failureProgress) {
+        backdropTint?.let { tint -> { if (failureProgress.value > 0f) 0f else tint() } }
+    }
+    // the times go plain white as the bar opens under the finger
+    val timeTint: (() -> Float)? = remember(backdropTint, expand) {
+        backdropTint?.let { tint -> { tint() * (1f - expand.value).coerceIn(0f, 1f) } }
+    }
     val timeColor = remember(expand) { ColorProducer { Color.White.copy(alpha = TimeRestAlpha + (1f - TimeRestAlpha) * expand.value) } }
 
     Row(
@@ -273,6 +290,7 @@ fun PlayerProgressSlider(
                     loading = showBuffering,
                     clockRunning = active,
                     expandProvider = { expand.value },
+                    inactiveTint = barTint,
                 )
             },
             modifier = Modifier
@@ -314,13 +332,23 @@ fun PlayerProgressSlider(
                     overflow = TextOverflow.Ellipsis,
                 )
             } else {
-                TimeText(text = elapsedText, style = timeStyle, color = timeColor)
+                // swapping with the loading label fades both in layers of their own, so the tint waits until it's done
+                val settled = animateFloatAsState(
+                    targetValue = if (transition.currentState == transition.targetState) 1f else 0f,
+                    animationSpec = tween(160),
+                    label = "seekTimeTint",
+                )
+                val elapsedTint: (() -> Float)? = remember(timeTint, settled) {
+                    timeTint?.let { tint -> { tint() * settled.value } }
+                }
+                TimeText(text = elapsedText, style = timeStyle, color = timeColor, tint = elapsedTint)
             }
         }
         TimeText(
             text = endText,
             style = timeStyle,
             color = timeColor,
+            tint = timeTint,
             modifier = (onEndTimePlaced?.let { Modifier.onGloballyPositioned(it) } ?: Modifier)
                 .then(endTimeModifier)
                 .timeLift(expand, pivotX = 1f) { maxOf(stretch.floatValue, 0f) },
@@ -362,15 +390,37 @@ internal fun SeekBarStill(fraction: Float, elapsed: String, remaining: String, m
 
 /** A time label that reads its string itself, so only this text recomposes when the second changes. */
 @Composable
-private fun TimeText(text: State<String>, style: TextStyle, color: ColorProducer, modifier: Modifier = Modifier) {
+private fun TimeText(
+    text: State<String>,
+    style: TextStyle,
+    color: ColorProducer,
+    modifier: Modifier = Modifier,
+    // how much the digits take the backdrop's colour, 0 to 1
+    tint: (() -> Float)? = null,
+) {
+    // the digits as laid out, a plain holder since they're only read in the draw that follows
+    val laidOut = remember { arrayOfNulls<TextLayoutResult>(1) }
     BasicText(
         text = text.value,
         style = style,
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
+        onTextLayout = { laidOut[0] = it },
+        modifier = if (tint == null) modifier else modifier.tintedDigits(tint, color) { laidOut[0] },
     )
+}
+
+// draws the digits themselves with the tint's blend, a layer with a blend on it would cost each label a buffer
+private fun Modifier.tintedDigits(tint: () -> Float, color: ColorProducer, digits: () -> TextLayoutResult?): Modifier = drawWithContent {
+    val share = tint()
+    val layout = digits()
+    if (layout == null || share <= HiddenTint) {
+        drawContent()
+        return@drawWithContent
+    }
+    drawText(layout, color = Color.White.copy(alpha = lerp(color().alpha, TimeWash, share)))
+    drawText(layout, color = liftInk(TimeLift, share), blendMode = BlendMode.ColorDodge)
 }
 
 // the times drop and grow a touch as the bar opens, pinned to their outer edge so they never crowd the middle, and ride along when the bar is stretched their way
@@ -439,6 +489,10 @@ private fun Modifier.seekStretch(
 private val TimeDrop = 4.dp
 private const val TimeGrow = 0.1f
 private const val TimeRestAlpha = 0.85f
+
+// the white left in tinted digits, enough to read them on a black backdrop, and how strongly they lift the colour under them
+private const val TimeWash = 0.4f
+private const val TimeLift = 0.32f
 
 // the player has caught up once it reports within this of where the seek went
 private const val SeekLandedMs = 1_500L

@@ -24,12 +24,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.rememberAsyncImagePainter
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.di.ModulesEntryPoint
+import com.mochyy.mochymusic.modules.skin.SkinSettings
+import com.mochyy.mochymusic.ui.component.LookSettingsArrow
+import com.mochyy.mochymusic.ui.component.LookSettingsCard
+import com.mochyy.mochymusic.ui.component.LookSettingsRow
+import com.mochyy.mochymusic.ui.component.SettingsItem
 import com.mochyy.mochymusic.ui.component.containerTransformSource
 import com.mochyy.mochymusic.ui.screens.settings.SettingsGridCardCornerRadius
 import com.mochyy.mochymusic.ui.screens.settings.settingsCardTransformKey
@@ -79,6 +87,27 @@ fun ModuleSettingsPages(open: (String) -> Unit, selected: String? = null) {
             }
         }
     }
+}
+
+/** the same pages on one of a look's cards, nothing at all without any */
+@Composable
+internal fun LookModulePages(look: SkinSettings, open: (String) -> Unit) {
+    val rows = rememberModuleSettingsRows()
+    if (rows.isEmpty()) return
+    LookSettingsCard(look) { rows.forEachIndexed { index, row -> LookModulePageRow(look, row, line = index > 0, open) } }
+}
+
+// a module's page as one of the look's rows, its own icon where the others have theirs
+@Composable
+private fun LookModulePageRow(look: SkinSettings, row: SettingsPageRow, line: Boolean, open: (String) -> Unit) {
+    val item = SettingsItem(
+        icon = if (row.icon != null) rememberAsyncImagePainter(artModel(row.icon)) else painterResource(R.drawable.puzzle),
+        tintIcon = row.icon == null,
+        title = { Text(row.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        onClick = { open(row.route) },
+        trailingContent = { LookSettingsArrow(look) },
+    )
+    LookSettingsRow(look, item, line, place = row.moduleId.hashCode())
 }
 
 @Composable

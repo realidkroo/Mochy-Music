@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.mochyy.mochymusic.ui.theme.LookControls
 import androidx.compose.ui.unit.dp
 
 /** A settings slider that uses the player's default rounded seek-bar treatment. */
@@ -35,6 +36,7 @@ fun DefaultPlayerSeekBarSlider(
     val inactiveColor = if (enabled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.20f) else
         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
 
+    val look = LookControls.slider
     Slider(
         value = value,
         onValueChange = { next ->
@@ -60,7 +62,7 @@ fun DefaultPlayerSeekBarSlider(
             val range = sliderState.valueRange
             val span = (range.endInclusive - range.start).takeIf { it > 0f }
             val fraction = span?.let { (sliderState.value - range.start) / it } ?: 0f
-            SeekBarTrack(
+            if (look != null) LookSliderBar(look, { fraction }, held = isDragged || isPressed, enabled = enabled) else SeekBarTrack(
                 style = SeekBarStyle.DEFAULT,
                 fraction = fraction,
                 activeColor = activeColor,
@@ -69,6 +71,6 @@ fun DefaultPlayerSeekBarSlider(
                 active = isDragged || isPressed,
             )
         },
-        modifier = modifier.fillMaxWidth().height(28.dp),
+        modifier = modifier.fillMaxWidth().height(look?.reach ?: 28.dp),
     )
 }

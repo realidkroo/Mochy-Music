@@ -15,12 +15,14 @@ private fun bind(block: JsonObject, values: Map<String, String>, depth: Int): Js
     // every case that holds is laid over the block in order, so a later one wins
     val merged = (block["cases"] as? JsonArray).orEmpty().take(MaxCases)
         .mapNotNull { it as? JsonObject }
-        .filter { it.holds(values) }
-        .fold(block) { base, case -> merge(base, case) }
+        // a case is picked by the settings alone; one waiting on the app's own state can't be answered here
+        .filter { !it.waitsLive() && it.holds(values) }
+        .fold(block) { base, case -> merge(base, JsonObject(case - "when")) }
     return JsonObject(
         buildMap {
             merged.forEach { (name, value) ->
-                if (name != "when" && name != "cases") bindValue(value, values, depth)?.let { put(name, it) }
+                if (name == "when" && merged.waitsLive()) put(name, value)
+                else if (name != "when" && name != "cases") bindValue(value, values, depth)?.let { put(name, it) }
             }
         }
     )
@@ -40,7 +42,10 @@ private fun fromSetting(raw: String, values: Map<String, String>): JsonElement? 
 }
 
 private fun JsonObject.holds(values: Map<String, String>): Boolean =
-    string("when")?.let(SkinAnimationParser::condition)?.holdsFor(values) != false
+    waitsLive() || string("when")?.let(SkinAnimationParser::condition)?.holdsFor(values) != false
+
+// "@playing", "@down": the app's own state, which no setting can answer, so it stays for whoever draws the block
+private fun JsonObject.waitsLive(): Boolean = string("when")?.let(SkinAnimationParser::condition)?.key?.startsWith("@") == true
 
 // objects merge part by part, so a case can change one colour of a switch and leave the rest
 private fun merge(base: JsonObject, over: JsonObject): JsonObject = JsonObject(
@@ -54,4 +59,4 @@ private fun merge(base: JsonObject, over: JsonObject): JsonObject = JsonObject(
 )
 
 private const val MaxDepth = 6
-private const val MaxCases = 12
+private const val MaxCases = 32

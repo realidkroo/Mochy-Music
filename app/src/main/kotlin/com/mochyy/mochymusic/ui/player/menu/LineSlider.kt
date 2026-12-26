@@ -22,6 +22,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.mochyy.mochymusic.ui.component.LookSliderBar
+import com.mochyy.mochymusic.ui.component.reach
+import com.mochyy.mochymusic.ui.theme.LookControls
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -37,6 +42,8 @@ fun LineSlider(
 ) {
     val widthPx = remember { mutableFloatStateOf(0f) }
     val latest by rememberUpdatedState(onValueChange)
+    val look = LookControls.slider
+    var held by remember { mutableStateOf(false) }
 
     fun report(x: Float) {
         val w = widthPx.floatValue
@@ -47,7 +54,7 @@ fun LineSlider(
         contentAlignment = Alignment.CenterStart,
         modifier = modifier
             .fillMaxWidth()
-            .height(touchHeight)
+            .height(maxOf(touchHeight, look?.reach ?: 0.dp))
             .layout { measurable, constraints ->
                 widthPx.floatValue = constraints.maxWidth.toFloat()
                 val placeable = measurable.measure(constraints)
@@ -59,11 +66,20 @@ fun LineSlider(
             .pointerInput(Unit) {
 
                 detectHorizontalDragGestures(
-                    onDragStart = { offset -> report(offset.x) },
+                    onDragStart = { offset ->
+                        held = true
+                        report(offset.x)
+                    },
+                    onDragEnd = { held = false },
+                    onDragCancel = { held = false },
                     onHorizontalDrag = { change, _ -> report(change.position.x) },
                 )
             }
     ) {
+        if (look != null) {
+            LookSliderBar(look, { value }, held = held, enabled = true)
+            return@Box
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()

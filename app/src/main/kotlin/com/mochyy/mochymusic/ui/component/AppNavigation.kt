@@ -190,6 +190,8 @@ fun AppNavigationBar(
     currentPage: String? = null,
     /** opens a look's own tab page */
     onOpenRoute: (String) -> Unit = {},
+    /** one page back, for a look's bar with a back button in it */
+    onBack: () -> Unit = {},
     /** the player is over the app, so a look's moving bar can rest */
     obscured: () -> Boolean = { false },
 ) {
@@ -200,9 +202,11 @@ fun AppNavigationBar(
             active = moduleBar,
             navigationItems = navigationItems,
             selectedTabRoute = selectedTabRoute,
+            currentRoute = currentRoute,
             currentPage = currentPage,
             onItemClick = onItemClick,
             onOpenRoute = onOpenRoute,
+            onBack = onBack,
             onSearchDoubleTap = onSearchDoubleTap,
             pureBlack = pureBlack,
             obscured = obscured,

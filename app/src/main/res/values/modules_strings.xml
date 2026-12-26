@@ -54,6 +54,7 @@
     <string name="module_servers">Servers</string>
     <string name="module_pages">Pages</string>
     <string name="module_pages_off">Turn the module on to open its pages.</string>
+    <string name="module_bar_handle">Open the tabs</string>
     <string name="module_page_missing">This page isn\'t here anymore. Turn its module back on, or add the module again.</string>
     <string name="module_servers_body">dont report to us when not working, report to the server owner. PLEASE FTSOG</string>
     <string name="module_server_built_in">Built in</string>

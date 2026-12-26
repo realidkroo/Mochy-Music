@@ -91,6 +91,7 @@ internal object SkinThemeParser {
             startup = (o["startup"] as? JsonObject)?.let { startup(it, fromZip) },
             controls = o["controls"] as? JsonObject,
             settings = o["settings"] as? JsonObject,
+            icons = icons(o["icons"] as? JsonObject),
         )
         return theme.takeIf { it != Empty }
     }
@@ -108,6 +109,13 @@ internal object SkinThemeParser {
         }
         else -> true to null
     }
+
+    // "icons": { "favorite": "images/star.png" }: mochy's icon by name, and the picture shown in its place
+    private fun icons(o: JsonObject?): Map<String, String> = o.orEmpty().entries
+        .filter { (name, _) -> IconName.matches(name) }
+        .mapNotNull { (name, value) -> (value as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let { name to it.take(120) } }
+        .take(MaxIcons)
+        .toMap()
 
     private fun colors(o: JsonObject?): ThemeColors {
         o ?: return ThemeColors()
@@ -195,6 +203,8 @@ internal object SkinThemeParser {
 
     private val ShaderKinds = listOf(".agsl", ".sksl")
     private val UniformName = Regex("[A-Za-z_][A-Za-z0-9_]{0,40}")
+    private val IconName = Regex("[a-z0-9_]{1,60}")
+    private const val MaxIcons = 80
     private const val MaxSettingUniforms = 12
     private const val MaxShaders = 4
     private const val MaxLines = 12

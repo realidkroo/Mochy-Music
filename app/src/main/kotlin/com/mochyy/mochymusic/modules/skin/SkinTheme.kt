@@ -50,6 +50,8 @@ data class SkinTheme(
     val controls: JsonObject? = null,
     /** how mochy's settings pages are laid out, kept as written for the same reason */
     val settings: JsonObject? = null,
+    /** the module's own pictures in place of mochy's icons, by the name of mochy's icon */
+    val icons: Map<String, String> = emptyMap(),
 ) {
     /** every shader file the theme names, so they compile off the main thread with the players' */
     val shaderFiles: Set<String>

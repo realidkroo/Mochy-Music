@@ -24,6 +24,7 @@ import androidx.compose.ui.util.lerp
 import com.mochyy.mochymusic.ui.motion.MotionGroup
 import com.mochyy.mochymusic.ui.motion.curved
 import com.mochyy.mochymusic.ui.motion.tween
+import com.mochyy.mochymusic.ui.theme.LookControls
 import com.mochyy.mochymusic.ui.theme.LookShapes
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.utils.animateFloatOnChange
@@ -43,6 +44,10 @@ fun AppSwitch(
     enabled: Boolean = true,
     thumbContent: (@Composable () -> Unit)? = null,
 ) {
+    LookControls.switch?.let { look ->
+        LookSwitch(look, checked, onCheckedChange, modifier, enabled)
+        return
+    }
     val haptics = LocalMochyHaptics.current
     val alpha = if (enabled) 1f else 0.38f
     // a theme that draws things as lines gets an outlined track, and a thumb that lights up in its colour when on

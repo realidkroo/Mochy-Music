@@ -675,7 +675,7 @@ fun PlayerActionMenu(
 
 // the playing song on top of the menu
 @Composable
-private fun PlayerMenuHeader(trackInfo: com.mochyy.mochymusic.ui.player.TrackInfo) {
+private fun PlayerMenuHeader(trackInfo: com.mochyy.mochymusic.ui.player.models.TrackInfo) {
     val context = LocalContext.current
     val artist = trackInfo.artist.ifBlank { stringResource(R.string.ps_menu_unknown) }
     if (LocalPopupMenu.current != null) {

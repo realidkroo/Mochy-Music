@@ -24,17 +24,23 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.HapticCue
 import com.mochyy.mochymusic.ui.component.LocalMochyHaptics
+import com.mochyy.mochymusic.ui.component.LookSettingsArrow
+import com.mochyy.mochymusic.ui.component.LookSettingsHeader
 import com.mochyy.mochymusic.ui.component.SettingsGroup
 import com.mochyy.mochymusic.ui.component.SettingsGroupStyle
 import com.mochyy.mochymusic.ui.component.SettingsItem
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.LookControls
 
 // a section's title (if it has one) and its grouped rows, left out whole when the search hides every row
 @Composable
 internal fun SettingsSection(title: String?, items: List<SettingsItem>) {
     if (items.isEmpty()) return
-    if (title != null) {
+    val look = LookControls.settings
+    if (title != null && look != null) {
+        LookSettingsHeader(look, title)
+    } else if (title != null) {
         Text(
             text = title,
             fontFamily = InterFontFamily,
@@ -45,7 +51,7 @@ internal fun SettingsSection(title: String?, items: List<SettingsItem>) {
         )
     }
     SettingsGroup(style = SettingsGroupStyle.Grouped, items = items)
-    Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(look?.gap ?: 18.dp))
 }
 
 internal fun List<SettingsItem>.matching(query: String): List<SettingsItem> {
@@ -60,6 +66,7 @@ internal fun List<SettingsItem>.matching(query: String): List<SettingsItem> {
 // a row title with its value on the right, for the rows with a slider under them
 @Composable
 internal fun ValueTitle(title: String, value: String) {
+    val look = LookControls.settings
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -69,9 +76,9 @@ internal fun ValueTitle(title: String, value: String) {
         Text(
             text = value,
             fontFamily = InterFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            color = Color.White.copy(alpha = 0.70f),
+            fontWeight = if (look == null) FontWeight.Bold else FontWeight.Normal,
+            fontSize = (look?.valueSize ?: 13f).sp,
+            color = look?.let { LookControls.color(it.valueInk) } ?: Color.White.copy(alpha = 0.70f),
         )
     }
 }
@@ -133,6 +140,10 @@ internal fun linkItem(
 
 @Composable
 private fun NextArrow() {
+    LookControls.settings?.let {
+        LookSettingsArrow(it)
+        return
+    }
     Icon(
         painter = painterResource(R.drawable.navigate_next),
         contentDescription = null,

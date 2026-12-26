@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.motion.MotionGroup
 import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.theme.LookControls
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 
@@ -79,6 +80,14 @@ fun <E> ChipsRow(
 
         chips.forEach { (value, label) ->
             val isSelected = currentValue == value
+            LookControls.chips?.let { look ->
+                LookChip(look, label, isSelected, onClick = {
+                    haptics.play(HapticCue.TAP)
+                    onValueUpdate(value)
+                })
+                Spacer(Modifier.width(8.dp))
+                return@forEach
+            }
 
             val cornerRadius by animateDpAsState(
                 targetValue = if (isSelected) 20.dp else 8.dp,
