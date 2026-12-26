@@ -112,15 +112,6 @@ fun ExperimentalSettingsScreen(navController: NavController) {
                     )
                     add(
                         SettingsItem(
-                            title = { Text(stringResource(R.string.experimental_import_sync_title)) },
-                            highlightKey = "Import & sync",
-                            icon = painterResource(R.drawable.sync),
-                            iconShape = com.mochyy.mochymusic.ui.theme.CircleShape,
-                            onClick = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.importsync.ImportSyncRoute) }
-                        )
-                    )
-                    add(
-                        SettingsItem(
                             title = { Text(stringResource(R.string.experimental_crossmix_tools_title)) },
                             highlightKey = "Crossmix test tools",
                             icon = painterResource(R.drawable.graphic_eq),

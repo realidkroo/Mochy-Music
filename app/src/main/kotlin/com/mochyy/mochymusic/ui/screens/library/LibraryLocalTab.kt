@@ -104,7 +104,7 @@ internal fun LazyListScope.libraryLocalTab(
     }
 }
 
-private fun LazyListScope.libraryLocalEmpty(
+internal fun LazyListScope.libraryLocalEmpty(
     hasStorageAccess: Boolean,
     onImport: () -> Unit,
     onScan: () -> Unit,

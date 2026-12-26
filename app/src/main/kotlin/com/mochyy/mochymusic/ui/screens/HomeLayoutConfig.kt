@@ -28,15 +28,23 @@ enum class HomeCategorySlot(
     ;
 
     companion object {
-        val defaults: List<HomeCategorySlot> = entries.toList()
+        // local-only fork: only personal local shelves appear on Home and in Edit Home
+        val defaults: List<HomeCategorySlot> = listOf(
+            RecentlyPlayed,
+            Pinned,
+            MostPlayed,
+            History,
+            AccountPlaylists,
+        )
+        private val allowed: Set<HomeCategorySlot> = defaults.toSet()
         private val byKey: Map<String, HomeCategorySlot> = entries.associateBy { it.key }
 
         fun fromKey(key: String): HomeCategorySlot? = byKey[key.trim()]
 
-        /** Parses a saved comma-separated order, appending any newer slots not yet listed. */
+        /** Parses a saved comma-separated order, keeping only local personal slots and appending any missing ones. */
         fun parseOrder(raw: String): List<HomeCategorySlot> {
             if (raw.isBlank()) return defaults
-            val picked = raw.split(',').mapNotNull(::fromKey).distinct()
+            val picked = raw.split(',').mapNotNull(::fromKey).filter { it in allowed }.distinct()
             val missing = defaults.filter { it !in picked }
             return picked + missing
         }
@@ -44,7 +52,7 @@ enum class HomeCategorySlot(
         /** Parses a saved comma-separated set of hidden slot keys. */
         fun parseHidden(raw: String): Set<HomeCategorySlot> {
             if (raw.isBlank()) return emptySet()
-            return raw.split(',').mapNotNull(::fromKey).toSet()
+            return raw.split(',').mapNotNull(::fromKey).filter { it in allowed }.toSet()
         }
 
         fun encode(slots: Collection<HomeCategorySlot>): String =

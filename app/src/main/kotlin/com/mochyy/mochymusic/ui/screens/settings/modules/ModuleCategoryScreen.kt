@@ -89,7 +89,9 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
     val findMore = {
         overlay.showFindModulesSheet(
             viewModel = viewModel,
-            onOpenStore = { navController.navigate(ModuleBrowserRoute) },
+            onOpenStore = if (com.mochyy.mochymusic.modules.browser.ModuleFeed.FeedUrl.isNotBlank()) {
+                { navController.navigate(ModuleBrowserRoute) }
+            } else null,
             onOpenSecurity = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute) },
         ) { id -> navController.navigate(moduleRoute(id)) }
     }

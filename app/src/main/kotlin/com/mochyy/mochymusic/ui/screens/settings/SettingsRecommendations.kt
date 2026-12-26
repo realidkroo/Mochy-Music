@@ -164,13 +164,6 @@ private val RecommendedOptions = listOf(
         icon = { painterResource(R.drawable.linear_scale) },
         applies = { transitionModeOf(it.prefs) == CrossmixMode.OFF },
     ),
-    RecommendedSetting(
-        titleRes = R.string.settings_rec_audio_quality,
-        pageRes = R.string.settings_audio_lab_category,
-        route = "audio_quality",
-        icon = { rememberVectorPainter(Icons.Rounded.HighQuality) },
-        applies = untouched(AudioQualityKey),
-    ),
 
     // playback and now playing
     RecommendedSetting(
@@ -208,15 +201,6 @@ private val RecommendedOptions = listOf(
     ),
 
     // the app's own behaviour
-    RecommendedSetting(
-        titleRes = R.string.settings_rec_data_saver,
-        pageRes = R.string.settings_app_behaviour,
-        route = "general_settings",
-        icon = { rememberVectorPainter(Icons.Rounded.DataSaverOn) },
-        highlight = "Data saver",
-        applies = { it.metered && it.prefs[DataSaverKey] != true },
-        timely = { it.metered },
-    ),
     RecommendedSetting(
         titleRes = R.string.settings_rec_larp,
         pageRes = R.string.settings_app_behaviour,
@@ -295,12 +279,6 @@ private val RecommendedOptions = listOf(
         route = DiscordRoute,
         icon = { painterResource(R.drawable.discord) },
         applies = { it.prefs[DiscordAccessTokenKey].isNullOrEmpty() },
-    ),
-    RecommendedSetting(
-        titleRes = R.string.settings_rec_import,
-        pageRes = R.string.experimental_import_sync_title,
-        route = ImportSyncRoute,
-        icon = { painterResource(R.drawable.sync) },
     ),
     RecommendedSetting(
         titleRes = R.string.settings_rec_devices,

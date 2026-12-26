@@ -113,7 +113,9 @@ import com.mochyy.mochymusic.db.entities.LocalItem
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.models.SimilarRecommendation
 import com.mochyy.mochymusic.models.toMediaMetadata
+import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.playback.PlayerConnection
+import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.player.CanvasArtworkPlayer
 import com.mochyy.mochymusic.ui.player.findPlaybackCanvas
@@ -266,7 +268,7 @@ data class KeepListeningItem(val item: MediaMetadata, val isLastPlayed: Boolean 
         if (isLastPlayed) {
             playerConnection.play()
         } else {
-            playerConnection.playQueue(YouTubeQueue(WatchEndpoint(videoId = item.id), item))
+            playerConnection.playQueue(ListQueue(title = item.title, items = listOf(item.toMediaItem())))
         }
     }
 }
@@ -356,7 +358,7 @@ data class ListeningPickItem(val item: MediaMetadata, @StringRes val reasonRes: 
     override val albumTitle: String? = item.album?.title
 
     override fun onPlay(playerConnection: PlayerConnection, navController: NavController) {
-        playerConnection.playQueue(YouTubeQueue(WatchEndpoint(videoId = item.id), item))
+        playerConnection.playQueue(ListQueue(title = item.title, items = listOf(item.toMediaItem())))
     }
 }
 

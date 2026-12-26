@@ -158,7 +158,9 @@ fun AppManagerScreen(
                     addModules = {
                         overlay.showFindModulesSheet(
                             viewModel = modulesViewModel,
-                            onOpenStore = { navController.navigate(ModuleBrowserRoute) },
+                            onOpenStore = if (com.mochyy.mochymusic.modules.browser.ModuleFeed.FeedUrl.isNotBlank()) {
+                                { navController.navigate(ModuleBrowserRoute) }
+                            } else null,
                             onOpenSecurity = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute) },
                         ) { id -> openModule(id) }
                     },
@@ -176,7 +178,11 @@ fun AppManagerScreen(
                         overlay.showAddNodeSheet(
                             viewModel, only,
                             onPick = { slot -> viewModel.addNode(slot, spot, wide) },
-                            onGetModules = { navController.navigate(ModuleBrowserRoute) },
+                            onGetModules = {
+                                navController.navigate(
+                                    if (com.mochyy.mochymusic.modules.browser.ModuleFeed.FeedUrl.isNotBlank()) ModuleBrowserRoute else ModulesRoute
+                                )
+                            },
                         )
                     },
                     setSplit = viewModel::setSplit,
@@ -209,7 +215,11 @@ fun AppManagerScreen(
                     overlay.showAddNodeSheet(
                         viewModel, null,
                         onPick = { slot -> viewModel.addNode(slot, Spot(center.x / density, center.y / density), wide) },
-                        onGetModules = { navController.navigate(ModuleBrowserRoute) },
+                        onGetModules = {
+                            navController.navigate(
+                                if (com.mochyy.mochymusic.modules.browser.ModuleFeed.FeedUrl.isNotBlank()) ModuleBrowserRoute else ModulesRoute
+                            )
+                        },
                     )
                 },
             )
