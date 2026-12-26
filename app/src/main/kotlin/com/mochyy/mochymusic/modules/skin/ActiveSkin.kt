@@ -349,8 +349,11 @@ object ActiveSkin {
                     val evictKey = programs.keys.firstOrNull { it !in activeKeys } ?: break
                     programs.remove(evictKey)
                 }
+                // the settings worked into the look's controls and popups here, so the first switch or menu drawn doesn't do it on the main thread
+                val nextSheet = parts.sheet?.let { (skin, values) -> skin.sheet?.let { ActiveSheet(skin, it, values) } }?.also { it.popup }
+                val nextTheme = parts.theme?.let { (skin, values) -> skin.theme?.let { themeOf(skin, it, values, loadedPrograms) } }?.also { it.controls; it.settings }
                 val playerFonts = (parts.players + parts.lockScreens).mapNotNull { (skin, _) -> fonts[skin]?.let { skin.moduleId to it } }.toMap()
-                Loaded(parts.font?.let { fonts[it] }, playerFonts, compiled, loadedPrograms, problems)
+                Loaded(parts.font?.let { fonts[it] }, playerFonts, compiled, loadedPrograms, problems, nextSheet, nextTheme)
             }
             withContext(Dispatchers.Main) {
                 if (requested != parts) return@withContext
@@ -390,17 +393,15 @@ object ActiveSkin {
                 if (nextMini != mini) mini = nextMini
                 val nextFloating = parts.floating?.let { (skin, values) -> skin.floating?.let { ActiveFloating(skin, it, values) } }
                 if (nextFloating != floating) floating = nextFloating
-                val nextSheet = parts.sheet?.let { (skin, values) -> skin.sheet?.let { ActiveSheet(skin, it, values) } }
-                if (nextSheet != sheet) sheet = nextSheet
+                if (loaded.sheet != sheet) sheet = loaded.sheet
                 val nextAppBg = parts.appBackground?.let { (skin, values) -> skin.appBackground?.let { ActiveAppBackground(skin, it, values) } }
                 if (nextAppBg != appBackground) appBackground = nextAppBg
                 val nextMenuStyle = parts.menuStyle?.let { (skin, values) -> skin.menuStyle?.let { ActiveMenuStyle(skin, it, values) } }
                 if (nextMenuStyle != menuStyle) menuStyle = nextMenuStyle
                 val nextSheets = parts.sheets.associate { (skin, values) -> skin.moduleId to ActiveModuleSheets(skin, values) }
                 if (nextSheets != moduleSheets) moduleSheets = nextSheets
-                val nextTheme = parts.theme?.let { (skin, values) -> skin.theme?.let { themeOf(skin, it, values, loaded.programs) } }
-                if (nextTheme != theme) theme = nextTheme
-                LookShapes.square = nextTheme?.square == true
+                if (loaded.theme != theme) theme = loaded.theme
+                LookShapes.square = loaded.theme?.square == true
                 val nextOverlay = parts.overlay?.let { (skin, values) -> skin.overlay?.chosen(values)?.let { ActiveOverlay(skin, it, values) } }
                 if (nextOverlay != overlay) overlay = nextOverlay
                 val nextOpening = parts.opening?.let { (skin, values) -> skin.opening?.let { ActiveOpening(skin, it, values) } }
@@ -455,6 +456,8 @@ object ActiveSkin {
         val compiled: Compiled,
         val programs: Map<String, SkinProgram>,
         val problems: Map<String, String>,
+        val sheet: ActiveSheet?,
+        val theme: ActiveTheme?,
     )
 
     // each of a skin's shader files, compiled once and kept while the file stays the same; [problem] hears the last thing that went wrong

@@ -2,19 +2,14 @@
 
 package com.mochyy.mochymusic.ui.menu
 
-import com.mochyy.mochymusic.ui.component.SheetHeaderGap
+import com.mochyy.mochymusic.ui.component.MenuHeaderGap
 import com.mochyy.mochymusic.ui.component.SheetHeaderButton
 import com.mochyy.mochymusic.ui.component.SheetHeader
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,6 +37,7 @@ import com.mochyy.mochymusic.ui.component.Material3MenuItemData
 import com.mochyy.mochymusic.ui.component.NewAction
 import com.mochyy.mochymusic.ui.component.NewActionGrid
 import com.mochyy.mochymusic.ui.component.YouTubeListItem
+import com.mochyy.mochymusic.ui.component.menuFootRoom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,7 +69,7 @@ fun YouTubeArtistMenu(
         subtitle = stringResource(R.string.recent_search_artist),
     )
 
-    Spacer(Modifier.height(SheetHeaderGap))
+    MenuHeaderGap()
 
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
@@ -83,7 +79,7 @@ fun YouTubeArtistMenu(
             start = 0.dp,
             top = 0.dp,
             end = 0.dp,
-            bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
+            bottom = menuFootRoom(),
         ),
     ) {
         item {

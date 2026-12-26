@@ -9,13 +9,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
@@ -58,6 +54,8 @@ import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.importer.ImportedVersions
 import com.mochyy.mochymusic.importer.TrackMatch
 import com.mochyy.mochymusic.ui.component.LocalMenuState
+import com.mochyy.mochymusic.ui.component.MenuGroupGap
+import com.mochyy.mochymusic.ui.component.MenuHeaderGap
 import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.LocalDownloadUtil
 import com.mochyy.mochymusic.LocalPlayerConnection
@@ -85,10 +83,10 @@ import com.mochyy.mochymusic.ui.component.NewActionGrid
 import com.mochyy.mochymusic.ui.component.SheetActionCard
 import com.mochyy.mochymusic.ui.component.SheetActionCardRow
 import com.mochyy.mochymusic.ui.component.SheetDownloadCard
-import com.mochyy.mochymusic.ui.component.SheetHeaderGap
 import com.mochyy.mochymusic.ui.component.SheetHeader
 import com.mochyy.mochymusic.ui.component.SheetHeaderButton
 import com.mochyy.mochymusic.ui.component.SongListItem
+import com.mochyy.mochymusic.ui.component.menuFootRoom
 import com.mochyy.mochymusic.ui.menu.songedit.SongEditSheet
 import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
@@ -282,7 +280,7 @@ fun SongMenu(
         },
     )
 
-    Spacer(Modifier.height(SheetHeaderGap))
+    MenuHeaderGap()
 
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val configuration = LocalConfiguration.current
@@ -293,7 +291,7 @@ fun SongMenu(
             start = 0.dp,
             top = 0.dp,
             end = 0.dp,
-            bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
+            bottom = menuFootRoom(),
         ),
     ) {
         item {
@@ -337,11 +335,11 @@ fun SongMenu(
             }
         }
 
-        item { Spacer(modifier = Modifier.height(10.dp)) }
+        item { MenuGroupGap(10.dp) }
 
         roomSuggest?.let { suggest ->
             item { Material3MenuGroup(items = listOf(com.mochyy.mochymusic.ui.screens.together.roomSuggestItem(suggest, onDismiss))) }
-            item { Spacer(modifier = Modifier.height(10.dp)) }
+            item { MenuGroupGap(10.dp) }
         }
 
         item {
@@ -406,7 +404,7 @@ fun SongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { MenuGroupGap(12.dp) }
 
         item {
             Material3MenuGroup(
@@ -447,7 +445,7 @@ fun SongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { MenuGroupGap(12.dp) }
 
         item {
             Material3MenuGroup(
@@ -493,7 +491,7 @@ fun SongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { MenuGroupGap(12.dp) }
 
         item {
             Material3MenuGroup(
@@ -661,7 +659,7 @@ fun SongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { MenuGroupGap(12.dp) }
 
         item {
             Material3MenuGroup(
@@ -674,7 +672,7 @@ fun SongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { MenuGroupGap(12.dp) }
 
         item {
             Material3MenuGroup(

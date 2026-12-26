@@ -2,10 +2,11 @@
 
 package com.mochyy.mochymusic.ui.menu
 
+import com.mochyy.mochymusic.ui.component.MenuGroupGap
+import com.mochyy.mochymusic.ui.component.MenuHeaderGap
 import com.mochyy.mochymusic.ui.component.SheetActionCard
 import com.mochyy.mochymusic.ui.component.SheetActionCardRow
 import com.mochyy.mochymusic.ui.component.SheetDownloadCard
-import com.mochyy.mochymusic.ui.component.SheetHeaderGap
 import com.mochyy.mochymusic.ui.component.SheetHeaderButton
 import com.mochyy.mochymusic.ui.component.SheetHeader
 import android.annotation.SuppressLint
@@ -15,13 +16,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
@@ -75,6 +72,7 @@ import com.mochyy.mochymusic.ui.component.ListDialog
 import com.mochyy.mochymusic.ui.component.LocalBottomSheetPageState
 import com.mochyy.mochymusic.ui.component.Material3MenuGroup
 import com.mochyy.mochymusic.ui.component.Material3MenuItemData
+import com.mochyy.mochymusic.ui.component.menuFootRoom
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.ShowMediaInfo
 import com.mochyy.mochymusic.ui.utils.resize
@@ -214,7 +212,7 @@ fun YouTubeSongMenu(
         },
     )
 
-    Spacer(Modifier.height(SheetHeaderGap))
+    MenuHeaderGap()
 
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val configuration = LocalConfiguration.current
@@ -225,7 +223,7 @@ fun YouTubeSongMenu(
             start = 0.dp,
             top = 0.dp,
             end = 0.dp,
-            bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
+            bottom = menuFootRoom(),
         ),
     ) {
         item {
@@ -271,11 +269,11 @@ fun YouTubeSongMenu(
             }
         }
 
-        item { Spacer(modifier = Modifier.height(10.dp)) }
+        item { MenuGroupGap(10.dp) }
 
         roomSuggest?.let { suggest ->
             item { Material3MenuGroup(items = listOf(com.mochyy.mochymusic.ui.screens.together.roomSuggestItem(suggest, onDismiss))) }
-            item { Spacer(modifier = Modifier.height(10.dp)) }
+            item { MenuGroupGap(10.dp) }
         }
 
         item {
@@ -344,7 +342,7 @@ fun YouTubeSongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { MenuGroupGap(12.dp) }
 
         item {
             Material3MenuGroup(
@@ -390,7 +388,7 @@ fun YouTubeSongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { MenuGroupGap(12.dp) }
 
         item {
             Material3MenuGroup(
@@ -482,7 +480,7 @@ fun YouTubeSongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { MenuGroupGap(12.dp) }
 
         item {
             Material3MenuGroup(
@@ -494,7 +492,7 @@ fun YouTubeSongMenu(
                 ),
             )
         }
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { MenuGroupGap(12.dp) }
 
         item {
             Material3MenuGroup(

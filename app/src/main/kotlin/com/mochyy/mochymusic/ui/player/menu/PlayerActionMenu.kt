@@ -67,6 +67,15 @@ import com.mochyy.mochymusic.constants.KeepScreenOn
 import com.mochyy.mochymusic.constants.PlayVideoBackgroundKey
 import com.mochyy.mochymusic.constants.VideoQuality
 import com.mochyy.mochymusic.constants.VideoQualityKey
+import com.mochyy.mochymusic.ui.component.LocalPopupMenu
+import com.mochyy.mochymusic.ui.component.MenuGroupGap
+import com.mochyy.mochymusic.ui.component.MenuHeaderGap
+import com.mochyy.mochymusic.ui.component.MenuRowGap
+import com.mochyy.mochymusic.ui.component.PopupMenuRow
+import com.mochyy.mochymusic.ui.component.SheetHeader
+import com.mochyy.mochymusic.ui.component.menuCardFill
+import com.mochyy.mochymusic.ui.component.menuSidePadding
+import com.mochyy.mochymusic.ui.component.popupMenu
 import com.mochyy.mochymusic.ui.menu.songedit.SongEditSheet
 import com.mochyy.mochymusic.ui.menu.songedit.VideoPickerSheet
 import com.mochyy.mochymusic.ui.player.PlayerCanvasPlayback
@@ -80,7 +89,6 @@ import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.SheetActionCard
 import com.mochyy.mochymusic.ui.component.SheetActionCardRow
 import com.mochyy.mochymusic.ui.component.SheetDownloadCard
-import com.mochyy.mochymusic.ui.component.SheetHeaderGap
 import com.mochyy.mochymusic.ui.component.SheetIcon
 import com.mochyy.mochymusic.ui.menu.AddToPlaylistDialog
 import com.mochyy.mochymusic.extensions.toMediaItem
@@ -173,52 +181,13 @@ fun PlayerActionMenu(
                     .verticalScroll(rememberScrollState())
                     .padding(top = sheetHandleRoom())
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 16.dp, bottom = 24.dp)
+                    .padding(horizontal = menuSidePadding(20.dp))
+                    .padding(top = menuSidePadding(16.dp), bottom = menuSidePadding(24.dp))
             ) {
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(trackInfo.thumbnailUrl?.resize(240, 240))
-                            .build(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.08f)),
-                    )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = trackInfo.title,
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = trackInfo.artist.ifBlank { stringResource(R.string.ps_menu_unknown) }.let { artist ->
-                                if (trackInfo.album.isNotBlank()) {
-                                    stringResource(R.string.ps_menu_by_artist_on_album, artist, trackInfo.album)
-                                } else {
-                                    stringResource(R.string.ps_menu_by_artist, artist)
-                                }
-                            },
-                            color = Color(0xFFB3B3B3),
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                PlayerMenuHeader(trackInfo)
 
-                Spacer(modifier = Modifier.height(SheetHeaderGap))
+                MenuHeaderGap()
 
                 // while steering a desktop, phone or tv, keep the phone's sheet design but show only the items that apply to the steered player
                 if (steered != null) {
@@ -258,7 +227,7 @@ fun PlayerActionMenu(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(SectionGap))
+                    MenuGroupGap(SectionGap)
 
                     // the steered device's own volume, missing for a device too old to say it
                     val steeredVolume = steeredNow?.volume
@@ -270,7 +239,7 @@ fun PlayerActionMenu(
                             value = steeredVolume,
                             onValueChange = { next -> devicesLink.remote.setVolume(next) },
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        MenuRowGap()
                     }
                     MenuRow(
                         icon = R.drawable.cast,
@@ -278,7 +247,7 @@ fun PlayerActionMenu(
                         onClick = { showAudioDevices = true },
                     )
 
-                    Spacer(modifier = Modifier.height(SectionGap))
+                    MenuGroupGap(SectionGap)
 
                     MenuRow(
                         icon = R.drawable.playlist_add,
@@ -286,7 +255,7 @@ fun PlayerActionMenu(
                         enabled = currentMetadata != null,
                         onClick = { showChoosePlaylistDialog = true },
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRowGap()
                     MenuRow(
                         icon = R.drawable.share,
                         title = stringResource(R.string.share),
@@ -300,7 +269,7 @@ fun PlayerActionMenu(
                     )
                     val albumId = currentMetadata?.album?.id
                     if (!albumId.isNullOrBlank() && onOpenRoute != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        MenuRowGap()
                         MenuRow(
                             icon = R.drawable.album,
                             title = stringResource(R.string.view_album),
@@ -312,7 +281,7 @@ fun PlayerActionMenu(
                     }
                     val artistId = currentMetadata?.artists?.firstOrNull { !it.id.isNullOrBlank() }?.id
                     if (!artistId.isNullOrBlank() && onOpenRoute != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        MenuRowGap()
                         MenuRow(
                             icon = R.drawable.artist,
                             title = stringResource(R.string.view_artist),
@@ -323,7 +292,7 @@ fun PlayerActionMenu(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(SectionGap))
+                    MenuGroupGap(SectionGap)
 
                     MenuRow(
                         icon = R.drawable.radio,
@@ -334,7 +303,7 @@ fun PlayerActionMenu(
                             onDismiss()
                         },
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRowGap()
                     MenuRow(
                         icon = R.drawable.queue_music,
                         title = stringResource(R.string.add_to_queue),
@@ -345,7 +314,7 @@ fun PlayerActionMenu(
                         },
                     )
 
-                    Spacer(modifier = Modifier.height(SectionGap))
+                    MenuGroupGap(SectionGap)
 
                     if (onSongDetails != null) {
                         MenuRow(
@@ -357,7 +326,7 @@ fun PlayerActionMenu(
                                 onSongDetails()
                             },
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        MenuRowGap()
                     }
                     MenuRow(
                         icon = R.drawable.play,
@@ -365,14 +334,14 @@ fun PlayerActionMenu(
                         onClick = { setVideoBackgroundOn(!videoBackgroundOn) },
                         trailing = { AppSwitch(checked = videoBackgroundOn, onCheckedChange = setVideoBackgroundOn) },
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRowGap()
                     MenuRow(
                         icon = R.drawable.star,
                         title = stringResource(R.string.remote_menu_high_quality_covers),
                         onClick = { setCanvasBestQuality(!canvasBestQuality) },
                         trailing = { AppSwitch(checked = canvasBestQuality, onCheckedChange = setCanvasBestQuality) },
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRowGap()
                     SleepTimerRow(onClick = { showSleepTimer = true })
                 } else {
                 // opened from the lyrics page the lyrics tools are what the menu is for, so they come first and take the two big cards
@@ -394,7 +363,7 @@ fun PlayerActionMenu(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRowGap()
 
                     // refetch removed since picking a provider already re-fetches and a separate button that re-ran the same query had no visible outcome
                     MenuRow(
@@ -403,7 +372,7 @@ fun PlayerActionMenu(
                         onClick = { showLyricsProvider = true },
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRowGap()
 
                     MenuRow(
                         icon = R.drawable.fast_forward,
@@ -411,7 +380,7 @@ fun PlayerActionMenu(
                         onClick = { showLyricsOffset = true },
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRowGap()
 
                     MenuRow(
                         icon = R.drawable.translate,
@@ -419,7 +388,7 @@ fun PlayerActionMenu(
                         onClick = { showLyricsTranslation = true },
                     )
 
-                    Spacer(modifier = Modifier.height(SectionGap))
+                    MenuGroupGap(SectionGap)
                 }
 
                 // what people open this menu for most, as a two by two grid of big cards
@@ -443,7 +412,7 @@ fun PlayerActionMenu(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                Spacer(modifier = Modifier.height(10.dp))
+                MenuRowGap(10.dp)
                 SheetActionCardRow {
                     // a song imported from the phone is already a file here; downloading it only looked it up online by name
                     if (currentMetadata?.id?.startsWith("LOCAL_") != true) SheetDownloadCard(
@@ -487,7 +456,7 @@ fun PlayerActionMenu(
                 }
 
                 if (onFullVideo != null) {
-                    Spacer(modifier = Modifier.height(SectionGap))
+                    MenuGroupGap(SectionGap)
                     MenuRow(
                         icon = R.drawable.fullscreen,
                         title = androidx.compose.ui.res.stringResource(R.string.video_mode),
@@ -503,7 +472,7 @@ fun PlayerActionMenu(
                 val videoSong = currentMetadata
                 if (videoSong != null && (videoBackgroundOn || videoSong.isVideoSong)) {
                     val found = remember(videoSong.id) { hasFoundVideo(videoSong.id, videoSong.isVideoSong) }
-                    Spacer(modifier = Modifier.height(if (videoRowsShown) 8.dp else SectionGap))
+                    if (videoRowsShown) MenuRowGap() else MenuGroupGap(SectionGap)
                     MenuRow(
                         icon = R.drawable.slow_motion_video,
                         title = androidx.compose.ui.res.stringResource(if (found) R.string.video_wrong else R.string.video_find),
@@ -517,7 +486,7 @@ fun PlayerActionMenu(
                 val canvasSide = PlayerCanvasPlayback.playingSide
                 if (coverVideo != null) {
                     val (videoQuality) = rememberEnumPreference(VideoQualityKey, VideoQuality.AUTO)
-                    Spacer(modifier = Modifier.height(if (videoRowsShown) 8.dp else SectionGap))
+                    if (videoRowsShown) MenuRowGap() else MenuGroupGap(SectionGap)
                     MenuRow(
                         icon = R.drawable.tune,
                         title = stringResource(R.string.video_quality),
@@ -526,7 +495,7 @@ fun PlayerActionMenu(
                     )
                 } else if (canvasSide > 0) {
                     val (canvasBest) = rememberPreference(CanvasBestQualityKey, defaultValue = true)
-                    Spacer(modifier = Modifier.height(if (videoRowsShown) 8.dp else SectionGap))
+                    if (videoRowsShown) MenuRowGap() else MenuGroupGap(SectionGap)
                     MenuRow(
                         icon = R.drawable.tune,
                         title = stringResource(R.string.canvas_quality),
@@ -535,10 +504,10 @@ fun PlayerActionMenu(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(SectionGap))
+                MenuGroupGap(SectionGap)
 
                 DeviceVolumeRow()
-                Spacer(modifier = Modifier.height(8.dp))
+                MenuRowGap()
                 MenuRow(
                     icon = R.drawable.cast,
                     title = stringResource(R.string.menu_change_output),
@@ -546,20 +515,20 @@ fun PlayerActionMenu(
                 )
                 // a linked tv with mochy open: play there, line it up there, or work it as a remote
                 DeviceMenuRows(onDismiss = onDismiss)
-                Spacer(modifier = Modifier.height(8.dp))
+                MenuRowGap()
                 SleepTimerRow(onClick = { showSleepTimer = true })
-                Spacer(modifier = Modifier.height(8.dp))
+                MenuRowGap()
                 KeepScreenOnRow()
-                Spacer(modifier = Modifier.height(8.dp))
+                MenuRowGap()
                 FloatingLyricsRow()
-                Spacer(modifier = Modifier.height(8.dp))
+                MenuRowGap()
                 MenuRow(
                     icon = R.drawable.speed,
                     title = stringResource(R.string.video_mode_speed),
                     onClick = { showPlaybackSpeed = true },
                 )
                 if (onEqualizer != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRowGap()
                     MenuRow(
                         icon = R.drawable.equalizer,
                         title = androidx.compose.ui.res.stringResource(R.string.player_menu_equalizer),
@@ -570,14 +539,14 @@ fun PlayerActionMenu(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(SectionGap))
+                MenuGroupGap(SectionGap)
 
                 MenuRow(
                     icon = if (trackInfo.liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
                     title = if (trackInfo.liked) stringResource(R.string.menu_remove_from_liked) else stringResource(R.string.menu_add_to_liked),
                     onClick = { playerConnection.toggleLike() },
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                MenuRowGap()
                 val inLibrary = librarySong?.song?.inLibrary != null
                 MenuRow(
                     icon = if (inLibrary) R.drawable.library_add_check else R.drawable.library_add,
@@ -585,7 +554,7 @@ fun PlayerActionMenu(
                     enabled = currentMetadata != null,
                     onClick = { playerConnection.toggleLibrary() },
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                MenuRowGap()
                 MenuRow(
                     icon = R.drawable.edit,
                     title = androidx.compose.ui.res.stringResource(R.string.song_edit_menu),
@@ -593,7 +562,7 @@ fun PlayerActionMenu(
                     onClick = { songToEdit = currentMetadata },
                 )
                 if (isAutoplaySong) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRowGap()
                     MenuRow(
                         icon = R.drawable.thumb_down,
                         title = androidx.compose.ui.res.stringResource(R.string.not_recommended_menu),
@@ -605,7 +574,7 @@ fun PlayerActionMenu(
                 }
                 // any online song can be called out as ai, its artists then stay out of what youtube picks for you
                 if (!aiFilterOff && steered == null && currentMetadata?.id?.startsWith("LOCAL_") == false) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRowGap()
                     MenuRow(
                         icon = R.drawable.sparks,
                         title = stringResource(R.string.ai_music_menu),
@@ -618,7 +587,7 @@ fun PlayerActionMenu(
                 // the playing song's main artist can be blocked, nothing of theirs gets recommended again
                 val mainArtist = currentMetadata?.artists?.firstOrNull { it.name.isNotBlank() }
                 if (steered == null && mainArtist != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    MenuRowGap()
                     MenuRow(
                         icon = R.drawable.block,
                         title = stringResource(R.string.block_artist_menu, mainArtist.name),
@@ -629,7 +598,7 @@ fun PlayerActionMenu(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(SectionGap))
+                MenuGroupGap(SectionGap)
 
                 MenuRow(
                     icon = R.drawable.edit,
@@ -704,6 +673,57 @@ fun PlayerActionMenu(
     }
 }
 
+// the playing song on top of the menu
+@Composable
+private fun PlayerMenuHeader(trackInfo: com.mochyy.mochymusic.ui.player.TrackInfo) {
+    val context = LocalContext.current
+    val artist = trackInfo.artist.ifBlank { stringResource(R.string.ps_menu_unknown) }
+    if (LocalPopupMenu.current != null) {
+        SheetHeader(thumbnailUrl = trackInfo.thumbnailUrl, title = trackInfo.title, subtitle = artist)
+        return
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        AsyncImage(
+            model = ImageRequest.Builder(context)
+                .data(trackInfo.thumbnailUrl?.resize(240, 240))
+                .build(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = 0.08f)),
+        )
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = trackInfo.title,
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = trackInfo.artist.ifBlank { stringResource(R.string.ps_menu_unknown) }.let { artist ->
+                    if (trackInfo.album.isNotBlank()) {
+                        stringResource(R.string.ps_menu_by_artist_on_album, artist, trackInfo.album)
+                    } else {
+                        stringResource(R.string.ps_menu_by_artist, artist)
+                    }
+                },
+                color = Color(0xFFB3B3B3),
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 /** Space between the menu's groups of rows. It used to be a line; the sheets don't draw lines any more. */
 private val SectionGap = 16.dp
 
@@ -716,6 +736,10 @@ internal fun MenuRow(
     enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    popupMenu()?.let { menu ->
+        PopupMenuRow(menu, icon, title, enabled, onClick, modifier, trailing)
+        return
+    }
     val contentAlpha = if (enabled) 1f else 0.35f
     val rowBg = resolvedSheetRowSurface()
     val rowCorner = resolvedSheetRowCorner()
@@ -850,7 +874,7 @@ private fun DeviceVolumeRow() {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(MenuRowSurface)
+            .background(menuCardFill())
             .padding(horizontal = 14.dp, vertical = 14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -66,7 +66,9 @@ import kotlinx.coroutines.launch
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.ui.component.RemoteFocus
+import com.mochyy.mochymusic.ui.component.LocalMenuPopups
 import com.mochyy.mochymusic.ui.component.LocalSheetHandleRoom
+import com.mochyy.mochymusic.ui.component.PopupOpening
 import com.mochyy.mochymusic.ui.component.SheetHandleRoom
 import com.mochyy.mochymusic.ui.component.SheetHandleRow
 import com.mochyy.mochymusic.ui.component.onChrome
@@ -115,6 +117,9 @@ private const val RecedeScale = 0.9f
 
 // rises until this much of its top edge shows above the sheet in front, larger than the popup sheet's 24dp becuase this sheet's handle bar sits lower, leaving the same 8dp of strip above the front sheet's edge
 private val PeekHeight = 32.dp
+
+// a sheet that opens taller than this is something to read, not a menu
+private const val PageDetent = 0.6f
 
 /** Space kept between the status bar and the highest a sheet (or its peek strip) can reach. */
 private val StatusBarGap = 6.dp
@@ -203,6 +208,14 @@ fun MenuSheetSurface(
     revealProvider: ((Float) -> Unit)? = null,
     content: @Composable ColumnScope.(dragHandle: Modifier) -> Unit,
 ) {
+    val popups = LocalMenuPopups.current.takeUnless { LocalMenuSheetFloating.current }
+    // decided once as it opens; the tall info sheets count as pages, everything else as a menu
+    val opening = remember { popups?.let { PopupOpening.now(pages = !wrapHeight && halfDetent > PageDetent) } }
+    if (popups != null && opening != null) {
+        MenuSheetAsPopup(popups, opening, onDismiss, dismissEnabled, content)
+        return
+    }
+
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val stack = LocalMenuSheetStack.current
