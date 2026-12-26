@@ -146,15 +146,22 @@ internal class OverlayStage(
 
     private var navThere = false
 
-    fun placeNav(left: Float, top: Float, right: Float, bottom: Float) = locked {
-        bodies.shelves[1].let {
-            it.left = left
-            it.top = top
-            it.right = right
-            it.bottom = bottom
-            it.radius = (bottom - top) / 2f
-            navThere = right > left
-            it.solid = navThere && bodies.shelves[0].solid
+    /** finds the tab bar where it's really drawn, a look can make it narrow, put it to one side or slide it away; true when it moved */
+    fun followTabBar(screen: Rect): Boolean {
+        val bar = caps.firstOrNull { it.isTabBar && it.locate(screen) }
+        return locked {
+            val shelf = bodies.shelves[1]
+            val moved = navThere != (bar != null) || bar != null && (abs(shelf.left - bar.left / density) > 0.5f || abs(shelf.top - bar.top / density) > 0.5f || abs(shelf.right - bar.right / density) > 0.5f)
+            navThere = bar != null
+            if (bar != null) {
+                shelf.left = bar.left / density
+                shelf.top = bar.top / density
+                shelf.right = bar.right / density
+                shelf.bottom = bar.bottom / density
+                shelf.radius = (shelf.bottom - shelf.top) / 2f
+            }
+            shelf.solid = navThere && bodies.shelves[0].solid
+            moved
         }
     }
 

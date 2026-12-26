@@ -236,7 +236,7 @@ fun AppNavigationBar(
                 .height(NavBarHeight)
                 .press3D(maxTilt = 4f, pressedScale = 0.985f)
                 .then(if (moduleGlass?.shadow == false) Modifier else Modifier.dropShadow(NavBarShape, ChromeShadow))
-                .overlayEdge(NavBarShape, deepest = 6.dp)
+                .overlayEdge(NavBarShape, deepest = 6.dp, isTabBar = true)
                 .clip(NavBarShape)
                 .drawWithContent {
                     drawContent()

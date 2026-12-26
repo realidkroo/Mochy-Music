@@ -791,7 +791,6 @@ class MainActivity : ComponentActivity() {
                 val moduleRoom = moduleBar?.bar?.room
                 val navRowHeight = wideBar?.rowHeight ?: moduleRoom ?: NavigationBarHeight
                 val navPadding = if (slimNav && wideBar == null && moduleRoom == null) SlimNavBarHeight else navRowHeight
-                val moduleBarFactor = moduleBar?.let { it.bar.size.factor(rootMaxWidth.value, it.values) } ?: 1f
 
                 val playerBottomSheetState = rememberBottomSheetState(
                     dismissedBound = 0.dp,
@@ -1582,11 +1581,7 @@ class MainActivity : ComponentActivity() {
                             miniPill = miniPill,
                             width = rootMaxWidth,
                             height = rootMaxHeight,
-                            navTop = rootMaxHeight - bottomInset - navPadding + (moduleBar?.bar?.topGap(moduleBarFactor) ?: 8.dp),
-                            navHeight = when {
-                                wideBar != null || moduleBar?.bar?.hidden == true -> 0.dp
-                                else -> moduleBar?.bar?.drawnHeight(moduleBarFactor) ?: com.mochyy.mochymusic.ui.component.NavBarHeight
-                            },
+                            chrome = chromeScrollCollapse.takeIf { wideBar == null },
                             topBarBottom = AppBarHeight + with(density) { windowsInsets.getTop(density).toDp() },
                             quiet = {
                                 inSetup || choosingProfile || specialOffer.holds || popupStates.any { it.isVisible } ||

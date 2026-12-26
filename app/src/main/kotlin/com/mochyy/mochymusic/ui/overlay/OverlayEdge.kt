@@ -34,10 +34,12 @@ internal fun Modifier.overlayEdge(
     inPlayer: Boolean = false,
     /** read while drawing, 0 hides it */
     shown: (() -> Float)? = null,
+    /** the tabs' own bar, a dropped ball can come to rest on it wherever a look puts it */
+    isTabBar: Boolean = false,
 ): Modifier {
     val stage = Overlay.stage?.takeIf { it.overlay.lands } ?: return this
     val corner = (shape as? CornerBasedShape)?.topStart ?: ZeroCornerSize
-    return this then OverlayEdgeElement(stage, corner, inset, deepest, inPlayer, shown)
+    return this then OverlayEdgeElement(stage, corner, inset, deepest, inPlayer, shown, isTabBar)
 }
 
 private data class OverlayEdgeElement(
@@ -47,10 +49,11 @@ private data class OverlayEdgeElement(
     val deepest: Dp,
     val inPlayer: Boolean,
     val shown: (() -> Float)?,
+    val isTabBar: Boolean,
 ) : ModifierNodeElement<OverlayEdgeNode>() {
-    override fun create() = OverlayEdgeNode(stage, corner, inset, deepest, inPlayer, shown)
+    override fun create() = OverlayEdgeNode(stage, corner, inset, deepest, inPlayer, shown, isTabBar)
 
-    override fun update(node: OverlayEdgeNode) = node.change(stage, corner, inset, deepest, inPlayer, shown)
+    override fun update(node: OverlayEdgeNode) = node.change(stage, corner, inset, deepest, inPlayer, shown, isTabBar)
 }
 
 internal class OverlayEdgeNode(
@@ -60,6 +63,7 @@ internal class OverlayEdgeNode(
     private var deepest: Dp,
     var inPlayer: Boolean,
     private var shown: (() -> Float)?,
+    var isTabBar: Boolean,
 ) : Modifier.Node(), DrawModifierNode, LayoutAwareModifierNode {
     private val seed = ++lastSeed
     private var coordinates: LayoutCoordinates? = null
@@ -73,6 +77,10 @@ internal class OverlayEdgeNode(
         private set
     var top = 0f
         private set
+    var right = 0f
+        private set
+    var bottom = 0f
+        private set
 
     override fun onAttach() = stage.add(this)
 
@@ -81,7 +89,7 @@ internal class OverlayEdgeNode(
         coordinates = null
     }
 
-    fun change(stage: OverlayStage, corner: CornerSize, inset: Dp, deepest: Dp, inPlayer: Boolean, shown: (() -> Float)?) {
+    fun change(stage: OverlayStage, corner: CornerSize, inset: Dp, deepest: Dp, inPlayer: Boolean, shown: (() -> Float)?, isTabBar: Boolean) {
         if (stage !== this.stage) {
             if (isAttached) {
                 this.stage.remove(this)
@@ -96,6 +104,7 @@ internal class OverlayEdgeNode(
         this.deepest = deepest
         this.inPlayer = inPlayer
         this.shown = shown
+        this.isTabBar = isTabBar
         coordinates?.let(::fit)
         if (isAttached) invalidateDraw()
     }
@@ -128,7 +137,9 @@ internal class OverlayEdgeNode(
         val origin = at.localToWindow(Offset.Zero)
         left = origin.x
         top = origin.y + inset.value * stage.density
-        return origin.x + at.size.width > screen.left && origin.x < screen.right && top > screen.top && top < screen.bottom
+        right = left + at.size.width
+        bottom = origin.y + at.size.height - inset.value * stage.density
+        return right > screen.left && left < screen.right && top > screen.top && top < screen.bottom
     }
 
     fun redraw() {

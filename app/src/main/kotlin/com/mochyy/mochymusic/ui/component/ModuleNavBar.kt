@@ -89,6 +89,7 @@ import com.mochyy.mochymusic.modules.skin.SkinBar
 import com.mochyy.mochymusic.modules.skin.SkinBarTab
 import com.mochyy.mochymusic.modules.skin.SkinColor
 import com.mochyy.mochymusic.modules.skin.skinColor
+import com.mochyy.mochymusic.ui.overlay.overlayEdge
 import com.mochyy.mochymusic.ui.player.styles.PoseSum
 import com.mochyy.mochymusic.ui.player.styles.ScaledContent
 import com.mochyy.mochymusic.ui.screens.Screens
@@ -338,6 +339,8 @@ internal fun ModuleNavBar(
                             .foldInto(foldProgress, foldedHeightPx, fullBarWidth)
                             .press3D(maxTilt = 4f, pressedScale = 0.985f)
                             .then(if (bar.shadow) Modifier.dropShadow(shape, ChromeShadow) else Modifier)
+                            // tabs on nothing at all have no edge to land on
+                            .then(if (bar.glass || bar.fill.isNotEmpty() || bar.image != null || active.program != null) Modifier.overlayEdge(shape, deepest = 6.dp, isTabBar = true) else Modifier)
                             // a lens may bulge past the bar while it's open, but a folding bar keeps its tabs inside
                             .then(
                                 if (overflowGlass) {

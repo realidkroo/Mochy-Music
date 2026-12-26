@@ -24,7 +24,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -32,6 +31,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.mochyy.mochymusic.modules.skin.ActiveSkin
 import com.mochyy.mochymusic.modules.skin.ActiveOverlay
 import com.mochyy.mochymusic.ui.component.BottomSheetState
+import com.mochyy.mochymusic.ui.component.ChromeScrollCollapseState
 import com.mochyy.mochymusic.ui.component.HapticCue
 import com.mochyy.mochymusic.ui.component.LocalMochyHaptics
 import com.mochyy.mochymusic.ui.component.MiniPillFrame
@@ -45,11 +45,11 @@ import kotlinx.coroutines.withContext
 internal fun OverlayHost(
     sheet: BottomSheetState,
     miniPill: MiniPillFrame,
-    /** the whole window, and where the tabs' pill sits in it; no height means there is none of its own */
+    /** the whole window */
     width: Dp,
     height: Dp,
-    navTop: Dp,
-    navHeight: Dp,
+    /** a look's bar can fold the mini player into itself or slide away with it, null while the wide bar is up */
+    chrome: ChromeScrollCollapseState?,
     topBarBottom: Dp,
     /** something else is in front: a sheet or setup */
     quiet: () -> Boolean,
@@ -69,7 +69,7 @@ internal fun OverlayHost(
         value = null
         value = withContext(Dispatchers.IO) { loadOverlayArt(active.skin, active.overlay) }
     }
-    art?.let { RunningOverlay(active, it, sheet, miniPill, width, height, navTop, navHeight, topBarBottom, quiet, launching) }
+    art?.let { RunningOverlay(active, it, sheet, miniPill, width, height, chrome, topBarBottom, quiet, launching) }
 }
 
 @Composable
@@ -80,8 +80,7 @@ private fun RunningOverlay(
     miniPill: MiniPillFrame,
     width: Dp,
     height: Dp,
-    navTop: Dp,
-    navHeight: Dp,
+    chrome: ChromeScrollCollapseState?,
     topBarBottom: Dp,
     quiet: () -> Boolean,
     launching: () -> Boolean,
@@ -118,28 +117,28 @@ private fun RunningOverlay(
         }
     }
 
-    // where the bars are: only told when the player's sheet really moves
-    LaunchedEffect(stage, miniPill, width, height, navTop, navHeight) {
-        launch {
-            snapshotFlow { Triple(sheet.value, sheet.progress > PillGoneAt, sheet.isDismissed || currentLaunching()) }.collect { (value, opening, gone) ->
-                val top = (height - value).value
-                stage.placePill(
-                    left = miniPill.start.value,
-                    top = top,
-                    right = (width - miniPill.end).value,
-                    bottom = top + miniPill.height.value,
-                    solid = !opening && !gone,
-                )
-                surface?.wake()
-            }
+    // where the mini player is: only told when it really moves
+    LaunchedEffect(stage, miniPill, width, height, chrome) {
+        snapshotFlow {
+            val carried = (chrome?.carryMini?.invoke() ?: 0f) / density
+            val folded = chrome != null && chrome.mergesMini && chrome.fold.value > 0.001f
+            Pair((height - sheet.value).value + carried, sheet.progress <= PillGoneAt && !sheet.isDismissed && !currentLaunching() && !folded)
+        }.collect { (top, there) ->
+            // carried off the bottom there's nothing left to stand on
+            stage.placePill(
+                left = miniPill.start.value,
+                top = top,
+                right = (width - miniPill.end).value,
+                bottom = top + miniPill.height.value,
+                solid = there && top < height.value,
+            )
+            surface?.wake()
         }
-        // the wide bar is one pill, so there's nothing under the mini player for a ball to drop onto
-        if (navHeight > 0.dp) stage.placeNav(24f, navTop.value, (width - 24.dp).value, (navTop + navHeight).value)
     }
 
     LaunchedEffect(stage, topBarBottom, width, height) {
         snapshotFlow { sheet.progress <= PillGoneAt && !currentQuiet() && !currentLaunching() }.collect { free ->
-            val lowest = height - sheet.collapsedBound.coerceAtLeast(navHeight)
+            val lowest = height - sheet.collapsedBound
             StackHands.reach.set(0, (topBarBottom.value * density).toInt(), (width.value * density).toInt(), (lowest.value * density).toInt())
             StackHands.free = free
             if (!free) StackHands.drop()
@@ -172,8 +171,10 @@ private fun RunningOverlay(
             val every = if (stage.gathers) SettleMillis else SplashMillis
             while (true) {
                 delay(every)
-                if (!stage.overlay.lands || saving || currentQuiet() || currentLaunching()) continue
+                if (!stage.overlay.lands || currentQuiet() || currentLaunching()) continue
                 screen.set(0, 0, (width.value * density).toInt(), (height.value * density).toInt())
+                if (stage.hands && stage.followTabBar(screen)) surface?.wake()
+                if (saving) continue
                 stage.settleCovers(every / 1_000f, playerOpen = sheet.progress > 0.5f, screen)
             }
         }
