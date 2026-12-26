@@ -40,6 +40,7 @@ import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.screens.settings.importsync.clearWebSession
+import com.mochyy.mochymusic.utils.RecommendationFilter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -439,6 +440,8 @@ class ServiceIntegrationViewModel @Inject constructor(
                         tracks.take(15).map { t ->
                             async { gate.withPermit { ServiceHomeProvider.toPlayableSongItem(t, serviceId, matcher, context.getString(R.string.unknown)) } }
                         }.awaitAll().distinctBy { it.id }
+                            // the first is the song you started it from
+                            .filterIndexed { index, song -> index == 0 || !RecommendationFilter.unwanted(song) }
                     }
                 } finally {
                     matcher?.flush()

@@ -869,7 +869,18 @@ class PlayerConnection(
     // the song playing now stops coming back in autoplay, radios and home, and we skip past it right away
     fun stopRecommendingCurrent() {
         val metadata = player.currentMetadata ?: return
-        RecommendationActions.dontRecommend(context, metadata.id, metadata.thumbnailUrl)
+        RecommendationActions.dontRecommend(context, service.syncUtils, metadata)
+        seekToNext()
+    }
+
+    // steering another device, the song here isn't the one you hear, and a phone's own files have no rating to give
+    val canDislikeCurrent: Boolean
+        get() = steering() == null && mediaMetadata.value?.id?.startsWith("LOCAL_") == false
+
+    // a dislike picked by name also takes the song's like away, "don't recommend" leaves it
+    fun dislikeCurrent() {
+        val metadata = player.currentMetadata ?: return
+        RecommendationActions.dontRecommend(context, service.syncUtils, metadata, replaceLike = uiState.trackInfo.value.liked)
         seekToNext()
     }
 

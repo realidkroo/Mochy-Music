@@ -11,7 +11,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -210,21 +212,25 @@ fun SongInfoRow(
                 .then(if (sideLayer != null) Modifier.graphicsLayer(sideLayer) else Modifier)
             if (sideAction == com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.LIKE) {
                 val likeHaptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
-                PressScaleActionButton(
-                    icon = if (trackInfo.liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
-                    tint = if (trackInfo.liked) Color.White else Color.White.copy(alpha = 0.85f),
-                    containerColor = if (trackInfo.liked) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.15f),
-                    onClick = {
-                        likeHaptics.play(if (trackInfo.liked) com.mochyy.mochymusic.ui.component.HapticCue.UNLIKE else com.mochyy.mochymusic.ui.component.HapticCue.LIKE)
-                        if (likeBurst != null) {
-                            likeBurst.likeFromButton(LikeSlot.PLAYER, trackInfo.liked, playerConnection::toggleLike)
-                        } else {
-                            playerConnection.toggleLike()
-                        }
-                    },
-                    hasShadow = false,
-                    modifier = sidePlaced.likeButtonTarget(likeBurst, LikeSlot.PLAYER),
-                )
+                val onLike = {
+                    likeHaptics.play(if (trackInfo.liked) com.mochyy.mochymusic.ui.component.HapticCue.UNLIKE else com.mochyy.mochymusic.ui.component.HapticCue.LIKE)
+                    if (likeBurst != null) {
+                        likeBurst.likeFromButton(LikeSlot.PLAYER, trackInfo.liked, playerConnection::toggleLike)
+                    } else {
+                        playerConnection.toggleLike()
+                    }
+                }
+                HeartHoldMenu(liked = trackInfo.liked, onLike = onLike) { onHold ->
+                    PressScaleActionButton(
+                        icon = if (trackInfo.liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
+                        tint = if (trackInfo.liked) Color.White else Color.White.copy(alpha = 0.85f),
+                        containerColor = if (trackInfo.liked) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.15f),
+                        onClick = onLike,
+                        onLongClick = onHold,
+                        hasShadow = false,
+                        modifier = sidePlaced.likeButtonTarget(likeBurst, LikeSlot.PLAYER),
+                    )
+                }
             } else {
                 PressScaleActionButton(
                     icon = sideAction.icon,
@@ -477,6 +483,7 @@ internal fun FadingOverflowText(
 }
 
 /** Shared with the lyrics page, so its repeat/like pair matches the player's exactly. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PressScaleActionButton(
     icon: Int,
@@ -488,6 +495,7 @@ fun PressScaleActionButton(
     badgeText: String? = null,
     hasShadow: Boolean = false,
     size: androidx.compose.ui.unit.Dp = 34.dp,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -502,9 +510,10 @@ fun PressScaleActionButton(
     Box(
         modifier = modifier
             .size(size)
-            .clickable(
+            .combinedClickable(
                 indication = RemoteFocus,
                 interactionSource = interactionSource,
+                onLongClick = onLongClick,
                 onClick = {
                     onClick()
                     // fired after onClick so specialized buttons like Like keep their custom haptic via debounce

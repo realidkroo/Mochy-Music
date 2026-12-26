@@ -39,10 +39,13 @@ import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.module.catalog.StreamTrackingInfo
 import com.mochyy.mochymusic.module.catalog.VideoCaptionsInfo
 import com.mochyy.mochymusic.module.catalog.WatchEndpoint
+import com.mochyy.mochymusic.module.catalog.hasYouTubeAuthCookie
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.Proxy
 import kotlin.random.Random
@@ -62,6 +65,9 @@ class OfflineModeException(
 
 /** single runtime gateway for catalog, search, browse, radio, audio/video streams, and sync */
 object CatalogBackend {
+
+    // the youtube music source in the essentials pack
+    private const val YouTubePackModule = "mochy.innertube"
 
     @Volatile
     private var activeModule: CatalogModule? = null
@@ -191,24 +197,24 @@ object CatalogBackend {
         }
     }
 
+    private fun session() = CatalogSessionConfig(
+        locale = locale,
+        cookie = cookie,
+        visitorData = visitorData,
+        dataSyncId = dataSyncId,
+        useLoginForBrowse = useLoginForBrowse,
+        offline = offline,
+        ipVersion = ipVersion,
+        streamEngine = streamEngine,
+        accountIsPremium = accountIsPremium,
+        authUser = authUser,
+        pageId = pageId,
+    )
+
     private fun pushConfig() {
         val m = activeModule ?: return
         runCatching {
-            m.configureSession(
-                CatalogSessionConfig(
-                    locale = locale,
-                    cookie = cookie,
-                    visitorData = visitorData,
-                    dataSyncId = dataSyncId,
-                    useLoginForBrowse = useLoginForBrowse,
-                    offline = offline,
-                    ipVersion = ipVersion,
-                    streamEngine = streamEngine,
-                    accountIsPremium = accountIsPremium,
-                    authUser = authUser,
-                    pageId = pageId,
-                ),
-            )
+            m.configureSession(session())
         }
     }
 
@@ -383,6 +389,21 @@ object CatalogBackend {
 
     suspend fun likeVideo(videoId: String, like: Boolean): Result<Unit> =
         withBackend { if (!it.likeVideo(videoId, like)) throw IOException("Like failed") }
+
+    // the pack says it can send dislikes, or it's the youtube one mochy sends them for, and there's a youtube account to send them to
+    val takesDislikes: Boolean
+        get() = (activeModule?.takesDislikes == true || activeModuleId == YouTubePackModule) && hasYouTubeAuthCookie(cookie)
+
+    suspend fun dislikeVideo(videoId: String, dislike: Boolean): Result<Unit> = withBackend {
+        val sent = when {
+            it.takesDislikes -> it.dislikeVideo(videoId, dislike)
+            it.info.id != YouTubePackModule -> false
+            dislike -> withContext(Dispatchers.IO) { YouTubeDislike.send(videoId, session()) }
+            // youtube takes a like and a dislike back with the same call
+            else -> it.likeVideo(videoId, false)
+        }
+        if (!sent) throw IOException("Dislike failed")
+    }
 
     suspend fun likePlaylist(playlistId: String, like: Boolean): Result<Unit> =
         withBackend { if (!it.likePlaylist(playlistId, like)) throw IOException("Like playlist failed") }

@@ -133,6 +133,7 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     }
 
     val supportsCatalog: Boolean = about.isCatalog
+    override val takesDislikes: Boolean = about.takesDislikes
     val supportsMultiLyrics: Boolean = about.isMultiLyrics
     val supportsCover: Boolean = about.isCover
     val supportsCanvas: Boolean = about.isCanvas
@@ -391,6 +392,12 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
             isrc?.let { put("isrc", it) }
         }) as? JsonPrimitive)?.contentOrNull
 
+    override suspend fun setTrackDisliked(trackId: String, disliked: Boolean): Boolean =
+        supportsServiceIntegration && (call("integrationSetTrackDisliked", buildJsonObject {
+            put("trackId", trackId)
+            put("disliked", disliked)
+        }) as? JsonPrimitive)?.booleanOrNull == true
+
     override suspend fun setTrackLiked(trackId: String, liked: Boolean): Boolean =
         supportsServiceIntegration && (call("integrationSetTrackLiked", buildJsonObject {
             put("trackId", trackId)
@@ -558,6 +565,9 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
 
     override suspend fun likeVideo(videoId: String, like: Boolean): Boolean =
         (call("likeVideo", buildJsonObject { put("videoId", videoId); put("like", like) }) as? JsonPrimitive)?.booleanOrNull == true
+
+    override suspend fun dislikeVideo(videoId: String, dislike: Boolean): Boolean =
+        (call("dislikeVideo", buildJsonObject { put("videoId", videoId); put("dislike", dislike) }) as? JsonPrimitive)?.booleanOrNull == true
 
     override suspend fun likePlaylist(playlistId: String, like: Boolean): Boolean =
         (call("likePlaylist", buildJsonObject { put("playlistId", playlistId); put("like", like) }) as? JsonPrimitive)?.booleanOrNull == true

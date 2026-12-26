@@ -127,9 +127,6 @@ fun PlayerActionMenu(
         if (songId != null) downloadUtil.getDownload(songId) else flowOf(null)
     }.collectAsState(initial = null)
     val librarySong by remember(database, songId) { database.song(songId) }.collectAsState(initial = null)
-    // only a song autoplay picked is ours to stop recommending, a song you chose yourself stays as it is
-    val queue by playerConnection.queueSnapshot.collectAsState()
-    val isAutoplaySong = queue.items.getOrNull(queue.currentIndex)?.isAutoplay == true
     val (aiFilterOff) = rememberPreference(DisableAiFilterKey, defaultValue = false)
 
     var showChoosePlaylistDialog by remember { mutableStateOf(false) }
@@ -593,7 +590,8 @@ fun PlayerActionMenu(
                     enabled = currentMetadata != null,
                     onClick = { songToEdit = currentMetadata },
                 )
-                if (isAutoplaySong) {
+                // any online song can be turned down, not just one autoplay picked
+                if (steered == null && currentMetadata?.id?.startsWith("LOCAL_") == false) {
                     Spacer(modifier = Modifier.height(8.dp))
                     MenuRow(
                         icon = R.drawable.thumb_down,

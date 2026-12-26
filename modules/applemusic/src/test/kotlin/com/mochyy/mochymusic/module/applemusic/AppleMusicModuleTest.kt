@@ -353,6 +353,8 @@ class AppleMusicModuleTest {
         assertTrue(matchedLink != null && matchedLink.startsWith("https://music.apple.com/us/") && "1740212434" in matchedLink)
 
         assertTrue(module.setTrackLiked("1740212434", true))
+        assertTrue(module.setTrackDisliked("1740212434", true))
+        assertTrue(host.requests.last().let { it.method == "PUT" && "\"value\":-1" in String(it.body!!) })
         val created = module.createServicePlaylist("Apple Mix", "Desc")
         assertEquals("p.created", created?.id)
         assertTrue(module.addTracksToPlaylist("p.created", listOf("1740212434")))
