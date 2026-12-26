@@ -1272,7 +1272,7 @@ private fun PlayerSheet(
                 )
             }
 
-            if (pillMorph) FlagshipPillMorphSurface(transition = transition, morph = morph)
+            if (pillMorph) FlagshipPillMorphSurface(transition = transition, morph = morph, tint = controlsTint)
             else ExpandingCardSurface(transition = transition, morph = morph, look = cardLook)
 
             com.mochyy.mochymusic.ui.utils.OwnScope {
@@ -1389,19 +1389,21 @@ private fun PlayerSheet(
                     .studioPiece(studioPieces, StudioPieces.VOLUME_BAR)
                     .graphicsLayer {
                         val hidden = controlsHiddenState.value
-                        alpha = 1f - hidden
+                        alpha = alphaBesideTint(1f - hidden)
                         translationY = hidden * size.height * 0.75f
                         letTouchesThroughWhenHidden()
                     }
-                FlagshipBottomBar(
-                    progressProvider = progressProvider,
-                    isActive = ::menuActionActive,
-                    onAction = onMenuAction,
-                    // the page grows out of the button that was tapped, not out of a card that isn't there
-                    onPageFrom = { morph.cardRect = it },
-                    pages = transition,
-                    modifier = volumeBarModifier,
-                )
+                FadingTint(controlsTint, shown = { 1f - controlsHiddenState.value }) {
+                    FlagshipBottomBar(
+                        progressProvider = progressProvider,
+                        isActive = ::menuActionActive,
+                        onAction = onMenuAction,
+                        // the page grows out of the button that was tapped, not out of a card that isn't there
+                        onPageFrom = { morph.cardRect = it },
+                        pages = transition,
+                        modifier = volumeBarModifier,
+                    )
+                }
             }
             }
 

@@ -752,7 +752,7 @@ internal fun FlagshipLandscape(
                 )
             }
             if (!onTv) {
-                bottom(Modifier.padding(horizontal = 8.dp))
+                CompositionLocalProvider(LocalBackdropTint provides controlsTint) { bottom(Modifier.padding(horizontal = 8.dp)) }
             }
         }
     }
