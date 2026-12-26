@@ -68,7 +68,6 @@ import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
-import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import androidx.media3.extractor.ExtractorsFactory
@@ -1808,11 +1807,12 @@ class MusicService :
         val loudnessProcessor = LoudnessAudioProcessor(audioFx, trackLevel)
         val eightDProcessor = EightDAudioProcessor(audioFx)
 
-        val silenceProcessor = SilenceDetectorAudioProcessor { handleLongSilenceDetected() }
         val crossmixProcessor = CrossmixTransitionAudioProcessor()
         val spectrum = com.mochyy.mochymusic.playback.audio.AudioSpectrum()
         val skip = com.mochyy.mochymusic.playback.audio.StreamSkip()
         val fade = com.mochyy.mochymusic.playback.audio.StreamFade()
+        // the quiet after the old copy's fade isn't a silent part of the song to jump over
+        val silenceProcessor = SilenceDetectorAudioProcessor { if (!fade.shaping) handleLongSilenceDetected() }
         val inspector = StreamInspector()
 
         val hapticVibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -5057,6 +5057,14 @@ class MusicService :
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
             ): AudioSink {
+                val silence = com.mochyy.mochymusic.playback.audio.SwapAwareSilenceSkipping(fade)
+                val sonic = SonicAudioProcessor()
+                // media3's own chain, with the silence skipping that knows about a quality swap in its place
+                val processors = arrayOf<androidx.media3.common.audio.AudioProcessor>(chainProcessor, silence, sonic)
+                val processorChain = object : androidx.media3.common.audio.AudioProcessorChain by DefaultAudioSink.DefaultAudioProcessorChain(emptyArray(), silence.skipping, sonic) {
+                    override fun getAudioProcessors() = processors
+                    override fun getSkippedOutputFrameCount(): Long = silence.skippedFrames
+                }
                 val precisionSink = com.mochyy.mochymusic.playback.audio.PrecisionSink(
                     DefaultAudioSink
                         .Builder(this@MusicService)
@@ -5064,13 +5072,8 @@ class MusicService :
                         .setEnableFloatOutput(true)
                         // speed and pitch go to the audio track: through sonic, every change drained and flushed every processor in front of it (equalizer, effects, crossmix), a cut in the sound each time and a crash when a slider was dragged
                         .setEnableAudioTrackPlaybackParams(true)
-                        .setAudioProcessorChain(
-                            DefaultAudioSink.DefaultAudioProcessorChain(
-                                arrayOf(chainProcessor),
-                                SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
-                                SonicAudioProcessor(),
-                            ),
-                        ).build(),
+                        .setAudioProcessorChain(processorChain)
+                        .build(),
                     audioOutputs,
                     inspector,
                 ).also { precision = it }

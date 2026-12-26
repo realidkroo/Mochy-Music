@@ -38,6 +38,10 @@ class StreamFade {
     /** true once some of the fade itself is loaded, which calling it off can't take back */
     val begun: Boolean get() = plan?.let { p -> (loadedUs ?: Long.MIN_VALUE) > p.atUs } == true
 
+    /** true while what's being loaded is the planned fade or the quiet before or after it, which silence skipping has to leave alone */
+    @Volatile var shaping = false
+        private set
+
     fun plan(atUs: Long, lengthUs: Long, fadeIn: Boolean) {
         fromUs = null
         plan = Plan(atUs, lengthUs, fadeIn)
@@ -46,6 +50,7 @@ class StreamFade {
     fun clear() {
         plan = null
         fromUs = null
+        shaping = false
     }
 
     fun configure(format: Format) {
@@ -54,7 +59,10 @@ class StreamFade {
         encoding = if (works) format.pcmEncoding else C.ENCODING_INVALID
         channels = format.channelCount
         sampleRate = format.sampleRate
-        if (!works) loadedUs = null
+        if (!works) {
+            loadedUs = null
+            shaping = false
+        }
     }
 
     fun flush() {
@@ -68,7 +76,9 @@ class StreamFade {
         val frames = buffer.remaining() / Util.getPcmFrameSize(encoding, channels)
         val endUs = songUs + frames * C.MICROS_PER_SECOND / sampleRate
         loadedUs = endUs
-        val p = plan ?: return buffer
+        val p = plan
+        shaping = p != null && (!p.fadeIn || songUs < p.atUs + p.lengthUs)
+        if (p == null) return buffer
         if (fromUs == null) fromUs = songUs
         if (if (p.fadeIn) songUs >= p.atUs + p.lengthUs else endUs <= p.atUs) return buffer
         val input = buffer.duplicate().order(ByteOrder.nativeOrder())

@@ -110,6 +110,7 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
     }
 
     private suspend fun run(mediaId: String, previous: Found? = null) {
+        val startedAt = SystemClock.elapsedRealtime()
         val found = try {
             withContext(Dispatchers.IO) { if (previous == null) host.find(mediaId) else host.higher(previous) }
         } catch (e: CancellationException) {
@@ -121,6 +122,7 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
             if (previous == null) host.onMissed(mediaId)
             return
         }
+        val foundAt = SystemClock.elapsedRealtime()
         var why = "it stopped"
         // a good copy that only ran out of song is worth another go on a seek back or a replay
         var ranOut = false
@@ -137,8 +139,7 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
             loading.volume = host.volumeFor(WhisperShare)
             why = "its copy didn't load"
             if (!awaitReady(loading, host.waitMs())) return
-            why = "its copy loads too slowly"
-            if (!awaitLoadedAhead(loading)) return
+            host.note(mediaId, "Found a better copy in ${foundAt - startedAt} ms, ready after ${SystemClock.elapsedRealtime() - foundAt} ms more")
             why = "this phone can't decode its copy"
             // a copy no decoder here takes would fade the song into silence
             if (!loading.currentTracks.isTypeSupported(C.TRACK_TYPE_AUDIO, true)) return
@@ -160,6 +161,9 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
                 val codec = StreamFacts.codecOf(decoded.sampleMimeType) ?: return
                 if (codec !in setOf("FLAC", "ALAC", "PCM")) return
                 if (previous != null && decoded.sampleRate <= maxOf(48000, outgoing.audioFormat?.sampleRate ?: 0)) return
+                why = "its copy loads too slowly"
+                // it kept loading while it was lined up, so this is there already on all but a slow connection
+                if (!awaitLoadedAhead(loading)) return
                 fadeAtMs = if (byVolume) null else planFade(loading, outgoing, alignment.offsetMs)
                 if (fadeAtMs == null) break
                 val calledOff = awaitFade(loading, outgoing, mediaId, fadeAtMs, alignment.offsetMs) ?: break
@@ -230,7 +234,11 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
                     holdBackMs += off.toLong() + HoldBackMs
                     continue@starts
                 }
-                if (off < 0 && !leaveOut(copy, main, -off)) continue@starts
+                val leftOut = (-off).coerceAtLeast(0.0)
+                if (leftOut > 0) {
+                    host.skip(copy, (leftOut * 1_000).toLong())
+                    if (!awaitSkipped(copy, main)) continue@starts
+                }
                 val left = read((steadyDrift(copy, main) ?: continue@starts) - offsetMs)
                 // one reading can't judge a few ms, it only catches something having gone wrong
                 if (abs(left) <= CheckMs) {
@@ -241,9 +249,8 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
         }
     }
 
-    // leaves music out of the copy and waits until that's been heard: the track plays what it already holds first, close to 3 s of it over bluetooth
-    private suspend fun leaveOut(copy: ExoPlayer, main: ExoPlayer, ms: Double): Boolean {
-        host.skip(copy, (ms * 1_000).toLong())
+    // waits until what was left out has been heard; false when either stopped meanwhile
+    private suspend fun awaitSkipped(copy: ExoPlayer, main: ExoPlayer): Boolean {
         withTimeoutOrNull(SkipTimeoutMs) {
             while (host.isSkipping(copy)) {
                 if (!playOn(copy, main, WaitPollMs)) return@withTimeoutOrNull null
@@ -406,7 +413,8 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
             apart = if (abs(apartMs) > BrokenAlignmentMs) apart + 1 else 0
             if (apart >= ApartReadings) return "the two moved %.0f ms apart".format(java.util.Locale.ROOT, apartMs)
             if (into.fromUs?.let { copy.currentPosition >= it / 1_000 + SilentMs } == true) copy.volume = host.volumeFor(1f)
-            if (main.currentPosition >= atMs) return null
+            // too far apart right at the fade is called off here too: giving up on the switch instead had it start over from the search, with a hic each time
+            if (main.currentPosition >= atMs) return if (abs(apartMs) > BrokenAlignmentMs) "the two were %.0f ms apart at the fade".format(java.util.Locale.ROOT, apartMs) else null
             delay(FrameMs)
         }
     }
@@ -510,6 +518,7 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
         const val RetryMs = 10_000L
         const val MaxCorrections = 3
         const val Readings = 3
+        // also gives the two enough heard to be compared by
         const val BetweenReadingsMs = 500L
         const val AheadToleranceMs = 3.0
         const val CheckMs = 12.0
