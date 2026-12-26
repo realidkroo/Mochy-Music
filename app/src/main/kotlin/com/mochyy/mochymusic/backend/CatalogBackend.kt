@@ -27,6 +27,7 @@ import com.mochyy.mochymusic.module.catalog.LibraryContinuationPage
 import com.mochyy.mochymusic.module.catalog.LibraryPage
 import com.mochyy.mochymusic.module.catalog.MediaInfo
 import com.mochyy.mochymusic.module.catalog.MoodAndGenres
+import com.mochyy.mochymusic.module.catalog.withEpisodeShows
 import com.mochyy.mochymusic.module.catalog.NextResult
 import com.mochyy.mochymusic.module.catalog.PlaylistContinuationPage
 import com.mochyy.mochymusic.module.catalog.PlaylistPage
@@ -253,16 +254,26 @@ object CatalogBackend {
     // ---- search and suggestions ----
 
     suspend fun searchSuggestions(query: String): Result<SearchSuggestions> =
-        withBackend { it.searchSuggestions(query) }
+        withBackend { backend ->
+            backend.searchSuggestions(query).let { it.copy(recommendedItems = it.recommendedItems.withEpisodeShows()) }
+        }
 
     suspend fun searchSummary(query: String): Result<SearchSummaryPage> =
-        withBackend { it.searchSummary(query) }
+        withBackend { backend ->
+            backend.searchSummary(query).let { page ->
+                page.copy(summaries = page.summaries.map { it.copy(items = it.items.withEpisodeShows()) })
+            }
+        }
 
     suspend fun search(query: String, filter: SearchFilter): Result<SearchResult> =
-        withBackend { it.search(query, filter) }
+        withBackend { backend ->
+            backend.search(query, filter).let { it.copy(items = it.items.withEpisodeShows()) }
+        }
 
     suspend fun searchContinuation(continuation: String): Result<SearchResult> =
-        withBackend { it.searchContinuation(continuation) }
+        withBackend { backend ->
+            backend.searchContinuation(continuation).let { it.copy(items = it.items.withEpisodeShows()) }
+        }
 
     // ---- home, explore, charts, browse ----
 
