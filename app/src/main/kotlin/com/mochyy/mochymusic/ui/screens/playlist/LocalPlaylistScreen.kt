@@ -116,6 +116,7 @@ import kotlin.math.roundToInt
 import com.mochyy.mochymusic.db.entities.PlaylistEvent
 import com.mochyy.mochymusic.extensions.move
 import com.mochyy.mochymusic.extensions.toMediaItem
+import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.playback.ExoDownloadService
 import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.ui.component.HomeCardHighlight
@@ -206,7 +207,11 @@ fun LocalPlaylistScreen(
     val (manualCrossfadeDuration) = rememberPreference(CrossfadeDurationKey, defaultValue = 5f)
     var showSortDialog by remember { mutableStateOf(false) }
     var isMixItMode by rememberSaveable { mutableStateOf(viewModel.startInMixIt) }
-    val (accountName) = rememberPreference(AccountNameKey, "")
+    val (localUsername) = rememberPreference(com.mochyy.mochymusic.constants.UsernameKey, "")
+    val accountName = com.mochyy.mochymusic.utils.NavidromeAccount.rememberCurrent(
+        localUsername = localUsername,
+        guestLabel = stringResource(R.string.ui_account_guest),
+    ).displayName
     val (profilePicUri) = rememberPreference(ProfilePicUriKey, "")
 
     val mixItEnabled = playlist?.playlist?.mixItEnabled == true
@@ -384,6 +389,7 @@ fun LocalPlaylistScreen(
                     onClick = {
                         showDeletePlaylistDialog = false
                         playlist?.playlist?.let { entity ->
+                            com.mochyy.mochymusic.importer.ServiceSyncEngine.from(context)?.pushPlaylistDeletedIfLinked(entity.id)
                             syncUtils.deleteSyncedPlaylist(entity, deleteLocally = true)
                         }
                         navController.popBackStack()
@@ -781,6 +787,8 @@ fun LocalPlaylistScreen(
                         move(currentItem.map.playlistId, currentItem.map.position, Int.MAX_VALUE)
                         delete(currentItem.map.copy(position = Int.MAX_VALUE))
                     }
+                    com.mochyy.mochymusic.importer.ServiceSyncEngine.from(context)
+                        ?.pushPlaylistTracksRemovedIfLinked(currentItem.map.playlistId, listOf(currentItem.map.songId))
                     if (browseId != null) {
                         syncUtils.removeSongsFromSyncedPlaylist(
                             playlistId = currentItem.map.playlistId,
@@ -812,6 +820,8 @@ fun LocalPlaylistScreen(
                                     move(removed.map.playlistId, Int.MAX_VALUE, removed.map.position)
                                 }
                                 val browseId = targetPlaylist?.playlist?.browseId
+                                com.mochyy.mochymusic.importer.ServiceSyncEngine.from(context)
+                                    ?.pushPlaylistTracksAddedIfLinked(removed.map.playlistId, listOf(removed.song.toMediaMetadata()))
                                 if (browseId != null) {
                                     syncUtils.addSongsToSyncedPlaylist(
                                         playlistId = removed.map.playlistId,

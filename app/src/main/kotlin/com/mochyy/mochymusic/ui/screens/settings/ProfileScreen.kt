@@ -274,16 +274,12 @@ fun ProfileScreen(navController: NavController) {
     val cardPress = remember { MutableInteractionSource() }
     val cardPressed by cardPress.collectIsPressedAsState()
 
-    var liveAccountName by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(innerTubeCookie) {
-        if (innerTubeCookie.isBlank()) {
-            liveAccountName = null
-            return@LaunchedEffect
-        }
-        com.mochyy.mochymusic.backend.CatalogBackend.cookie = innerTubeCookie
-        com.mochyy.mochymusic.backend.CatalogBackend.accountInfo().onSuccess { liveAccountName = it.name }
-    }
-    val accountName = localUsername.ifBlank { liveAccountName.orEmpty() }
+    val guestName = stringResource(R.string.ui_account_guest)
+    val activeAccount = com.mochyy.mochymusic.utils.NavidromeAccount.rememberCurrent(
+        localUsername = localUsername,
+        guestLabel = guestName,
+    )
+    val accountName = activeAccount.displayName
 
     // the onboarding writes the card's number and join date; an install from before it gets them once, here
     LaunchedEffect(cardNumberPref, joinedEpochDay) {

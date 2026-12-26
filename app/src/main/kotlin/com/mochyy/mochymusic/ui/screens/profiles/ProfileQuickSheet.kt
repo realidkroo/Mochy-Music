@@ -180,12 +180,16 @@ fun ProfileQuickPopupHost(controller: ProfileQuickPopupController) {
 
     val (localUsername) = rememberPreference(UsernameKey, "")
     val (profilePicUri) = rememberPreference(ProfilePicUriKey, "")
+    val guestLabel = stringResource(R.string.ui_account_guest)
+    val activeAccount = com.mochyy.mochymusic.utils.NavidromeAccount.rememberCurrent(
+        localUsername = localUsername.ifBlank { activeProfile?.name.orEmpty() },
+        guestLabel = guestLabel,
+    )
     val activePhoto: Any? = remember(profilePicUri, activeProfile?.avatarPath) {
         profilePicUri.takeIf { it.isNotBlank() }?.let { if (it.contains("://")) it else "file://$it" }
             ?: activeProfile?.avatarPath?.let { if (it.contains("://")) it else "file://$it" }
     }
-    val displayName = localUsername.ifBlank { activeProfile?.name.orEmpty() }
-        .ifBlank { stringResource(R.string.profiles_unnamed) }
+    val displayName = activeAccount.displayName
 
     var switchingId by remember { mutableStateOf<String?>(null) }
     val progress = remember { Animatable(0f) }
@@ -356,7 +360,7 @@ fun ProfileQuickPopupHost(controller: ProfileQuickPopupController) {
                             .graphicsLayer { alpha = if (showRealAvatar) 1f else 0f },
                     ) {
                         MorphAvatarCircle(
-                            profile = activeProfile,
+                            fallbackName = displayName,
                             photo = activePhoto,
                             borderAlpha = 1f,
                             modifier = Modifier.fillMaxSize(),
@@ -373,6 +377,34 @@ fun ProfileQuickPopupHost(controller: ProfileQuickPopupController) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(enabled = switchingId == null && !controller.isClosing) {
+                                controller.dismiss()
+                                navController.navigate("integration/${com.mochyy.mochymusic.module.ServiceIds.NAVIDROME}")
+                            }
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (activeAccount.signedInNavidrome) Color(0xFF0084FF) else Color.White.copy(alpha = 0.35f)),
+                        )
+                        Text(
+                            text = activeAccount.subtitle,
+                            color = Color.White.copy(alpha = 0.65f),
+                            fontFamily = InterFontFamily,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     Box(
                         contentAlignment = Alignment.Center,
@@ -419,8 +451,22 @@ fun ProfileQuickPopupHost(controller: ProfileQuickPopupController) {
                 }
 
                 PopupActionRow(
+                    iconRes = R.drawable.provider_navidrome,
+                    label = if (activeAccount.signedInNavidrome) {
+                        stringResource(R.string.integration_navidrome_name)
+                    } else {
+                        "Connect Navidrome"
+                    },
+                    enabled = switchingId == null && !controller.isClosing,
+                    onClick = {
+                        controller.dismiss()
+                        navController.navigate("integration/${com.mochyy.mochymusic.module.ServiceIds.NAVIDROME}")
+                    },
+                )
+
+                PopupActionRow(
                     iconRes = R.drawable.connect_people,
-                    label = stringResource(R.string.socials_title),
+                    label = stringResource(R.string.together_title),
                     enabled = switchingId == null && !controller.isClosing,
                     onClick = {
                         controller.dismiss()
@@ -533,7 +579,7 @@ fun ProfileQuickPopupHost(controller: ProfileQuickPopupController) {
                     },
             ) {
                 MorphAvatarCircle(
-                    profile = activeProfile,
+                    fallbackName = displayName,
                     photo = activePhoto,
                     borderAlpha = p,
                     modifier = Modifier.fillMaxSize(),
@@ -545,7 +591,7 @@ fun ProfileQuickPopupHost(controller: ProfileQuickPopupController) {
 
 @Composable
 private fun MorphAvatarCircle(
-    profile: MochyProfile?,
+    fallbackName: String,
     photo: Any?,
     borderAlpha: Float,
     modifier: Modifier = Modifier,
@@ -569,7 +615,7 @@ private fun MorphAvatarCircle(
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
-            val initial = profile?.name?.trim()?.take(1)?.uppercase().orEmpty()
+            val initial = fallbackName.trim().take(1).uppercase()
             if (initial.isNotEmpty()) {
                 Text(
                     text = initial,
