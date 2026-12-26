@@ -71,8 +71,8 @@ fun PlayerControls(
 
     Column(modifier = modifier.fillMaxWidth()) {
 
-        Column(modifier = Modifier.offset(y = (-64).dp)) {
-            Spacer(modifier = Modifier.height(20.dp))
+        Column {
+            Spacer(modifier = Modifier.height(12.dp))
 
             SongInfoRow(onTitlePositioned = onTitlePositioned)
 
@@ -81,7 +81,7 @@ fun PlayerControls(
             PlayerProgressSlider()
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         PlayerTransportRow()
     }

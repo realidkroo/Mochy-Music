@@ -194,6 +194,7 @@ class LockScreenActivity : ComponentActivity() {
                     ) {
                         when (style) {
                             LockScreenStyle.FLAGSHIP -> FlagshipLockScreen(preview = false)
+                            LockScreenStyle.IOS_CARD -> IosCardLockScreen(preview = false)
                             LockScreenStyle.TURNTABLE -> TurntableLockScreen(preview = false)
                             LockScreenStyle.MODULE -> ModuleLockScreenContent(preview = false, onExit = onDismiss)
                             LockScreenStyle.OFF -> Unit

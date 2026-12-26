@@ -110,7 +110,7 @@ fun SongInfoRow(
     // the player's row of songs: the title rides it with the cover
     val carousel = LocalSongCarousel.current
 
-    val (showFormatBadge) = rememberPreference(ShowFormatBadgeKey, defaultValue = true)
+    val (showFormatBadge) = rememberPreference(ShowFormatBadgeKey, defaultValue = false)
     val (showSampleRate) = rememberPreference(ShowFormatSampleRateKey, defaultValue = true)
 
     Row(

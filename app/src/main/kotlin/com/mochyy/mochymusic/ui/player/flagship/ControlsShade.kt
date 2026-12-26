@@ -27,14 +27,16 @@ private const val GlareFull = 0.545f
 // how much more black a fully white picture gets under the text, on top of the usual shade
 private const val GlareShade = 0.3f
 
-// clear at the top, 24% black by 46% of the way down, then held: just enough for white text over the blurred cover
+// gradual multi-stop gradient shade to eliminate banding behind transport and volume slider
 private val ShadeStops = arrayOf(
     0f to Color.Transparent,
-    0.46f to Color.Black.copy(alpha = 0.24f),
-    1f to Color.Black.copy(alpha = 0.24f),
+    0.25f to Color.Black.copy(alpha = 0.08f),
+    0.55f to Color.Black.copy(alpha = 0.22f),
+    0.85f to Color.Black.copy(alpha = 0.38f),
+    1f to Color.Black.copy(alpha = 0.46f),
 )
 
-// the new flagship's dark shade under its controls, over the cover fading into its blurred copy; one gradient, no blur of its own
+// the new flagship's dark shade under its controls, over the cover fading into its blurred copy; gradual multi-stop gradient
 @Composable
 fun ControlsShade(
     progressProvider: () -> Float,
