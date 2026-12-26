@@ -6,6 +6,7 @@ import com.mochyy.mochymusic.module.monochrome.MonochromeModule
 import com.mochyy.mochymusic.playback.audio.AudioSpectrum
 import com.mochyy.mochymusic.playback.audio.Waveform
 import kotlin.math.abs
+import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToLong
@@ -50,6 +51,8 @@ internal object QualityAutoUpgrade {
     private const val MaxWaveSamples = Waveform.Rate * 6 / 5
     private const val MinWaveSamples = Waveform.Rate * 3 / 5
     private const val MinWaveScore = 0.6f
+    // about -60 dbfs
+    private const val MinWavePower = 1e-6
     // a loop matches itself a beat away about as well, so of peaks this close the one nearest the clocks' own line-up is taken
     private const val WaveTie = 0.02f
 
@@ -123,9 +126,27 @@ internal object QualityAutoUpgrade {
         return (peak - reach + part) * 1_000.0 / Waveform.Rate
     }
 
+    // how much louder the copy is in db, by the power of the same music in both; null when there's too little of it or it's near silent
+    fun waveLevelDb(main: Waveform, copy: Waveform, lagMs: Double): Float? {
+        val lag = (lagMs * Waveform.Rate / 1_000.0).roundToLong()
+        val start = max(copy.start, main.start - lag)
+        val end = min(copy.start + copy.samples.size, main.start + main.samples.size - lag)
+        if (end - start < MinWaveSamples) return null
+        var xx = 0.0
+        var yy = 0.0
+        for (t in start until end) {
+            val x = copy.samples[(t - copy.start).toInt()]
+            val y = main.samples[(t + lag - main.start).toInt()]
+            xx += x * x
+            yy += y * y
+        }
+        val quiet = MinWavePower * (end - start)
+        return if (xx > quiet && yy > quiet) (10 * log10(xx / yy)).toFloat() else null
+    }
+
     // lines the copy up against the main by where the notes start, which two masters share even when their tone doesn't, then says how much louder the copy is
-    fun compare(main: List<SpectrumFrame>, copy: List<SpectrumFrame>, waveLagMs: Double? = null): CopyMatch? {
-        if (waveLagMs != null) return CopyMatch(waveLagMs, sure = true, levelDb = levelDiff(main, copy, waveLagMs.roundToLong()))
+    fun compare(main: List<SpectrumFrame>, copy: List<SpectrumFrame>, waveLagMs: Double? = null, waveLevelDb: Float? = null): CopyMatch? {
+        if (waveLagMs != null) return CopyMatch(waveLagMs, sure = true, levelDb = waveLevelDb ?: levelDiff(main, copy, waveLagMs.roundToLong()))
         val mainOnsets = onsets(main)
         val copyOnsets = onsets(copy)
         if (mainOnsets.size < MinOnsets || copyOnsets.size < MinOnsets) return null

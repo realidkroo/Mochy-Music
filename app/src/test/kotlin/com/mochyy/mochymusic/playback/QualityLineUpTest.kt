@@ -65,6 +65,17 @@ class QualityLineUpTest {
     }
 
     @Test
+    fun findsHowMuchLouderTheCopyIs() {
+        val tune = tune(1)
+        val main = hear(tune, 48_000, 3.0, 3.0, 0.0)
+        for (db in listOf(0.0, 4.0, -3.0)) {
+            val gain = Math.pow(10.0, db / 20)
+            val copy = hear({ tune(it) * gain }, 44_100, 3.4, 2.4, 0.02)
+            assertEquals(db.toFloat(), QualityAutoUpgrade.waveLevelDb(main, copy, QualityAutoUpgrade.waveLagMs(main, copy)!!)!!, 0.2f)
+        }
+    }
+
+    @Test
     fun anotherSongHasNoLag() {
         assertNull(QualityAutoUpgrade.waveLagMs(hear(tune(1), 48_000, 3.0, 3.0, 0.0), hear(tune(2), 44_100, 3.4, 2.4, 0.0)))
     }
@@ -84,5 +95,22 @@ class QualityLineUpTest {
         assertEquals(50_000L, skip.skippedUs)
         skip.flush()
         assertEquals(0L, skip.skippedUs)
+    }
+
+    // the track still plays what it already holds, close to 3 s over bluetooth, before the music that's left out goes by
+    @Test
+    fun movesThePositionOnlyOnceTheSkipIsHeard() {
+        val skip = StreamSkip()
+        skip.configure(pcm(48_000))
+        fun buffer() = ByteBuffer.allocateDirect(960 * 4)
+        skip.take(buffer(), 0L)
+        skip.ask(30_000L)
+        skip.take(buffer(), 20_000L)
+        skip.take(buffer(), 40_000L)
+        assertEquals(true, skip.pending)
+        assertEquals(19_000L, skip.positionOf(19_000L))
+        assertEquals(true, skip.pending)
+        assertEquals(51_000L, skip.positionOf(21_000L))
+        assertEquals(false, skip.pending)
     }
 }
