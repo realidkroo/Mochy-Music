@@ -138,6 +138,7 @@ class SkinBarParserTest {
         assertTrue(bar("""{ "collapse": { "onScroll": true } }""").folds)
         assertFalse(bar("""{ "collapse": { "onScroll": true }, "edge": true }""").folds)
         assertFalse(bar("""{ "collapse": { "onScroll": true }, "tabWidth": 70 }""").folds)
+        assertFalse(bar("""{ "collapse": { "onScroll": true }, "show": false }""").folds)
     }
 
     @Test

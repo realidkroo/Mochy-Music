@@ -72,7 +72,7 @@ data class SkinBar(
     val layout: SkinPlayer? = null,
 ) {
     /** folding into orbs needs the plain floating bar across the screen */
-    val folds: Boolean get() = collapse != null && !edge && width == null && tabWidth == null && layout == null
+    val folds: Boolean get() = collapse != null && !hidden && !edge && width == null && tabWidth == null && layout == null
 
     /** how tall it's drawn at [factor]: a bar that names its own room may fill it, the rest fit the room mochy keeps */
     fun drawnHeight(factor: Float): Dp = min(height * factor, room ?: 64.dp)

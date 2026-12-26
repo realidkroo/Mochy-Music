@@ -947,7 +947,7 @@ class MainActivity : ComponentActivity() {
                 val activeModuleBar = com.mochyy.mochymusic.modules.skin.ActiveSkin.bar
                 val collapseDensity = LocalDensity.current
                 LaunchedEffect(activeModuleBar, collapseDensity) {
-                    val cfg = activeModuleBar?.bar?.collapse?.takeIf { it.onScroll && it.condition?.holdsFor(activeModuleBar.values) != false }
+                    val cfg = activeModuleBar?.bar?.takeIf { it.folds }?.collapse?.takeIf { it.onScroll && it.condition?.holdsFor(activeModuleBar.values) != false }
                     chromeScrollCollapse.enabled = cfg != null
                     chromeScrollCollapse.mergesMini = cfg?.mergeMini == true
                     chromeScrollCollapse.thresholdPx = with(collapseDensity) { (cfg?.thresholdDp ?: 50.dp).toPx() }
