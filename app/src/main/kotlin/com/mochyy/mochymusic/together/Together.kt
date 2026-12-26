@@ -410,8 +410,13 @@ class Together @Inject constructor(
         val current = _room.value ?: return
         // other people's servers only ever get the name this phone goes by, never a login
         val me = (socials.account.value as? SocialAccount.SignedIn)?.me
+        val localName = context.dataStore.data.first()[UsernameKey].orEmpty()
+        val navAccount = com.mochyy.mochymusic.utils.NavidromeAccount.current(
+            localUsername = localName,
+            guestLabel = context.getString(R.string.ui_account_guest),
+        )
         val name = (if (current.local) me?.name else null)?.takeIf { it.isNotBlank() }
-            ?: context.dataStore.data.first()[UsernameKey]?.takeIf { it.isNotBlank() }
+            ?: navAccount.displayName.takeIf { it.isNotBlank() }
             ?: android.os.Build.MODEL
         send(buildJsonObject {
             put("t", "hello")

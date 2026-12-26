@@ -4,14 +4,21 @@ package com.mochyy.mochymusic.together
 
 import android.content.Context
 import androidx.core.content.edit
+import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
+import com.mochyy.mochymusic.module.AccountState
+import com.mochyy.mochymusic.module.ServiceIds
+import com.mochyy.mochymusic.module.navidrome.NavidromeModule
 import com.mochyy.mochymusic.social.OfficialApp
 import com.mochyy.mochymusic.social.SocialServer
 import com.mochyy.mochymusic.utils.AppProxy
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -55,11 +62,44 @@ class TogetherServers @Inject constructor(@ApplicationContext private val contex
             .build()
     }
 
-    private val _servers = MutableStateFlow(listOf(Official) + saved())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private fun currentNavidromeUrl(): String? {
+        val nav = ServiceIntegrationBackend.module(ServiceIds.NAVIDROME) as? NavidromeModule ?: return null
+        if (nav.accountState() !is AccountState.SignedIn) return null
+        return nav.currentServerUrl()?.let(::normalize)
+    }
+
+    private fun buildServerList(custom: List<String>, navUrl: String?): List<String> =
+        (listOfNotNull(navUrl) + custom + listOf(Official)).distinct()
+
+    private val _servers = MutableStateFlow(buildServerList(saved(), currentNavidromeUrl()))
     val servers: StateFlow<List<String>> = _servers.asStateFlow()
 
-    private val _selected = MutableStateFlow(prefs.getString(SelectedKey, null)?.takeIf { it in _servers.value } ?: Official)
+    private val _selected = MutableStateFlow(
+        prefs.getString(SelectedKey, null)?.takeIf { it in _servers.value && it != Official }
+            ?: currentNavidromeUrl()
+            ?: _servers.value.firstOrNull { it != Official }
+            ?: Official,
+    )
     val selected: StateFlow<String> = _selected.asStateFlow()
+
+    init {
+        // react automatically whenever the user signs in/out of any Navidrome server
+        scope.launch {
+            ServiceIntegrationBackend.stateVersion.collect {
+                val navUrl = currentNavidromeUrl()
+                val nextList = buildServerList(saved(), navUrl)
+                _servers.value = nextList
+                val cur = _selected.value
+                if (cur !in nextList || (cur == Official && navUrl != null)) {
+                    _selected.value = navUrl ?: nextList.firstOrNull { it != Official } ?: Official
+                }
+            }
+        }
+    }
+
+    fun isNavidromeServer(url: String): Boolean = url == currentNavidromeUrl()
 
     fun select(url: String) {
         _selected.value = url
@@ -69,19 +109,20 @@ class TogetherServers @Inject constructor(@ApplicationContext private val contex
     /** Adds a server from what was typed (with or without https:// and /l2g) and picks it; null when it isn't an address. */
     fun add(typed: String): String? {
         val url = normalize(typed) ?: return null
-        if (url !in _servers.value) {
-            _servers.value = _servers.value + url
-            prefs.edit { putString(ServersKey, JSONArray(_servers.value.drop(1)).toString()) }
-        }
+        val custom = (saved() + url).distinct().filter { it != Official }
+        prefs.edit { putString(ServersKey, JSONArray(custom).toString()) }
+        _servers.value = buildServerList(custom, currentNavidromeUrl())
         select(url)
         return url
     }
 
     fun remove(url: String) {
-        if (url == Official) return
-        _servers.value = _servers.value - url
-        prefs.edit { putString(ServersKey, JSONArray(_servers.value.drop(1)).toString()) }
-        if (_selected.value == url) select(Official)
+        if (url == Official || isNavidromeServer(url)) return
+        val custom = saved().filter { it != url }
+        prefs.edit { putString(ServersKey, JSONArray(custom).toString()) }
+        val navUrl = currentNavidromeUrl()
+        _servers.value = buildServerList(custom, navUrl)
+        if (_selected.value == url) select(navUrl ?: custom.firstOrNull() ?: Official)
     }
 
     // checks reachability and official-app verification so forks show a warning sign on mochy's official server

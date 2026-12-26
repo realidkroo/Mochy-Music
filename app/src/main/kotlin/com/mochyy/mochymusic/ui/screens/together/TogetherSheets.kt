@@ -319,11 +319,13 @@ internal fun TogetherServersSheetBody() {
                     SocialText(health?.name?.takeIf { it.isNotBlank() } ?: TogetherServers.label(url), 15.sp)
                     if (status is ServerCheck.Blocked) {
                         SocialText(stringResource(R.string.together_official_only_short), 11.sp, color = TogetherColors.Warning, weight = FontWeight.Medium)
+                    } else if (servers.isNavidromeServer(url)) {
+                        SocialText("Your Navidrome server", 11.sp, color = Color(0xFF4DA3FF), weight = FontWeight.Medium)
                     } else if (url != TogetherServers.Official) {
                         SocialText(stringResource(R.string.socials_third_party), 11.sp, color = Color(0xFF9A9AA0), weight = FontWeight.Medium)
                     }
                 }
-                if (url != TogetherServers.Official) {
+                if (url != TogetherServers.Official && !servers.isNavidromeServer(url)) {
                     SocialText(
                         stringResource(R.string.together_remove_server),
                         12.sp,

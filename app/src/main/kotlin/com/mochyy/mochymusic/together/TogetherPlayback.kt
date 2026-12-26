@@ -413,7 +413,7 @@ internal class TogetherPlayback(private val together: Together, private val scop
         if (next.mediaId == sentNextId) return
         sentNextId = next.mediaId
         val track = SharedTrack(
-            yt = next.mediaId.takeIf { YouTubeId.matches(it) },
+            yt = next.mediaId.takeIf(::isShareableTrackId),
             title = next.mediaMetadata.title?.toString() ?: return,
             artists = listOfNotNull(next.mediaMetadata.artist?.toString()),
         )
@@ -552,20 +552,21 @@ internal class TogetherPlayback(private val together: Together, private val scop
             ?: fallbackMeta?.takeIf { it.id == mediaItem.mediaId }
         if (tagMeta != null) {
             return SharedTrack(
-                yt = tagMeta.id.takeIf { YouTubeId.matches(it) },
+                yt = tagMeta.id.takeIf(::isShareableTrackId),
                 title = tagMeta.title,
                 artists = tagMeta.artists.map { it.name },
                 album = tagMeta.album?.title,
                 durationMs = tagMeta.duration.takeIf { it > 0 }?.let { it * 1000L },
-                thumb = tagMeta.thumbnailUrl?.takeIf { it.startsWith("https://") },
+                thumb = tagMeta.thumbnailUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
             )
         }
         val mm = mediaItem.mediaMetadata
         val title = mm.title?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val artist = mm.artist?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-        val thumb = (mm.extras?.getString("artwork_uri") ?: mm.artworkUri?.toString())?.takeIf { it.startsWith("https://") }
+        val thumb = (mm.extras?.getString("artwork_uri") ?: mm.artworkUri?.toString())
+            ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
         return SharedTrack(
-            yt = mediaItem.mediaId.takeIf { YouTubeId.matches(it) },
+            yt = mediaItem.mediaId.takeIf(::isShareableTrackId),
             title = title,
             artists = listOfNotNull(artist),
             album = mm.albumTitle?.toString()?.trim()?.takeIf { it.isNotEmpty() },
@@ -573,6 +574,9 @@ internal class TogetherPlayback(private val together: Together, private val scop
             thumb = thumb,
         )
     }
+
+    private fun isShareableTrackId(id: String): Boolean =
+        YouTubeId.matches(id) || id.startsWith("svc:navidrome:")
 
     private companion object {
         const val HeartbeatMs = 20_000L
