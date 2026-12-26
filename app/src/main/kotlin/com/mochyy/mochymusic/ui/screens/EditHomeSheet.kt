@@ -203,7 +203,7 @@ internal fun EditHomeSheetContent(
 
     fun resetAll() {
         localVisible.clear()
-        localVisible.addAll(HomeCategorySlot.entries)
+        localVisible.addAll(HomeCategorySlot.defaults)
         localHidden.clear()
         expectedOrderRaw = ""
         expectedHiddenRaw = ""

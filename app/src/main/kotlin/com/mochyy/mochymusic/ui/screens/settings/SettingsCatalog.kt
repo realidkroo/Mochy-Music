@@ -45,7 +45,6 @@ internal val SettingsCategoriesCatalog: List<SettingsCategoryDef> = listOf(
     SettingsCategoryDef("integrations", IntegrationsRoute, R.string.integrations, R.drawable.integration),
     SettingsCategoryDef("devices", DeviceIntegrationRoute, R.string.devices_title, R.drawable.cast_connected),
     SettingsCategoryDef("modules", "modules", R.string.settings_modules_category, R.drawable.library_add),
-    SettingsCategoryDef("module_store", ModuleBrowserRoute, R.string.settings_module_store, R.drawable.puzzle),
 )
 
 internal fun findSettingsCategory(raw: String): SettingsCategoryDef? {
@@ -224,11 +223,7 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Albums from liked songs", "App behaviour", "general_settings", "albums library liked songs old way apple music"),
     SettingsEntry("Local song auto metadata", "App behaviour", "general_settings", "match tags id3 covers lyrics"),
     SettingsEntry("Pause search history", "App behaviour", "general_settings", "search history pause private incognito privacy", R.string.pause_search_history),
-    SettingsEntry("Count plays on YouTube views", "App behaviour", "general_settings", "youtube history plays views report count privacy", R.string.settings_youtube_plays),
     SettingsEntry("Override lyrics sorting", "App behaviour", "general_settings", "lyrics sources provider order sort priority duet word sync apple music", R.string.settings_lyrics_sources),
-    SettingsEntry("Hide AI music", "App behaviour", "general_settings", "ai artificial intelligence generated cover suno udio slop filter recommendations radio autoplay home", R.string.settings_hide_ai_music),
-    SettingsEntry("Artists you marked as AI", "App behaviour", "general_settings", "ai artists hidden blocked marked show again unblock recommendations", R.string.settings_ai_artists),
-    SettingsEntry("Blocked artists", "App behaviour", "general_settings", "block blocked artists hide unblock recommendations dont recommend", R.string.blocked_artists_title),
     SettingsEntry("Chy'Logs", "App behaviour", "general_settings", "logs log logcat debug crash anr playback report bug chylog", R.string.chylog_title),
 
     // Playback
@@ -302,17 +297,9 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Exponential volume", "Audio Lab", "audio_fx", "volume curve logarithmic limit"),
     SettingsEntry("Modules", "Module Manager", "modules", "module manager modules looks sources packs integrations audio fx minigames plugin extension store", R.string.module_manager_title),
     SettingsEntry("App Manager", "Module Manager", com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoute, "app manager nodes graph slots search home up next stream download lyrics song info covers canvas sync import share looks template", R.string.app_manager),
-    SettingsEntry("Apple Music", "Module Manager", "module/applemusic", "apple music itunes subscription stream aac playlists albums history"),
-    SettingsEntry("Spotify", "Module Manager", "module/spotify", "spotify module import playlists albums canvas links"),
-    SettingsEntry("Monochrome", "Module Manager", "module/monochrome", "monochrome lossless flac hi-res tidal"),
-    SettingsEntry("Provider order", "Audio Quality", "audio_quality", "source order apple music monochrome youtube priority"),
-    SettingsEntry("YouTube Music", "Audio Quality", "audio_quality", "youtube turn off disable provider only monochrome apple music"),
 
     // Integrations
-    SettingsEntry("YouTube Music", "Integrations", YouTubeSyncRoute, "youtube ytm sync account sign in likes library playlists history"),
-    SettingsEntry("Apple Music", "Module Manager", "integration/applemusic", "apple music integration playlists albums library history sync stations link copy import"),
-    SettingsEntry("Navidrome", "Module Manager", "integration/navidrome", "navidrome subsonic opensubsonic self hosted flac lossless server playlists albums genres sync"),
-    SettingsEntry("Spotify", "Module Manager", "integration/spotify", "spotify import playlists liked songs albums canvas link copy"),
+    SettingsEntry("Navidrome", "Integrations", "integration/navidrome", "navidrome subsonic opensubsonic self hosted flac lossless server playlists albums artists genres sync scrobble"),
     SettingsEntry("Discord", "Integrations", DiscordRoute, "discord rich presence rpc status activity listening playing profile behaviour pause clear"),
     SettingsEntry("Last.fm", "Integrations", scrobbleServiceRoute(ScrobbleSite.LASTFM), "lastfm scrobble scrobbling history stats account sign in"),
     SettingsEntry("Libre.fm", "Integrations", scrobbleServiceRoute(ScrobbleSite.LIBREFM), "librefm scrobble scrobbling history stats account sign in"),
@@ -336,8 +323,7 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Local network & Tailscale", "Security & privacy", SecuritySettingsRoute, "local network lan tailscale nas home server navidrome self hosted module", R.string.module_local_network),
 
     // Experimental & devices
-    SettingsEntry("Device integration", "Import & sync", DeviceIntegrationRoute, "tv television android tv google tv phone tablet car head unit pair link sync stream downloads big screen remote control devices"),
-    SettingsEntry("Import & sync", "Experimental", "experimental_settings", "import spotify apple music deezer tidal tunemymusic csv youtube sync export backup transfer"),
+    SettingsEntry("Device integration", "Devices", DeviceIntegrationRoute, "tv television android tv google tv phone tablet car head unit pair link sync stream downloads big screen remote control devices"),
     SettingsEntry("Big disc cover styles", "Experimental", "experimental_settings", "disc vinyl cover"),
     SettingsEntry("Music haptics", "Experimental", "experimental_settings", "vibration haptic"),
     SettingsEntry("Cipher", "Experimental", "experimental_settings", "player script signature refresh"),

@@ -899,23 +899,15 @@ class MainActivity : ComponentActivity() {
                 var finishingSetup by remember { mutableStateOf(com.mochyy.mochymusic.viewmodels.OnboardingViewModel.isResumingAfterRestore(context)) }
                 var showModulePackPrompt by remember { mutableStateOf(false) }
 
-                // Existing users updating to BYOS without any modulepack installed are sent once to the modulepack picker
+                // local-only fork: never prompt users to download online BYOS catalog packs
                 LaunchedEffect(setupCompleted, onboardedHere, modulePackPrompted) {
-                    if (!setupCompleted || !onboardedHere || modulePackPrompted) {
-                        showModulePackPrompt = false
-                        return@LaunchedEffect
-                    }
-                    if (essentialPacks.get().hasAnyPack()) {
+                    showModulePackPrompt = false
+                    if (setupCompleted && onboardedHere && !modulePackPrompted) {
                         dataStore.updateData { prefs ->
                             prefs.toMutablePreferences().apply {
                                 set(com.mochyy.mochymusic.constants.ModulePackPromptedKey, true)
                             }
                         }
-                        showModulePackPrompt = false
-                    } else {
-                        com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
-                        delay(120)
-                        showModulePackPrompt = true
                     }
                 }
 

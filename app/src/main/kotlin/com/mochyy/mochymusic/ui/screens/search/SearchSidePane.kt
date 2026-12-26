@@ -84,12 +84,10 @@ fun SearchSidePane(
     val modules = playerConnection?.service?.sourceModules
     val entries = modules?.entries?.collectAsState()?.value
     val plan by com.mochyy.mochymusic.modules.graph.AppRoutes.plan.collectAsState()
-    val providers = remember(entries, plan, offlineMode) {
-        if (offlineMode) emptyList() else modules?.searchable().orEmpty()
-    }
+    val providers = emptyList<Pair<String, String>>()
     val preferred = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     val selected = providers.firstOrNull { it.first == preferred.value }
-    val localOnlySearch = offlineMode || (selected == null && !catalogAvailable && com.mochyy.mochymusic.modules.graph.AppRoutes.searchSources().isEmpty())
+    val localOnlySearch = true
     val profilePicStr by rememberPreference(ProfilePicUriKey, defaultValue = "")
 
     val suggestionViewModel: OnlineSearchSuggestionViewModel = hiltViewModel()

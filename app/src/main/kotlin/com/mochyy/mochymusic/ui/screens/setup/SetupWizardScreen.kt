@@ -174,7 +174,8 @@ fun SetupWizardScreen(
             cardNumber = profile.cardNumber ?: vm.cardNumber,
             joinedText = vm.joinedText(profile.joinedEpochDay),
         )
-        history.add(if (essentials.hasOne()) Step.TutorialEditor else Step.ModulePack)
+        // local-only fork: skip online module pack picker after restore
+        history.add(Step.TutorialEditor)
     }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
@@ -373,9 +374,9 @@ fun SetupWizardScreen(
 
     val card = restoredCard ?: CardInfo(username = username, photo = profilePicUri, cardNumber = vm.cardNumber, joinedText = stringResource(R.string.profile_joined_at, vm.joinedDateText))
 
-    // someone who already has an essential pack (setup run again, say) goes straight on to the tutorial
+    // local-only fork: skip online module pack picker and go straight to the tutorial
     fun afterSettings(replaceCurrent: Boolean = false) {
-        scope.launch { go(if (essentials.hasOne()) Step.TutorialEditor else Step.ModulePack, replaceCurrent = replaceCurrent) }
+        go(Step.TutorialEditor, replaceCurrent = replaceCurrent)
     }
 
     // after hello: the blur warning only on a phone that struggles with it, then on to the packs
@@ -448,7 +449,8 @@ fun SetupWizardScreen(
                             )
 
                             Step.BeforeThat -> BeforeThatPage(
-                                onNew = { go(Step.ImportAsk) },
+                                // local-only fork: skip online streaming service import and go straight to profile setup
+                                onNew = { go(Step.Profile) },
                                 onReturning = {
                                     importError = null
                                     go(Step.WelcomeBack)
@@ -489,7 +491,7 @@ fun SetupWizardScreen(
                                 },
                                 onLocal = {
                                     importError = null
-                                    localPicker.launch(ZipTypes + CsvTypes)
+                                    localPicker.launch(ZipTypes)
                                 },
                                 onBack = ::back,
                             )

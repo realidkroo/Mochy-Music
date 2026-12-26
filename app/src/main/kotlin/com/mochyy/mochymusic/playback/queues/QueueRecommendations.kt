@@ -39,14 +39,12 @@ object QueueRecommendations {
         keep: (List<MediaItem>) -> List<MediaItem>,
         catalog: suspend () -> List<MediaItem>,
     ): List<MediaItem> {
+        // local-only fork: never query online catalog or streaming-service recommendations for Up Next
         for (source in AppRoutes.queueSources()) {
-            val found = runCatching {
-                when (source) {
-                    SlotItems.Catalog -> catalog()
-                    SlotItems.Local -> keep(fromLibrary(database, seed))
-                    else -> keep(fromService(context, source, seed))
-                }
-            }.onFailure { Timber.tag(Tag).w(it, "%s had nothing for up next", source) }.getOrDefault(emptyList())
+            if (source != SlotItems.Local) continue
+            val found = runCatching { keep(fromLibrary(database, seed)) }
+                .onFailure { Timber.tag(Tag).w(it, "%s had nothing for up next", source) }
+                .getOrDefault(emptyList())
             ProviderStats.record(Slot.Queue, source, found.isNotEmpty())
             if (found.isNotEmpty()) return found
         }

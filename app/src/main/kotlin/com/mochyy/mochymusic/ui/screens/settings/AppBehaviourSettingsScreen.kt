@@ -96,9 +96,7 @@ fun AppBehaviourSettingsScreen(navController: NavController) {
         SettingsSection(stringResource(R.string.general_app_settings), generalItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_network), networkItems(navController).matching(query))
         SettingsSection(stringResource(R.string.settings_section_library_privacy), libraryItems().matching(query))
-        SettingsSection(stringResource(R.string.settings_section_recommendations), recommendationItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_lyrics), lyricsItems(navController).matching(query))
-        SettingsSection(stringResource(R.string.settings_section_streaming), streamingShareItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_logs), logItems().matching(query))
         SettingsSection(stringResource(R.string.settings_related), relatedItems(navController).matching(query))
         Spacer(Modifier.height(140.dp))
@@ -324,7 +322,6 @@ private fun libraryItems(): List<SettingsItem> {
     val (albumsFromLikes, onAlbumsFromLikesChange) = rememberPreference(AlbumsFromLikedSongsKey, defaultValue = false)
     val (autoMetadata, onAutoMetadataChange) = rememberPreference(LocalSongAutoMetadataKey, defaultValue = true)
     val (pauseSearchHistory, onPauseSearchHistoryChange) = rememberPreference(PauseSearchHistoryKey, defaultValue = false)
-    val (reportPlays, onReportPlaysChange) = rememberPreference(YtReportPlaysKey, defaultValue = true)
     return listOf(
         switchItem(
             key = "Albums from liked songs",
@@ -346,14 +343,6 @@ private fun libraryItems(): List<SettingsItem> {
             icon = painterResource(R.drawable.history),
             checked = pauseSearchHistory,
             onCheckedChange = onPauseSearchHistoryChange,
-        ),
-        // the same switch as sync's youtube history one, signed out it still counts the play
-        switchItem(
-            key = "Count plays on YouTube views",
-            title = stringResource(R.string.settings_youtube_plays),
-            icon = painterResource(R.drawable.trending_up),
-            checked = reportPlays,
-            onCheckedChange = onReportPlaysChange,
         ),
     )
 }
