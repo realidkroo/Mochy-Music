@@ -60,9 +60,8 @@ import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
-import com.mochyy.mochymusic.ui.component.BlurDirection
+import com.mochyy.mochymusic.ui.component.BarGlass
 import com.mochyy.mochymusic.ui.component.GlassState
-import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.ui.component.lookCover
@@ -422,21 +421,13 @@ private fun GenreTopBar(
     Box(modifier = Modifier.fillMaxWidth()) {
         val showGlass by remember { derivedStateOf { progressProvider() > 0.01f } }
         if (showGlass) {
-            Box(
-                modifier =
-                    Modifier
-                        .matchParentSize()
-                        .graphicsLayer { alpha = progressProvider().coerceIn(0f, 1f) },
-            ) {
-                ProgressiveGlassBackground(
-                    state = glassState,
-                    maxBlurRadius = { 42f * progressProvider().coerceIn(0f, 1f) },
-                    foundationColor = pageColor,
-                    direction = BlurDirection.BottomToTop,
-                    steps = 3,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+            BarGlass(
+                state = glassState,
+                progress = progressProvider,
+                maxBlurRadius = 42f,
+                page = pageColor,
+                modifier = Modifier.matchParentSize(),
+            )
             val progressiveBar =
                 com.mochyy.mochymusic.ui.component
                     .rememberProgressiveBlur()

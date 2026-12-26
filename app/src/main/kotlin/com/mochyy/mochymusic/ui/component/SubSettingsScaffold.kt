@@ -235,7 +235,6 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
     backLabel: String?,
     titleBadge: (@Composable () -> Unit)?,
 ) {
-    val headerFoundationColor = Color.Black
     val bar = LookControls.settings?.bar
     val backSize = bar?.button ?: BackButtonSize
     // the look's small title size as a share of its big one, the way mochy's shrinks
@@ -263,13 +262,11 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
                         .fillMaxWidth()
                         .height(totalHeaderHeight)
                         .align(Alignment.TopCenter)
-                        .graphicsLayer { alpha = collapseProgress }
                 ) {
-                    ProgressiveGlassBackground(
+                    BarGlass(
                         state = glassState,
-                        maxBlurRadius = { 40f },
-                        foundationColor = headerFoundationColor.copy(alpha = 0.55f),
-                        direction = BlurDirection.BottomToTop,
+                        progress = { collapseProgress },
+                        maxBlurRadius = 40f,
                         steps = 2,
                         obscured = { obscured.value },
                         modifier = Modifier.fillMaxSize()
@@ -290,7 +287,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
                                 } else {
                                     SolidColor(Color.Black.copy(alpha = FlatBarScrimAlpha))
                                 }
-                                onDrawBehind { drawRect(brush = gradient) }
+                                onDrawBehind { drawRect(brush = gradient, alpha = collapseProgress.coerceIn(0f, 1f)) }
                             }
                     )
                 }

@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.settings
 
+import com.mochyy.mochymusic.ui.component.BarGlass
 import com.mochyy.mochymusic.ui.component.BlurEffectCache
 import com.mochyy.mochymusic.ui.component.rememberDeviceTilt
 import androidx.activity.compose.BackHandler
@@ -135,11 +136,9 @@ import com.mochyy.mochymusic.constants.ProfileJoinedEpochDayKey
 import com.mochyy.mochymusic.constants.ProfilePicUriKey
 import com.mochyy.mochymusic.constants.UsernameKey
 import com.mochyy.mochymusic.modules.browser.ModuleFeed
-import com.mochyy.mochymusic.ui.component.BlurDirection
 import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.component.HomeContentInset
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
-import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.ui.motion.spring
@@ -985,16 +984,12 @@ fun ProfileScreen(navController: NavController) {
                         .height(statusBarTop + 84.dp)
                         .align(Alignment.TopCenter),
                 ) {
-                    ProgressiveGlassBackground(
+                    BarGlass(
                         state = glassState,
-                        maxBlurRadius = { 55f },
-                        foundationColor = Color.Black.copy(alpha = 0.55f),
-                        direction = BlurDirection.BottomToTop,
-                        steps = 3,
+                        progress = { collapseProgress.value },
+                        maxBlurRadius = 55f,
                         obscured = { obscured.value },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { alpha = (collapseProgress.value * 1.5f).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxSize(),
                     )
                     val progressiveBar = com.mochyy.mochymusic.ui.component.rememberProgressiveBlur()
                     Box(
