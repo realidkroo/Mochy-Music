@@ -1,17 +1,11 @@
-A Material 3 YouTube Music client for Android
+Mochy Haxed is a free, open-source (GPL-3.0) community fork derived from Mochy Music by realidkroo (https://github.com/realidkroo/mochy-music), adapted for offline local music and self-hosted Navidrome / OpenSubsonic home servers.
 
 <br><b>Features:</b>
 
-- Play songs from YT/YT Music without ads
-- Background playback
-- Search songs, videos, albums, and playlists from YouTube Music
-- Library management
-- Cache and download songs for offline playback
-- Synchronized lyrics
-- Skip silence
-- Audio normalization
-- Dynamic theme
-- Localization
-- Android Auto support
-- Personalized quick picks
-- Material 3
+- Offline-first local music playback with no online recommendations or streaming clutter
+- Built-in Navidrome / OpenSubsonic client (albums, artists, playlists, starred, genres, search, and server scan)
+- Raw lossless and transcoded streaming with offline caching & downloads
+- Synchronized lyrics (OpenSubsonic, offline .lrc, bundled lyrics, and on-device auto-sync)
+- Navidrome scrobbling, Last.fm / Libre.fm / ListenBrainz, and Discord RPC
+- Listen Together rooms with Navidrome track sync and a self-hostable /l2g relay
+- Audio Lab FX, Crossmix, gapless playback, skip silence, and Material 3 dynamic themes

@@ -1,4 +1,5 @@
 // App.kt
+// Mochy Haxed — forked app from Mochy Music by realidkroo (https://github.com/realidkroo/mochy-music), GPL-3.0
 
 package com.mochyy.mochymusic
 
