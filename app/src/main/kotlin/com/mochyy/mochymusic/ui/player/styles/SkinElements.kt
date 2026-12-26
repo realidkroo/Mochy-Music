@@ -90,15 +90,23 @@ internal fun SkinButton(block: SkinBlock.Button, context: SkinContext, modifier:
     val fill = block.fill?.let(context::color) ?: context.tones.chip
     val tint = block.color?.let(context::color) ?: context.tones.ink
     val tones = remember(context.tones, fill, tint) { context.tones.copy(chip = fill, ink = tint) }
-    StyleCircle(
-        icon = iconFor(block.target, on),
-        tones = tones,
-        size = block.size,
-        onClick = { run(block.target) },
-        modifier = modifier,
-        active = on && picture == null && block.fill == null,
-        picture = picture,
-    )
+    val button = @Composable { placed: Modifier ->
+        StyleCircle(
+            icon = iconFor(block.target, on),
+            tones = tones,
+            size = block.size,
+            onClick = { run(block.target) },
+            modifier = placed,
+            active = on && picture == null && block.fill == null,
+            picture = picture,
+        )
+    }
+    val kind = (block.target as? SkinTarget.Control)?.kind ?: ((block.target as? SkinTarget.Action)?.target as? ActionTarget.Control)?.kind
+    if (kind == ButtonKind.Shuffle && !context.preview && !context.lockScreen) {
+        com.mochyy.mochymusic.ui.component.ShuffleHoldMenu(modifier) { button(Modifier) }
+    } else {
+        button(modifier)
+    }
 }
 
 /** a box, a circle, a pill or a line, filled with one colour or a gradient, or only outlined */

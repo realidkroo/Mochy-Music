@@ -287,6 +287,8 @@ val PersistentShuffleAcrossQueuesKey = booleanPreferencesKey("persistentShuffleA
 val AutoDownloadPlaylistsKey = stringPreferencesKey("autoDownloadPlaylists")
 val RememberShuffleAndRepeatKey = booleanPreferencesKey("rememberShuffleAndRepeat")
 val ShuffleModeKey = booleanPreferencesKey("shuffleMode")
+/** the ShuffleStyle of the queue that was playing, for a restart */
+val ShuffleStyleKey = stringPreferencesKey("shuffleStyle")
 val SkipSilenceKey = booleanPreferencesKey("skipSilence")
 val SkipSilenceInstantKey = booleanPreferencesKey("skipSilenceInstant")
 val AudioNormalizationKey = booleanPreferencesKey("audioNormalization")

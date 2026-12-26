@@ -66,6 +66,7 @@ import com.mochyy.mochymusic.ui.component.SwipeActionsBox
 import com.mochyy.mochymusic.ui.component.SwipeQueueColor
 import com.mochyy.mochymusic.ui.component.SwipeSaveColor
 import com.mochyy.mochymusic.ui.player.models.QueueItemData
+import com.mochyy.mochymusic.ui.player.models.artistLine
 import com.mochyy.mochymusic.ui.utils.resize
 import kotlinx.coroutines.delay
 import sh.calvin.reorderable.ReorderableItem
@@ -717,7 +718,7 @@ private fun QueueSongRow(
             )
             if (item.artist.isNotBlank()) {
                 Text(
-                    text = item.artist,
+                    text = item.artistLine(),
                     fontSize = 13.sp,
                     lineHeight = 17.sp,
                     color = Color.White.copy(alpha = 0.6f),

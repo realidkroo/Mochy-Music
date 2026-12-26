@@ -155,6 +155,12 @@
     <string name="pc_queue_autoplay">Autoplay</string>
     <string name="pc_queue_from">Queue from %1$s</string>
     <string name="pc_queue_similar">Similar music</string>
+    <string name="shuffle_spread">Spread out artists</string>
+    <string name="shuffle_spread_hint">Avoids the same artist twice in a row</string>
+    <string name="shuffle_smart">Smart shuffle</string>
+    <string name="shuffle_smart_hint">Also mixes in songs that fit</string>
+    <string name="shuffle_picked">Selected</string>
+    <string name="shuffle_suggested">%1$s • Suggested</string>
     <string name="pc_stat_format">Format</string>
     <string name="pc_stat_bit_depth">Bit depth</string>
     <string name="pc_stat_sample_rate">Sample rate</string>

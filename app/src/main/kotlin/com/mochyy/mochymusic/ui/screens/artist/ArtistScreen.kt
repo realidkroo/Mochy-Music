@@ -100,6 +100,7 @@ import com.mochyy.mochymusic.ui.component.homeRowHeight
 import com.mochyy.mochymusic.ui.component.HomeTrackRow
 import com.mochyy.mochymusic.ui.component.HomeVideoCard
 import com.mochyy.mochymusic.ui.component.LocalMenuState
+import com.mochyy.mochymusic.ui.component.ShuffleHoldMenu
 import com.mochyy.mochymusic.ui.component.detail.FeaturedArtistUi
 import com.mochyy.mochymusic.ui.component.detail.FeaturedArtistsRow
 import com.mochyy.mochymusic.ui.component.detail.PlaylistInset
@@ -489,9 +490,12 @@ fun ArtistScreen(
                             onSimilarTitle = { navController.navigate("artist/${viewModel.artistId}/similar") },
                             topSongsMenu = { dismiss ->
                                 page?.artist?.shuffleEndpoint?.let { endpoint ->
-                                    ArtistMenuItem(text = stringResource(R.string.artist_menu_shuffle), icon = R.drawable.shuffle) {
+                                    val shuffle = {
                                         dismiss()
                                         playerConnection.playQueue(YouTubeQueue(endpoint))
+                                    }
+                                    ShuffleHoldMenu(play = shuffle) {
+                                        ArtistMenuItem(text = stringResource(R.string.artist_menu_shuffle), icon = R.drawable.shuffle, onClick = shuffle)
                                     }
                                 }
                                 page?.artist?.radioEndpoint?.let { endpoint ->

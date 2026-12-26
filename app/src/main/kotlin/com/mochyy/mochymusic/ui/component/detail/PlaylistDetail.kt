@@ -139,6 +139,7 @@ import com.mochyy.mochymusic.ui.component.ItemThumbnail
 import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
 import com.mochyy.mochymusic.ui.component.RoundedHighlight
 import com.mochyy.mochymusic.ui.component.ScrollAwayCover
+import com.mochyy.mochymusic.ui.component.ShuffleHoldMenu
 import com.mochyy.mochymusic.ui.component.containerTransformCover
 import com.mochyy.mochymusic.ui.component.containerTransformTarget
 import com.mochyy.mochymusic.ui.component.glassRoot
@@ -1184,12 +1185,14 @@ fun PlaylistHeader(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 PlayPill(isPlaying = isPlaying, onClick = onPlayClick)
                 Spacer(Modifier.width(9.dp))
-                CircleAction(
-                    icon = R.drawable.shuffle,
-                    contentDescription = stringResource(R.string.shuffle),
-                    onClick = onShuffleClick,
-                    spinOnClick = true,
-                )
+                ShuffleHoldMenu(play = onShuffleClick) {
+                    CircleAction(
+                        icon = R.drawable.shuffle,
+                        contentDescription = stringResource(R.string.shuffle),
+                        onClick = onShuffleClick,
+                        spinOnClick = true,
+                    )
+                }
                 if (onSearchClick != null) {
                     Spacer(Modifier.width(4.dp))
                     CircleAction(

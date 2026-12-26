@@ -171,6 +171,7 @@ import com.mochyy.mochymusic.constants.ScrobbleDelaySecondsKey
 import com.mochyy.mochymusic.constants.ScrobbleMinSongDurationKey
 import com.mochyy.mochymusic.constants.ShowLyricsKey
 import com.mochyy.mochymusic.constants.ShuffleModeKey
+import com.mochyy.mochymusic.constants.ShuffleStyleKey
 import com.mochyy.mochymusic.constants.ShufflePlaylistFirstKey
 import com.mochyy.mochymusic.constants.SimilarContent
 import com.mochyy.mochymusic.constants.SkipSilenceInstantKey
@@ -205,8 +206,10 @@ import com.mochyy.mochymusic.extensions.currentMetadata
 import com.mochyy.mochymusic.extensions.findNextMediaItemById
 import com.mochyy.mochymusic.extensions.isAutoplay
 import com.mochyy.mochymusic.extensions.isManualQueued
+import com.mochyy.mochymusic.extensions.isSuggested
 import com.mochyy.mochymusic.extensions.withAutoplay
 import com.mochyy.mochymusic.extensions.withManualQueued
+import com.mochyy.mochymusic.extensions.withSuggested
 import com.mochyy.mochymusic.extensions.mediaItems
 import com.mochyy.mochymusic.extensions.metadata
 import com.mochyy.mochymusic.extensions.setOffloadEnabled
@@ -244,9 +247,13 @@ import com.mochyy.mochymusic.playback.queues.EmptyQueue
 import com.mochyy.mochymusic.playback.queues.ListQueue
 import kotlinx.coroutines.cancel
 import com.mochyy.mochymusic.playback.queues.Queue
+import com.mochyy.mochymusic.playback.queues.ShuffleStyle
+import com.mochyy.mochymusic.playback.queues.UpcomingKind
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.playback.queues.filterExplicit
 import com.mochyy.mochymusic.playback.queues.filterVideoSongs
+import com.mochyy.mochymusic.playback.queues.spreadArtists
+import com.mochyy.mochymusic.playback.queues.suggestionSlots
 import com.mochyy.mochymusic.utils.AiMusicFilter
 import com.mochyy.mochymusic.utils.RecommendationFilter
 import com.mochyy.mochymusic.utils.withoutAi
@@ -486,6 +493,14 @@ class MusicService :
     private var queueGeneration = 0
     private var pausedRestore: Queue? = null
     private var initialQueueLoading = false
+
+    /** How this queue is shuffled while shuffle is on; back to plain with a new queue or once shuffle goes off. */
+    val shuffleStyle = MutableStateFlow(ShuffleStyle.NORMAL)
+    // a style held for on a page's shuffle button, for the queue that button is about to start
+    private var nextShuffle: Pair<ShuffleStyle, Long>? = null
+    private var pickedShuffle: Pair<Queue, ShuffleStyle>? = null
+    private var smartJob: Job? = null
+    private var smartRetryAt = 0L
     private var runwayJob: Job? = null
 
     // Radio source used to keep the queue going once the current queue runs out (infinite queue).
@@ -1278,6 +1293,7 @@ class MusicService :
 
         if (dataStore.get(RememberShuffleAndRepeatKey, true)) {
             player.shuffleModeEnabled = dataStore.get(ShuffleModeKey, false)
+            if (player.shuffleModeEnabled) shuffleStyle.value = dataStore.get(ShuffleStyleKey).toEnum(ShuffleStyle.NORMAL)
         }
 
         val sessionToken = SessionToken(this, ComponentName(this, MusicService::class.java))
@@ -2572,6 +2588,11 @@ class MusicService :
             return
         }
 
+        nextShuffle?.let { (style, until) ->
+            if (android.os.SystemClock.elapsedRealtime() < until) pickedShuffle = queue to style
+        }
+        nextShuffle = null
+
         // guests in a listen 2gather room load immediately on a single-track queue without deferred transport fades or blend skips
         val isExactRoomLoad = roomGuestMode.value || (queue as? ListQueue)?.exactHandoff == true
         if (playWhenReady && !isExactRoomLoad) {
@@ -2628,7 +2649,8 @@ class MusicService :
         read: Queue.Status? = null,
         manual: List<MediaItem> = upcomingManualItems(),
     ) {
-        if (queue !== pausedRestore || playWhenReady) pausedRestore = null
+        val restoring = queue === pausedRestore
+        if (!restoring || playWhenReady) pausedRestore = null
         currentQueue = queue
         radioByChoice = false
         val listQueue = queue as? ListQueue
@@ -2646,6 +2668,10 @@ class MusicService :
         if (!persistShuffleAcrossQueues || listQueue?.disableShuffle == true || listQueue?.exactHandoff == true) {
             player.shuffleModeEnabled = false
         }
+        val picked = pickedShuffle?.takeIf { it.first === queue }?.second
+        pickedShuffle = null
+        if (!restoring) setShuffleStyle(picked ?: ShuffleStyle.NORMAL)
+        if (picked != null && !roomGuestMode.value) player.shuffleModeEnabled = true
 
         originalQueueSize = 0
         if (queue.preloadItem != null && !blend) {
@@ -2742,6 +2768,8 @@ class MusicService :
         queueGeneration++
         runwayJob?.cancel()
         runwayJob = null
+        smartJob?.cancel()
+        smartRetryAt = 0L
         resetInfiniteSource()
     }
 
@@ -2866,6 +2894,8 @@ class MusicService :
 
     /** Drops everything still to come except the songs the user queued by hand. */
     private fun removeUpcomingExceptManual() {
+        // a station takes over from here, and it's nothing but suggestions already
+        setShuffleStyle(ShuffleStyle.NORMAL)
         val current = player.currentMediaItemIndex
         var end = player.mediaItemCount - 1
         // Back to front in runs, one timeline change per run rather than per song.
@@ -2897,6 +2927,7 @@ class MusicService :
 
     // keeps a few songs queued ahead, from the queue's own pages first then from a radio, and resumes if playback already ended
     private fun ensureQueueRunway() {
+        ensureSmartSuggestions()
         if (!playerInitialized.value) return
         if (roomGuestMode.value) return
         if (initialQueueLoading || runwayJob?.isActive == true) return
@@ -3396,7 +3427,7 @@ class MusicService :
         insertManualQueued(queued, afterIndex = manualQueueAnchor())
     }
 
-    private fun List<MediaItem>.asManualQueue() = map { it.withAutoplay(false).withManualQueued(true) }
+    private fun List<MediaItem>.asManualQueue() = map { it.withAutoplay(false).withSuggested(false).withManualQueued(true) }
 
     private fun insertManualQueued(queued: List<MediaItem>, afterIndex: Int) {
         val insertAt = (afterIndex + 1).coerceIn(0, player.mediaItemCount)
@@ -3434,7 +3465,14 @@ class MusicService :
             index = timeline.getNextWindowIndex(index, REPEAT_MODE_OFF, true)
         }
         val block = added.toMutableList()
-        if (shuffleThem) block.shuffle()
+        if (shuffleThem) {
+            block.shuffle()
+            if (shuffleStyle.value != ShuffleStyle.NORMAL) {
+                val spread = spreadArtists(block.toList(), after = null, ::artistKeyAt)
+                block.clear()
+                block += spread
+            }
+        }
         val insertAt = if (player.getMediaItemAt(block.first()).isAutoplay) {
             order.size
         } else {
@@ -3911,6 +3949,9 @@ class MusicService :
             val totalCount = player.mediaItemCount
 
             applyShuffleOrder(currentIndex, totalCount, shufflePlaylistFirst, keepHistory = true)
+        } else {
+            setShuffleStyle(ShuffleStyle.NORMAL)
+            dropSuggestions()
         }
         scheduleCrossfade()
 
@@ -3989,12 +4030,188 @@ class MusicService :
     /** Autoplay to the back; with [keepHistory], the songs before [currentIndex] to the front, in order. */
     private fun shapeShuffleOrder(order: IntArray, currentIndex: Int, keepHistory: Boolean): IntArray {
         val shaped = pinQueuedSongs(order, currentIndex)
-        if (!keepHistory || currentIndex <= 0) return shaped
+        if (!keepHistory || currentIndex <= 0) return spreadUpcoming(shaped, currentIndex)
         val result = IntArray(shaped.size)
         var pos = 0
         for (i in 0 until currentIndex) result[pos++] = i
         for (i in shaped) if (i >= currentIndex) result[pos++] = i
-        return result
+        return spreadUpcoming(result, currentIndex)
+    }
+
+    /** Keeps an artist's songs apart in what's to come after [currentIndex], between the hand queued songs and autoplay. */
+    private fun spreadUpcoming(order: IntArray, currentIndex: Int): IntArray {
+        if (shuffleStyle.value == ShuffleStyle.NORMAL) return order
+        var from = order.indexOf(currentIndex) + 1
+        if (from == 0) return order
+        while (from < order.size && player.getMediaItemAt(order[from]).isManualQueued) from++
+        var to = from
+        while (to < order.size && !player.getMediaItemAt(order[to]).isAutoplay) to++
+        spreadArtists(order.slice(from until to), after = artistKeyAt(order[from - 1]), ::artistKeyAt)
+            .forEachIndexed { i, index -> order[from + i] = index }
+        return order
+    }
+
+    private fun artistKeyAt(index: Int): String? =
+        player.getMediaItemAt(index).metadata?.artists?.firstOrNull()?.let { it.id ?: it.name.lowercase() }
+
+    private fun setShuffleStyle(style: ShuffleStyle) {
+        if (shuffleStyle.value == style) return
+        shuffleStyle.value = style
+        scope.launch { dataStore.edit { it[ShuffleStyleKey] = style.name } }
+    }
+
+    /** Shuffles the queue that's playing the [style] way, turning shuffle on if it's off. */
+    fun shuffleAs(style: ShuffleStyle) {
+        if (!playerInitialized.value || roomGuestMode.value || player.mediaItemCount == 0) return
+        if (!player.shuffleModeEnabled) {
+            setShuffleStyle(style)
+            player.shuffleModeEnabled = true
+        } else if (shuffleStyle.value != style) {
+            setShuffleStyle(style)
+            dropSuggestions(upcomingOnly = true)
+            reshuffleUpcoming()
+        }
+        ensureSmartSuggestions()
+    }
+
+    /** The next queue started in the coming seconds shuffles the [style] way. Some pages gather their songs first, so it can't be handed over directly. */
+    fun shuffleNextQueueAs(style: ShuffleStyle) {
+        nextShuffle = style to android.os.SystemClock.elapsedRealtime() + NEXT_SHUFFLE_MS
+    }
+
+    /** Every index in the order shuffle plays them. */
+    private fun shuffledOrder(): List<Int> {
+        val timeline = player.currentTimeline
+        val order = ArrayList<Int>(timeline.windowCount)
+        if (timeline.isEmpty) return order
+        var index = timeline.getFirstWindowIndex(true)
+        while (index != C.INDEX_UNSET && order.size < timeline.windowCount) {
+            order += index
+            index = timeline.getNextWindowIndex(index, REPEAT_MODE_OFF, true)
+        }
+        return order
+    }
+
+    /** A new order for what's to come; what already played, the hand queued songs and autoplay keep their places. */
+    private fun reshuffleUpcoming() {
+        val order = shuffledOrder()
+        val current = player.currentMediaItemIndex
+        val played = order.indexOf(current) + 1
+        if (played == 0) return
+        val (autoplay, rest) = order.drop(played).partition { player.getMediaItemAt(it).isAutoplay }
+        val (manual, own) = rest.partition { player.getMediaItemAt(it).isManualQueued }
+        val shuffled = (order.take(played) + manual + own.shuffled() + autoplay).toIntArray()
+        player.setShuffleOrder(DefaultShuffleOrder(spreadUpcoming(shuffled, current), System.currentTimeMillis()))
+    }
+
+    /** Takes smart shuffle's songs back out, all but the one playing. */
+    private fun dropSuggestions(upcomingOnly: Boolean = false) {
+        smartJob?.cancel()
+        val order = shuffledOrder()
+        val from = if (upcomingOnly) order.indexOf(player.currentMediaItemIndex) + 1 else 0
+        order.drop(from)
+            .filter { it != player.currentMediaItemIndex && player.getMediaItemAt(it).isSuggested }
+            .sortedDescending()
+            .forEach(player::removeMediaItem)
+        if (upcomingOnly) return
+        // a suggestion sits behind the whole queue, so with shuffle off playback would skip what's left: it moves behind the song it followed
+        val current = player.currentMediaItemIndex
+        if (player.currentMediaItem?.isSuggested != true) return
+        val left = shuffledOrder()
+        val before = left.getOrNull(left.indexOf(current) - 1) ?: return
+        player.moveMediaItem(current, if (before < current) before + 1 else before)
+    }
+
+    private fun suggestionSlotsNow(): List<Int> {
+        val order = shuffledOrder()
+        val upcoming = order.drop(order.indexOf(player.currentMediaItemIndex) + 1).map {
+            val item = player.getMediaItemAt(it)
+            when {
+                item.isAutoplay -> UpcomingKind.Autoplay
+                item.isManualQueued -> UpcomingKind.Manual
+                item.isSuggested -> UpcomingKind.Suggested
+                else -> UpcomingKind.Own
+            }
+        }
+        if (upcoming.count { it == UpcomingKind.Suggested } >= SMART_LOW) return emptyList()
+        return suggestionSlots(upcoming, SMART_GAP).take(SMART_BATCH)
+    }
+
+    // smart shuffle: a few songs that fit go in at a time, topped up as the queue plays on
+    private fun ensureSmartSuggestions() {
+        if (shuffleStyle.value != ShuffleStyle.SMART || !playerInitialized.value || !player.shuffleModeEnabled) return
+        if (roomGuestMode.value || com.mochyy.mochymusic.utils.OfflineMode.isOn) return
+        // the first one lands a few songs ahead, so a restored queue can wait until it plays
+        if (initialQueueLoading || pausedRestore != null || smartJob?.isActive == true) return
+        if (!com.mochyy.mochymusic.modules.graph.AppRoutes.isLive(com.mochyy.mochymusic.modules.graph.Slot.Queue)) return
+        if (android.os.SystemClock.elapsedRealtime() < smartRetryAt || suggestionSlotsNow().isEmpty()) return
+        val generation = queueGeneration
+        smartJob = scope.launch(SilentHandler) {
+            val found = findSuggestions()
+            if (generation != queueGeneration || shuffleStyle.value != ShuffleStyle.SMART || !player.shuffleModeEnabled) return@launch
+            if (found.isEmpty()) {
+                smartRetryAt = android.os.SystemClock.elapsedRealtime() + SMART_RETRY_MS
+            } else {
+                placeSuggestions(found)
+            }
+        }
+    }
+
+    // up next's own sources, asked about a few of the queue's songs rather than one so the picks fit the whole of it
+    private suspend fun findSuggestions(): List<MediaItem> {
+        val hideAi = AiMusicFilter.isOn
+        val hideExplicit = dataStore.get(HideExplicitKey, false)
+        val hideVideos = dataStore.get(HideVideoSongsKey, false)
+        fun nameOf(item: MediaItem) = "${item.mediaMetadata.title}|${item.metadata?.artists?.firstOrNull()?.name}".lowercase()
+        val queue = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
+        val ids = queue.mapTo(HashSet()) { it.mediaId }
+        // another upload of a song that's already in is still that song
+        val names = queue.mapTo(HashSet(), ::nameOf)
+        fun List<MediaItem>.fresh() = filter {
+            it.mediaId !in ids && nameOf(it) !in names && !RecommendationFilter.unwanted(it) && !(hideAi && AiMusicFilter.looksAi(it))
+        }.filterExplicit(hideExplicit).filterVideoSongs(hideVideos)
+
+        val seeds = queue.filter { !it.isAutoplay && !it.isSuggested }.shuffled().take(SMART_SEEDS)
+        val found = ArrayList<MediaItem>()
+        for (seed in seeds) {
+            com.mochyy.mochymusic.playback.queues.QueueRecommendations.next(
+                context = this,
+                database = database,
+                seed = seed.metadata,
+                keep = { it.fresh() },
+                catalog = { songsLike(seed.mediaId).fresh() },
+            )
+                // the closest matches come first, a little luck among them keeps two shuffles from being the same
+                .take(SMART_CLOSEST).shuffled().take(SMART_PER_SEED)
+                .forEach {
+                    ids += it.mediaId
+                    names += nameOf(it)
+                    found += it
+                }
+        }
+        return found.shuffled()
+    }
+
+    private suspend fun songsLike(songId: String): List<MediaItem> {
+        if (songId.startsWith("LOCAL_")) return emptyList()
+        val radio = runCatching {
+            withContext(Dispatchers.IO) { YouTubeQueue(WatchEndpoint(videoId = songId, playlistId = "RDAMVM$songId")).getInitialStatus().items }
+        }.getOrDefault(emptyList()).filter { it.mediaId != songId }
+        return radio.ifEmpty { relatedSongs(songId, hideExplicit = false, hideVideoSongs = false) }
+    }
+
+    private fun placeSuggestions(found: List<MediaItem>) {
+        // the queue may have moved on while they were looked up
+        val slots = suggestionSlotsNow()
+        val songs = found.take(slots.size)
+        if (songs.isEmpty()) return
+        val order = shuffledOrder()
+        val firstUpcoming = order.indexOf(player.currentMediaItemIndex) + 1
+        val insertAt = upcomingAutoplayStart()
+        player.addMediaItems(insertAt, songs.map { it.withSuggested(true) })
+        val placed = order.mapTo(ArrayList()) { if (it >= insertAt) it + songs.size else it }
+        for (i in songs.indices.reversed()) placed.add(firstUpcoming + slots[i], insertAt + i)
+        player.setShuffleOrder(DefaultShuffleOrder(placed.toIntArray(), System.currentTimeMillis()))
     }
 
     // shuffle mixes only what came with the queue, hand queued songs go first, autoplay stays last, the playing song stays in front
@@ -5271,6 +5488,8 @@ class MusicService :
 
         // gather fingerprint, metadata list, and manual indices in a single pass over the player timeline
         val currentIdx = player.currentMediaItemIndex
+        // smart shuffle's songs aren't saved, it finds new ones after a restart; only the one playing is kept
+        val savedIdx = currentIdx - (0 until currentIdx).count { player.getMediaItemAt(it).isSuggested }
         val shuffleEnabled = player.shuffleModeEnabled
         val repeat = player.repeatMode
         val playReady = player.playWhenReady
@@ -5299,6 +5518,7 @@ class MusicService :
                 val manualList = ArrayList<Int>()
                 for (i in 0 until count) {
                     val item = player.getMediaItemAt(i)
+                    if (item.isSuggested && i != currentIdx) continue
                     val meta = item.metadata ?: continue
                     if (item.isManualQueued) manualList.add(metadataList.size)
                     metadataList.add(meta)
@@ -5306,7 +5526,7 @@ class MusicService :
                 persistQueue = currentQueue.toPersistQueue(
                     title = queueTitle,
                     items = metadataList,
-                    mediaItemIndex = currentIdx,
+                    mediaItemIndex = savedIdx,
                     position = position,
                 )
                 manualIndices = IntArray(manualList.size) { manualList[it] }
@@ -5327,7 +5547,7 @@ class MusicService :
                 shuffleModeEnabled = shuffleEnabled,
                 volume = vol,
                 currentPosition = position,
-                currentMediaItemIndex = currentIdx,
+                currentMediaItemIndex = savedIdx,
                 playbackState = player.playbackState,
             )
 
@@ -7088,6 +7308,16 @@ class MusicService :
         const val FailedSourceMemoryMs = 10L * 60 * 1000
         const val PERSISTENT_QUEUE_FILE = "persistent_queue.data"
         const val PERSISTENT_AUTOMIX_FILE = "persistent_automix.data"
+        // smart shuffle: a suggestion after every few songs of your own, looked up again once fewer than SMART_LOW are ahead
+        private const val SMART_GAP = 3
+        private const val SMART_BATCH = 5
+        private const val SMART_LOW = 2
+        private const val SMART_SEEDS = 3
+        private const val SMART_CLOSEST = 12
+        private const val SMART_PER_SEED = 2
+        private const val SMART_RETRY_MS = 60_000L
+        private const val NEXT_SHUFFLE_MS = 5_000L
+
         const val PERSISTENT_MANUAL_QUEUE_FILE = "persistent_manual_queue.data"
         const val PERSISTENT_PLAYLIST_ID_FILE = "persistent_playlist_id.txt"
         const val PERSISTENT_PLAYER_STATE_FILE = "persistent_player_state.data"

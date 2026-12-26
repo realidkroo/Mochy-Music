@@ -97,3 +97,17 @@ fun MediaItem.withManualQueued(manual: Boolean): MediaItem {
         .setMediaMetadata(mediaMetadata.buildUpon().setExtras(extras).build())
         .build()
 }
+
+// flags a song smart shuffle mixed in, so turning it off can take it back out
+private const val SuggestedExtra = "mochy.suggested"
+
+val MediaItem.isSuggested: Boolean
+    get() = mediaMetadata.extras?.getBoolean(SuggestedExtra, false) == true
+
+fun MediaItem.withSuggested(suggested: Boolean): MediaItem {
+    if (isSuggested == suggested) return this
+    val extras = Bundle(mediaMetadata.extras ?: Bundle()).apply { putBoolean(SuggestedExtra, suggested) }
+    return buildUpon()
+        .setMediaMetadata(mediaMetadata.buildUpon().setExtras(extras).build())
+        .build()
+}

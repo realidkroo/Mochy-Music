@@ -344,6 +344,8 @@ private class MenuItem(
     @DrawableRes val icon: Int,
     val active: Boolean = false,
     val picture: Any? = null,
+    /** holding it opens the ways to shuffle */
+    val shuffles: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -578,7 +580,7 @@ fun BoxScope.StyleMenu(
         val transport = connection?.uiState?.transportState?.collectAsState()?.value
         // the styles have no shuffle or repeat buttons of their own, so each is a row of the list here, staying open when tapped so the change shows
         val shuffleAndRepeat = if (connection != null && transport != null) listOf(
-            MenuItem(androidx.compose.ui.res.stringResource(R.string.shuffle), R.drawable.shuffle, active = transport.shuffleModeEnabled) { connection.toggleShuffle() },
+            MenuItem(androidx.compose.ui.res.stringResource(R.string.shuffle), R.drawable.shuffle, active = transport.shuffleModeEnabled, shuffles = true) { connection.toggleShuffle() },
             MenuItem(
                 label = androidx.compose.ui.res.stringResource(if (transport.repeatMode == Player.REPEAT_MODE_ONE) R.string.ps_style_repeat_one else R.string.repeat),
                 icon = if (transport.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.repeat_one else R.drawable.repeat,
@@ -668,7 +670,9 @@ fun BoxScope.StyleMenu(
                             ink = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: tones.ink,
                         )
                     } else tones
-                    StyleCircle(icon = item.icon, tones = itemTones, size = buttonSize + 6.dp, onClick = item.onClick, pill = pill, active = item.active, picture = item.picture, shape = itemShape, ring = itemRing)
+                    com.mochyy.mochymusic.ui.component.ShuffleHoldMenu(enabled = item.shuffles) {
+                        StyleCircle(icon = item.icon, tones = itemTones, size = buttonSize + 6.dp, onClick = item.onClick, pill = pill, active = item.active, picture = item.picture, shape = itemShape, ring = itemRing)
+                    }
                     if (atStart) label()
                 }
             }

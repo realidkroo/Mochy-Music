@@ -42,6 +42,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.ui.player.models.QueueItemData
+import com.mochyy.mochymusic.ui.player.models.artistLine
 import com.mochyy.mochymusic.ui.theme.LookFont
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.component.damageBoundary
@@ -117,13 +118,15 @@ internal fun TreeQueueScreen(
                     fontSize = 13.sp,
                     modifier = Modifier.weight(1f),
                 )
-                TerminalActionChip(
-                    if (transport.shuffleModeEnabled) "[SHF:ON]" else "[SHF]",
-                    if (transport.shuffleModeEnabled) accent else muted,
-                    line,
-                    outlineWidth,
-                    mono,
-                ) { playerConnection.toggleShuffle() }
+                com.mochyy.mochymusic.ui.component.ShuffleHoldMenu {
+                    TerminalActionChip(
+                        if (transport.shuffleModeEnabled) "[SHF:ON]" else "[SHF]",
+                        if (transport.shuffleModeEnabled) accent else muted,
+                        line,
+                        outlineWidth,
+                        mono,
+                    ) { playerConnection.toggleShuffle() }
+                }
                 val repLabel = when (transport.repeatMode) {
                     Player.REPEAT_MODE_ONE -> "[REP:1]"
                     Player.REPEAT_MODE_ALL -> "[REP:A]"
@@ -385,7 +388,7 @@ private fun TreeTrackRow(
             if (item.artist.isNotBlank()) {
                 val dur = if (item.duration > 0L) " [${makeTimeString(item.duration)}]" else ""
                 Text(
-                    text = "${item.artist}$dur",
+                    text = "${item.artistLine()}$dur",
                     color = if (active) bg.copy(alpha = 0.8f) else muted,
                     fontFamily = fontFamily,
                     fontSize = 12.sp,

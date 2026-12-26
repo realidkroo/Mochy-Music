@@ -26,6 +26,7 @@ import com.mochyy.mochymusic.extensions.getCurrentQueueIndex
 import com.mochyy.mochymusic.extensions.getQueueWindows
 import com.mochyy.mochymusic.extensions.isAutoplay
 import com.mochyy.mochymusic.extensions.isManualQueued
+import com.mochyy.mochymusic.extensions.isSuggested
 import com.mochyy.mochymusic.extensions.withAutoplay
 import com.mochyy.mochymusic.extensions.metadata
 import com.mochyy.mochymusic.models.MediaMetadata
@@ -394,6 +395,7 @@ class PlayerConnection(
             duration = window.durationMs,
             isAutoplay = mediaItem.isAutoplay,
             isManual = mediaItem.isManualQueued,
+            isSuggested = mediaItem.isSuggested,
             metadata = mediaItem.metadata,
         )
     }
@@ -925,6 +927,15 @@ class PlayerConnection(
         steering()?.let { it.shuffle(!shuffleModeEnabled.value); return }
         player.shuffleModeEnabled = !player.shuffleModeEnabled
     }
+
+    val shuffleStyle get() = service.shuffleStyle
+
+    /** the other ways to shuffle work on this phone's own queue, not on a device being steered */
+    val canPickShuffle: Boolean get() = steering() == null && !service.roomGuestMode.value
+
+    fun shuffleAs(style: com.mochyy.mochymusic.playback.queues.ShuffleStyle) = service.shuffleAs(style)
+
+    fun shuffleNextQueueAs(style: com.mochyy.mochymusic.playback.queues.ShuffleStyle) = service.shuffleNextQueueAs(style)
 
     fun toggleRepeat() {
         steering()?.let { it.repeat(com.mochyy.mochymusic.link.remote.nextRepeat(repeatMode.value)); return }

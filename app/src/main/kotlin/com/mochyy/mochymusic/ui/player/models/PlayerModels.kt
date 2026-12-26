@@ -1,8 +1,11 @@
 package com.mochyy.mochymusic.ui.player.models
 
 import android.net.Uri
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.res.stringResource
 import androidx.media3.common.Player
+import com.mochyy.mochymusic.R
 
 @Immutable
 data class TransportState(
@@ -37,8 +40,14 @@ data class QueueItemData(
     val isAutoplay: Boolean = false,
     /** Queued by the user with "Add to Queue" / "Play next" - the queue's Next in Queue section. */
     val isManual: Boolean = false,
+    /** Mixed in by smart shuffle. */
+    val isSuggested: Boolean = false,
     val metadata: com.mochyy.mochymusic.models.MediaMetadata? = null,
 )
+
+/** The queue row's second line: the artist, and whether smart shuffle brought the song in. */
+@Composable
+fun QueueItemData.artistLine(): String = if (isSuggested) stringResource(R.string.shuffle_suggested, artist) else artist
 
 @Immutable
 data class QueueState(

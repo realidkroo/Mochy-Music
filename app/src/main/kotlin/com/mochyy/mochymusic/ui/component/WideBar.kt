@@ -267,12 +267,16 @@ fun WideBarExtras(
                 .graphicsLayer { alpha = ((withPlayer() - 0.4f) / 0.6f).coerceIn(0f, 1f) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            WideBarToggle(
-                icon = R.drawable.shuffle,
-                on = shuffle,
-                label = stringResource(R.string.shuffle),
-                onClick = connection::toggleShuffle,
-            )
+            ShuffleHoldMenu(Modifier.weight(1f)) {
+                Row {
+                    WideBarToggle(
+                        icon = R.drawable.shuffle,
+                        on = shuffle,
+                        label = stringResource(R.string.shuffle),
+                        onClick = connection::toggleShuffle,
+                    )
+                }
+            }
             WideBarToggle(
                 icon = if (repeatMode == Player.REPEAT_MODE_ONE) R.drawable.repeat_one else R.drawable.repeat,
                 on = repeatMode != Player.REPEAT_MODE_OFF,
