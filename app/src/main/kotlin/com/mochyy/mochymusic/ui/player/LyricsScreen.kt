@@ -186,6 +186,23 @@ private fun androidx.compose.ui.unit.Dp.toPx(density: androidx.compose.ui.unit.D
     with(density) { this@toPx.toPx() }
 private const val BottomFadeStart = 0.62f
 
+// keeps the display awake while lyrics are visible and audio is playing, without touching MainActivity's global KeepScreenOn on rootView
+@Composable
+internal fun KeepLyricsScreenAwake(playerConnection: com.mochyy.mochymusic.playback.PlayerConnection) {
+    val (keepScreenOnInLyrics) = rememberPreference(
+        com.mochyy.mochymusic.constants.KeepScreenOnInLyricsKey,
+        defaultValue = false,
+    )
+    if (!keepScreenOnInLyrics) return
+    val transport by playerConnection.uiState.transportState.collectAsState()
+    if (!transport.isPlaying) return
+    androidx.compose.ui.viewinterop.AndroidView(
+        factory = { context -> android.view.View(context).apply { keepScreenOn = true } },
+        update = { it.keepScreenOn = true },
+        modifier = Modifier.size(0.dp),
+    )
+}
+
 
 @Composable
 fun LyricsScreen(
@@ -229,6 +246,7 @@ fun LyricsScreen(
         return
     }
     val playerConnection = LocalPlayerConnection.current ?: return
+    KeepLyricsScreenAwake(playerConnection)
     val viewModel: LyricsScreenViewModel = hiltViewModel()
     val density = LocalDensity.current
 
