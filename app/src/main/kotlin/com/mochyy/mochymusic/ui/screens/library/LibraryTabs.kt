@@ -3,7 +3,6 @@
 package com.mochyy.mochymusic.ui.screens.library
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,6 +32,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
 import com.mochyy.mochymusic.ui.screens.search.SearchHorizontalPadding
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -122,7 +123,7 @@ private fun LibraryTabChip(tab: LibraryTab, isSelected: Boolean, onSelect: (Libr
     val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     val background by animateColorAsState(
         targetValue = if (isSelected) ChipSelected else Chip,
-        animationSpec = tween(220),
+        animationSpec = MotionGroup.TABS.tween(220),
         label = "libraryTabChip",
     )
     Box(

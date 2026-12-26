@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -63,9 +61,13 @@ import com.mochyy.mochymusic.constants.PlayerHorizontalPadding
 import com.mochyy.mochymusic.ui.component.PlayingIndicatorBox
 import com.mochyy.mochymusic.ui.component.SwipeAction
 import com.mochyy.mochymusic.ui.component.SwipeActionsBox
-import com.mochyy.mochymusic.ui.component.SwipeQueueColor
-import com.mochyy.mochymusic.ui.component.SwipeSaveColor
+import com.mochyy.mochymusic.ui.component.SwipePlayNextColor
+import com.mochyy.mochymusic.ui.component.SwipeRemoveColor
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.models.QueueItemData
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.resize
 import kotlinx.coroutines.delay
 import sh.calvin.reorderable.ReorderableItem
@@ -79,14 +81,14 @@ private const val ImmersiveScrollPx = 24f
 
 /** The artwork's top inside a 60dp row - where the card's artwork grows to. */
 private val RowArtTop = (60.dp - RowArtSize) / 2
-private val RowArtShape = RoundedCornerShape(8.dp)
+private val RowArtShape by squarable { RoundedCornerShape(8.dp) }
 
 /** The handle's touch target. Centred on the button column below (34dp at [PlayerHorizontalPadding]). */
 private val HandleSize = 44.dp
 private val RowEndPadding = PlayerHorizontalPadding + 17.dp - HandleSize / 2
 
 private val RowHighlightInset = 10.dp
-private val RowHighlightShape = RoundedCornerShape(14.dp)
+private val RowHighlightShape by squarable { RoundedCornerShape(14.dp) }
 
 private val ListTopFade = 18.dp
 
@@ -201,7 +203,7 @@ fun QueueScreen(
     LaunchedEffect(immersive) { onImmersiveChange(immersive) }
     val immersion by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (immersive) 1f else 0f,
-        animationSpec = androidx.compose.animation.core.tween(
+        animationSpec = tween(
             durationMillis = 420,
             easing = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 0.2f, 1f),
         ),
@@ -427,18 +429,22 @@ fun QueueScreen(
                             // The song playing can't be removed or moved next.
                             enabled = draggingSection == null && !nowPlaying,
                             start = {
-                                SwipeAction(
-                                    icon = R.drawable.remove,
-                                    color = SwipeSaveColor,
-                                    label = stringResource(R.string.remove_from_queue),
-                                ) { playerConnection.removeQueueItems(listOf(uid)) }
+                                listOf(
+                                    SwipeAction(
+                                        icon = R.drawable.remove,
+                                        color = SwipeRemoveColor,
+                                        label = stringResource(R.string.remove_from_queue),
+                                    ) { playerConnection.removeQueueItems(listOf(uid)) },
+                                )
                             },
                             end = {
-                                SwipeAction(
-                                    icon = R.drawable.playlist_play,
-                                    color = SwipeQueueColor,
-                                    label = stringResource(R.string.play_next),
-                                ) { playerConnection.playQueueItemNext(uid) }
+                                listOf(
+                                    SwipeAction(
+                                        icon = R.drawable.swipe_play_next,
+                                        color = SwipePlayNextColor,
+                                        label = stringResource(R.string.play_next),
+                                    ) { playerConnection.playQueueItemNext(uid) },
+                                )
                             },
                         ) {
                             QueueSongRow(

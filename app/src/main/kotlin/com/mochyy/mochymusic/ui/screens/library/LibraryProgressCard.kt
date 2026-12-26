@@ -8,7 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.tween as loopTween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.models.TransferBatch
 import com.mochyy.mochymusic.models.TransferState
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import kotlinx.coroutines.delay
@@ -153,7 +154,7 @@ internal fun TransferRing(state: TransferState, progress: Float, modifier: Modif
         rememberInfiniteTransition(label = "transferRing").animateFloat(
             initialValue = 0f,
             targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(1_100, easing = LinearEasing)),
+            animationSpec = infiniteRepeatable(loopTween(1_100, easing = LinearEasing)),
             label = "transferRingSpin",
         )
     } else {

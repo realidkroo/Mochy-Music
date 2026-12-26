@@ -37,10 +37,11 @@ import com.mochyy.mochymusic.models.ArtistGroup
 import com.mochyy.mochymusic.module.catalog.CatalogItem
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.resize
 
-private val ArtistCardOuterShape = RoundedCornerShape(20.dp)
-private val ArtistCardTileShape = RoundedCornerShape(16.dp)
+private val ArtistCardOuterShape by squarable { RoundedCornerShape(20.dp) }
+private val ArtistCardTileShape by squarable { RoundedCornerShape(16.dp) }
 
 @Composable
 fun ArtistListCard(

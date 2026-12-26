@@ -3,7 +3,6 @@
 package com.mochyy.mochymusic.ui.component
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -47,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.audiolab.rememberLabTime
 import com.mochyy.mochymusic.ui.screens.audiolab.rememberOnScreen
 import com.mochyy.mochymusic.ui.screens.audiolab.rememberPicturesHeld
@@ -55,13 +55,14 @@ import com.mochyy.mochymusic.ui.screens.recap.RecapPalette
 import com.mochyy.mochymusic.ui.screens.recap.RecapPalettes
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.resize
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 
-private val BannerShape = RoundedCornerShape(24.dp)
-private val CoverCardShape = RoundedCornerShape(14.dp)
+private val BannerShape by squarable { RoundedCornerShape(24.dp) }
+private val CoverCardShape by squarable { RoundedCornerShape(14.dp) }
 private val FallbackColorA = Color(0xFF537B8C)
 private val FallbackColorB = Color(0xFF2E4F5E)
 private val BackCoverBlank = Color(0xFFE5E3E1)

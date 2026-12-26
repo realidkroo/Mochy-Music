@@ -177,11 +177,71 @@
 <div class="shot">
   <div class="phone"><img src="../assets/img/app-audiolab.webp" alt="Audio Lab" width="450" height="1000" loading="lazy"></div>
   <div>
-    <p>settings → audio lab. the equalizer, audio effects (reverb and friends), crossfade, and <b>audio quality</b>.</p>
+    <p>settings → audio lab. the equalizer, audio effects (reverb and friends), <a href="#app-crossmix">transitions between songs</a>, and <b>audio quality</b>.</p>
     <p>audio quality has the <b>provider order</b>: each song plays from the first provider thats on and has it. youtube music is one of them, modules that play songs are the others.</p>
     <div class="flow"><div>Monochrome<small>lossless</small></div><i>→</i><div>your module</div><i>→</i><div>YouTube Music</div></div>
   </div>
 </div>
+</article>
+
+<article class="page" id="app-crossmix" data-group="Using the app" data-title="Crossmix &amp; Mix It">
+<h1>Crossmix &amp; Mix It</h1>
+<p class="sub">one song into the next, like a dj would</p>
+<p>there are two ways to get a mix between songs. <b>crossmix</b> does it by itself for whatever plays next. <b>mix it</b> is for a playlist of yours, where you shape the change between two songs by hand.</p>
+<div class="cards">
+  <a class="press" href="#app-crossmix--crossmix"><b>Crossmix</b><span>mochy listens to both songs and picks how they meet. it's on from the start</span></a>
+  <a class="press" href="#app-crossmix--mix-it"><b>Mix It</b><span>your own transitions, pair by pair, with a waveform editor</span></a>
+</div>
+
+<h2>Crossmix</h2>
+<p>settings → audio lab → <b>transition</b>. while a song plays, mochy listens to it and to the start of the next one, and works out how they fit together.</p>
+<div class="flow"><div>listen<small>beats, bars, key, energy</small></div><i>→</i><div>pick a spot<small>the end of one, the start of the other</small></div><i>→</i><div>match<small>tempo and beat</small></div><i>→</i><div>mix<small>one of 27 transitions</small></div></div>
+<p>when both songs have a clear beat and their tempos are close, the slower one is sped up a little so the drums land together. when a song has a loose beat, or the tempos are too far apart, you get a blend without beat matching instead. thats on purpose, two beats that nearly fit sound worse than none.</p>
+<p>it also tries to keep two voices from singing over each other. with synced lyrics it knows where the singing is, without them it's a rough guess.</p>
+<div class="tbl"><table>
+<tr><th>setting</th><th>what it does</th></tr>
+<tr><td>engine</td><td>who listens to the songs. it only shows up when you have a crossmix pack that's switched on, otherwise it's always mochy.</td></tr>
+<tr><td>transition</td><td>let mochy choose, or pick one of the 27 and hear it every time. if the one you picked needs matching beats and the two songs don't have them, mochy picks another for that mix.</td></tr>
+<tr><td>length</td><td>short, medium or long. how long both songs play together.</td></tr>
+<tr><td>tempo match</td><td>how far the slower song may be sped up: full is up to 10%, gentle up to 4%. off only matches songs that are already at the same tempo.</td></tr>
+<tr><td>always mix</td><td>every change is a real blend of at least 6 seconds. off, mochy may also cut straight in or fade one song away.</td></tr>
+<tr><td>stunts</td><td>lets backspins, tape stops, risers and friends in when the energy jumps between two songs.</td></tr>
+<tr><td>keep gapless albums intact</td><td>an album whose songs run into each other plays the way it was recorded.</td></tr>
+</table></div>
+<p>rather have something simpler? the same page has <b>auto crossfade</b> (a 5 second fade), <b>manual crossfade</b> (1 to 20 seconds) and <b>gapless playback without crossfade</b>.</p>
+
+<h2>Mix It</h2>
+<p>open one of your playlists, tap its menu and pick <b>mix it</b> (the gold one). the playlist needs at least two songs. it switches to its own order, and an <b>edit transition</b> button shows up between every two songs. tap one to open the editor.</p>
+<ol>
+  <li><b>drag the waves</b> to pick where song 1 leaves and song 2 comes in. <b>edit point</b> lets you make the part where they overlap shorter or longer, up to 28 seconds.</li>
+  <li><b>presets</b> has ten ready mixes, like club bass swap or echo drop, plus <b>smart auto pick</b>, which finds a spot for you.</li>
+  <li><b>effects</b> and <b>sound mix</b> change how it sounds: an effect for each song, and how much voice, bass and instruments you hear from it.</li>
+  <li>press play to hear it, then <b>save</b>. it belongs to those two songs in that order.</li>
+</ol>
+<h2>Getting the beats to line up</h2>
+<p>tap the tempo label in the editor to open <b>beat-match</b>:</p>
+<div class="tbl"><table>
+<tr><th>option</th><th>what it does</th></tr>
+<tr><td>sync mode: smart auto</td><td>matches the beats by itself when both songs have a clear one and the tempos are within 15%.</td></tr>
+<tr><td>sync mode: match song 1 or song 2</td><td>you say which song sets the tempo. the other one can change by up to 25%, faster or slower.</td></tr>
+<tr><td>sync mode: original speeds</td><td>neither song changes speed.</td></tr>
+<tr><td>snap to beat</td><td>what you drag settles on the start of a bar when one is close, or else on the nearest beat. it also lines up the bars when it plays, so song 2 can start up to two beats away from where you put it (up to four right at its beginning).</td></tr>
+<tr><td>align beats</td><td>one tap, and both songs start at the bar closest to where you put them. it also sets the nudge back to zero.</td></tr>
+<tr><td>beat nudge</td><td>moves song 2 a tiny bit, up to 200 ms, for when your ears disagree with mochy.</td></tr>
+<tr><td>song 2 speed</td><td>sets its speed by hand.</td></tr>
+</table></div>
+<p>want song 2 exactly where you dropped it? turn <b>snap to beat</b> off.</p>
+<p>pairs you didn't touch follow <b>unconfigured transitions</b> in the mix it options: your normal transition setting, crossmix, a 5 second fade, or nothing. turning mix it off for a playlist keeps everything you made.</p>
+
+<h2>It didn't mix like I wanted</h2>
+<div class="tbl"><table>
+<tr><th>what you hear</th><th>why</th></tr>
+<tr><td>a soft blend, no beat matching</td><td>the tempos are too far apart, or one song has no steady beat where they meet (live songs, slow intros, fade-outs).</td></tr>
+<tr><td>the beat is matched but feels off</td><td>mochy heard the beat wrong. it happens with some songs. in a playlist you can fix that pair with mix it and beat nudge.</td></tr>
+<tr><td>no mix at all</td><td>the next song wasn't loaded in time, the song is too short, repeat one is on, the sleep timer ends after this song, you're casting, or it's an album that plays straight through.</td></tr>
+<tr><td>tempo never changes</td><td>some phones refuse to play a song at another speed. mochy notices and mixes without it from then on.</td></tr>
+</table></div>
+<div class="note">mochy has to listen to a song once before it can mix it well, and it remembers what it heard. after an update that changes how it listens, or after clearing mochy's cache, it listens again, so the first mixes can be plainer. all of that happens on your phone.</div>
 </article>
 
 <article class="page" id="app-stats" data-group="Using the app" data-title="Stats &amp; recap">
@@ -4178,6 +4238,7 @@ module.exports = {
 <tr><td><code>CoverModule</code></td><td>big album covers and artist photos</td></tr>
 <tr><td><code>CanvasModule</code></td><td>animated covers, artist banners and wordmarks, artist video loops</td></tr>
 <tr><td><code>MetadataModule</code> / <code>ExtendedMetadataModule</code></td><td>about song: the story, credits, genres, release date, album notes</td></tr>
+<tr><td><code>CrossmixModule</code></td><td>another engine for <a href="#app-crossmix">crossmix and mix it</a>, only in packs signed with mochy's key (see <a href="#devs--a-crossmix-engine">a crossmix engine</a>)</td></tr>
 </table></div>
 
 <h2>Adding one</h2>
@@ -4203,7 +4264,7 @@ module.exports = {
   <li><b>it can't pose as another module.</b> a community pack can't use the id of a module you already have, so it can never take over that module's saved sign-in.</li>
   <li><b>read-only on the phone.</b> the code mochy unpacks is locked read-only before it's loaded, which is also what android 14 and newer ask for.</li>
 </ul>
-<div class="note">because of the sandbox, a community pack needs android 8 or newer (8.1 when its code is split over several dex files), and it can't bring native <code>.so</code> libraries, keep files of its own or open a webview. packs signed with mochy's key don't have those limits. a community pack can still see what mochy asks it, like the songs you search for, so only add packs from people you trust.</div>
+<div class="note">because of the sandbox, a community pack needs android 8 or newer (8.1 when its code is split over several dex files), and it can't bring native <code>.so</code> libraries, keep files of its own or open a webview. it can't be a crossmix engine either, the sandbox has no way to hand it the song. packs signed with mochy's key don't have those limits. a community pack can still see what mochy asks it, like the songs you search for, so only add packs from people you trust.</div>
 </article>
 
 <article class="page" id="packs-make" data-group="Module packs" data-title="Make your own pack">
@@ -4435,6 +4496,7 @@ mochypck extract my-pack.mochypck --out ./unpacked</code></pre>
 <tr><td><code>artist_image</code>, <code>artist_video</code></td><td>Artist photos, Artist videos</td><td>pictures and loops on artist pages</td></tr>
 <tr><td><code>account_sync</code></td><td>Account sync</td><td>likes, playlists and history synced with an account</td></tr>
 <tr><td><code>look</code>, <code>audio_fx</code></td><td>Looks &amp; skins, Audio effects</td><td>looks and mixer effects, from code</td></tr>
+<tr><td><code>crossmix</code></td><td>Crossmix engine</td><td>listens to songs for crossmix and mix it. does nothing in a community pack</td></tr>
 </table></div>
 <p>the byte-by-byte layout of the file is in <a href="https://github.com/realidkroo/mochypck/blob/main/docs/SPEC.md">docs/SPEC.md</a> on github, if you want to write your own reader.</p>
 </article>
@@ -4809,7 +4871,7 @@ val cover = rememberCover(song)</code></pre>
 <tr><td>downloads</td><td><code>app/…/playback/DownloadUtil.kt</code></td></tr>
 </table></div>
 <h2>The contract and its version</h2>
-<p><code>:modules:api</code> is plain kotlin on purpose: no android, no media3, no http library, so a module can be built as its own apk and loaded at runtime. it has a version, <code>MODULE_API_VERSION</code> (now 3). a module app built for another version is skipped with a log line, so it can't crash mochy.</p>
+<p><code>:modules:api</code> is plain kotlin on purpose: no android, no media3, no http library, so a module can be built as its own apk and loaded at runtime. it has a version, <code>MODULE_API_VERSION</code> (now 4). a module app built for another version is skipped with a log line, so it can't crash mochy.</p>
 <div class="tbl"><table>
 <tr><th>change</th><th>bump?</th></tr>
 <tr><td>add a new optional interface (like <code>ModuleArt</code>, <code>ModuleFields</code>, <code>MetadataModule</code>)</td><td>no</td></tr>
@@ -4832,9 +4894,45 @@ val cover = rememberCover(song)</code></pre>
 <tr><td><code>ModuleFields</code></td><td><code>fields</code> (<code>Text</code>, <code>Select</code> or <code>Toggle</code>) and <code>onFields(values)</code></td></tr>
 <tr><td><code>ServerListModule</code>, <code>ItemListModule</code></td><td>the lists on its page; <code>ModuleItem</code> can carry an icon link and <code>working</code></td></tr>
 <tr><td><code>SurfaceModule</code></td><td>renders live 32-bit ARGB frames into a player <code>surface</code> block (<code>surfaceStart</code>, <code>surfaceSize</code>, <code>surfaceTick</code>, <code>surfaceCopyFrame</code>, <code>surfaceSetPaused</code>, <code>surfaceKey</code>, <code>surfaceTurn</code>, <code>surfaceLastError</code>)</td></tr>
+<tr><td><code>CrossmixModule</code></td><td><code>listen(sampleRate)</code>, a listener for one song that finds its beats, bars and singing. see <a href="#devs--a-crossmix-engine">below</a></td></tr>
 </table></div>
 <p><code>ModuleFeature</code> also includes <code>AudioProcessor</code> for manifests that declare mixer effects in <code>"audio"</code> (LiveProg <code>.eel</code> or signed native <code>.so</code>).</p>
 <p><b>settings for code modules:</b> implement <code>ModuleFields</code>. mochy keeps each value (its default until changed) and calls <code>onFields</code> with every value right after <code>attach</code>, and again each time one changes. over the bridge, <code>BridgedModule</code> always implements <code>ModuleFields</code>, <code>ModuleArt</code> and <code>MetadataModule</code>; a zip packed before they existed simply has none.</p>
+<h2>A crossmix engine</h2>
+<p>crossmix and mix it work from three things: where the beats are, where the bars start and where someone sings. mochy finds them with a tiny network of its own. a <code>CrossmixModule</code> can do that part instead, with something bigger. picking the spot, the tempo and the transition stays mochy's job, so every engine gets the same mixer.</p>
+<pre><code>class MyEngine : CrossmixModule {
+    override val info = ModuleInfo("my_engine", "My Engine", "1.0.0", "Hears songs its own way")
+
+    override fun attach(host: ModuleHost) = Unit
+
+    override fun listen(sampleRate: Int): SongListener = object : SongListener {
+        // comes in small pieces while mochy reads the song, so be quick here
+        override fun hear(samples: FloatArray, count: Int) { /* keep them */ }
+
+        // the song is over: now do the heavy work
+        override fun finish(): SongHearing? =
+            SongHearing(framesPerSecond = 50f, beat = beats, bar = bars, voice = singing)
+
+        // dropped halfway, let everything go
+        override fun close() { }
+    }
+}</code></pre>
+<div class="tbl"><table>
+<tr><th>part</th><th>what mochy expects</th></tr>
+<tr><td><code>samples</code></td><td>mono, -1 to 1, at <code>sampleRate</code> (22,050 Hz now). the array is reused, so copy what you keep, and only read the first <code>count</code>.</td></tr>
+<tr><td><code>framesPerSecond</code></td><td>20 to 200. frame 0 is the very start of the song.</td></tr>
+<tr><td><code>beat</code>, <code>bar</code></td><td>for each frame, how likely it is a beat, and the first beat of a bar. 0 to 1, both the same length.</td></tr>
+<tr><td><code>voice</code></td><td>how much of each second is singing, 0 to 1. leave it empty and mochy uses its own guess. synced lyrics always win over it.</td></tr>
+</table></div>
+<ul>
+  <li><b>only in packs signed with mochy's key.</b> a community pack can list the <code>crossmix</code> capability, but its code runs in the sandbox, and that has no way to pass a song through yet.</li>
+  <li><b>two songs can be open at once</b>, the one playing and the next one. don't share state between listeners, and load big models one at a time.</li>
+  <li><b>return <code>null</code> when you can't make sense of a song.</b> mochy's own network was listening too and takes over, and nothing is read twice. the same happens when your code crashes.</li>
+  <li><b>there's a time limit.</b> a pack gets four extra minutes per song. past that the song is dropped.</li>
+  <li><b>be honest about how sure you are.</b> mochy trusts a song's beat from about 0.5 up, and only matches where it's 0.65 or more. a model that says 0.99 to everything makes mochy lock onto wrong beats, so check yours against songs with known beats and scale it down until those two numbers work for it.</li>
+  <li><b>change your <code>version</code> when the answers change.</b> mochy keeps what each engine heard under its id and version, so a new version listens again.</li>
+</ul>
+<p>in <code>pack.json</code> the provider needs <code>"capabilities": ["crossmix"]</code>, and the pack's icon is what people see in the engine list. the mochy side is in <code>crossmix/CrossmixEngine.kt</code>.</p>
 <h2>Adding a look setting</h2>
 <ol>
   <li>add the key to <code>LookSetting</code> in <code>MochyModule.kt</code>, with a one-line comment saying its values.</li>

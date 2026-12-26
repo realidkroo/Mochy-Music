@@ -4,7 +4,6 @@ package com.mochyy.mochymusic.ui.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,16 +17,21 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.spring
 import kotlinx.coroutines.launch
 
 private const val DefaultMaxTilt = 7f
 
 private const val DefaultPressedScale = 0.97f
 
-private val TiltSpring = spring<Float>(
-    dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = 420f,
-)
+private val TiltSpring by curved(MotionGroup.TAPS) {
+    spring<Float>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 420f,
+    )
+}
 
 fun Modifier.press3D(
     maxTilt: Float = DefaultMaxTilt,

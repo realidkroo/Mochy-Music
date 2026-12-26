@@ -595,7 +595,7 @@ private fun UsbDriverPicker() {
     }
 }
 
-private val AudioPassMode.title: Int
+internal val AudioPassMode.title: Int
     @StringRes get() = when (this) {
         AudioPassMode.NATIVE -> R.string.audiopass_mode_native
         AudioPassMode.SONG_RATE -> R.string.audiopass_mode_song_rate

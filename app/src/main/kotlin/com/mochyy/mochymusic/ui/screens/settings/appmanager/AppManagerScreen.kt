@@ -1,10 +1,9 @@
-// settings → module manager → app nodes: the whole app as a node graph, you into the mode into your packs into every slot they fill
+// settings → module manager → app nodes: the whole app as a node graph, you into the mode, your packs, every slot and source, then audio lab, the dac and the player
 
 package com.mochyy.mochymusic.ui.screens.settings.appmanager
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -21,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -52,11 +52,14 @@ import com.mochyy.mochymusic.modules.ModuleCategory
 import com.mochyy.mochymusic.modules.ModuleOrigin
 import com.mochyy.mochymusic.modules.graph.GraphRules
 import com.mochyy.mochymusic.modules.graph.PackCoverage
+import com.mochyy.mochymusic.modules.graph.SignalNodes
 import com.mochyy.mochymusic.modules.graph.Slot
 import com.mochyy.mochymusic.modules.graph.SlotCandidates
 import com.mochyy.mochymusic.modules.graph.Spot
 import com.mochyy.mochymusic.profiles.Profiles
+import com.mochyy.mochymusic.ui.component.LocalPlayerBottomSheetState
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.settings.integrations.integrationManageRoute
 import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute
 import com.mochyy.mochymusic.ui.screens.settings.modules.ModulesRoute
@@ -66,12 +69,14 @@ import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute
 import com.mochyy.mochymusic.ui.screens.settings.modules.showFindModulesSheet
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.utils.OwnScope
 import com.mochyy.mochymusic.ui.utils.isWideLayout
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.ui.utils.stableSystemBars
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.AppManagerViewModel
 import com.mochyy.mochymusic.viewmodels.ModulesViewModel
+import com.mochyy.mochymusic.viewmodels.SignalPathViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -83,6 +88,7 @@ fun AppManagerScreen(
     focus: Slot? = null,
     viewModel: AppManagerViewModel = hiltViewModel(),
     modulesViewModel: ModulesViewModel = hiltViewModel(),
+    signalViewModel: SignalPathViewModel = hiltViewModel(),
 ) {
     val graph by viewModel.graph.collectAsState()
     val layout by viewModel.layout.collectAsState()
@@ -106,19 +112,25 @@ fun AppManagerScreen(
 
     val statusTop = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
     val deleteZoneBottomPx = with(LocalDensity.current) { (statusTop + 116.dp).toPx() }
-    val showingDelete = state.deletableNode() != null
+    val playerSheet = LocalPlayerBottomSheetState.current
 
-    BackHandler(enabled = state.selectedWire != null || state.wireDrag != null || state.heldNode != null) {
-        state.selectedWire = null
-        state.wireDrag = null
-        state.heldNode = null
+    OwnScope {
+        BackHandler(enabled = state.selectedWire != null || state.wireDrag != null || state.heldNode != null) {
+            state.selectedWire = null
+            state.wireDrag = null
+            state.heldNode = null
+        }
     }
 
     Box(Modifier.fillMaxSize().background(GraphColors.Canvas)) {
         if (current != null) {
-            // the saved graph plus the source and quality nodes of a split stream or download
-            val scene = remember(current, slots) { GraphScene.expand(current, slots) }
-            val spots = remember(scene, layout, slots, wide) { GraphAutoLayout.spots(scene, slots, layout.of(wide), wide) }
+            // the saved graph, a node per source and quality of every split slot, and the sound's own way to the player
+            val signal = rememberSignalUi(signalViewModel, current, slots, viewModel::routeStage)
+            val path by remember(signal) { derivedStateOf { signal.path() } }
+            val scene = remember(current, slots, path) { GraphScene.expand(current, slots, path) }
+            val spots = remember(scene, layout, slots, wide, signal) {
+                GraphAutoLayout.spots(scene, slots, layout.of(wide), wide, SignalShape(signal.sources.size, signal.passModes.size))
+            }
             val packRows = packRows(installedPacks, entries)
             val loose = entries.count { it.origin !is ModuleOrigin.Pack }
             val profile = profiles.firstOrNull { it.id == activeId }
@@ -141,14 +153,8 @@ fun AppManagerScreen(
 
             GraphCanvas(
                 state = state,
-                graph = scene,
+                ui = GraphUi(scene, slots, offline, packRows, loose, name, avatar, signal),
                 spots = spots,
-                slots = slots,
-                offline = offline,
-                packs = packRows,
-                looseCount = loose,
-                userName = name,
-                userAvatar = avatar,
                 deleteZoneBottomPx = deleteZoneBottomPx,
                 actions = GraphActions(
                     moveNode = { id, spot -> viewModel.moveNode(id, spot, wide) },
@@ -167,10 +173,13 @@ fun AppManagerScreen(
                     openSlot = openSlot,
                     reorder = viewModel::reorder,
                     manage = { row -> row.moduleId?.let(openManage) },
-                    connect = viewModel::connect,
+                    // an effect, a dac option and an output live in the sound's settings, everything else in the graph, and only the graph can undo
+                    connect = { from, socket, to -> if (!signal.plug(to, true)) viewModel.connect(from, socket, to) },
                     disconnect = { wire ->
-                        viewModel.disconnect(wire)
-                        noteUndo()
+                        if (!signal.plug(wire.to, false)) {
+                            viewModel.disconnect(wire)
+                            noteUndo()
+                        }
                     },
                     addAt = { spot, only ->
                         overlay.showAddNodeSheet(
@@ -180,15 +189,21 @@ fun AppManagerScreen(
                         )
                     },
                     setSplit = viewModel::setSplit,
-                    routeStage = viewModel::routeStage,
-                    openAudioLab = { navController.navigate("audio_lab") },
+                    openSignal = { id ->
+                        when {
+                            id == SignalNodes.PlayerId -> playerSheet?.expandSoft()
+                            SignalNodes.outputKey(id) != null -> signal.tapOutput(id)
+                            else -> navController.navigate(signalRoute(id))
+                        }
+                    },
                     pickQuality = viewModel::pickQuality,
                 ),
             )
 
             // the first frame: a node a setting sent us to, else everything on a tablet, else the column down the left on a phone
             LaunchedEffect(Unit) {
-                snapshotFlow { state.viewport != IntSize.Zero && current.nodes.all { state.nodeSizes.containsKey(it.id) } }.first { it }
+                val opensOn = if (wide && focus == null) emptyList() else LeftColumn + listOfNotNull(focus?.nodeId?.takeIf { current.node(it) != null })
+                snapshotFlow { state.viewport != IntSize.Zero && state.nodeSpots.isNotEmpty() && opensOn.all(state.nodeSizes::containsKey) }.first { it }
                 when {
                     focus != null && current.has(focus) -> {
                         state.focusedSlot = focus
@@ -201,7 +216,7 @@ fun AppManagerScreen(
 
             TopBar(
                 template = templateName(current.template, saved.firstOrNull { it.id == current.template }?.name),
-                dimmed = showingDelete,
+                dimmed = { state.deletableNode() != null },
                 onBack = { navController.navigateUp() },
                 onTemplates = { overlay.showTemplateSheet(viewModel) { noteUndo() } },
                 onAdd = {
@@ -221,8 +236,11 @@ fun AppManagerScreen(
         }
 
         val navBottom = WindowInsets.stableSystemBars.asPaddingValues().calculateBottomPadding()
+        val splittable = current?.nodes.orEmpty().mapNotNull { it.slot }.filter { it.splittable }
         ViewToolButtons(
             state = state,
+            allSplit = splittable.isNotEmpty() && splittable.all { current?.isSplit(it) == true },
+            onSplitAll = viewModel::setAllSplit,
             onFrameAll = { scope.launch { state.frameAll() } },
             onTidy = {
                 viewModel.resetLayout()
@@ -237,29 +255,32 @@ fun AppManagerScreen(
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 16.dp + navBottom),
         )
         GraphMinimap(state, wide, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp + navBottom))
-        val showUndo = canUndo && undoShownAt > 0L
-        LaunchedEffect(undoShownAt) {
-            if (undoShownAt == 0L) return@LaunchedEffect
-            delay(UndoShownMs)
-            undoShownAt = 0L
-        }
-        UndoPill(
-            visible = showUndo,
-            onUndo = {
-                viewModel.undo()
+        val undoPlace = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp + navBottom)
+        OwnScope {
+            LaunchedEffect(undoShownAt) {
+                if (undoShownAt == 0L) return@LaunchedEffect
+                delay(UndoShownMs)
                 undoShownAt = 0L
-            },
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp + navBottom),
-        )
+            }
+            UndoPill(
+                visible = canUndo && undoShownAt > 0L,
+                onUndo = {
+                    viewModel.undo()
+                    undoShownAt = 0L
+                },
+                modifier = undoPlace,
+            )
+        }
     }
 }
 
 private const val UndoShownMs = 4_000L
 
 // you, the mode and the packs, the part a phone opens on
+private val LeftColumn = listOf(GraphRules.UserId, GraphRules.ModeId, GraphRules.PacksId)
+
 private fun leftColumn(state: GraphEditorState): Rect? {
-    val ids = listOf(GraphRules.UserId, GraphRules.ModeId, GraphRules.PacksId)
-    val rects = ids.mapNotNull { id ->
+    val rects = LeftColumn.mapNotNull { id ->
         val spot = state.nodeSpots[id] ?: return@mapNotNull null
         val size = state.nodeSizes[id] ?: return@mapNotNull null
         Rect(spot.x, spot.y, spot.x + size.width, spot.y + size.height)
@@ -291,9 +312,10 @@ private fun packRows(packs: List<com.mochyy.mochymusic.modules.pack.InstalledPac
 }
 
 @Composable
-private fun TopBar(template: String, dimmed: Boolean, onBack: () -> Unit, onTemplates: () -> Unit, onAdd: () -> Unit) {
+private fun TopBar(template: String, dimmed: () -> Boolean, onBack: () -> Unit, onTemplates: () -> Unit, onAdd: () -> Unit) {
     val top = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
-    val barAlpha by animateFloatAsState(if (dimmed) 0f else 1f, tween(150), label = "topBarAlpha")
+    val hidden = dimmed()
+    val barAlpha by animateFloatAsState(if (hidden) 0f else 1f, tween(150), label = "topBarAlpha")
     // a fade instead of a live blur, so panning under the bar never blurs the canvas again every frame
     Box(
         Modifier
@@ -301,15 +323,15 @@ private fun TopBar(template: String, dimmed: Boolean, onBack: () -> Unit, onTemp
             .height(top + 96.dp)
             .background(Brush.verticalGradient(0f to GraphColors.Canvas, 0.65f to GraphColors.Canvas.copy(alpha = 0.85f), 1f to Color.Transparent)),
     ) {
-        RoundButton(R.drawable.arrow_back_ios, stringResource(R.string.back_content_desc), onBack, enabled = !dimmed, modifier = Modifier.align(Alignment.TopStart).padding(top = top + 14.dp, start = 18.dp).graphicsLayer { alpha = barAlpha })
+        RoundButton(R.drawable.arrow_back_ios, stringResource(R.string.back_content_desc), onBack, enabled = !hidden, modifier = Modifier.align(Alignment.TopStart).padding(top = top + 14.dp, start = 18.dp).graphicsLayer { alpha = barAlpha })
         Column(
-            Modifier.align(Alignment.TopCenter).padding(top = top + 12.dp).graphicsLayer { alpha = barAlpha }.clip(CircleShape).clickable(enabled = !dimmed, onClick = onTemplates).padding(horizontal = 14.dp, vertical = 4.dp),
+            Modifier.align(Alignment.TopCenter).padding(top = top + 12.dp).graphicsLayer { alpha = barAlpha }.clip(CircleShape).clickable(enabled = !hidden, onClick = onTemplates).padding(horizontal = 14.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(stringResource(R.string.app_manager), fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, color = Color.White)
             Text(stringResource(R.string.graph_template_label, template), fontFamily = InterFontFamily, fontSize = 12.sp, color = GraphColors.Soft)
         }
-        RoundButton(R.drawable.add, stringResource(R.string.graph_add_node), onAdd, enabled = !dimmed, modifier = Modifier.align(Alignment.TopEnd).padding(top = top + 14.dp, end = 18.dp).graphicsLayer { alpha = barAlpha })
+        RoundButton(R.drawable.add, stringResource(R.string.graph_add_node), onAdd, enabled = !hidden, modifier = Modifier.align(Alignment.TopEnd).padding(top = top + 14.dp, end = 18.dp).graphicsLayer { alpha = barAlpha })
     }
 }
 

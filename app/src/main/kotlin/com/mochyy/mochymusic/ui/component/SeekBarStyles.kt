@@ -3,8 +3,6 @@ package com.mochyy.mochymusic.ui.component
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +25,10 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import kotlin.math.sin
 
 // seek bar appearance chosen per player style, the wavy variants are drawn as a path and not a shader so they animate the same on every supported android version
@@ -219,7 +221,7 @@ private fun DrawScope.drawLoadingSweep(progress: Float, color: Color, alpha: Flo
 private enum class ThumbShape { ROUND, LINE }
 
 // one spring for the bar opening under the finger and everything that moves with it
-val SeekBarExpandSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 520f)
+val SeekBarExpandSpring by curved(MotionGroup.TAPS) { spring<Float>(dampingRatio = 0.72f, stiffness = 520f) }
 
 // the default bar is 7dp at rest and 14dp held
 private fun defaultBarThickness(open: Float): Dp = (7f + 7f * open).dp

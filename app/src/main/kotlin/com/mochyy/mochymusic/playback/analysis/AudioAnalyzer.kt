@@ -1,6 +1,7 @@
 package com.mochyy.mochymusic.playback.analysis
 
 import androidx.media3.common.util.UnstableApi
+import com.mochyy.mochymusic.crossmix.MonoResampler
 import com.mochyy.mochymusic.crossmix.StreamingTrackAnalyzer
 import com.mochyy.mochymusic.crossmix.TrackAnalysis
 import com.mochyy.mochymusic.playback.StreamFacts
@@ -39,7 +40,8 @@ internal class AudioAnalyzer(
             latestPreview = spectrum.preview()
         }
     }
-    private val tempoLane = tempo?.let { analyzer -> AnalysisLane("audio-analysis-tempo") { block, count -> feedTempo(block, count, analyzer) } }
+    private val tempoInput = tempo?.let { MonoResampler(rate, it) }
+    private val tempoLane = tempoInput?.let { input -> AnalysisLane("audio-analysis-tempo") { block, count -> feedTempo(block, count, input) } }
 
     // lossless samples sit on an integer grid; the lowest bit any of them uses says how many bits really carry sound
     private var gridBits = 0
@@ -65,11 +67,6 @@ internal class AudioAnalyzer(
     private var gaps = 0
     private var gapFrames = 0L
 
-    private val tempoStep = rate.toDouble() / StreamingTrackAnalyzer.SampleRate
-    private val tempoOut = FloatArray(8_192)
-    private var tempoCount = 0
-    private var tempoPosition = 0.0
-    private var tempoPrevious = 0f
 
     val decodedMs: Long get() = frames * 1_000L / rate
 
@@ -160,23 +157,13 @@ internal class AudioAnalyzer(
         windowFill = 0
     }
 
-    // mono at the crossmix analyser's rate, the same straight-line resampling crossmix uses itself
-    private fun feedTempo(samples: FloatArray, count: Int, analyzer: StreamingTrackAnalyzer) {
+    // mono, the way crossmix listens itself
+    private fun feedTempo(samples: FloatArray, count: Int, input: MonoResampler) {
         for (f in 0 until count) {
             var sum = 0f
             val base = f * channels
             for (c in 0 until channels) sum += samples[base + c]
-            val current = sum / channels
-            while (tempoPosition <= 1.0) {
-                tempoOut[tempoCount++] = tempoPrevious + (current - tempoPrevious) * tempoPosition.toFloat()
-                if (tempoCount == tempoOut.size) {
-                    analyzer.feed(tempoOut, tempoCount)
-                    tempoCount = 0
-                }
-                tempoPosition += tempoStep
-            }
-            tempoPosition -= 1.0
-            tempoPrevious = current
+            input.push(sum / channels)
         }
     }
 
@@ -199,7 +186,7 @@ internal class AudioAnalyzer(
         val (average, peakPower) = spectrum.longTerm()
 
         if (tempo != null) {
-            if (tempoCount > 0) tempo.feed(tempoOut, tempoCount)
+            tempoInput?.finish()
             tempoResult = tempo.finish(complete = true)
         }
         val music = tempoResult?.let { Music(bpm = if (it.isBeatReliable) it.bpm else null, key = it.key) } ?: cachedMusic

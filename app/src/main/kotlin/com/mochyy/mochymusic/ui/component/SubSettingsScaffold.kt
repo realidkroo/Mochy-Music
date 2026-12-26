@@ -5,7 +5,6 @@ package com.mochyy.mochymusic.ui.component
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -69,6 +68,8 @@ import androidx.compose.ui.unit.lerp as lerpDp
 import androidx.compose.ui.util.lerp
 import com.mochyy.mochymusic.LocalPlayerAwareWindowInsets
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.search.rememberScrollCollapseProgress
 import kotlin.math.PI
 import kotlin.math.sin
@@ -79,7 +80,7 @@ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 
-private val SearchPillShape by squarable { RoundedCornerShape(26.dp) }
+private val SearchPillShape by squarable { RoundedCornerShape(50) }
 
 private val PagePadding = 20.dp
 private val BackButtonSize = 40.dp
@@ -405,8 +406,8 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
                         }
                     }
                     .graphicsLayer {
-                        // both heights use half their own height as corner radius, so CircleShape matches every frame with zero allocation
-                        shape = CircleShape
+                        // as round as the search field while open and a circle once folded, both are halves of their own height
+                        shape = if (iconTappable) CircleShape else SearchPillShape
                         clip = true
                     }
                     .background(LookTheme.cardFill(Color(0xFF2C2C2E)))
@@ -462,9 +463,9 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
 
             AnimatedVisibility(
                 visible = searchOverlayVisible,
-                enter = fadeIn(tween(260, easing = OverlayEasing)) +
-                    slideInVertically(tween(260, easing = OverlayEasing)) { -it / 2 },
-                exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 2 },
+                enter = fadeIn(MotionGroup.BARS.tween(260, easing = OverlayEasing)) +
+                    slideInVertically(MotionGroup.BARS.tween(260, easing = OverlayEasing)) { -it / 2 },
+                exit = fadeOut(MotionGroup.BARS.tween(180)) + slideOutVertically(MotionGroup.BARS.tween(180)) { -it / 2 },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(

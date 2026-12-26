@@ -572,6 +572,8 @@ fun HeroCarousel(
     navController: NavController,
     heroScrollProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
+    /** px home is pulled down past its top */
+    pulled: () -> Float = { 0f },
     isLoading: Boolean = false,
     /** keep the bones up whatever has loaded (Home's launch intro is still playing) */
     hold: Boolean = false,
@@ -607,6 +609,7 @@ fun HeroCarousel(
         progress = heroScrollProgressProvider,
         follow = 0.2f,
         softFrom = HeroStillFrom,
+        pulled = pulled,
         modifier = modifier
             .heroTuck()
             .fillMaxWidth()

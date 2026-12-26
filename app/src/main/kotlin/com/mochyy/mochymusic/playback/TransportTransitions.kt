@@ -92,6 +92,8 @@ class TransportTransitions(
     private var heard = 1f
     // the song a pick is on its way to, so tapping it again while it loads doesn't start over
     private var pickedSong: String? = null
+    // the song change a running skip still has to make, so a pause landing mid-fade doesn't lose it
+    private var pendingSwitch: ((ExoPlayer) -> Unit)? = null
 
     val isFading: Boolean get() = phase != Phase.Idle
 
@@ -110,6 +112,13 @@ class TransportTransitions(
         }
         if (!player.playWhenReady) {
             stopFade()
+            return
+        }
+        // some headsets send a pause right behind their skip: the skip still happens, then the new song waits
+        pendingSwitch?.let { change ->
+            stopFade()
+            change(player)
+            player.pause()
             return
         }
         if (!shouldFade(player)) {
@@ -152,6 +161,8 @@ class TransportTransitions(
         val player = host.player
         val resumingFrom = if (phase == Phase.Pausing) currentLevel() else 0f
         if (phase != Phase.Pausing && player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
+            // a play sent along with a headset's skip used to call the skip off while the old song was still fading
+            if (phase == Phase.Skipping || phase == Phase.Resuming) return
             stopFade()
             return
         }
@@ -253,6 +264,7 @@ class TransportTransitions(
         val index = player.currentMediaItemIndex
         val processor = armOut(player, outMs)
         phase = Phase.Skipping
+        pendingSwitch = change
         job = scope.launch {
             val done = runFade(player, outMs) { p ->
                 if (player.currentMediaItem?.mediaId != songId) return@runFade false
@@ -270,6 +282,7 @@ class TransportTransitions(
             heard = 0f
             applyLevel(player)
             disarm()
+            pendingSwitch = null
             change(player)
             // the swell waits until the next song is really heard: timed from the press, a slow start came in at full volume with no fade at all
             awaitNewSong(player, songId, index)
@@ -476,6 +489,7 @@ class TransportTransitions(
         pauseAnchorMs = null
         phase = Phase.Idle
         pickedSong = null
+        pendingSwitch = null
         _playIntent.value = null
         if (!keepVolume) {
             level = 1f

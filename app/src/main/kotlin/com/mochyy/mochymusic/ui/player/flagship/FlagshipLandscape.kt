@@ -10,7 +10,6 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -117,6 +116,7 @@ import com.mochyy.mochymusic.ui.component.glassNodeHasContent
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.ui.component.rememberCoverBlurAvailable
 import com.mochyy.mochymusic.ui.component.rememberProgressiveBlur
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.BackdropBlurTransformation
 import com.mochyy.mochymusic.ui.player.CarouselCrossfade
 import com.mochyy.mochymusic.ui.player.CarouselPictures

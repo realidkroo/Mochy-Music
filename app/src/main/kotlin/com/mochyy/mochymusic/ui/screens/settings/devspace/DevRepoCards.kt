@@ -10,7 +10,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.tween as loopTween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -51,6 +51,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.OdometerNumber
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.pressBounce
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import java.time.Instant
@@ -357,7 +358,7 @@ private fun SkeletonRow() {
     val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(
         initialValue = 0.35f,
         targetValue = 0.75f,
-        animationSpec = infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(loopTween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "pulse",
     )
     Box(

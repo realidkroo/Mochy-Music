@@ -8,6 +8,7 @@ import androidx.core.content.edit
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import com.mochyy.mochymusic.constants.AppRoundingKey
 import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.constants.BlurQualityKey
 import com.mochyy.mochymusic.constants.BlurStrengthPxKey
@@ -37,6 +38,7 @@ import com.mochyy.mochymusic.constants.SelectedThemeColorKey
 import com.mochyy.mochymusic.constants.ThumbnailCornerRadiusKey
 import com.mochyy.mochymusic.module.LookSetting
 import com.mochyy.mochymusic.modules.skin.parseHexColor
+import com.mochyy.mochymusic.ui.theme.DefaultRounding
 import com.mochyy.mochymusic.utils.dataStore
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -74,6 +76,10 @@ internal class ModuleLooks(private val context: Context) {
                 if (hold != null && hold.wanted == value) return@forEach
                 held[name] = Hold(own = if (hold != null) hold.own else setting.read(prefs), wanted = value)
                 setting.write(prefs, raw)
+            }
+            // a look rounds the covers only, so the bars and sheets hold on to the rounding from before it
+            held[LookSetting.COVER_ROUNDING]?.let { hold ->
+                if (prefs[AppRoundingKey] == null) prefs[AppRoundingKey] = hold.own?.toFloatOrNull() ?: DefaultRounding
             }
         }
         writeHolds(held)

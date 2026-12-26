@@ -6,7 +6,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.tween as loopTween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -84,6 +84,7 @@ import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
 import com.mochyy.mochymusic.ui.component.SeekBarStyle
 import com.mochyy.mochymusic.ui.component.SeekBarTrack
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.customize.PlayerBackgroundPreview
 import com.mochyy.mochymusic.ui.player.customize.coverArtBox
 import com.mochyy.mochymusic.ui.player.customize.displayName
@@ -484,7 +485,7 @@ private fun CoverEditor(
                     androidx.compose.ui.geometry.Rect(art.center.x - radius, art.center.y - radius, art.center.x + radius, art.center.y + radius)
                 }
                 val pulse = rememberInfiniteTransition(label = "discLabel")
-                val beat by pulse.animateFloat(0.6f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "discLabelBeat")
+                val beat by pulse.animateFloat(0.6f, 1f, infiniteRepeatable(loopTween(1100), RepeatMode.Reverse), label = "discLabelBeat")
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
@@ -554,7 +555,7 @@ private fun CoverEditor(
         ) {
             AnimatedContent(
                 targetState = stringResource(if (inBackdrop) R.string.ps_studio_background_n else R.string.ps_studio_style_n, shownIndex + 1),
-                transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut()) },
+                transitionSpec = { (slideInVertically { it } + fadeIn(tween())) togetherWith (slideOutVertically { -it } + fadeOut(tween())) },
                 label = "studioStyleNumber",
             ) { label ->
                 Text(label, color = Color.White.copy(alpha = 0.6f), style = inter(StudioType.Label, FontWeight.SemiBold))
@@ -565,7 +566,7 @@ private fun CoverEditor(
                 } else {
                     coverStyles.getOrNull(shownIndex)?.displayName.orEmpty()
                 },
-                transitionSpec = { (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { -it / 2 } + fadeOut()) },
+                transitionSpec = { (slideInVertically { it / 2 } + fadeIn(tween())) togetherWith (slideOutVertically { -it / 2 } + fadeOut(tween())) },
                 label = "studioStyleName",
             ) { name ->
                 Text(name, color = Color.White, style = inter(StudioType.Name).copy(lineHeight = 24.sp))
@@ -591,7 +592,7 @@ private fun CoverEditor(
 
         // the way down to the backgrounds (and back up)
         val bounce = rememberInfiniteTransition(label = "studioChevron")
-        val nudge by bounce.animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "studioChevronNudge")
+        val nudge by bounce.animateFloat(0f, 1f, infiniteRepeatable(loopTween(900), RepeatMode.Reverse), label = "studioChevronNudge")
         Icon(
             painter = painterResource(R.drawable.expand_more),
             contentDescription = stringResource(if (inBackdrop) R.string.ps_studio_back_to_covers else R.string.ps_studio_backgrounds),

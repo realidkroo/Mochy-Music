@@ -6,12 +6,19 @@ import coil3.request.CachePolicy
 import coil3.request.ErrorResult
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
+import com.mochyy.mochymusic.ui.utils.resize
 import kotlinx.coroutines.delay
 import timber.log.Timber
 import java.io.IOException
 
 // how long a failed cover waits before each new try
 private val RetryWaitsMs = longArrayOf(1_000L, 3_000L)
+
+// the size a download keeps its cover at
+const val DownloadedCoverPx = 1200
+
+// the sizes a cover may already be saved at: a download's own, then the one most of the app asks for
+private val SavedCoverSizes = intArrayOf(DownloadedCoverPx, 544)
 
 // a cover from the web that fails on a dropped connection, a timeout or a busy server is asked for again, instead of leaving its tile blank until the row scrolls away
 object ImageRetry : Interceptor {
@@ -67,7 +74,14 @@ object ImageRetry : Interceptor {
             .networkCachePolicy(CachePolicy.DISABLED)
             .diskCachePolicy(CachePolicy.READ_ONLY)
             .build()
-        return chain.withRequest(offlineReq).proceed() as? SuccessResult
+        (chain.withRequest(offlineReq).proceed() as? SuccessResult)?.let { return it }
+        // lists ask for a small copy but a download saves a big one, so without this downloaded songs had blank covers offline
+        val url = req.data as? String ?: return null
+        for (px in SavedCoverSizes) {
+            val saved = url.resize(px, px).takeIf { it != url } ?: continue
+            (chain.withRequest(offlineReq.newBuilder().data(saved).build()).proceed() as? SuccessResult)?.let { return it }
+        }
+        return null
     }
 
     private fun isFromWeb(data: Any): Boolean {

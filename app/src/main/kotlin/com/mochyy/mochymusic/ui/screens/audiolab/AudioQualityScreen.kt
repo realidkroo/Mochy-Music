@@ -6,8 +6,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,6 +51,8 @@ import com.mochyy.mochymusic.constants.ProviderWaitMaxSeconds
 import com.mochyy.mochymusic.constants.ProviderWaitMinSeconds
 import com.mochyy.mochymusic.ui.component.DefaultPlayerSeekBarSlider
 import com.mochyy.mochymusic.ui.component.SettingsItem
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.settings.ValueTitle
 import kotlin.math.roundToInt
 import com.mochyy.mochymusic.constants.StudioForVideosKey

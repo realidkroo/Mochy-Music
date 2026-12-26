@@ -6,8 +6,6 @@ import android.graphics.Shader
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -104,6 +102,8 @@ import com.mochyy.mochymusic.ui.component.detail.TrackSubtitleStyle
 import com.mochyy.mochymusic.ui.component.detail.TrackTitleStyle
 import com.mochyy.mochymusic.ui.component.lookCover
 import com.mochyy.mochymusic.ui.component.pressBounce
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.CanvasArtworkPlayer
 import com.mochyy.mochymusic.ui.screens.search.SearchAvatar
 import com.mochyy.mochymusic.ui.theme.CircleShape
@@ -162,6 +162,7 @@ internal fun ArtistBanner(
     // a look that keeps the photo sharp up top and frosts only under the name passes false and a shorter bottom band
     topBlur: Boolean = true,
     bottomBlurFraction: Float = 0.55f,
+    pulled: () -> Float = { 0f },
 ) {
     val context = LocalContext.current
     val mediaLayer = rememberGraphicsLayer()
@@ -183,6 +184,7 @@ internal fun ArtistBanner(
         follow = -0.8f,
         // the loop is still once the page moves, so the soft copy blurs a still frame
         softFrom = 0.02f,
+        pulled = pulled,
         modifier = Modifier
             .fillMaxWidth()
             .height(height),

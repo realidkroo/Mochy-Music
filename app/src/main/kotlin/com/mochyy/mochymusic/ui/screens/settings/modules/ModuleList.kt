@@ -4,7 +4,6 @@ package com.mochyy.mochymusic.ui.screens.settings.modules
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,6 +59,7 @@ import com.mochyy.mochymusic.ui.component.SwipeAction
 import com.mochyy.mochymusic.ui.component.SwipeActionsBox
 import com.mochyy.mochymusic.ui.component.SwipeRemoveColor
 import com.mochyy.mochymusic.modules.ModuleFlairs
+import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import kotlin.math.roundToInt
@@ -162,7 +162,7 @@ internal fun ModuleList(
                     SwipeActionsBox(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         end = if (entry.removable) {
-                            { SwipeAction(R.drawable.delete, SwipeRemoveColor, removeLabel) { onRemove(entry) } }
+                            { listOf(SwipeAction(R.drawable.delete, SwipeRemoveColor, removeLabel) { onRemove(entry) }) }
                         } else null,
                         enabled = !isDragged,
                         slab = false,

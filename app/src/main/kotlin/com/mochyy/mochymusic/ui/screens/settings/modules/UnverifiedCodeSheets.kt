@@ -4,7 +4,6 @@ package com.mochyy.mochymusic.ui.screens.settings.modules
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -17,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
+import com.mochyy.mochymusic.ui.motion.tween
 
 /** asks twice before code signed by someone else may run: how long for, then a typed yes; [onAllowed] gets whether it ends after a week */
 internal fun PopupSheetState.showAllowUnverifiedSheet(onAllowed: (forAWeek: Boolean) -> Unit) {

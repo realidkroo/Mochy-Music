@@ -70,6 +70,7 @@ import com.mochyy.mochymusic.ui.screens.settings.SettingsCategoryDef
 import com.mochyy.mochymusic.ui.screens.settings.findSettingsCategory
 import com.mochyy.mochymusic.ui.screens.settings.rememberSettingsSearch
 import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.rememberPreference
@@ -87,7 +88,7 @@ internal fun SettingsBlockSurface(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(corner)
+    val shape = ExactCornerShape(corner)
     val accent = MaterialTheme.colorScheme.primary
     val resolved = colors.map { it.onChrome(accent, values) }
     Box(

@@ -61,6 +61,7 @@ import com.mochyy.mochymusic.ui.component.SheetLabel
 import com.mochyy.mochymusic.ui.component.SheetPillButton
 import com.mochyy.mochymusic.ui.component.SheetSearchField
 import com.mochyy.mochymusic.ui.component.detail.PlaylistSelectTick
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.library.showConfirm
 import com.mochyy.mochymusic.ui.screens.playlist.SheetNote
 import com.mochyy.mochymusic.ui.theme.CircleShape
@@ -137,7 +138,7 @@ fun PopupSheetState.showManageDownloadsSheet(viewModel: StorageViewModel) {
                 val chosen = downloads.orEmpty().filter { it.song.id in picks.ids }
                 AnimatedContent(
                     targetState = chosen.isEmpty(),
-                    transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.96f)).togetherWith(fadeOut()) },
+                    transitionSpec = { (fadeIn(tween()) + scaleIn(initialScale = 0.96f)).togetherWith(fadeOut(tween())) },
                     label = "manageDownloadsButton",
                 ) { nothingPicked ->
                     SheetPillButton(
@@ -346,7 +347,7 @@ private fun SortSwitch(
         Text(stringResource(R.string.storage_manage_sort_by), style = storageText(12f, FontWeight.Medium, StorageMuted, 0f))
         AnimatedContent(
             targetState = sort,
-            transitionSpec = { (slideInVertically { it } + fadeIn()).togetherWith(slideOutVertically { -it } + fadeOut()) },
+            transitionSpec = { (slideInVertically { it } + fadeIn(tween())).togetherWith(slideOutVertically { -it } + fadeOut(tween())) },
             label = "downloadSort",
         ) { shown ->
             Text("${stringResource(shown.labelRes)} ›", style = storageText(12f, FontWeight.SemiBold, Color.White.copy(alpha = 0.8f), 0f))
@@ -406,8 +407,8 @@ private fun DownloadRow(
         // the ticks only show once something is picked, so the list stays calm until then
         AnimatedVisibility(
             visible = picking,
-            enter = fadeIn() + scaleIn(initialScale = 0.5f),
-            exit = fadeOut() + scaleOut(targetScale = 0.5f),
+            enter = fadeIn(tween()) + scaleIn(initialScale = 0.5f),
+            exit = fadeOut(tween()) + scaleOut(targetScale = 0.5f),
         ) {
             PlaylistSelectTick(checked = picked, modifier = Modifier.padding(start = 4.dp))
         }

@@ -39,12 +39,15 @@ import com.mochyy.mochymusic.module.ResolvedLinkResult
 import com.mochyy.mochymusic.module.ServerListModule
 import com.mochyy.mochymusic.module.ServerProblem
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
+import com.mochyy.mochymusic.module.SongHearing
+import com.mochyy.mochymusic.module.SongListener
 import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.module.TrackMetadata
 import com.mochyy.mochymusic.module.TrackQuery
 import com.mochyy.mochymusic.module.bridge.shared.BridgeReply
 import com.mochyy.mochymusic.module.bridge.shared.BridgeResponse
 import com.mochyy.mochymusic.module.bridge.shared.HostBridge
+import com.mochyy.mochymusic.module.bridge.shared.ListenBridge
 import com.mochyy.mochymusic.module.bridge.shared.ModuleBridge
 import com.mochyy.mochymusic.module.bridge.shared.SurfaceBridge
 import com.mochyy.mochymusic.module.catalog.AccountInfo
@@ -142,6 +145,35 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
 
     /** live framebuffer surface when the zip's code implements SurfaceModule; null for older or non-surface zips */
     val surface: SurfaceBridge? = (bridge as? SurfaceBridge)?.takeIf { runCatching { it.hasSurface() }.getOrDefault(false) }
+
+    // the pack's own end of a song being heard; null for every module that isn't a crossmix one
+    private val ears: ListenBridge? = (bridge as? ListenBridge)?.takeIf { runCatching { it.canListen() }.getOrDefault(false) }
+
+    val supportsCrossmix: Boolean get() = ears != null
+
+    /** starts the module on one song, or null when it can't take it; a listener that breaks halfway just hears nothing */
+    fun listen(sampleRate: Int): SongListener? {
+        val ears = ears ?: return null
+        val song = runCatching { ears.listenOpen(sampleRate) }.getOrNull() ?: return null
+        return object : SongListener {
+            private var broken = false
+
+            override fun hear(samples: FloatArray, count: Int) {
+                if (!broken) broken = runCatching { ears.listenHear(song, samples, count) }.isFailure
+            }
+
+            override fun finish(): SongHearing? {
+                if (broken) return null.also { close() }
+                val heard = runCatching { ears.listenFinish(song) }.getOrNull()?.takeIf { it.size == 4 && it[0].size == 1 } ?: return null
+                val (rate, beat, bar, voice) = heard
+                return SongHearing(rate[0], beat, bar, voice).takeIf { rate[0] in 20f..200f && beat.isNotEmpty() && beat.size == bar.size }
+            }
+
+            override fun close() {
+                runCatching { ears.listenClose(song) }
+            }
+        }
+    }
 
     private val callIds = AtomicLong()
 

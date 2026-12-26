@@ -2,7 +2,6 @@ package com.mochyy.mochymusic.ui.component.detail
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -36,6 +35,8 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.PlayerColorExtractor
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -79,7 +80,7 @@ fun PlaylistScreenHeader(
 
     val animatedColor by animateColorAsState(
         targetValue = extractedColor ?: backgroundColor,
-        animationSpec = tween(durationMillis = 600),
+        animationSpec = MotionGroup.BARS.tween(durationMillis = 600),
         label = "PlaylistHeaderColor",
     )
 

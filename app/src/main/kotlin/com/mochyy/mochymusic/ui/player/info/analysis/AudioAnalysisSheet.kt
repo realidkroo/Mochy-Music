@@ -2,7 +2,6 @@ package com.mochyy.mochymusic.ui.player.info.analysis
 
 import android.os.SystemClock
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,6 +57,7 @@ import com.mochyy.mochymusic.playback.analysis.AudioReport
 import com.mochyy.mochymusic.playback.analysis.SpectrumMeter
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.info.InfoCard
 import com.mochyy.mochymusic.ui.player.info.InfoColumn
 import com.mochyy.mochymusic.ui.player.info.InfoMuted

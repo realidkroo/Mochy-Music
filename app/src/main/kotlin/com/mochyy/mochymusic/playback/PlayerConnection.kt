@@ -531,6 +531,9 @@ class PlayerConnection(
     ): com.mochyy.mochymusic.crossmix.TrackAnalysis? =
         service.analyzeTrackForMixIt(item, onPartial)
 
+    /** changes when another crossmix engine takes over, so the editor hears its songs again */
+    val crossmixEngineKey get() = service.crossmixEngineKey
+
     fun cachedTrackAnalysis(mediaId: String): com.mochyy.mochymusic.crossmix.TrackAnalysis? =
         service.cachedTrackAnalysis(mediaId)
 

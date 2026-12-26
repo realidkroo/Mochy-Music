@@ -7,7 +7,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.tween as loopTween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -213,7 +213,7 @@ private fun LookingRow() {
     val phase by rememberInfiniteTransition(label = "devicesLooking").animateFloat(
         initialValue = 0f,
         targetValue = 3f,
-        animationSpec = infiniteRepeatable(tween(1200), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(loopTween(1200), RepeatMode.Restart),
         label = "devicesLookingPhase",
     )
     Row(

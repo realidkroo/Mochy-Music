@@ -9,7 +9,6 @@ import androidx.compose.animation.core.Animatable as FloatAnimatable
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -29,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.navigation.NavBackStackEntry
 import com.mochyy.mochymusic.LocalDetailAccentColor
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.utils.AppMotion
 import com.mochyy.mochymusic.ui.utils.MochyMotion
 import kotlinx.coroutines.coroutineScope

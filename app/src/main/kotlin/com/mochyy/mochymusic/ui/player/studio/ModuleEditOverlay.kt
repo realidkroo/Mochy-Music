@@ -4,7 +4,6 @@ package com.mochyy.mochymusic.ui.player.studio
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -56,6 +55,7 @@ import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.modules.skin.ActiveSkin
 import com.mochyy.mochymusic.modules.skin.SkinEditPart
 import com.mochyy.mochymusic.ui.component.GlassState
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.styles.ModuleEditorState
 import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleOptions
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape

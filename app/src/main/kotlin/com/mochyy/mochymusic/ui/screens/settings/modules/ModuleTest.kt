@@ -49,6 +49,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.DiagnosticStep
 import com.mochyy.mochymusic.module.TrackQuery
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.youtubeIdOrNull
@@ -102,7 +103,7 @@ internal fun ModuleTest(entry: ModuleEntry, viewModel: ModulesViewModel) {
         viewModel.searchSongs(it)
     }
     Spacer(Modifier.height(10.dp))
-    Column(Modifier.animateContentSize()) {
+    Column(Modifier.animateContentSize(tween())) {
         suggestions.forEach { song ->
             val key = song.id ?: song.track.title
             ResultRow(
@@ -123,7 +124,7 @@ internal fun ModuleTest(entry: ModuleEntry, viewModel: ModulesViewModel) {
     if (steps.isNotEmpty()) {
         Spacer(Modifier.height(6.dp))
         PageCard(padding = 14) {
-            Column(Modifier.animateContentSize()) {
+            Column(Modifier.animateContentSize(tween())) {
                 steps.forEach { StepRow(it) }
                 if (!testing && steps.all { it.ok == true }) {
                     Text(

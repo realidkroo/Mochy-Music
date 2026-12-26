@@ -130,7 +130,7 @@ object CrossmixPlanner {
             else smoothFade(outgoing, incoming, naturalEnd, cap.toLong())
         }
         if (out == null || !out.isBeatReliable) return noPlan()
-        val outGrid = out.localGrid((naturalEnd - 12_000L).coerceAtLeast(0L)) ?: return noPlan()
+        val outGrid = endGrid(out, windowStart, naturalEnd) ?: return noPlan()
 
         val maxSpeedUp = if (settings.stretches) settings.tempoMatch.maxSpeedUp else NoStretchSpeedUp
         val tempo = tempoFactor(out, inc, maxSpeedUp)
@@ -181,7 +181,7 @@ object CrossmixPlanner {
                     if (start < windowStart || end > naturalEnd - 150L) continue
                     val exitScore = exitScore(out, bars, exit.grid, exit.swapMs, end, naturalEnd, outLines, style) ?: continue
                     val landing = pickLanding(style, out, inc, exit.swapMs, swap, period, tempo, locked, outVoice, inVoice, latestLanding) ?: continue
-                    val match = if (locked) beatMatch(inc!!, landing.timeMs, tempo!!, period, maxSpeedUp) else null
+                    val match = if (locked && exit.steady) beatMatch(inc!!, landing.timeMs, tempo!!, period, maxSpeedUp) else null
                     if (style.needsBeatMatch && match == null) continue
                     // The local beats can drift or fail to lock even when the global grids matched.
                     if (!style.entersAtEnd && !overlapFits(length, length * period, match != null, calmMatch, settings)) continue
@@ -333,7 +333,7 @@ object CrossmixPlanner {
 
     /** beat length at the landing from the locally fitted beats (the song-wide tempo drifts a long blend), and the speeds that lay it on the outgoing beat: the slower song is sped up, nothing is slowed */
     private fun beatMatch(inc: TrackAnalysis, landingMs: Long, tempo: Tempo, outBeatMs: Double, maxSpeedUp: Float): Match? {
-        val local = inc.localGrid(landingMs)?.periodMs ?: return null
+        val local = inc.lockableGrid(landingMs)?.periodMs ?: return null
         // the grid counts the song's own beats; half or double time counts them in pairs or halves
         val inBeat = local / tempo.factor
         // incoming media per outgoing media: above 1 the next song is the slower one
@@ -438,22 +438,33 @@ object CrossmixPlanner {
         return lengthMs in shortest..max(shortest * 1.35, longest) && (length < 32 || calmMatch || setting == CrossmixLength.LONG)
     }
 
-    /** a place the outgoing song can hand over, on the beats fitted around it */
-    private class Exit(val swapMs: Long, val grid: LocalGrid)
+    /** a place the outgoing song can hand over, on the beats fitted around it; steady when another song's beat can be laid on it there */
+    private class Exit(val swapMs: Long, val grid: LocalGrid, val steady: Boolean)
+
+    // the beat near the end; an outro that fades to a held chord has none, so it looks further back until it finds one
+    private fun endGrid(out: TrackAnalysis, fromMs: Long, toMs: Long): LocalGrid? {
+        var at = toMs - 12_000L
+        while (at >= fromMs) {
+            out.lockableGrid(at)?.let { return it }
+            at -= 4_000L
+        }
+        return out.localGrid((toMs - 12_000L).coerceAtLeast(0L))
+    }
 
     /** where the outgoing song can hand over: its bars near the end, each snapped to the grid fitted around it (steadier than the one detected beat), or every bar of the end grid where the tracker lost the beat */
     private fun exitPoints(out: TrackAnalysis, bars: LongArray, grid: LocalGrid, fromMs: Long, toMs: Long): List<Exit> {
         val inWindow = bars.filter { it in fromMs..toMs }
         if (inWindow.isNotEmpty()) {
             return inWindow.map { bar ->
-                val local = out.localGrid(bar) ?: grid
-                Exit(local.snap(bar), local)
+                val steady = out.lockableGrid(bar)
+                val local = steady ?: out.localGrid(bar) ?: grid
+                Exit(local.snap(bar), local, steady != null)
             }
         }
         val points = ArrayList<Exit>()
         var t = grid.snap(fromMs).toDouble()
         while (t <= toMs) {
-            if (t >= fromMs) points += Exit(t.toLong(), grid)
+            if (t >= fromMs) points += Exit(t.toLong(), grid, steady = false)
             t += 4 * grid.periodMs
         }
         return points
@@ -552,7 +563,7 @@ object CrossmixPlanner {
             val skipPenalty = (heardFrom - start).coerceAtLeast(0.0).toFloat() / 60_000f * 0.45f
             // an instrumental run-up is what to bring in under one that sings
             val inSinging = if (style.entersAtEnd) 0f else inVoice.average(heardFrom, time.toDouble())
-            val grid = inc.localGrid(time)
+            val grid = inc.lockableGrid(time)
             val gridless = needsGrid && grid == null
             val score = phrase * 0.8f + section + energyFit - skipPenalty - inSinging * (0.25f + outSinging * 0.9f) - (if (gridless) 2f else 0f)
             // the one detected beat jitters by a few ms; a locked landing takes the time the beats around it agree on

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -44,16 +43,18 @@ import com.mochyy.mochymusic.db.entities.Playlist
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.ui.menu.addToPlaylistKeepingSync
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.HighRefreshWhile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val CoverShape = RoundedCornerShape(12.dp)
+private val CoverShape by squarable { RoundedCornerShape(12.dp) }
 private val CoverBacking = Color(0xFF3A3A3D)
 private val CoverShadow = 10.dp
-private val GhostShape = RoundedCornerShape(14.dp)
+private val GhostShape by squarable { RoundedCornerShape(14.dp) }
 private val GhostSurface = Color(0xFF2C2C2F)
 private val GhostShadow = 16.dp
 private val BadgeRest = Color(0xFF3A3A3D)

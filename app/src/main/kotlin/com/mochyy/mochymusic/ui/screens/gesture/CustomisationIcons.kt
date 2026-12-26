@@ -5,7 +5,6 @@ package com.mochyy.mochymusic.ui.screens.gesture
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -61,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.pressBounce
 import com.mochyy.mochymusic.ui.component.rememberResourcePainter
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.findActivity
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.theme.CircleShape
@@ -119,8 +119,8 @@ internal fun IconsSection() {
         PickedIcon(icon = picked, painter = pickedPainter, expanded = expanded, onToggle = { expanded = !expanded })
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(tween()),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(tween()),
         ) {
             val art = rememberIconArt()
             Column {
@@ -248,8 +248,8 @@ private fun FamilyIcons(
     }
     AnimatedVisibility(
         visible = customizing,
-        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(tween()),
+        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(tween()),
     ) {
         ColorSwatches(selected = customColor, onPick = { color -> onPick(AppIcon.custom(family, color)) })
     }
