@@ -1140,7 +1140,25 @@ class MusicService :
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
             super.onAudioDevicesRemoved(removedDevices)
             if (removedDevices?.any { it.isSink } == true) forgetPendingResumes()
+            // some OEMs and BLE audio routes skip ACTION_AUDIO_BECOMING_NOISY on BT disconnect; pause directly if no BT media sink remains
+            val removedBt = removedDevices?.any { it.isBluetoothMediaSink() } == true
+            if (removedBt && audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).none { it.isBluetoothMediaSink() }) {
+                transport.cancel()
+                if (player.isPlaying || player.playWhenReady) {
+                    player.pause()
+                }
+            }
         }
+    }
+
+    private fun AudioDeviceInfo.isBluetoothMediaSink(): Boolean {
+        if (!isSink) return false
+        if (type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) return true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && type == AudioDeviceInfo.TYPE_HEARING_AID) return true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            (type == AudioDeviceInfo.TYPE_BLE_HEADSET || type == AudioDeviceInfo.TYPE_BLE_SPEAKER)
+        ) return true
+        return false
     }
 
     override fun onCreate() {
