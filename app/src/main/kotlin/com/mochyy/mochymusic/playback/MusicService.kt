@@ -2864,6 +2864,22 @@ class MusicService :
         }
     }
 
+    // stops the queue loading more of itself, so a cleared one stays cleared; autoplay still follows its own switch. returns the way back, for undo
+    fun stopQueuePaging(): () -> Unit {
+        runwayJob?.cancel()
+        val queue = currentQueue
+        val byChoice = radioByChoice
+        val generation = queueGeneration
+        currentQueue = EmptyQueue
+        radioByChoice = false
+        return {
+            if (generation == queueGeneration) {
+                currentQueue = queue
+                radioByChoice = byChoice
+            }
+        }
+    }
+
     /** Drops everything still to come except the songs the user queued by hand. */
     private fun removeUpcomingExceptManual() {
         val current = player.currentMediaItemIndex

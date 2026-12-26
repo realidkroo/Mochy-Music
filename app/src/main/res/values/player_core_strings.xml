@@ -151,6 +151,9 @@
     <string name="pc_end_of_queue">End of queue</string>
     <string name="pc_loading">Loading</string>
     <string name="pc_stream_error_timeout">Error, timeout in %1$ds</string>
+    <string name="clear_queue">Clear queue</string>
+    <string name="clear_queue_all">Clear everything in the queue</string>
+    <string name="clear_queue_hold_hint">No songs added by you. Hold to clear everything.</string>
     <string name="pc_queue_empty">Nothing else queued</string>
     <string name="pc_queue_autoplay">Autoplay</string>
     <string name="pc_queue_from">Queue from %1$s</string>

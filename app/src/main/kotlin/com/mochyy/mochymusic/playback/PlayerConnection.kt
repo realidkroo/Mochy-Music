@@ -38,6 +38,7 @@ import com.mochyy.mochymusic.link.remote.RemoteControlEntryPoint
 import com.mochyy.mochymusic.link.remote.RemoteNow
 import com.mochyy.mochymusic.link.remote.RemoteQueueItem
 import com.mochyy.mochymusic.link.remote.RemoteTarget
+import com.mochyy.mochymusic.extensions.restoredPlayOrder
 import com.mochyy.mochymusic.extensions.toggleRepeatMode
 import com.mochyy.mochymusic.playback.queues.Queue
 import com.mochyy.mochymusic.utils.AiMusicFilter
@@ -763,6 +764,13 @@ class PlayerConnection(
         return order
     }
 
+    /** The uids of the queue's songs in the order they will play. */
+    private fun playOrderUids(): List<Any> {
+        val timeline = player.currentTimeline
+        val window = Timeline.Window()
+        return playOrder().map { timeline.getWindow(it, window).uid }
+    }
+
     // a tap in the queue is picked like a song from a list, or blended in; the uid is looked up again when the song really changes
     fun playQueueItem(uid: Int) {
         steering()?.let { steer ->
@@ -815,8 +823,26 @@ class PlayerConnection(
         }
     }
 
+    /** Clears only the songs added by hand (play next, add to queue) out of [upcoming]. */
+    fun clearAddedSongs(upcoming: List<com.mochyy.mochymusic.ui.player.models.QueueItemData>) {
+        val added = upcoming.filter { it.isManual }.map { it.uid }
+        if (added.isEmpty()) {
+            TopToaster.show(text = context.getString(R.string.clear_queue_hold_hint), iconRes = R.drawable.queue_music)
+        } else {
+            removeQueueItems(added)
+        }
+    }
+
+    /** Clears [uids], the songs still to come, and keeps the queue from loading more of itself behind them. */
+    fun clearQueue(uids: Collection<Int>) {
+        if (uids.isEmpty()) return
+        // a steered device's queue is its own, this phone's stays as it was
+        val resumePaging = if (steering() == null) service.stopQueuePaging() else null
+        removeQueueItems(uids, onUndo = { resumePaging?.invoke() })
+    }
+
     /** Removes songs from the queue. The one playing is never removed. */
-    fun removeQueueItems(uids: Collection<Int>) {
+    fun removeQueueItems(uids: Collection<Int>, onUndo: () -> Unit = {}) {
         if (uids.isEmpty()) return
         steering()?.let { steer ->
             // the playing song stays, the same as on this phone's own queue
@@ -831,8 +857,12 @@ class PlayerConnection(
             it != current && timeline.getWindow(it, window).uid.hashCode() in wanted
         }
         if (indices.isEmpty()) return
-        // kept for the Undo, which puts each one back where it was
-        val removed = indices.map { it to player.getMediaItemAt(it) }
+        // kept for the Undo, which puts each run back where it was
+        val removed = indices.map { player.getMediaItemAt(it) }
+        val runs = ArrayList<Pair<Int, List<MediaItem>>>()
+        // shuffled, a song's place is in the shuffle order, so that's kept too
+        val removedUids = indices.map { timeline.getWindow(it, window).uid }
+        val shuffledBefore = if (player.shuffleModeEnabled) playOrderUids() else null
         try {
             // back to front in contiguous runs, one timeline change per run instead of per song, and earlier indices stay valid while later ones go
             var end = indices.size - 1
@@ -840,13 +870,14 @@ class PlayerConnection(
                 var start = end
                 while (start > 0 && indices[start - 1] == indices[start] - 1) start--
                 player.removeMediaItems(indices[start], indices[end] + 1)
+                runs += indices[start] to removed.subList(start, end + 1)
                 end = start - 1
             }
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error in removeQueueItems")
             return
         }
-        val first = removed.first().second
+        val first = removed.first()
         TopToaster.show(
             text = if (removed.size == 1) {
                 context.getString(
@@ -860,8 +891,26 @@ class PlayerConnection(
             iconRes = R.drawable.queue_music,
             actionLabel = context.getString(R.string.undo),
             onAction = {
+                onUndo()
+                val shuffledNow = if (player.shuffleModeEnabled) playOrderUids() else null
+                val backAt = ArrayList<Int>(removed.size)
                 // ascending, so each lands at its old index once the ones before it are back
-                removed.forEach { (index, item) -> player.addMediaItem(index.coerceAtMost(player.mediaItemCount), item) }
+                runs.asReversed().forEach { (index, items) ->
+                    val at = index.coerceAtMost(player.mediaItemCount)
+                    player.addMediaItems(at, items)
+                    backAt += at until at + items.size
+                }
+                if (shuffledBefore != null && shuffledNow != null) {
+                    val restored = player.currentTimeline
+                    val places = HashMap<Any, Int>()
+                    for (i in 0 until restored.windowCount) places[restored.getWindow(i, window).uid] = i
+                    // the songs put back have new uids, they're looked up by the ones they had
+                    removedUids.forEachIndexed { i, uid -> places[uid] = backAt[i] }
+                    val order = restoredPlayOrder(shuffledBefore, shuffledNow, removedUids.toHashSet()).mapNotNull { places[it] }
+                    if (order.size == restored.windowCount) {
+                        player.setShuffleOrder(DefaultShuffleOrder(order.toIntArray(), System.currentTimeMillis()))
+                    }
+                }
             },
         )
     }
