@@ -63,6 +63,7 @@ internal fun NavidromeSignInForm(
     var serverUrl by rememberSaveable { mutableStateOf("") }
     var username by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
     var legacyAuth by rememberSaveable { mutableStateOf(false) }
     var connecting by remember { mutableStateOf(false) }
     var connectError by remember { mutableStateOf<String?>(null) }
@@ -70,7 +71,10 @@ internal fun NavidromeSignInForm(
     val trimmedUrl = serverUrl.trim()
     val needsHttpHint = trimmedUrl.startsWith("http://", ignoreCase = true) && !allowHttp
     val looksLocal = trimmedUrl.contains("192.168.") || trimmedUrl.contains("10.") ||
-        trimmedUrl.contains("100.") || trimmedUrl.contains(".local") || trimmedUrl.contains(".ts.net")
+        trimmedUrl.contains("100.") || Regex("""172\.(1[6-9]|2\d|3[01])\.""").containsMatchIn(trimmedUrl) ||
+        trimmedUrl.contains(".local") || trimmedUrl.contains(".ts.net") ||
+        trimmedUrl.contains(".lan") || trimmedUrl.contains(".home.arpa") ||
+        trimmedUrl.contains("localhost", ignoreCase = true) || trimmedUrl.contains("127.0.0.1")
     val needsLocalHint = looksLocal && !allowLocalNet
 
     DiscordCard {
@@ -92,6 +96,20 @@ internal fun NavidromeSignInForm(
             value = password,
             onValueChange = { password = it; connectError = null },
             hint = stringResource(R.string.navidrome_password_hint),
+            visualTransformation = if (showPassword) {
+                androidx.compose.ui.text.input.VisualTransformation.None
+            } else {
+                androidx.compose.ui.text.input.PasswordVisualTransformation()
+            },
+            trailing = {
+                Text(
+                    text = if (showPassword) "Hide" else "Show",
+                    color = DiscordColors.Secondary,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { showPassword = !showPassword },
+                )
+            },
         )
         Spacer(Modifier.height(10.dp))
         Row(

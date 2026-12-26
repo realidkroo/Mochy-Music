@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,6 +44,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.entities.Playlist
+import com.mochyy.mochymusic.db.entities.PlaylistEntity
 import com.mochyy.mochymusic.ui.component.CreatePlaylistDialog
 import com.mochyy.mochymusic.ui.component.DefaultDialog
 import com.mochyy.mochymusic.ui.component.LocalMenuState
@@ -223,6 +225,23 @@ fun AddToPlaylistDialog(
     val currentOnGetSong by rememberUpdatedState(onGetSong)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val playlists = viewModel.allPlaylists.collectAsState()
+    val navPlaylists = remember { mutableStateOf<List<com.mochyy.mochymusic.module.navidrome.NavidromePlaylist>>(emptyList()) }
+
+    LaunchedEffect(isVisible) {
+        if (!isVisible || onChooseDestination != null) {
+            navPlaylists.value = emptyList()
+            return@LaunchedEffect
+        }
+        val nav = com.mochyy.mochymusic.backend.ServiceIntegrationBackend.module(com.mochyy.mochymusic.module.ServiceIds.NAVIDROME)
+            as? com.mochyy.mochymusic.module.navidrome.NavidromeModule
+        if (nav != null && nav.accountState() is com.mochyy.mochymusic.module.AccountState.SignedIn) {
+            navPlaylists.value = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                runCatching { nav.allPlaylists().filter { !it.isStarredVirtual && it.isEditable } }.getOrDefault(emptyList())
+            }
+        } else {
+            navPlaylists.value = emptyList()
+        }
+    }
 
     var showCreate by remember { mutableStateOf(false) }
     var showDuplicate by remember { mutableStateOf(false) }
@@ -256,6 +275,32 @@ fun AddToPlaylistDialog(
         }
     }
 
+    val pickNavidrome: (com.mochyy.mochymusic.module.navidrome.NavidromePlaylist) -> Unit = { navPl ->
+        sheet[0]?.dismiss()
+        currentOnDismiss()
+        scope.launch(Dispatchers.IO) {
+            val nav = com.mochyy.mochymusic.backend.ServiceIntegrationBackend.module(com.mochyy.mochymusic.module.ServiceIds.NAVIDROME)
+                as? com.mochyy.mochymusic.module.navidrome.NavidromeModule ?: return@launch
+            val placeholder = Playlist(
+                playlist = PlaylistEntity(name = navPl.name),
+                songCount = 0,
+                songThumbnails = emptyList(),
+            )
+            val ids = currentOnGetSong(placeholder)
+            val rawIds = ids.mapNotNull { com.mochyy.mochymusic.module.navidrome.NavidromeModule.extractSongId(it) }
+            if (rawIds.isEmpty()) {
+                com.mochyy.mochymusic.ui.component.TopToaster.show("Only Navidrome tracks can be added to a Navidrome playlist")
+                return@launch
+            }
+            val ok = runCatching { nav.addTracksToPlaylist(navPl.id, rawIds) }.getOrDefault(false)
+            if (ok) {
+                com.mochyy.mochymusic.ui.component.TopToaster.show("Added to \"${navPl.name}\" on Navidrome")
+            } else {
+                com.mochyy.mochymusic.ui.component.TopToaster.error("Couldn't add to \"${navPl.name}\" on Navidrome")
+            }
+        }
+    }
+
     if (isVisible) {
         DisposableEffect(menuState) {
             // Each opening starts from a clean pick: songs are asked for again.
@@ -274,7 +319,12 @@ fun AddToPlaylistDialog(
                         currentOnDismiss()
                     },
                 ) {
-                    AddToPlaylistContent(playlists = playlists, onPick = pick)
+                    AddToPlaylistContent(
+                        playlists = playlists,
+                        navidromePlaylists = navPlaylists,
+                        onPick = pick,
+                        onPickNavidrome = pickNavidrome,
+                    )
                 }
             onDispose {
                 if (!closed) sheet[0]?.dismiss()
@@ -351,10 +401,17 @@ fun AddToPlaylistDialog(
 @Composable
 private fun AddToPlaylistContent(
     playlists: State<List<Playlist>>,
+    navidromePlaylists: State<List<com.mochyy.mochymusic.module.navidrome.NavidromePlaylist>>,
     onPick: (Playlist) -> Unit,
+    onPickNavidrome: (com.mochyy.mochymusic.module.navidrome.NavidromePlaylist) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
     val all = playlists.value
+    val navList = remember(navidromePlaylists.value, query) {
+        val needle = query.trim()
+        if (needle.isEmpty()) navidromePlaylists.value
+        else navidromePlaylists.value.filter { it.name.contains(needle, ignoreCase = true) }
+    }
 
     // recents are the playlists touched last, only worth a section of their own once there are more playlists than it would show, with few one list is simpler
     val sections =
@@ -391,6 +448,14 @@ private fun AddToPlaylistContent(
                 androidx.compose.foundation.layout
                     .PaddingValues(bottom = 12.dp),
         ) {
+            if (navList.isNotEmpty()) {
+                item(key = "nav-label") { SheetLabel("NAVIDROME", Modifier.padding(bottom = 6.dp)) }
+                items(navList, key = { "nav-${it.id}" }) { navPl ->
+                    NavidromePlaylistPickRow(playlist = navPl, onClick = { onPickNavidrome(navPl) })
+                }
+                item(key = "nav-gap") { Spacer(Modifier.height(14.dp)) }
+            }
+
             if (sections.recents.isNotEmpty()) {
                 item(key = "recents-label") { SheetLabel(stringResource(R.string.sheet_label_recents), Modifier.padding(bottom = 6.dp)) }
                 items(sections.recents, key = { "recent-${it.id}" }) { playlist ->
@@ -409,7 +474,7 @@ private fun AddToPlaylistContent(
                 items(sections.rest, key = { "all-${it.id}" }) { playlist ->
                     PlaylistPickRow(playlist = playlist, onClick = { onPick(playlist) })
                 }
-            } else if (sections.recents.isEmpty()) {
+            } else if (sections.recents.isEmpty() && navList.isEmpty()) {
                 item(key = "empty") {
                     Text(
                         text = stringResource(if (sections.searching) R.string.pc_no_playlists_found else R.string.pc_no_playlists_yet),
@@ -482,6 +547,57 @@ private fun PlaylistPickRow(
             )
             Text(
                 text = pluralStringResource(R.plurals.n_song, count, count),
+                color = Color.White.copy(alpha = 0.55f),
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NavidromePlaylistPickRow(
+    playlist: com.mochyy.mochymusic.module.navidrome.NavidromePlaylist,
+    onClick: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = RemoteFocus,
+                    onClick = onClick,
+                ).padding(vertical = 6.dp),
+    ) {
+        PlaylistThumbnail(
+            thumbnails = listOfNotNull(playlist.coverArtUrl),
+            size = 52.dp,
+            placeHolder = {
+                Icon(
+                    painter = painterResource(R.drawable.provider_navidrome),
+                    contentDescription = null,
+                    tint = Color(0xFF0084FF),
+                    modifier = Modifier.size(24.dp),
+                )
+            },
+            shape = RoundedCornerShape(12.dp),
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = playlist.name,
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "${pluralStringResource(R.plurals.n_song, playlist.songCount, playlist.songCount)} • Navidrome",
                 color = Color.White.copy(alpha = 0.55f),
                 fontSize = 12.sp,
                 maxLines = 1,

@@ -1,0 +1,373 @@
+package com.mochyy.mochymusic.viewmodels
+
+import android.content.Context
+import android.net.Uri
+import androidx.core.net.toUri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.DownloadService
+import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
+import com.mochyy.mochymusic.db.MusicDatabase
+import com.mochyy.mochymusic.extensions.toMediaItem
+import com.mochyy.mochymusic.importer.ServiceSyncEngine
+import com.mochyy.mochymusic.models.MediaMetadata
+import com.mochyy.mochymusic.module.ServiceIds
+import com.mochyy.mochymusic.module.navidrome.NavidromeAlbum
+import com.mochyy.mochymusic.module.navidrome.NavidromeArtist
+import com.mochyy.mochymusic.module.navidrome.NavidromeGenre
+import com.mochyy.mochymusic.module.navidrome.NavidromeModule
+import com.mochyy.mochymusic.module.navidrome.NavidromePlaylist
+import com.mochyy.mochymusic.module.navidrome.NavidromeScanStatus
+import com.mochyy.mochymusic.module.navidrome.NavidromeSong
+import com.mochyy.mochymusic.module.navidrome.NavidromeStarred
+import com.mochyy.mochymusic.playback.ExoDownloadService
+import com.mochyy.mochymusic.playback.PlayerConnection
+import com.mochyy.mochymusic.playback.queues.ListQueue
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDateTime
+import javax.inject.Inject
+
+enum class NavidromeAlbumSort(val apiType: String, val label: String) {
+    Newest("newest", "Recently added"),
+    Recent("recent", "Recently played"),
+    Frequent("frequent", "Most played"),
+    Alphabetical("alphabeticalByName", "A–Z"),
+    Starred("starred", "Starred"),
+}
+
+@HiltViewModel
+class NavidromeViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val database: MusicDatabase,
+    private val serviceSyncEngine: ServiceSyncEngine,
+) : ViewModel() {
+
+    val isSignedIn: StateFlow<Boolean> = ServiceIntegrationBackend.stateVersion
+        .map { ServiceIntegrationBackend.isSignedIn(ServiceIds.NAVIDROME) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            ServiceIntegrationBackend.isSignedIn(ServiceIds.NAVIDROME),
+        )
+
+    private val _albumSort = MutableStateFlow(NavidromeAlbumSort.Newest)
+    val albumSort: StateFlow<NavidromeAlbumSort> = _albumSort.asStateFlow()
+
+    private val _albums = MutableStateFlow<List<NavidromeAlbum>>(emptyList())
+    val albums: StateFlow<List<NavidromeAlbum>> = _albums.asStateFlow()
+
+    private val _albumsLoading = MutableStateFlow(false)
+    val albumsLoading: StateFlow<Boolean> = _albumsLoading.asStateFlow()
+
+    private val _hasMoreAlbums = MutableStateFlow(true)
+    val hasMoreAlbums: StateFlow<Boolean> = _hasMoreAlbums.asStateFlow()
+
+    private val _artists = MutableStateFlow<List<NavidromeArtist>?>(null)
+    val artists: StateFlow<List<NavidromeArtist>?> = _artists.asStateFlow()
+
+    private val _playlists = MutableStateFlow<List<NavidromePlaylist>?>(null)
+    val playlists: StateFlow<List<NavidromePlaylist>?> = _playlists.asStateFlow()
+
+    private val _genres = MutableStateFlow<List<NavidromeGenre>?>(null)
+    val genres: StateFlow<List<NavidromeGenre>?> = _genres.asStateFlow()
+
+    private val _starred = MutableStateFlow<NavidromeStarred?>(null)
+    val starred: StateFlow<NavidromeStarred?> = _starred.asStateFlow()
+
+    private val _scanStatus = MutableStateFlow<NavidromeScanStatus?>(null)
+    val scanStatus: StateFlow<NavidromeScanStatus?> = _scanStatus.asStateFlow()
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error.asStateFlow()
+
+    private var albumsLoadedOnce = false
+
+    fun navidromeModule(): NavidromeModule? =
+        ServiceIntegrationBackend.module(ServiceIds.NAVIDROME) as? NavidromeModule
+
+    fun ensureAlbumsLoaded() {
+        if (!albumsLoadedOnce && !_albumsLoading.value) {
+            refreshAlbums()
+        }
+    }
+
+    fun selectAlbumSort(sort: NavidromeAlbumSort) {
+        if (_albumSort.value == sort && albumsLoadedOnce) return
+        _albumSort.value = sort
+        refreshAlbums()
+    }
+
+    fun refreshAlbums() {
+        val mod = navidromeModule() ?: return
+        viewModelScope.launch {
+            _albumsLoading.value = true
+            _error.value = null
+            val sort = _albumSort.value
+            val page = withContext(Dispatchers.IO) {
+                runCatching { mod.albumList(type = sort.apiType, size = PageSize, offset = 0) }
+                    .onFailure { _error.value = it.message }
+                    .getOrDefault(emptyList())
+            }
+            _albums.value = page
+            _hasMoreAlbums.value = page.size >= PageSize
+            albumsLoadedOnce = true
+            _albumsLoading.value = false
+        }
+    }
+
+    fun loadMoreAlbums() {
+        if (_albumsLoading.value || !_hasMoreAlbums.value) return
+        val mod = navidromeModule() ?: return
+        val offset = _albums.value.size
+        val sort = _albumSort.value
+        viewModelScope.launch {
+            _albumsLoading.value = true
+            val page = withContext(Dispatchers.IO) {
+                runCatching { mod.albumList(type = sort.apiType, size = PageSize, offset = offset) }
+                    .getOrDefault(emptyList())
+            }
+            _albums.value = (_albums.value + page).distinctBy { it.id }
+            _hasMoreAlbums.value = page.size >= PageSize
+            _albumsLoading.value = false
+        }
+    }
+
+    fun loadArtists(force: Boolean = false) {
+        if (!force && _artists.value != null) return
+        val mod = navidromeModule() ?: return
+        viewModelScope.launch {
+            _artists.value = withContext(Dispatchers.IO) {
+                runCatching { mod.allArtists() }.getOrDefault(emptyList())
+            }
+        }
+    }
+
+    fun loadPlaylists(force: Boolean = false) {
+        if (!force && _playlists.value != null) return
+        val mod = navidromeModule() ?: return
+        viewModelScope.launch {
+            _playlists.value = withContext(Dispatchers.IO) {
+                runCatching { mod.allPlaylists() }.getOrDefault(emptyList())
+            }
+        }
+    }
+
+    fun loadGenres(force: Boolean = false) {
+        if (!force && _genres.value != null) return
+        val mod = navidromeModule() ?: return
+        viewModelScope.launch {
+            _genres.value = withContext(Dispatchers.IO) {
+                runCatching { mod.allGenres() }.getOrDefault(emptyList())
+            }
+        }
+    }
+
+    fun loadStarred(force: Boolean = false) {
+        if (!force && _starred.value != null) return
+        val mod = navidromeModule() ?: return
+        viewModelScope.launch {
+            _starred.value = withContext(Dispatchers.IO) {
+                runCatching { mod.starredItems() }.getOrDefault(NavidromeStarred())
+            }
+        }
+    }
+
+    fun refreshAll() {
+        refreshAlbums()
+        loadArtists(force = true)
+        loadPlaylists(force = true)
+        loadGenres(force = true)
+        loadStarred(force = true)
+    }
+
+    fun triggerServerScan(onResult: (NavidromeScanStatus?) -> Unit = {}) {
+        val mod = navidromeModule() ?: return
+        viewModelScope.launch {
+            val status = withContext(Dispatchers.IO) { runCatching { mod.triggerServerScan() }.getOrNull() }
+            _scanStatus.value = status
+            onResult(status)
+        }
+    }
+
+    fun syncNow() {
+        serviceSyncEngine.syncNow(ServiceIds.NAVIDROME)
+    }
+
+    suspend fun loadAlbumDetail(albumId: String): NavidromeAlbum? = withContext(Dispatchers.IO) {
+        navidromeModule()?.let { runCatching { it.albumDetail(albumId) }.getOrNull() }
+    }
+
+    suspend fun loadArtistDetail(artistId: String): NavidromeArtist? = withContext(Dispatchers.IO) {
+        navidromeModule()?.let { runCatching { it.artistDetail(artistId) }.getOrNull() }
+    }
+
+    suspend fun loadPlaylistDetail(playlistId: String): NavidromePlaylist? = withContext(Dispatchers.IO) {
+        navidromeModule()?.let { runCatching { it.playlistDetail(playlistId) }.getOrNull() }
+    }
+
+    suspend fun loadGenreSongs(genre: String): List<NavidromeSong> = withContext(Dispatchers.IO) {
+        navidromeModule()?.let { runCatching { it.songsByGenre(genre, count = 200) }.getOrDefault(emptyList()) }
+            .orEmpty()
+    }
+
+    suspend fun createPlaylist(name: String, comment: String? = null): NavidromePlaylist? = withContext(Dispatchers.IO) {
+        val mod = navidromeModule() ?: return@withContext null
+        val created = runCatching { mod.createServicePlaylist(name, comment) }.getOrNull() ?: return@withContext null
+        loadPlaylists(force = true)
+        NavidromePlaylist(
+            id = created.id,
+            name = created.name,
+            comment = created.description,
+            owner = created.ownerName,
+            songCount = 0,
+            coverArtUrl = created.artworkUrl,
+        )
+    }
+
+    suspend fun renamePlaylist(playlistId: String, newName: String): Boolean = withContext(Dispatchers.IO) {
+        val ok = navidromeModule()?.let { runCatching { it.renameServicePlaylist(playlistId, newName) }.getOrDefault(false) } == true
+        if (ok) loadPlaylists(force = true)
+        ok
+    }
+
+    suspend fun deletePlaylist(playlistId: String): Boolean = withContext(Dispatchers.IO) {
+        val ok = navidromeModule()?.let { runCatching { it.deleteServicePlaylist(playlistId) }.getOrDefault(false) } == true
+        if (ok) loadPlaylists(force = true)
+        ok
+    }
+
+    suspend fun removeSongFromPlaylist(playlistId: String, songId: String): Boolean = withContext(Dispatchers.IO) {
+        val mod = navidromeModule() ?: return@withContext false
+        if (playlistId == NavidromeModule.StarredId) {
+            return@withContext runCatching { mod.setTrackLiked(songId, false) }.getOrDefault(false)
+        }
+        runCatching { mod.removeTracksFromPlaylist(playlistId, listOf(songId)) }.getOrDefault(false)
+    }
+
+    suspend fun addSongsToPlaylist(playlistId: String, songIds: List<String>): Boolean = withContext(Dispatchers.IO) {
+        val ok = navidromeModule()?.let { runCatching { it.addTracksToPlaylist(playlistId, songIds) }.getOrDefault(false) } == true
+        if (ok) loadPlaylists(force = true)
+        ok
+    }
+
+    suspend fun toggleSongStarred(song: NavidromeSong, starred: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val mod = navidromeModule() ?: return@withContext false
+        val ok = runCatching { mod.setTrackLiked(song.id, starred) }.getOrDefault(false)
+        if (ok) {
+            val meta = song.toMediaMetadata()
+            database.query { insert(meta) }
+            val existing = database.getSongById(meta.id)?.song
+            if (existing != null) {
+                database.query {
+                    update(existing.copy(liked = starred, likedDate = if (starred) LocalDateTime.now() else null))
+                }
+            }
+        }
+        ok
+    }
+
+    suspend fun toggleAlbumStarred(albumId: String, starred: Boolean): Boolean = withContext(Dispatchers.IO) {
+        navidromeModule()?.let { runCatching { it.setAlbumStarred(albumId, starred) }.getOrDefault(false) } == true
+    }
+
+    suspend fun toggleArtistStarred(artistId: String, starred: Boolean): Boolean = withContext(Dispatchers.IO) {
+        navidromeModule()?.let { runCatching { it.setArtistStarred(artistId, starred) }.getOrDefault(false) } == true
+    }
+
+    fun playSongs(
+        playerConnection: PlayerConnection?,
+        title: String,
+        songs: List<NavidromeSong>,
+        startIndex: Int = 0,
+        shuffle: Boolean = false,
+    ) {
+        if (songs.isEmpty() || playerConnection == null) return
+        val ordered = if (shuffle) songs.shuffled() else songs
+        val metas = ordered.map { it.toMediaMetadata() }
+        // persist metadata so liking, history, and offline downloads work cleanly
+        viewModelScope.launch(Dispatchers.IO) {
+            database.query {
+                metas.forEach { insert(it) }
+            }
+        }
+        playerConnection.playQueue(
+            ListQueue(
+                title = title,
+                items = metas.map { it.toMediaItem() },
+                startIndex = if (shuffle) 0 else startIndex.coerceIn(0, ordered.lastIndex),
+            ),
+        )
+    }
+
+    fun downloadSongs(songs: List<NavidromeSong>) {
+        if (songs.isEmpty()) return
+        val metas = songs.map { it.toMediaMetadata() }
+        viewModelScope.launch(Dispatchers.IO) {
+            database.query {
+                metas.forEach { insert(it) }
+            }
+            withContext(Dispatchers.Main) {
+                metas.forEach { meta ->
+                    val request = DownloadRequest.Builder(meta.id, meta.id.toUri())
+                        .setCustomCacheKey(meta.id)
+                        .setData(meta.title.toByteArray())
+                        .build()
+                    DownloadService.sendAddDownload(context, ExoDownloadService::class.java, request, false)
+                }
+            }
+        }
+    }
+
+    fun removeDownloads(songs: List<NavidromeSong>) {
+        if (songs.isEmpty()) return
+        songs.forEach { song ->
+            DownloadService.sendRemoveDownload(
+                context,
+                ExoDownloadService::class.java,
+                NavidromeModule.songMediaId(song.id),
+                false,
+            )
+        }
+    }
+
+    companion object {
+        private const val PageSize = 40
+    }
+}
+
+/** Converts a [NavidromeSong] to a Mochy [MediaMetadata] preserving Navidrome track/album/artist IDs. */
+fun NavidromeSong.toMediaMetadata(): MediaMetadata = MediaMetadata(
+    id = NavidromeModule.songMediaId(id),
+    title = title,
+    artists = listOf(
+        MediaMetadata.Artist(
+            id = artistId?.let { "svc:${ServiceIds.NAVIDROME}:art:$it" },
+            name = artist,
+        ),
+    ),
+    duration = durationSec,
+    thumbnailUrl = coverArtUrl,
+    album = album?.takeIf { it.isNotBlank() }?.let {
+        MediaMetadata.Album(
+            id = albumId?.let { aid -> "svc:${ServiceIds.NAVIDROME}:alb:$aid" } ?: "svc:${ServiceIds.NAVIDROME}:alb:${it.hashCode()}",
+            title = it,
+        )
+    },
+    explicit = false,
+)
+
+fun navidromeAlbumRoute(albumId: String): String = "navidrome/album/${Uri.encode(albumId)}"
+fun navidromeArtistRoute(artistId: String): String = "navidrome/artist/${Uri.encode(artistId)}"
+fun navidromePlaylistRoute(playlistId: String): String = "navidrome/playlist/${Uri.encode(playlistId)}"
+fun navidromeGenreRoute(genre: String): String = "navidrome/genre/${Uri.encode(genre)}"

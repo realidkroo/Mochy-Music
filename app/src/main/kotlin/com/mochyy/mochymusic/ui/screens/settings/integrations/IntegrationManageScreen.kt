@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -86,11 +87,51 @@ fun IntegrationManageScreen(
         } else null,
         extraContent = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (serviceId == ServiceIds.NAVIDROME && entry != null) {
+                    NavidromeQualityCard(entry = entry, modulesViewModel = modulesViewModel)
+                }
                 UsedIn(serviceId, slots) { slot -> navController.navigate(appManagerRoute(slot)) }
                 if (syncs) WhatSyncs(serviceId)
             }
         },
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NavidromeQualityCard(
+    entry: com.mochyy.mochymusic.modules.ModuleEntry,
+    modulesViewModel: ModulesViewModel,
+) {
+    val choice = entry.module.choices.firstOrNull { it.id == com.mochyy.mochymusic.module.navidrome.NavidromeModule.ChoiceQuality } ?: return
+    val current = entry.picks[choice.id] ?: choice.options.firstOrNull()?.id.orEmpty()
+    DiscordSectionTitle("Stream quality")
+    DiscordCard {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            choice.options.forEach { opt ->
+                val selected = opt.id == current
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (selected) Color.White else DiscordColors.Field)
+                        .clickable { modulesViewModel.setPick(entry.id, choice.id, opt.id) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = opt.label,
+                        color = if (selected) Color.Black else DiscordColors.Primary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+        choice.options.firstOrNull { it.id == current }?.description?.takeIf { it.isNotBlank() }?.let { desc ->
+            Spacer(Modifier.height(8.dp))
+            Text(text = desc, color = DiscordColors.Secondary, fontSize = 12.sp, lineHeight = 16.sp)
+        }
+    }
 }
 
 // the slots this service sits in, as chips; a tap opens app manager on that node

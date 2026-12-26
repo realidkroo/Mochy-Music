@@ -174,6 +174,11 @@ class HomeViewModel @Inject constructor(
     /** name of the installed service module currently replacing Home & algorithm (e.g. "Spotify", "Apple Music"), or null for default catalog */
     val activeHomeServiceName = MutableStateFlow<String?>(null)
 
+    /** personal Navidrome album shelves shown on Home when connected (zero recommendations/Discover) */
+    val navidromeRecentAlbums = MutableStateFlow<List<com.mochyy.mochymusic.module.navidrome.NavidromeAlbum>>(emptyList())
+    val navidromeFrequentAlbums = MutableStateFlow<List<com.mochyy.mochymusic.module.navidrome.NavidromeAlbum>>(emptyList())
+    val navidromeNewestAlbums = MutableStateFlow<List<com.mochyy.mochymusic.module.navidrome.NavidromeAlbum>>(emptyList())
+
     // keep video shelf flows lazy so offscreen home tabs stop holding active background combines
     val feedVideoKinds: StateFlow<Map<Int, FeedVideoKind>> = homePage
         .map { page ->
@@ -690,54 +695,43 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun loadLocalDataPhase() {
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-        val picksOn = com.mochyy.mochymusic.modules.graph.AppRoutes.isLive(com.mochyy.mochymusic.modules.graph.Slot.Picks)
         val fromTimeStamp = System.currentTimeMillis() - 86400000L * 7 * 2
 
-        // run independent local room queries in parallel to cut home startup latency
+        // local-only fork: populate personal local shelves only (no quick picks or online recommendations)
         coroutineScope {
-            val quickJob = launch(Dispatchers.IO) { if (picksOn) getQuickPicks() else quickPicks.value = emptyList() }
+            quickPicks.value = emptyList()
+            forgottenFavorites.value = emptyList()
             val recentJob = launch(Dispatchers.IO) { loadRecentlyPlayed() }
-            val mostJob = launch(Dispatchers.IO) { if (picksOn) loadMostPlayedForHome() else mostPlayedSongsForHome.value = emptyList() }
+            val mostJob = launch(Dispatchers.IO) { loadMostPlayedForHome() }
             val historyJob = launch(Dispatchers.IO) { loadRecentHistory() }
-            val forgottenDef = async(Dispatchers.IO) {
-                if (!picksOn) emptyList() else database.forgottenFavorites().first().distinctBy { it.id }
-                    .filterVideoSongs(hideVideoSongs).shuffled().take(20)
-            }
             val keepSongsDef = async(Dispatchers.IO) {
-                if (!picksOn) emptyList() else database.mostPlayedSongs(fromTimeStamp, limit = 15, offset = 5).first()
+                database.mostPlayedSongs(fromTimeStamp, limit = 15, offset = 5).first()
                     .filterVideoSongs(hideVideoSongs).shuffled().take(10)
             }
             val keepAlbumsDef = async(Dispatchers.IO) {
-                if (!picksOn) emptyList() else database.mostPlayedAlbums(fromTimeStamp, limit = 8, offset = 2).first()
+                database.mostPlayedAlbums(fromTimeStamp, limit = 8, offset = 2).first()
                     .filter { it.album.thumbnailUrl != null }.shuffled().take(5)
             }
             val keepArtistsDef = async(Dispatchers.IO) {
-                if (!picksOn) emptyList() else database.mostPlayedArtists(fromTimeStamp).first()
-                    .filter { it.artist.isYouTubeArtist && it.artist.thumbnailUrl != null }.shuffled().take(5)
+                database.mostPlayedArtists(fromTimeStamp).first()
+                    .filter { it.artist.thumbnailUrl != null }.shuffled().take(5)
             }
             val playlistsDef = async(Dispatchers.IO) { database.playlistsByUpdatedDateAsc().first() }
 
-            forgottenFavorites.value = forgottenDef.await()
             val keepListeningSongs = keepSongsDef.await()
             val keepListeningAlbums = keepAlbumsDef.await()
             val keepListeningArtists = keepArtistsDef.await()
             val playlists = playlistsDef.await()
 
             val mostPlayedSongsIds = keepListeningSongs.map { it.id }
-            val matchingPlaylistIds = if (picksOn && mostPlayedSongsIds.isNotEmpty()) {
+            val matchingPlaylistIds = if (mostPlayedSongsIds.isNotEmpty()) {
                 database.playlistIdsContainingSongs(mostPlayedSongsIds).toSet()
             } else emptySet()
-            val keepListeningPlaylists = if (picksOn) {
-                playlists.filter { it.id in matchingPlaylistIds }.shuffled().take(3)
-            } else emptyList()
+            val keepListeningPlaylists = playlists.filter { it.id in matchingPlaylistIds }.shuffled().take(3)
 
-            val combinedKeep = if (!picksOn) {
-                mutableListOf()
-            } else {
-                (keepListeningSongs + keepListeningAlbums + keepListeningArtists + keepListeningPlaylists)
-                    .shuffled()
-                    .toMutableList()
-            }
+            val combinedKeep = (keepListeningSongs + keepListeningAlbums + keepListeningArtists + keepListeningPlaylists)
+                .shuffled()
+                .toMutableList()
 
             val lastPlayedLikedSongs = context.dataStore.get(LastPlayedLikedSongsTimeKey, 0L)
             if (System.currentTimeMillis() - lastPlayedLikedSongs < 86400000L * 7) {
@@ -753,7 +747,6 @@ class HomeViewModel @Inject constructor(
             keepListening.value = combinedKeep
             localPlaylists.value = playlists.distinctBy { it.id }
 
-            quickJob.join()
             recentJob.join()
             mostJob.join()
             historyJob.join()
@@ -1070,28 +1063,33 @@ class HomeViewModel @Inject constructor(
         loadLocalDataPhase()
         isLoading.value = false
 
-        val offlineMode = context.dataStore.get(OfflineModeKey, false)
-        val hasCatalog = CatalogBackend.isAvailable.value
-        val activeService = ServiceHomeProvider.activeHomeModule()
-        activeHomeServiceName.value = activeService?.info?.name
-        try {
-            if (!offlineMode && activeService != null) {
-                loadServiceHomePhase()
-            } else if (!offlineMode && hasCatalog && homeUsesCatalog()) {
-                // set the cookie here rather than trusting the account collector to have run first, when it lost that race the account playlists were silently skipped
-                context.dataStore.get(InnerTubeCookieKey, "").takeIf { it.isNotEmpty() }?.let { CatalogBackend.cookie = it }
-                loadNetworkDataPhase()
-            } else {
-                // home unplugged or without the catalog in its stack: an earlier feed shown from the cache goes too
-                if (!offlineMode && com.mochyy.mochymusic.modules.graph.AppRoutes.plan.value.compiled) clearOnlineHomeForProviderSwitch()
-                if (starterSongs.value == null) starterSongs.value = emptyList()
-            }
-            if (!offlineMode) loadExtraServiceShelves()
-        } finally {
-            // drop raw artist pages once the rows built from them are published
-            artistPages.clear()
-        }
+        // local + Navidrome fork: never fetch online recommendations; load personal Navidrome album shelves when signed in
+        activeHomeServiceName.value = null
+        clearOnlineHomeForProviderSwitch()
+        if (starterSongs.value == null) starterSongs.value = emptyList()
+        loadNavidromeHomeShelves()
+        artistPages.clear()
         lastLoadAt = SystemClock.elapsedRealtime()
+    }
+
+    private suspend fun loadNavidromeHomeShelves() {
+        val offlineMode = context.dataStore.get(OfflineModeKey, false)
+        val nav = ServiceIntegrationBackend.module(com.mochyy.mochymusic.module.ServiceIds.NAVIDROME)
+            as? com.mochyy.mochymusic.module.navidrome.NavidromeModule
+        if (offlineMode || nav == null || nav.accountState() !is com.mochyy.mochymusic.module.AccountState.SignedIn) {
+            navidromeRecentAlbums.value = emptyList()
+            navidromeFrequentAlbums.value = emptyList()
+            navidromeNewestAlbums.value = emptyList()
+            return
+        }
+        coroutineScope {
+            val recent = async(Dispatchers.IO) { runCatching { nav.albumList("recent", size = 12) }.getOrDefault(emptyList()) }
+            val frequent = async(Dispatchers.IO) { runCatching { nav.albumList("frequent", size = 12) }.getOrDefault(emptyList()) }
+            val newest = async(Dispatchers.IO) { runCatching { nav.albumList("newest", size = 12) }.getOrDefault(emptyList()) }
+            navidromeRecentAlbums.value = recent.await()
+            navidromeFrequentAlbums.value = frequent.await()
+            navidromeNewestAlbums.value = newest.await()
+        }
     }
 
     // the catalog's own home only loads while it's in the app graph's home stack; unplugged, home keeps to your library
@@ -1275,16 +1273,6 @@ class HomeViewModel @Inject constructor(
             lastLoadAt = SystemClock.elapsedRealtime()
             artistPages.clear()
             loadLocalDataPhase()
-            if (context.dataStore.get(OfflineModeKey, false)) return
-            if (ServiceHomeProvider.isHomeActive()) {
-                loadServiceHomePhase()
-                return
-            }
-            supervisorScope {
-                launchSafely { getDailyDiscover() }
-                launchSafely { loadCategories() }
-                launchSafely { loadArtistVideos() }
-            }
         } finally {
             artistPages.clear()
             listeningRefresh.unlock()
@@ -1407,75 +1395,25 @@ class HomeViewModel @Inject constructor(
                 .collect { finishedWithSongs -> if (finishedWithSongs) refresh() }
         }
 
-        // load cached feed snapshots in parallel and only seed flows that are still null so live fetches are never clobbered
+        // local-only fork: skip restoring cached online feeds and skip online auto-sync
         viewModelScope.launch(Dispatchers.IO) {
-            if (ServiceHomeProvider.isHomeActive() || !homeUsesCatalog()) return@launch
-            val hideVideos = context.dataStore.get(HideVideoSongsKey, false)
-            coroutineScope {
-                val homeDef = async { homeFeedCache.loadHomePage() }
-                val communityDef = async { homeFeedCache.loadCommunityPlaylists() }
-                val hitsDef = async { homeFeedCache.loadAllTimeHits() }
-                val liveDef = async { if (!hideVideos) homeFeedCache.loadLiveShows() else null }
-                val mvDef = async { if (!hideVideos) homeFeedCache.loadMusicVideos() else null }
-                val categoriesDef = async { homeFeedCache.loadCategories() }
-
-                homeDef.await()?.let { if (homePage.value == null) homePage.value = it }
-                communityDef.await()?.let { if (communityPlaylists.value == null) communityPlaylists.value = it }
-                hitsDef.await()?.let { if (allTimeHits.value == null) allTimeHits.value = it }
-                liveDef.await()?.let { if (liveShows.value == null) liveShows.value = it }
-                mvDef.await()?.let { if (musicVideos.value == null) musicVideos.value = it }
-                categoriesDef.await()?.let { cached ->
-                    cached.groupBy { it.kind }.forEach { (kind, rows) -> categoryParts.putIfAbsent(kind, rows) }
-                    if (homeCategories.value == null) homeCategories.value = cached
-                }
-            }
-        }
-
-        viewModelScope.launch(Dispatchers.IO) {
-            context.dataStore.data
-                .map { it[InnerTubeCookieKey] }
-                .distinctUntilChanged()
-                .first()
-
             load()
         }
 
+        // use Navidrome account first when signed in, falling back to local profile username or Guest/Offline when logged out
         viewModelScope.launch(Dispatchers.IO) {
-            // its database writes ripple through every Home row; not while the launch intro plays
-            com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
-            syncUtils.tryAutoSync()
-        }
-
-        // distinct so any other preference write no longer re-fetches the account, collectlatest so a cookie or channel change mid fetch wins instead of being dropped
-        viewModelScope.launch(Dispatchers.IO) {
-            var isFirstCookie = true
-            var lastCookie: String? = null
-            context.dataStore.data
-                .map { Triple(it[InnerTubeCookieKey], it[PageIdKey], it[AuthUserKey]) }
-                .distinctUntilChanged()
-                .collectLatest { (cookie, _, _) ->
-                    val signedInLater = !isFirstCookie
-                    // the same login moved onto another channel, whose home and playlists are its own
-                    val switchedAccount = signedInLater && !cookie.isNullOrEmpty() && cookie == lastCookie
-                    isFirstCookie = false
-                    lastCookie = cookie
-
-                    if (!cookie.isNullOrEmpty()) {
-                        CatalogBackend.cookie = cookie
-
-                        CatalogBackend.accountInfo().onSuccess { info ->
-                            accountName.value = info.name
-                            accountImageUrl.value = info.thumbnailUrl
-                        }.onFailure {
-                            reportException(it)
-                        }
-                        // the first load() fetches these itself, a later sign-in has to do it here
-                        if (switchedAccount) refresh() else if (signedInLater) loadAccountPlaylists()
-                    } else {
-                        accountName.value = context.getString(R.string.ui_account_guest)
-                        accountImageUrl.value = null
-                        accountPlaylists.value = null
-                    }
+            combine(
+                com.mochyy.mochymusic.backend.ServiceIntegrationBackend.stateVersion,
+                context.dataStore.data.map { it[com.mochyy.mochymusic.constants.UsernameKey].orEmpty() }.distinctUntilChanged(),
+            ) { _, localUsername -> localUsername }
+                .collectLatest { localUsername ->
+                    val summary = com.mochyy.mochymusic.utils.NavidromeAccount.current(
+                        localUsername = localUsername,
+                        guestLabel = context.getString(R.string.ui_account_guest),
+                    )
+                    accountName.value = summary.displayName
+                    accountImageUrl.value = null
+                    accountPlaylists.value = null
                 }
         }
 
@@ -1500,7 +1438,8 @@ class HomeViewModel @Inject constructor(
             // the home stack in app manager changed, or a service signed in or out: home swaps at once, no restart
             var seenInitial = false
             var lastStack: List<String> = emptyList()
-            combine(com.mochyy.mochymusic.modules.graph.AppRoutes.plan, ServiceIntegrationBackend.stateVersion) { _, ver -> ver }.collect { _ ->
+            var lastVer = -1
+            combine(com.mochyy.mochymusic.modules.graph.AppRoutes.plan, ServiceIntegrationBackend.stateVersion) { _, ver -> ver }.collect { ver ->
                 val nextName = ServiceHomeProvider.activeHomeModule()?.info?.name
                 // your picks being plugged in or out counts as a change to home's stack
                 val picks = if (com.mochyy.mochymusic.modules.graph.AppRoutes.isLive(com.mochyy.mochymusic.modules.graph.Slot.Picks)) listOf("picks") else emptyList()
@@ -1509,7 +1448,12 @@ class HomeViewModel @Inject constructor(
                     seenInitial = true
                     activeHomeServiceName.value = nextName
                     lastStack = stack
+                    lastVer = ver
                     return@collect
+                }
+                if (ver != lastVer) {
+                    lastVer = ver
+                    loadNavidromeHomeShelves()
                 }
                 if (nextName != activeHomeServiceName.value || stack != lastStack) {
                     activeHomeServiceName.value = nextName

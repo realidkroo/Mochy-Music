@@ -716,6 +716,9 @@ fun HomeScreen(
     val feedVideoRows by viewModel.feedVideoRows.collectAsStateWithLifecycle()
     val homeCategories by viewModel.homeCategories.collectAsStateWithLifecycle()
     val activeHomeServiceName by viewModel.activeHomeServiceName.collectAsStateWithLifecycle()
+    val navidromeRecentAlbums by viewModel.navidromeRecentAlbums.collectAsStateWithLifecycle()
+    val navidromeFrequentAlbums by viewModel.navidromeFrequentAlbums.collectAsStateWithLifecycle()
+    val navidromeNewestAlbums by viewModel.navidromeNewestAlbums.collectAsStateWithLifecycle()
 
     val speedDialItems by viewModel.speedDialItems.collectAsStateWithLifecycle()
     val pinnedItems by viewModel.pinnedItems.collectAsStateWithLifecycle()
@@ -844,7 +847,9 @@ fun HomeScreen(
         if (song.id == mediaMetadataState.value?.id) {
             playerConnection.togglePlayPause()
         } else {
-            playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata()))
+            playerConnection.playQueue(
+                ListQueue(title = song.song.title, items = listOf(song.toMediaItem()))
+            )
         }
     }
     val showSongMenu: (Song) -> Unit = { song ->
@@ -1025,19 +1030,7 @@ fun HomeScreen(
                 interactionSource = null,
                 indication = HomeCardHighlight,
                 onClick = {
-                    when (item) {
-                        is SongItem -> playerConnection.playQueue(
-                            YouTubeQueue.forSong(item.endpoint, item.toMediaMetadata())
-                        )
-                        is AlbumItem -> navController.navigate("album/${item.id}")
-                        is ArtistItem -> navController.navigate("artist/${item.id}")
-                        is PlaylistItem -> when {
-                            item.id == "liked" -> navController.navigate("auto_playlist/liked")
-                            // a pinned library playlist keeps its local id but has no author
-                            item.author?.name == localPlaylistAuthor || item.id.startsWith("LP") -> navController.navigate("local_playlist/${item.id}")
-                            else -> navController.navigate("online_playlist/${item.id}")
-                        }
-                    }
+                    openLibraryItem(item, navController, playerConnection)
                 },
                 onLongClick = { showYtItemMenu(item) }
             ),
@@ -1165,53 +1158,14 @@ fun HomeScreen(
 
     val homeSections by remember {
         derivedStateOf {
+            // local-only fork: personal local shelves only (no discover, recommendations, community, or video feeds)
             val list = mutableListOf<HomeSection>()
-
-            // the recommendation rows are dealt out between home's own rows the way apple music and spotify mix because you like shelves in with your history
-            val categories = homeCategories.orEmpty()
-            var nextCategory = 0
-            fun addCategories(count: Int = 1) = repeat(count) {
-                categories.getOrNull(nextCategory)?.let {
-                    list.add(HomeSection.Category(it.id))
-                    nextCategory++
-                }
-            }
 
             if (recentlyPlayed?.isNotEmpty() == true) list.add(HomeSection.RecentlyPlayed)
             if (pinnedItems.isNotEmpty()) list.add(HomeSection.Pinned)
-            if (userRecommendedSongs.isNotEmpty()) list.add(HomeSection.RecommendedForYou)
             if (mostPlayedSongsForHome?.isNotEmpty() == true) list.add(HomeSection.MostPlayed)
-            addCategories()
-            if (communityPlaylists?.isNotEmpty() == true) list.add(HomeSection.FromTheCommunity)
             if (recentHistorySongs?.isNotEmpty() == true) list.add(HomeSection.History)
-            addCategories()
-            // the two video banners sit apart, so the big frames break the feed up instead of piling up
-            if (liveRow?.isNotEmpty() == true) list.add(HomeSection.LiveShows)
-            addCategories()
-            if (artistListItems?.isNotEmpty() == true) list.add(HomeSection.ArtistList)
-            addCategories()
-            if (accountPlaylists?.isNotEmpty() == true || localPlaylists?.isNotEmpty() == true) list.add(HomeSection.AccountPlaylists)
-            addCategories()
-            if (forgottenFavorites?.isNotEmpty() == true) list.add(HomeSection.DontForgetTheseSongs)
-            addCategories()
-            if (musicVideoRow?.isNotEmpty() == true) list.add(HomeSection.MusicVideos)
-            addCategories(categories.size)
-
-            // youtube's live and video shelves sit in the rows above, and its speed dial behind the hero when there is one
-            var insertedHits = false
-            val showHits = allTimeHits?.isNotEmpty() == true
-            homePage?.sections.orEmpty().forEachIndexed { index, section ->
-                val kind = feedVideoKinds[index]
-                if (index == promotedHomeSectionIndex || kind == FeedVideoKind.Live || kind == FeedVideoKind.MusicVideos ||
-                    (section.isSpeedDial && homeStyle == HomeStyle.MOCHYY) || section.items.isEmpty()
-                ) return@forEachIndexed
-                list.add(HomeSection.HomePageSection(index, section.title))
-                if (showHits && !insertedHits) {
-                    list.add(HomeSection.AllTimeHits)
-                    insertedHits = true
-                }
-            }
-            if (showHits && !insertedHits) list.add(HomeSection.AllTimeHits)
+            if (localPlaylists?.isNotEmpty() == true) list.add(HomeSection.AccountPlaylists)
 
             applyHomeLayout(list, homeSectionOrder, homeHiddenSections)
         }
@@ -1366,22 +1320,21 @@ fun HomeScreen(
                 when (homeStyle) {
                     HomeStyle.MOCHYY -> {
                         item(key = "hero", contentType = "hero") {
-                            val gachaPool by viewModel.gachaPool.collectAsStateWithLifecycle()
                             HeroCarousel(
                                 keepListening = keepListening,
                                 lastPlayedSong = mediaMetadataState.value ?: lastPlayedSongState.value,
-                                dailyDiscover = dailyDiscover,
+                                dailyDiscover = emptyList(),
                                 playerConnection = playerConnection,
                                 navController = navController,
                                 heroScrollProgressProvider = heroScrollProgressProvider,
                                 isLoading = isFirstLoad || starterSongs == null,
                                 hold = launchHold,
-                                gachaPool = gachaPool,
+                                gachaPool = emptyList(),
                                 starterItems = starterItems,
                                 playlistPicks = playlistPicks,
-                                similarRecommendations = similarRecommendations,
+                                similarRecommendations = emptyList(),
                                 onRepeat = mostPlayedSongsForHome,
-                                forgottenFavorites = forgottenFavorites,
+                                forgottenFavorites = emptyList(),
                                 speedDialCovers = speedDialCovers,
                                 onSummonSpeedDial = openSpeedDial,
                                 rewrap = rewrapCard,
@@ -1480,18 +1433,49 @@ fun HomeScreen(
                     }
                 }
 
-                if (!launchHold && !catalogAvailable && activeHomeServiceName == null) {
-                    item(key = "byos_offline_banner", contentType = "byos_banner") {
-                        ByosOfflineBanner(
-                            onOpenModules = {
-                                navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.ModulesRoute)
-                            },
-                            modifier = Modifier.padding(horizontal = HomeContentInset, vertical = 14.dp),
+                // nothing but bones while the launch intro plays; the rows reveal once it lands
+                if (!launchHold) {
+                    val navAlbumCard: @Composable (com.mochyy.mochymusic.module.navidrome.NavidromeAlbum) -> Unit = { alb ->
+                        HomeCoverCard(
+                            title = alb.name,
+                            subtitle = listOfNotNull(alb.artist.takeIf { it.isNotBlank() }, alb.year?.toString()).joinToString(" • "),
+                            thumbnailUrl = alb.coverArtUrl,
+                            circular = false,
+                            isActive = false,
+                            isPlaying = isPlayingNow,
+                            modifier = Modifier.combinedClickable(
+                                interactionSource = null,
+                                indication = HomeCardHighlight,
+                                onClick = { navController.navigate(com.mochyy.mochymusic.viewmodels.navidromeAlbumRoute(alb.id)) },
+                                onLongClick = { navController.navigate(com.mochyy.mochymusic.viewmodels.navidromeAlbumRoute(alb.id)) },
+                            ),
                         )
                     }
+                    if (navidromeRecentAlbums.isNotEmpty()) {
+                        homeItem("nav_recent_title", revealSeen, "title") {
+                            HomeSectionTitle(title = "Navidrome · Recently Played")
+                        }
+                        homeItem("nav_recent_list", revealSeen, "cardRow") {
+                            HomeCardRow("nav_recent", navidromeRecentAlbums, revealSeen, key = { it.id }, content = navAlbumCard)
+                        }
+                    }
+                    if (navidromeNewestAlbums.isNotEmpty()) {
+                        homeItem("nav_newest_title", revealSeen, "title") {
+                            HomeSectionTitle(title = "Navidrome · Recently Added")
+                        }
+                        homeItem("nav_newest_list", revealSeen, "cardRow") {
+                            HomeCardRow("nav_newest", navidromeNewestAlbums, revealSeen, key = { it.id }, content = navAlbumCard)
+                        }
+                    }
+                    if (navidromeFrequentAlbums.isNotEmpty()) {
+                        homeItem("nav_frequent_title", revealSeen, "title") {
+                            HomeSectionTitle(title = "Navidrome · Most Played")
+                        }
+                        homeItem("nav_frequent_list", revealSeen, "cardRow") {
+                            HomeCardRow("nav_frequent", navidromeFrequentAlbums, revealSeen, key = { it.id }, content = navAlbumCard)
+                        }
+                    }
                 }
-
-                // nothing but bones while the launch intro plays; the rows reveal once it lands
                 if (!launchHold) homeSections.forEach { section ->
                     when (section) {
                         HomeSection.Pinned -> {

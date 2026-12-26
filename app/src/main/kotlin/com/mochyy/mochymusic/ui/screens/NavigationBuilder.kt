@@ -532,6 +532,36 @@ fun NavGraphBuilder.navigationBuilder(
         com.mochyy.mochymusic.ui.screens.library.LibraryGenreScreen(navController = navController)
     }
 
+    // native Navidrome / OpenSubsonic detail pages
+    composable(
+        route = "navidrome/album/{id}",
+        arguments = listOf(navArgument("id") { type = NavType.StringType }),
+    ) { backStackEntry ->
+        val id = backStackEntry.arguments?.getString("id").orEmpty()
+        com.mochyy.mochymusic.ui.screens.navidrome.NavidromeAlbumScreen(albumId = id, navController = navController)
+    }
+    composable(
+        route = "navidrome/artist/{id}",
+        arguments = listOf(navArgument("id") { type = NavType.StringType }),
+    ) { backStackEntry ->
+        val id = backStackEntry.arguments?.getString("id").orEmpty()
+        com.mochyy.mochymusic.ui.screens.navidrome.NavidromeArtistScreen(artistId = id, navController = navController)
+    }
+    composable(
+        route = "navidrome/playlist/{id}",
+        arguments = listOf(navArgument("id") { type = NavType.StringType }),
+    ) { backStackEntry ->
+        val id = backStackEntry.arguments?.getString("id").orEmpty()
+        com.mochyy.mochymusic.ui.screens.navidrome.NavidromePlaylistScreen(playlistId = id, navController = navController)
+    }
+    composable(
+        route = "navidrome/genre/{name}",
+        arguments = listOf(navArgument("name") { type = NavType.StringType }),
+    ) { backStackEntry ->
+        val name = backStackEntry.arguments?.getString("name").orEmpty()
+        com.mochyy.mochymusic.ui.screens.navidrome.NavidromeGenreScreen(genre = name, navController = navController)
+    }
+
     // the library's local and cached tabs open these, the same pages again counting only that tab's songs
     com.mochyy.mochymusic.viewmodels.LibraryShelfKind.entries.forEach { shelf ->
         coverSourceComposable("library/${shelf.key}/added") {
@@ -1056,9 +1086,15 @@ fun NavGraphBuilder.navigationBuilder(
         popEnterTransition = { coverReturnFrom(targetState.id, initialState.destination.route) ?: fadeIn(tween(300)) },
 
         popExitTransition = CoverPopExit,
-    ) {
+    ) { backStackEntry ->
+        val rawAlbumId = backStackEntry.arguments?.getString("albumId").orEmpty()
+        val navAlbumId = rawAlbumId.removePrefix("svc:navidrome:alb:").takeIf { rawAlbumId.startsWith("svc:navidrome:alb:") }
         CompositionLocalProvider(LocalNavAnimatedContentScope provides this) {
-            AlbumScreen(navController, scrollBehavior)
+            if (navAlbumId != null) {
+                com.mochyy.mochymusic.ui.screens.navidrome.NavidromeAlbumScreen(albumId = navAlbumId, navController = navController)
+            } else {
+                AlbumScreen(navController, scrollBehavior)
+            }
         }
     }
 
@@ -1069,8 +1105,14 @@ fun NavGraphBuilder.navigationBuilder(
                 type = NavType.StringType
             },
         ),
-    ) {
-        ArtistScreen(navController, scrollBehavior)
+    ) { backStackEntry ->
+        val rawArtistId = backStackEntry.arguments?.getString("artistId").orEmpty()
+        val navArtistId = rawArtistId.removePrefix("svc:navidrome:art:").takeIf { rawArtistId.startsWith("svc:navidrome:art:") }
+        if (navArtistId != null) {
+            com.mochyy.mochymusic.ui.screens.navidrome.NavidromeArtistScreen(artistId = navArtistId, navController = navController)
+        } else {
+            ArtistScreen(navController, scrollBehavior)
+        }
     }
 
     coverSourceComposable(
@@ -1138,9 +1180,15 @@ fun NavGraphBuilder.navigationBuilder(
         popEnterTransition = { coverReturnFrom(targetState.id, initialState.destination.route) ?: fadeIn(tween(300)) },
 
         popExitTransition = CoverPopExit,
-    ) {
+    ) { backStackEntry ->
+        val rawPlaylistId = backStackEntry.arguments?.getString("playlistId").orEmpty()
+        val navPlaylistId = rawPlaylistId.removePrefix("svc:navidrome:pl:").takeIf { rawPlaylistId.startsWith("svc:navidrome:pl:") }
         CompositionLocalProvider(LocalNavAnimatedContentScope provides this) {
-            OnlinePlaylistScreen(navController, scrollBehavior)
+            if (navPlaylistId != null) {
+                com.mochyy.mochymusic.ui.screens.navidrome.NavidromePlaylistScreen(playlistId = navPlaylistId, navController = navController)
+            } else {
+                OnlinePlaylistScreen(navController, scrollBehavior)
+            }
         }
     }
 

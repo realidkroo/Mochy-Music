@@ -102,6 +102,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.mochyy.mochymusic.ui.component.navigateToTab
 import com.mochyy.mochymusic.ui.component.RemoteFocus
+import com.mochyy.mochymusic.ui.screens.library.libraryGenresTab
 
 /** set on the search page's entry to open its field with the keyboard up */
 internal const val SearchFocusKey = "focusSearch"
@@ -151,14 +152,10 @@ fun SearchScreen(
     // nothing in the search stack can answer (unplugged, emptied, or no catalog and no service): search stays on your library
     val modules = playerConnection?.service?.sourceModules
     val sourceEntries = modules?.entries?.collectAsState()?.value
-    val providers = remember(modules, sourceEntries, routePlan, offlineMode) {
-        if (offlineMode) emptyList() else modules?.searchable().orEmpty()
-    }
+    val providers = emptyList<Pair<String, String>>()
     var preferred by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = providers.firstOrNull { it.first == preferred }
-    val localOnlySearch = remember(offlineMode, routePlan, svcVersion, catalogAvailable) {
-        offlineMode || com.mochyy.mochymusic.modules.graph.AppRoutes.searchSources().isEmpty()
-    }
+    val localOnlySearch = true
     val profilePicStr by rememberPreference(ProfilePicUriKey, defaultValue = "")
 
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) {
@@ -466,8 +463,13 @@ private fun SearchBrowseContent(
     topPadding: Dp = searchTopBarHeight(withTitle = true),
     activeServiceName: String? = null,
 ) {
-    val sections by viewModel.moodAndGenres.collectAsState()
-    val catalogAvailable by com.mochyy.mochymusic.backend.CatalogBackend.isAvailable.collectAsState()
+    val localGenres by hiltViewModel<com.mochyy.mochymusic.viewmodels.LocalGenresViewModel>().genres.collectAsState()
+    val navidromeVm: com.mochyy.mochymusic.viewmodels.NavidromeViewModel = hiltViewModel()
+    val navidromeSignedIn by navidromeVm.isSignedIn.collectAsState()
+    val navidromeGenres by navidromeVm.genres.collectAsState()
+    LaunchedEffect(navidromeSignedIn) {
+        if (navidromeSignedIn) navidromeVm.loadGenres()
+    }
     val bottomInset = LocalPlayerAwareWindowInsets.current
         .asPaddingValues()
         .calculateBottomPadding()
@@ -480,92 +482,27 @@ private fun SearchBrowseContent(
             bottom = bottomInset + 24.dp,
         ),
     ) {
-        val list = sections
-        if (!catalogAvailable && activeServiceName == null) {
-            item(key = "byos_search_notice") {
-                com.mochyy.mochymusic.ui.screens.ByosOfflineBanner(
-                    onOpenModules = {
-                        navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.ModulesRoute)
-                    },
-                    modifier = Modifier.padding(horizontal = SearchHorizontalPadding, vertical = 16.dp),
+        if (navidromeSignedIn && !navidromeGenres.isNullOrEmpty()) {
+            item(key = "nav_genres_hdr") {
+                SearchSectionHeader(title = "Navidrome genres", ruleAbove = false)
+            }
+            items(
+                items = navidromeGenres.orEmpty().take(24),
+                key = { "nav_browse_genre_${it.name}" },
+            ) { g ->
+                SearchSimpleRow(
+                    text = "${g.name} (${g.songCount})",
+                    leadingIcon = R.drawable.music_note,
+                    onClick = { navController.navigate(com.mochyy.mochymusic.viewmodels.navidromeGenreRoute(g.name)) },
                 )
             }
-        } else if (list == null) {
-            item(key = "loading") {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(220.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    SearchLoadingDots()
-                }
-            }
-        } else if (list.isEmpty() && activeServiceName != null) {
-            item(key = "service_search_ready") {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = SearchHorizontalPadding, vertical = 48.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.svc_integration_search_empty, activeServiceName),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = SearchColors.Secondary,
-                    )
-                }
-            }
-        } else {
-            list.forEachIndexed { sectionIndex, section ->
-                item(key = "header_${sectionIndex}_${section.title}") {
-                    SearchSectionHeader(
-                        title = section.title,
-                        ruleAbove = false,
-                        ruleBelow = true,
-                    )
-                }
-                val rows = section.items.chunked(columns)
-                itemsIndexed(
-                    items = rows,
-                    key = { rowIndex, _ -> "row_${sectionIndex}_$rowIndex" },
-                    contentType = { _, _ -> "moodRow" },
-                ) { _, row ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = SearchHorizontalPadding, vertical = 5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        row.forEach { item ->
-
-                            LaunchedEffect(item.endpoint.browseId, item.endpoint.params) {
-                                viewModel.requestCovers(item.endpoint.browseId, item.endpoint.params)
-                            }
-                            MoodTile(
-                                title = item.title,
-                                stripeColor = item.stripeColor,
-                                covers = viewModel.covers[
-                                    coverKey(item.endpoint.browseId, item.endpoint.params)
-                                ].orEmpty(),
-                                onClick = {
-                                    if (item.endpoint.browseId.startsWith(com.mochyy.mochymusic.viewmodels.SERVICE_CATEGORY_PREFIX)) {
-                                        val categoryQuery = com.mochyy.mochymusic.viewmodels.parseServiceCategoryQuery(
-                                            item.endpoint.browseId,
-                                            item.title,
-                                        )
-                                        navController.navigate(searchRoute(categoryQuery))
-                                    } else {
-                                        navController.navigate(
-                                            "genre/${item.endpoint.browseId}?params=${item.endpoint.params}"
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        repeat(columns - row.size) { Spacer(modifier = Modifier.weight(1f)) }
-                    }
-                }
-                item(key = "gap_${sectionIndex}") { Spacer(modifier = Modifier.height(22.dp)) }
-            }
+            item(key = "nav_genres_gap") { Spacer(Modifier.height(14.dp)) }
         }
+        // local genres on this device
+        libraryGenresTab(
+            genres = localGenres,
+            navController = navController,
+        )
     }
 }
 
@@ -593,13 +530,26 @@ internal fun SearchActiveContent(
         Box(Modifier.fillMaxSize().padding(top = topPadding), contentAlignment = Alignment.TopCenter) { SearchPillLoader() }
         return
     }
-    // offline the matches are library songs: they play from the phone, a youtube radio can't find their files and stopped at the first pause
+    // plays local songs from Room and Navidrome songs directly via ListQueue (persisting metadata so likes/history work)
     val playFromLibrary: (SongItem) -> Unit = { picked ->
         coroutineScope.launch {
-            val ids = (state.topMatches + state.recommendedSongs + state.items.filterIsInstance<SongItem>() + picked)
-                .map { it.id }.distinct()
+            val songItems = (state.topMatches + state.recommendedSongs + state.items.filterIsInstance<SongItem>() + picked)
+                .distinctBy { it.id }
+            val ids = songItems.map { it.id }
             val found = database.getSongsByIds(ids).associateBy { it.id }
-            val items = ids.mapNotNull { found[it]?.toMediaItem() }
+            val navToInsert = mutableListOf<com.mochyy.mochymusic.models.MediaMetadata>()
+            val items = songItems.mapNotNull { s ->
+                found[s.id]?.toMediaItem() ?: if (com.mochyy.mochymusic.module.navidrome.NavidromeModule.extractSongId(s.id) != null) {
+                    val meta = s.toMediaMetadata()
+                    navToInsert += meta
+                    meta.toMediaItem()
+                } else null
+            }
+            if (navToInsert.isNotEmpty()) {
+                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    database.query { navToInsert.forEach { insert(it) } }
+                }
+            }
             val start = items.indexOfFirst { it.mediaId == picked.id }
             if (start < 0) {
                 com.mochyy.mochymusic.ui.component.TopToaster.error(context.getString(R.string.local_error_file_gone))
@@ -610,8 +560,7 @@ internal fun SearchActiveContent(
             }
         }
     }
-    val catalogAvailable by com.mochyy.mochymusic.backend.CatalogBackend.isAvailable.collectAsState()
-    val localOnly = offlineMode || !catalogAvailable || com.mochyy.mochymusic.modules.graph.AppRoutes.searchSources().isEmpty()
+    val localOnly = true
     val revealSeen = rememberRevealSeenState()
     val bottomInset = LocalPlayerAwareWindowInsets.current
         .asPaddingValues()
@@ -867,15 +816,26 @@ internal fun SearchActiveContent(
                             item = item,
                             onClick = {
                                 when (item) {
-                                    is SongItem -> if (localOnly) {
-                                        playFromLibrary(item)
-                                    } else {
-                                        playerConnection?.playQueue(YouTubeQueue.radio(item.toMediaMetadata()))
-                                    }
+                                    is SongItem -> playFromLibrary(item)
 
-                                    is AlbumItem -> navController.navigate("album/${item.id}")
-                                    is ArtistItem -> navController.navigate("artist/${item.id}")
-                                    is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
+                                    is AlbumItem -> {
+                                        val navAlb = item.browseId.removePrefix("svc:navidrome:alb:")
+                                            .takeIf { item.browseId.startsWith("svc:navidrome:alb:") }
+                                        if (navAlb != null) navController.navigate(com.mochyy.mochymusic.viewmodels.navidromeAlbumRoute(navAlb))
+                                        else navController.navigate("album/${item.id}")
+                                    }
+                                    is ArtistItem -> {
+                                        val navArt = item.id.removePrefix("svc:navidrome:art:")
+                                            .takeIf { item.id.startsWith("svc:navidrome:art:") }
+                                        if (navArt != null) navController.navigate(com.mochyy.mochymusic.viewmodels.navidromeArtistRoute(navArt))
+                                        else navController.navigate("artist/${item.id}")
+                                    }
+                                    is PlaylistItem -> {
+                                        val navPl = item.id.removePrefix("svc:navidrome:pl:")
+                                            .takeIf { item.id.startsWith("svc:navidrome:pl:") }
+                                        if (navPl != null) navController.navigate(com.mochyy.mochymusic.viewmodels.navidromePlaylistRoute(navPl))
+                                        else navController.navigate(if (item.id.startsWith("LP")) "local_playlist/${item.id}" else "online_playlist/${item.id}")
+                                    }
                                 }
                             },
                         )

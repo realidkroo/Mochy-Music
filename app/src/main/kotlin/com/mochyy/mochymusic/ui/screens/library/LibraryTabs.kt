@@ -43,11 +43,29 @@ import com.mochyy.mochymusic.ui.component.RemoteFocus
 enum class LibraryTab(val labelRes: Int, val shelf: LibraryShelfKind? = null) {
     All(R.string.library_tab_all),
     Local(R.string.library_tab_local, LibraryShelfKind.Local),
+    Navidrome(R.string.integration_navidrome_name),
     Offline(R.string.library_tab_offline, LibraryShelfKind.Cached),
     History(R.string.history),
     Genres(R.string.library_tab_genres),
     Imported(R.string.library_tab_imported),
 }
+
+// local-only tabs when Navidrome isn't connected; includes Navidrome + Offline downloads when connected
+internal val VisibleLibraryTabs = listOf(
+    LibraryTab.All,
+    LibraryTab.Local,
+    LibraryTab.History,
+    LibraryTab.Genres,
+)
+
+internal val NavidromeLibraryTabs = listOf(
+    LibraryTab.All,
+    LibraryTab.Local,
+    LibraryTab.Navidrome,
+    LibraryTab.Offline,
+    LibraryTab.History,
+    LibraryTab.Genres,
+)
 
 internal val ChipTrack = Color(0xFF161618)
 internal val Chip = Color(0xFF232326)
@@ -63,21 +81,22 @@ fun LibraryTabChips(
     selected: LibraryTab,
     onSelect: (LibraryTab) -> Unit,
     modifier: Modifier = Modifier,
+    tabs: List<LibraryTab> = VisibleLibraryTabs,
 ) {
     // with a big font or display size the pills that don't fit wrap to a row below, each row with its own track so no empty dark patch is left beside it
     Layout(
         modifier = modifier,
         content = {
-            LibraryTab.entries.forEach { _ -> Box(Modifier.background(ChipTrack, RoundedCornerShape(percent = 50))) }
-            LibraryTab.entries.forEach { tab -> LibraryTabChip(tab, isSelected = tab == selected, onSelect = onSelect) }
+            tabs.forEach { _ -> Box(Modifier.background(ChipTrack, RoundedCornerShape(percent = 50))) }
+            tabs.forEach { tab -> LibraryTabChip(tab, isSelected = tab == selected, onSelect = onSelect) }
         },
     ) { measurables, constraints ->
-        val tracks = measurables.take(LibraryTab.entries.size)
+        val tracks = measurables.take(tabs.size)
         val pad = ChipTrackPadding.roundToPx()
         val gap = ChipGap.roundToPx()
         val rowGap = ChipRowGap.roundToPx()
         val room = if (constraints.hasBoundedWidth) (constraints.maxWidth - pad * 2).coerceAtLeast(0) else Constraints.Infinity
-        val chips = measurables.drop(LibraryTab.entries.size).map { it.measure(Constraints(maxWidth = room)) }
+        val chips = measurables.drop(tabs.size).map { it.measure(Constraints(maxWidth = room)) }
 
         // a pill stays on the current row while it fits, otherwise it starts the next one
         val rows = mutableListOf(mutableListOf<Placeable>())
