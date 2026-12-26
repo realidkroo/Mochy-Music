@@ -69,4 +69,13 @@ class SincResamplerTest {
         assertEquals(whole.size, pieces.size)
         for (i in whole.indices) assertTrue(abs(whole[i] - pieces[i]) < 1e-6f)
     }
+
+    // a click comes out as late as the resampler says it does, which the playback position leans on
+    @Test
+    fun saysHowLateItPlays() {
+        val resampler = SincResampler.create(44_100, 48_000, 1)!!
+        val out = run(resampler, FloatArray(4_410).also { it[2_205] = 1f })
+        val clickUs = out.indices.maxBy { abs(out[it]) } * 1_000_000L / 48_000
+        assertEquals(50_000.0 + resampler.delayUs, clickUs.toDouble(), 25.0)
+    }
 }

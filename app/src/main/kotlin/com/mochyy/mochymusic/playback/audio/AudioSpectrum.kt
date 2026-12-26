@@ -15,6 +15,13 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 // the music's spectrum as it's heard for the visualizer, the clock sink hands every decoded buffer here with its timestamp and while something is drawing it the audio is cut into overlapping windows, transformed and summed into bands spaced by pitch and stamped with its place in the song, so the bars move with what's heard and not with what was decoded half a second earlier, and nothing is worked out while nobody asks
+// the music itself in mono at Rate samples a second, the first one at song time start / Rate seconds
+class Waveform(val start: Long, val samples: FloatArray) {
+    companion object {
+        const val Rate = 8_000
+    }
+}
+
 @UnstableApi
 class AudioSpectrum {
 
@@ -54,6 +61,14 @@ class AudioSpectrum {
     private val times = LongArray(History) { Long.MIN_VALUE }
     private val frames = Array(History) { FloatArray(Bands) }
     private var head = 0
+
+    // the music kept beside the frames, only once a quality swap listens; a ring placed by song time, unbroken from waveStart to waveAt
+    @Volatile private var lastListenedNs = 0L
+    private var wave: FloatArray? = null
+    private var waveStart = 0L
+    private var waveAt = Long.MIN_VALUE
+    private var waveSum = 0f
+    private var waveCount = 0
 
     /** the sink's input format: only plain PCM can be read */
     fun configure(format: Format) {
@@ -102,6 +117,7 @@ class AudioSpectrum {
         }
         val base = buffer.position()
         val frameBytes = bytes * ch
+        val keepWave = System.nanoTime() - lastListenedNs < ListenWindowNs
         for (f in 0 until frameCount) {
             var sum = 0f
             val at = base + f * frameBytes
@@ -114,6 +130,7 @@ class AudioSpectrum {
                     else -> ((buffer.get(i).toInt() and 0xFF) or ((buffer.get(i + 1).toInt() and 0xFF) shl 8) or (buffer.get(i + 2).toInt() shl 16)) / 8388608f
                 }
             }
+            if (keepWave) keep((startUs * (Waveform.Rate / 1_000) + f * 1_000L * Waveform.Rate / rate) / 1_000L, sum / ch)
             pending[filled++] = sum / ch
             if (filled == FftSize) {
                 analyse(pendingStartUs + (FftSize / 2) * 1_000_000L / rate)
@@ -162,7 +179,39 @@ class AudioSpectrum {
 
     // keeps the frames coming with nothing drawing them, while a quality swap compares two players' copies of a song
     fun listen() {
-        lastAskedNs = System.nanoTime()
+        val now = System.nanoTime()
+        lastAskedNs = now
+        lastListenedNs = now
+    }
+
+    // the music heard since it was asked to listen, the last few seconds of it
+    fun waveform(): Waveform? = synchronized(lock) {
+        val kept = wave
+        if (kept == null || waveAt == Long.MIN_VALUE) return null
+        val from = maxOf(waveStart, waveAt - kept.size)
+        Waveform(from, FloatArray((waveAt - from).toInt()) { kept[((from + it) % kept.size).toInt()] })
+    }
+
+    // the samples falling in one slot of the waveform are averaged into it
+    private fun keep(slot: Long, sample: Float) {
+        // buffer times can step back or ahead by a hair, which is no break in the music
+        if (slot > waveAt || slot < waveAt - WaveSlack) {
+            if (slot < 0L) return
+            synchronized(lock) {
+                val ring = wave ?: FloatArray(WaveHistory).also { wave = it }
+                if (waveAt == Long.MIN_VALUE || slot < waveAt || slot > waveAt + WaveSlack) {
+                    waveStart = slot
+                } else {
+                    val value = waveSum / waveCount
+                    for (at in waveAt until slot) ring[(at % ring.size).toInt()] = value
+                }
+                waveAt = slot
+            }
+            waveSum = 0f
+            waveCount = 0
+        }
+        waveSum += sample
+        waveCount++
     }
 
     // the frames stamped between two song times, oldest first, copied so the caller can take its time over them
@@ -175,6 +224,7 @@ class AudioSpectrum {
 
     private fun clear() {
         java.util.Arrays.fill(times, Long.MIN_VALUE)
+        waveAt = Long.MIN_VALUE
         head = 0
         filled = 0
         pendingStartUs = Long.MIN_VALUE
@@ -270,6 +320,8 @@ class AudioSpectrum {
         private const val Hop = 1024
         /** about three seconds of frames: the sink runs that far ahead at most */
         private const val History = 160
+        private const val WaveHistory = 4 * Waveform.Rate
+        private const val WaveSlack = 2 * Waveform.Rate / 1_000
         private const val ListenWindowNs = 1_500_000_000L
         /** further than this from any frame and there's nothing to show */
         private const val StaleMs = 250L

@@ -909,6 +909,7 @@ class MusicService :
     private val playerEqProcessors = HashMap<Player, CustomEqualizerAudioProcessor>()
     private val playerCrossmixProcessors = HashMap<Player, CrossmixTransitionAudioProcessor>()
     // each player's ear for the visualizer; weak, so a player let go takes its own with it
+    private val playerSkips = java.util.WeakHashMap<Player, com.mochyy.mochymusic.playback.audio.StreamSkip>()
     private val playerSpectra = java.util.WeakHashMap<Player, com.mochyy.mochymusic.playback.audio.AudioSpectrum>()
 
     /** what [player] is playing, as bands for the visualizer (the main thread's) */
@@ -1809,6 +1810,7 @@ class MusicService :
         val silenceProcessor = SilenceDetectorAudioProcessor { handleLongSilenceDetected() }
         val crossmixProcessor = CrossmixTransitionAudioProcessor()
         val spectrum = com.mochyy.mochymusic.playback.audio.AudioSpectrum()
+        val skip = com.mochyy.mochymusic.playback.audio.StreamSkip()
         val inspector = StreamInspector()
 
         val hapticVibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -1889,7 +1891,7 @@ class MusicService :
         val player = ExoPlayer.Builder(this)
             .setLoadControl(loadControl)
             .setMediaSourceFactory(mediaSourceFactory ?: createMediaSourceFactory())
-            .setRenderersFactory(createRenderersFactory(chainProcessor, crossmixProcessor, replayGain, trackLevel, spectrum, inspector, mixerProcessor))
+            .setRenderersFactory(createRenderersFactory(chainProcessor, crossmixProcessor, replayGain, trackLevel, spectrum, skip, inspector, mixerProcessor))
             .setHandleAudioBecomingNoisy(true)
             // local wake lock keeps background audio smooth without locking the wifi radio out of power-save mode
             .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -1931,6 +1933,7 @@ class MusicService :
         playerSilenceProcessors[player] = silenceProcessor
         playerCrossmixProcessors[player] = crossmixProcessor
         playerSpectra[player] = spectrum
+        playerSkips[player] = skip
         playerEqProcessors[player] = eqProcessor
         playerInspectors[player] = inspector
         player.addAnalyticsListener(inspector)
@@ -3534,7 +3537,8 @@ class MusicService :
                 audioFx.normalize = normalizeAudio
 
                 // youtube's loudness numbers are for youtube's stream, a module song is another master and uses its own replaygain
-                val fromModule = currentMediaId != null &&
+                // a better copy still lining up is a module's too, though the song itself is still on youtube
+                val fromModule = target === qualityUpgrader.standby || currentMediaId != null &&
                     resolvedSourceIds[currentMediaId].let { it != null && it != com.mochyy.mochymusic.modules.SourceModules.YouTubeId }
                 // multichannel dolby tracks keep their own mastering gain
                 val multichannel = withContext(Dispatchers.Main) { (target.audioFormat?.channelCount ?: 2) > 2 }
@@ -5035,6 +5039,7 @@ class MusicService :
         replayGain: com.mochyy.mochymusic.eq.audio.ReplayGainTags,
         trackLevel: com.mochyy.mochymusic.eq.audio.TrackLevel,
         spectrum: com.mochyy.mochymusic.playback.audio.AudioSpectrum,
+        skip: com.mochyy.mochymusic.playback.audio.StreamSkip,
         inspector: StreamInspector,
         mixerProcessor: com.mochyy.mochymusic.eq.mixer.MixerAudioProcessor,
     ) =
@@ -5066,7 +5071,7 @@ class MusicService :
                     inspector,
                 ).also { precision = it }
                 val passRouter = PassRouterSink(precisionSink, PassSink(audioPass), audioPass, inspector).also { router = it }
-                return CrossmixClockSink(passRouter, crossmixProcessor, audioFx, replayGain, trackLevel, spectrum)
+                return CrossmixClockSink(passRouter, crossmixProcessor, audioFx, replayGain, trackLevel, spectrum, skip)
             }
 
             // media3's own audio renderer, built the same way, that hands the router each song's file format before its decoder starts
@@ -6409,6 +6414,8 @@ class MusicService :
         standby.playbackParameters = player.playbackParameters
         standby.volume = 0f
         standby.playWhenReady = false
+        // system equalizers take hold while it's still muted, not in the middle of the fade
+        announceEffectSession(standby.audioSessionId, open = true)
         standby.prepare()
         return standby
     }
@@ -6422,7 +6429,6 @@ class MusicService :
         updateFinePositionWake()
         player = standby
         _playerFlow.value = standby
-        announceEffectSession(standby.audioSessionId, open = true)
         outgoing.removeListener(this)
         outgoing.removeListener(sleepTimer)
         outgoing.pauseAtEndOfMediaItems = true
@@ -6476,7 +6482,7 @@ class MusicService :
     // the fade is over or cut short: the copy plays at its whole volume, the old player goes, and the song's end is planned again on the new one
     private fun finishUpgrade(outgoing: ExoPlayer) {
         if (!transport.isFading) runCatching { player.volume = targetVolume() }
-        releaseSidePlayer(outgoing, announced = true)
+        releaseSidePlayer(outgoing)
         if (fadingPlayer === outgoing) fadingPlayer = null
         isCrossfading = false
         updateFinePositionWake()
@@ -6485,8 +6491,8 @@ class MusicService :
     }
 
     // lets go of a second player and everything kept for it
-    private fun releaseSidePlayer(side: ExoPlayer, announced: Boolean) {
-        if (announced) runCatching { announceEffectSession(side.audioSessionId, open = false) }
+    private fun releaseSidePlayer(side: ExoPlayer) {
+        runCatching { announceEffectSession(side.audioSessionId, open = false) }
         runCatching {
             side.stop()
             side.clearMediaItems()
@@ -6790,7 +6796,7 @@ class MusicService :
 
         override fun finish(outgoing: ExoPlayer) = finishUpgrade(outgoing)
 
-        override fun discard(standby: ExoPlayer) = releaseSidePlayer(standby, announced = false)
+        override fun discard(standby: ExoPlayer) = releaseSidePlayer(standby)
 
         override fun spectrumOf(player: ExoPlayer): com.mochyy.mochymusic.playback.audio.AudioSpectrum? = playerSpectra[player]
 
@@ -6805,6 +6811,10 @@ class MusicService :
 
         override fun setMatch(player: ExoPlayer, linear: Float) {
             playerTrackLevels[player]?.match = linear
+        }
+
+        override fun skip(player: ExoPlayer, us: Long) {
+            playerSkips[player]?.ask(us)
         }
 
         override fun note(mediaId: String, message: String) {

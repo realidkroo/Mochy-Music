@@ -134,6 +134,13 @@ class PrecisionSink(
         return done
     }
 
+    // the resampler's filter holds the music back by half its length, so what's heard is that far behind what the track has played
+    override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
+        val positionUs = super.getCurrentPositionUs(sourceEnded)
+        val r = resampler
+        return if (r == null || positionUs == AudioSink.CURRENT_POSITION_NOT_SET) positionUs else positionUs - r.delayUs
+    }
+
     override fun playToEndOfStream() {
         pending?.let { reworked ->
             if (!reworked.hasRemaining() || super.handleBuffer(reworked, C.TIME_UNSET, 1)) {

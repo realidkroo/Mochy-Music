@@ -21,9 +21,12 @@ class CrossmixClockSink(
     private val trackLevel: TrackLevel? = null,
     /** the visualizer's ear: every buffer, with its time, before the processors touch it */
     private val spectrum: AudioSpectrum? = null,
+    /** music a quality swap leaves out of its copy to catch up with the song */
+    private val skip: StreamSkip? = null,
 ) : ForwardingAudioSink(delegate) {
 
     private var lastTimestampUs = Long.MIN_VALUE
+    private var sinkTimeUs = 0L
 
     // Audio FX's volume curve shapes every volume the player is given (the slider, ducking, fades)
     private var requestedVolume = 1f
@@ -38,6 +41,10 @@ class CrossmixClockSink(
             lastTimestampUs = presentationTimeUs
             processor.onInputTimestamp(presentationTimeUs)
             spectrum?.onBuffer(buffer, presentationTimeUs)
+            val held = buffer.hasRemaining()
+            sinkTimeUs = skip?.take(buffer, presentationTimeUs) ?: presentationTimeUs
+            // left out whole; only asked of a new buffer, as the precision sink empties one it's still holding sound from
+            if (held && !buffer.hasRemaining()) return true
         }
         // the curve or the song's normalization changed and the player won't send its unchanged volume again
         if (audioFx != null && (
@@ -47,7 +54,12 @@ class CrossmixClockSink(
                     matchFactor() != appliedMatch
                 )
         ) applyVolume()
-        return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+        return super.handleBuffer(buffer, sinkTimeUs, encodedAccessUnitCount)
+    }
+
+    override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
+        val positionUs = super.getCurrentPositionUs(sourceEnded)
+        return if (positionUs == AudioSink.CURRENT_POSITION_NOT_SET) positionUs else positionUs + (skip?.skippedUs ?: 0L)
     }
 
     override fun setVolume(volume: Float) {
@@ -82,13 +94,20 @@ class CrossmixClockSink(
 
     override fun configure(inputFormat: androidx.media3.common.Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
         spectrum?.configure(inputFormat)
+        skip?.configure(inputFormat)
         super.configure(inputFormat, specifiedBufferSize, outputChannels)
     }
 
     override fun flush() {
         lastTimestampUs = Long.MIN_VALUE
         spectrum?.flush()
+        skip?.flush()
         super.flush()
+    }
+
+    override fun reset() {
+        skip?.flush()
+        super.reset()
     }
 
     override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
