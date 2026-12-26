@@ -71,6 +71,7 @@ import com.mochyy.mochymusic.ui.component.agslRenderEffect
 import com.mochyy.mochymusic.ui.component.createAgslShader
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.component.setAgslUniform
+import com.mochyy.mochymusic.ui.player.styles.isRtlText
 
 enum class LyricsLineState { ACTIVE, UPCOMING, PAST, DEFAULT }
 
@@ -216,7 +217,7 @@ fun LyricsGlowLine(
     /** Holding the line: the lyrics page opens sharing with it. */
     onLongClick: (() -> Unit)? = null,
 
-    /** told where the words start across the row (px from its left edge), for the line the card grows into */
+    /** told where the words start across the row (px from its left edge; their right end in arabic, hebrew...), for the line the card grows into */
     onTextStart: ((Float) -> Unit)? = null,
 
     // set when the page sits right on a cover background: the resting look is white soft-lit onto it
@@ -289,6 +290,7 @@ fun LyricsGlowLine(
     }
     val leadText = parts.lead
     val words = parts.leadWords
+    val rtlText = remember(leadText) { isRtlText(leadText) }
     // a word-timed line sweeps while it's sung, the only kind whose words still to come stay dim
     val sweepsWords = !words.isNullOrEmpty() && leadText.isNotEmpty()
     val hasRuby = !ruby.isNullOrEmpty()
@@ -297,7 +299,7 @@ fun LyricsGlowLine(
         lineHeight = if (hasRuby) (LyricsLineHeight.value + RubyHeadroomSp).sp else LyricsLineHeight,
         lineHeightStyle = if (hasRuby) rubyLineHeightStyle(rubyPlacement) else null,
         textAlign = textAlign,
-    ).withLetterMotionFeatures(wordMotion)
+    ).withLetterMotionFeatures(wordMotion).spacedFor(leadText)
     // kept above the sweep/plain switch, so the line already has its bold breaks the moment it goes plain again
     val steadyWrap = rememberSteadyWrap(leadText, leadStyle.copy(fontWeight = LyricsSungWeight))
 
@@ -376,7 +378,10 @@ fun LyricsGlowLine(
             Modifier.onPlaced { box ->
                 val row = rowCoords[0]
                 // measured inside the row, so the flight's own layer around it can't move the answer
-                if (row != null && row.isAttached) onTextStart(row.localPositionOf(box, Offset.Zero).x + tapPadPx)
+                if (row != null && row.isAttached) {
+                    val left = row.localPositionOf(box, Offset.Zero).x
+                    onTextStart(if (rtlText) left + box.size.width - tapPadPx else left + tapPadPx)
+                }
             }
         } else {
             Modifier
@@ -523,7 +528,7 @@ private fun FadingSubText(text: String?, color: ColorProducer, textAlign: TextAl
     ) {
         BasicText(
             text = shown[0].orEmpty(),
-            style = MaterialTheme.typography.bodyLarge.copy(textAlign = textAlign),
+            style = MaterialTheme.typography.bodyLarge.copy(textAlign = textAlign).spacedFor(shown[0].orEmpty()),
             color = color,
             overflow = TextOverflow.Clip,
             modifier = Modifier.padding(top = if (above) 0.dp else 3.dp, bottom = if (above) 2.dp else 0.dp),
@@ -934,8 +939,8 @@ private val KaraokeEdgeFadePaint = android.graphics.Paint().apply {
 
 // where the sweep is for a caller that has to follow it, written from draw so reading it costs nothing
 internal class SweepProbe {
-    /** The sweep's x in the text's own coordinates, 0 before it starts. */
-    var headX = 0f
+    /** How far the sweep is into the line from the side it's read from, 0 before it starts. */
+    var travelled = 0f
     var textWidth by mutableFloatStateOf(0f)
 }
 
@@ -976,7 +981,7 @@ internal fun KaraokeSweepText(
         fontSize = fontSize,
         lineHeight = if (hasRuby) (lineHeight.value + RubyHeadroomSp).sp else lineHeight,
         lineHeightStyle = if (hasRuby) rubyLineHeightStyle(rubyPlacement) else null,
-    ).withLetterMotionFeatures(wordMotion)
+    ).withLetterMotionFeatures(wordMotion).spacedFor(text)
 
     val layoutHolder = remember(text) { arrayOfNulls<TextLayoutResult>(1) }
 
@@ -1071,7 +1076,7 @@ internal fun KaraokeSweepText(
                             val flow = if (rtl) -1f else 1f
 
                             val headX = layout.sweepHeadX(h, headOffset, headLine, len, rtl)
-                            probe?.headX = headX
+                            probe?.travelled = if (rtl) layout.size.width - headX else headX
                             val lineTop = topOf(headLine)
                             val lineBottom = bottomOf(headLine)
 
@@ -1329,7 +1334,7 @@ private fun BackingVocalLine(
                     lineHeight = BackingVocalLineHeight,
                     fontWeight = FontWeight.Bold,
                     textAlign = textAlign,
-                ).withLetterMotionFeatures(wordMotion),
+                ).withLetterMotionFeatures(wordMotion).spacedFor(text),
                 color = color,
                 overflow = TextOverflow.Clip,
             )

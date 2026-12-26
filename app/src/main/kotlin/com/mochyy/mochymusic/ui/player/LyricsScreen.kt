@@ -532,7 +532,7 @@ fun LyricsScreen(
                 ShareFlightSource(
                     lyricIndex = index,
                     text = shareable[held].second,
-                    style = restingLineStyle(lineBaseStyle, active = state == LyricsLineState.ACTIVE, letterMotion = cascade),
+                    style = restingLineStyle(lineBaseStyle, active = state == LyricsLineState.ACTIVE, letterMotion = cascade).spacedFor(shareable[held].second),
                     alignment = alignment,
                     insets = lyricsLineInsets(alignment),
                     scale = restingScaleOf(state),
@@ -671,7 +671,7 @@ fun LyricsScreen(
                                             // the card draws its dots at half size, the same as its line, so the line's scale fits them
                                             val flew = growsFromCard && !dotsStart[0].isNaN() && applyCardFlight(
                                                 e = e,
-                                                cardAnchor = morph!!.cardLyricAnchor,
+                                                cardAnchor = morph!!.cardLyricStart,
                                                 pageAnchor = morph.pageLyricAnchor,
                                                 localAnchor = androidx.compose.ui.geometry.Offset(dotsStart[0], dotsStart[1]),
                                                 cardToPage = CardToPageLyricScale,
@@ -696,6 +696,7 @@ fun LyricsScreen(
                                     alignment = lines.getOrNull(row.afterIndex + 1)
                                         ?.let { alignmentFor(it, useAgentAlignment, mirrored) }
                                         ?: LyricsAlignment.CENTER,
+                                    mirrored = mirrored,
                                 )
                             }
 
@@ -747,10 +748,7 @@ fun LyricsScreen(
                                             val e = enterProgressProvider()
                                             val flew = growsFromCard && applyCardFlight(
                                                 e = e,
-                                                cardAnchor = morph!!.cardLyricAnchor.let {
-                                                    if (it == androidx.compose.ui.geometry.Offset.Unspecified) it
-                                                    else androidx.compose.ui.geometry.Offset(it.x - morph.cardLyricScroll, it.y)
-                                                },
+                                                cardAnchor = morph!!.cardLyricStart,
                                                 pageAnchor = morph.pageLyricAnchor,
                                                 localAnchor = androidx.compose.ui.geometry.Offset(
                                                     textStart[0].takeUnless { it.isNaN() } ?: LineAnchorX.toPx(),

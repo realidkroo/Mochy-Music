@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -44,6 +43,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.ResolvedTextDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.lyrics.LyricsEntry
@@ -58,6 +58,8 @@ import com.mochyy.mochymusic.ui.component.agslRenderEffect
 import com.mochyy.mochymusic.ui.component.asAgslPaintShader
 import com.mochyy.mochymusic.ui.component.setAgslColorUniform
 import com.mochyy.mochymusic.ui.component.setAgslUniform
+import com.mochyy.mochymusic.ui.player.lyricsReadRtl
+import com.mochyy.mochymusic.ui.player.spacedFor
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.min
@@ -101,6 +103,7 @@ internal fun SkinCustomLyrics(lines: List<LyricsEntry>, style: SkinLyricStyle, c
     val base = context.color(style.color)
     val sung = context.color(style.sung)
     val align = style.align ?: context.layout.align
+    val rtl = remember(lines) { lyricsReadRtl(lines) }
 
     val bent = if (effect != null && style.effect != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Modifier.lyricEffect(effect, style.effect, context) else Modifier
     BoxWithConstraints(modifier.then(bent)) {
@@ -118,7 +121,7 @@ internal fun SkinCustomLyrics(lines: List<LyricsEntry>, style: SkinLyricStyle, c
             modifier = Modifier.fillMaxWidth(),
         ) {
             itemsIndexed(lines, key = { index, _ -> index }, contentType = { _, _ -> 0 }) { index, line ->
-                LyricRow(index, line, style, clock, focusAt, enteredAt, textStyle, base, sung, align, fill, context)
+                LyricRow(index, line, style, clock, focusAt, enteredAt, textStyle, base, sung, align, rtl, fill, context)
             }
         }
     }
@@ -137,6 +140,7 @@ private fun LyricRow(
     base: Color,
     sung: Color,
     align: SkinAlign,
+    rtl: Boolean,
     fill: SkinProgram?,
     context: SkinContext,
 ) {
@@ -148,11 +152,7 @@ private fun LyricRow(
     // kept for the row, so a popping word never allocates while drawing
     val wordPose = remember { PoseSum() }
     val cutout = remember { Path() }
-    val origin = when (align) {
-        SkinAlign.Start -> TransformOrigin(0f, 0.5f)
-        SkinAlign.Center -> TransformOrigin(0.5f, 0.5f)
-        SkinAlign.End -> TransformOrigin(1f, 0.5f)
-    }
+    val origin = align.lyricOrigin(rtl)
     Column(
         Modifier
             .fillMaxWidth()
@@ -180,12 +180,12 @@ private fun LyricRow(
     ) {
         Text(
             text = line.text,
-            style = textStyle,
+            style = textStyle.spacedFor(line.text),
             // a shader paints every row itself; without one the sung rows are lit and the rest wait
             color = if (fill != null) Color.Unspecified else if (place < 0 || (place == 0 && !style.sweep)) sung else base,
             maxLines = style.lines,
             overflow = TextOverflow.Ellipsis,
-            textAlign = align.textAlign,
+            textAlign = align.lyricTextAlign(rtl),
             onTextLayout = { layout.result = it },
             modifier = Modifier
                 .fillMaxWidth()
@@ -214,7 +214,7 @@ private fun LyricRow(
                     sweep(result, sungChars(line, words, clock), sung)
                 },
         )
-        if (style.translation) LyricTranslation(line, textStyle, base)
+        if (style.translation) LyricTranslation(line, textStyle, base, if (rtl) align.lyricTextAlign(true) else TextAlign.Unspecified)
     }
 }
 
@@ -357,7 +357,7 @@ private fun rememberLyricText(style: SkinLyricStyle, factor: Float, fill: SkinPr
 }
 
 @Composable
-private fun LyricTranslation(line: LyricsEntry, textStyle: TextStyle, color: Color) {
+private fun LyricTranslation(line: LyricsEntry, textStyle: TextStyle, color: Color, textAlign: TextAlign) {
     val translation = line.translatedTextFlow.collectAsState().value?.takeIf { it.isNotBlank() } ?: return
     Text(
         text = translation,
@@ -365,6 +365,7 @@ private fun LyricTranslation(line: LyricsEntry, textStyle: TextStyle, color: Col
         color = color.copy(alpha = color.alpha * 0.8f),
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
+        textAlign = textAlign,
         modifier = Modifier.fillMaxWidth(),
     )
 }

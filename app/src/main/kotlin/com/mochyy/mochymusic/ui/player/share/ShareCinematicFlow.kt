@@ -51,6 +51,7 @@ import com.mochyy.mochymusic.ui.player.rememberWordMotionModifier
 import com.mochyy.mochymusic.ui.player.shownLineFor
 import com.mochyy.mochymusic.ui.player.sungLength
 import com.mochyy.mochymusic.ui.player.sweepHeadX
+import com.mochyy.mochymusic.ui.player.spacedFor
 import com.mochyy.mochymusic.ui.player.withLetterMotionFeatures
 import kotlin.math.abs
 import kotlin.math.exp
@@ -273,7 +274,7 @@ internal fun ShareKaraokeText(
     modifier: Modifier = Modifier,
 ) {
     val wordMotion = motionStyle.risesWords
-    val effectiveStyle = remember(style, wordMotion) { style.withLetterMotionFeatures(wordMotion) }
+    val effectiveStyle = remember(style, wordMotion, litText) { style.withLetterMotionFeatures(wordMotion).spacedFor(litText) }
     val waitingStyle = remember(effectiveStyle, waitingColor) { effectiveStyle.copy(color = waitingColor) }
     val layoutHolder = remember(line) { arrayOfNulls<TextLayoutResult>(1) }
     val sungPath = remember(line) { Path() }
