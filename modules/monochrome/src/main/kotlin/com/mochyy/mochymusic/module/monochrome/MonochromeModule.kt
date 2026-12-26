@@ -152,11 +152,12 @@ class MonochromeModule : SourceModule, ServerListModule {
     }
 
     fun searchCatalog(query: String): List<CatalogTrack> {
+        val cleanQuery = cleanTitle(query)
         for (server in all.filter { downReason(it) == null && rateLimitRemainingS(it.url) == 0L }.take(2)) {
-            var response = host.httpOrNull(searchRequest(server, query, 25, liveSession()?.value?.takeIf { needsSession(server) })) ?: continue
+            var response = host.httpOrNull(searchRequest(server, cleanQuery, 25, liveSession()?.value?.takeIf { needsSession(server) })) ?: continue
             if (response.code == 401 && server.kind == Kind.Conductor && needsSession(server)) {
                 val session = sessionFor(Quiet) ?: continue
-                response = host.httpOrNull(searchRequest(server, query, 25, session)) ?: continue
+                response = host.httpOrNull(searchRequest(server, cleanQuery, 25, session)) ?: continue
             }
             if (response.code == 429) recordRateLimit(server.url, response)
             if (response.ok) return tracksIn(server.kind, response.text).take(25).distinctBy { it.id }
@@ -189,7 +190,7 @@ class MonochromeModule : SourceModule, ServerListModule {
 
         report(DiagnosticStep("Find the song", null, "Searching ${server.name}…"))
         val found = matches[key] ?: run {
-            val query = "${track.artists.firstOrNull().orEmpty()} ${TrackMatcher.core(track.title)}".trim()
+            val query = "${track.artists.firstOrNull().orEmpty()} ${cleanTitle(track.title)}".trim()
             var response = runCatching { host.http(searchRequest(server, query, SearchLimit)) }.getOrElse {
                 val reason = "${server.name} didn't answer"
                 report(DiagnosticStep("Find the song", false, reason))
@@ -220,14 +221,14 @@ class MonochromeModule : SourceModule, ServerListModule {
                 return ResolveResult.Unavailable("${server.name} answered ${response.code}")
             }
             clearDown(server.url)
-            val best = TrackMatcher.ranked(track, tracksIn(server.kind, response.text)).firstOrNull()
+            val best = bestMatch(track, tracksIn(server.kind, response.text))
             if (best == null) {
                 misses[key] = System.currentTimeMillis()
                 report(DiagnosticStep("Find the song", false, "No matching recording of “${track.title}”"))
                 return ResolveResult.NotFound("No matching recording on Monochrome")
             }
-            matches[key] = best.track
-            best.track
+            matches[key] = best
+            best
         }
         return openRow(server, found, track, report)
     }
@@ -285,10 +286,52 @@ class MonochromeModule : SourceModule, ServerListModule {
                     artist = found.artist,
                     album = found.album,
                     durationMs = found.durationMs,
-                    confidence = TrackMatcher.score(track, found),
+                    confidence = TrackMatcher.score(cleanedQuery(track), cleanedTrack(found)),
                 ),
             )
         )
+    }
+
+    // ---- title cleanup --------------------------------------------------------------------------
+
+    // drops bracketed text and trailing feat./ft./featuring credits, keeping the original if nothing would be left
+    internal fun cleanTitle(title: String): String {
+        var text = title
+        do {
+            val before = text
+            text = BracketedText.replace(text, " ")
+        } while (text != before)
+        return text
+            .replace(CollaborationTail, "")
+            .replace(ExtraSpaces, " ")
+            .trim(' ', '-', '–', '|')
+            .ifBlank { title.trim() }
+    }
+
+    private fun cleanedQuery(track: TrackQuery): TrackQuery = track.copy(title = cleanTitle(track.title))
+
+    private fun cleanedTrack(track: CatalogTrack): CatalogTrack = CatalogTrack(
+        id = track.id,
+        title = cleanTitle(track.title),
+        artist = track.artist,
+        album = track.album,
+        durationMs = track.durationMs,
+        isrc = track.isrc,
+    )
+
+    // remix, live and the like are different recordings, so they're read before the brackets are dropped
+    private fun versionTags(title: String): Set<String> {
+        val extras = VersionSegment.findAll(title).joinToString(" ") { it.value }
+        return VersionMarkers.filterValues { it.containsMatchIn(extras) }.keys
+    }
+
+    // compares cleaned titles and hands back the server's original row
+    private fun bestMatch(track: TrackQuery, candidates: List<CatalogTrack>): CatalogTrack? {
+        val wanted = versionTags(track.title)
+        val sameVersion = candidates.filter { versionTags(it.title) == wanted }
+        val best = TrackMatcher.ranked(cleanedQuery(track), sameVersion.map { cleanedTrack(it) }).firstOrNull()
+            ?: return null
+        return sameVersion.firstOrNull { it.id == best.track.id }
     }
 
     private fun open(server: Server, id: String, report: (DiagnosticStep) -> Unit): OpenOutcome = when (server.kind) {
@@ -757,7 +800,7 @@ class MonochromeModule : SourceModule, ServerListModule {
         private const val ServersKey = "servers"
         private const val DownKey = "unreachable@"
         private const val DownAtKey = "unreachable_at@"
-        private const val SearchLimit = 8
+        private const val SearchLimit = 25
         private const val MaxPlayAttempts = 3
         private const val DefaultRetryAfterS = 5L
         private const val MaxRetryAfterS = 300L
@@ -779,5 +822,16 @@ class MonochromeModule : SourceModule, ServerListModule {
             RegexOption.IGNORE_CASE,
         )
         private val ServerLink = Regex("""https://[a-z0-9-]+(?:\.[a-z0-9-]+)+""")
+        private val BracketedText = Regex("""\([^()]*\)|\[[^\[\]]*\]|（[^（）]*）|【[^【】]*】""")
+        private val CollaborationTail = Regex("""(?<![\d\s])\s+(?:feat\.|ft\.|featuring\s)\s*\S.*$""", RegexOption.IGNORE_CASE)
+        private val ExtraSpaces = Regex("""\s+""")
+        private val VersionSegment = Regex("""\([^()]*\)|\[[^\[\]]*\]|\s[-–]\s.*$""")
+        private val VersionMarkers = mapOf(
+            "remix" to Regex("""\b(?:remix|rmx)\b""", RegexOption.IGNORE_CASE),
+            "live" to Regex("""\b(?:live|en vivo|en directo|ao vivo)\b""", RegexOption.IGNORE_CASE),
+            "acoustic" to Regex("""\b(?:acoustic|ac[uú]stic[oa])\b""", RegexOption.IGNORE_CASE),
+            "instrumental" to Regex("""\b(?:instrumental|karaoke)\b""", RegexOption.IGNORE_CASE),
+            "speed" to Regex("""\b(?:sped up|slowed|nightcore)\b""", RegexOption.IGNORE_CASE),
+        )
     }
 }
