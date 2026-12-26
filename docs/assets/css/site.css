@@ -393,7 +393,6 @@ html:not(.ready) .footer { transition: none !important; }
 }
 .menu-mock[data-layout="grid"] .mi i { width: 34px; height: 34px; border: 0; }
 
-/* ---------- interactive app structure & pipeline simulations ---------- */
 .sim {
   background: #111113; border-radius: 22px; box-shadow: 0 0 0 1px #26262b;
   margin: 22px 0 32px; overflow: hidden;
