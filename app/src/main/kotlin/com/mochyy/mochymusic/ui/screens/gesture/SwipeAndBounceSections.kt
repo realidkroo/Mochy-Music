@@ -242,7 +242,8 @@ private fun EdgeBouncePreview(bounces: Boolean) {
                 .graphicsLayer {
                     val moved = DrawSize(size, 20.dp.toPx()).listAt(time.value.mod(ListRound))
                     val down = moved.coerceAtLeast(0f)
-                    val cover = size.width * CoverShare
+                    // this runs once before the preview has a size, dividing by a 0 wide cover then crashed the page
+                    val cover = (size.width * CoverShare).coerceAtLeast(1f)
                     transformOrigin = TransformOrigin(0.5f, 0f)
                     scaleX = 1f + down / cover
                     scaleY = scaleX
