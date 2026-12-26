@@ -95,11 +95,15 @@ class LocalImportService @Inject constructor(
 
     /** songs found by a storage scan. false if an import is already running */
     fun importDeviceSongs(songs: List<DeviceSong>): Boolean =
-        start(songs.map { Pending(it.uri, it.title, it.artist, it.artworkUri, keepAccess = false) })
+        start(songs.map { it.toPending() })
 
     /** files found in a music folder the user picked. access comes with the folder, so none is taken per file */
     fun importFolderFiles(files: List<LocalFile>): Boolean =
         start(files.map { it.toPending(keepAccess = false) })
+
+    /** both kinds together, for the automatic scan. false if an import is already running */
+    fun importFound(files: List<LocalFile>, songs: List<DeviceSong>): Boolean =
+        start(files.map { it.toPending(keepAccess = false) } + songs.map { it.toPending() })
 
     /** forgets a finished import, so the progress card and sheet start clean next time */
     fun clearFinished() {
@@ -189,6 +193,8 @@ class LocalImportService @Inject constructor(
         artworkUrl = artworkUrl,
         state = TransferState.Waiting,
     )
+
+    private fun DeviceSong.toPending() = Pending(uri, title, artist, artworkUri, keepAccess = false)
 
     // a file only has its file name until it is read; the list shows that rather than nothing
     private fun LocalFile.toPending(keepAccess: Boolean) = Pending(

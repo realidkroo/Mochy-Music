@@ -1527,6 +1527,8 @@ val SetupImportCompletedKey = booleanPreferencesKey("setupImportCompleted")
 val HideLibraryImportBannerKey = booleanPreferencesKey("hideLibraryImportBanner")
 // folders switched off on the music folders page, one path a line; their songs stay in the library but leave the local tab
 val HiddenLocalFoldersKey = stringPreferencesKey("hiddenLocalFolders")
+// when the music folders were last looked through by themselves, in epoch milliseconds
+val LastLocalAutoScanKey = longPreferencesKey("lastLocalAutoScan")
 // how the local tab shows its folders: cards, a tree or every folder in one list
 val LocalFolderViewKey = stringPreferencesKey("localFolderView")
 

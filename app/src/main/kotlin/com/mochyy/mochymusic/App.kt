@@ -75,6 +75,9 @@ class App : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var sharedPlaylists: dagger.Lazy<com.mochyy.mochymusic.social.SharedPlaylists>
 
+    @Inject
+    lateinit var localAutoScan: dagger.Lazy<com.mochyy.mochymusic.importer.LocalAutoScan>
+
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
         // a profile switch moves the data folders, so it happens before any content provider or preference opens a file
@@ -165,6 +168,10 @@ class App : Application(), SingletonImageLoader.Factory {
                     socials.get().pushListeningTimeSoon()
                     sharedPlaylists.get().start()
                     sharedPlaylists.get().syncAllSoon()
+                }
+                // songs saved to the music folders while mochy was away
+                applicationScope.launch(Dispatchers.IO) {
+                    runCatching { localAutoScan.get().run() }.onFailure { Timber.w(it, "Looking for new local songs failed") }
                 }
             }
             androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(
