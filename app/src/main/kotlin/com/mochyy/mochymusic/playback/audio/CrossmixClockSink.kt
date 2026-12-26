@@ -21,9 +21,17 @@ class CrossmixClockSink(
     private val trackLevel: TrackLevel? = null,
     /** the visualizer's ear: every buffer, with its time, before the processors touch it */
     private val spectrum: AudioSpectrum? = null,
+    /** music a quality swap leaves out of its copy to catch up with the song */
+    private val skip: StreamSkip? = null,
+    /** a quality swap's fade between its two copies */
+    private val fade: StreamFade? = null,
 ) : ForwardingAudioSink(delegate) {
 
     private var lastTimestampUs = Long.MIN_VALUE
+    private var sinkTimeUs = 0L
+    private var streamOffsetUs = 0L
+    // the faded copy of the buffer being handled, when there is one
+    private var faded: ByteBuffer? = null
 
     // Audio FX's volume curve shapes every volume the player is given (the slider, ducking, fades)
     private var requestedVolume = 1f
@@ -38,6 +46,11 @@ class CrossmixClockSink(
             lastTimestampUs = presentationTimeUs
             processor.onInputTimestamp(presentationTimeUs)
             spectrum?.onBuffer(buffer, presentationTimeUs)
+            val held = buffer.remaining()
+            sinkTimeUs = skip?.take(buffer, presentationTimeUs) ?: presentationTimeUs
+            // left out whole; only asked of a new buffer, as the precision sink empties one it's still holding sound from
+            if (held > 0 && !buffer.hasRemaining()) return true
+            faded = fade?.apply(buffer, presentationTimeUs - streamOffsetUs + (skip?.lengthUs(held - buffer.remaining()) ?: 0L))?.takeIf { it !== buffer }
         }
         // the curve or the song's normalization changed and the player won't send its unchanged volume again
         if (audioFx != null && (
@@ -47,7 +60,15 @@ class CrossmixClockSink(
                     matchFactor() != appliedMatch
                 )
         ) applyVolume()
-        return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+        val copy = faded ?: return super.handleBuffer(buffer, sinkTimeUs, encodedAccessUnitCount)
+        val done = super.handleBuffer(copy, sinkTimeUs, encodedAccessUnitCount)
+        if (done) buffer.position(buffer.limit())
+        return done
+    }
+
+    override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
+        val positionUs = super.getCurrentPositionUs(sourceEnded)
+        return if (positionUs == AudioSink.CURRENT_POSITION_NOT_SET) positionUs else skip?.positionOf(positionUs) ?: positionUs
     }
 
     override fun setVolume(volume: Float) {
@@ -82,17 +103,32 @@ class CrossmixClockSink(
 
     override fun configure(inputFormat: androidx.media3.common.Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
         spectrum?.configure(inputFormat)
+        skip?.configure(inputFormat)
+        fade?.configure(inputFormat)
         super.configure(inputFormat, specifiedBufferSize, outputChannels)
     }
 
     override fun flush() {
         lastTimestampUs = Long.MIN_VALUE
         spectrum?.flush()
+        skip?.flush()
+        fade?.flush()
+        faded = null
         super.flush()
+    }
+
+    override fun reset() {
+        skip?.flush()
+        fade?.flush()
+        faded = null
+        super.reset()
     }
 
     override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
         processor.onStreamOffset(outputStreamOffsetUs)
+        // the next song has a clock of its own
+        if (outputStreamOffsetUs != streamOffsetUs) fade?.flush()
+        streamOffsetUs = outputStreamOffsetUs
         spectrum?.onStreamOffset(outputStreamOffsetUs)
         super.setOutputStreamOffsetUs(outputStreamOffsetUs)
     }

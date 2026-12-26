@@ -4,8 +4,12 @@ import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.module.SourceStream
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
 import com.mochyy.mochymusic.playback.audio.AudioSpectrum
+import com.mochyy.mochymusic.playback.audio.Waveform
 import kotlin.math.abs
+import kotlin.math.log10
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToLong
 import kotlin.math.sqrt
 
 // what the player's note says while a song moves over to its better copy
@@ -20,7 +24,7 @@ data class QualityUpgradeNotice(
 typealias SpectrumFrame = Pair<Long, FloatArray>
 
 // how two copies of a song sit against each other: the copy's music is lagMs behind the main's, and levelDb louder
-class CopyMatch(val lagMs: Long, val sure: Boolean, val levelDb: Float?)
+class CopyMatch(val lagMs: Double, val sure: Boolean, val levelDb: Float?)
 
 // the rules for moving a playing song onto a better copy, and the sums that line the two copies up
 internal object QualityAutoUpgrade {
@@ -43,6 +47,14 @@ internal object QualityAutoUpgrade {
     // a beat repeats, so a far peak has to clearly beat the one at the clocks' own line-up to be believed
     private const val ClearMargin = 0.08f
     private const val MinLevelFrames = 24
+    // the waveforms are matched over up to 1.2 s; a copy from the same master scores over 0.9, another mix well under this
+    private const val MaxWaveSamples = Waveform.Rate * 6 / 5
+    private const val MinWaveSamples = Waveform.Rate * 3 / 5
+    private const val MinWaveScore = 0.6f
+    // about -60 dbfs
+    private const val MinWavePower = 1e-6
+    // a loop matches itself a beat away about as well, so of peaks this close the one nearest the clocks' own line-up is taken
+    private const val WaveTie = 0.02f
 
     fun isLosslessConfigured(module: SourceModule, picks: Map<String, String>): Boolean {
         if (module.info.id == MonochromeModule.Id) return true
@@ -75,8 +87,66 @@ internal object QualityAutoUpgrade {
     fun durationMatches(playingMs: Long, copyMs: Long): Boolean =
         playingMs > 0L && copyMs > 0L && abs(playingMs - copyMs) <= MaxDurationDiffMs
 
+    // how far the copy's music is behind the main's by the waveforms themselves, to a fraction of a ms; null when they aren't the same recording or too little was heard
+    fun waveLagMs(main: Waveform, copy: Waveform): Double? {
+        val reach = (MaxLagMs * Waveform.Rate / 1_000L).toInt()
+        val end = min(copy.start + copy.samples.size, main.start + main.samples.size - reach)
+        val start = max(max(copy.start + 1, main.start + reach + 1), end - MaxWaveSamples)
+        val n = (end - start).toInt()
+        if (n < MinWaveSamples) return null
+        // the steps between samples, so the bass doesn't smear the peak
+        fun steps(wave: Waveform, from: Long, count: Int): FloatArray {
+            val at = (from - wave.start).toInt()
+            return FloatArray(count) { wave.samples[at + it] - wave.samples[at + it - 1] }
+        }
+        val x = steps(copy, start, n)
+        val y = steps(main, start - reach, n + 2 * reach)
+        var xx = 0.0
+        for (v in x) xx += v * v
+        var yy = 0.0
+        for (i in 0 until n) yy += y[i] * y[i]
+        val scores = FloatArray(2 * reach + 1)
+        for (lag in scores.indices) {
+            var xy = 0f
+            for (i in 0 until n) xy += x[i] * y[lag + i]
+            val spread = sqrt(xx * yy)
+            scores[lag] = if (spread > 1e-6) (xy / spread).toFloat() else 0f
+            if (lag < scores.size - 1) yy = max(0.0, yy - y[lag] * y[lag] + y[lag + n] * y[lag + n])
+        }
+        val best = scores.max()
+        if (best < MinWaveScore) return null
+        val peak = (1 until scores.size - 1)
+            .filter { scores[it] >= best - WaveTie && scores[it] >= scores[it - 1] && scores[it] >= scores[it + 1] }
+            .minByOrNull { abs(it - reach) } ?: return null
+        // the top of the curve through the peak and its neighbours
+        val before = scores[peak - 1]
+        val after = scores[peak + 1]
+        val bend = before - 2 * scores[peak] + after
+        val part = if (bend < 0f) 0.5 * (before - after) / bend else 0.0
+        return (peak - reach + part) * 1_000.0 / Waveform.Rate
+    }
+
+    // how much louder the copy is in db, by the power of the same music in both; null when there's too little of it or it's near silent
+    fun waveLevelDb(main: Waveform, copy: Waveform, lagMs: Double): Float? {
+        val lag = (lagMs * Waveform.Rate / 1_000.0).roundToLong()
+        val start = max(copy.start, main.start - lag)
+        val end = min(copy.start + copy.samples.size, main.start + main.samples.size - lag)
+        if (end - start < MinWaveSamples) return null
+        var xx = 0.0
+        var yy = 0.0
+        for (t in start until end) {
+            val x = copy.samples[(t - copy.start).toInt()]
+            val y = main.samples[(t + lag - main.start).toInt()]
+            xx += x * x
+            yy += y * y
+        }
+        val quiet = MinWavePower * (end - start)
+        return if (xx > quiet && yy > quiet) (10 * log10(xx / yy)).toFloat() else null
+    }
+
     // lines the copy up against the main by where the notes start, which two masters share even when their tone doesn't, then says how much louder the copy is
-    fun compare(main: List<SpectrumFrame>, copy: List<SpectrumFrame>): CopyMatch? {
+    fun compare(main: List<SpectrumFrame>, copy: List<SpectrumFrame>, waveLagMs: Double? = null, waveLevelDb: Float? = null): CopyMatch? {
+        if (waveLagMs != null) return CopyMatch(waveLagMs, sure = true, levelDb = waveLevelDb ?: levelDiff(main, copy, waveLagMs.roundToLong()))
         val mainOnsets = onsets(main)
         val copyOnsets = onsets(copy)
         if (mainOnsets.size < MinOnsets || copyOnsets.size < MinOnsets) return null
@@ -98,7 +168,7 @@ internal object QualityAutoUpgrade {
         if (bestScore < 0f) return null
         val sure = bestScore >= MinScore && (abs(best) <= SameMs || bestScore - nearScore >= ClearMargin)
         val usedLag = if (sure) best else 0L
-        return CopyMatch(lagMs = usedLag, sure = sure, levelDb = levelDiff(main, copy, usedLag))
+        return CopyMatch(lagMs = usedLag.toDouble(), sure = sure, levelDb = levelDiff(main, copy, usedLag))
     }
 
     // how much louder each frame got than the one before, summed over the bands
