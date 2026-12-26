@@ -26,6 +26,7 @@ import com.mochyy.mochymusic.constants.CanvasThumbnailAnimationKey
 import com.mochyy.mochymusic.constants.CanvasWifiOnlyKey
 import com.mochyy.mochymusic.constants.DisableVideoAutoplayKey
 import com.mochyy.mochymusic.constants.KeepCanvasesKey
+import com.mochyy.mochymusic.constants.KeepScreenOnInLyricsKey
 import com.mochyy.mochymusic.constants.IslandLyricsLeadKey
 import com.mochyy.mochymusic.constants.NotificationLyricsKey
 import com.mochyy.mochymusic.constants.LyricsHighBloomKey
@@ -115,6 +116,7 @@ private fun lyricsItems(): List<SettingsItem> {
     val (youtubeTranslations, onYoutubeTranslationsChange) = rememberPreference(YouTubeCaptionTranslationKey, defaultValue = true)
     val (syncLyricsToVideo, onSyncLyricsToVideoChange) = rememberPreference(SyncLyricsToVideoKey, defaultValue = true)
     val (romanizeAsMain, onRomanizeAsMainChange) = rememberPreference(LyricsRomanizeAsMainKey, defaultValue = false)
+    val (keepScreenOnInLyrics, onKeepScreenOnInLyricsChange) = rememberPreference(KeepScreenOnInLyricsKey, defaultValue = false)
     val (highBloom, onHighBloomChange) = rememberPreference(LyricsHighBloomKey, defaultValue = true)
     val (softLight, onSoftLightChange) = rememberPreference(LyricsSoftLightKey, defaultValue = true)
     val (lyricsStyle) = rememberEnumPreference(LyricsMotionStyleKey, defaultValue = LyricsMotionStyle.MOTION)
@@ -144,6 +146,13 @@ private fun lyricsItems(): List<SettingsItem> {
             icon = painterResource(R.drawable.lyrics),
             checked = romanizeAsMain,
             onCheckedChange = onRomanizeAsMainChange,
+        ),
+        switchItem(
+            key = "Keep screen on in lyrics",
+            title = stringResource(R.string.settings_keep_screen_on_in_lyrics),
+            icon = painterResource(R.drawable.lock_open),
+            checked = keepScreenOnInLyrics,
+            onCheckedChange = onKeepScreenOnInLyricsChange,
         ),
         // only the shaded lyric styles have a bloom to make softer
         switchItem(

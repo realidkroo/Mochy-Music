@@ -91,6 +91,8 @@ val MixWithOtherAppsKey = booleanPreferencesKey("mixWithOtherApps")
 val ResumeOnBluetoothConnectKey = booleanPreferencesKey("resumeOnBluetoothConnect")
 val StopPlaybackOnTaskRemovedKey = booleanPreferencesKey("stopPlaybackOnTaskRemoved")
 val KeepScreenOn = booleanPreferencesKey("keepScreenOn")
+// keeps the screen awake only while lyrics are open and playing
+val KeepScreenOnInLyricsKey = booleanPreferencesKey("keepScreenOnInLyrics")
 // there's no limit to the larp
 val LarpModeKey = booleanPreferencesKey("larpMode")
 val LarpLevelKey = stringPreferencesKey("larpLevel")
