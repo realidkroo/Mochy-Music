@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -936,6 +937,20 @@ internal val SkinAlign.textAlign: TextAlign
         SkinAlign.Center -> TextAlign.Center
         SkinAlign.End -> TextAlign.End
     }
+
+// lyrics take their side from the song: start is the right edge for one in arabic, hebrew..., for its latin lines and translations too
+internal fun SkinAlign.lyricTextAlign(rtl: Boolean): TextAlign = when (this) {
+    SkinAlign.Start -> if (rtl) TextAlign.Right else TextAlign.Left
+    SkinAlign.Center -> TextAlign.Center
+    SkinAlign.End -> if (rtl) TextAlign.Left else TextAlign.Right
+}
+
+// the edge a lyric line grows from, the one it sits on
+internal fun SkinAlign.lyricOrigin(rtl: Boolean): TransformOrigin = when (lyricTextAlign(rtl)) {
+    TextAlign.Left -> TransformOrigin(0f, 0.5f)
+    TextAlign.Right -> TransformOrigin(1f, 0.5f)
+    else -> TransformOrigin(0.5f, 0.5f)
+}
 
 private val NoLyrics = StyleLyrics(null, emptyList())
 // the uniforms that need the lyrics loaded even when no block shows them

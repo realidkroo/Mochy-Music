@@ -465,9 +465,7 @@ private fun BoxScope.DeckCard(
                     val target: Offset
                     val grow: Float
                     if (page == PlayerPage.LYRICS) {
-                        source = morph.cardLyricAnchor.let {
-                            if (it.isSpecified()) Offset(it.x - morph.cardLyricScroll, it.y) else it
-                        }
+                        source = morph.cardLyricStart
                         target = morph.pageLyricAnchor
                         grow = 1f / CardToPageLyricScale
                     } else {

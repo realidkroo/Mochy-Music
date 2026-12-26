@@ -95,6 +95,7 @@ import com.mochyy.mochymusic.ui.player.buildLyricRows
 import com.mochyy.mochymusic.ui.player.lineLook
 import com.mochyy.mochymusic.ui.player.lyricAnchorIndex
 import com.mochyy.mochymusic.ui.player.recenterEasingFor
+import com.mochyy.mochymusic.ui.player.rememberLyricsMirrored
 import com.mochyy.mochymusic.ui.player.styles.smooth
 import com.mochyy.mochymusic.ui.player.tickerSlot
 import com.mochyy.mochymusic.ui.player.usesAgentAlignment
@@ -265,6 +266,7 @@ internal fun VideoRegularLyrics(
         }.distinctUntilChanged()
     }.collectAsState(initial = -1)
     val useAgents = remember(lines) { usesAgentAlignment(lines) }
+    val mirrored = rememberLyricsMirrored(lines)
 
     // the line flies only into the row the lyrics pane rests on; anything else (a gap, the queue) just fades across
     val flying = if (
@@ -274,8 +276,8 @@ internal fun VideoRegularLyrics(
     if (!usable) return
 
     val alignment = when (slot.kind) {
-        TickerSlot.LINE -> lines.getOrNull(slot.index)?.let { alignmentFor(it, useAgents) } ?: LyricsAlignment.START
-        else -> lines.getOrNull(slot.index + 1)?.let { alignmentFor(it, useAgents) } ?: LyricsAlignment.START
+        TickerSlot.LINE -> lines.getOrNull(slot.index)?.let { alignmentFor(it, useAgents, mirrored) } ?: LyricsAlignment.START
+        else -> lines.getOrNull(slot.index + 1)?.let { alignmentFor(it, useAgents, mirrored) } ?: LyricsAlignment.START
     }
     val currentAlignment by rememberUpdatedState(alignment)
     val density = LocalDensity.current
@@ -377,6 +379,7 @@ internal fun VideoRegularLyrics(
                         current = current,
                         lines = lines,
                         useAgents = useAgents,
+                        mirrored = mirrored,
                         leaving = leaving,
                         look = look,
                         frame = frame,
@@ -396,6 +399,7 @@ private fun BoxScope.RegularSlot(
     current: TickerSlot,
     lines: List<LyricsEntry>,
     useAgents: Boolean,
+    mirrored: Boolean,
     leaving: Boolean,
     look: VideoLyricLook,
     frame: VideoFrame,
@@ -406,7 +410,7 @@ private fun BoxScope.RegularSlot(
     when (current.kind) {
         TickerSlot.LINE -> {
             val entry = lines.getOrNull(current.index) ?: return
-            val alignment = alignmentFor(entry, useAgents)
+            val alignment = alignmentFor(entry, useAgents, mirrored)
             VideoLyricRow(
                 entry = entry,
                 // the line leaving dims on its way out, as a sung line does on the lyrics page
@@ -425,7 +429,7 @@ private fun BoxScope.RegularSlot(
         TickerSlot.GAP -> {
             val startMs = if (current.index < 0) 0L else LyricsUtils.lineEndMs(lines, current.index)
             val endMs = lines.getOrNull(current.index + 1)?.time ?: startMs
-            val alignment = lines.getOrNull(current.index + 1)?.let { alignmentFor(it, useAgents) } ?: LyricsAlignment.START
+            val alignment = lines.getOrNull(current.index + 1)?.let { alignmentFor(it, useAgents, mirrored) } ?: LyricsAlignment.START
             LyricsInterludeDots(
                 startMs = startMs,
                 endMs = endMs,
@@ -433,6 +437,7 @@ private fun BoxScope.RegularSlot(
                 bloom = look.motion.shaded,
                 highBloom = look.highBloom,
                 alignment = alignment,
+                mirrored = mirrored,
                 modifier = Modifier.regularPlace(alignment, frame),
             )
         }
@@ -559,6 +564,7 @@ internal fun FollowingLyrics(
             derivedStateOf { activeInterludeOf(rows, progress.value.position + offsetState.value) }
         }
         val useAgents = remember(lines) { usesAgentAlignment(lines) }
+        val mirrored = rememberLyricsMirrored(lines)
         val anchorRow by remember(rowOfLine) { derivedStateOf { rowOfLine.getOrNull(anchorIndex) ?: -1 } }
 
         // opens already on the sung line, which has to be in place for the line flying in
@@ -692,8 +698,9 @@ internal fun FollowingLyrics(
                             highBloom = look.highBloom,
                             visible = activeInterlude == row.afterIndex,
                             collapseEasing = recenterEasingFor(look.motion),
-                            alignment = lines.getOrNull(row.afterIndex + 1)?.let { alignmentFor(it, useAgents) }
+                            alignment = lines.getOrNull(row.afterIndex + 1)?.let { alignmentFor(it, useAgents, mirrored) }
                                 ?: LyricsAlignment.CENTER,
+                            mirrored = mirrored,
                             modifier = Modifier.graphicsLayer {
                                 translationY = stagger.lagOf(listIndex)
                                 enter(listIndex)
@@ -714,7 +721,7 @@ internal fun FollowingLyrics(
                                 state = lineState.state,
                                 blurStage = if (userScrollingState.value || !look.blurAllowed) 0 else lineState.blurStage,
                                 positionProvider = positionProvider,
-                                alignment = alignmentFor(row.entry, useAgents),
+                                alignment = alignmentFor(row.entry, useAgents, mirrored),
                                 look = look,
                                 suppressEffects = userScrollingState.value,
                                 onClick = {

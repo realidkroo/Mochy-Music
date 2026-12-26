@@ -332,8 +332,12 @@ class CardMorphState {
     var pageLyricAnchor by mutableStateOf(Offset.Unspecified)
     var pageArtAnchor by mutableStateOf(Offset.Unspecified)
 
-    /** How far the card's lyric is slid left right now (px), so its origin can be found. */
+    /** How far left of [cardLyricAnchor] the card's lyric starts right now (px); a right to left one starts at its right end, so it's negative. */
     var cardLyricScroll = 0f
+
+    /** Where the card's lyric starts on screen right now. */
+    val cardLyricStart: Offset
+        get() = cardLyricAnchor.let { if (it == Offset.Unspecified) it else Offset(it.x - cardLyricScroll, it.y) }
 }
 
 /** Card lyric size over page lyric size (the active line is drawn 6% up). */
