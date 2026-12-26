@@ -97,6 +97,38 @@ class NavidromeModuleTest {
                     }
                     """.trimIndent(),
                 )
+                "/rest/getSong.view" in u -> jsonOk(
+                    """
+                    "song":{"id":"tr-99","title":"Wait","artist":"M83","artistId":"ar-1","album":"Hurry Up, We're Dreaming","albumId":"al-1","duration":343,"suffix":"flac","bitRate":1040,"samplingRate":96000,"bitDepth":24,"coverArt":"al-1"}
+                    """.trimIndent(),
+                )
+                "/rest/getArtists.view" in u -> jsonOk(
+                    """
+                    "artists":{"index":[{"name":"M","artist":[{"id":"ar-1","name":"M83","albumCount":3,"coverArt":"ar-1"}]}]}
+                    """.trimIndent(),
+                )
+                "/rest/getArtist.view" in u -> jsonOk(
+                    """
+                    "artist":{"id":"ar-1","name":"M83","albumCount":1,"coverArt":"ar-1","album":[{"id":"al-1","name":"Hurry Up, We're Dreaming","artist":"M83","artistId":"ar-1","songCount":22,"year":2011,"coverArt":"al-1"}]}
+                    """.trimIndent(),
+                )
+                "/rest/getAlbum.view" in u -> jsonOk(
+                    """
+                    "album":{"id":"al-1","name":"Hurry Up, We're Dreaming","artist":"M83","artistId":"ar-1","songCount":1,"year":2011,"coverArt":"al-1","song":[{"id":"tr-1","title":"Midnight City","artist":"M83","artistId":"ar-1","album":"Hurry Up, We're Dreaming","albumId":"al-1","duration":243,"track":2,"suffix":"flac","coverArt":"al-1"}]}
+                    """.trimIndent(),
+                )
+                "/rest/getSongsByGenre.view" in u -> jsonOk(
+                    """
+                    "songsByGenre":{"song":[{"id":"tr-1","title":"Midnight City","artist":"M83","album":"Hurry Up, We're Dreaming","duration":243,"genre":"Electronic","coverArt":"al-1"}]}
+                    """.trimIndent(),
+                )
+                "/rest/getLyricsBySongId.view" in u -> jsonOk(
+                    """
+                    "lyricsList":{"structuredLyrics":[{"synced":true,"line":[{"start":12340,"value":"Waiting in a car"},{"start":15600,"value":"Waiting for a ride in the dark"}]}]}
+                    """.trimIndent(),
+                )
+                "/rest/scrobble.view" in u -> jsonOk(""""ignored":true""")
+                "/rest/deletePlaylist.view" in u -> jsonOk(""""ignored":true""")
                 "/rest/star.view" in u || "/rest/unstar.view" in u || "/rest/updatePlaylist.view" in u -> jsonOk(""""ignored":true""")
                 "/rest/createPlaylist.view" in u -> jsonOk(""""playlist":{"id":"pl-2","name":"Late Night"}""")
                 else -> jsonOk(""""ignored":true""")
@@ -125,6 +157,41 @@ class NavidromeModuleTest {
         assertTrue(stream.url.contains("format=raw"))
         assertTrue(stream.url.contains("t=") && stream.url.contains("s="))
 
+        // direct Navidrome ID resolution uses getSong.view + transcoded quality sets estimateContentLength=true
+        val directResolved = mod.resolve(
+            TrackQuery(title = "Wait", artists = listOf("M83"), videoId = NavidromeModule.songMediaId("tr-99")),
+            mapOf(NavidromeModule.ChoiceQuality to NavidromeModule.OptionMp3_320),
+        )
+        assertTrue(directResolved is ResolveResult.Found)
+        val mp3Stream = (directResolved as ResolveResult.Found).stream
+        assertEquals("MP3", mp3Stream.codec)
+        assertTrue(mp3Stream.url.contains("format=mp3"))
+        assertTrue(mp3Stream.url.contains("maxBitRate=320"))
+        assertTrue(mp3Stream.url.contains("estimateContentLength=true"))
+        assertTrue(host.requests.any { "/rest/getSong.view" in it && "id=tr-99" in it })
+
+        // synced lyrics via OpenSubsonic getLyricsBySongId.view
+        val lyrics = mod.lyrics(TrackQuery(title = "Midnight City", artists = listOf("M83"), videoId = NavidromeModule.songMediaId("tr-1")))
+        assertTrue(lyrics != null && "[00:12.34]Waiting in a car" in lyrics)
+
+        // scrobbling (Now Playing + submission)
+        assertTrue(mod.scrobble("tr-1", submission = false))
+        assertTrue(mod.scrobble("tr-1", submission = true, timeMs = 1_700_000_000_000L))
+        assertTrue(host.requests.any { "/rest/scrobble.view" in it && "submission=false" in it })
+        assertTrue(host.requests.any { "/rest/scrobble.view" in it && "submission=true" in it && "time=1700000000000" in it })
+
+        // rich library browsing + deterministic cover art URLs
+        val artists = mod.allArtists()
+        assertEquals(1, artists.size)
+        assertEquals("M83", artists[0].name)
+        val artistDetail = mod.artistDetail("ar-1")
+        assertEquals(1, artistDetail?.albums?.size)
+        val albumDetail = mod.albumDetail("al-1")
+        assertEquals(1, albumDetail?.songs?.size)
+        val genreSongs = mod.songsByGenre("Electronic")
+        assertEquals(1, genreSongs.size)
+        assertEquals(artists[0].coverArtUrl, artistDetail?.coverArtUrl)
+
         val search = mod.search("Midnight City", 10)
         assertEquals(1, search.tracks.size)
         assertEquals(1, search.albums.size)
@@ -140,11 +207,13 @@ class NavidromeModuleTest {
 
         val shelves = mod.personalizedShelves()
         assertTrue(shelves.any { it.id == "navidrome:recent" })
-        assertTrue(shelves.any { it.id == "navidrome:random" })
+        assertTrue(shelves.any { it.id == "navidrome:starred" })
+        assertTrue(shelves.none { it.id == "navidrome:random" })
 
         assertTrue(mod.setTrackLiked("tr-1", true))
         assertEquals("pl-2", mod.createServicePlaylist("Late Night")?.id)
         assertTrue(mod.renameServicePlaylist("pl-2", "Night Drive"))
         assertTrue(mod.addTracksToPlaylist("pl-2", listOf("tr-1")))
+        assertTrue(mod.deleteServicePlaylist("pl-2"))
     }
 }

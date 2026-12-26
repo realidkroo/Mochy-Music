@@ -209,10 +209,19 @@ class ServiceSyncEngine @Inject constructor(
         }
     }
 
-    /** two-way write: pushes a Like/Unlike action from Mochy back to signed-in Spotify, Apple Music & Navidrome accounts */
+    /** two-way write: pushes a Like/Unlike action from Mochy back to signed-in Navidrome / service accounts */
     fun pushLikeBySongIdIfEnabled(song: SongEntity) {
-        if (song.isLocal || !context.isInternetConnected()) return
+        if (song.isLocal || com.mochyy.mochymusic.utils.OfflineMode.isOn) return
         scope.launch {
+            val navId = com.mochyy.mochymusic.module.navidrome.NavidromeModule.extractSongId(song.id)
+            if (navId != null && ServiceIntegrationBackend.isSignedIn(ServiceIds.NAVIDROME)) {
+                if (context.dataStore.get(keysFor(ServiceIds.NAVIDROME).syncLikes, true)) {
+                    ServiceIntegrationBackend.module(ServiceIds.NAVIDROME)?.let { mod ->
+                        runCatching { mod.setTrackLiked(navId, song.liked) }
+                    }
+                }
+                return@launch
+            }
             val full = database.song(song.id).firstOrNull()
             val artists = full?.artists?.map { it.name }.orEmpty()
             val album = full?.album?.title ?: song.albumName
@@ -230,10 +239,11 @@ class ServiceSyncEngine @Inject constructor(
         liked: Boolean,
         importedFrom: Set<String> = emptySet(),
     ) {
-        if (!context.isInternetConnected()) return
+        if (com.mochyy.mochymusic.utils.OfflineMode.isOn) return
         scope.launch {
             SupportedServices.forEach { serviceId ->
-                if (!ServiceIntegrationBackend.isSignedIn(serviceId) || !AppRoutes.syncsTo(serviceId)) return@forEach
+                if (!ServiceIntegrationBackend.isSignedIn(serviceId)) return@forEach
+                if (serviceId != ServiceIds.NAVIDROME && !AppRoutes.syncsTo(serviceId)) return@forEach
                 if (!context.dataStore.get(keysFor(serviceId).syncLikes, true)) return@forEach
                 if (keptOut(serviceId, importedFrom)) return@forEach
                 val mod = ServiceIntegrationBackend.module(serviceId) ?: return@forEach
@@ -246,12 +256,13 @@ class ServiceSyncEngine @Inject constructor(
 
     /** two-way write: pushes a local rename of a service-linked playlist back to the remote service */
     fun pushPlaylistRenameIfLinked(playlistId: String, newName: String) {
-        if (!context.isInternetConnected()) return
+        if (com.mochyy.mochymusic.utils.OfflineMode.isOn) return
         scope.launch {
             val imported = database.getImportedPlaylist(playlistId) ?: return@launch
             val remoteId = imported.remoteId ?: return@launch
             val serviceId = serviceIdForImportKey(imported.source) ?: return@launch
-            if (!ServiceIntegrationBackend.isSignedIn(serviceId) || !AppRoutes.syncsTo(serviceId)) return@launch
+            if (!ServiceIntegrationBackend.isSignedIn(serviceId)) return@launch
+            if (serviceId != ServiceIds.NAVIDROME && !AppRoutes.syncsTo(serviceId)) return@launch
             if (!context.dataStore.get(keysFor(serviceId).syncPlaylists, true)) return@launch
             ServiceIntegrationBackend.module(serviceId)?.let { mod ->
                 runCatching { mod.renameServicePlaylist(remoteId, newName) }
@@ -261,16 +272,20 @@ class ServiceSyncEngine @Inject constructor(
 
     /** two-way write: pushes newly added songs in a service-linked playlist back to the remote service */
     fun pushPlaylistTracksAddedIfLinked(playlistId: String, songs: List<MediaMetadata>) {
-        if (songs.isEmpty() || !context.isInternetConnected()) return
+        if (songs.isEmpty() || com.mochyy.mochymusic.utils.OfflineMode.isOn) return
         scope.launch {
             val imported = database.getImportedPlaylist(playlistId) ?: return@launch
             val remoteId = imported.remoteId ?: return@launch
             val serviceId = serviceIdForImportKey(imported.source) ?: return@launch
-            if (!ServiceIntegrationBackend.isSignedIn(serviceId) || !AppRoutes.syncsTo(serviceId)) return@launch
+            if (!ServiceIntegrationBackend.isSignedIn(serviceId)) return@launch
+            if (serviceId != ServiceIds.NAVIDROME && !AppRoutes.syncsTo(serviceId)) return@launch
             if (!context.dataStore.get(keysFor(serviceId).syncPlaylists, true)) return@launch
             val mod = ServiceIntegrationBackend.module(serviceId) ?: return@launch
             val sending = songs.filterNot { keptOut(serviceId, database.importSourcesOf(it.id).toSet()) }
             val remoteTrackIds = sending.mapNotNull { song ->
+                if (serviceId == ServiceIds.NAVIDROME) {
+                    com.mochyy.mochymusic.module.navidrome.NavidromeModule.extractSongId(song.id)?.let { return@mapNotNull it }
+                }
                 val link = runCatching {
                     mod.matchTrackLink(
                         title = song.title,
@@ -284,6 +299,39 @@ class ServiceSyncEngine @Inject constructor(
             if (remoteTrackIds.isNotEmpty()) {
                 runCatching { mod.addTracksToPlaylist(remoteId, remoteTrackIds) }
             }
+        }
+    }
+
+    /** two-way write: removes songs from a service-linked playlist on Navidrome */
+    fun pushPlaylistTracksRemovedIfLinked(playlistId: String, songIds: List<String>) {
+        if (songIds.isEmpty() || com.mochyy.mochymusic.utils.OfflineMode.isOn) return
+        scope.launch {
+            val imported = database.getImportedPlaylist(playlistId) ?: return@launch
+            val remoteId = imported.remoteId ?: return@launch
+            val serviceId = serviceIdForImportKey(imported.source) ?: return@launch
+            if (!ServiceIntegrationBackend.isSignedIn(serviceId)) return@launch
+            if (!context.dataStore.get(keysFor(serviceId).syncPlaylists, true)) return@launch
+            val mod = ServiceIntegrationBackend.module(serviceId) ?: return@launch
+            val remoteIds = songIds.mapNotNull { id ->
+                com.mochyy.mochymusic.module.navidrome.NavidromeModule.extractSongId(id)
+            }
+            if (remoteIds.isNotEmpty()) {
+                runCatching { mod.removeTracksFromPlaylist(remoteId, remoteIds) }
+            }
+        }
+    }
+
+    /** two-way write: deletes a Navidrome-linked playlist on the server */
+    fun pushPlaylistDeletedIfLinked(playlistId: String) {
+        if (com.mochyy.mochymusic.utils.OfflineMode.isOn) return
+        scope.launch {
+            val imported = database.getImportedPlaylist(playlistId) ?: return@launch
+            val remoteId = imported.remoteId ?: return@launch
+            val serviceId = serviceIdForImportKey(imported.source) ?: return@launch
+            if (serviceId != ServiceIds.NAVIDROME || !ServiceIntegrationBackend.isSignedIn(serviceId)) return@launch
+            if (!context.dataStore.get(keysFor(serviceId).syncPlaylists, true)) return@launch
+            val nav = ServiceIntegrationBackend.module(serviceId) as? com.mochyy.mochymusic.module.navidrome.NavidromeModule ?: return@launch
+            runCatching { nav.deleteServicePlaylist(remoteId) }
         }
     }
 

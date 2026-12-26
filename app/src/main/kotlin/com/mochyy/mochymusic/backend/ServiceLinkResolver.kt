@@ -56,8 +56,10 @@ object ServiceLinkResolver {
         return url
     }
 
-    /** a song's id inside a service link: apple music puts it in ?i= after the album, spotify and the rest end the path with it */
+    /** a song's id inside a service link: handles navidrome hash-router urls, apple music ?i=, and standard path endings */
     fun trackIdOf(url: String): String? {
+        com.mochyy.mochymusic.module.navidrome.NavidromeModule.extractSongId(url)?.let { return it }
+        Regex("#/(?:song|album|artist|playlist)/([^/?#]+)").find(url)?.groupValues?.get(1)?.let { return it }
         Regex("[?&]i=([^&#]+)").find(url)?.groupValues?.get(1)?.let { return it }
         return url.substringBefore('?').substringBefore('#').trimEnd('/').substringAfterLast('/').takeIf { it.isNotBlank() }
     }
@@ -71,6 +73,7 @@ object ServiceLinkResolver {
         url.contains("open.spotify.com", ignoreCase = true) -> "Spotify"
         url.contains("music.apple.com", ignoreCase = true) -> "Apple Music"
         url.contains("music.youtube.com", ignoreCase = true) -> "YouTube Music"
+        url.contains("/app/#/", ignoreCase = true) -> "Navidrome"
         else -> null
     }
 

@@ -516,7 +516,11 @@ constructor(
             artists = song.artists.map { it.name },
             album = song.song.albumName ?: song.album?.title,
             durationMs = song.song.duration.takeIf { it > 0 }?.times(1000L),
-            videoId = youtubeIdOrNull(mediaId),
+            videoId = if (com.mochyy.mochymusic.module.navidrome.NavidromeModule.extractSongId(mediaId) != null) {
+                mediaId
+            } else {
+                youtubeIdOrNull(mediaId)
+            },
         )
         val route = runBlocking(Dispatchers.IO) {
             if (mediaId.startsWith(com.mochyy.mochymusic.modules.web.ProviderCatalog.prefix)) {
