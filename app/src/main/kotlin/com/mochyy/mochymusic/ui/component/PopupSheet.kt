@@ -665,7 +665,7 @@ private fun BoxWithConstraintsScope.PopupSheetFrame(
             .align(if (centred || effectiveFloating) Alignment.Center else Alignment.BottomCenter)
             // lifts the sheet clear of the keyboard before the size cap on phones so sheets with text fields get the full safe space
             .imePadding()
-            .then(sheetSizeModifier(centred, effectiveFloating, frame.fixedPortraitAspect))
+            .then(sheetSizeModifier(metrics.isTablet, effectiveFloating, frame.fixedPortraitAspect))
             .onSizeChanged {
                 frame.widthPx = it.width.toFloat()
                 frame.heightPx = it.height.toFloat()
@@ -756,13 +756,14 @@ private fun BoxWithConstraintsScope.sheetSizeModifier(
     fixedPortraitAspect: Float? = null,
 ): Modifier {
     val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val effectiveMaxW = if (isTablet) 580.dp else FloatingMaxWidth
     if (fixedPortraitAspect != null) {
         val statusBar = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
         val topGap = maxOf(statusBar, FloatingMargin)
         return when {
             maxHeight < FixedPortraitMinHeight -> {
                 // too short (e.g. phone in landscape): fixed compact centred card for the rotate prompt
-                val w = minOf(maxWidth - 48.dp, FloatingMaxWidth).coerceAtLeast(220.dp)
+                val w = minOf(maxWidth - 48.dp, effectiveMaxW).coerceAtLeast(220.dp)
                 val h = minOf(maxHeight - topGap - FloatingMargin * 2, 260.dp).coerceAtLeast(150.dp)
                 Modifier
                     .padding(top = topGap, bottom = FloatingMargin)
@@ -794,12 +795,12 @@ private fun BoxWithConstraintsScope.sheetSizeModifier(
         // centred between the status bar and the bottom margin, matching layoutTop
         Modifier
             .padding(top = maxOf(statusBar, FloatingMargin), bottom = FloatingMargin)
-            .widthIn(max = FloatingMaxWidth)
+            .widthIn(max = effectiveMaxW)
             .fillMaxWidth()
             .heightIn(max = room.coerceAtLeast(0.dp))
     } else if (isTablet) {
         Modifier
-            .widthIn(max = 460.dp)
+            .widthIn(max = 580.dp)
             .fillMaxHeight(0.84f)
     } else {
         // on short screens 86% reaches the status bar once a covered sheet peeks above this one, so keep the whole stack below it and clear of the keyboard

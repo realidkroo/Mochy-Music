@@ -12,6 +12,8 @@ data class TransportState(
     val canSkipNext: Boolean = true,
     val canSkipPrevious: Boolean = true,
     val playbackState: Int = Player.STATE_IDLE,
+    val abRepeatA: Long? = null,
+    val abRepeatB: Long? = null,
 )
 
 @Immutable

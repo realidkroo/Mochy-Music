@@ -303,6 +303,9 @@ fun SongMenu(
                 if (!song.song.isLocal) SheetDownloadCard(
                     downloadState = download?.state,
                     onDownload = {
+                        database.transaction {
+                            insert(song.toMediaMetadata())
+                        }
                         val downloadRequest = DownloadRequest
                             .Builder(song.id, song.id.toUri())
                             .setCustomCacheKey(song.id)
