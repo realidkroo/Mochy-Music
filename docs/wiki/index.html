@@ -749,6 +749,59 @@
 <tr><td><code>startup</code></td><td>cold launch boot screen (capped aroud 5s, tap skips) : runs <code>shader</code> for <code>power</code> ms (0 to 2500, with <code>progress</code> 0 to 1), types up to 12 <code>lines</code> (48 chars each) evry <code>type</code> ms (4 to 120), holds <code>hold</code> ms, then opnes teh app</td></tr>
 </table></div>
 
+<h2 id="modules-look--controls">Switches, sliders and dialogs (<code>theme.controls</code>)</h2>
+<p>each one you write replaces mochy's across the whole app, and each one you leave out stays mochy's. sizes are dp, colors are hex, <code>accent</code>, <code>ink</code> or <code>"$key|#fallback"</code>.</p>
+<pre><code class="json">"controls": {
+  "switch": {
+    "width": 64, "height": 28, "inset": 2, "thumbWidth": 40, "thumbHeight": 24,
+    "on": "$switchColor|#30D158", "off": "#5C787880", "swell": 1.5, "clear": 0.7,
+    "cases": [ { "when": "square", "corner": 8, "thumbCorner": 6 } ]
+  },
+  "select": { "style": "popup" }
+}</code></pre>
+<div class="tbl"><table>
+<tr><th>control</th><th>fields</th></tr>
+<tr><td><code>switch</code></td><td><code>width</code>, <code>height</code>, <code>inset</code>, <code>thumbWidth</code>, <code>thumbHeight</code>, <code>corner</code>, <code>thumbCorner</code>, <code>on</code>, <code>off</code>, <code>thumb</code>, <code>thumbOn</code>, <code>border</code>, <code>borderColor</code>, <code>borderOn</code>, <code>shadow</code>, <code>stiffness</code>, <code>damping</code>, <code>swell</code> (how much the thumb grows while it moves), <code>clear</code> (how see through it turns), <code>mark</code> (<code>line</code> or <code>dots</code>)</td></tr>
+<tr><td><code>slider</code></td><td><code>track</code>, <code>trackHeld</code>, <code>corner</code>, <code>on</code>, <code>off</code>, <code>thumbWidth</code>, <code>thumbHeight</code>, <code>thumbCorner</code>, <code>thumb</code>, <code>shadow</code>, <code>swell</code>, <code>clear</code></td></tr>
+<tr><td><code>segments</code></td><td><code>height</code>, <code>corner</code>, <code>inset</code>, <code>fill</code>, <code>pill</code>, <code>ink</code>, <code>inkOn</code>, <code>size</code>, <code>weight</code>, <code>weightOn</code>, <code>border</code>, <code>borderColor</code>, <code>shadow</code></td></tr>
+<tr><td><code>select</code></td><td><code>style</code> is <code>popup</code> or <code>unroll</code>, plus <code>fill</code>, <code>ink</code>, <code>corner</code></td></tr>
+<tr><td><code>chips</code></td><td><code>height</code>, <code>corner</code>, <code>fill</code>, <code>fillOn</code>, <code>ink</code>, <code>inkOn</code>, <code>size</code>, <code>weight</code>, <code>border</code>, <code>borderColor</code></td></tr>
+<tr><td><code>dialog</code></td><td><code>width</code>, <code>corner</code>, <code>padding</code>, <code>fill</code>, <code>ink</code>, <code>align</code>, <code>titleSize</code>, <code>textSize</code>, <code>buttonHeight</code>, <code>buttonCorner</code>, <code>buttonFill</code>, <code>buttonInk</code>, <code>openFrom</code>, and <code>buttons: "even"</code> for buttons side by side</td></tr>
+</table></div>
+
+<h2 id="modules-look--settings-pages">The settings pages (<code>theme.settings</code>)</h2>
+<div class="tbl"><table>
+<tr><th>field</th><th>what it does</th></tr>
+<tr><td><code>front</code></td><td>the first settings page as a <code>list</code>, a <code>grid</code>, or <code>keep</code> for whatever the person picked</td></tr>
+<tr><td><code>card</code>, <code>corner</code>, <code>gap</code>, <code>border</code>, <code>borderColor</code></td><td>the cards rows sit on, <code>gap</code> is the space between two of them</td></tr>
+<tr><td><code>rowHeight</code>, <code>rowPadding</code>, <code>divider</code>, <code>dividerInset</code></td><td>the rows and the lines between them</td></tr>
+<tr><td><code>header</code>, <code>title</code>, <code>value</code></td><td><code>header</code> takes <code>upper</code>, <code>size</code>, <code>weight</code>, <code>ink</code>, <code>inset</code>, <code>title</code> takes <code>size</code>, <code>weight</code>, <code>ink</code>, <code>value</code> takes <code>size</code>, <code>ink</code> and <code>place</code> (<code>end</code> or <code>under</code>)</td></tr>
+<tr><td><code>icon</code></td><td><code>style</code> is <code>plain</code>, <code>tile</code>, <code>disc</code> or <code>none</code>, plus <code>size</code>, <code>ink</code>, <code>tile</code>, <code>corner</code>, <code>colors</code></td></tr>
+<tr><td><code>chevron</code>, <code>subOptions</code>, <code>bar</code></td><td><code>chevron</code> is true, false or <code>{ ink }</code>. <code>subOptions: "flat"</code> drops the pill around sub options. <code>bar</code> takes <code>title</code>, <code>size</code>, <code>large</code>, <code>button</code></td></tr>
+</table></div>
+
+<h2 id="modules-look--popup-menus">Menus that pop out of what you tap (<code>sheet.popup</code>)</h2>
+<p>menus can open as a small panel that grows out of the button or row you pressed, in place of a bottom sheet :</p>
+<pre><code class="json">"sheet": {
+  "popup": {
+    "menus": "$menus|popup", "pages": "sheet",
+    "width": 256, "corner": 30, "glass": 24, "fill": "#CC1C1C1E", "rim": "#1AFFFFFF", "dim": 0.3, "grow": "source",
+    "rows": { "height": 46, "iconSize": 21, "size": 17, "line": "#1AFFFFFF", "tiles": "tiles", "header": "compact" }
+  }
+}</code></pre>
+<div class="tbl"><table>
+<tr><th>field</th><th>what it does</th></tr>
+<tr><td><code>menus</code>, <code>pages</code></td><td><code>popup</code> or <code>sheet</code>, for menus and for bigger pages like the sleep timer</td></tr>
+<tr><td><code>width</code>, <code>pageWidth</code>, <code>maxHeight</code>, <code>corner</code>, <code>margin</code></td><td>the panel. <code>maxHeight</code> is a part of the screen, 0 to 1</td></tr>
+<tr><td><code>cover</code>, <code>gap</code></td><td><code>cover: false</code> opens beside the thing you tapped, <code>gap</code> dp away, instead of over it</td></tr>
+<tr><td><code>dim</code>, <code>glass</code>, <code>fill</code>, <code>rim</code>, <code>shadow</code></td><td>what the panel is made of. <code>glass</code> is the blur behind it in dp</td></tr>
+<tr><td><code>grow</code>, <code>stiffness</code>, <code>damping</code></td><td><code>source</code> grows out of the tap, <code>scale</code> grows in place, <code>fade</code> only fades</td></tr>
+<tr><td><code>rows</code></td><td><code>height</code>, <code>padding</code>, <code>corner</code>, <code>iconSize</code>, <code>gap</code>, <code>size</code>, <code>weight</code>, <code>ink</code>, <code>press</code>, <code>line</code>, <code>icon: "end"</code>, <code>tiles</code> (<code>tiles</code>, <code>rows</code>, <code>cards</code>) and <code>header</code> (<code>full</code>, <code>compact</code>, <code>hidden</code>)</td></tr>
+</table></div>
+
+<h2 id="modules-look--icons">Your own icons (<code>theme.icons</code>)</h2>
+<p>swap the icons in module pages by their name in mochy : <code>"icons": { "play": "images/play.png", "arrow_back": "images/back.png" }</code>. up to 80, and they're tinted like the ones they replace.</p>
+
 <h2 id="modules-look--example-retrocrt">Example : RetroCRT</h2>
 <p><code>RetroCRT</code> is a real whole app tehme built with these exact blocks : <code>theme.corners: "square"</code>, <code>theme.outline: 2</code>, mint phosphor <code>theme.colors</code>, a scanline <code>theme.cover</code> shader over covers and videos, a CRT <code>theme.screen</code> shader hooked up to sliders, flicker tap/page motion, a typed boot sequence, an app wide scanline font, and matching <code>player</code>, <code>bar</code> and <code>mini</code> layots. on phones below android 13, the shaders step aside cleanly while square corners, outlines, colors, flicker, font, playr and boot lines all keep working.</p>
 </article>
@@ -1135,7 +1188,7 @@ half4 main(float2 p) {
 }</code></pre>
 <div class="tbl"><table>
 <tr><th>feild</th><th>values &amp; defualts</th></tr>
-<tr><td><code>tabs</code></td><td>up to 6 tabs : bulit in names (<code>home</code>, <code>search</code>, <code>library</code>, <code>settings</code>), your own <code>page</code>, or any safe <code>route</code> (with optinal <code>icon</code>, <code>iconOn</code>, <code>label</code>)</td></tr>
+<tr><td><code>tabs</code></td><td>up to 7 tabs : bulit in names (<code>home</code>, <code>search</code>, <code>library</code>, <code>settings</code>), your own <code>page</code>, or any safe <code>route</code> (with optinal <code>icon</code>, <code>iconOn</code>, <code>label</code>)</td></tr>
 <tr><td><code>height</code>, <code>side</code>, <code>corner</code></td><td>40 to 72 dp (64), 0 to 48 dp (24), 0 to 40 dp (pill if omitted)</td></tr>
 <tr><td><code>glass</code>, <code>fill</code>, <code>colors</code>, <code>gradient</code></td><td>toggle glass behind the bar, plus color or gradient overlay</td></tr>
 <tr><td><code>labels</code>, <code>iconSize</code>, <code>color</code>, <code>active</code></td><td><code>never</code>, <code>selected</code> or <code>always</code>, icon size 14 to 40 dp (24), unlit and lit tint</td></tr>
@@ -1144,6 +1197,66 @@ half4 main(float2 p) {
 <tr><td><code>shader</code>, <code>uniforms</code></td><td>zip only agsl layer drawn over glass and under tabs. gets <code>size</code>, <code>time</code> (pauses when hidden), <code>density</code>, <code>tabs</code>, <code>selected</code>, <code>pill</code>, <code>pillShown</code>, <code>pillLift</code>, <code>pressed</code>, <code>accent</code> and <code>chrome</code></td></tr>
 <tr><td><code>collapse</code>, <code>pillOverflow</code>, <code>settingsInHeader</code></td><td>folds teh bar on scroll into an active tab circle + inline mini player pill + detached <code>standalone</code> circle, plus optinal lens bulge</td></tr>
 </table></div>
+
+<h2 id="modules-glass--bar-shape-and-material">Make the bar anything : material, shape, place</h2>
+<p>every value in <code>bar</code> can follow one of your settings. write <code>"$key|fallback"</code> for a value, or list <code>cases</code> that get laid over the bar while their <code>when</code> holds. so one module can offer a floating glass bar, a flat full width one and no bar at all :</p>
+<pre><code class="json">"bar": {
+  "tabs": ["home", { "tab": "search", "raise": 10, "fill": "accent", "size": 28 }, "library", "settings"],
+  "material": "glass", "labels": "$labels|always",
+  "cases": [
+    { "when": "style=wood", "material": "clear", "image": { "image": "images/wood.png", "fit": "tile" }, "border": 1, "borderColor": "#66FFFFFF" },
+    { "when": "style=edge", "edge": true, "height": 56 },
+    { "when": "style=small", "tabWidth": 60, "align": "end" },
+    { "when": "style=gone", "show": false, "handle": { "width": 120, "color": "accent" } }
+  ]
+}</code></pre>
+<div class="tbl"><table>
+<tr><th>field</th><th>what it does</th></tr>
+<tr><td><code>material</code></td><td><code>glass</code> (your <code>glass</code> shader or mochy's frost), <code>solid</code> (one flat color, set it with <code>fill</code>) or <code>clear</code> (nothing behind the tabs)</td></tr>
+<tr><td><code>image</code></td><td>a picture over the material : a path, or <code>{ image, fit, opacity }</code> with <code>fit</code> <code>cover</code>, <code>stretch</code> or <code>tile</code></td></tr>
+<tr><td><code>border</code>, <code>borderColor</code>, <code>overflow</code></td><td>a line around the bar (0 to 8 dp), and <code>overflow: true</code> lets tabs stick out of its shape</td></tr>
+<tr><td><code>width</code>, <code>tabWidth</code>, <code>align</code></td><td>the whole bar's width in dp, or a width per tab so it's only as wide as it needs. <code>align</code> puts it at <code>start</code>, <code>center</code> or <code>end</code></td></tr>
+<tr><td><code>edge</code>, <code>room</code></td><td><code>edge: true</code> sticks it to the bottom, running under the gesture bar. <code>room</code> is how much of the screen is kept free for it (0 to 140 dp, 80 by default), so set it for bars taller than 72 dp</td></tr>
+<tr><td><code>show</code>, <code>handle</code></td><td><code>show: false</code> removes the bar. a small handle stays (<code>width</code>, <code>height</code>, <code>color</code>), and a tap or swipe up on it lists the tabs</td></tr>
+<tr><td><code>labelSize</code>, <code>labelWeight</code></td><td>the words under the icons, 7 to 18 sp</td></tr>
+<tr><td>per tab</td><td><code>size</code>, <code>color</code>, <code>active</code>, <code>fill</code>, <code>corner</code>, <code>raise</code> (-24 to 40 dp up) and its own <code>motion</code></td></tr>
+<tr><td>tabs that do something</td><td><code>{ "action": "playPause" }</code>, also <code>previous</code>, <code>next</code>, <code>like</code>, <code>shuffle</code>, <code>repeat</code>, <code>openPlayer</code> and <code>back</code></td></tr>
+<tr><td><code>blocks</code></td><td>your own layout in a row in place of the tabs, made of the same blocks as <code>mini</code>. it needs a <code>home</code> and a <code>settings</code> button without a <code>when</code>, or mochy keeps the tabs</td></tr>
+</table></div>
+<p>a bar with <code>edge</code>, its own width or <code>blocks</code> doesn't use <code>collapse</code>.</p>
+
+<h2 id="modules-glass--bar-animations">Bar animations : idle, taps, scrolling, music</h2>
+<p><code>motion</code> moves the whole bar, <code>tabMotion</code> moves each tab, and a <code>motion</code> inside one tab is only for that tab. all three take the same things :</p>
+<pre><code class="json">"bar": {
+  "idleAfter": 3000,
+  "motion": {
+    "idle": { "keyframes": "float", "duration": 3600, "after": 3000 },
+    "loop": [
+      { "keyframes": "thump", "clock": "bass", "when": "@playing" },
+      { "keyframes": "lean", "clock": "speed", "over": 3000 }
+    ],
+    "on": { "scrollDown": "squash", "song": { "keyframes": "jelly", "duration": 500 } },
+    "states": { "@down": { "y": 110 }, "@past=600": { "scale": 0.9 } },
+    "transition": "spring", "origin": "bottom", "mini": 0.62
+  },
+  "tabMotion": { "stagger": 20, "on": { "show": "rise", "tap": "press", "tab": "pop" } },
+  "keyframes": {
+    "thump": { "0%": { "scale": 1 }, "100%": { "scale": 1.04 } },
+    "lean": { "0%": { "rotateX": 0 }, "100%": { "rotateX": 14 } }
+  }
+}</code></pre>
+<div class="tbl"><table>
+<tr><th>part</th><th>what goes in it</th></tr>
+<tr><td><code>idle</code></td><td>a loop that starts once nothing has been touched for <code>after</code> ms, and eases out on the next touch</td></tr>
+<tr><td><code>loop</code></td><td>loops that keep going. <code>clock</code> is <code>time</code>, the music (<code>level</code>, <code>bass</code>, <code>mid</code>, <code>treble</code>) or the page : <code>scroll</code> (how far down it is), <code>pull</code> (how far down since you last scrolled up), <code>speed</code> or <code>fold</code>. <code>over</code> is how many dp until 100% (dp per second for <code>speed</code>)</td></tr>
+<tr><td><code>on</code></td><td>one shot animations : <code>tab</code>, <code>tap</code>, <code>scrollDown</code>, <code>scrollUp</code>, <code>top</code>, <code>end</code>, <code>idle</code>, <code>wake</code>, <code>fold</code>, <code>unfold</code>, <code>song</code>, <code>play</code>, <code>pause</code>, <code>show</code></td></tr>
+<tr><td><code>states</code></td><td>a pose held while something is true : <code>@top</code>, <code>@end</code>, <code>@down</code>, <code>@up</code>, <code>@moving</code>, <code>@past=200</code>, <code>@idle</code>, <code>@folded</code>, <code>@playing</code>, <code>@paused</code>, <code>@song</code>, <code>@tab=home</code>, <code>@page=album</code>, <code>@selected</code>. put <code>!</code> in front for the opposite</td></tr>
+<tr><td>pose values</td><td><code>x</code>, <code>y</code>, <code>scale</code>, <code>scaleX</code>, <code>scaleY</code>, <code>rotate</code>, <code>rotateX</code>, <code>rotateY</code>, <code>opacity</code>, <code>blur</code></td></tr>
+<tr><td>ready made</td><td><code>float</code>, <code>breathe</code>, <code>sway</code>, <code>pulse</code>, <code>wobble</code>, <code>bounce</code>, <code>pop</code>, <code>press</code>, <code>squash</code>, <code>stretch</code>, <code>jelly</code>, <code>shake</code>, <code>spin</code>, <code>flip</code>, <code>sink</code>, <code>shrink</code>, <code>fade</code>, <code>rise</code></td></tr>
+<tr><td><code>mini</code></td><td>how much of the bar's up and down the mini player follows, 0 to 1</td></tr>
+<tr><td>shader uniforms</td><td>a bar shader can also declare <code>pageScroll</code>, <code>pagePull</code>, <code>pageSpeed</code>, <code>barFold</code>, <code>barIdle</code>, each a <code>float</code> from 0 to 1</td></tr>
+</table></div>
+<p>if your animation takes the bar out of sight, tapping where it was brings it back for a few seconds, so nobody gets stuck.</p>
 
 <h2 id="modules-glass--custom-mini-player">Custm mini player (<code>mini</code>)</h2>
 <p>swaps the row next to the morphing cover inside the mini player pill on phones (mochy keps the cover so expanding itno the full playr stays smooth). uses player blocks, keyframes, states, info placeholders and pill sizing :</p>
@@ -1345,6 +1458,14 @@ half4 main(float2 p) {
 <tr><td><code>homeFeed</code>, <code>exploreGrid</code>, <code>searchLive</code></td><td>full live online home feed, explore mood/genre + new releases grid and unified online/library search (all take custm <code>labels</code>)</td></tr>
 <tr><td><code>floatingBar</code>, <code>detailHeader</code>, <code>artistShowcase</code>, <code>libraryLinks</code></td><td>floating top galss bar (<code>title</code>, <code>showBack</code>, <code>actions</code>), editorial abulm/playlist header, full editorial artist page and grouped library rows</td></tr>
 </table></div>
+
+<h3>Your settings as a group (<code>settings</code>)</h3>
+<p>lists your module's settings as one card of rows, in your <code>theme.settings</code> style. a row can be a segmented picker or wait for another setting :</p>
+<pre><code class="json">{ "type": "settings", "title": "Tab bar", "keys": [
+  "place",
+  { "key": "labels", "style": "segments", "when": "place=floating" }
+] }</code></pre>
+<p>more options on the blocks above : <code>homeFeed.hero</code> (<code>width</code>, <code>aspect</code>, <code>corner</code>, <code>caption: "above"</code>, <code>mesh</code>), <code>exploreGrid.tile</code> (<code>sleeve</code> or <code>duotone</code>) with <code>showFeatures</code>, <code>showTitles</code> and <code>gap</code>, <code>searchLive.browse</code> (an explore grid under the empty search field), <code>floatingBar.titleSize</code> and <code>line</code>, and <code>libraryLinks.iconColor</code>.</p>
 
 <h2 id="modules-pages--page-placeholders-player-menu-rows-actions">Page placeholders &amp; player menu rows (<code>actions</code>)</h2>
 <p>placeholders you can drop into page text : <code>{title}</code>, <code>{subtitle}</code>, <code>{count}</code>, <code>{bio}</code>, <code>{listeners}</code>, <code>{subscribers}</code>, <code>{nowTitle}</code>, <code>{nowArtist}</code>, <code>{nowAlbum}</code>, route args (<code>{playlistId}</code>, <code>{albumId}</code>, <code>{artistId}</code>, <code>{query}</code>) and <code>{$settingKey}</code>.</p>
