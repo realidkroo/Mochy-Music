@@ -373,8 +373,9 @@ private fun PlayerSheet(
     }
     // the Turntable is the flagship around a record player, whatever cover the flagship is set to
     val isTurntable = playerStyle == com.mochyy.mochymusic.constants.PlayerStyle.TURNTABLE
-    val shownCoverStyle = if (isTurntable) PlayerCoverStyle.TURNTABLE else coverStyle
-    val controlsDrawShift = if (shownCoverStyle == PlayerCoverStyle.EDGE_TO_EDGE) ControlsDrawShift else 0.dp
+    val pickedCoverStyle = if (isTurntable) PlayerCoverStyle.TURNTABLE else coverStyle
+    // goes by the picked style, so the controls stay put when a squared cover grows to fill the screen
+    val controlsDrawShift = if (pickedCoverStyle == PlayerCoverStyle.EDGE_TO_EDGE) ControlsDrawShift else 0.dp
     // the flagship: its own buttons and bottom bar, the cover frosting into moving colours
     val isFlagship = playerStyle == PlayerStyle.FLAGSHIP
     // the flagship family's landscape layout draws the whole open player itself, the way the other styles do
@@ -410,6 +411,19 @@ private fun PlayerSheet(
     LaunchedEffect(studioEngaged) {
         if (studioEngaged) transition.close()
     }
+    // a squared cover drawn edge to edge while it moves; the editor always shows the style as picked
+    val squaredCanvasFill by rememberPreference(com.mochyy.mochymusic.constants.SquaredCanvasFillKey, defaultValue = false)
+    val fillsWhenMoving = squaredCanvasFill && pickedCoverStyle == PlayerCoverStyle.SQUARED && !studioEngaged
+    var coverMoving by remember { mutableStateOf(false) }
+    val coverFullnessState = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (coverMoving) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(450, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "coverFullness",
+    )
+    val coverFilling by remember { derivedStateOf { coverFullnessState.value > 0f } }
+    // 1 when the cover fills its region, 0 when it's down to the box; read while laying out and drawing only
+    val coverFullness: () -> Float = remember(fillsWhenMoving) { if (fillsWhenMoving) ({ coverFullnessState.value }) else ({ 1f }) }
+    val shownCoverStyle = if (fillsWhenMoving && coverFilling) PlayerCoverStyle.EDGE_TO_EDGE else pickedCoverStyle
     // the module style is last among the entries, so leaving it out keeps every other style's index; each module style is one more card after them
     val playerStyles = remember(ownStyles, moduleStyles.size) { ownStyles + List(moduleStyles.size) { PlayerStyle.MODULE } }
     val currentPlayerStyleForStudio by androidx.compose.runtime.rememberUpdatedState(playerStyle)
@@ -973,6 +987,8 @@ private fun PlayerSheet(
                     forceVideoBackground = seeVideo,
                     modifier = Modifier.fillMaxSize(),
                     coverStyle = shownCoverStyle,
+                    coverFullness = coverFullness,
+                    onCoverMovingChange = { coverMoving = it },
                     backgroundStyle = backgroundStyle,
                     editMode = studioEngaged,
                     glassActiveInEdit = { studio.stage >= StudioStage.EDIT && studio.selector.value < 0.01f },
@@ -1250,13 +1266,13 @@ private fun PlayerSheet(
                     glassState = morphingGlassState,
                     progressProvider = progressProvider,
                     maxHeight = screenHeight,
-                    fadeProvider = { 1f - lyricsProgressState.value },
+                    fadeProvider = { (1f - lyricsProgressState.value) * coverFullness() },
                     offsetProvider = layoutTweaks::controlsOffset,
                 )
                 ControlsShade(
                     progressProvider = progressProvider,
                     maxHeight = screenHeight,
-                    fadeProvider = { 1f - lyricsProgressState.value },
+                    fadeProvider = { (1f - lyricsProgressState.value) * coverFullness() },
                     offsetProvider = layoutTweaks::controlsOffset,
                     glareProvider = ambient::glare,
                 )
