@@ -5,6 +5,7 @@ package com.mochyy.mochymusic.ui.player
 import com.mochyy.mochymusic.ui.component.queuePick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -240,6 +241,12 @@ fun QueueScreen(
     }
     val density = androidx.compose.ui.platform.LocalDensity.current
 
+    // the songs holding clear queue takes out, a tap only takes the ones added by hand: all still to come but autoplay's, which has its own switch. the button sits on the first section that has any
+    val clearable = remember(rows) {
+        rows.filterIsInstance<QueueRow.Song>()
+            .filter { it.section == QueueSection.NEXT_IN_QUEUE || it.section == QueueSection.CONTINUE }
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
         // same box as the lyrics header, the cover is drawn here by the morph layer so this only holds its hitbox, and the like button moved up here from the button column
         if (showHeader) Row(
@@ -397,10 +404,24 @@ fun QueueScreen(
                     is QueueRow.Header -> QueueSectionHeader(
                         section = row.section,
                         queueTitle = queueTitle,
-                        onClearHistory = {
-                            playerConnection.removeQueueItems(
-                                rows.mapNotNull { (it as? QueueRow.Song)?.takeIf { song -> song.section == QueueSection.HISTORY }?.item?.uid }
-                            )
+                        clearLabel = stringResource(if (row.section == QueueSection.HISTORY) R.string.clear else R.string.clear_queue),
+                        onClear = when (row.section) {
+                            QueueSection.HISTORY -> {
+                                {
+                                    playerConnection.removeQueueItems(
+                                        rows.mapNotNull { (it as? QueueRow.Song)?.takeIf { song -> song.section == QueueSection.HISTORY }?.item?.uid }
+                                    )
+                                }
+                            }
+                            clearable.firstOrNull()?.section -> {
+                                { playerConnection.clearAddedSongs(clearable.map { it.item }) }
+                            }
+                            else -> null
+                        },
+                        onClearAll = if (row.section == clearable.firstOrNull()?.section) {
+                            { playerConnection.clearQueue(clearable.map { it.item.uid }) }
+                        } else {
+                            null
                         },
                         modifier = Modifier.animateItem().then(enter),
                     )
@@ -557,10 +578,11 @@ private fun buildQueueRows(items: List<QueueItemData>, currentIndex: Int): List<
     val hasContinue = continueEnd > continueStart
     val hasAutoplay = continueEnd < items.size
 
-    if (hasContinue || !hasNext) {
+    // with only autoplay left, its own header is enough
+    if (hasContinue || (!hasNext && !hasAutoplay)) {
         rows += QueueRow.Header(QueueSection.CONTINUE)
         for (j in continueStart until continueEnd) addSong(j, QueueSection.CONTINUE)
-        if (!hasContinue && !hasAutoplay) rows += QueueRow.Empty
+        if (!hasContinue) rows += QueueRow.Empty
     }
 
     if (hasAutoplay) {
@@ -584,7 +606,11 @@ private fun precedingUid(rows: List<QueueRow>, index: Int, currentUid: Int?): In
 private fun QueueSectionHeader(
     section: QueueSection,
     queueTitle: String?,
-    onClearHistory: () -> Unit,
+    clearLabel: String,
+    /** null where the section has no clear button. */
+    onClear: (() -> Unit)?,
+    /** what holding the clear button does, null where it only takes a tap. */
+    onClearAll: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val title = when (section) {
@@ -627,16 +653,20 @@ private fun QueueSectionHeader(
                 )
             }
         }
-        if (section == QueueSection.HISTORY) {
+        if (onClear != null) {
             Text(
-                text = stringResource(R.string.clear),
+                text = clearLabel,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White.copy(alpha = 0.85f),
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.12f))
-                    .clickable(onClick = onClearHistory)
+                    .combinedClickable(
+                        onLongClickLabel = stringResource(R.string.clear_queue_all),
+                        onLongClick = onClearAll,
+                        onClick = onClear,
+                    )
                     .padding(horizontal = 12.dp, vertical = 5.dp),
             )
         }
