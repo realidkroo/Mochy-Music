@@ -80,9 +80,11 @@ import com.mochyy.mochymusic.ui.component.SheetOptionRow
 import com.mochyy.mochymusic.ui.component.SheetPillButton
 import com.mochyy.mochymusic.ui.component.bleedHorizontally
 import com.mochyy.mochymusic.ui.component.pressBounce
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
 import com.mochyy.mochymusic.ui.theme.AppFonts
 import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.FollowGlobalFontId
 import com.mochyy.mochymusic.ui.theme.FontCapabilities
 import com.mochyy.mochymusic.ui.theme.FontOption
@@ -237,7 +239,7 @@ private fun FontCustomizerSheetBody(state: FontSectionState) {
 @Composable
 private fun FontLivePreview(resolved: ResolvedFonts, tracks: List<PreviewTrack>) {
     val coverCorner = HomeCardCornerRadius.coerceIn(10.dp, 20.dp)
-    val coverShape = remember(coverCorner) { RoundedCornerShape(coverCorner) }
+    val coverShape = remember(coverCorner) { ExactCornerShape(coverCorner) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -492,8 +494,8 @@ private fun RoleCustomizerCard(
 
         AnimatedVisibility(
             visible = caps.hasAnyStyle,
-            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(tween()),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(tween()),
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

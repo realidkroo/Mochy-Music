@@ -1,13 +1,14 @@
 package com.mochyy.mochymusic.crossmix
 
 import kotlin.math.abs
+import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** works out which beat starts each bar and where a song's sections change, from its chords, drums and sound rather than its loudest kick */
+/** works out which beat starts each bar and where a song's sections change, from what the network heard and from its chords, drums and sound */
 internal object CrossmixBars {
 
     /** what the analyser kept for every frame; chroma holds 12 values per frame */
@@ -26,58 +27,69 @@ internal object CrossmixBars {
 
     val None = Found(IntArray(0), IntArray(0))
 
-    fun find(beatFrames: IntArray, frames: Frames): Found {
+    /** heard: how much each beat sounded like the start of a bar to the network, 0..1 */
+    fun find(beatFrames: IntArray, heard: FloatArray, frames: Frames): Found {
         if (beatFrames.size < 8 || frames.rms.isEmpty()) return None
         val period = medianGap(beatFrames)
         val beats = BeatSound(beatFrames, period, frames)
-        val position = barPositions(beatFrames, period, beats)
-        val bars = position.indices.filter { position[it] == 0 }.toIntArray()
+        val bars = barStarts(heard, beats)
         return Found(bars, sectionStarts(bars, beats))
     }
 
-    /** each beat's place in its bar (0 is the one), the best run through the evidence where the count only jumps once bars of it disagree */
-    private fun barPositions(beatFrames: IntArray, period: Float, beats: BeatSound): IntArray {
+    /** the beats a bar starts on: the best run through the evidence, where the count only jumps once bars of it disagree */
+    private fun barStarts(heard: FloatArray, beats: BeatSound): IntArray {
         val n = beats.size
+        val fit = placeFit(heard, beats)
+        val score = FloatArray(Places) { fit[it] }
+        val next = FloatArray(Places)
+        val back = IntArray(n * Places)
+        for (i in 1 until n) {
+            val leader = (0 until Places).maxBy { score[it] }
+            for (k in 0 until Places) {
+                // the count carries on, a bar of four may turn into one of three and back, or it starts over somewhere else
+                var from = when (k) { 0 -> 3; 4 -> 6; else -> k - 1 }
+                var value = score[from]
+                val otherMeter = when (k) { 0 -> 6; 4 -> 3; else -> -1 }
+                if (otherMeter >= 0 && score[otherMeter] - MeterCost > value) { from = otherMeter; value = score[otherMeter] - MeterCost }
+                if (score[leader] - JumpCost > value) { from = leader; value = score[leader] - JumpCost }
+                next[k] = value + fit[i * Places + k]
+                back[i * Places + k] = from
+            }
+            next.copyInto(score)
+        }
+        val starts = ArrayList<Int>()
+        var place = (0 until Places).maxBy { score[it] }
+        for (i in n - 1 downTo 0) {
+            if (place == 0 || place == 4) starts += i
+            place = back[i * Places + place]
+        }
+        return starts.reversed().toIntArray()
+    }
+
+    /** how well each beat suits each place: 0 to 3 count a bar of four, 4 to 6 a bar of three */
+    private fun placeFit(heard: FloatArray, beats: BeatSound): FloatArray {
         val harmony = harmonyChange(beats)
         val texture = textureChange(beats)
         // kick and snare on one shared scale, so a song with no snare doesn't get its hiss blown up into a backbeat
         val drumScale = 2f / (beats.kick.average() + beats.snap.average()).toFloat().coerceAtLeast(1e-6f)
         val accentScale = 1f / beats.accent.average().toFloat().coerceAtLeast(1e-9f)
-        val fit = FloatArray(n * 4)
-        for (i in 0 until n) {
+        val fit = FloatArray(beats.size * Places)
+        for (i in 0 until beats.size) {
+            val clear = heard[i].coerceIn(HeardFloor, 1f - HeardFloor)
+            val one = ln(clear) + CueWeight * (HarmonyWeight * harmony[i] + TextureWeight * texture[i] + AccentWeight * beats.accent[i] * accentScale)
+            val other = ln(1f - clear)
             // kick beats (the one and three) against snare and clap beats (two and four)
-            val backbeat = ((beats.kick[i] - beats.snap[i]) * drumScale).coerceIn(-2f, 2f) * BackbeatWeight
-            val one = HarmonyWeight * harmony[i] + TextureWeight * texture[i] + AccentWeight * beats.accent[i] * accentScale
-            fit[i * 4] = one + backbeat
-            fit[i * 4 + 1] = -backbeat
-            fit[i * 4 + 2] = HarmonyWeight * ThreeShare * harmony[i] + backbeat
-            fit[i * 4 + 3] = -backbeat
+            val backbeat = CueWeight * ((beats.kick[i] - beats.snap[i]) * drumScale).coerceIn(-2f, 2f) * BackbeatWeight
+            val at = i * Places
+            fit[at] = one + backbeat
+            fit[at + 1] = other - backbeat
+            fit[at + 2] = other + CueWeight * HarmonyWeight * ThreeShare * harmony[i] + backbeat
+            fit[at + 3] = other - backbeat
+            fit[at + 4] = one + backbeat
+            fit[at + 5] = other - backbeat / 2
+            fit[at + 6] = other - backbeat / 2
         }
-
-        val score = FloatArray(4) { fit[it] }
-        val next = FloatArray(4)
-        val back = IntArray(n * 4)
-        for (i in 1 until n) {
-            // a beat the tracker skipped still moves the count on by the beats its gap spans
-            val step = ((beatFrames[i] - beatFrames[i - 1]) / period).roundToInt().coerceAtLeast(1)
-            var leader = 0
-            for (k in 1 until 4) if (score[k] > score[leader]) leader = k
-            val jump = score[leader] - JumpCost
-            for (k in 0 until 4) {
-                val from = Math.floorMod(k - step, 4)
-                val kept = score[from] >= jump
-                next[k] = (if (kept) score[from] else jump) + fit[i * 4 + k]
-                back[i * 4 + k] = if (kept) from else leader
-            }
-            next.copyInto(score)
-        }
-        val position = IntArray(n)
-        var state = (0 until 4).maxBy { score[it] }
-        for (i in n - 1 downTo 0) {
-            position[i] = state
-            if (i > 0) state = back[i * 4 + state]
-        }
-        return position
+        return fit
     }
 
     /** how far the chords move at each beat, the two beats before against the two after; a song's usual move is 1 and a steady drone stays near 0 */
@@ -226,8 +238,13 @@ internal object CrossmixBars {
     private const val BackbeatWeight = 0.6f
     private const val TextureWeight = 0.5f
     private const val AccentWeight = 0.3f
+    // what the chords, drums and texture count for next to the network; more or less than this put more bars in the wrong place
+    private const val CueWeight = 0.8f
+    private const val HeardFloor = 0.01f
+    private const val Places = 7
     // roughly two clear bars of contrary evidence before the count is allowed to jump
-    private const val JumpCost = 8f
+    private const val JumpCost = 9f
+    private const val MeterCost = 6f
     // a section start has to change at least this much, summed over the series in their own spreads
     private const val MinSectionChange = 2.5f
     // the smallest spread each series is measured in (db, bass share, brightness in hz, busyness), so a flat song's noise doesn't read as change

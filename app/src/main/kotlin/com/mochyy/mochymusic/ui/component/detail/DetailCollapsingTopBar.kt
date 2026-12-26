@@ -51,6 +51,8 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.BlurDirection
 import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.tween
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -94,11 +96,11 @@ fun rememberDetailCollapseProgress(
 
     LaunchedEffect(isCollapsed) {
         if (isCollapsed) {
-            fade.animateTo(1f, androidx.compose.animation.core.tween(DetailFadeDurationMs, easing = DetailCollapseEasing))
-            morph.animateTo(1f, androidx.compose.animation.core.tween(DetailMorphDurationMs, easing = DetailCollapseEasing))
+            fade.animateTo(1f, MotionGroup.BARS.tween(DetailFadeDurationMs, easing = DetailCollapseEasing))
+            morph.animateTo(1f, MotionGroup.BARS.tween(DetailMorphDurationMs, easing = DetailCollapseEasing))
         } else {
-            morph.animateTo(0f, androidx.compose.animation.core.tween(DetailMorphDurationMs, easing = DetailCollapseEasing))
-            fade.animateTo(0f, androidx.compose.animation.core.tween(DetailFadeDurationMs, easing = DetailCollapseEasing))
+            morph.animateTo(0f, MotionGroup.BARS.tween(DetailMorphDurationMs, easing = DetailCollapseEasing))
+            fade.animateTo(0f, MotionGroup.BARS.tween(DetailFadeDurationMs, easing = DetailCollapseEasing))
         }
     }
 
@@ -127,7 +129,7 @@ fun DetailCollapsingTopBar(
 
     val animatedAccentColor by androidx.compose.animation.animateColorAsState(
         targetValue = accentColor ?: MaterialTheme.colorScheme.surface,
-        animationSpec = androidx.compose.animation.core.tween(600),
+        animationSpec = MotionGroup.BARS.tween(600),
         label = "detailTopBarAccentColor",
     )
     val backdropTint = animatedAccentColor.copy(alpha = 0.55f)

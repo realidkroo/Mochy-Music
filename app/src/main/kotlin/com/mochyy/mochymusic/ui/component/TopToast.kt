@@ -7,8 +7,6 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -57,6 +55,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -129,16 +130,16 @@ fun TopToastHost(modifier: Modifier = Modifier) {
             contentKey = { it?.id },
             transitionSpec = {
                 if (com.mochyy.mochymusic.ui.theme.LookTheme.flickerMotion) {
-                    (com.mochyy.mochymusic.ui.theme.FlickerEnter togetherWith com.mochyy.mochymusic.ui.theme.FlickerExit) using SizeTransform(clip = false) { _, _ -> tween(1) }
+                    (com.mochyy.mochymusic.ui.theme.FlickerEnter togetherWith com.mochyy.mochymusic.ui.theme.FlickerExit) using SizeTransform(clip = false) { _, _ -> MotionGroup.BARS.tween(1) }
                 } else {
                     (
-                        slideInVertically(spring(dampingRatio = 0.76f, stiffness = 420f)) { -it - 40 } +
+                        slideInVertically(MotionGroup.BARS.spring(dampingRatio = 0.9f, stiffness = 300f)) { -it - 40 } +
                             fadeIn(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade) +
-                            scaleIn(spring(dampingRatio = 0.80f, stiffness = 420f), initialScale = 0.92f)
+                            scaleIn(MotionGroup.BARS.spring(dampingRatio = 0.92f, stiffness = 300f), initialScale = 0.92f)
                         ) togetherWith (
-                        slideOutVertically(spring(dampingRatio = 0.94f, stiffness = 420f)) { -it - 40 } +
+                        slideOutVertically(MotionGroup.BARS.spring(dampingRatio = 1f, stiffness = 340f)) { -it - 40 } +
                             fadeOut(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
-                        ) using SizeTransform(clip = false) { _, _ -> tween(1) }
+                        ) using SizeTransform(clip = false) { _, _ -> MotionGroup.BARS.tween(1) }
                 }
             },
             // full width and top centred, with nothing left to show the box shrinks and an exiting pill would be re-aligned into it and jump sideways before it leaves
@@ -182,11 +183,11 @@ private fun ToastPill(toast: TopToast) {
                     onDragEnd = {
                         held = false
                         if (lift.value < -28.dp.toPx()) TopToaster.dismiss(toast.id)
-                        else scope.launch { lift.animateTo(0f, spring(dampingRatio = 0.76f, stiffness = 420f)) }
+                        else scope.launch { lift.animateTo(0f, MotionGroup.BARS.spring(dampingRatio = 0.9f, stiffness = 300f)) }
                     },
                     onDragCancel = {
                         held = false
-                        scope.launch { lift.animateTo(0f, spring(dampingRatio = 0.76f, stiffness = 420f)) }
+                        scope.launch { lift.animateTo(0f, MotionGroup.BARS.spring(dampingRatio = 0.9f, stiffness = 300f)) }
                     },
                 ) { _, amount -> scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { lift.snapTo((lift.value + amount).coerceAtMost(0f)) } }
             }

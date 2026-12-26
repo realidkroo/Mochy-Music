@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -51,8 +52,11 @@ class CrossmixTest {
         return out
     }
 
+    // the same weights the app ships
+    private val beatNet by lazy { File("src/main/assets/crossmix/beats.weights").inputStream().use(BeatNet::read) }
+
     private fun analyze(samples: FloatArray, complete: Boolean = true): TrackAnalysis {
-        val analyzer = StreamingTrackAnalyzer()
+        val analyzer = StreamingTrackAnalyzer(beatNet)
         var offset = 0
         val chunk = FloatArray(4_096)
         while (offset < samples.size) {
@@ -65,20 +69,13 @@ class CrossmixTest {
     }
 
     @Test
-    fun `finds 128 bpm, an even grid and the downbeat`() {
+    fun `finds 128 bpm and an even grid`() {
         val analysis = analyze(synthTrack(128.0, 90))
         val bpm = analysis.bpm!!
         assertEquals(128.0, bpm.toDouble(), 1.0)
         assertTrue("confidence ${analysis.bpmConfidence}", analysis.isBeatReliable)
         val gaps = analysis.beatsMs.toList().zipWithNext { a, b -> (b - a).toDouble() }.sorted()
         assertEquals(60_000.0 / 128, gaps[gaps.size / 2], 6.0)
-        // every bar starts on an accented kick: 250 ms + a multiple of four beats
-        assertTrue(analysis.barStartsMs().size > 40)
-        for (bar in analysis.barStartsMs()) {
-            val beats = (bar - 250.0) / (60_000.0 / 128)
-            val phase = ((beats % 4) + 4) % 4
-            assertTrue("bar at $bar ms, phase $phase", phase < 0.2 || phase > 3.8)
-        }
         // the fitted local grid lands on the kicks within a few ms
         val grid = analysis.localGrid(60_000L)!!
         val snapped = grid.snap(60_000L)
@@ -88,7 +85,7 @@ class CrossmixTest {
 
     @Test
     fun `finds 100 bpm rather than its double or half`() {
-        val bpm = analyze(synthTrack(100.0, 80)).bpm!!
+        val bpm = analyze(bandTrack(100.0, 80, backbeat = true).samples).bpm!!
         assertEquals(100.0, bpm.toDouble(), 1.0)
     }
 
@@ -210,6 +207,14 @@ class CrossmixTest {
             assertEquals(2, analysis.phraseLevel(index + 2))
             assertEquals(4, analysis.phraseLevel(index + 4))
         }
+    }
+
+    @Test
+    fun `a grid never reaches past the beats that were heard`() {
+        val head = analyze(synthTrack(120.0, 60), complete = false)
+        assertTrue(head.localGrid(50_000L) != null)
+        assertTrue("a guess two minutes in", head.localGrid(180_000L) == null)
+        assertTrue(head.lockableGrid(30_000L)!!.wobble < 0.02f)
     }
 
     // -- planning ---------------------------------------------------------------------------

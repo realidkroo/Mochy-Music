@@ -71,7 +71,7 @@ internal fun ProviderLogo(providerId: String, name: String, size: Dp) {
 
 // a module's own icon from its zip or its link, and its first letter only when it brought none
 @Composable
-private fun ModuleIcon(providerId: String, name: String, size: Dp) {
+internal fun ModuleIcon(providerId: String, name: String, size: Dp) {
     val modules = LocalPlayerConnection.current?.service?.sourceModules
     val entries by (modules?.entries ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
     val art = remember(entries, providerId) { artModel(entries.firstOrNull { it.id == providerId }?.icon) }

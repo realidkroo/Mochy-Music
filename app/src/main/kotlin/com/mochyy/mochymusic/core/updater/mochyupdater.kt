@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -60,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import com.mochyy.mochymusic.core.updater.downloadmanager.UpdateDownloadWorker
 import com.mochyy.mochymusic.core.updater.downloadmanager.DownloadNotificationManager
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -490,7 +490,7 @@ fun UpdateScreen(navController: NavHostController) {
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .height(8.dp)
-                                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+                                                    .clip(RoundedCornerShape(4.dp)),
                                                 color = MaterialTheme.colorScheme.primary,
                                                 trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                                             )
@@ -499,7 +499,7 @@ fun UpdateScreen(navController: NavHostController) {
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .height(8.dp)
-                                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+                                                    .clip(RoundedCornerShape(4.dp)),
                                                 color = MaterialTheme.colorScheme.primary,
                                                 trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                                             )

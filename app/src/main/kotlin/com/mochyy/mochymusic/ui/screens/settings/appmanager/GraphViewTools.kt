@@ -1,12 +1,10 @@
-// the canvas's view tools: preview, fit-all and tidy bottom left, the minimap bottom right, the top delete popup on hold/drag, and the undo pill
+// the canvas's view tools: split-all, preview, fit-all and tidy bottom left, the minimap bottom right, the top delete popup on hold/drag, and the undo pill
 
 package com.mochyy.mochymusic.ui.screens.settings.appmanager
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -19,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -39,6 +38,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
@@ -48,8 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.modules.graph.Slot
-import com.mochyy.mochymusic.modules.graph.SplitNodes
 import com.mochyy.mochymusic.ui.component.damageBoundary
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -100,10 +101,21 @@ internal fun TopDeleteBar(
     }
 }
 
-/** preview toggles the minimap, square frames every node, tidy snaps nodes back into clean columns */
+/** the fork splits or folds every card at once, preview toggles the minimap, square frames every node, tidy snaps nodes back into clean columns */
 @Composable
-internal fun ViewToolButtons(state: GraphEditorState, onFrameAll: () -> Unit, onTidy: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier) {
+internal fun ViewToolButtons(
+    state: GraphEditorState,
+    allSplit: Boolean,
+    onSplitAll: (Boolean) -> Unit,
+    onFrameAll: () -> Unit,
+    onTidy: () -> Unit,
+    modifier: Modifier = Modifier,
+) = Column(modifier) {
+    ToolButton(stringResource(if (allSplit) R.string.graph_fold_all else R.string.graph_split_all), lit = allSplit, onClick = { onSplitAll(!allSplit) }) {
+        scale(1.7f) { drawFork(Color.White, 1.2.dp.toPx()) }
+    }
+    Spacer(Modifier.height(10.dp))
+    Row {
         ToolButton(stringResource(R.string.graph_preview), lit = state.showMinimap, onClick = { state.showMinimap = !state.showMinimap }) {
             // a small map: a frame with a lit window inside
             val s = 2.dp.toPx()
@@ -192,7 +204,7 @@ internal fun GraphMinimap(state: GraphEditorState, wide: Boolean, modifier: Modi
                     val oy = (size.height - bounds.height * scale) / 2f - bounds.top * scale
                     state.nodeSpots.forEach { (id, spot) ->
                         val s = state.nodeSizes[id] ?: return@forEach
-                        val color = SplitNodes.slotOf(id)?.let(GraphColors::of)?.copy(alpha = 0.42f) ?: Color(0xFF2C2C30)
+                        val color = GraphColors.ofNode(id)?.copy(alpha = 0.42f) ?: Color(0xFF2C2C30)
                         drawRoundRect(color, Offset(ox + spot.x * scale, oy + spot.y * scale), Size(s.width * scale, s.height * scale), CornerRadius(3.dp.toPx()))
                     }
                     // the window onto the canvas
@@ -226,7 +238,7 @@ private fun centerOnMinimap(state: GraphEditorState, point: Offset, width: Float
 /** a few seconds after a cut, a removed node or a template, a way back */
 @Composable
 internal fun UndoPill(visible: Boolean, onUndo: () -> Unit, modifier: Modifier = Modifier) {
-    AnimatedVisibility(visible, enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f), modifier = modifier) {
+    AnimatedVisibility(visible, enter = fadeIn(tween()) + scaleIn(initialScale = 0.9f), exit = fadeOut(tween()) + scaleOut(targetScale = 0.9f), modifier = modifier) {
         Box(
             Modifier
                 .height(44.dp)

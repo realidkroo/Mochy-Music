@@ -4,7 +4,6 @@ package com.mochyy.mochymusic.ui.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +35,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.spring
 import kotlinx.coroutines.flow.collectLatest
 
 // the bar end to end with its round caps, how thick it is, and the arrow it bends into
@@ -50,7 +52,7 @@ private val GrabberHeight = 16.dp
 private val GrabberColor = Color.White.copy(alpha = 0.7f)
 
 // the same bend the player's handle does, a quick spring with no wobble
-private val BendSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 420f)
+private val BendSpring by curved(MotionGroup.TAPS) { spring<Float>(dampingRatio = 0.82f, stiffness = 420f) }
 
 // how dense the fade is from the sheet's top edge down to the bottom of the handle row, eased so it never bands
 private val FadeStops = floatArrayOf(0f, 0.3f, 0.55f, 0.8f, 1f)

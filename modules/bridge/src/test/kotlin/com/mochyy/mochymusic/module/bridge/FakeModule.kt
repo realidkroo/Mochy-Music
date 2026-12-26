@@ -1,6 +1,7 @@
 package com.mochyy.mochymusic.module.bridge
 
 import com.mochyy.mochymusic.module.AccountState
+import com.mochyy.mochymusic.module.CrossmixModule
 import com.mochyy.mochymusic.module.DiagnosticStep
 import com.mochyy.mochymusic.module.FieldKind
 import com.mochyy.mochymusic.module.HttpRequest
@@ -31,6 +32,8 @@ import com.mochyy.mochymusic.module.ModuleInfo
 import com.mochyy.mochymusic.module.ModuleItem
 import com.mochyy.mochymusic.module.ResolveResult
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
+import com.mochyy.mochymusic.module.SongHearing
+import com.mochyy.mochymusic.module.SongListener
 import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.module.SourceStream
 import com.mochyy.mochymusic.module.StreamDrm
@@ -251,3 +254,25 @@ class FakeIntegrationModule : ServiceIntegrationModule {
     }
 }
 
+// a crossmix module that says every frame is as loud as the samples it was handed
+class FakeCrossmixModule : CrossmixModule {
+    override val info = ModuleInfo("mix", "Mix", "1.0", "Hears songs")
+    override fun attach(host: ModuleHost) = Unit
+
+    override fun listen(sampleRate: Int): SongListener = object : SongListener {
+        private var heard = 0
+
+        override fun hear(samples: FloatArray, count: Int) {
+            check(samples[0] >= 0f) { "that wasn't sound" }
+            heard += count
+        }
+
+        override fun finish(): SongHearing? {
+            if (heard == 0) return null
+            val seconds = heard / sampleRate
+            return SongHearing(50f, FloatArray(seconds * 50) { 0.5f }, FloatArray(seconds * 50) { 0.25f }, FloatArray(seconds) { 1f })
+        }
+
+        override fun close() = Unit
+    }
+}

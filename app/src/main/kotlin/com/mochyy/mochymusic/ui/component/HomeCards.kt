@@ -48,6 +48,7 @@ import com.mochyy.mochymusic.LocalGridItemSize
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.GridItemSize
 import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.lookFill
@@ -107,7 +108,7 @@ private val SectionTitleHighlight = RoundedHighlight(cornerRadius = 100.dp)
 private val TrackRowHighlight = RoundedHighlight(cornerRadius = 22.dp, spillX = 8.dp)
 
 /** for the cover cards: a little bigger than the card all round, cornered to match */
-val HomeCardHighlight = RoundedHighlight(cornerRadius = HomeCardCornerRadius + 6.dp, spillX = 7.dp, spillY = 7.dp)
+val HomeCardHighlight = RoundedHighlight(cornerRadius = 31.dp, spillX = 7.dp, spillY = 7.dp)
 
 /** square cover size on Home: the Figma 137dp card, or the compact size if the user picked small grids */
 @Composable
@@ -222,7 +223,7 @@ fun HomeCoverCard(
     cover: (@Composable (Dp) -> Unit)? = null,
 ) {
     val size = homeCardSize()
-    val shape = if (circular) CircleShape else RoundedCornerShape(HomeCardCornerRadius)
+    val shape = if (circular) CircleShape else ExactCornerShape(HomeCardCornerRadius)
 
     Column(modifier = modifier.width(size)) {
         Box(
@@ -314,7 +315,7 @@ fun HomeVideoCard(
     isPlaying: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(HomeCardCornerRadius)
+    val shape = ExactCornerShape(HomeCardCornerRadius)
     var useFallback by remember(videoId) { mutableStateOf(false) }
 
     Box(
@@ -379,7 +380,7 @@ fun HomeTrackRow(
     modifier: Modifier = Modifier,
     rank: Int? = null,
     /** The cover's outline: Home's rounded square, or a circle for an artist. */
-    coverShape: Shape = RoundedCornerShape((HomeCardCornerRadius * 0.56f).coerceIn(0.dp, 20.dp)),
+    coverShape: Shape = ExactCornerShape((HomeCardCornerRadius * 0.56f).coerceIn(0.dp, 20.dp)),
     /** Applied to the cover itself, e.g. to open a playlist growing out of it. */
     coverModifier: Modifier = Modifier,
     /** A song's id: marks the row when the song is downloaded or an imported file. */
@@ -405,7 +406,7 @@ fun HomeTrackRow(
     onMoreClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     rank: Int? = null,
-    coverShape: Shape = RoundedCornerShape((HomeCardCornerRadius * 0.56f).coerceIn(0.dp, 20.dp)),
+    coverShape: Shape = ExactCornerShape((HomeCardCornerRadius * 0.56f).coerceIn(0.dp, 20.dp)),
     coverModifier: Modifier = Modifier,
     songId: String? = null,
     trailing: (@Composable () -> Unit)? = null,
@@ -522,7 +523,7 @@ fun HomeSectionBones(modifier: Modifier = Modifier) {
         ) {
             repeat(3) {
                 Column {
-                    Bone(width = size, height = size, shape = RoundedCornerShape(HomeCardCornerRadius))
+                    Bone(width = size, height = size, shape = ExactCornerShape(HomeCardCornerRadius))
                     Spacer(Modifier.height(8.dp))
                     Bone(width = size * 0.62f, height = 15.dp)
                     Spacer(Modifier.height(3.dp))
@@ -553,7 +554,7 @@ fun HomeHopInCard(
 ) {
     val haptics = LocalMochyHaptics.current
     val radius = (HomeCardCornerRadius * 0.65f).coerceIn(0.dp, 18.dp)
-    val shape = RoundedCornerShape(radius)
+    val shape = ExactCornerShape(radius)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -642,7 +643,7 @@ fun HomeCompactTopBones(
                             Bone(
                                 width = 154.dp,
                                 height = HopInCardHeight,
-                                shape = RoundedCornerShape(radius),
+                                shape = ExactCornerShape(radius),
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -659,7 +660,7 @@ fun HomeCompactTopBones(
                         Bone(
                             width = HomeRowHeight,
                             height = HomeRowHeight,
-                            shape = RoundedCornerShape(radius),
+                            shape = ExactCornerShape(radius),
                         )
                         Spacer(Modifier.width(13.dp))
                         Column {

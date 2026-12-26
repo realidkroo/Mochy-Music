@@ -54,6 +54,7 @@ import com.mochyy.mochymusic.ui.screens.recap.rewarpExtras
 import com.mochyy.mochymusic.ui.screens.recap.rewrapYearFor
 import com.mochyy.mochymusic.ui.screens.recap.smoothSeg
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.LookShapes
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.resize
 import kotlinx.coroutines.flow.first
@@ -218,7 +219,7 @@ private fun RewrapHeroArt(card: RewrapHeroCard, seconds: () -> Float) {
                 },
         )
         val stair = w * StairShare
-        val shape = remember(stair) { RoundedCornerShape(stair * 0.12f) }
+        val shape = remember(stair, LookShapes.roundness) { RoundedCornerShape(stair * 0.12f) }
         val blank = remember { ColorPainter(StairBlank) }
         StairSteps.forEachIndexed { k, step ->
             AsyncImage(

@@ -4,7 +4,6 @@ package com.mochyy.mochymusic.ui.screens.settings.integrations
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -21,6 +20,7 @@ import com.mochyy.mochymusic.importer.ServiceSyncEngine
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.settings.modules.ChoiceWarningContent
 import com.mochyy.mochymusic.ui.screens.settings.modules.TypedWarningContent
 import com.mochyy.mochymusic.ui.screens.settings.modules.WarningChoice

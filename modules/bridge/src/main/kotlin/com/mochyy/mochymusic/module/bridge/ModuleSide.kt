@@ -6,6 +6,7 @@ import com.mochyy.mochymusic.module.CanvasModule
 import com.mochyy.mochymusic.module.CatalogModule
 import com.mochyy.mochymusic.module.CatalogSessionConfig
 import com.mochyy.mochymusic.module.CoverModule
+import com.mochyy.mochymusic.module.CrossmixModule
 import com.mochyy.mochymusic.module.ExtendedMetadataModule
 import com.mochyy.mochymusic.module.HttpRequest
 import com.mochyy.mochymusic.module.HttpResponse
@@ -23,6 +24,7 @@ import com.mochyy.mochymusic.module.ModuleStorage
 import com.mochyy.mochymusic.module.MultiLyricsModule
 import com.mochyy.mochymusic.module.ServerListModule
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
+import com.mochyy.mochymusic.module.SongListener
 import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.module.SurfaceModule
 import com.mochyy.mochymusic.module.bridge.Wire.bool
@@ -34,6 +36,7 @@ import com.mochyy.mochymusic.module.bridge.Wire.strings
 import com.mochyy.mochymusic.module.bridge.Wire.text
 import com.mochyy.mochymusic.module.bridge.shared.BridgeReply
 import com.mochyy.mochymusic.module.bridge.shared.HostBridge
+import com.mochyy.mochymusic.module.bridge.shared.ListenBridge
 import com.mochyy.mochymusic.module.bridge.shared.ModuleBridge
 import com.mochyy.mochymusic.module.bridge.shared.SurfaceBridge
 import com.mochyy.mochymusic.module.catalog.BrowseEndpoint
@@ -42,6 +45,7 @@ import com.mochyy.mochymusic.module.catalog.SearchFilter
 import com.mochyy.mochymusic.module.catalog.StreamTrackingInfo
 import com.mochyy.mochymusic.module.catalog.VideoCaptionsInfo
 import com.mochyy.mochymusic.module.catalog.WatchEndpoint
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -59,7 +63,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.io.encoding.Base64
 
-class ModuleSide : ModuleBridge, SurfaceBridge {
+class ModuleSide : ModuleBridge, SurfaceBridge, ListenBridge {
 
     private lateinit var module: MochyModule
 
@@ -297,8 +301,32 @@ class ModuleSide : ModuleBridge, SurfaceBridge {
 
     override fun close() {
         work.cancel()
+        songs.keys.toList().forEach(::listenClose)
         (module as? AutoCloseable)?.close()
         synchronized(licenses) { licenses.clear() }
+    }
+
+    private val songs = ConcurrentHashMap<Int, SongListener>()
+    private val songIds = AtomicInteger()
+
+    override fun canListen(): Boolean = module is CrossmixModule
+
+    override fun listenOpen(sampleRate: Int): Int {
+        val song = songIds.incrementAndGet()
+        songs[song] = (module as CrossmixModule).listen(sampleRate)
+        return song
+    }
+
+    override fun listenHear(song: Int, samples: FloatArray, count: Int) {
+        songs[song]?.hear(samples, count)
+    }
+
+    override fun listenFinish(song: Int): Array<FloatArray>? = songs.remove(song)?.use { listener ->
+        listener.finish()?.let { arrayOf(floatArrayOf(it.framesPerSecond), it.beat, it.bar, it.voice) }
+    }
+
+    override fun listenClose(song: Int) {
+        songs.remove(song)?.close()
     }
 
     override fun hasSurface(): Boolean = module is SurfaceModule

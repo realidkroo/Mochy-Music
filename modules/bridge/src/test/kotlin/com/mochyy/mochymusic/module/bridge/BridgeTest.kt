@@ -227,6 +227,29 @@ class BridgeTest {
     }
 
     @Test
+    fun aCrossmixModuleHearsTwoSongsAtOnce() {
+        val (module, _) = open(FakeCrossmixModule::class.java.name)
+        assertTrue(module.supportsCrossmix)
+        assertEquals(setOf(ModuleFeature.Crossmix), module.adds)
+        val playing = module.listen(1_000)!!
+        val next = module.listen(1_000)!!
+        repeat(4) { playing.hear(FloatArray(1_000), 1_000) }
+        next.hear(FloatArray(1_000), 1_000)
+        val heard = playing.finish()!!
+        assertEquals(50f, heard.framesPerSecond, 0f)
+        assertEquals(200, heard.beat.size)
+        assertEquals(4, heard.voice.size)
+        assertEquals(50, next.finish()!!.beat.size)
+        // finished and silent songs answer nothing, and neither does one whose module broke halfway
+        assertEquals(null, playing.finish())
+        assertEquals(null, module.listen(1_000)!!.finish())
+        val broken = module.listen(1_000)!!
+        broken.hear(floatArrayOf(-1f), 1)
+        assertEquals(null, broken.finish())
+        assertFalse(open().first.supportsCrossmix)
+    }
+
+    @Test
     fun serviceIntegrationCrossesTheBridgeWithFullClientAndWriteApis() = runBlocking {
         val (module, host) = open(FakeIntegrationModule::class.java.name)
         assertTrue(module.supportsServiceIntegration)

@@ -64,6 +64,7 @@ import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.SheetIcon
 import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.menu.songedit.LyricsFileBox
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.rememberPreference
@@ -518,7 +519,7 @@ fun LyricsTranslationSheet(onDismiss: () -> Unit) {
                 onClick = { picking = true },
                 trailing = if (target in youtubeLanguages) ({ YouTubeTick() }) else null,
             )
-            AnimatedVisibility(visible = youtubeLanguages.isNotEmpty(), enter = fadeIn() + expandVertically()) {
+            AnimatedVisibility(visible = youtubeLanguages.isNotEmpty(), enter = fadeIn(tween()) + expandVertically(tween())) {
                 Text(
                     text = stringResource(R.string.ps_lyrics_green_tick_hint),
                     color = Color(0xFF9A9A9A),

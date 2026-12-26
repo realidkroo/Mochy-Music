@@ -14,7 +14,6 @@ import androidx.compose.runtime.compositionLocalOf
 
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.DraggableState
@@ -25,6 +24,10 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.mochyy.mochymusic.LocalPlayerConnection
 import androidx.compose.ui.unit.IntOffset
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.spring
+import androidx.compose.animation.core.spring as exactSpring
+import com.mochyy.mochymusic.ui.theme.rounded
 import kotlin.math.roundToInt
 import kotlin.math.abs
 import androidx.compose.foundation.background
@@ -74,6 +77,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.constants.NavigationBarAnimationSpec
+import com.mochyy.mochymusic.ui.motion.MotionCurves
+import com.mochyy.mochymusic.ui.motion.MotionGroup
 import com.mochyy.mochymusic.ui.theme.LookShapes
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.LookTheme
@@ -90,7 +95,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.pow
 
-private val PlayerSheetAnimationSpec = com.mochyy.mochymusic.ui.utils.MochyMotion.PlayerSheetDp
+private val PlayerSheetAnimationSpec get() = com.mochyy.mochymusic.ui.utils.MochyMotion.PlayerSheetDp
 
 // how far past the touch slop a drag has to go, summed over the whole drag, before the sheet opens or closes for it
 private val SheetSwipeCommit = 8.dp
@@ -108,17 +113,19 @@ private val SheetCloseTravel = 36.dp
 // the mini player let go of slowly opens once it was pulled this far up; less drops back into the mini player
 private val SheetOpenTravel = 36.dp
 
-// how quickly a sheet let go of still settles (matched to PlayerSheetDp sqrt(240) ≈ 15.5); a faster finger raises it
-private const val SettleOmega = 15.5f
+// how quickly a sheet let go of still settles, the player curve's own pace; a faster finger raises it
+private val SettleOmega get() = kotlin.math.sqrt(MotionCurves[MotionGroup.PLAYER].stiffness)
 private const val MaxSettleOmega = 42f
 
 // how far the mini player has to be pulled down over the drag before it's dismissed, which stops playback and clears the queue
 private val MiniPlayerDismissCommit = 48.dp
 
-private val PlayerSheetHorizontalAnimationSpec = spring<Float>(
-    dampingRatio = 0.90f,
-    stiffness = 320f
-)
+private val PlayerSheetHorizontalAnimationSpec by curved(MotionGroup.TAPS) {
+    spring<Float>(
+        dampingRatio = 0.90f,
+        stiffness = 320f
+    )
+}
 
 /** How far the mini player tilts and shrinks under a press. */
 private const val PillMaxTilt = 6f
@@ -134,10 +141,12 @@ private const val PillEdgeFadeEnd = 0.08f
 private val PillCornerRadius = 20.dp
 private val PillShape by squarable { RoundedCornerShape(PillCornerRadius) }
 
-private val PillTiltSpring = spring<Float>(
-    dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = 420f,
-)
+private val PillTiltSpring by curved(MotionGroup.TAPS) {
+    spring<Float>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 420f,
+    )
+}
 
 /** The mini player's press: how far in (0 to 1), and where it landed, -1 to 1 across the sheet. */
 @Stable
@@ -272,7 +281,7 @@ fun BottomSheet(
         )
     }
         if (!isPillTransition) {
-            val sheetCornerShape = remember(LookShapes.square) { RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp) }
+            val sheetCornerShape = remember(LookShapes.roundness) { RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp) }
             // Latches once the sheet has been opened, so later drags reuse the composed content.
             var contentEverShown by remember { mutableStateOf(false) }
 
@@ -389,11 +398,7 @@ fun BottomSheet(
             val moduleGlass = rememberChromeModuleGlass()
             val currentPillFrame by androidx.compose.runtime.rememberUpdatedState(pillFrame)
             // in the wide bar the pill is a stadium like the bar round it, so it lifts out of it cleanly
-            val pillCorner = when {
-                LookShapes.square -> 0.dp
-                pillFrame.merged -> pillFrame.height / 2
-                else -> PillCornerRadius
-            }
+            val pillCorner = if (pillFrame.merged) LookShapes.pill(pillFrame.height) else PillCornerRadius.rounded()
 
             val sheetClipCache = remember { SheetClipShapeCache() }
 
@@ -1056,8 +1061,8 @@ class BottomSheetState(
         val toward = if (target < from) -velocity else velocity
         // critically damped: at least as quick as the finger was going, so it never overshoots and never stalls
         val omega = maxOf(SettleOmega, if (distance > 0.5f && toward > 0f) toward / distance else 0f)
-            .coerceAtMost(MaxSettleOmega)
-        val spec = spring<Dp>(dampingRatio = 1f, stiffness = omega * omega, visibilityThreshold = 0.05.dp)
+            .coerceAtMost(maxOf(MaxSettleOmega, SettleOmega))
+        val spec = exactSpring<Dp>(dampingRatio = 1f, stiffness = omega * omega, visibilityThreshold = 0.05.dp)
         coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
             if (isHeld) {
                 // transfer the final position before readers switch back to the spring

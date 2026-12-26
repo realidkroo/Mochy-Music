@@ -75,3 +75,18 @@ interface SurfaceBridge {
 
     fun surfaceLastError(): String
 }
+
+/** optional bridge for a module that hears songs for crossmix: samples cross as plain arrays, a whole song as json would be far too slow */
+interface ListenBridge {
+    fun canListen(): Boolean
+
+    /** a song's number for the calls below */
+    fun listenOpen(sampleRate: Int): Int
+
+    fun listenHear(song: Int, samples: FloatArray, count: Int)
+
+    /** frames per second, beats, bars and singing, or null when it heard nothing useful; the song is let go either way */
+    fun listenFinish(song: Int): Array<FloatArray>?
+
+    fun listenClose(song: Int)
+}

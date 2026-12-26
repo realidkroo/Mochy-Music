@@ -4,6 +4,7 @@ package com.mochyy.mochymusic.mixit
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
+import com.mochyy.mochymusic.crossmix.BeatNet
 import com.mochyy.mochymusic.crossmix.CrossmixRole
 import com.mochyy.mochymusic.crossmix.FxParams
 import com.mochyy.mochymusic.crossmix.StreamingTrackAnalyzer
@@ -16,6 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -57,8 +59,11 @@ class MixItEngineTest {
         return out
     }
 
+    // the same weights the app ships
+    private val beatNet by lazy { File("src/main/assets/crossmix/beats.weights").inputStream().use(BeatNet::read) }
+
     private fun analyze(samples: FloatArray): TrackAnalysis {
-        val analyzer = StreamingTrackAnalyzer()
+        val analyzer = StreamingTrackAnalyzer(beatNet)
         val chunk = FloatArray(4_096)
         var offset = 0
         while (offset < samples.size) {
@@ -179,6 +184,8 @@ class MixItEngineTest {
                 durationMs = 8_000L,
                 beatMatchMode = mode.name,
                 beatNudgeMs = 20,
+                // with snapping off only the beat is locked, the bars are left where they fall
+                snapToBeat = false,
             )
             val plan = MixItPlanner.buildPlan(t, 180_000L, 180_000L, track124, track128)
             assertTrue("Expected beatMatched for $mode", plan.beatMatched)
@@ -199,6 +206,67 @@ class MixItEngineTest {
                 abs(alignedIn - inStart) <= plan.inMediaPerBeat + 5.0,
             )
         }
+    }
+
+    /** beats at a steady tempo from 0:00 with a bar every four, starting on beat [firstBar] */
+    private fun counted(bpm: Double, firstBar: Int, seconds: Int = 180, strength: Float = 0.9f): TrackAnalysis {
+        val gap = 60_000.0 / bpm
+        val beats = LongArray((seconds * 1_000 / gap).toInt()) { Math.round(it * gap) }
+        return track124.copy(
+            bpm = bpm.toFloat(),
+            bpmConfidence = strength,
+            beatsMs = beats,
+            barBeats = (firstBar until beats.size step 4).toList().toIntArray(),
+            sectionBars = IntArray(0),
+            beatStrength = FloatArray(beats.size) { strength },
+        )
+    }
+
+    private fun barsApart(plan: com.mochyy.mochymusic.crossmix.CrossmixPlan, out: TrackAnalysis, inc: TrackAnalysis): Double {
+        val beats = out.barStartsMs().filter { it >= plan.outStartMs }.take(3).map { bar ->
+            val meets = plan.inMediaAt(((bar - plan.outStartMs) / plan.outBeatMs).toFloat())
+            inc.barStartsMs().minOf { abs(it - meets) } / plan.inMediaPerBeat
+        }
+        return beats.max()
+    }
+
+    @Test
+    fun `a snapped transition lines up the bars, not just the beats`() {
+        val out = counted(120.0, firstBar = 0)
+        for (firstBar in 0 until 4) {
+            val inc = counted(122.0, firstBar)
+            for (inStart in listOf(0L, 700L, 40_000L, 41_300L)) {
+                val t = PlaylistTransition("LP", "a", "b", outStartMs = 120_000L, inStartMs = inStart, durationMs = 8_000L)
+                val plan = MixItPlanner.buildPlan(t, 180_000L, 180_000L, out, inc)
+                assertTrue(plan.beatMatched)
+                assertTrue("bars $firstBar/$inStart are ${barsApart(plan, out, inc)} beats apart", barsApart(plan, out, inc) < 0.05)
+                // near the top of the song there's no room to move back, so it may move on by up to a bar instead
+                val furthest = if (inStart < 1_500L) 4.5 else 2.5
+                assertTrue(abs(plan.inMediaAt(0f) - inStart) <= furthest * plan.inMediaPerBeat)
+            }
+        }
+    }
+
+    @Test
+    fun `a beat that can't be heard near the cue is never locked to`() {
+        val clear = counted(120.0, firstBar = 0)
+        val t = PlaylistTransition("LP", "a", "b", outStartMs = 120_000L, inStartMs = 20_000L, durationMs = 8_000L)
+        // only the first minute of song 1 was read: where its beats fall two minutes in is a guess
+        val headOnly = counted(120.0, firstBar = 0, seconds = 60)
+        assertFalse(MixItPlanner.buildPlan(t, 180_000L, 180_000L, headOnly, clear).beatMatched)
+        // counted all the way through, but barely heard there
+        val faint = clear.copy(beatStrength = FloatArray(clear.beatsMs.size) { if (it < 200) 0.95f else 0.2f })
+        assertFalse(MixItPlanner.buildPlan(t, 180_000L, 180_000L, faint, clear).beatMatched)
+        assertFalse(MixItPlanner.describeTempoMatch(faint, clear, MixItBeatMatchMode.AUTO, window = t).isLocked)
+        assertTrue(MixItPlanner.buildPlan(t, 180_000L, 180_000L, clear, clear).beatMatched)
+    }
+
+    @Test
+    fun `a dragged edge settles on a bar close by, else on the beat`() {
+        val track = counted(120.0, firstBar = 0)
+        assertEquals(20_000L, MixItPlanner.snapToBarOrBeat(20_430L, track))
+        assertEquals(20_000L, MixItPlanner.snapToBarOrBeat(19_600L, track))
+        assertEquals(21_000L, MixItPlanner.snapToBarOrBeat(21_120L, track))
     }
 
     @Test

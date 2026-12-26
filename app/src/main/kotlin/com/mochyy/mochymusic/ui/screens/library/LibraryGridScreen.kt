@@ -45,7 +45,7 @@ import com.mochyy.mochymusic.ui.component.HomeCardSpacing
 import com.mochyy.mochymusic.ui.component.containerTransformSource
 import com.mochyy.mochymusic.ui.component.detail.TrackSubtitleStyle
 import com.mochyy.mochymusic.ui.component.detail.TrackTitleStyle
-import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
@@ -137,7 +137,7 @@ fun LibraryGridScreen(
 // a tile in home's card language, the same 20dp corner as every cover card, the soft press highlight instead of a square ripple and the cards' type
 @Composable
 private fun LibraryGridTile(entry: LibraryGridEntry, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(HomeCardCornerRadius)
+    val shape = ExactCornerShape(HomeCardCornerRadius)
     Column(
         modifier = modifier.clickable(
             interactionSource = null,

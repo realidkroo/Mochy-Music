@@ -3,7 +3,6 @@
 package com.mochyy.mochymusic.ui.screens.settings.appmanager
 
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -18,21 +17,25 @@ import com.mochyy.mochymusic.modules.graph.GraphRules
 import com.mochyy.mochymusic.modules.graph.GraphWire
 import com.mochyy.mochymusic.modules.graph.Slot
 import com.mochyy.mochymusic.modules.graph.SplitNodes
+import com.mochyy.mochymusic.ui.motion.spring
 
-/** a cable being dragged out of a port: either from an output toward [snap] input, or from an input ([fromInput]) back to its compatible output */
+/** a cable being dragged out of a port, toward one of the nodes it [fits]; the finger is kept apart, so moving it only redraws the cable */
 internal data class WireDrag(
     val from: String,
     val socket: String,
     val start: Offset,
-    val finger: Offset,
     val snap: String?,
+    val fits: Set<String>,
+    /** pulled back out of an input, looking for the output that feeds it */
     val fromInput: Boolean = false,
 ) {
-    /** the slot whose port type this cable belongs to */
-    val slot: Slot? get() = SplitNodes.slotOf(if (fromInput) from else GraphRules.targetOf(from, socket))
+    /** the slot whose port type this cable belongs to, null along the sound's own chain */
+    val slot: Slot? get() = SplitNodes.slotOf(if (fromInput) from else GraphRules.targetOf(from, socket)) ?: SplitNodes.slotOf(from)
 
     /** whether the output port [socket] on [owner] is where this cable, pulled back from an input, can plug in */
-    fun fitsOutput(owner: String, socket: String): Boolean = fromInput && GraphRules.targetOf(owner, socket) == from
+    fun fitsOutput(owner: String, socket: String): Boolean = fromInput && socket == this.socket && owner in fits
+
+    fun fitsInput(nodeId: String): Boolean = !fromInput && nodeId in fits
 }
 
 @Stable
@@ -55,6 +58,9 @@ internal class GraphEditorState(private val density: Float) {
     var focusedSlot by mutableStateOf<Slot?>(null)
     var holdingPortDock by mutableStateOf(false)
     var wireDrag by mutableStateOf<WireDrag?>(null)
+
+    /** the loose end of the dragged cable in world px, only read while drawing it */
+    var wireFinger by mutableStateOf(Offset.Zero)
     var selectedWire by mutableStateOf<GraphWire?>(null)
     var gesturing by mutableStateOf(false)
     var showMinimap by mutableStateOf(true)
@@ -64,7 +70,7 @@ internal class GraphEditorState(private val density: Float) {
     /** the slot currently highlighted by a wire drag, selected wire, held/dragged node or initial focus */
     fun activeFocusSlot(): Slot? =
         wireDrag?.slot
-            ?: selectedWire?.let { SplitNodes.slotOf(it.to) }
+            ?: selectedWire?.slot
             ?: SplitNodes.slotOf(draggingNode)
             ?: SplitNodes.slotOf(heldNode)
             ?: focusedSlot
@@ -113,7 +119,8 @@ internal class GraphEditorState(private val density: Float) {
         var right = -Float.MAX_VALUE
         var bottom = -Float.MAX_VALUE
         nodeSpots.forEach { (id, spot) ->
-            val size = nodeSizes[id] ?: IntSize(0, 0)
+            // a card that isn't mounted yet counts as a plain one, so everything can be framed right away
+            val size = nodeSizes[id] ?: IntSize((250 * density).toInt(), (80 * density).toInt())
             left = minOf(left, spot.x)
             top = minOf(top, spot.y)
             right = maxOf(right, spot.x + size.width)
@@ -159,7 +166,8 @@ internal class GraphEditorState(private val density: Float) {
     }
 
     companion object {
-        const val MinZoom = 0.4f
+        // far enough out that fit everything really shows every node on a phone
+        const val MinZoom = 0.14f
         const val MaxZoom = 1.6f
     }
 }

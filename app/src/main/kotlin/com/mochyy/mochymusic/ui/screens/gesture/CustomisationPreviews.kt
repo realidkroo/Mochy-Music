@@ -33,6 +33,7 @@ import com.mochyy.mochymusic.constants.PlayerStyle
 import com.mochyy.mochymusic.constants.PlaylistStyle
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
 
@@ -93,7 +94,7 @@ internal fun PlaylistStylePreview(style: PlaylistStyle, coverRadius: Dp) {
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .size(78.dp)
-                    .background(ArtLight, RoundedCornerShape(scaledRadius(coverRadius, 0.28f))),
+                    .background(ArtLight, ExactCornerShape(scaledRadius(coverRadius, 0.28f))),
             )
             Spacer(Modifier.height(10.dp))
             TitleBars(Modifier.padding(start = 12.dp))
@@ -185,7 +186,7 @@ internal fun PlayerStylePreview(style: PlayerStyle) {
 
 @Composable
 internal fun HomeStylePreview(style: HomeStyle, coverRadius: Dp) {
-    val radius = RoundedCornerShape(scaledRadius(coverRadius, 0.2f))
+    val radius = ExactCornerShape(scaledRadius(coverRadius, 0.2f))
     when (style) {
         HomeStyle.MOCHYY -> Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().height(108.dp).background(ArtFill)) {
@@ -269,7 +270,7 @@ internal fun TitleBars(modifier: Modifier = Modifier) {
 @Composable
 private fun TrackRow(coverRadius: Dp) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(16.dp).background(Bone, RoundedCornerShape(scaledRadius(coverRadius, 0.12f))))
+        Box(Modifier.size(16.dp).background(Bone, ExactCornerShape(scaledRadius(coverRadius, 0.12f))))
         Spacer(Modifier.width(6.dp))
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Bar(48.dp, 4.dp)

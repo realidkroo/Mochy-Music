@@ -9,7 +9,6 @@ import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -100,6 +99,7 @@ import com.mochyy.mochymusic.ui.component.SheetHeader
 import com.mochyy.mochymusic.ui.component.SheetHeaderGap
 import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.audiolab.LabBackButton
 import com.mochyy.mochymusic.ui.screens.profile.ProfileStore
 import com.mochyy.mochymusic.ui.screens.social.SocialAvatar
@@ -439,7 +439,7 @@ internal fun CreateRoomBody(
             SocialText(stringResource(R.string.together_room_based), 15.sp, modifier = Modifier.weight(1f))
             AppSwitch(checked = roomBased, onCheckedChange = { roomBased = it })
         }
-        AnimatedVisibility(roomBased, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+        AnimatedVisibility(roomBased, enter = fadeIn(tween()) + expandVertically(tween()), exit = fadeOut(tween()) + shrinkVertically(tween())) {
             RoomSpatialStage(
                 size = size,
                 seats = List(size) { null },

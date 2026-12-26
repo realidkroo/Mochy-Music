@@ -52,6 +52,7 @@ import com.mochyy.mochymusic.di.SocialsEntryPoint
 import com.mochyy.mochymusic.social.SocialAccount
 import com.mochyy.mochymusic.ui.component.HomeContentInset
 import com.mochyy.mochymusic.ui.component.LocalMenuState
+import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.screens.recap.Emphasized
 import com.mochyy.mochymusic.ui.screens.recap.lerpF
 import com.mochyy.mochymusic.ui.screens.recap.recapDots
@@ -167,11 +168,11 @@ internal class ProfileMorphState(private val scope: CoroutineScope, startOpen: B
             heldTiltY = cardTiltY
             cardFollow.snapTo(0f)
             phase = ProfilePhase.Opening
-            val flightSpring = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.88f, stiffness = 300f, visibilityThreshold = 0.0005f)
-            val nameSpring = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.88f, stiffness = 270f, visibilityThreshold = 0.0005f)
-            val tagSpring = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.88f, stiffness = 240f, visibilityThreshold = 0.0005f)
-            val backdropSpring = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.96f, stiffness = 360f, visibilityThreshold = 0.001f)
-            launch { content.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.96f, stiffness = 210f, visibilityThreshold = 0.001f)) }
+            val flightSpring = spring<Float>(dampingRatio = 0.88f, stiffness = 300f, visibilityThreshold = 0.0005f)
+            val nameSpring = spring<Float>(dampingRatio = 0.88f, stiffness = 270f, visibilityThreshold = 0.0005f)
+            val tagSpring = spring<Float>(dampingRatio = 0.88f, stiffness = 240f, visibilityThreshold = 0.0005f)
+            val backdropSpring = spring<Float>(dampingRatio = 0.96f, stiffness = 360f, visibilityThreshold = 0.001f)
+            launch { content.animateTo(1f, spring(dampingRatio = 0.96f, stiffness = 210f, visibilityThreshold = 0.001f)) }
             coroutineScope {
                 launch { pageOut.animateTo(1f, backdropSpring) }
                 launch { backdrop.animateTo(1f, backdropSpring) }
@@ -196,12 +197,12 @@ internal class ProfileMorphState(private val scope: CoroutineScope, startOpen: B
         job?.cancel()
         phase = ProfilePhase.Closing
         job = scope.launch {
-            val closeFast = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.94f, stiffness = 360f, visibilityThreshold = 0.0005f)
-            val closeMid = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.92f, stiffness = 310f, visibilityThreshold = 0.0005f)
-            val closeTrail = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.92f, stiffness = 280f, visibilityThreshold = 0.0005f)
+            val closeFast = spring<Float>(dampingRatio = 0.94f, stiffness = 360f, visibilityThreshold = 0.0005f)
+            val closeMid = spring<Float>(dampingRatio = 0.92f, stiffness = 310f, visibilityThreshold = 0.0005f)
+            val closeTrail = spring<Float>(dampingRatio = 0.92f, stiffness = 280f, visibilityThreshold = 0.0005f)
             launch { cardFollow.animateTo(1f, closeMid) }
             coroutineScope {
-                launch { content.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 520f, visibilityThreshold = 0.001f)) }
+                launch { content.animateTo(0f, spring(dampingRatio = 1f, stiffness = 520f, visibilityThreshold = 0.001f)) }
                 launch { number.animateTo(0f, closeFast) }
                 launch { name.animateTo(0f, closeMid) }
                 launch { photo.animateTo(0f, closeMid) }

@@ -131,6 +131,7 @@ import com.mochyy.mochymusic.constants.AudioPassFixedVolumeKey
 import com.mochyy.mochymusic.constants.AudioPassEveryRateKey
 import com.mochyy.mochymusic.constants.UsbDriverKey
 import com.mochyy.mochymusic.constants.AudioPassRestoreKey
+import com.mochyy.mochymusic.constants.CrossmixEngineKey
 import com.mochyy.mochymusic.constants.CrossmixLength
 import com.mochyy.mochymusic.constants.CrossmixLengthKey
 import com.mochyy.mochymusic.constants.CrossmixStartLatencyKey
@@ -140,6 +141,7 @@ import com.mochyy.mochymusic.constants.CrossmixStyleKey
 import com.mochyy.mochymusic.constants.CrossmixTempoMatch
 import com.mochyy.mochymusic.constants.CrossmixTempoMatchKey
 import com.mochyy.mochymusic.crossmix.CrossmixAnalysisRepository
+import com.mochyy.mochymusic.crossmix.CrossmixEngine
 import com.mochyy.mochymusic.crossmix.CrossmixRole
 import com.mochyy.mochymusic.crossmix.CrossmixSettings
 import com.mochyy.mochymusic.crossmix.CrossmixStyle
@@ -289,6 +291,7 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.stateIn
@@ -652,10 +655,14 @@ class MusicService :
     private var loudnessEnhancerSessionId = C.AUDIO_SESSION_ID_UNSET
     // set while Crossmix replays the song-change hooks for the song it just handed over to
     private var promotingCrossmix = false
+    // the crossmix pack listening to songs, null for the built-in network
+    @Volatile private var crossmixEngine: CrossmixEngine? = null
+    /** which listener is on, so the transition editor can hear its two songs again when it changes; blank for the built-in one */
+    val crossmixEngineKey = MutableStateFlow("")
     private var crossmixAnalysisInit = false
     private val crossmixAnalysisRepository by lazy {
         crossmixAnalysisInit = true
-        CrossmixAnalysisRepository(applicationContext) { createDataSourceFactory() }
+        CrossmixAnalysisRepository(applicationContext, engine = { crossmixEngine }) { createDataSourceFactory() }
     }
     // the stream info sheet's audio analysis; nothing is made until someone opens it
     private var audioAnalysisInit = false
@@ -726,6 +733,15 @@ class MusicService :
                 scheduleCrossfade()
             }
         }
+    }
+
+    private fun useCrossmixEngine(engine: CrossmixEngine?) {
+        val key = engine?.key.orEmpty()
+        crossmixEngine = engine
+        if (crossmixEngineKey.value == key) return
+        if (crossmixAnalysisInit) crossmixAnalysisRepository.forgetHeard()
+        crossmixEngineKey.value = key
+        crossmixDirector.onSettingsChanged()
     }
 
     fun startMixItPreview(
@@ -1661,6 +1677,14 @@ class MusicService :
                 crossmixSettings = settings
                 if (changed) crossmixDirector.onSettingsChanged()
             }
+
+        // the picked listener; a pack switched off, removed or updated changes it just like a new pick
+        combine(
+            dataStore.data.map { it[CrossmixEngineKey].orEmpty() }.distinctUntilChanged(),
+            sourceModules.entries,
+        ) { id, _ -> if (id.isBlank()) null else sourceModules.crossmixEngine(id) }
+            .flowOn(Dispatchers.IO)
+            .collect(scope, ::useCrossmixEngine)
 
         dataStore.data
             .map { Triple(it[SkipBlendKey] ?: false, it[StudioForVideosKey] ?: false, it[SkipBlendAheadKey] ?: 1) }

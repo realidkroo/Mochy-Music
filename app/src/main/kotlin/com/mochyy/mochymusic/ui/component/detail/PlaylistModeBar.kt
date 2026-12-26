@@ -5,8 +5,6 @@ package com.mochyy.mochymusic.ui.component.detail
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -52,6 +50,9 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.GlassPillBackground
 import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.component.pressBounce
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
@@ -180,8 +181,8 @@ private fun SelectTitle(count: Int, modifier: Modifier = Modifier) {
         targetState = count,
         transitionSpec = {
             val up = targetState > initialState
-            (slideInVertically(spring(dampingRatio = 0.75f, stiffness = 600f)) { if (up) it / 2 else -it / 2 } + fadeIn(tween(140)))
-                .togetherWith(slideOutVertically(tween(120)) { if (up) -it / 2 else it / 2 } + fadeOut(tween(100)))
+            (slideInVertically(MotionGroup.TABS.spring(dampingRatio = 0.88f, stiffness = 480f)) { if (up) it / 2 else -it / 2 } + fadeIn(MotionGroup.TABS.tween(140)))
+                .togetherWith(slideOutVertically(MotionGroup.TABS.tween(120)) { if (up) -it / 2 else it / 2 } + fadeOut(MotionGroup.TABS.tween(100)))
                 .using(SizeTransform(clip = false))
         },
         label = "selectTitle",
@@ -212,8 +213,8 @@ private fun SelectAllPill(allSelected: Boolean, onClick: () -> Unit) {
         AnimatedContent(
             targetState = allSelected,
             transitionSpec = {
-                (slideInVertically(spring(dampingRatio = 0.75f, stiffness = 600f)) { it / 2 } + fadeIn(tween(140)))
-                    .togetherWith(slideOutVertically(tween(120)) { -it / 2 } + fadeOut(tween(100)))
+                (slideInVertically(MotionGroup.TABS.spring(dampingRatio = 0.88f, stiffness = 480f)) { it / 2 } + fadeIn(MotionGroup.TABS.tween(140)))
+                    .togetherWith(slideOutVertically(MotionGroup.TABS.tween(120)) { -it / 2 } + fadeOut(MotionGroup.TABS.tween(100)))
                     .using(SizeTransform(clip = false))
             },
             label = "selectAllLabel",
@@ -336,7 +337,7 @@ private fun EditOrderPill(
 fun PlaylistSelectTick(checked: Boolean, modifier: Modifier = Modifier) {
     val progress by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 700f),
+        animationSpec = MotionGroup.TABS.spring(dampingRatio = 0.76f, stiffness = 560f),
         label = "selectTick",
     )
     Box(

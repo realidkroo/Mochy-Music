@@ -10,7 +10,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
@@ -18,7 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import com.mochyy.mochymusic.ui.utils.MochyMotion
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.utils.exactly
 
 // the picker's own shared-bounds scopes: the app-wide pair is wired for navigation, and this sheet has no nav entry of its own
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -66,12 +66,8 @@ private fun Modifier.widgetPreviewBounds(key: String, zIndexInOverlay: Float): M
 @OptIn(ExperimentalSharedTransitionApi::class)
 private val widgetMorphResize = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.Fit, Alignment.Center)
 
-// the sheet's own spring, so the flight settles exactly like the sheet moving around it (bounds are Rects, so it needs their threshold)
+// the morph curve, so the flight settles like the sheet moving around it (bounds are rects, so it needs their threshold)
 @OptIn(ExperimentalSharedTransitionApi::class)
 private val widgetMorphBounds = BoundsTransform { _, _ ->
-    spring(
-        dampingRatio = MochyMotion.Morph.dampingRatio,
-        stiffness = MochyMotion.Morph.stiffness,
-        visibilityThreshold = Rect.VisibilityThreshold,
-    )
+    exactly(MotionGroup.TABS, Rect.VisibilityThreshold)
 }

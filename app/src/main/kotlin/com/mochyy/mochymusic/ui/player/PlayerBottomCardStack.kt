@@ -3,7 +3,6 @@
 package com.mochyy.mochymusic.ui.player
 
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -69,6 +68,8 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.mochyy.mochymusic.lyrics.LyricsUtils
 import com.mochyy.mochymusic.ui.component.GlassState
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.viewmodels.LyricsScreenViewModel
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -293,7 +294,7 @@ internal fun PlayerBottomCardStack(
                             deck.flip.animateTo(
                                 targetValue = deck.frontIndex.toFloat(),
                                 initialVelocity = signedVel,
-                                animationSpec = spring(
+                                animationSpec = MotionGroup.PLAYER.spring(
                                     dampingRatio = 0.78f,
                                     stiffness = 340f,
                                 ),

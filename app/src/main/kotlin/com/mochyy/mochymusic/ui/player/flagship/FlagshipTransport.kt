@@ -3,8 +3,6 @@ package com.mochyy.mochymusic.ui.player.flagship
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,6 +57,8 @@ import com.mochyy.mochymusic.constants.FlagshipTransportLayout
 import com.mochyy.mochymusic.ui.component.HapticCue
 import com.mochyy.mochymusic.ui.component.LocalMochyHaptics
 import com.mochyy.mochymusic.ui.component.tapOrHold
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.HoldFastFactor
 import com.mochyy.mochymusic.ui.player.HoldSlowFactor
 import com.mochyy.mochymusic.ui.player.HoldSpeed
@@ -101,7 +101,7 @@ fun FlagshipTransportRow(
     val transportState by playerConnection.uiState.transportState.collectAsState()
     val shapes = rememberTransportShapes(small = layout != FlagshipTransportLayout.THREE)
 
-    val holdSpeed = remember(playerConnection) { HoldSpeed(playerConnection.player) }
+    val holdSpeed = remember(playerConnection) { HoldSpeed { playerConnection.player } }
     // a hold that outlives the row (the player closed under the finger) still lets go
     DisposableEffect(holdSpeed) { onDispose { holdSpeed.end() } }
 

@@ -39,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
+import com.mochyy.mochymusic.ui.theme.LookShapes
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
@@ -130,7 +132,7 @@ internal fun ModuleNavBar(
         ?: slots.indexOfFirst { it.screen?.route == selectedTabRoute && currentPage == null }
     val factor = bar.size.factor(LocalConfiguration.current.screenWidthDp.toFloat(), active.values)
     val height = min(bar.height * factor, MaxBarHeight)
-    val shape = bar.corner?.let { RoundedCornerShape(it * factor) } ?: NavBarShape
+    val shape = bar.corner?.let { ExactCornerShape(it * factor) } ?: NavBarShape
     val glassState = LocalGlassState.current ?: remember { GlassState() }
     val accentWash = rememberChromeAccentWash()
     val accent = MaterialTheme.colorScheme.primary
@@ -267,7 +269,7 @@ internal fun ModuleNavBar(
                             )
                             .drawWithContent {
                                 drawContent()
-                                if (bar.outline && !overflowGlass) drawChromeOutline(Offset.Zero, size, cornerRadius = bar.corner?.toPx()?.times(factor) ?: (size.height / 2f))
+                                if (bar.outline && !overflowGlass) drawChromeOutline(Offset.Zero, size, cornerRadius = bar.corner?.toPx()?.times(factor) ?: LookShapes.pill(size.height))
                             },
                     ) {
                         if (bar.glass) FrostedChromeGlass(state = glassState, pureBlack = pureBlack, accentWash = accentWash, modifier = Modifier.fillMaxSize(), pill = foldingPill, fallbackBlur = true, obscured = obscured)
@@ -402,7 +404,7 @@ private fun CollapsedInlineBar(
                             .clip(shape)
                             .drawWithContent {
                                 drawContent()
-                                if (bar.outline) drawChromeOutline(Offset.Zero, size, cornerRadius = size.height / 2f)
+                                if (bar.outline) drawChromeOutline(Offset.Zero, size, cornerRadius = LookShapes.pill(size.height))
                             }
                             .pointerInput(connection) {
                                 var totalDx = 0f

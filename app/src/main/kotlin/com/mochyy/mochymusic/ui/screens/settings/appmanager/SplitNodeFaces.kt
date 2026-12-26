@@ -1,9 +1,7 @@
-// the nodes a split stream or download folds out into: one card per source, the quality card behind it, and the fork button that splits or folds the slot
+// the nodes a split slot folds out into: one card per source, the quality card behind it, and the fork button that splits or folds the slot
 
 package com.mochyy.mochymusic.ui.screens.settings.appmanager
 
-import com.mochyy.mochymusic.modules.graph.AudioStage
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,10 +18,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -32,7 +31,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.modules.graph.GraphRules
 import com.mochyy.mochymusic.modules.graph.QualityPick
 import com.mochyy.mochymusic.modules.graph.QualityView
 import com.mochyy.mochymusic.modules.graph.Slot
@@ -45,27 +43,7 @@ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 private val SourceCardWidth = 204.dp
 private val QualityCardWidth = 212.dp
 
-// the input port every sub-node has on its left, lit while a cable that fits it is being dragged
-@Composable
-private fun SubInputPort(nodeId: String, color: Color, on: Boolean, drag: Modifier, holder: NodeCoords, state: GraphEditorState) {
-    val wireDrag = state.wireDrag
-    val compatible = wireDrag != null && !wireDrag.fromInput && GraphRules.targetOf(wireDrag.from, wireDrag.socket) == nodeId
-    RectPort(
-        key = state.inKey(nodeId),
-        holder = holder,
-        state = state,
-        color = if (compatible || on) color else GraphColors.PortIdle,
-        compatible = compatible,
-        width = 8.dp,
-        height = 20.dp,
-        touchWidth = 30.dp,
-        touchHeight = 44.dp,
-        contentAlignment = Alignment.CenterEnd,
-        drag = drag,
-    )
-}
-
-/** one source of a split stream or download: plugged in it's asked, unplugged it's paused in the slot */
+/** one source of a split slot: plugged in it's asked, unplugged it's paused in the slot */
 @Composable
 internal fun SourceNodeFace(
     nodeId: String,
@@ -74,10 +52,10 @@ internal fun SourceNodeFace(
     live: Boolean,
     offline: Boolean,
     plugged: Set<String>,
-    hasQuality: Boolean,
-    inputDrag: Modifier,
-    qualityDrag: Modifier,
-    audioDrag: Modifier,
+    quality: QualityView?,
+    /** whether its songs go through audio lab */
+    routed: Boolean,
+    drags: CableDrags,
     header: Modifier,
     holder: NodeCoords,
     state: GraphEditorState,
@@ -91,7 +69,7 @@ internal fun SourceNodeFace(
         else -> stringResource(R.string.graph_on)
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        SubInputPort(nodeId, color, on && live, inputDrag, holder, state)
+        SubInputPort(nodeId, color, on && live, drags.input(nodeId), holder, state)
         Spacer(Modifier.width(4.dp))
         NodeCard(SourceCardWidth, modifier = header, dim = !on || !live || offline) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -103,73 +81,42 @@ internal fun SourceNodeFace(
                 }
             }
         }
-        Spacer(Modifier.width(6.dp))
-        Column(Modifier.clip(RoundedCornerShape(10.dp)).background(GraphColors.PortDock).padding(vertical = 4.dp)) {
-            if (slot == Slot.Stream) {
-                SourcePort(nodeId, SplitNodes.AudioSocket, SplitNodes.audioId(row.id) in plugged,
-                    stringResource(R.string.settings_audio_lab_category), color, audioDrag, holder, state)
-            }
-            if (hasQuality) {
-                SourcePort(nodeId, SplitNodes.QualitySocket, SplitNodes.qualityId(slot, row.id) in plugged,
-                    stringResource(R.string.graph_quality), color, qualityDrag, holder, state)
+        // the sound leaves by the quality card while that's plugged in, else from here
+        val sound = slot == Slot.Stream && quality?.plugged != true
+        if (sound || quality != null) {
+            Spacer(Modifier.width(6.dp))
+            Column(Modifier.clip(RoundedCornerShape(10.dp)).background(GraphColors.PortDock).padding(vertical = 4.dp)) {
+                if (sound) AudioPort(nodeId, routed, color, drags, holder, state)
+                if (quality != null) {
+                    SourcePort(
+                        nodeId, SplitNodes.QualitySocket, quality.plugged,
+                        stringResource(R.string.graph_port_quality), stringResource(R.string.graph_quality), color, drags, holder, state,
+                    )
+                }
             }
         }
     }
 }
 
+// where a stream source's sound leaves for audio lab
 @Composable
-private fun SourcePort(nodeId: String, socket: String, on: Boolean, label: String, color: Color,
-                       drag: Modifier, holder: NodeCoords, state: GraphEditorState) {
+private fun AudioPort(nodeId: String, on: Boolean, color: Color, drags: CableDrags, holder: NodeCoords, state: GraphEditorState) =
+    SourcePort(nodeId, SplitNodes.AudioSocket, on, stringResource(R.string.graph_port_fx), stringResource(R.string.settings_audio_lab_category), color, drags, holder, state)
+
+@Composable
+private fun SourcePort(
+    nodeId: String, socket: String, on: Boolean, short: String, label: String, color: Color,
+    drags: CableDrags, holder: NodeCoords, state: GraphEditorState,
+) {
     val compatible = state.wireDrag?.fitsOutput(nodeId, socket) == true
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(if (socket == SplitNodes.AudioSocket) "FX" else "Q", color = GraphColors.Soft,
-            fontSize = 10.sp, modifier = Modifier.padding(start = 6.dp))
+        Text(short, color = GraphColors.Soft, fontFamily = InterFontFamily, fontSize = 10.sp, modifier = Modifier.padding(start = 6.dp))
         RectPort(
             key = state.outKey(nodeId, socket), holder = holder, state = state,
             color = if (compatible || on) color else color.copy(alpha = 0.35f),
             compatible = compatible, width = 8.dp, height = 14.dp, touchWidth = 28.dp, touchHeight = 30.dp,
-            drag = drag.semantics { contentDescription = label },
+            drag = drags.output(nodeId, socket).semantics { contentDescription = label },
         )
-    }
-}
-
-@Composable
-internal fun AudioLabNodeFace(
-    nodeId: String, sourceName: String, live: Boolean, bypassed: List<String>,
-    onRoute: (AudioStage, Boolean) -> Unit, openLab: () -> Unit,
-    inputDrag: Modifier, header: Modifier, holder: NodeCoords, state: GraphEditorState,
-) {
-    val color = GraphColors.of(Slot.Stream)
-    val connected = AudioStage.Chain.wire !in bypassed
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        SubInputPort(nodeId, color, connected && live, inputDrag, holder, state)
-        Spacer(Modifier.width(4.dp))
-        NodeCard(QualityCardWidth, modifier = header, dim = !live) {
-            NodeTitle(stringResource(R.string.settings_audio_lab_category), sourceName)
-            AudioStage.entries.forEach { stage ->
-                val label = when (stage) {
-                    AudioStage.Chain -> R.string.graph_audio_route
-                    AudioStage.Equalizer -> R.string.equalizer
-                    AudioStage.Spatial -> R.string.lab_effect_spatial
-                    AudioStage.Reverb -> R.string.lab_effect_reverb
-                    AudioStage.Loudness -> R.string.loudness
-                    AudioStage.EightD -> R.string.eight_d_title
-                }
-                val routed = stage.wire !in bypassed
-                val enabled = stage == AudioStage.Chain || connected
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                    .background(if (enabled && routed) GraphColors.Row else Color.Transparent)
-                    .toggleable(value = routed, enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch,
-                        onValueChange = { onRoute(stage, it) })
-                    .padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(label), fontSize = 12.sp, fontFamily = InterFontFamily, maxLines = 1,
-                        color = if (enabled && routed) Color.White else GraphColors.Soft, modifier = Modifier.weight(1f))
-                    Box(Modifier.size(9.dp).clip(CircleShape).background(if (enabled && routed) color else GraphColors.PortDock))
-                }
-            }
-            Text(stringResource(R.string.graph_open_lab), color = color, fontSize = 12.sp,
-                modifier = Modifier.fillMaxWidth().clickable(onClick = openLab).padding(8.dp))
-        }
     }
 }
 
@@ -181,15 +128,16 @@ internal fun QualityNodeFace(
     sourceName: String,
     quality: QualityView,
     live: Boolean,
+    routed: Boolean,
     onPick: (String) -> Unit,
-    inputDrag: Modifier,
+    drags: CableDrags,
     header: Modifier,
     holder: NodeCoords,
     state: GraphEditorState,
 ) {
     val color = GraphColors.of(slot)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        SubInputPort(nodeId, color, quality.plugged && live, inputDrag, holder, state)
+        SubInputPort(nodeId, color, quality.plugged && live, drags.input(nodeId), holder, state)
         Spacer(Modifier.width(4.dp))
         NodeCard(QualityCardWidth, modifier = header, dim = !quality.plugged || !live) {
             NodeTitle(stringResource(R.string.graph_quality), if (quality.plugged) sourceName else stringResource(R.string.graph_quality_default))
@@ -197,6 +145,12 @@ internal fun QualityNodeFace(
                 quality.options.forEach { option ->
                     QualityOptionRow(option, selected = option.id == quality.picked, tint = color) { onPick(option.id) }
                 }
+            }
+        }
+        if (slot == Slot.Stream && quality.plugged) {
+            Spacer(Modifier.width(6.dp))
+            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(GraphColors.PortDock).padding(vertical = 4.dp)) {
+                AudioPort(nodeId, routed, color, drags, holder, state)
             }
         }
     }
@@ -226,7 +180,7 @@ private fun QualityOptionRow(option: QualityPick, selected: Boolean, tint: Color
     }
 }
 
-/** the fork on a stream or download card: folds it out into a node per source, or back into one card */
+/** the fork on a slot's card: folds it out into a node per source, or back into one card */
 @Composable
 internal fun SplitToggle(split: Boolean, tint: Color, onToggle: () -> Unit) {
     val description = stringResource(if (split) R.string.graph_fold else R.string.graph_split)
@@ -237,18 +191,14 @@ internal fun SplitToggle(split: Boolean, tint: Color, onToggle: () -> Unit) {
             .background(if (split) tint.copy(alpha = 0.22f) else GraphColors.Row)
             .clickable(onClick = onToggle)
             .semantics { contentDescription = description }
-            .drawWithCache {
-                val ink = if (split) tint else GraphColors.Soft
-                val stroke = 1.6.dp.toPx()
-                val left = Offset(size.width * 0.28f, size.height / 2f)
-                val fork = Offset(size.width * 0.48f, size.height / 2f)
-                val up = Offset(size.width * 0.72f, size.height * 0.32f)
-                val down = Offset(size.width * 0.72f, size.height * 0.68f)
-                onDrawBehind {
-                    drawLine(ink, left, fork, stroke, StrokeCap.Round)
-                    drawLine(ink, fork, up, stroke, StrokeCap.Round)
-                    drawLine(ink, fork, down, stroke, StrokeCap.Round)
-                }
-            },
+            .drawBehind { drawFork(if (split) tint else GraphColors.Soft, 1.6.dp.toPx()) },
     )
+}
+
+/** one line forking into two, the mark for splitting a card */
+internal fun DrawScope.drawFork(ink: Color, stroke: Float) {
+    val fork = Offset(size.width * 0.48f, size.height / 2f)
+    drawLine(ink, Offset(size.width * 0.28f, size.height / 2f), fork, stroke, StrokeCap.Round)
+    drawLine(ink, fork, Offset(size.width * 0.72f, size.height * 0.32f), stroke, StrokeCap.Round)
+    drawLine(ink, fork, Offset(size.width * 0.72f, size.height * 0.68f), stroke, StrokeCap.Round)
 }

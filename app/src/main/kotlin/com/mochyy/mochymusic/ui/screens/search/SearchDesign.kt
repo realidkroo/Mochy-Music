@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.search
 
+import androidx.compose.animation.core.tween as loopTween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,7 +35,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +74,9 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.runtime.mutableStateMapOf
 import com.mochyy.mochymusic.ui.component.RevealSeenState
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.tween
+import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.MochyMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -485,7 +488,7 @@ fun SearchField(
     val fieldShape = RoundedCornerShape(50)
     val pillBackground by animateColorAsState(
         targetValue = if (focused) SearchColors.FieldFocused else SearchColors.Field,
-        animationSpec = tween(220),
+        animationSpec = MotionGroup.BARS.tween(220),
         label = "searchPillBackground",
     )
     Row(
@@ -741,7 +744,7 @@ private fun BoxScope.LayeredCover(
     }
 }
 
-private val LayeredCoverShape = RoundedCornerShape(8.dp)
+private val LayeredCoverShape by squarable { RoundedCornerShape(8.dp) }
 
 private fun moodTint(stripeColor: Long): Color {
     val argb = stripeColor.toInt()
@@ -831,7 +834,7 @@ fun SearchCategoryRow(
             val selected = index == selectedIndex
             val labelColor by animateColorAsState(
                 targetValue = if (selected) Color.Black else SearchColors.Primary,
-                animationSpec = tween(220),
+                animationSpec = MotionGroup.BARS.tween(220),
                 label = "categoryLabelColor_$index",
             )
             Box(
@@ -1055,7 +1058,7 @@ fun SearchLoadingDots(modifier: Modifier = Modifier) {
                 initialValue = 0f,
                 targetValue = 1f,
                 animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                    animation = androidx.compose.animation.core.tween(
+                    animation = loopTween(
                         durationMillis = 900,
                         delayMillis = index * 150,
                         easing = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 0.2f, 1f),

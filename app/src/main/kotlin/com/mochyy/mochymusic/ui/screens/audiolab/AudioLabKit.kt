@@ -5,6 +5,7 @@ package com.mochyy.mochymusic.ui.screens.audiolab
 import androidx.compose.animation.AnimatedVisibility
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween as loopTween
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -20,8 +21,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -48,6 +47,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -69,8 +69,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
@@ -80,6 +84,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.LocalAppContentObscured
@@ -89,6 +94,8 @@ import com.mochyy.mochymusic.ui.component.DefaultPlayerSeekBarSlider
 import com.mochyy.mochymusic.ui.component.LocalNavAnimatedContentScope
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.component.reveal
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import kotlinx.coroutines.flow.first
@@ -341,7 +348,7 @@ fun LabTextAction(text: String, iconRes: Int? = null, enabled: Boolean = true, b
         if (iconRes != null) {
             // the turn is read in the layer, so spinning never recomposes the row
             val turn = if (busy) rememberInfiniteTransition(label = "busy")
-                .animateFloat(0f, 360f, infiniteRepeatable(tween(800, easing = LinearEasing)), label = "turn") else null
+                .animateFloat(0f, 360f, infiniteRepeatable(loopTween(800, easing = LinearEasing)), label = "turn") else null
             Icon(
                 painterResource(iconRes), null, tint = if (enabled) Color.White else LabColors.Faint,
                 modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = turn?.value ?: 0f },
@@ -578,6 +585,8 @@ fun LabSelect(
     maxListHeight: Dp = 264.dp,
     // a rounder, outline-free field for headers, fully round while closed
     pill: Boolean = false,
+    // a small picture in front of an option, by its place in the list
+    leading: (@Composable (Int) -> Unit)? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     val pillCorner = animateDpAsState(if (open) 16.dp else 20.dp, tween(LabSelectUnrollMs), label = "selectCorner")
@@ -586,6 +595,7 @@ fun LabSelect(
     val listScroll = rememberScrollState()
     val rowHeight = with(LocalDensity.current) { LabSelectRowHeight.roundToPx() }
     val bringIntoView = remember { BringIntoViewRequester() }
+    val keepScroll = remember(listScroll) { KeepScrollInList(listScroll) }
 
     // back closes the list before it leaves the page
     BackHandler(enabled = open) { open = false }
@@ -625,6 +635,10 @@ fun LabSelect(
                 .padding(start = if (pill) 14.dp else 16.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (leading != null) {
+                leading(selectedIndex)
+                Spacer(Modifier.width(10.dp))
+            }
             Text(
                 text = options.getOrNull(selectedIndex).orEmpty(),
                 fontFamily = InterFontFamily,
@@ -652,6 +666,7 @@ fun LabSelect(
                 Column(
                     Modifier
                         .heightIn(max = maxListHeight)
+                        .nestedScroll(keepScroll)
                         .verticalScroll(listScroll)
                         .padding(6.dp),
                 ) {
@@ -663,6 +678,7 @@ fun LabSelect(
                                 onSelect(index)
                                 open = false
                             },
+                            leading = leading?.let { picture -> @Composable { picture(index) } },
                         )
                     }
                 }
@@ -671,9 +687,20 @@ fun LabSelect(
     }
 }
 
+// a long list keeps its drag to itself, reaching its end used to pull the whole page along; a list that fits lets the page scroll
+private class KeepScrollInList(private val list: ScrollState) : NestedScrollConnection {
+    private val scrolls get() = list.maxValue in 1 until Int.MAX_VALUE
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+        if (scrolls) Offset(0f, available.y) else Offset.Zero
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
+        if (scrolls) Velocity(0f, available.y) else Velocity.Zero
+}
+
 // one option in the open list: the picked one sits on a lighter row with a filled check at its end
 @Composable
-private fun LabSelectRow(label: String, picked: Boolean, onClick: () -> Unit) {
+private fun LabSelectRow(label: String, picked: Boolean, onClick: () -> Unit, leading: (@Composable () -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -684,6 +711,10 @@ private fun LabSelectRow(label: String, picked: Boolean, onClick: () -> Unit) {
             .padding(start = 10.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(10.dp))
+        }
         Text(
             text = label,
             fontFamily = InterFontFamily,

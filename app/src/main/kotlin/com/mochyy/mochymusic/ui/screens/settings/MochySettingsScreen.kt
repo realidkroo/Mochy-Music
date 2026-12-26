@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.ui.screens.settings
 
 import com.mochyy.mochymusic.modules.browser.ModuleFeed
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute
 import com.mochyy.mochymusic.ui.component.navigateToTab
 import androidx.activity.compose.BackHandler
@@ -10,7 +11,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -72,6 +72,7 @@ import com.mochyy.mochymusic.ui.screens.search.searchTopBarHeight
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.utils.rememberPreference
 
 // wait for an actual search before loading the catalog, then resolve the labels off the keyboard frame
@@ -92,8 +93,8 @@ private val SelectedBubbleColor = Color(0xFF3A3A3E)
 private val SettingsTitleBlockHeight = 88.dp
 private val SettingsMarkSize = 32.dp
 internal val IconBgColor = Color(0xFF333338)
-private val SearchResultShape = RoundedCornerShape(20.dp)
-private val CategoryBubbleShape = RoundedCornerShape(22.dp)
+private val SearchResultShape by squarable { RoundedCornerShape(20.dp) }
+private val CategoryBubbleShape by squarable { RoundedCornerShape(22.dp) }
 
 @Composable
 fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null) {

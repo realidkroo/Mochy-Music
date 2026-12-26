@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 
 data class LinkSegment(
@@ -71,7 +72,7 @@ fun ExpandableText(
     }
 
     Column(
-        modifier = modifier.animateContentSize()
+        modifier = modifier.animateContentSize(tween())
     ) {
         @Suppress("DEPRECATION")
         ClickableText(

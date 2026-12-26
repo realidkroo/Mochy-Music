@@ -38,6 +38,7 @@ import com.mochyy.mochymusic.modules.graph.GraphTemplates
 import com.mochyy.mochymusic.modules.graph.GraphWire
 import com.mochyy.mochymusic.modules.graph.NodeKind
 import com.mochyy.mochymusic.modules.graph.ProviderStats
+import com.mochyy.mochymusic.modules.graph.SignalNodes
 import com.mochyy.mochymusic.modules.graph.QualityPick
 import com.mochyy.mochymusic.modules.graph.Slot
 import com.mochyy.mochymusic.modules.graph.SlotCandidates
@@ -216,13 +217,14 @@ class AppManagerViewModel @Inject constructor(
     // ---- wires and nodes ----
 
     fun setPlugged(slot: Slot, on: Boolean) = graphStore.edit { graph ->
-        val withNode = if (graph.has(slot)) graph else graph.copy(nodes = graph.nodes + GraphNode(slot.nodeId, NodeKind.Slot))
+        val withNode = if (graph.has(slot)) graph else graph.copy(nodes = graph.nodes + GraphNode(slot.nodeId, NodeKind.Slot, split = slot.splittable))
         val wire = GraphRules.plugOf(slot)
         if (on) withNode.copy(wires = withNode.wires + wire) else withNode.copy(wires = withNode.wires - wire)
     }
 
     /** a cable dropped on a port; a split slot's source and quality nodes aren't saved, so plugging them in undoes their pause */
     fun connect(from: String, socket: String, to: String) {
+        if (to == SignalNodes.LabId) return routeFrom(from, true)
         if (SplitNodes.parse(to) != null) {
             if (GraphRules.targetOf(from, socket) == to) setSubPlugged(to, true)
             return
@@ -235,6 +237,7 @@ class AppManagerViewModel @Inject constructor(
 
     fun disconnect(wire: GraphWire) {
         if (GraphRules.isLocked(wire)) return
+        if (wire.to == SignalNodes.LabId) return routeFrom(wire.from, false)
         if (SplitNodes.parse(wire.to) != null) return setSubPlugged(wire.to, false)
         graphStore.edit { it.copy(wires = it.wires - wire) }
     }
@@ -242,7 +245,6 @@ class AppManagerViewModel @Inject constructor(
     // a source's cable is its pause in the slot, a quality's cable is whether the source uses the quality picked on it
     private fun setSubPlugged(nodeId: String, on: Boolean) {
         val (slot, id) = SplitNodes.parse(nodeId) ?: return
-        if (SplitNodes.isAudio(nodeId)) return routeStage(id, AudioStage.Chain, on)
         if (SplitNodes.isSource(nodeId)) return setPaused(slot, id, !on)
         graphStore.edit(keepTemplate = true) { graph ->
             val now = graph.qualityOff(slot)
@@ -250,14 +252,25 @@ class AppManagerViewModel @Inject constructor(
         }
     }
 
+    // the cable into audio lab, from one source or its quality, or from the whole stream card while it's folded
+    private fun routeFrom(nodeId: String, on: Boolean) {
+        val ids = SplitNodes.parse(nodeId)?.let { listOf(it.second) } ?: slots.value[Slot.Stream]?.rows?.map { it.id }.orEmpty()
+        graphStore.edit(keepTemplate = true) { graph -> ids.fold(graph) { g, id -> g.withAudioStage(id, AudioStage.Chain, on) } }
+    }
+
     fun routeStage(id: String, stage: AudioStage, routed: Boolean) {
         graphStore.edit(keepTemplate = true) { it.withAudioStage(id, stage, routed) }
     }
 
-    /** folds stream or download out into a node per source, or back into one card */
+    /** folds a slot out into a node per source, or back into one card */
     fun setSplit(slot: Slot, on: Boolean) {
         if (!slot.splittable) return
         graphStore.edit(keepTemplate = true) { it.withSplit(slot, on) }
+    }
+
+    /** the same for every slot at once */
+    fun setAllSplit(on: Boolean) = graphStore.edit(keepTemplate = true) { graph ->
+        Slot.entries.filter { it.splittable }.fold(graph) { g, slot -> g.withSplit(slot, on) }
     }
 
     /** a quality picked on a split slot's quality node, saved where that quality has always lived */

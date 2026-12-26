@@ -19,6 +19,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.CrossfadeDurationKey
 import com.mochyy.mochymusic.constants.CrossfadeEnabledKey
 import com.mochyy.mochymusic.constants.CrossfadeGaplessKey
+import com.mochyy.mochymusic.constants.CrossmixEngineKey
 import com.mochyy.mochymusic.constants.CrossmixLength
 import com.mochyy.mochymusic.constants.CrossmixLengthKey
 import com.mochyy.mochymusic.constants.CrossmixMode
@@ -33,9 +34,12 @@ import com.mochyy.mochymusic.constants.DefaultTransitionMode
 import com.mochyy.mochymusic.constants.CrossmixAlwaysMixKey
 import com.mochyy.mochymusic.crossmix.CrossmixStyle
 import com.mochyy.mochymusic.crossmix.StyleUse
+import com.mochyy.mochymusic.ui.component.CrossmixEngineIcon
 import com.mochyy.mochymusic.ui.component.SettingsGroup
 import com.mochyy.mochymusic.ui.component.SettingsGroupStyle
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
+import com.mochyy.mochymusic.ui.component.indexOfEngine
+import com.mochyy.mochymusic.ui.component.rememberCrossmixEngines
 import com.mochyy.mochymusic.ui.screens.audiolab.LabCard
 import com.mochyy.mochymusic.ui.screens.audiolab.LabCollapsible
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
@@ -205,7 +209,7 @@ private fun ManualLength(seconds: Float, onSecondsChange: (Float) -> Unit) {
 private val PinnableStyles: List<CrossmixStyle> =
     listOf(StyleUse.Everyday, StyleUse.Lift, StyleUse.Fall, StyleUse.Flavour).flatMap { use -> CrossmixStyle.entries.filter { it.use == use } }
 
-/** the listener's say over a mix: which transition, how long, how far tempos bend to meet, and whether the stunts are in the pool */
+/** the listener's say over a mix: who hears the songs, which transition, how long, how far tempos bend to meet, and whether the stunts are in the pool */
 @Composable
 private fun CrossmixControls() {
     val (styleName, onStyleNameChange) = rememberPreference(CrossmixStyleKey, defaultValue = CrossmixStyleAuto)
@@ -214,7 +218,23 @@ private fun CrossmixControls() {
     val (stunts, onStuntsChange) = rememberPreference(CrossmixStuntsKey, defaultValue = true)
     val (alwaysMix, onAlwaysMixChange) = rememberPreference(CrossmixAlwaysMixKey, defaultValue = true)
     val pinned = PinnableStyles.indexOfFirst { it.name == styleName }
+    val (engineId, onEngineIdChange) = rememberPreference(CrossmixEngineKey, defaultValue = "")
+    val engines = rememberCrossmixEngines()
 
+    // with no crossmix pack on there's only one engine, so nothing to pick
+    LabCollapsible(engines.size > 1) {
+        Spacer(Modifier.height(16.dp))
+        ControlHeading(stringResource(R.string.crossmix_engine_title))
+        Spacer(Modifier.height(12.dp))
+        LabSelect(
+            options = engines.map { it.name },
+            selectedIndex = engines.indexOfEngine(engineId),
+            onSelect = { onEngineIdChange(engines[it].id) },
+            contentDescription = stringResource(R.string.crossmix_engine_choose),
+            mutedIndex = -1,
+            leading = { index -> engines.getOrNull(index)?.let { CrossmixEngineIcon(it, 24.dp) } },
+        )
+    }
     Spacer(Modifier.height(16.dp))
     ControlHeading(stringResource(R.string.crossmix_style_title), stringResource(R.string.crossmix_style_desc))
     Spacer(Modifier.height(12.dp))
@@ -267,9 +287,9 @@ private fun CrossmixControls() {
 }
 
 @Composable
-private fun ControlHeading(title: String, detail: String) {
+private fun ControlHeading(title: String, detail: String? = null) {
     Column(Modifier.padding(horizontal = 6.dp)) {
         Text(title, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = LabColors.Primary)
-        Text(detail, fontFamily = InterFontFamily, fontSize = 12.sp, lineHeight = 15.sp, color = LabColors.Secondary)
+        if (detail != null) Text(detail, fontFamily = InterFontFamily, fontSize = 12.sp, lineHeight = 15.sp, color = LabColors.Secondary)
     }
 }
