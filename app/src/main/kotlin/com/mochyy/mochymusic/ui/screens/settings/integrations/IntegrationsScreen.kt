@@ -60,6 +60,23 @@ fun IntegrationsScreen(navController: NavController, modules: ModulesViewModel =
         onBack = { navController.navigateUp() },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val navStateVersion by com.mochyy.mochymusic.backend.ServiceIntegrationBackend.stateVersion.collectAsState()
+            val navAccount = remember(entries, navStateVersion) {
+                com.mochyy.mochymusic.backend.ServiceIntegrationBackend.module(com.mochyy.mochymusic.module.ServiceIds.NAVIDROME)?.accountState()
+            }
+            val navDesc = when (val st = navAccount) {
+                is com.mochyy.mochymusic.module.AccountState.SignedIn -> stringResource(R.string.integration_connected_as, st.label)
+                is com.mochyy.mochymusic.module.AccountState.Expired -> st.reason
+                else -> stringResource(R.string.navidrome_integration_subtitle)
+            }
+            IntegrationRow(
+                name = stringResource(R.string.integration_navidrome_name),
+                description = navDesc,
+                icon = R.drawable.provider_navidrome,
+                iconBackground = Color(0xFF0084FF),
+                iconPadding = 6.dp,
+                onClick = { navController.navigate("integration/${com.mochyy.mochymusic.module.ServiceIds.NAVIDROME}") },
+            )
             if (hasCatalog) {
                 IntegrationRow(
                     name = stringResource(R.string.module_youtube_name),

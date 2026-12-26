@@ -297,7 +297,27 @@ internal class ImportSteps(
             async {
                 semaphore.withPermit {
                     val item = try {
-                        matcher.match(track)
+                        if (source == ImportSource.NAVIDROME && !CatalogBackend.isAvailable.value) {
+                            val rawId = track.sourceId?.substringAfterLast(':')?.takeIf { it.isNotBlank() }
+                                ?: track.videoId?.takeIf { it.isNotBlank() }
+                            if (rawId != null) {
+                                SongItem(
+                                    id = com.mochyy.mochymusic.module.navidrome.NavidromeModule.songMediaId(rawId),
+                                    title = track.title,
+                                    artists = listOf(com.mochyy.mochymusic.module.catalog.CatalogArtistRef(name = track.artist.ifBlank { context.getString(R.string.unknown) }, id = null)),
+                                    album = track.album?.takeIf { it.isNotBlank() }?.let {
+                                        com.mochyy.mochymusic.module.catalog.CatalogAlbumRef(name = it, id = "svc:navidrome:alb:${it.hashCode()}")
+                                    },
+                                    duration = track.durationMs?.div(1000L)?.toInt(),
+                                    thumbnail = track.thumbnailUrl.orEmpty(),
+                                    explicit = false,
+                                )
+                            } else {
+                                matcher.match(track)
+                            }
+                        } else {
+                            matcher.match(track)
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {

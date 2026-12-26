@@ -242,7 +242,17 @@ class Preloader(
 
     /** listen 2gather's next song, so switching to it doesn't wait on the network */
     fun preloadForRoom(mediaId: String) {
-        host.scope.launch(Dispatchers.IO) { attempt("the room's $mediaId") { saveFromYouTube(Song(mediaId, null, urgent = true), amountNow().seconds) } }
+        host.scope.launch(Dispatchers.IO) {
+            val song = Song(mediaId, null, urgent = true)
+            val secs = amountNow().seconds
+            if (mediaId.startsWith("svc:") || !sourceModules.isUsableForStream(SourceModules.YouTubeId)) {
+                attempt("the room's $mediaId") {
+                    findInModules(mediaId)?.let { saveFromModule(song, it, secs) }
+                }
+            } else {
+                attempt("the room's $mediaId") { saveFromYouTube(song, secs) }
+            }
+        }
     }
 
     /** lets go of every song that isn't in [ids] */

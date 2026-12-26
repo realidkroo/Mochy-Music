@@ -155,16 +155,33 @@ internal fun openLibraryItem(
             val file = librarySongs.firstOrNull { it.id == item.id }?.takeIf { it.song.isLocal }
             if (file != null) {
                 playerConnection?.playQueue(ListQueue(title = file.title, items = listOf(file.toMediaItem())))
+            } else if (com.mochyy.mochymusic.module.navidrome.NavidromeModule.extractSongId(item.id) != null) {
+                playerConnection?.playQueue(ListQueue(title = item.title, items = listOf(item.toMediaMetadata().toMediaItem())))
             } else {
-                playerConnection?.playQueue(YouTubeQueue.radio(item.toMediaMetadata()))
+                playerConnection?.playQueue(ListQueue(title = item.title, items = listOf(item.toMediaMetadata().toMediaItem())))
             }
         }
-        is AlbumItem -> navController.navigate("album/${item.browseId}")
-        is ArtistItem -> navController.navigate("artist/${item.id}")
-        // the Library's own playlists have local ids; only YouTube ones open as online playlists
-        is PlaylistItem -> navController.navigate(
-            if (item.id.startsWith("LP")) "local_playlist/${item.id}" else "online_playlist/${item.id}"
-        )
+        is AlbumItem -> {
+            val navAlb = item.browseId.removePrefix("svc:navidrome:alb:").takeIf { item.browseId.startsWith("svc:navidrome:alb:") }
+            if (navAlb != null) navController.navigate(com.mochyy.mochymusic.viewmodels.navidromeAlbumRoute(navAlb))
+            else navController.navigate("album/${item.browseId}")
+        }
+        is ArtistItem -> {
+            val navArt = item.id.removePrefix("svc:navidrome:art:").takeIf { item.id.startsWith("svc:navidrome:art:") }
+            if (navArt != null) navController.navigate(com.mochyy.mochymusic.viewmodels.navidromeArtistRoute(navArt))
+            else navController.navigate("artist/${item.id}")
+        }
+        // the Library's own playlists have local ids; Navidrome playlists open in the native Navidrome screen
+        is PlaylistItem -> {
+            val navPl = item.id.removePrefix("svc:navidrome:pl:").takeIf { item.id.startsWith("svc:navidrome:pl:") }
+            navController.navigate(
+                when {
+                    navPl != null -> com.mochyy.mochymusic.viewmodels.navidromePlaylistRoute(navPl)
+                    item.id.startsWith("LP") -> "local_playlist/${item.id}"
+                    else -> "online_playlist/${item.id}"
+                }
+            )
+        }
     }
 }
 

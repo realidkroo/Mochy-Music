@@ -99,6 +99,7 @@ app/persistent-debug.keystore
 !scripts/*.py
 !tools/stage/*.py
 !tools/fx/*.py
+!server/navidrome-l2g/*.py
 .env
 output-metadata.json
 vcs.xml

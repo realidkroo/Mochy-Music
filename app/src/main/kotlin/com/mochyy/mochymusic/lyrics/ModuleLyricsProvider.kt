@@ -22,7 +22,8 @@ class ModuleLyricsProvider(private val module: LyricsModule) : LyricsProvider {
         duration: Int,
         album: String?,
     ): Result<String> = runCatching {
-        val query = TrackQuery(title, listOf(artist), album, duration.takeIf { it > 0 }?.times(1000L))
+        val navId = if (com.mochyy.mochymusic.module.navidrome.NavidromeModule.extractSongId(id) != null) id else null
+        val query = TrackQuery(title, listOf(artist), album, duration.takeIf { it > 0 }?.times(1000L), videoId = navId)
         withContext(Dispatchers.IO) { module.lyrics(query) } ?: error("${module.info.name} has no lyrics for $title")
     }
 }

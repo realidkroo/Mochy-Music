@@ -189,11 +189,49 @@ private fun SocialsLanding(
                     )
                 }
                 Spacer(Modifier.height(22.dp))
+                val (localUsername) = rememberPreference(com.mochyy.mochymusic.constants.UsernameKey, "")
+                val activeAccount = com.mochyy.mochymusic.utils.NavidromeAccount.rememberCurrent(
+                    localUsername = localUsername,
+                    guestLabel = stringResource(R.string.ui_account_guest),
+                )
                 if (blocked) {
-                    SocialForkCard(
-                        onGetOfficial = { openLink(context, SocialRoutes.OfficialReleasesUrl) },
-                        modifier = morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = (morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF232325))
+                            .clickable {
+                                onClose?.invoke()
+                                navController.navigate("integration/${com.mochyy.mochymusic.module.ServiceIds.NAVIDROME}")
+                            }
+                            .padding(horizontal = 20.dp, vertical = 16.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.provider_navidrome),
+                            contentDescription = null,
+                            tint = if (activeAccount.signedInNavidrome) Color(0xFF0084FF) else Color.White.copy(alpha = 0.7f),
+                            modifier = Modifier.size(32.dp),
+                        )
+                        Column(Modifier.weight(1f)) {
+                            SocialText(
+                                text = activeAccount.displayName,
+                                size = 18.sp,
+                                weight = FontWeight.Bold,
+                            )
+                            SocialText(
+                                text = if (activeAccount.signedInNavidrome) {
+                                    "${activeAccount.subtitle} • Tap to manage"
+                                } else {
+                                    "Offline Guest account • Tap to connect Navidrome"
+                                },
+                                size = 12.sp,
+                                color = Color(0xFF9A9AA0),
+                                weight = FontWeight.Medium,
+                            )
+                        }
+                    }
                 } else {
                     Column(morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier) {
                         DiscordCard(

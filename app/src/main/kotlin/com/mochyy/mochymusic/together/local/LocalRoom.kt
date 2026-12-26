@@ -455,13 +455,13 @@ class LocalRoom(
             val r = raw as? JsonObject ?: return null
             val title = r.str("title")?.trim()?.take(300)?.takeIf { it.isNotEmpty() } ?: return null
             return buildJsonObject {
-                r.str("yt")?.takeIf(YouTubeId::matches)?.let { put("yt", it) }
+                r.str("yt")?.takeIf { YouTubeId.matches(it) || (it.startsWith("svc:navidrome:") && it.length <= 160) }?.let { put("yt", it) }
                 put("title", title)
                 put("artists", buildJsonArray { (r["artists"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.take(200)?.takeIf(String::isNotEmpty) }?.take(10)?.forEach { add(JsonPrimitive(it)) } })
                 r.str("album")?.trim()?.take(300)?.takeIf(String::isNotEmpty)?.let { put("album", it) }
                 r.lng("durationMs")?.takeIf { it in 1 until 86_400_000 }?.let { put("durationMs", it) }
                 r.str("isrc")?.uppercase()?.takeIf { Regex("^[A-Z]{2}[A-Z0-9]{3}\\d{7}$").matches(it) }?.let { put("isrc", it) }
-                r.str("thumb")?.takeIf { it.startsWith("https://") && it.length <= 1000 }?.let { put("thumb", it) }
+                r.str("thumb")?.takeIf { (it.startsWith("https://") || it.startsWith("http://")) && it.length <= 1000 }?.let { put("thumb", it) }
             }
         }
 

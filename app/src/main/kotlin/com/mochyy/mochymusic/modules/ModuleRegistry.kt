@@ -340,7 +340,8 @@ class ModuleRegistry @Inject constructor(
 
     fun all(): List<MochyModule> = modules.map { it.first }
 
-    fun isEnabled(id: String): Boolean = prefs.getBoolean("enabled_$id", id == SourceModules.YouTubeId)
+    fun isEnabled(id: String): Boolean =
+        prefs.getBoolean("enabled_$id", id == SourceModules.YouTubeId || id == com.mochyy.mochymusic.module.navidrome.NavidromeModule.Id)
 
     fun hasAcknowledgedScriptWarning(id: String): Boolean = prefs.getBoolean("script_warn_ack_$id", false)
 
@@ -392,6 +393,10 @@ class ModuleRegistry @Inject constructor(
     /** keeps one of a module's settings; a look that's on changes over to what the new value brings on the refresh */
     fun setField(id: String, fieldId: String, value: String) {
         val module = module(id) ?: return
+        // never persist Navidrome passwords in plaintext SharedPreferences
+        if (id == com.mochyy.mochymusic.module.navidrome.NavidromeModule.Id &&
+            fieldId == com.mochyy.mochymusic.module.navidrome.NavidromeModule.FieldPassword
+        ) return
         prefs.edit { putString(fieldKey(id, fieldId), value) }
         handValues(module)
         refresh()
@@ -1103,7 +1108,8 @@ class ModuleRegistry @Inject constructor(
     // ---- loading --------------------------------------------------------------------------------
 
     private fun load(): List<Pair<MochyModule, ModuleOrigin>> {
-        val builtIn = listOf<MochyModule>(MonochromeModule(), JioSaavnModule()).map { it to ModuleOrigin.BuiltIn }
+        // local + Navidrome fork: include Navidrome as a built-in module (stays signed out & silent until configured)
+        val builtIn = listOf<MochyModule>(com.mochyy.mochymusic.module.navidrome.NavidromeModule()).map { it to ModuleOrigin.BuiltIn }
         val apps = discover()
         val savedCode = savedCodeModules()
         CodeModules.tidy(context, savedCode.map { it.optString("folder") }.toSet())
@@ -1139,7 +1145,15 @@ class ModuleRegistry @Inject constructor(
                 iconPath = pack.info.iconPath,
                 preinstalled = pack.info.preinstalled,
             )
-            pack.providers.map { it.module to origin }
+            pack.providers
+                .filterNot { provider ->
+                    val isNavidrome = provider.module.info.id == com.mochyy.mochymusic.module.ServiceIds.NAVIDROME
+                    !isNavidrome && (
+                        com.mochyy.mochymusic.modules.graph.SlotCandidates.isCatalog(provider.module) ||
+                            com.mochyy.mochymusic.modules.graph.SlotCandidates.integration(provider.module) != null
+                    )
+                }
+                .map { it.module to origin }
         }
         // a community pack goes last and never replaces anything, or it could take over a module's id and read its saved logins
         val (officialProviders, communityProviders) = packProviders.partition { (it.second as ModuleOrigin.Pack).official }
@@ -1298,7 +1312,7 @@ class ModuleRegistry @Inject constructor(
 
     companion object {
         private const val LocalNetworkKey = "local_network_"
-        private val BuiltInIds = setOf(MonochromeModule.Id, JioSaavnModule.Id)
+        private val BuiltInIds = setOf(com.mochyy.mochymusic.module.navidrome.NavidromeModule.Id)
         private const val Tag = "ModuleRegistry"
         private const val WebModulesKey = "web_modules"
         private const val LocalModulesKey = "local_modules"

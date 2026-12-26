@@ -51,159 +51,106 @@ constructor(
     database: MusicDatabase,
 ) : ViewModel() {
     val query = MutableStateFlow("")
-    // cancel history and network work when the last search panel closes
+    // local + Navidrome search: merges device library with live Navidrome search3 (zero recommended songs or other streaming services)
     val viewState = query
         .flatMapLatest { query ->
-            val matches = if (query.isEmpty()) channelFlow {
-                // show history right away and give home a chance to finish before asking for its feed again
-                if (UserRecommendationsCache.songs.value.isEmpty() &&
-                    !com.mochyy.mochymusic.utils.OfflineMode.isOn &&
-                    CatalogBackend.isAvailable.value
-                ) {
-                    launch(Dispatchers.IO) {
-                        delay(250)
-                        if (UserRecommendationsCache.songs.value.isNotEmpty() || com.mochyy.mochymusic.utils.OfflineMode.isOn) return@launch
-                        val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-                        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-                        val homeSongs = CatalogBackend.home().getOrNull()?.sections
-                            ?.filterNot { it.isSpeedDial }
-                            ?.flatMap { it.items.filterIsInstance<SongItem>() }
-                            ?.distinctBy { it.id }
-                            ?.filterExplicit(hideExplicit)
-                            ?.filterVideoSongs(hideVideoSongs)
-                            ?.take(12)
-                            .orEmpty()
-                        if (homeSongs.isNotEmpty() && UserRecommendationsCache.songs.value.isEmpty()) {
-                            UserRecommendationsCache.songs.value = homeSongs
-                        }
-                    }
-                }
-                combine(
-                    database.searchHistory(),
-                    UserRecommendationsCache.songs,
-                ) { history, userRecs ->
+            val matches = if (query.isEmpty()) {
+                database.searchHistory().map { history ->
                     SearchSuggestionViewState(
                         history = history,
-                        recommendedSongs = userRecs.take(EmptyRecommendations),
+                        recommendedSongs = emptyList(),
                         isLoading = false,
                     )
-                }.collect { send(it) }
+                }
             } else {
-                val activeService = if (!com.mochyy.mochymusic.utils.OfflineMode.isOn) {
-                    ServiceHomeProvider.activeSearchModule()
-                } else null
-
-                if (activeService != null) {
-                    // Active service module (Spotify, Apple Music, etc.) directly powers live search suggestions
+                val navidromeFlow = kotlinx.coroutines.flow.flow {
+                    emit(emptyList<CatalogItem>())
+                    if (com.mochyy.mochymusic.utils.OfflineMode.isOn) return@flow
+                    val nav = com.mochyy.mochymusic.backend.ServiceIntegrationBackend.module(ServiceIds.NAVIDROME)
+                        as? com.mochyy.mochymusic.module.navidrome.NavidromeModule ?: return@flow
+                    if (nav.accountState() !is com.mochyy.mochymusic.module.AccountState.SignedIn) return@flow
                     delay(180)
-                    val searchRes = withContext(Dispatchers.IO) {
-                        runCatching { activeService.search(query, limit = 8) }.getOrNull()
-                    }
-                    val queries = buildList {
-                        searchRes?.artists?.take(3)?.forEach { add(it.name) }
-                        searchRes?.tracks?.take(4)?.forEach { add("${it.title} ${it.artist}".trim()) }
-                        searchRes?.albums?.take(2)?.forEach { add(it.name) }
-                    }.distinct().take(6)
-
-                    val importSource = when (activeService.serviceId) {
-                        ServiceIds.SPOTIFY -> ImportSource.SPOTIFY
-                        ServiceIds.APPLE_MUSIC -> ImportSource.APPLE_MUSIC
-                        ServiceIds.NAVIDROME -> ImportSource.NAVIDROME
-                        else -> ImportSource.OTHER
-                    }
-                    val matcher = if (CatalogBackend.isAvailable.value) {
-                        TrackMatcher(ImportMatches.get(context), importSource)
-                    } else null
-                    val matchedItems = withContext(Dispatchers.IO) {
-                        try {
-                            searchRes?.tracks?.take(4)?.map { track ->
-                                ServiceHomeProvider.toPlayableSongItem(track, activeService.serviceId, matcher, context.getString(R.string.unknown))
-                            }.orEmpty().distinctBy { it.id }
-                        } finally {
-                            matcher?.flush()
-                        }
-                    }
-                    database
-                        .searchHistory(query)
-                        .map { it.take(3) }
-                        .map { history ->
-                            SearchSuggestionViewState(
-                                history = history,
-                                suggestions = queries.filter { q -> history.none { it.query.equals(q, ignoreCase = true) } },
-                                items = matchedItems,
-                                isFromLink = false,
+                    val res = runCatching { nav.searchLibrary(query, limit = 16) }.getOrNull() ?: return@flow
+                    val mapped = buildList<CatalogItem> {
+                        res.songs.forEach { s ->
+                            add(
+                                SongItem(
+                                    id = com.mochyy.mochymusic.module.navidrome.NavidromeModule.songMediaId(s.id),
+                                    title = s.title,
+                                    artists = listOf(
+                                        com.mochyy.mochymusic.module.catalog.CatalogArtistRef(
+                                            name = s.artist,
+                                            id = s.artistId?.let { "svc:${ServiceIds.NAVIDROME}:art:$it" },
+                                        ),
+                                    ),
+                                    album = s.album?.takeIf { it.isNotBlank() }?.let { albName ->
+                                        com.mochyy.mochymusic.module.catalog.CatalogAlbumRef(
+                                            name = albName,
+                                            id = s.albumId?.let { "svc:${ServiceIds.NAVIDROME}:alb:$it" } ?: "svc:${ServiceIds.NAVIDROME}:alb:${albName.hashCode()}",
+                                        )
+                                    },
+                                    duration = s.durationSec.takeIf { it > 0 },
+                                    thumbnail = s.coverArtUrl.orEmpty(),
+                                    explicit = false,
+                                ),
                             )
                         }
-                } else if (com.mochyy.mochymusic.utils.OfflineMode.isOn || !CatalogBackend.isAvailable.value || com.mochyy.mochymusic.modules.graph.AppRoutes.searchSources().isEmpty()) {
-                    // local-only mode: search only the device library with zero network requests
-                    combine(
-                        database.searchHistory(query).map { it.take(3) },
-                        database.searchSongs(query, OfflinePreviewSize),
-                        database.searchAlbums(query, OfflinePreviewSize),
-                        database.searchArtists(query, OfflinePreviewSize),
-                        database.searchPlaylists(query, OfflinePreviewSize),
-                    ) { history, songs, albums, artists, playlists ->
-                        SearchSuggestionViewState(
-                            history = history,
-                            items = com.mochyy.mochymusic.ui.screens.library.searchLibrary(
-                                query, songs, artists, albums, playlists,
-                            ),
-                        )
-                    }
-                } else {
-                    delay(120)
-                    val parsedUrl = MediaUrlParser.parse(query)
-                    val parsedItem = if (parsedUrl != null) fetchParsedUrlItem(parsedUrl) else null
-
-                    val result = if (parsedUrl != null) null else CatalogBackend.searchSuggestions(query).getOrNull()
-                    val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-                    val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-
-                    val rawItems = (listOfNotNull(parsedItem) +
-                        result
-                            ?.recommendedItems
-                            ?.distinctBy { it.id }
-                            ?.filter { it.id != parsedItem?.id }
-                            .orEmpty())
-                        .filterExplicit(hideExplicit)
-                        .filterVideoSongs(hideVideoSongs)
-
-                    val suggestedSongs = rawItems.filterIsInstance<SongItem>()
-                    // the live suggestions often carry fewer songs than the top matches show, so a real song search fills the rest
-                    val extraSongMatches = if (parsedUrl == null && suggestedSongs.size < TopMatchCount) {
-                        withContext(Dispatchers.IO) {
-                            CatalogBackend.search(query, SearchFilter.FILTER_SONG).getOrNull()?.items
-                                ?.filterIsInstance<SongItem>()
-                                ?.filterExplicit(hideExplicit)
-                                ?.filterVideoSongs(hideVideoSongs)
-                                ?.take(6)
-                                .orEmpty()
+                        res.albums.forEach { a ->
+                            add(
+                                com.mochyy.mochymusic.module.catalog.AlbumItem(
+                                    browseId = "svc:${ServiceIds.NAVIDROME}:alb:${a.id}",
+                                    playlistId = "",
+                                    title = a.name,
+                                    artists = a.artist.takeIf { it.isNotBlank() }?.let {
+                                        listOf(com.mochyy.mochymusic.module.catalog.CatalogArtistRef(name = it, id = a.artistId?.let { aid -> "svc:${ServiceIds.NAVIDROME}:art:$aid" }))
+                                    },
+                                    year = a.year,
+                                    thumbnail = a.coverArtUrl.orEmpty(),
+                                ),
+                            )
                         }
-                    } else {
-                        emptyList()
+                        res.artists.forEach { ar ->
+                            add(
+                                ArtistItem(
+                                    id = "svc:${ServiceIds.NAVIDROME}:art:${ar.id}",
+                                    title = ar.name,
+                                    thumbnail = ar.coverArtUrl,
+                                ),
+                            )
+                        }
+                        res.playlists.forEach { pl ->
+                            add(
+                                com.mochyy.mochymusic.module.catalog.PlaylistItem(
+                                    id = "svc:${ServiceIds.NAVIDROME}:pl:${pl.id}",
+                                    title = pl.name,
+                                    author = com.mochyy.mochymusic.module.catalog.CatalogArtistRef(name = pl.owner ?: "Navidrome", id = null),
+                                    songCountText = "${pl.songCount} songs",
+                                    thumbnail = pl.coverArtUrl,
+                                    playEndpoint = null,
+                                    shuffleEndpoint = null,
+                                    radioEndpoint = null,
+                                ),
+                            )
+                        }
                     }
-
-                    val preview = catalogPreview(
-                        rawItems, extraSongMatches, UserRecommendationsCache.songs.value,
-                        hideExplicit, hideVideoSongs, parsedUrl != null,
+                    emit(mapped)
+                }
+                val localFlow = combine(
+                    database.searchHistory(query).map { it.take(3) },
+                    database.searchSongs(query, OfflinePreviewSize),
+                    database.searchAlbums(query, OfflinePreviewSize),
+                    database.searchArtists(query, OfflinePreviewSize),
+                    database.searchPlaylists(query, OfflinePreviewSize),
+                ) { history, songs, albums, artists, playlists ->
+                    history to com.mochyy.mochymusic.ui.screens.library.searchLibrary(
+                        query, songs, artists, albums, playlists,
                     )
-
-                    database
-                        .searchHistory(query)
-                        .map { it.take(3) }
-                        .map { history ->
-                            preview.copy(
-                                history = history,
-                                suggestions = result
-                                    ?.queries
-                                    ?.filter { suggestionQuery ->
-                                        history.none { it.query == suggestionQuery }
-                                    }
-                                    // a suggestion repeated twice gave two rows the same key and closed the app
-                                    ?.distinct()
-                                    .orEmpty(),
-                            )
-                        }
+                }
+                combine(localFlow, navidromeFlow) { (history, localItems), navItems ->
+                    SearchSuggestionViewState(
+                        history = history,
+                        items = (localItems + navItems).distinctBy { it.id },
+                    )
                 }
             }
             matches.map { it.copy(forQuery = query) }

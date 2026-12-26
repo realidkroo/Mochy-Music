@@ -194,11 +194,14 @@ internal fun DiscordTextField(
     onValueChange: (String) -> Unit,
     hint: String,
     modifier: Modifier = Modifier,
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
+        visualTransformation = visualTransformation,
         textStyle =
             TextStyle(
                 fontFamily = InterFontFamily,
@@ -209,8 +212,8 @@ internal fun DiscordTextField(
         cursorBrush = SolidColor(Color.White),
         modifier = modifier.fillMaxWidth(),
         decorationBox = { inner ->
-            Box(
-                contentAlignment = Alignment.CenterStart,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier =
                     Modifier
                         .fillMaxWidth()
@@ -219,10 +222,19 @@ internal fun DiscordTextField(
                         .background(DiscordColors.Field)
                         .padding(horizontal = 16.dp),
             ) {
-                if (value.isEmpty()) {
-                    Text(hint, color = DiscordColors.Hint, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Box(
+                    contentAlignment = Alignment.CenterStart,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    if (value.isEmpty()) {
+                        Text(hint, color = DiscordColors.Hint, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                    inner()
                 }
-                inner()
+                if (trailing != null) {
+                    Spacer(Modifier.width(8.dp))
+                    trailing()
+                }
             }
         },
     )

@@ -27,7 +27,7 @@ fun rememberRoomSuggest(id: String, title: String, artists: List<String>, durati
     val together = remember { EntryPointAccessors.fromApplication(context.applicationContext, SocialsEntryPoint::class.java).together() }
     val room by together.room.collectAsState()
     val current = room ?: return null
-    if (current.isHost || !YouTubeId.matches(id)) return null
+    if (current.isHost || (!YouTubeId.matches(id) && !id.startsWith("svc:navidrome:"))) return null
     return {
         together.suggest(
             SharedTrack(
@@ -35,7 +35,7 @@ fun rememberRoomSuggest(id: String, title: String, artists: List<String>, durati
                 title = title,
                 artists = artists,
                 durationMs = durationSeconds?.takeIf { it > 0 }?.let { it * 1000L },
-                thumb = thumbnail?.takeIf { it.startsWith("https://") },
+                thumb = thumbnail?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
             ),
         )
         TopToaster.show(context.getString(R.string.together_suggested), iconRes = R.drawable.connect_people)

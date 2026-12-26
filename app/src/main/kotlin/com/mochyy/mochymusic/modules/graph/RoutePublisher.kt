@@ -26,8 +26,8 @@ object RoutePublisher {
 
     fun publish(list: List<ModuleEntry>, plan: RoutePlan) {
         val active = list.filter { it.active }
-        val catalogEntry = activeCatalogEntry(active, plan)
-        CatalogBackend.setActive(catalogEntry?.second, catalogEntry?.first?.picks.orEmpty())
+        // local-only fork: never activate online catalog or streaming-account integrations, while keeping lyrics, covers, canvas, and metadata live
+        CatalogBackend.setActive(null, emptyMap())
         publishLyrics(active, plan)
         CoverBackend.setProviders(
             plan.arrange(Slot.Covers, active.filter { SlotCandidates.isCover(it.module) }) { it.id }.mapNotNull { it.module as? CoverModule },
@@ -47,8 +47,11 @@ object RoutePublisher {
             },
         )
         ModuleMetadata.sources = info.filter { it.adds(ModuleFeature.Metadata) }.mapNotNull { it.module as? MetadataModule }
-        // an integration that's switched off can't sync, search or show up anywhere; its page finds it through the registry to sign in
-        ServiceIntegrationBackend.setModules(list.filter { it.enabled }.mapNotNull { SlotCandidates.integration(it.module) })
+        // publish built-in Navidrome integration while keeping third-party streaming services disabled
+        ServiceIntegrationBackend.setModules(
+            list.filter { it.enabled && it.id == com.mochyy.mochymusic.module.ServiceIds.NAVIDROME }
+                .mapNotNull { SlotCandidates.integration(it.module) },
+        )
     }
 
     // the catalog stays loaded while anything that leans on it is plugged in, so album and artist pages keep working

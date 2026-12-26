@@ -43,6 +43,7 @@ class ScrobbleTimer(
         trackId = metadata.id
         startedAt = System.currentTimeMillis() / 1000
         scrobbler.nowPlaying(track!!)
+        scrobbleToNavidrome(metadata.id, submission = false, timeMs = null)
         if (seconds <= minSongSeconds) return
         remainingMs = min((seconds * 1000L * playedFraction).toLong(), maxWaitSeconds * 1000L)
         resume()
@@ -78,6 +79,18 @@ class ScrobbleTimer(
             remainingMs = 0
             runningSince = 0
             scrobbler.scrobble(song, startedAt)
+            trackId?.let { scrobbleToNavidrome(it, submission = true, timeMs = startedAt * 1000L) }
+        }
+    }
+
+    private fun scrobbleToNavidrome(mediaId: String, submission: Boolean, timeMs: Long?) {
+        if (com.mochyy.mochymusic.utils.OfflineMode.isOn) return
+        val navSongId = com.mochyy.mochymusic.module.navidrome.NavidromeModule.extractSongId(mediaId) ?: return
+        val mod = com.mochyy.mochymusic.backend.ServiceIntegrationBackend.module(
+            com.mochyy.mochymusic.module.ServiceIds.NAVIDROME
+        ) as? com.mochyy.mochymusic.module.navidrome.NavidromeModule ?: return
+        scope().launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { mod.scrobble(navSongId, submission = submission, timeMs = timeMs) }
         }
     }
 

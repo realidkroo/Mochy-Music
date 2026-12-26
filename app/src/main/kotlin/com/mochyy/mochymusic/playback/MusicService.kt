@@ -655,7 +655,7 @@ class MusicService :
     private var crossmixAnalysisInit = false
     private val crossmixAnalysisRepository by lazy {
         crossmixAnalysisInit = true
-        CrossmixAnalysisRepository(applicationContext) { createDataSourceFactory() }
+        CrossmixAnalysisRepository(applicationContext) { createDataSourceFactory(silentErrors = true) }
     }
     // the stream info sheet's audio analysis; nothing is made until someone opens it
     private var audioAnalysisInit = false
@@ -664,7 +664,7 @@ class MusicService :
         com.mochyy.mochymusic.playback.analysis.AudioAnalysisRepository(
             context = applicationContext,
             crossmix = crossmixAnalysisRepository,
-            dataSourceFactory = { createDataSourceFactory() },
+            dataSourceFactory = { createDataSourceFactory(silentErrors = true) },
             playingStream = { mediaId -> playingStreams[mediaId] },
             mediaSourceFactory = ::analysisMediaSourceFactory,
         )
@@ -811,6 +811,14 @@ class MusicService :
     /** the stream each song was handed to the player as, when it wasn't the plain YouTube one */
     private val playingStreams = java.util.concurrent.ConcurrentHashMap<String, com.mochyy.mochymusic.playback.custom.CustomStreamResult>()
 
+    private data class CachedDataSourceModuleStream(
+        val stream: com.mochyy.mochymusic.playback.custom.CustomStreamResult,
+        val expiresAtMs: Long,
+    )
+
+    // short-lived cache so multi-open readers (Crossmix, LyricsAutoSync, AudioAnalysis) resolve Navidrome/module tracks once
+    private val dataSourceModuleCache = java.util.concurrent.ConcurrentHashMap<String, CachedDataSourceModuleStream>()
+
     // streams opened only to be listened to (a music video matched against its song); a failure there isn't the user's playback failing
     private val listeningOnlyStreams: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
@@ -818,7 +826,7 @@ class MusicService :
     private var videoAudioSyncInit = false
     private val videoAudioSync by lazy {
         videoAudioSyncInit = true
-        com.mochyy.mochymusic.lyrics.VideoAudioSync({ createDataSourceFactory() }, listeningOnlyStreams)
+        com.mochyy.mochymusic.lyrics.VideoAudioSync({ createDataSourceFactory(silentErrors = true) }, listeningOnlyStreams)
     }
 
     // where songId's recording sits inside videoId's, found by listening to both; null when they don't share it
@@ -840,7 +848,7 @@ class MusicService :
         lyricsAutoSyncInit = true
         com.mochyy.mochymusic.lyrics.LyricsAutoSync(
             context = this,
-            dataSourceFactory = { createDataSourceFactory() },
+            dataSourceFactory = { createDataSourceFactory(silentErrors = true) },
             saveOffset = { songId, offsetMs -> database.query { updateLyricsOffset(songId, offsetMs) } },
             onUnwatchedResult = ::announceLyricsSync,
         )
@@ -4669,7 +4677,7 @@ class MusicService :
     // the song share's preview and video read the song through this, so they hit the same cache and get the same links playback does
     fun shareDataSourceFactory(): DataSource.Factory = createDataSourceFactory()
 
-    private fun createDataSourceFactory(): DataSource.Factory {
+    private fun createDataSourceFactory(silentErrors: Boolean = false): DataSource.Factory {
         // songs already on the phone are read straight from their file; only what comes over the network goes through the caches
         val upstream = LocalBypassDataSource.Factory(DefaultDataSource.Factory(this), createCacheDataSource())
         return ResolvingDataSource.Factory(upstream) { dataSpec ->
@@ -4729,6 +4737,17 @@ class MusicService :
                     )
                     runCatching { playerCache.removeResource(mediaId) }
                 }
+                if (playerCacheLimit != 0) {
+                    val suffix = "|$mediaId"
+                    val cachedKey = runCatching {
+                        playerCache.keys.firstOrNull { k ->
+                            k.startsWith(ModuleCacheKeyPrefix) && k.endsWith(suffix) && holdsWhole(playerCache, k, dataSpec)
+                        }
+                    }.getOrNull()
+                    if (cachedKey != null) {
+                        return@Factory dataSpec.buildUpon().setKey(cachedKey).build()
+                    }
+                }
 
                 // offline mode doesn't fetch what isn't on the device, onplayererror moves on to the next song that is
                 if (com.mochyy.mochymusic.utils.OfflineMode.isOn) throw com.mochyy.mochymusic.backend.OfflineModeException()
@@ -4742,6 +4761,32 @@ class MusicService :
             }
 
             if (com.mochyy.mochymusic.utils.OfflineMode.isOn) throw java.io.IOException("Offline mode is enabled")
+
+            // resolve Navidrome / source-module tracks directly when direct readers (Crossmix, LyricsAutoSync, AudioAnalysis, Share) open a raw mediaId
+            if (!CatalogBackend.isAvailable.value || mediaId.startsWith("svc:")) {
+                val moduleStream = runBlocking(Dispatchers.IO) { resolveModuleStreamForDataSource(mediaId) }
+                if (moduleStream != null) {
+                    val resolvedKey = moduleStream.cacheKey ?: mediaId
+                    val headers = moduleStream.cacheKey?.let { moduleStreamHeaders[it] }.orEmpty()
+                    return@Factory dataSpec.buildUpon()
+                        .setUri(android.net.Uri.parse(moduleStream.streamUrl))
+                        .setKey(resolvedKey)
+                        .setHttpRequestHeaders(dataSpec.httpRequestHeaders + headers)
+                        .build()
+                }
+                if (!CatalogBackend.isAvailable.value) {
+                    val reason = getString(R.string.s3_no_providers_youtube_off)
+                    if (silentErrors || mediaId in listeningOnlyStreams) {
+                        throw java.io.IOException(reason)
+                    }
+                    notifyPlaybackError(failedSongTitle(mediaId), reason)
+                    throw PlaybackException(
+                        reason,
+                        null,
+                        PlaybackException.ERROR_CODE_REMOTE_ERROR,
+                    )
+                }
+            }
 
             Timber.tag("MusicService").i("FETCHING STREAM: $mediaId | quality=$streamQuality")
             val playbackData = runBlocking(Dispatchers.IO) {
@@ -4768,7 +4813,7 @@ class MusicService :
 
                     else -> {
                         val reason = friendlyReason(throwable)
-                        if (mediaId !in listeningOnlyStreams) {
+                        if (!silentErrors && mediaId !in listeningOnlyStreams) {
                             notifyPlaybackError(failedSongTitle(mediaId), reason)
                         }
                         throw PlaybackException(
@@ -4839,6 +4884,26 @@ class MusicService :
                 return@Factory resolved.resolve(dataSpec)
             }
         }
+    }
+
+    // resolves a progressive non-DRM module stream (e.g. Navidrome) for direct DataSource readers like Crossmix, LyricsAutoSync, and AudioAnalysis
+    private suspend fun resolveModuleStreamForDataSource(mediaId: String): com.mochyy.mochymusic.playback.custom.CustomStreamResult? {
+        if (mediaId.startsWith("LOCAL_")) return null
+        playingStreams[mediaId]?.takeIf {
+            !it.isHls && !it.isDash && it.widevineLicense == null && it.decryptionKey == null
+        }?.let { return it }
+        val now = System.currentTimeMillis()
+        dataSourceModuleCache[mediaId]?.takeIf { it.expiresAtMs > now }?.let { return it.stream }
+        if (com.mochyy.mochymusic.utils.OfflineMode.isOn || !com.mochyy.mochymusic.modules.graph.AppRoutes.isLive(com.mochyy.mochymusic.modules.graph.Slot.Stream)) {
+            return null
+        }
+        val track = trackQueryOf(mediaId) ?: return null
+        val route = sourceModules.route(track, recentFailures(mediaId))
+        val found = route as? com.mochyy.mochymusic.modules.SourceModules.Route.Module ?: return null
+        if (found.stream.format != com.mochyy.mochymusic.module.StreamFormat.Progressive || found.stream.drm != null) return null
+        val result = moduleStreamResult(mediaId, found.module.info.id, found.module.info.name, found.stream)
+        dataSourceModuleCache[mediaId] = CachedDataSourceModuleStream(result, now + 5 * 60_000L)
+        return result
     }
 
     // swaps a music video for its studio upload when the setting is on, even when the stream pack ignores preferStudio
@@ -6508,13 +6573,18 @@ class MusicService :
 
     /** the song as a module looks for it: its saved row, or the queue's own copy for a song played straight from search that isn't saved yet */
     private suspend fun trackQueryOf(mediaId: String): com.mochyy.mochymusic.module.TrackQuery? {
+        val directId = if (com.mochyy.mochymusic.module.navidrome.NavidromeModule.extractSongId(mediaId) != null) {
+            mediaId
+        } else {
+            com.mochyy.mochymusic.utils.youtubeIdOrNull(mediaId)
+        }
         database.song(mediaId).first()?.let {
             return com.mochyy.mochymusic.module.TrackQuery(
                 title = it.song.title,
                 artists = it.artists.map { a -> a.name },
                 album = it.song.albumName ?: it.album?.title,
                 durationMs = it.song.duration.takeIf { d -> d > 0 }?.times(1000L),
-                videoId = com.mochyy.mochymusic.utils.youtubeIdOrNull(mediaId),
+                videoId = directId,
             )
         }
         // only the youtube path saves a new song, so without this every module was passed over for it
@@ -6524,7 +6594,7 @@ class MusicService :
             artists = queued.artists.map { it.name },
             album = queued.album?.title,
             durationMs = queued.duration.takeIf { it > 0 }?.times(1000L),
-            videoId = com.mochyy.mochymusic.utils.youtubeIdOrNull(mediaId),
+            videoId = directId,
         )
     }
 
@@ -6683,12 +6753,17 @@ class MusicService :
             isFullyDownloaded(item.mediaId) || isFullyCached(item.mediaId)
     }
 
-    /** every byte of the song is in the player's own cache, from having played it */
+    /** every byte of the song is in the player's own cache, from having played it (checks both bare ID and module cache keys) */
     private fun isFullyCached(mediaId: String): Boolean = runCatching {
-        val length = androidx.media3.datasource.cache.ContentMetadata.getContentLength(
-            playerCache.getContentMetadata(mediaId)
-        )
-        length > 0 && playerCache.isCached(mediaId, 0, length)
+        fun keyCached(key: String): Boolean {
+            val length = androidx.media3.datasource.cache.ContentMetadata.getContentLength(
+                playerCache.getContentMetadata(key)
+            )
+            return length > 0 && playerCache.isCached(key, 0, length)
+        }
+        if (keyCached(mediaId)) return@runCatching true
+        val suffix = "|$mediaId"
+        playerCache.keys.any { k -> k.startsWith(ModuleCacheKeyPrefix) && k.endsWith(suffix) && keyCached(k) }
     }.getOrDefault(false)
 
     /** every byte of the song is in the download cache */
@@ -6730,10 +6805,10 @@ class MusicService :
         override val player: ExoPlayer get() = this@MusicService.player
         override val blendAhead: Int get() = if (skipBlend) this@MusicService.blendAhead else 0
         override suspend fun awaitPlaying() { isPlayingFlow.first { it } }
-        override fun openSource(): DataSource = createDataSourceFactory().createDataSource()
+        override fun openSource(): DataSource = createDataSourceFactory(silentErrors = true).createDataSource()
         override fun moduleSource(moduleId: String, mediaId: String, stream: com.mochyy.mochymusic.module.SourceStream): Pair<String, DataSource.Factory> {
             val (key, guarded) = moduleStreamSource(mediaId, moduleId, stream)
-            return key to (guarded ?: createDataSourceFactory())
+            return key to (guarded ?: createDataSourceFactory(silentErrors = true))
         }
         // an imported song can carry a youtube id, the library still knows it's a file
         override suspend fun isOnPhone(mediaId: String): Boolean =
