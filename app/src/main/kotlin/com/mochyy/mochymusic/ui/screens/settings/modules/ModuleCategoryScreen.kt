@@ -130,6 +130,7 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
             Spacer(Modifier.height(12.dp))
             DashedSlot(stringResource(R.string.byos_import_pack), onClick = findMore, compact = packs.isNotEmpty())
         } else {
+            if (category == ModuleCategory.Special) SpecialShelf(shelf, viewModel)
             if (rowChoices.size > 1) {
                 // runs out to the screen's edges, so a swipe never cuts a capsule off at the page's margin
                 LabChips(

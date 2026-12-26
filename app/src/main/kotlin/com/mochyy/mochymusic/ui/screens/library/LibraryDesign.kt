@@ -56,6 +56,7 @@ import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.HomeTrackRow
 import com.mochyy.mochymusic.ui.component.lookCover
+import com.mochyy.mochymusic.ui.overlay.overlayEdge
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import androidx.compose.ui.text.TextStyle
@@ -144,6 +145,7 @@ fun LibraryPinnedTile(
     Box(
         modifier = modifier
             .aspectRatio(1f)
+            .overlayEdge(RoundedCornerShape(18.dp), deepest = 7.dp)
             .containerTransformSource(key = sharedElementKey, cornerRadius = 18.dp, coverUrl = thumbnailUrl)
             .clip(RoundedCornerShape(18.dp))
             .background(SearchColors.TileHigh)
@@ -279,6 +281,7 @@ fun LibraryCategoryCard(
     Box(
         modifier = modifier
             .height(78.dp)
+            .overlayEdge(RoundedCornerShape(16.dp), deepest = 7.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(SearchColors.Tile)
             .clickable(onClick = onClick),
@@ -327,6 +330,7 @@ fun LibraryWideCard(
         modifier = modifier
             .fillMaxWidth()
             .height(104.dp)
+            .overlayEdge(RoundedCornerShape(18.dp), deepest = 8.dp)
             .containerTransformSource(
                 key = sharedElementKey,
                 cornerRadius = 18.dp,

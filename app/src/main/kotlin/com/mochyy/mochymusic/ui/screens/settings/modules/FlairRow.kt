@@ -91,6 +91,7 @@ val ModuleCategory.label: Int
         ModuleCategory.Integrations -> R.string.module_category_integrations
         ModuleCategory.AudioFx -> R.string.module_category_audio_fx
         ModuleCategory.Minigames -> R.string.module_category_minigames
+        ModuleCategory.Special -> R.string.module_category_special
         ModuleCategory.Lyrics -> R.string.module_category_lyrics
         ModuleCategory.Info -> R.string.module_category_info
         ModuleCategory.Tools -> R.string.module_category_tools

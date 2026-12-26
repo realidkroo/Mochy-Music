@@ -76,6 +76,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import com.mochyy.mochymusic.ui.component.RevealSeenState
 import com.mochyy.mochymusic.ui.motion.MotionGroup
 import com.mochyy.mochymusic.ui.motion.tween
+import com.mochyy.mochymusic.ui.overlay.overlayEdge
 import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.MochyMotion
 import kotlinx.coroutines.delay
@@ -495,6 +496,7 @@ fun SearchField(
         modifier = modifier
             .fillMaxWidth()
             .height(SearchFieldHeight)
+            .overlayEdge(fieldShape, deepest = 7.dp)
             .clip(fieldShape)
             .background(pillBackground)
             .then(
@@ -621,6 +623,7 @@ fun MoodTile(
     Box(
         modifier = modifier
             .height(76.dp)
+            .overlayEdge(RoundedCornerShape(14.dp), deepest = 7.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(brush = tileBrush)
             .clickable(onClick = onClick),

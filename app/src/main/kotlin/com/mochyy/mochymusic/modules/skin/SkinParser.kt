@@ -43,6 +43,8 @@ internal object SkinParser {
         theme: JsonElement? = null,
         lockScreen: JsonElement? = null,
         lockScreens: JsonElement? = null,
+        overlay: JsonElement? = null,
+        opening: JsonElement? = null,
     ): ModuleSkin? {
         val fromZip = files != null
         val parsedPlayers = SkinPlayerParser.players(player, players, moduleName, fromZip = fromZip)
@@ -69,10 +71,12 @@ internal object SkinParser {
             .distinctBy { it.id }
             .take(MaxSheets)
         val parsedTheme = SkinThemeParser.theme(theme, fromZip)
+        val parsedOverlay = SkinOverlayParser.overlay(overlay, fromZip)
+        val parsedOpening = SkinOpeningParser.opening(opening, fromZip)
         if (parsedPlayers.isEmpty() && parsedLockScreens.isEmpty() && parsedFont == null && parsedPages.isEmpty() && parsedActions.isEmpty() &&
             parsedGlass == null && parsedBar == null && parsedMini == null &&
             parsedFloating == null && parsedSheet == null && parsedAppBg == null && parsedMenuStyle == null && parsedSheets.isEmpty() &&
-            parsedTheme == null
+            parsedTheme == null && parsedOverlay == null && parsedOpening == null
         ) return null
         return ModuleSkin(
             moduleId = moduleId,
@@ -95,6 +99,8 @@ internal object SkinParser {
             menuStyle = parsedMenuStyle,
             sheets = parsedSheets,
             theme = parsedTheme,
+            overlay = parsedOverlay,
+            opening = parsedOpening,
         )
     }
 

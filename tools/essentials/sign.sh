@@ -1,10 +1,10 @@
 #!/bin/sh
-# signs modules/essentials.json so mochy trusts it; an edit without a fresh signature never shows in the app
+# signs a list in modules/ so mochy trusts it, the essentials unless another one is given; an edit without a fresh signature never shows in the app
 set -e
 
 key="${ESSENTIALS_KEY:-$HOME/.mochy-keys/essentials.pem}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-list="$root/modules/essentials.json"
+list="${1:-$root/modules/essentials.json}"
 sig="$list.sig"
 
 if [ ! -f "$key" ]; then
@@ -25,4 +25,4 @@ openssl ec -in "$key" -pubout -out "$tmp.pub" 2> /dev/null
 openssl dgst -sha256 -verify "$tmp.pub" -signature "$tmp" "$list"
 
 echo "signed $(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print('sequence', d.get('sequence'), 'with', len(d.get('packs', [])), 'packs')" "$list")"
-echo "commit modules/essentials.json and modules/essentials.json.sig together"
+echo "commit $(basename "$list") and $(basename "$sig") together"

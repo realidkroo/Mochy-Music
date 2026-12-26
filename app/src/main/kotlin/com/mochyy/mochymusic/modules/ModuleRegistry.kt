@@ -458,6 +458,8 @@ class ModuleRegistry @Inject constructor(
                 // any module that's on can bring sheets, not only a look
                 sheets = list.filter { it.active }.mapNotNull { entry -> entry.skin?.takeIf { it.sheets.isNotEmpty() }?.let { LookValues(it, entry.values) } },
                 theme = looks.firstOrNull { it.skin?.theme != null }?.let { entry -> entry.skin?.let { LookValues(it, entry.values) } },
+                overlay = looks.firstOrNull { it.skin?.overlay != null }?.let { entry -> entry.skin?.let { LookValues(it, entry.values) } },
+                opening = looks.firstOrNull { it.skin?.opening != null }?.let { entry -> entry.skin?.let { LookValues(it, entry.values) } },
             ),
             scope,
         )
@@ -497,6 +499,8 @@ class ModuleRegistry @Inject constructor(
         if (entry.skin?.appBackground != null) add("appBackground")
         if (entry.skin?.menuStyle != null) add("menuStyle")
         if (entry.skin?.theme != null) add("theme")
+        if (entry.skin?.overlay != null) add("overlay")
+        if (entry.skin?.opening != null) add("opening")
     }
 
     // the first look above [entry] that takes something [entry] also brings, for its page to say so

@@ -4,6 +4,7 @@ package com.mochyy.mochymusic.modules.skin
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.Dp
+import kotlinx.serialization.json.JsonObject
 
 @Immutable
 data class SkinTheme(
@@ -45,6 +46,10 @@ data class SkinTheme(
     /** shaders over the whole screen, the first whose condition holds */
     val screen: List<ThemeShader>,
     val startup: ThemeStartup?,
+    /** how mochy's own switches, sliders and dialogs are drawn, kept as written since any value can follow a setting */
+    val controls: JsonObject? = null,
+    /** how mochy's settings pages are laid out, kept as written for the same reason */
+    val settings: JsonObject? = null,
 ) {
     /** every shader file the theme names, so they compile off the main thread with the players' */
     val shaderFiles: Set<String>

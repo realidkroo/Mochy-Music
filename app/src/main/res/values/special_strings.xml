@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- packs mochy offers for a few days only: the sheet before the app opens and their shelf in the module manager -->
+<resources>
+    <string name="module_category_special">Special</string>
+    <!-- the pack's own name, like "Christmas" -->
+    <string name="special_offer_title">Do you want to download the %1$s special?</string>
+    <!-- how big it is, and the last day it's offered -->
+    <string name="special_offer_facts">%1$s · Until %2$s</string>
+    <string name="special_offer_download">Download</string>
+    <string name="special_offer_downloading">Downloading</string>
+    <string name="special_offer_retry">Try again</string>
+    <string name="special_offer_later">Not now</string>
+    <string name="special_offer_never">Never</string>
+    <string name="special_failed_offline">Couldn\'t download it. Check your connection and try again.</string>
+    <string name="special_failed_changed">This file isn\'t the one Mochy expected, so it wasn\'t installed.</string>
+</resources>

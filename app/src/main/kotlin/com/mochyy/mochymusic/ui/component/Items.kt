@@ -101,6 +101,7 @@ import com.mochyy.mochymusic.db.entities.Song
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.ui.motion.tween
+import com.mochyy.mochymusic.ui.overlay.overlayEdge
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
@@ -1187,6 +1188,7 @@ fun ItemThumbnail(
         modifier = modifier
             .fillMaxSize()
             .aspectRatio(thumbnailRatio)
+            .overlayEdge(shape)
             .clip(shape)
     ) {
         if (albumIndex == null) {
@@ -1255,6 +1257,7 @@ fun LocalThumbnail(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .aspectRatio(thumbnailRatio)
+            .overlayEdge(shape)
             .clip(shape)
     ) {
         AsyncImage(
@@ -1355,6 +1358,7 @@ fun PlaylistThumbnail(
             contentAlignment = Alignment.Center,
             modifier = modifier
                 .size(size)
+                .overlayEdge(shape)
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceContainer)
         ) {
@@ -1366,13 +1370,14 @@ fun PlaylistThumbnail(
             contentScale = ContentScale.Crop,
             placeholder = painterResource(R.drawable.queue_music),
             error = painterResource(R.drawable.queue_music),
-            modifier = modifier.lookCover()
+            modifier = modifier.overlayEdge(shape).lookCover()
                 .size(size)
                 .clip(shape)
         )
         else -> Box(
             modifier = modifier
                 .size(size)
+                .overlayEdge(shape)
                 .clip(shape)
         ) {
             PlaylistQuadAlignments.fastForEachIndexed { index, alignment ->
@@ -1548,6 +1553,7 @@ fun LikedSongsThumbnail(
     LikedCover(
         modifier = modifier
             .size(size)
+            .overlayEdge(shape)
             .clip(shape),
     )
 }

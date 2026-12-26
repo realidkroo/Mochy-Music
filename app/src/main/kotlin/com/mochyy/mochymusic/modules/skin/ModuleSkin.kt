@@ -47,6 +47,10 @@ class ModuleSkin(
     val sheets: List<SkinSheet> = emptyList(),
     /** how the rest of the app looks while this look is on, not only its own player */
     val theme: SkinTheme? = null,
+    /** what falls over the app and piles up on it while this is on */
+    val overlay: SkinOverlay? = null,
+    /** a scene of its own after mochy's launch animation */
+    val opening: SkinOpening? = null,
 ) {
     /** the first player, the one the look switches to when it's turned on */
     val player: SkinPlayer? get() = players.firstOrNull()
@@ -54,7 +58,7 @@ class ModuleSkin(
     // a player, lock screen, a font, a glass, a nav bar, a mini player, floating lyrics, sheet/menu style, app background or a theme changes how mochy looks; pages and menu rows alone don't
     val restyles: Boolean
         get() = players.isNotEmpty() || lockScreens.isNotEmpty() || font != null || glass != null || bar != null || mini != null ||
-            floating != null || sheet != null || appBackground != null || menuStyle != null || theme != null
+            floating != null || sheet != null || appBackground != null || menuStyle != null || theme != null || overlay != null || opening != null
 
     /** the pages that take one of mochy's own pages over */
     val takeovers: List<SkinPage> get() = pages.filter { it.replaces.isNotEmpty() }

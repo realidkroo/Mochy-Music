@@ -115,6 +115,7 @@ import com.mochyy.mochymusic.models.SimilarRecommendation
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.playback.PlayerConnection
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
+import com.mochyy.mochymusic.ui.overlay.overlayEdge
 import com.mochyy.mochymusic.ui.player.CanvasArtworkPlayer
 import com.mochyy.mochymusic.ui.player.findPlaybackCanvas
 import com.mochyy.mochymusic.ui.theme.CircleShape
@@ -1283,6 +1284,7 @@ internal fun HeroPill(
         modifier = Modifier
             .pressBounce(interaction)
             .height(33.dp)
+            .overlayEdge(RoundedCornerShape(50), deepest = 5.dp)
             .clip(RoundedCornerShape(50))
             .background(HeroPillFill)
             .clickable(interactionSource = interaction, indication = RemoteFocus, enabled = enabled) {

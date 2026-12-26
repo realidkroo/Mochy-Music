@@ -89,6 +89,8 @@ internal object SkinThemeParser {
             cover = shaders(o["cover"], fromZip),
             screen = shaders(o["screen"], fromZip),
             startup = (o["startup"] as? JsonObject)?.let { startup(it, fromZip) },
+            controls = o["controls"] as? JsonObject,
+            settings = o["settings"] as? JsonObject,
         )
         return theme.takeIf { it != Empty }
     }

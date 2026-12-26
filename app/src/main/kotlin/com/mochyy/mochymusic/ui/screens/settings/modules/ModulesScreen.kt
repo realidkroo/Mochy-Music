@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Power
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -81,18 +82,22 @@ private val HubTileColor = Color(0xFF1A1A1D)
 private val HubShelves = listOf(
     ModuleCategory.Looks, ModuleCategory.Sources, ModuleCategory.Packs,
     ModuleCategory.Integrations, ModuleCategory.AudioFx, ModuleCategory.Minigames,
+    ModuleCategory.Special,
 )
 
 @Composable
 fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = hiltViewModel()) {
     val entries by viewModel.entries.collectAsState()
     val packs by viewModel.installedPacks.collectAsState()
+    val offered by viewModel.specials.offered.collectAsState()
     val overlay = LocalZoomOutOverlayState.current
     val context = LocalContext.current
     // lyrics, song info and tools have no tile of their own yet, so they count with sources
-    val counts = remember(entries, packs) {
+    val counts = remember(entries, packs, offered) {
         val byCategory = entries.groupingBy { ModuleCategories.of(it).onHub() }.eachCount()
-        byCategory + (ModuleCategory.Packs to packs.size)
+        // one that's on offer counts before it's downloaded, or nobody would look inside
+        val special = (byCategory[ModuleCategory.Special] ?: 0) + missingSpecials(offered, entries).count { pack -> entries.none { it.id == pack.moduleId } }
+        byCategory + (ModuleCategory.Packs to packs.size) + (ModuleCategory.Special to special)
     }
     val top = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.stableSystemBars.asPaddingValues().calculateBottomPadding()
@@ -140,7 +145,8 @@ fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = hi
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    // a tile left alone in the last row takes all of it
+                    if (row.size > 1) repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             WideHubCard(
@@ -231,9 +237,14 @@ private fun ModuleCategory.icon(): Painter = when (this) {
     ModuleCategory.Integrations -> painterResource(R.drawable.sync)
     ModuleCategory.AudioFx -> painterResource(R.drawable.graphic_eq)
     ModuleCategory.Minigames -> rememberVectorPainter(Icons.Rounded.SportsEsports)
+    ModuleCategory.Special -> rememberVectorPainter(Icons.Rounded.AcUnit)
     else -> painterResource(R.drawable.puzzle)
 }
 
-// the looks tile wears the mockup's yellow squiggle, the rest stay white
+// the looks tile wears the mockup's yellow squiggle and special an icy blue, the rest stay white
 private val ModuleCategory.tint: Color
-    get() = if (this == ModuleCategory.Looks) Color(0xFFF2D14B) else Color.White
+    get() = when (this) {
+        ModuleCategory.Looks -> Color(0xFFF2D14B)
+        ModuleCategory.Special -> Color(0xFF9CCBFF)
+        else -> Color.White
+    }

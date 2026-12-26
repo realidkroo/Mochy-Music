@@ -75,6 +75,7 @@ internal class WebModule(
         floating = manifest.floating, background = manifest.background, appBackground = manifest.appBackground,
         sheet = manifest.sheet, menu = manifest.menu, sheets = manifest.sheets, theme = manifest.theme,
         lockScreen = manifest.lockScreen, lockScreens = manifest.lockScreens,
+        overlay = manifest.overlay, opening = manifest.opening,
     )
 
     override val icon: String? = resolveModuleArt(manifest.icon, files, base)

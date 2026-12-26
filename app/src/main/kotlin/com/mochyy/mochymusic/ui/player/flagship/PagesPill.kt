@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -51,6 +52,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.motion.MotionGroup
 import com.mochyy.mochymusic.ui.motion.curved
 import com.mochyy.mochymusic.ui.motion.tween
+import com.mochyy.mochymusic.ui.overlay.overlayEdge
 import com.mochyy.mochymusic.ui.player.BehindDimPeak
 import com.mochyy.mochymusic.ui.player.CardMorphState
 import com.mochyy.mochymusic.ui.player.PlayerCardLook
@@ -131,6 +133,8 @@ internal fun PagesPill(
         if (pages.isCardMorph(page) && progress > 0.0005f && progress < 0.9995f) return 0f
         return 1f - pages.progressOf(page).coerceIn(0f, 1f)
     }
+    // a pill that's coming apart drops what lies on it, it's back once the two halves are one again
+    val pileShown = remember(pages) { { 1f - split() } }
     // with the queue open, lyrics is the one left and slides over into the queue's place at the bar's edge
     fun lyricsSlide(): Float = split() * (1f - shown(PlayerPage.QUEUE))
     // the lone pill at the edge opens the other page; lyrics' own place is empty then
@@ -144,6 +148,7 @@ internal fun PagesPill(
         modifier = Modifier
             .width(PillWidth)
             .height(PillTouchHeight)
+            .overlayEdge(RoundedCornerShape(50), inset = (PillTouchHeight - PillHeight) / 2, deepest = 5.dp, inPlayer = true, shown = pileShown)
             .drawWithCache {
                 val lyricsPath = Path()
                 val queuePath = Path()

@@ -52,6 +52,7 @@ internal class CodeSkinModule private constructor(
         surface = inner.surface, floating = manifest.floating, background = manifest.background,
         appBackground = manifest.appBackground, sheet = manifest.sheet, menu = manifest.menu, sheets = manifest.sheets,
         theme = manifest.theme, lockScreen = manifest.lockScreen, lockScreens = manifest.lockScreens,
+        overlay = manifest.overlay, opening = manifest.opening,
     )
 
     override val adds: Set<ModuleFeature> = buildSet {

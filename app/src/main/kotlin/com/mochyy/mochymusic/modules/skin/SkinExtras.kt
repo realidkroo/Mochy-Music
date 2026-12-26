@@ -6,6 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.serialization.json.JsonObject
 
 /** built-in sheets (or a module's own page shown as a sheet) that buttons, menu items and page blocks can open */
 enum class SheetKind {
@@ -125,6 +126,8 @@ data class SkinSheetStyle(
     val glass: Float? = null,
     val stroke: Dp? = null,
     val strokeColor: SkinColor? = null,
+    /** menus and sheets as panels that open where they were tapped, kept as written since any value can follow a setting */
+    val popup: JsonObject? = null,
 )
 
 /** an extra background layer composited over a page or app background */

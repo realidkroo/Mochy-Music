@@ -89,7 +89,10 @@ data class ActiveFloating(val skin: ModuleSkin, val floating: SkinFloating, val 
 
 /** active sheet style with its module's values */
 @Immutable
-data class ActiveSheet(val skin: ModuleSkin, val sheet: SkinSheetStyle, val values: Map<String, String>)
+data class ActiveSheet(val skin: ModuleSkin, val sheet: SkinSheetStyle, val values: Map<String, String>) {
+    /** the look's popups with its settings worked in, null while its sheets stay sheets */
+    val popup: SkinPopup? by lazy { sheet.popup?.boundTo(values)?.let(SkinControlsParser::popup) }
+}
 
 /** active app-wide background with its module's values */
 @Immutable
@@ -129,12 +132,31 @@ data class ActiveTheme(
     val outlinedDropdown: Boolean get() = (theme.dropdown == ThemeDropdown.Outlined && theme.dropdownWhen?.holdsFor(values) != false) || theme.outline.value > 0f
     val startup: ThemeStartup? get() = theme.startup?.takeIf { it.condition?.holdsFor(values) != false }
 
+    /** the look's own controls and settings pages with its settings worked in, worked out once per change */
+    val controls: SkinControls? by lazy { theme.controls?.boundTo(values)?.let(SkinControlsParser::controls) }
+    val settings: SkinSettings? by lazy { theme.settings?.boundTo(values)?.let(SkinControlsParser::settings) }
+
     /** one of the theme's colours as the module's settings have it now, null for one it leaves to mochy */
     fun color(pick: ThemeColors.() -> SkinColor?): androidx.compose.ui.graphics.Color? = when (val c = theme.colors.pick()) {
         is SkinColor.Fixed -> c.color
         is SkinColor.Setting -> parseHexColor(values[c.key]) ?: (c.fallback as? SkinColor.Fixed)?.color
         else -> null
     }
+}
+
+/** what moves over the app, with the module's settings for how much of it and what it may do */
+@Immutable
+data class ActiveOverlay(val skin: ModuleSkin, val overlay: SkinOverlay, val values: Map<String, String>) {
+    val amount: Float get() = (overlay.amountKey?.let { settingAsFloat(values[it]) } ?: overlay.amount).coerceIn(0f, 1f)
+    val hands: Boolean get() = overlay.stack?.let { it.condition?.holdsFor(values) != false } == true
+    val overPlayer: Boolean get() = overlay.overPlayer?.holdsFor(values) != false
+}
+
+/** a pack's scene after mochy's launch animation, with how often its settings want it */
+@Immutable
+data class ActiveOpening(val skin: ModuleSkin, val opening: SkinOpening, val values: Map<String, String>) {
+    /** always, daily or off */
+    val plays: String get() = opening.playsKey?.let { values[it]?.lowercase() } ?: opening.plays
 }
 
 /** a skin and its module's settings right now */
@@ -156,6 +178,8 @@ internal data class SkinParts(
     val menuStyle: LookValues? = null,
     val sheets: List<LookValues> = emptyList(),
     val theme: LookValues? = null,
+    val overlay: LookValues? = null,
+    val opening: LookValues? = null,
 )
 
 object ActiveSkin {
@@ -231,6 +255,14 @@ object ActiveSkin {
 
     /** the highest look's theme over the rest of the app, null to keep mochy's */
     var theme: ActiveTheme? by mutableStateOf(null)
+        private set
+
+    /** what moves over the app, null for nothing */
+    var overlay: ActiveOverlay? by mutableStateOf(null)
+        private set
+
+    /** the scene a pack plays as mochy opens, null for mochy's own launch alone */
+    var opening: ActiveOpening? by mutableStateOf(null)
         private set
 
     /** the looks have been read once since the app started, so a null [theme] now means there really is none */
@@ -369,6 +401,10 @@ object ActiveSkin {
                 val nextTheme = parts.theme?.let { (skin, values) -> skin.theme?.let { themeOf(skin, it, values, loaded.programs) } }
                 if (nextTheme != theme) theme = nextTheme
                 LookShapes.square = nextTheme?.square == true
+                val nextOverlay = parts.overlay?.let { (skin, values) -> skin.overlay?.chosen(values)?.let { ActiveOverlay(skin, it, values) } }
+                if (nextOverlay != overlay) overlay = nextOverlay
+                val nextOpening = parts.opening?.let { (skin, values) -> skin.opening?.let { ActiveOpening(skin, it, values) } }
+                if (nextOpening != opening) opening = nextOpening
                 val nextTakeovers = takeoversOf(parts.pages)
                 if (nextTakeovers != takeovers) takeovers = nextTakeovers
                 ready = true

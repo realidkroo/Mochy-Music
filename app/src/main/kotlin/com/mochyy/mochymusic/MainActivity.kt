@@ -293,6 +293,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var essentialPacks: dagger.Lazy<com.mochyy.mochymusic.modules.EssentialPacks>
 
+    @Inject
+    lateinit var specialPacks: dagger.Lazy<com.mochyy.mochymusic.modules.special.SpecialPacks>
+
     // made only when first used, so a phone with nothing paired never builds it on the way in
     @Inject
     lateinit var phoneLink: dagger.Lazy<com.mochyy.mochymusic.link.phone.PhoneLinkHost>
@@ -466,6 +469,8 @@ class MainActivity : ComponentActivity() {
             com.mochyy.mochymusic.ui.component.claimContainerTransformAt(androidx.compose.ui.geometry.Offset(ev.x, ev.y))
             com.mochyy.mochymusic.ui.component.OpenSwipeRow.touchedAt(androidx.compose.ui.geometry.Offset(ev.x, ev.y))
         }
+        // a hold on a pile or a drag on one of its balls is the overlay's, everything else goes on as always
+        if (com.mochyy.mochymusic.ui.overlay.StackHands.dispatch(ev, selection::dispatch)) return true
         return selection.dispatch(ev)
     }
 
@@ -899,6 +904,15 @@ class MainActivity : ComponentActivity() {
                 // a restore from setup restarts mochy with setup already marked done, so setup comes back once for the tutorial and the card
                 var finishingSetup by remember { mutableStateOf(com.mochyy.mochymusic.viewmodels.OnboardingViewModel.isResumingAfterRestore(context)) }
                 var showModulePackPrompt by remember { mutableStateOf(false) }
+                // a pack offered for a few days is asked about before the app shows, but never on top of setup
+                val specialOffer = remember { com.mochyy.mochymusic.ui.launch.SpecialOfferState(asks = introRequested) }
+                val packOpening = remember { com.mochyy.mochymusic.ui.launch.PackOpeningState() }
+                LaunchedEffect(Unit) {
+                    if (introRequested) specialOffer.decide(if (setupCompleted && onboardedHere && !finishingSetup) specialPacks.get().due() else null)
+                    com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
+                    delay(6_000L)
+                    specialPacks.get().refresh()
+                }
 
                 // Existing users updating to BYOS without any modulepack installed are sent once to the modulepack picker
                 LaunchedEffect(setupCompleted, onboardedHere, modulePackPrompted) {
@@ -1541,6 +1555,25 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    // rain, snow and the like, in front of the app and out of the way of anything that opens
+                    com.mochyy.mochymusic.ui.utils.OwnScope {
+                        val inSetup = !setupCompleted || !onboardedHere || forceShowSetup || finishingSetup || showModulePackPrompt
+                        com.mochyy.mochymusic.ui.overlay.OverlayHost(
+                            sheet = playerBottomSheetState,
+                            miniPill = miniPill,
+                            width = rootMaxWidth,
+                            height = rootMaxHeight,
+                            navTop = rootMaxHeight - bottomInset - navPadding + 8.dp,
+                            navHeight = if (wideBar == null) com.mochyy.mochymusic.ui.component.NavBarHeight else 0.dp,
+                            topBarBottom = AppBarHeight + with(density) { windowsInsets.getTop(density).toDp() },
+                            quiet = {
+                                inSetup || choosingProfile || specialOffer.holds || popupStates.any { it.isVisible } ||
+                                    (!launchIntro.done && !packOpening.showing)
+                            },
+                            launching = { !launchIntro.done },
+                        )
+                    }
+
                     // action feedback ("Added to Queue", "Undo"...) drops in over the sheets too
                     com.mochyy.mochymusic.ui.component.TopToastHost()
 
@@ -1593,13 +1626,19 @@ class MainActivity : ComponentActivity() {
                         LaunchIntroOverlay(
                             state = launchIntro,
                             animationPreload = animationPreload,
-                            essentialsReady = playerConnection != null && themeSettled && !choosingProfile,
-                            hold = choosingProfile,
+                            essentialsReady = playerConnection != null && themeSettled && !choosingProfile && !specialOffer.holds,
+                            hold = choosingProfile || specialOffer.holds,
+                            scene = packOpening,
+                            sceneDue = { specialOffer.fresh || com.mochyy.mochymusic.ui.launch.PackOpening.due(context) },
                         )
                     }
 
                     com.mochyy.mochymusic.ui.launch.KeepLookStartupArmed()
-                    com.mochyy.mochymusic.ui.launch.LookStartupOverlay(plays = lookStartup, hold = choosingProfile)
+                    com.mochyy.mochymusic.ui.launch.LookStartupOverlay(plays = lookStartup, hold = choosingProfile || specialOffer.holds)
+                    com.mochyy.mochymusic.ui.launch.KeepPackOpening()
+
+                    // whoever is listening is picked first, then the offer comes up over the mark and it flies once it's answered
+                    if (!choosingProfile) com.mochyy.mochymusic.ui.launch.SpecialOffer(specialOffer) { specialPacks.get() }
 
                     // over the intro's mark, which holds still until someone's picked and then flies as usual
                     if (choosingProfile) {

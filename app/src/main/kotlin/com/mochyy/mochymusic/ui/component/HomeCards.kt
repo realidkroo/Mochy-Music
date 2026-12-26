@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.LocalGridItemSize
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.GridItemSize
+import com.mochyy.mochymusic.ui.overlay.overlayEdge
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.LookTheme
@@ -229,6 +230,7 @@ fun HomeCoverCard(
         Box(
             modifier = Modifier
                 .size(size)
+                .overlayEdge(shape)
                 .homeSharedElement(sharedElementKey, coverUrl = thumbnailUrl)
                 .clip(shape)
                 .background(BoneColor),
@@ -322,6 +324,7 @@ fun HomeVideoCard(
         modifier = modifier
             .width(width)
             .height(width / HomeVideoCardAspect)
+            .overlayEdge(shape)
             .clip(shape)
             .background(BoneColor),
     ) {
@@ -560,6 +563,7 @@ fun HomeHopInCard(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .height(HopInCardHeight)
+            .overlayEdge(shape, deepest = 6.dp)
             .clip(shape)
             .lookFill(LookTheme.cardFill(HopInCardBg), shape)
             .combinedClickable(

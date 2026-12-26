@@ -1,18 +1,29 @@
 # Making modules for Mochy
 
-The module guide moved to the wiki: **[realidkroo.github.io/Mochy-Music/wiki](https://realidkroo.github.io/Mochy-Music/wiki/#modules-types)**.
+The module documentation lives in the wiki: **[realidkroo.github.io/Mochy-Music/wiki/#modules-types](https://realidkroo.github.io/Mochy-Music/wiki/#modules-types)**.
 
-It covers everything that used to be here, and more:
+## Structure
 
-- [What a module is and how it works](https://realidkroo.github.io/Mochy-Music/wiki/#modules-types), [module packs (`.mochypck`) &amp; BYOS architecture](https://realidkroo.github.io/Mochy-Music/wiki/#modules-pack), [stacked looks &amp; priority](https://realidkroo.github.io/Mochy-Music/wiki/#modules-how), and [your first one in two minutes](https://realidkroo.github.io/Mochy-Music/wiki/#modules-first)
-- [Publishing on GitHub](https://realidkroo.github.io/Mochy-Music/wiki/#modules-github): attach a `.mochypck` pack or a zip with `mochyymodule` in its name to a release, and people add it by pasting your project's link
-- [File structure](https://realidkroo.github.io/Mochy-Music/wiki/#modules-files) for every kind of module, [manifest.json](https://realidkroo.github.io/Mochy-Music/wiki/#modules-manifest), and [adding &amp; updating](https://realidkroo.github.io/Mochy-Music/wiki/#modules-install)
-- [Looks](https://realidkroo.github.io/Mochy-Music/wiki/#modules-look), [fonts](https://realidkroo.github.io/Mochy-Music/wiki/#modules-fonts), and [Android versions &amp; GPU fallback](https://realidkroo.github.io/Mochy-Music/wiki/#modules-compat) (AGSL → GLES 3.0 &amp; Dual-Kawase on Android 7–12)
-- [Your own player](https://realidkroo.github.io/Mochy-Music/wiki/#modules-player): blocks, frosted panels &amp; blur, svg paths, backgrounds, [keyframes](https://realidkroo.github.io/Mochy-Music/wiki/#modules-player-keyframes), [states and events](https://realidkroo.github.io/Mochy-Music/wiki/#modules-player-states), [lyrics your way (`flow`, `custom`, `mochy`)](https://realidkroo.github.io/Mochy-Music/wiki/#modules-player-lyrics), [custom sheets, lyrics &amp; queue pages](https://realidkroo.github.io/Mochy-Music/wiki/#modules-player-sheets), [live surfaces](https://realidkroo.github.io/Mochy-Music/wiki/#modules-player-surface), shader code, and your own editor
-- [Full interface replacement](https://realidkroo.github.io/Mochy-Music/wiki/#modules-recreate-app): [your own glass](https://realidkroo.github.io/Mochy-Music/wiki/#modules-glass), [nav bar](https://realidkroo.github.io/Mochy-Music/wiki/#modules-navbar), [mini player](https://realidkroo.github.io/Mochy-Music/wiki/#modules-mini), [custom pages](https://realidkroo.github.io/Mochy-Music/wiki/#modules-pages), [live media blocks](https://realidkroo.github.io/Mochy-Music/wiki/#modules-page-blocks), [custom Settings pages](https://realidkroo.github.io/Mochy-Music/wiki/#modules-custom-settings), [taking over pages](https://realidkroo.github.io/Mochy-Music/wiki/#modules-takeover), [every caller](https://realidkroo.github.io/Mochy-Music/wiki/#modules-callers), [floating lyrics &amp; app backgrounds](https://realidkroo.github.io/Mochy-Music/wiki/#modules-floating), and [bubble menus &amp; native sheets](https://realidkroo.github.io/Mochy-Music/wiki/#modules-bubble-and-sheets)
-- [Song sources](https://realidkroo.github.io/Mochy-Music/wiki/#modules-web), [lyrics providers](https://realidkroo.github.io/Mochy-Music/wiki/#modules-lyrics), [song info providers](https://realidkroo.github.io/Mochy-Music/wiki/#modules-metadata), [audio effects (LiveProg `.eel` &amp; native `mochy_fx.h`)](https://realidkroo.github.io/Mochy-Music/wiki/#modules-audio), [zip modules](https://realidkroo.github.io/Mochy-Music/wiki/#modules-zip), and [JS Modules scripts](https://realidkroo.github.io/Mochy-Music/wiki/#modules-js)
-- [Sharing](https://realidkroo.github.io/Mochy-Music/wiki/#modules-share), [testing](https://realidkroo.github.io/Mochy-Music/wiki/#modules-test), [troubleshooting](https://realidkroo.github.io/Mochy-Music/wiki/#modules-trouble), [security &amp; sandbox](https://realidkroo.github.io/Mochy-Music/wiki/#modules-sandbox), and the [notes for Mochy developers](https://realidkroo.github.io/Mochy-Music/wiki/#devs)
+- **Start**
+  - [Overview &amp; App Map](https://realidkroo.github.io/Mochy-Music/wiki/#modules-types) — interactive app structure explorer &amp; all four module formats
+  - [Build Your First Module](https://realidkroo.github.io/Mochy-Music/wiki/#modules-builder) — interactive blueprint generator &amp; 2-minute local ZIP walkthrough
+- **Core Mechanics**
+  - [Lifecycle, Order &amp; Stacking](https://realidkroo.github.io/Mochy-Music/wiki/#modules-how) — live song routing, stacked looks, and Audio FX chain simulator
+  - [manifest.json &amp; Files](https://realidkroo.github.io/Mochy-Music/wiki/#modules-manifest) — every top-level field, zip packaging rules, shelves, and artwork
+  - [Settings &amp; Options](https://realidkroo.github.io/Mochy-Music/wiki/#modules-settings) — `select`, `toggle`, `text`, and `slider` controls
+- **Visual &amp; UI**
+  - [Look Settings, Fonts &amp; Theme](https://realidkroo.github.io/Mochy-Music/wiki/#modules-look) — `look`, `font`, and whole-app `theme`
+  - **Now Playing (Player):** [Layout, Blocks &amp; Lock Screen](https://realidkroo.github.io/Mochy-Music/wiki/#modules-player), [Backgrounds, Panels &amp; Blur](https://realidkroo.github.io/Mochy-Music/wiki/#modules-player-panels), [Motion, Keyframes &amp; States](https://realidkroo.github.io/Mochy-Music/wiki/#modules-player-motion), [Lyrics, Queue &amp; Live Info](https://realidkroo.github.io/Mochy-Music/wiki/#modules-player-lyrics), [Menus, Sheets &amp; Editor](https://realidkroo.github.io/Mochy-Music/wiki/#modules-player-sheets), [Shaders &amp; Live Surfaces](https://realidkroo.github.io/Mochy-Music/wiki/#modules-player-shaders)
+  - **App Chrome &amp; Overlays:** [Glass, Nav Bar &amp; Mini Player](https://realidkroo.github.io/Mochy-Music/wiki/#modules-glass), [Floating Lyrics, Sheets &amp; App BG](https://realidkroo.github.io/Mochy-Music/wiki/#modules-floating), [Falling Particles &amp; Openings](https://realidkroo.github.io/Mochy-Music/wiki/#modules-weather)
+  - **Pages, Takeovers &amp; Callers:** [Custom Pages &amp; Live Blocks](https://realidkroo.github.io/Mochy-Music/wiki/#modules-pages), [Page Takeovers &amp; Settings](https://realidkroo.github.io/Mochy-Music/wiki/#modules-takeover), [Every Caller](https://realidkroo.github.io/Mochy-Music/wiki/#modules-callers)
+  - [Android Compatibility](https://realidkroo.github.io/Mochy-Music/wiki/#modules-compat) — AGSL &rarr; GLES 3.0 &amp; Dual-Kawase support matrix (Android 7–15)
+- **Audio, Sources &amp; Scripts**
+  - [Song Sources (HTTP)](https://realidkroo.github.io/Mochy-Music/wiki/#modules-web), [Lyrics &amp; Song Info (HTTP)](https://realidkroo.github.io/Mochy-Music/wiki/#modules-lyrics), [Audio FX (LiveProg &amp; Native)](https://realidkroo.github.io/Mochy-Music/wiki/#modules-audio), [JS Scripts &amp; Code ZIPs](https://realidkroo.github.io/Mochy-Music/wiki/#modules-js)
+- **Module Packs (`.mochypck`)**
+  - [How Packs Work](https://realidkroo.github.io/Mochy-Music/wiki/#packs) &amp; [Build a Pack (Kotlin &amp; pack.json)](https://realidkroo.github.io/Mochy-Music/wiki/#packs-make)
+- **Test, Publish &amp; Rules**
+  - [Testing &amp; Debugging](https://realidkroo.github.io/Mochy-Music/wiki/#modules-test), [GitHub, Store &amp; Catalog](https://realidkroo.github.io/Mochy-Music/wiki/#modules-share), [Rules, Sandbox &amp; Troubleshooting](https://realidkroo.github.io/Mochy-Music/wiki/#modules-trouble)
 
-The wiki's source is [`docs/wiki/index.html`](../docs/wiki/index.html), and the low-level binary `.mochypck` format &amp; compiler specification lives in [`docs/notes/mochypck.md`](../docs/notes/mochypck.md). Change them in the same commit as anything that changes what a module or pack can do.
+The wiki source is [`docs/wiki/index.html`](../docs/wiki/index.html), and the low-level binary `.mochypck` specification lives in [`docs/notes/mochypck.md`](../docs/notes/mochypck.md).
 
-The catalog people see under **Add a module** is [`catalog.json`](catalog.json) in this folder.
+The catalog shown under **Add modules** is [`catalog.json`](catalog.json) in this folder.
