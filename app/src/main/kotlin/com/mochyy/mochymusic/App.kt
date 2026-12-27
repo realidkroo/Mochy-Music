@@ -351,6 +351,7 @@ class App : Application(), SingletonImageLoader.Factory {
             components {
                 add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = { com.mochyy.mochymusic.utils.LanAwareCallFactory(AppProxy.sharedClient) }))
                 add(SvgDecoder.Factory())
+                add(com.mochyy.mochymusic.utils.NavidromeCoverArtInterceptor)
                 add(com.mochyy.mochymusic.utils.ImageRetry)
             }
             crossfade(300)

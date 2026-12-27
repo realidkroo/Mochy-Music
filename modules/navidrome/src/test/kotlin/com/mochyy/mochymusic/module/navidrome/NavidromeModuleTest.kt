@@ -216,4 +216,40 @@ class NavidromeModuleTest {
         assertTrue(mod.addTracksToPlaylist("pl-2", listOf("tr-1")))
         assertTrue(mod.deleteServicePlaylist("pl-2"))
     }
+
+    @Test
+    fun `refreshCoverArtUrl rewrites stale server URLs and old password tokens`() = runBlocking {
+        val host = FakeHost { req ->
+            when {
+                "/rest/ping.view" in req.url -> jsonOk(""""openSubsonic":true""")
+                else -> HttpResponse(404, ByteArray(0))
+            }
+        }
+        val mod = NavidromeModule()
+        mod.attach(host)
+        mod.onSignInHeader(
+            ServiceHeaders.NAVIDROME_CREDENTIALS,
+            """{"url":"https://music.example.com","username":"alice","password":"new-password","authMode":"token"}""",
+            "",
+        )
+        assertTrue(mod.verifyAccount() is AccountState.SignedIn)
+
+        val staleLan = "http://192.168.1.50:4533/rest/getCoverArt.view?u=alice&t=oldtoken&s=oldsalt&v=1.16.1&c=Mochy&f=json&id=mf-123_abc&size=600"
+        val refreshed = mod.refreshCoverArtUrl(staleLan)
+        assertEquals(mod.coverArtUrl("mf-123_abc", 600), refreshed)
+        assertTrue(refreshed != null && refreshed.startsWith("https://music.example.com/rest/getCoverArt.view?"))
+        assertTrue(refreshed != null && !refreshed.contains("oldtoken"))
+
+        // Changing password immediately invalidates cached cover prefix and produces a new token
+        mod.onSignInHeader(
+            ServiceHeaders.NAVIDROME_CREDENTIALS,
+            """{"url":"https://music.example.com","username":"alice","password":"rotated-password","authMode":"token"}""",
+            "",
+        )
+        val rotated = mod.refreshCoverArtUrl(staleLan)
+        assertTrue(rotated != null && rotated != refreshed)
+
+        // Non-Navidrome URLs are ignored
+        assertEquals(null, mod.refreshCoverArtUrl("https://i.ytimg.com/vi/abc/hqdefault.jpg"))
+    }
 }

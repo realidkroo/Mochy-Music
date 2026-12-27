@@ -1706,12 +1706,21 @@ interface DatabaseDao {
     @Query("DELETE FROM lyrics WHERE provider NOT IN (:keepProviders)")
     fun clearFetchedLyrics(keepProviders: List<String>): Int
 
+    @Query("UPDATE song SET thumbnailUrl = :thumbnailUrl WHERE id = :songId AND (thumbnailUrl IS NULL OR thumbnailUrl LIKE '%/rest/getCoverArt.view%')")
+    fun updateNavidromeSongThumbnail(songId: String, thumbnailUrl: String)
+
     @Transaction
     fun insert(
         mediaMetadata: MediaMetadata,
         block: (SongEntity) -> SongEntity = { it },
     ) {
-        if (insert(mediaMetadata.toSongEntity().let(block)) == -1L) return
+        if (insert(mediaMetadata.toSongEntity().let(block)) == -1L) {
+            val freshThumb = mediaMetadata.thumbnailUrl
+            if (mediaMetadata.id.startsWith("svc:navidrome:") && !freshThumb.isNullOrBlank() && freshThumb.contains("/rest/getCoverArt.view")) {
+                updateNavidromeSongThumbnail(mediaMetadata.id, freshThumb)
+            }
+            return
+        }
 
         mediaMetadata.artists.filterNot { it.name.looksLikeTimestampName() }.forEachIndexed { index, artist ->
             val artistId = artist.id ?: artistByName(artist.name)?.id ?: ArtistEntity.generateArtistId()
