@@ -102,6 +102,7 @@ fun NavidromeAlbumScreen(
     ) { bottomInset ->
         val data = album ?: return@NavidromeDetailScaffold
         val nowPlayingId = playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()?.value?.id
+        val localFileIds by viewModel.localFileSongIds.collectAsStateWithLifecycle()
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = bottomInset + 28.dp),
@@ -150,7 +151,8 @@ fun NavidromeAlbumScreen(
                     Spacer(Modifier.height(16.dp))
                     val downloadUtil = LocalDownloadUtil.current
                     val allDownloaded = data.songs.isNotEmpty() && data.songs.all {
-                        downloadUtil.downloadStates[NavidromeModule.songMediaId(it.id)] == Download.STATE_COMPLETED
+                        val mid = NavidromeModule.songMediaId(it.id)
+                        downloadUtil.downloadStates[mid] == Download.STATE_COMPLETED || mid in localFileIds
                     }
                     ActionBar(
                         onPlay = { viewModel.playSongs(playerConnection, data.name, data.songs, 0, shuffle = false) },
@@ -158,11 +160,17 @@ fun NavidromeAlbumScreen(
                         allDownloaded = allDownloaded,
                         onDownload = {
                             if (allDownloaded) {
-                                viewModel.removeDownloads(data.songs)
-                                TopToaster.show("Removed offline downloads for \"${data.name}\"")
+                                val hasExo = data.songs.any {
+                                    downloadUtil.downloadStates[NavidromeModule.songMediaId(it.id)] == Download.STATE_COMPLETED
+                                }
+                                if (hasExo) {
+                                    viewModel.removeDownloads(data.songs)
+                                    TopToaster.show("Removed offline downloads for \"${data.name}\"")
+                                } else {
+                                    TopToaster.show("\"${data.name}\" is matched to local files on this device")
+                                }
                             } else {
-                                viewModel.downloadSongs(data.songs)
-                                TopToaster.show("Downloading ${data.songs.size} songs for offline playback")
+                                viewModel.downloadSongs(data.songs) { TopToaster.show(it) }
                             }
                         },
                         starred = starred,
@@ -195,14 +203,15 @@ fun NavidromeAlbumScreen(
                     lastDisc = song.discNumber
                     SectionLabel("Disc ${song.discNumber}")
                 }
+                val mid = NavidromeModule.songMediaId(song.id)
                 NavidromeSongRow(
                     song = song,
                     trackNum = song.trackNumber ?: (index + 1),
-                    isActive = nowPlayingId == NavidromeModule.songMediaId(song.id),
+                    isActive = nowPlayingId == mid,
+                    isOnDevice = mid in localFileIds,
                     onClick = { viewModel.playSongs(playerConnection, data.name, data.songs, index) },
                     onDownload = {
-                        viewModel.downloadSongs(listOf(song))
-                        TopToaster.show("Downloading \"${song.title}\"")
+                        viewModel.downloadSongs(listOf(song)) { TopToaster.show(it) }
                     },
                     onToggleStar = { next ->
                         scope.launch {
@@ -250,6 +259,7 @@ fun NavidromeArtistScreen(
     ) { bottomInset ->
         val data = artist ?: return@NavidromeDetailScaffold
         val nowPlayingId = playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()?.value?.id
+        val localFileIds by viewModel.localFileSongIds.collectAsStateWithLifecycle()
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = bottomInset + 28.dp),
@@ -333,14 +343,15 @@ fun NavidromeArtistScreen(
             if (data.topSongs.isNotEmpty()) {
                 item(key = "top_songs_title") { SectionLabel("Top songs") }
                 itemsIndexed(data.topSongs, key = { idx, s -> "top_${s.id}_$idx" }) { index, song ->
+                    val mid = NavidromeModule.songMediaId(song.id)
                     NavidromeSongRow(
                         song = song,
                         trackNum = null,
-                        isActive = nowPlayingId == NavidromeModule.songMediaId(song.id),
+                        isActive = nowPlayingId == mid,
+                        isOnDevice = mid in localFileIds,
                         onClick = { viewModel.playSongs(playerConnection, data.name, data.topSongs, index) },
                         onDownload = {
-                            viewModel.downloadSongs(listOf(song))
-                            TopToaster.show("Downloading \"${song.title}\"")
+                            viewModel.downloadSongs(listOf(song)) { TopToaster.show(it) }
                         },
                         onToggleStar = { next ->
                             scope.launch {
@@ -447,6 +458,7 @@ fun NavidromePlaylistScreen(
     ) { bottomInset ->
         val data = playlist ?: return@NavidromeDetailScaffold
         val nowPlayingId = playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()?.value?.id
+        val localFileIds by viewModel.localFileSongIds.collectAsStateWithLifecycle()
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = bottomInset + 28.dp),
@@ -481,7 +493,8 @@ fun NavidromePlaylistScreen(
                     Spacer(Modifier.height(14.dp))
                     val downloadUtil = LocalDownloadUtil.current
                     val allDownloaded = data.songs.isNotEmpty() && data.songs.all {
-                        downloadUtil.downloadStates[NavidromeModule.songMediaId(it.id)] == Download.STATE_COMPLETED
+                        val mid = NavidromeModule.songMediaId(it.id)
+                        downloadUtil.downloadStates[mid] == Download.STATE_COMPLETED || mid in localFileIds
                     }
                     ActionBar(
                         onPlay = { viewModel.playSongs(playerConnection, data.name, data.songs, 0) },
@@ -489,11 +502,17 @@ fun NavidromePlaylistScreen(
                         allDownloaded = allDownloaded,
                         onDownload = {
                             if (allDownloaded) {
-                                viewModel.removeDownloads(data.songs)
-                                TopToaster.show("Removed offline downloads for \"${data.name}\"")
+                                val hasExo = data.songs.any {
+                                    downloadUtil.downloadStates[NavidromeModule.songMediaId(it.id)] == Download.STATE_COMPLETED
+                                }
+                                if (hasExo) {
+                                    viewModel.removeDownloads(data.songs)
+                                    TopToaster.show("Removed offline downloads for \"${data.name}\"")
+                                } else {
+                                    TopToaster.show("\"${data.name}\" is matched to local files on this device")
+                                }
                             } else {
-                                viewModel.downloadSongs(data.songs)
-                                TopToaster.show("Downloading ${data.songs.size} songs for offline playback")
+                                viewModel.downloadSongs(data.songs) { TopToaster.show(it) }
                             }
                         },
                         starred = null,
@@ -514,14 +533,15 @@ fun NavidromePlaylistScreen(
                 }
             }
             itemsIndexed(data.songs, key = { idx, s -> "pl_${s.id}_$idx" }) { index, song ->
+                val mid = NavidromeModule.songMediaId(song.id)
                 NavidromeSongRow(
                     song = song,
                     trackNum = null,
-                    isActive = nowPlayingId == NavidromeModule.songMediaId(song.id),
+                    isActive = nowPlayingId == mid,
+                    isOnDevice = mid in localFileIds,
                     onClick = { viewModel.playSongs(playerConnection, data.name, data.songs, index) },
                     onDownload = {
-                        viewModel.downloadSongs(listOf(song))
-                        TopToaster.show("Downloading \"${song.title}\"")
+                        viewModel.downloadSongs(listOf(song)) { TopToaster.show(it) }
                     },
                     onToggleStar = { next ->
                         scope.launch {
@@ -577,6 +597,7 @@ fun NavidromeGenreScreen(
         emptyMessage = "No songs found in \"$genre\" on Navidrome.",
     ) { bottomInset ->
         val nowPlayingId = playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()?.value?.id
+        val localFileIds by viewModel.localFileSongIds.collectAsStateWithLifecycle()
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = bottomInset + 28.dp),
@@ -593,7 +614,8 @@ fun NavidromeGenreScreen(
                     Spacer(Modifier.height(14.dp))
                     val downloadUtil = LocalDownloadUtil.current
                     val allDownloaded = songs.isNotEmpty() && songs.all {
-                        downloadUtil.downloadStates[NavidromeModule.songMediaId(it.id)] == Download.STATE_COMPLETED
+                        val mid = NavidromeModule.songMediaId(it.id)
+                        downloadUtil.downloadStates[mid] == Download.STATE_COMPLETED || mid in localFileIds
                     }
                     ActionBar(
                         onPlay = { viewModel.playSongs(playerConnection, genre, songs, 0) },
@@ -601,11 +623,17 @@ fun NavidromeGenreScreen(
                         allDownloaded = allDownloaded,
                         onDownload = {
                             if (allDownloaded) {
-                                viewModel.removeDownloads(songs)
-                                TopToaster.show("Removed offline downloads for \"$genre\"")
+                                val hasExo = songs.any {
+                                    downloadUtil.downloadStates[NavidromeModule.songMediaId(it.id)] == Download.STATE_COMPLETED
+                                }
+                                if (hasExo) {
+                                    viewModel.removeDownloads(songs)
+                                    TopToaster.show("Removed offline downloads for \"$genre\"")
+                                } else {
+                                    TopToaster.show("\"$genre\" is matched to local files on this device")
+                                }
                             } else {
-                                viewModel.downloadSongs(songs)
-                                TopToaster.show("Downloading ${songs.size} songs for offline playback")
+                                viewModel.downloadSongs(songs) { TopToaster.show(it) }
                             }
                         },
                         starred = null,
@@ -614,14 +642,15 @@ fun NavidromeGenreScreen(
                 }
             }
             itemsIndexed(songs, key = { idx, s -> "g_${s.id}_$idx" }) { index, song ->
+                val mid = NavidromeModule.songMediaId(song.id)
                 NavidromeSongRow(
                     song = song,
                     trackNum = null,
-                    isActive = nowPlayingId == NavidromeModule.songMediaId(song.id),
+                    isActive = nowPlayingId == mid,
+                    isOnDevice = mid in localFileIds,
                     onClick = { viewModel.playSongs(playerConnection, genre, songs, index) },
                     onDownload = {
-                        viewModel.downloadSongs(listOf(song))
-                        TopToaster.show("Downloading \"${song.title}\"")
+                        viewModel.downloadSongs(listOf(song)) { TopToaster.show(it) }
                     },
                     onToggleStar = { next ->
                         scope.launch {
@@ -820,6 +849,7 @@ internal fun NavidromeSongRow(
     song: NavidromeSong,
     trackNum: Int?,
     isActive: Boolean,
+    isOnDevice: Boolean = false,
     onClick: () -> Unit,
     onDownload: () -> Unit,
     onToggleStar: (Boolean) -> Unit,
@@ -880,12 +910,15 @@ internal fun NavidromeSongRow(
         }
         IconButton(
             onClick = {
-                when (downloadState) {
-                    Download.STATE_COMPLETED -> {
+                when {
+                    isOnDevice -> {
+                        TopToaster.show("\"${song.title}\" is matched to a local file on this device")
+                    }
+                    downloadState == Download.STATE_COMPLETED -> {
                         DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, mediaId, false)
                         TopToaster.show("Removed \"${song.title}\" from offline downloads")
                     }
-                    Download.STATE_DOWNLOADING, Download.STATE_QUEUED -> {
+                    downloadState == Download.STATE_DOWNLOADING || downloadState == Download.STATE_QUEUED -> {
                         DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, mediaId, false)
                         TopToaster.show("Canceled download for \"${song.title}\"")
                     }
@@ -894,14 +927,20 @@ internal fun NavidromeSongRow(
             },
             modifier = Modifier.size(36.dp),
         ) {
-            when (downloadState) {
-                Download.STATE_COMPLETED -> Icon(
+            when {
+                isOnDevice -> Icon(
+                    painter = painterResource(R.drawable.offline),
+                    contentDescription = "Available locally on this device",
+                    tint = Color(0xFF4ADE80),
+                    modifier = Modifier.size(19.dp),
+                )
+                downloadState == Download.STATE_COMPLETED -> Icon(
                     painter = painterResource(R.drawable.offline),
                     contentDescription = "Downloaded offline",
                     tint = Color(0xFF4ADE80),
                     modifier = Modifier.size(19.dp),
                 )
-                Download.STATE_DOWNLOADING, Download.STATE_QUEUED -> CircularProgressIndicator(
+                downloadState == Download.STATE_DOWNLOADING || downloadState == Download.STATE_QUEUED -> CircularProgressIndicator(
                     strokeWidth = 2.dp,
                     color = NavidromeBlue,
                     modifier = Modifier.size(16.dp),

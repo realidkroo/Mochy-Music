@@ -152,6 +152,13 @@ constructor(
             // an imported file has no online copy: looking it up by name downloaded some other recording under its id
             if (mediaId.startsWith("LOCAL_")) throw java.io.IOException("$mediaId is a file on this phone, there's nothing to download")
 
+            // a Navidrome song already matched to a local phone file needs no duplicate offline download
+            val linkedLocal = database.getSongByIdBlocking(mediaId)?.song
+            if (linkedLocal != null && linkedLocal.isLocal && !linkedLocal.localUri.isNullOrBlank()) {
+                androidx.media3.exoplayer.offline.DownloadService.sendRemoveDownload(appContext, ExoDownloadService::class.java, mediaId, false)
+                throw java.io.IOException("$mediaId is already linked to a local file on this device")
+            }
+
             // downloads unplugged in app manager: nothing is fetched and the progress sheet says why
             if (!com.mochyy.mochymusic.modules.graph.AppRoutes.isLive(com.mochyy.mochymusic.modules.graph.Slot.Download)) throw java.io.IOException("downloads are unplugged in app manager")
 

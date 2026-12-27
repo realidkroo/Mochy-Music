@@ -220,6 +220,8 @@ fun LibraryHomeScreen(
     val navPlaylists by navidromeViewModel.playlists.collectAsStateWithLifecycle()
     val navStarred by navidromeViewModel.starred.collectAsStateWithLifecycle()
     val navGenres by navidromeViewModel.genres.collectAsStateWithLifecycle()
+    val navLocalFileIds by navidromeViewModel.localFileSongIds.collectAsStateWithLifecycle()
+    val navLocalSyncState by navidromeViewModel.localSyncState.collectAsStateWithLifecycle()
 
     if (showCreateNavPlaylist) {
         androidx.compose.material3.AlertDialog(
@@ -378,13 +380,16 @@ fun LibraryHomeScreen(
                         playlists = navPlaylists,
                         starred = navStarred,
                         genres = navGenres,
+                        localFileIds = navLocalFileIds,
+                        localSyncRunning = navLocalSyncState.running,
                         nowPlayingId = nowPlaying?.value?.id,
                         onPlaySongs = { title, list, idx, shuffle ->
                             navidromeViewModel.playSongs(playerConnection, title, list, idx, shuffle)
                         },
                         onDownloadSongs = { list ->
-                            navidromeViewModel.downloadSongs(list)
-                            com.mochyy.mochymusic.ui.component.TopToaster.show("Downloading ${list.size} song(s) for offline playback")
+                            navidromeViewModel.downloadSongs(list) { msg ->
+                                com.mochyy.mochymusic.ui.component.TopToaster.show(msg)
+                            }
                         },
                         onToggleSongStar = { song, next ->
                             navScope.launch {
@@ -401,6 +406,21 @@ fun LibraryHomeScreen(
                         onScanServer = {
                             navidromeViewModel.triggerServerScan { status ->
                                 val msg = if (status?.scanning == true) "Server library scan started" else "Scan requested"
+                                com.mochyy.mochymusic.ui.component.TopToaster.show(msg)
+                            }
+                        },
+                        onSyncLocalFiles = {
+                            navidromeViewModel.syncLocalFiles { result ->
+                                val parts = buildList {
+                                    if (result.matched > 0) add("Linked ${result.matched} local song(s)")
+                                    if (result.duplicateDownloadsRemoved > 0) add("cleared ${result.duplicateDownloadsRemoved} duplicate download(s)")
+                                    if (result.likesSynced > 0) add("synced ${result.likesSynced} like(s)")
+                                }
+                                val msg = when {
+                                    parts.isNotEmpty() -> parts.joinToString(" • ")
+                                    result.checked == 0 -> "All local songs are already synced"
+                                    else -> "Checked ${result.checked} local song(s) — no exact matches found"
+                                }
                                 com.mochyy.mochymusic.ui.component.TopToaster.show(msg)
                             }
                         },

@@ -122,7 +122,9 @@ internal suspend fun addToPlaylistKeepingSync(
 
     // a playlist you collaborate on reads as not editable (only its owner gets youtube's edit header) but takes your songs, and one that refuses them keeps them pending
     if (browseId == null) {
-        val nonLocal = ids.chunked(500).flatMap { database.getSongsByIds(it) }.filterNot { it.song.isLocal }.map { it.toMediaMetadata() }
+        val nonLocal = ids.chunked(500).flatMap { database.getSongsByIds(it) }
+            .filterNot { it.song.isLocal && com.mochyy.mochymusic.module.navidrome.NavidromeModule.extractSongId(it.id) == null }
+            .map { it.toMediaMetadata() }
         if (nonLocal.isNotEmpty()) {
             ServiceSyncEngine.from(context)?.pushPlaylistTracksAddedIfLinked(playlist.id, nonLocal)
         }

@@ -10,6 +10,9 @@ import androidx.media3.exoplayer.offline.DownloadService
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.extensions.toMediaItem
+import com.mochyy.mochymusic.importer.NavidromeLocalSync
+import com.mochyy.mochymusic.importer.NavidromeLocalSyncResult
+import com.mochyy.mochymusic.importer.NavidromeLocalSyncState
 import com.mochyy.mochymusic.importer.ServiceSyncEngine
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.module.ServiceIds
@@ -31,6 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -51,7 +55,14 @@ class NavidromeViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val database: MusicDatabase,
     private val serviceSyncEngine: ServiceSyncEngine,
+    private val navidromeLocalSync: NavidromeLocalSync,
 ) : ViewModel() {
+
+    val localFileSongIds: StateFlow<Set<String>> = database.navidromeLocalFileSongIds()
+        .map { it.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    val localSyncState: StateFlow<NavidromeLocalSyncState> = navidromeLocalSync.state
 
     val isSignedIn: StateFlow<Boolean> = ServiceIntegrationBackend.stateVersion
         .map { ServiceIntegrationBackend.isSignedIn(ServiceIds.NAVIDROME) }
@@ -310,10 +321,47 @@ class NavidromeViewModel @Inject constructor(
         )
     }
 
-    fun downloadSongs(songs: List<NavidromeSong>) {
+    fun syncLocalFiles(onResult: (NavidromeLocalSyncResult) -> Unit) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { navidromeLocalSync.syncLocalSongs() }
+                    .getOrDefault(NavidromeLocalSyncResult())
+            }
+            onResult(result)
+        }
+    }
+
+    /**
+     * Queues offline downloads for songs not already matched to a local phone file.
+     * If a local-file sync is currently running, waits for it to finish first so matched files
+     * are never downloaded twice.
+     */
+    fun downloadSongs(
+        songs: List<NavidromeSong>,
+        onStatus: ((String) -> Unit)? = null,
+    ) {
         if (songs.isEmpty()) return
-        val metas = songs.map { it.toMediaMetadata() }
+        val wasSyncing = navidromeLocalSync.state.value.running
+        if (wasSyncing) {
+            onStatus?.invoke("Waiting for local sync to finish before downloading…")
+        }
         viewModelScope.launch(Dispatchers.IO) {
+            if (navidromeLocalSync.state.value.running) {
+                navidromeLocalSync.state.first { !it.running }
+            }
+            val onDevice = database.navidromeLocalFileSongIdsBlocking().toHashSet()
+            val toDownload = songs.filterNot { NavidromeModule.songMediaId(it.id) in onDevice }
+            val skipped = songs.size - toDownload.size
+            if (toDownload.isEmpty()) {
+                withContext(Dispatchers.Main) {
+                    onStatus?.invoke(
+                        if (songs.size == 1) "\"${songs[0].title}\" is already saved locally on this device"
+                        else "All ${songs.size} songs are already saved locally on this device",
+                    )
+                }
+                return@launch
+            }
+            val metas = toDownload.map { it.toMediaMetadata() }
             database.query {
                 metas.forEach { insert(it) }
             }
@@ -325,6 +373,13 @@ class NavidromeViewModel @Inject constructor(
                         .build()
                     DownloadService.sendAddDownload(context, ExoDownloadService::class.java, request, false)
                 }
+                onStatus?.invoke(
+                    when {
+                        toDownload.size == 1 && skipped == 0 -> "Downloading \"${toDownload[0].title}\""
+                        skipped > 0 -> "Downloading ${toDownload.size} song(s) (skipped $skipped already on device)"
+                        else -> "Downloading ${toDownload.size} song(s) for offline playback"
+                    },
+                )
             }
         }
     }
