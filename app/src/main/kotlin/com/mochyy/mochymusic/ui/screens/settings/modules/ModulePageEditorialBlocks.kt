@@ -2,6 +2,12 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
+import com.mochyy.mochymusic.ui.player.CanvasArtworkPlayer
+import com.mochyy.mochymusic.ui.utils.stableStatusBars
+import com.mochyy.mochymusic.ui.utils.isWideLayout
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
 import android.content.Intent
 import android.net.Uri
 import androidx.annotation.StringRes
@@ -17,7 +23,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -93,7 +98,12 @@ import com.mochyy.mochymusic.LocalAppContentObscured
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.module.catalog.ChartsPage
+import com.mochyy.mochymusic.ui.component.ChromeSurface
+import com.mochyy.mochymusic.ui.component.GlassState
+import com.mochyy.mochymusic.ui.component.LookGlassButton
 import com.mochyy.mochymusic.ui.component.coverTransitionKey
+import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.ui.component.homeSharedElement
 import com.mochyy.mochymusic.backend.CanvasBackend
 import com.mochyy.mochymusic.backend.CatalogBackend
@@ -119,7 +129,6 @@ import com.mochyy.mochymusic.module.catalog.SearchFilter
 import com.mochyy.mochymusic.module.catalog.SearchSummaryPage
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.module.catalog.WatchEndpoint
-import com.mochyy.mochymusic.modules.skin.HeroCards
 import com.mochyy.mochymusic.modules.skin.MoodTile
 import com.mochyy.mochymusic.modules.skin.PageBlock
 import com.mochyy.mochymusic.modules.skin.SheetKind
@@ -129,6 +138,7 @@ import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.component.MenuState
+import com.mochyy.mochymusic.ui.component.rememberSurfaceGlass
 import com.mochyy.mochymusic.ui.menu.AlbumMenu
 import com.mochyy.mochymusic.ui.menu.ArtistMenu
 import com.mochyy.mochymusic.ui.menu.PlaylistMenu
@@ -148,6 +158,7 @@ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.lookIcon
 import com.mochyy.mochymusic.utils.makeTimeString
 import com.mochyy.mochymusic.utils.rememberPreference
+import com.mochyy.mochymusic.viewmodels.ChartsViewModel
 import com.mochyy.mochymusic.viewmodels.ExploreViewModel
 import com.mochyy.mochymusic.viewmodels.HomeViewModel
 import com.mochyy.mochymusic.viewmodels.MoodAndGenresViewModel
@@ -225,7 +236,7 @@ internal fun PagePaletteBackdrop(coverUrl: String?, wash: Float) {
 }
 
 @Composable
-private fun rememberBoundedImageRequest(url: String?, maxPx: Int): Any? {
+internal fun rememberBoundedImageRequest(url: String?, maxPx: Int): Any? {
     val context = LocalContext.current
     return remember(context, url, maxPx) {
         url?.takeIf { it.isNotBlank() }?.let {
@@ -242,7 +253,7 @@ private fun rememberBoundedImageRequest(url: String?, maxPx: Int): Any? {
 // ---- floating top chrome bar --------------------------------------------------------------------
 
 @Composable
-internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContext) {
+internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContext, under: GlassState? = page.under) {
     val context = LocalContext.current
     val menuState = LocalMenuState.current
     val database = LocalDatabase.current
@@ -261,8 +272,8 @@ internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContex
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (block.showBack) {
-            FloatingGlassCircle(icon = R.drawable.arrow_back) {
-                page.navController.navigateUp()
+            LookGlassButton(under, Modifier.size(40.dp), onClick = { page.navController.navigateUp() }) {
+                Icon(lookIcon(R.drawable.arrow_back), contentDescription = stringResource(R.string.back_button_desc), tint = Color.White, modifier = Modifier.size(20.dp))
             }
         }
         if (title != null) {
@@ -275,20 +286,16 @@ internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContex
                 color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).pullTitle(page.pull),
             )
         } else {
             Spacer(Modifier.weight(1f))
         }
-        if (pillActions.isNotEmpty()) {
+        if (pillActions.isNotEmpty()) LookGlassButton(under, Modifier.height(40.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.14f))
-                    .border(0.6.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(50))
                     .padding(horizontal = 6.dp)
                     .animateContentSize(tween()),
             ) {
@@ -372,19 +379,11 @@ private fun ProfileAvatarButton(onClick: () -> Unit) {
     }
 }
 
+// only the bending glass needs the picture captured, without it this would be a second copy of the hero for nothing
 @Composable
-private fun FloatingGlassCircle(icon: Int, onClick: () -> Unit) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.14f))
-            .border(0.6.dp, Color.White.copy(alpha = 0.20f), CircleShape)
-            .clickable(onClick = onClick),
-    ) {
-        Icon(lookIcon(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-    }
+private fun heroCapture(state: GlassState): Modifier {
+    val obscured = LocalAppContentObscured.current
+    return if (rememberSurfaceGlass(ChromeSurface.Button) != null) Modifier.glassRoot(state, isActive = { !obscured.value }) else Modifier
 }
 
 private fun shareSubjectLink(context: android.content.Context, subject: PageSubject) {
@@ -431,475 +430,9 @@ private fun openSubjectMoreMenu(
     }
 }
 
-// ---- live home feed block ------------------------------------------------------------------------
-
-private data class HeroPickEntry(
-    val key: String,
-    val eyebrow: String,
-    val title: String,
-    val subtitle: String,
-    val item: CatalogItem,
-    val isMadeForYouMesh: Boolean = false,
-)
-
-@Composable
-internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
-    val viewModel: HomeViewModel = hiltViewModel()
-    val homePage by viewModel.homePage.collectAsState()
-    val explorePage by viewModel.explorePage.collectAsState()
-    val dailyDiscover by viewModel.dailyDiscover.collectAsState()
-    val similarRecs by viewModel.similarRecommendations.collectAsState()
-    val recentlyPlayed by viewModel.recentlyPlayed.collectAsState()
-    val selectedChip by viewModel.selectedChip.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
-    val isRefreshing by viewModel.isRefreshing.collectAsState()
-    val isLoadingMore by viewModel.isLoadingMore.collectAsState()
-    val quickPicks by viewModel.quickPicks.collectAsState()
-    val connection = LocalPlayerConnection.current
-    val menuState = LocalMenuState.current
-    val scope = rememberCoroutineScope()
-
-    fun flagOff(key: String?): Boolean = key != null && page.entry.values[key].equals("true", ignoreCase = true)
-    val hideTopPicks = flagOff(block.hideTopPicksKey)
-    val hideRecents = flagOff(block.hideRecentsKey)
-    val hideMoods = flagOff(block.hideMoodsKey)
-    val hideVideos = flagOff(block.hideVideosKey)
-    val edgePad = 16.dp
-
-    Column(verticalArrangement = Arrangement.spacedBy(22.dp), modifier = Modifier.fillMaxWidth()) {
-        val chips = homePage?.chips.orEmpty()
-        if (block.showChips && chips.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = edgePad),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                items(chips, key = { it.title }) { chip ->
-                    val picked = chip == selectedChip
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (picked) Color.White else Color.White.copy(alpha = 0.10f))
-                            .clickable { viewModel.toggleChip(chip) }
-                            .padding(horizontal = 15.dp, vertical = 7.dp),
-                    ) {
-                        Text(
-                            text = chip.title,
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            color = if (picked) Color.Black else Color.White,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-        }
-
-        if (isLoading && homePage == null && quickPicks.isNullOrEmpty() && dailyDiscover.isNullOrEmpty()) {
-            Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
-            }
-            return@Column
-        }
-
-        val sections = remember(homePage, hideVideos) {
-            homePage?.sections.orEmpty().filter { sec ->
-                if (!hideVideos) true else sec.items.none { (it as? SongItem)?.isVideoSong == true }
-            }
-        }
-
-        // the picks row follows the listener: daily discover, similar picks, then the feed's lead items
-        // the words read here, so the list below is built from plain strings and rebuilt only when they change
-        val madeForYou = pageLabel(block.labels, "madeForYou", R.string.page_label_made_for_you)
-        val mixedFromListening = stringResource(R.string.page_label_mixed_from_listening)
-        val moreFrom = stringResource(R.string.page_label_more_from)
-        val similarTo = stringResource(R.string.page_label_similar_to)
-        val recommendedAlbum = stringResource(R.string.page_label_recommended_album)
-        val featuredPlaylist = stringResource(R.string.page_label_featured_playlist)
-        val recommendedArtist = stringResource(R.string.page_label_recommended_artist)
-        val topPick = stringResource(R.string.page_label_top_pick)
-        val heroPicks = remember(dailyDiscover, similarRecs, sections, madeForYou, moreFrom, block.hero.mesh) {
-            buildList {
-                val seen = HashSet<String>()
-                // the first card is the feed's first playlist, drawn as a big gradient mix card
-                val firstMix = sections.firstOrNull { sec -> sec.items.any { it is PlaylistItem } }
-                    ?.items?.firstOrNull { it is PlaylistItem }
-                if (firstMix != null && seen.add(firstMix.id)) {
-                    val pl = firstMix as PlaylistItem
-                    add(
-                        HeroPickEntry(
-                            key = "mix:${pl.id}",
-                            eyebrow = madeForYou,
-                            title = pl.title,
-                            subtitle = pl.author?.name ?: pl.songCountText ?: mixedFromListening,
-                            item = pl,
-                            isMadeForYouMesh = block.hero.mesh,
-                        ),
-                    )
-                }
-                // Next: Daily Discover personalized recommendations
-                dailyDiscover.orEmpty().forEach { dd ->
-                    val rec = dd.recommendation
-                    if (seen.add(rec.id)) {
-                        val seedArtist = dd.seed.artists.firstOrNull()?.name ?: dd.seed.song.title
-                        add(
-                            HeroPickEntry(
-                                key = "dd:${rec.id}",
-                                eyebrow = moreFrom.format(seedArtist),
-                                title = rec.title,
-                                subtitle = catalogSubtitle(rec),
-                                item = rec,
-                            ),
-                        )
-                    }
-                }
-                // Next: Similar recommendations
-                similarRecs.orEmpty().forEach { sim ->
-                    sim.items.take(3).forEach { rec ->
-                        if (seen.add(rec.id)) {
-                            add(
-                                HeroPickEntry(
-                                    key = "sim:${rec.id}",
-                                    eyebrow = similarTo.format(sim.title.title),
-                                    title = rec.title,
-                                    subtitle = catalogSubtitle(rec),
-                                    item = rec,
-                                ),
-                            )
-                        }
-                    }
-                }
-                // Fill with lead online home section picks
-                sections.firstOrNull()?.items.orEmpty().forEach { item ->
-                    if (seen.add(item.id) && size < 14) {
-                        add(
-                            HeroPickEntry(
-                                key = "lead:${item.id}",
-                                eyebrow = when (item) {
-                                    is AlbumItem -> item.year?.toString() ?: recommendedAlbum
-                                    is PlaylistItem -> featuredPlaylist
-                                    is ArtistItem -> recommendedArtist
-                                    is SongItem -> topPick
-                                },
-                                title = item.title,
-                                subtitle = catalogSubtitle(item),
-                                item = item,
-                            ),
-                        )
-                    }
-                }
-            }.take(14)
-        }
-
-        if (block.heroFirst && !hideTopPicks && heroPicks.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.padding(horizontal = edgePad)) {
-                    ShelfHeader(title = pageLabel(block.labels, "topPicks", R.string.page_label_top_picks))
-                }
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = edgePad),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    items(heroPicks, key = { it.key }) { pick ->
-                        val card = @Composable {
-                            HeroPortraitCard(
-                                pick = pick,
-                                look = block.hero,
-                                onClick = { openCatalogItem(pick.item, page.navController, connection) },
-                                onMenu = { openCatalogMenu(pick.item, page.navController, menuState, scope) },
-                            )
-                        }
-                        if (!block.hero.captionAbove) card() else Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.width(block.hero.width)) {
-                            Text(
-                                text = pick.eyebrow, fontFamily = InterFontFamily, fontSize = 13.sp, color = Color.White.copy(alpha = 0.56f),
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                            card()
-                        }
-                    }
-                }
-            }
-        }
-
-        // recently played, square covers in a row, its chevron opens the history
-        val recents = recentlyPlayed.orEmpty()
-        if (!hideRecents && recents.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.padding(horizontal = edgePad)) {
-                    ShelfHeader(title = pageLabel(block.labels, "recentlyPlayed", R.string.page_label_recently_played), onChevronClick = { page.navController.navigate("history") })
-                }
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = edgePad),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    items(recents.take(16), key = { "${it::class.simpleName}:${it.id}" }) { item ->
-                        LocalItemShelfCard(
-                            item = item,
-                            width = block.cardWidth,
-                            corner = block.cardCorner,
-                            navController = page.navController,
-                            connection = connection,
-                            menuState = menuState,
-                            scope = scope,
-                        )
-                    }
-                }
-            }
-        }
-
-        // 3) Quick Picks 4-row horizontal paged track columns
-        val songLead = remember(sections, block.quickPicksRows) {
-            sections.firstOrNull { sec -> sec.items.count { it is SongItem } >= block.quickPicksRows }
-        }
-        val leadSongs = remember(songLead) { songLead?.items?.filterIsInstance<SongItem>().orEmpty() }
-        if (!hideRecents && leadSongs.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.padding(horizontal = edgePad)) {
-                    ShelfHeader(title = songLead?.title ?: pageLabel(block.labels, "quickPicks", R.string.page_label_quick_picks))
-                }
-                PagedSongsRow(
-                    songs = leadSongs,
-                    rowsPerCol = block.quickPicksRows,
-                    edgePad = edgePad,
-                    navController = page.navController,
-                    connection = connection,
-                    menuState = menuState,
-                )
-            }
-        }
-
-        // 4) Moods horizontal shelf
-        val moods = explorePage?.moodAndGenres.orEmpty()
-        if (block.showMoods && !hideMoods && moods.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.padding(horizontal = edgePad)) {
-                    ShelfHeader(title = pageLabel(block.labels, "moods", R.string.page_label_moods), onChevronClick = { page.navController.navigate("mood_and_genres") })
-                }
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = edgePad),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    items(moods.take(12), key = { "${it.endpoint.browseId}:${it.title}" }) { mood ->
-                        MoodTileCard(
-                            item = mood,
-                            width = 136.dp,
-                            corner = 12.dp,
-                            onClick = { openMoodItem(mood, page.navController) },
-                        )
-                    }
-                }
-            }
-        }
-
-        // 5) Remaining catalog shelves (all LazyRow = 120fps)
-        sections.forEachIndexed { secIdx, section ->
-            if (!hideRecents && section == songLead) return@forEachIndexed
-            if (secIdx == 0 && block.heroFirst && !hideTopPicks && dailyDiscover.isNullOrEmpty() && similarRecs.isNullOrEmpty()) return@forEachIndexed
-            val songs = section.items.filterIsInstance<SongItem>()
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.padding(horizontal = edgePad)) {
-                    ShelfHeader(
-                        title = section.title,
-                        onChevronClick = section.endpoint?.let { ep ->
-                            {
-                                val params = ep.params?.let { "?params=${Uri.encode(it)}" }.orEmpty()
-                                page.navController.navigate("youtube_browse/${Uri.encode(ep.browseId)}$params")
-                            }
-                        },
-                    )
-                }
-                if (songs.size >= block.quickPicksRows * 2 && songs.size == section.items.size) {
-                    PagedSongsRow(
-                        songs = songs,
-                        rowsPerCol = block.quickPicksRows,
-                        edgePad = edgePad,
-                        navController = page.navController,
-                        connection = connection,
-                        menuState = menuState,
-                    )
-                } else {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = edgePad),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        items(section.items.take(18), key = { "${secIdx}:${it.id}" }) { item ->
-                            StandardShelfCard(
-                                item = item,
-                                width = block.cardWidth,
-                                corner = block.cardCorner,
-                                onClick = { openCatalogItem(item, page.navController, connection) },
-                                onMenu = { openCatalogMenu(item, page.navController, menuState, scope) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Load more / Refresh footer
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = edgePad, vertical = 4.dp),
-        ) {
-            val continuation = homePage?.continuation
-            if (!continuation.isNullOrBlank()) {
-                GlassActionPill(
-                    label = stringResource(if (isLoadingMore) R.string.page_label_loading else R.string.page_label_load_more),
-                    filled = false,
-                    modifier = Modifier.weight(1f),
-                    onClick = { if (!isLoadingMore) viewModel.loadMoreYouTubeItems(continuation) },
-                )
-            }
-            GlassActionPill(
-                label = stringResource(if (isRefreshing) R.string.page_label_refreshing else R.string.page_label_refresh),
-                filled = false,
-                modifier = Modifier.weight(1f),
-                onClick = { if (!isRefreshing) viewModel.refresh() },
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HeroPortraitCard(
-    pick: HeroPickEntry,
-    look: HeroCards,
-    onClick: () -> Unit,
-    onMenu: () -> Unit,
-) {
-    val corner = look.corner
-    val req = rememberBoundedImageRequest(pick.item.thumbnail, 540)
-    Box(
-        modifier = Modifier
-            .width(look.width)
-            .aspectRatio(look.aspect)
-            .homeSharedElement(coverTransitionKey(pick.item), corner, pick.item.thumbnail)
-            .clip(ExactCornerShape(corner))
-            .background(Color(0xFF1A1A1E))
-            .border(0.5.dp, Color.White.copy(alpha = 0.14f), ExactCornerShape(corner))
-            .combinedClickable(onClick = onClick, onLongClick = onMenu),
-    ) {
-        if (pick.isMadeForYouMesh) {
-            // the mix card: a bright gradient with the playlist's name in the middle
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            0f to Color(0xFF1C4E80),
-                            0.45f to Color(0xFF4CA855),
-                            0.78f to Color(0xFF3FA8BD),
-                            1f to Color(0xFF53B8CA),
-                        ),
-                    ),
-            )
-            Text(
-                text = pick.title,
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 32.sp,
-                letterSpacing = (-0.6).sp,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.Center).padding(horizontal = 18.dp),
-            )
-            Column(
-                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                if (!look.captionAbove) Text(
-                    text = pick.eyebrow,
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.78f),
-                    maxLines = 1,
-                )
-                if (pick.subtitle.isNotBlank()) {
-                    Text(
-                        text = pick.subtitle,
-                        fontFamily = InterFontFamily,
-                        fontSize = 13.sp,
-                        lineHeight = 17.sp,
-                        color = Color.White.copy(alpha = 0.92f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        } else {
-            // every other pick is its cover edge to edge, no live blur, with the words over a dark fade
-            AsyncImage(
-                model = req,
-                contentDescription = pick.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(148.dp)
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent,
-                            0.45f to Color.Black.copy(alpha = 0.52f),
-                            1f to Color.Black.copy(alpha = 0.88f),
-                        ),
-                    ),
-            )
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                if (!look.captionAbove) Text(
-                    text = pick.eyebrow,
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.72f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = pick.title,
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    lineHeight = 20.sp,
-                    color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (pick.subtitle.isNotBlank()) {
-                    Text(
-                        text = pick.subtitle,
-                        fontFamily = InterFontFamily,
-                        fontSize = 13.sp,
-                        color = Color.White.copy(alpha = 0.72f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun LocalItemShelfCard(
+internal fun LocalItemShelfCard(
     item: LocalItem,
     width: Dp,
     corner: Dp,
@@ -977,7 +510,7 @@ private fun LocalItemShelfCard(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun StandardShelfCard(
+internal fun StandardShelfCard(
     item: CatalogItem,
     width: Dp,
     corner: Dp,
@@ -1033,7 +566,7 @@ private fun StandardShelfCard(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PagedSongsRow(
+internal fun PagedSongsRow(
     songs: List<SongItem>,
     rowsPerCol: Int,
     edgePad: Dp = 0.dp,
@@ -1127,6 +660,8 @@ internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContex
     val exploreVm: ExploreViewModel = hiltViewModel()
     val groups by moodVm.moodAndGenres.collectAsState()
     val explorePage by exploreVm.explorePage.collectAsState()
+    val charts = if (block.showCharts) rememberCharts() else emptyList()
+    val connection = LocalPlayerConnection.current
     val menuState = LocalMenuState.current
     val scope = rememberCoroutineScope()
     val edgePad = 16.dp
@@ -1175,6 +710,32 @@ internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContex
             }
         }
 
+        charts.forEach { chart ->
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.padding(horizontal = edgePad)) { ShelfHeader(title = chart.title) }
+                val songs = remember(chart) { chart.items.filterIsInstance<SongItem>() }
+                if (songs.size >= ChartRows && songs.size == chart.items.size) {
+                    PagedSongsRow(songs, ChartRows, edgePad, page.navController, connection, menuState)
+                } else {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = edgePad),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        items(chart.items.distinctBy { it.id }.take(20), key = { "chart:${it.id}" }) { item ->
+                            StandardShelfCard(
+                                item = item,
+                                width = block.cardWidth,
+                                corner = 10.dp,
+                                onClick = { openCatalogItem(item, page.navController, connection) },
+                                onMenu = { openCatalogMenu(item, page.navController, menuState, scope) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         val allGroups = groups.orEmpty()
         if (allGroups.isEmpty() && newReleases.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(vertical = 44.dp), contentAlignment = Alignment.Center) {
@@ -1216,6 +777,23 @@ internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContex
         }
     }
 }
+
+// the charts, asked for once per visit and left out quietly when there are none
+@Composable
+private fun rememberCharts(): List<ChartsPage.ChartSection> {
+    val charts: ChartsViewModel = hiltViewModel()
+    val found by charts.chartsPage.collectAsState()
+    LaunchedEffect(charts) { if (charts.chartsPage.value == null) charts.loadCharts() }
+    val topSongs = stringResource(R.string.page_label_top_songs)
+    val plain = stringResource(R.string.page_label_charts)
+    return remember(found, topSongs, plain) {
+        found?.sections.orEmpty().filter { it.items.isNotEmpty() }.take(4).map { section ->
+            section.copy(title = section.title.ifBlank { if (section.items.all { it is SongItem }) topSongs else plain })
+        }
+    }
+}
+
+private const val ChartRows = 4
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -1355,7 +933,7 @@ private fun MoodSleeveCard(
 }
 
 @Composable
-private fun MoodTileCard(item: MoodAndGenres.Item, width: Dp, corner: Dp, onClick: () -> Unit) {
+internal fun MoodTileCard(item: MoodAndGenres.Item, width: Dp, corner: Dp, onClick: () -> Unit) {
     val stripe = remember(item.stripeColor) { Color(item.stripeColor).copy(alpha = 1f) }
     Box(
         modifier = Modifier
@@ -1915,17 +1493,12 @@ private fun SearchResultSongRow(
 
 @Composable
 internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageContext) {
-    val context = LocalContext.current
-    val connection = LocalPlayerConnection.current
-    val database = LocalDatabase.current
     val obscured = LocalAppContentObscured.current
     val disableBlur by rememberPreference(DisableBlurKey, false)
-    val scope = rememberCoroutineScope()
     val subject = page.subject
     val forceFullBleed = block.fullBleedKey != null && page.entry.values[block.fullBleedKey].equals("true", ignoreCase = true)
 
     val albumEntity = subject.albumEntity
-    val isBookmarked = albumEntity?.album?.bookmarkedAt != null
     val primaryArtist = albumEntity?.artists?.firstOrNull()
     val artistDisplay = albumEntity?.artists?.joinToString(", ") { it.name }?.takeIf { it.isNotBlank() }
         ?: subject.onlinePlaylist?.author?.name
@@ -1982,19 +1555,33 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
             if (totalSec > 0) add(makeTimeString(totalSec * 1000L))
         }.joinToString(" · ").ifBlank { subject.subtitle }
     }
-    val sidePad = 16.dp
+    val beside = page.edgeToEdge && isWideLayout()
+    val sidePad = if (beside) DetailSideInset else 16.dp
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        if (useFullBleed && !subject.cover.isNullOrBlank()) {
+        if (beside) {
+            DetailBeside(block, page, motionUrl) {
+                DetailTitleMeta(
+                    title = subject.title,
+                    artistDisplay = artistDisplay,
+                    primaryArtistId = primaryArtist?.id,
+                    metaLine = metaLine,
+                    navController = page.navController,
+                    centred = false,
+                )
+            }
+        } else if (useFullBleed && !subject.cover.isNullOrBlank()) {
             // the art runs edge to edge from the very top and dissolves into the page's colour behind the title and buttons
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .pullRoom(page.pull)
                     .height(470.dp),
             ) {
+                Box(Modifier.fillMaxSize().pullZoom(page.pull)) {
                 ArtistBanner(
                     photoUrl = subject.cover,
                     stillUrl = subject.cover,
@@ -2019,6 +1606,7 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
                             ),
                         ),
                 )
+                }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
@@ -2068,70 +1656,7 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
             Spacer(Modifier.height(16.dp))
         }
 
-        // shuffle, a white play pill, then save or download, in one row
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = sidePad + 12.dp),
-        ) {
-            DetailGlassCircleButton(
-                icon = R.drawable.shuffle,
-                active = false,
-                size = 48.dp,
-                onClick = {
-                    val items = subject.songs.shuffled().map(MediaMetadata::toMediaItem)
-                    if (items.isNotEmpty()) connection?.playQueue(ListQueue(title = subject.title, items = items))
-                },
-            )
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .width(172.dp)
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White)
-                    .clickable {
-                        val items = subject.songs.map(MediaMetadata::toMediaItem)
-                        if (items.isNotEmpty()) connection?.playQueue(ListQueue(title = subject.title, items = items))
-                    },
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Icon(lookIcon(R.drawable.play), contentDescription = stringResource(R.string.play), tint = Color.Black, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.play), fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Color.Black)
-                }
-            }
-            if (block.showBookmark && albumEntity != null) {
-                DetailGlassCircleButton(
-                    icon = if (isBookmarked) R.drawable.check else R.drawable.add,
-                    active = isBookmarked,
-                    size = 48.dp,
-                    onClick = {
-                        scope.launch(Dispatchers.IO) {
-                            database.query {
-                                update(albumEntity.album.copy(bookmarkedAt = if (isBookmarked) null else LocalDateTime.now()))
-                            }
-                        }
-                    },
-                )
-            } else if (block.showDownload && subject.songs.isNotEmpty()) {
-                DetailGlassCircleButton(
-                    icon = R.drawable.download,
-                    active = false,
-                    size = 48.dp,
-                    onClick = {
-                        subject.songs.forEach { song ->
-                            val req = DownloadRequest.Builder(song.id, song.id.toUri())
-                                .setCustomCacheKey(song.id)
-                                .setData(song.title.toByteArray())
-                                .build()
-                            DownloadService.sendAddDownload(context, ExoDownloadService::class.java, req, false)
-                        }
-                    },
-                )
-            }
-        }
+        if (!beside) DetailButtons(block, page, Modifier.fillMaxWidth().padding(horizontal = sidePad + 12.dp), Alignment.CenterHorizontally)
 
         // Expandable in-list search filter
         AnimatedVisibility(visible = block.showSearchFilter && page.subjectSearchOpen) {
@@ -2208,6 +1733,125 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
     }
 }
 
+// shuffle, a white play pill, then save or download, in one row
+@Composable
+private fun DetailButtons(block: PageBlock.DetailHeader, page: PageContext, modifier: Modifier, align: Alignment.Horizontal) {
+    val context = LocalContext.current
+    val connection = LocalPlayerConnection.current
+    val database = LocalDatabase.current
+    val scope = rememberCoroutineScope()
+    val subject = page.subject
+    val albumEntity = subject.albumEntity
+    val isBookmarked = albumEntity?.album?.bookmarkedAt != null
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp, align),
+        modifier = modifier,
+    ) {
+        DetailGlassCircleButton(
+            under = page.under,
+            icon = R.drawable.shuffle,
+            active = false,
+            size = 48.dp,
+            onClick = {
+                val items = subject.songs.shuffled().map(MediaMetadata::toMediaItem)
+                if (items.isNotEmpty()) connection?.playQueue(ListQueue(title = subject.title, items = items))
+            },
+        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .width(172.dp)
+                .height(48.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.White)
+                .clickable {
+                    val items = subject.songs.map(MediaMetadata::toMediaItem)
+                    if (items.isNotEmpty()) connection?.playQueue(ListQueue(title = subject.title, items = items))
+                },
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Icon(lookIcon(R.drawable.play), contentDescription = stringResource(R.string.play), tint = Color.Black, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.play), fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Color.Black)
+            }
+        }
+        if (block.showBookmark && albumEntity != null) {
+            DetailGlassCircleButton(
+                under = page.under,
+                icon = if (isBookmarked) R.drawable.check else R.drawable.add,
+                active = isBookmarked,
+                size = 48.dp,
+                onClick = {
+                    scope.launch(Dispatchers.IO) {
+                        database.query {
+                            update(albumEntity.album.copy(bookmarkedAt = if (isBookmarked) null else LocalDateTime.now()))
+                        }
+                    }
+                },
+            )
+        } else if (block.showDownload && subject.songs.isNotEmpty()) {
+            DetailGlassCircleButton(
+                under = page.under,
+                icon = R.drawable.download,
+                active = false,
+                size = 48.dp,
+                onClick = {
+                    subject.songs.forEach { song ->
+                        val req = DownloadRequest.Builder(song.id, song.id.toUri())
+                            .setCustomCacheKey(song.id)
+                            .setData(song.title.toByteArray())
+                            .build()
+                        DownloadService.sendAddDownload(context, ExoDownloadService::class.java, req, false)
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** the cover at the side with the title and the buttons beside it, where a cover across the whole window would leave no room for the songs */
+@Composable
+private fun DetailBeside(block: PageBlock.DetailHeader, page: PageContext, motionUrl: String?, words: @Composable () -> Unit) {
+    val obscured = LocalAppContentObscured.current
+    val side = if (LocalConfiguration.current.screenHeightDp < 600) 200.dp else 260.dp
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(34.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = DetailSideInset, end = DetailSideInset, bottom = 24.dp)
+            .windowInsetsPadding(WindowInsets.stableStatusBars)
+            .padding(top = 10.dp)
+            .height(side),
+    ) {
+        Box(
+            Modifier
+                .size(side)
+                .shadow(20.dp, RoundedCornerShape(10.dp), ambientColor = Color.Black, spotColor = Color.Black)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color.White.copy(alpha = 0.08f)),
+        ) {
+            AsyncImage(
+                model = rememberBoundedImageRequest(page.subject.cover, 640),
+                contentDescription = page.subject.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (!motionUrl.isNullOrBlank() && !obscured.value) {
+                CanvasArtworkPlayer(primaryUrl = motionUrl, fallbackUrl = null, isPlaying = true, maxSizePx = 720, modifier = Modifier.fillMaxSize())
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            Spacer(Modifier.weight(0.42f))
+            words()
+            Spacer(Modifier.weight(1f))
+            DetailButtons(block, page, Modifier.fillMaxWidth(), Alignment.Start)
+        }
+    }
+}
+
+/** how far in a list page stands on a wide window, clear of the back button floating at its corner */
+internal val DetailSideInset = 74.dp
+
 @Composable
 private fun DetailTitleMeta(
     title: String,
@@ -2215,8 +1859,10 @@ private fun DetailTitleMeta(
     primaryArtistId: String?,
     metaLine: String,
     navController: NavController,
+    centred: Boolean = true,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+    val align = if (centred) TextAlign.Center else TextAlign.Start
+    Column(horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start, modifier = Modifier.fillMaxWidth()) {
         Text(
             text = title,
             fontFamily = InterFontFamily,
@@ -2224,7 +1870,7 @@ private fun DetailTitleMeta(
             fontSize = 21.sp,
             lineHeight = 25.sp,
             color = Color.White,
-            textAlign = TextAlign.Center,
+            textAlign = align,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -2236,7 +1882,7 @@ private fun DetailTitleMeta(
                 fontWeight = FontWeight.Normal,
                 fontSize = 18.sp,
                 color = Color.White.copy(alpha = 0.88f),
-                textAlign = TextAlign.Center,
+                textAlign = align,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = if (primaryArtistId != null) Modifier.clickable { navController.navigate("artist/$primaryArtistId") } else Modifier,
@@ -2250,23 +1896,15 @@ private fun DetailTitleMeta(
                 fontWeight = FontWeight.Medium,
                 fontSize = 12.sp,
                 color = Color.White.copy(alpha = 0.62f),
-                textAlign = TextAlign.Center,
+                textAlign = align,
             )
         }
     }
 }
 
 @Composable
-private fun DetailGlassCircleButton(icon: Int, active: Boolean, size: Dp = 48.dp, onClick: () -> Unit) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(if (active) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.13f))
-            .border(0.6.dp, Color.White.copy(alpha = 0.18f), CircleShape)
-            .clickable(onClick = onClick),
-    ) {
+private fun DetailGlassCircleButton(icon: Int, active: Boolean, under: GlassState?, size: Dp = 48.dp, onClick: () -> Unit) {
+    LookGlassButton(under, Modifier.size(size), active = active, onClick = onClick) {
         Icon(lookIcon(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
     }
 }
@@ -2287,6 +1925,7 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
     val stillUrl = header?.bannerUrl ?: header?.avatarUrl ?: page.subject.cover
     val motionUrl = if (block.motion) header?.motionUrl else null
     val latestRelease = remember(artist.albums) { artist.albums.firstOrNull() }
+    val heroGlass = remember { GlassState() }
     val paletteColor = rememberSubjectPaletteColor(stillUrl)
     val bgState = remember { mutableStateOf(paletteColor) }
     bgState.value = paletteColor
@@ -2297,8 +1936,10 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .pullRoom(page.pull)
                 .height(450.dp),
         ) {
+            Box(Modifier.fillMaxSize().then(heroCapture(heroGlass)).pullZoom(page.pull)) {
             ArtistBanner(
                 photoUrl = header?.avatarUrl ?: stillUrl,
                 stillUrl = stillUrl,
@@ -2326,6 +1967,7 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                         ),
                     ),
             )
+            }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -2344,6 +1986,7 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                     horizontalArrangement = Arrangement.spacedBy(22.dp),
                 ) {
                     DetailGlassCircleButton(
+                        under = heroGlass,
                         icon = R.drawable.shuffle,
                         active = false,
                         size = 50.dp,
@@ -2366,6 +2009,7 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                         Icon(lookIcon(R.drawable.play), contentDescription = stringResource(R.string.play), tint = Color.Black, modifier = Modifier.size(28.dp))
                     }
                     DetailGlassCircleButton(
+                        under = heroGlass,
                         icon = if (artist.liked || artist.subscribed == true) R.drawable.favorite else R.drawable.favorite_border,
                         active = artist.liked || artist.subscribed == true,
                         size = 50.dp,
@@ -2640,7 +2284,7 @@ internal fun SegmentedPillBar(
 // ---- shared helpers -----------------------------------------------------------------------------
 
 @Composable
-private fun ShelfHeader(title: String, onChevronClick: (() -> Unit)? = null) {
+internal fun ShelfHeader(title: String, onChevronClick: (() -> Unit)? = null) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -2670,7 +2314,7 @@ private fun ShelfHeader(title: String, onChevronClick: (() -> Unit)? = null) {
 }
 
 @Composable
-private fun GlassActionPill(label: String, filled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun GlassActionPill(label: String, filled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -2685,14 +2329,14 @@ private fun GlassActionPill(label: String, filled: Boolean, modifier: Modifier =
     }
 }
 
-private fun catalogSubtitle(item: CatalogItem): String = when (item) {
+internal fun catalogSubtitle(item: CatalogItem): String = when (item) {
     is SongItem -> item.artists.joinToString(", ") { it.name }
     is AlbumItem -> listOfNotNull(item.artists?.joinToString(", ") { it.name }?.ifBlank { null }, item.year?.toString()).joinToString(" · ")
     is PlaylistItem -> item.author?.name ?: item.songCountText.orEmpty()
     is ArtistItem -> ""
 }
 
-private fun openCatalogItem(
+internal fun openCatalogItem(
     item: CatalogItem,
     navController: NavController,
     connection: com.mochyy.mochymusic.playback.PlayerConnection?,
@@ -2705,7 +2349,7 @@ private fun openCatalogItem(
     }
 }
 
-private fun openCatalogMenu(
+internal fun openCatalogMenu(
     item: CatalogItem,
     navController: NavController,
     menuState: MenuState,
@@ -2721,7 +2365,7 @@ private fun openCatalogMenu(
     }
 }
 
-private fun openMoodItem(item: MoodAndGenres.Item, navController: NavController) {
+internal fun openMoodItem(item: MoodAndGenres.Item, navController: NavController) {
     val browseId = item.endpoint.browseId
     if (browseId.startsWith(SERVICE_CATEGORY_PREFIX)) {
         val q = parseServiceCategoryQuery(browseId, item.title)
@@ -2747,7 +2391,7 @@ private fun Modifier.bleedHorizontally(by: Dp): Modifier = layout { measurable, 
 
 // the module's word for [key] when it brings one in "labels", mochy's own otherwise
 @Composable
-private fun pageLabel(labels: Map<String, String>, key: String, @StringRes fallback: Int): String =
+internal fun pageLabel(labels: Map<String, String>, key: String, @StringRes fallback: Int): String =
     labels[key] ?: stringResource(fallback)
 
 // the key a library album or playlist hands its page over with, the same one mochy's own cards use

@@ -516,12 +516,16 @@ fun rememberPicturesHeld(onScreen: State<Boolean>): State<Boolean> {
     }
 }
 
+// frames closer together than this only happen above 100 hz
+private const val ScrollingStepNanos = 10_000_000L
+
 /** seconds, advancing every frame while the picture is free to move, or checking back a few times a second when moving says no */
 @Composable
 fun rememberLabTime(held: State<Boolean>, moving: () -> Boolean = { true }): State<Float> {
     val time = remember { mutableFloatStateOf(0f) }
     val currentMoving by androidx.compose.runtime.rememberUpdatedState(moving)
-    LaunchedEffect(held) {
+    val page = com.mochyy.mochymusic.ui.component.LocalSettingsScroll.current
+    LaunchedEffect(held, page) {
         var last = 0L
         while (true) {
             if (held.value) {
@@ -534,6 +538,8 @@ fun rememberLabTime(held: State<Boolean>, moving: () -> Boolean = { true }): Sta
                 continue
             }
             withFrameNanos { now ->
+                // a 120 hz phone needs every frame for the scroll itself, so meanwhile the pictures step on every other one
+                if (last != 0L && now - last < ScrollingStepNanos && page?.isMoving == true) return@withFrameNanos
                 if (last != 0L) time.floatValue += ((now - last) / 1e9f).coerceAtMost(0.05f)
                 last = now
             }

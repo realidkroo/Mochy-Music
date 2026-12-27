@@ -112,7 +112,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 import com.mochyy.mochymusic.ui.player.flagship.AnimatedPlayGlyph
 import com.mochyy.mochymusic.ui.player.flagship.AnimatedSkipGlyph
+import com.mochyy.mochymusic.ui.player.flagship.MiniButtons
 import com.mochyy.mochymusic.ui.player.flagship.SkipCycleState
+import com.mochyy.mochymusic.ui.player.flagship.TransportFlight
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.isActive
@@ -502,6 +504,10 @@ fun MorphingCover(
     frostedCover: Boolean = false,
     // a module player draws its own cover, and the mini player's flies into it once that cover was seen in an open player
     moduleCover: Boolean = false,
+    // set when that module's own cover does the flying, this one is then only the closed mini player's
+    morph: com.mochyy.mochymusic.ui.player.styles.PlayerMorph? = null,
+    // the flagship's play and skips travel out of the mini player's, which hide while they're on their way
+    buttonFlight: TransportFlight? = null,
     // skips off-screen mini-player glass blur while the sheet is dismissed below the viewport
     isDismissedProvider: () -> Boolean = { false },
 ) {
@@ -563,7 +569,7 @@ fun MorphingCover(
         val miniHeight = pillFrame.height
         val miniArtHeight = 48.dp * miniScale
         // 8dp in from the pill's edge like its top and bottom, so the cover lines up with the nav bar's frist tab highlight
-        val miniArtX = pillFrame.start + 8.dp
+        val miniArtX = pillFrame.start + pillFrame.lead + 8.dp
         val miniArtY = (miniHeight - miniArtHeight) / 2
 
         val miniPlaySize = 36.dp * miniScale
@@ -643,6 +649,12 @@ fun MorphingCover(
                 coverOffset = { currentCoverOffset() },
                 targetArt = if (moduleCover) ({ com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.rect }) else ({ null }),
             )
+        }
+    }
+    if (morph != null) {
+        val miniCorner = with(density) { ThumbnailCornerRadius.toPx() }
+        androidx.compose.runtime.SideEffect {
+            morph.coverLeavesFrom(endpointsPx.miniArtXPx, endpointsPx.miniArtYPx, endpointsPx.miniArtWidthProvider(), endpointsPx.miniArtHeightPx, miniCorner)
         }
     }
 
@@ -767,14 +779,14 @@ fun MorphingCover(
         )
 
         // a look's own mini player draws in the pill in place of mochy's words and buttons; the cover stays mochy's, so it still grows into the player
-        val moduleMini = com.mochyy.mochymusic.modules.skin.ActiveSkin.mini?.takeIf { !pillFrame.merged }
+        val moduleMini = com.mochyy.mochymusic.modules.skin.ActiveSkin.mini?.takeIf { !pillFrame.merged }?.on(pillFrame.place)
         if (moduleMini != null) {
             val miniTextStartDp = with(density) { endpointsPx.miniTextXPx().toDp() }
             com.mochyy.mochymusic.ui.player.styles.ModuleMiniPlayer(
                 mini = moduleMini,
                 carousel = carousel,
                 progress = progressProvider,
-                space = com.mochyy.mochymusic.ui.player.styles.MiniPillSpace(pillFrame.start, pillFrame.end, pillFrame.height, miniTextStartDp),
+                space = com.mochyy.mochymusic.ui.player.styles.MiniPillSpace(pillFrame.start, pillFrame.end, pillFrame.height, miniTextStartDp, pillFrame.lead),
             )
         }
 
@@ -1005,7 +1017,7 @@ fun MorphingCover(
                         // flying into a module's own cover it stays whole until that cover takes over, otherwise it fades out by 40% open
                         val intoModule = moduleCover && com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.rect != null
                         if (alternateStyle) {
-                            alpha = if (intoModule) 1f - com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.handoff(p) else (1f - p / 0.4f).coerceIn(0f, 1f)
+                            alpha = if (morph?.takes(com.mochyy.mochymusic.ui.player.styles.PlayerMorph.CoverKey) == true) 0f else if (intoModule) 1f - com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.handoff(p) else (1f - p / 0.4f).coerceIn(0f, 1f)
                         }
 
                         val side = size.width.coerceAtLeast(1f)
@@ -1393,6 +1405,15 @@ fun MorphingCover(
             )
         }
 
+        if (buttonFlight != null) {
+            val tint = MaterialTheme.colorScheme.onSurface
+            androidx.compose.runtime.SideEffect {
+                // a module's own mini player keeps its buttons, there's nothing here to send off
+                val leaves = if (moduleMini != null) null else miniButtons(endpointsPx, with(density) { miniPlaySize.toPx() } / 2f, pillFrame.withPrevious, tint)
+                if (buttonFlight.leaves != leaves) buttonFlight.leaves = leaves
+            }
+        }
+
         if (moduleMini == null) {
             MiniSongInfo(
                 carousel = carousel,
@@ -1403,7 +1424,7 @@ fun MorphingCover(
             )
 
             if (pillFrame.withPrevious) {
-                MiniPreviousButton(progressProvider = progressProvider, endpointsPx = endpointsPx, size = miniPlaySize)
+                MiniPreviousButton(progressProvider = progressProvider, endpointsPx = endpointsPx, size = miniPlaySize, flight = buttonFlight)
             }
 
             Box(
@@ -1417,7 +1438,7 @@ fun MorphingCover(
                         scaleX = playScale
                         scaleY = playScale
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
-                        alpha = (1f - (p / 0.5f)).coerceIn(0f, 1f)
+                        alpha = miniButtonAlpha(p, buttonFlight)
                     }
             ) {
                 val miniHaptics = LocalMochyHaptics.current
@@ -1437,7 +1458,7 @@ fun MorphingCover(
                         label = "miniPlayerIcon",
                     ) { ended ->
                         if (ended) {
-                            Icon(painter = painterResource(R.drawable.replay), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                            Icon(painter = painterResource(R.drawable.replay), contentDescription = null, tint = tint, modifier = Modifier.size(MiniReplaySize))
                         } else {
                             AnimatedPlayGlyph(playing = isPlaying, color = tint, height = MiniPlayHeight)
                         }
@@ -1456,12 +1477,12 @@ fun MorphingCover(
                         scaleX = playScale
                         scaleY = playScale
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
-                        alpha = (1f - (p / 0.5f)).coerceIn(0f, 1f)
+                        alpha = miniButtonAlpha(p, buttonFlight)
                     }
             ) {
                 val skipScope = rememberCoroutineScope()
                 val skipHaptics = LocalMochyHaptics.current
-                val skipCycle = remember { SkipCycleState() }
+                val skipCycle = remember(buttonFlight) { buttonFlight?.nextCycle ?: SkipCycleState() }
                 MiniPlayerButton(
                     progressProvider = progressProvider,
                     onClick = {
@@ -1487,11 +1508,11 @@ fun MorphingCover(
 
 // the wide mini player's previous button, fading and growing away with the open like play and next
 @Composable
-private fun MiniPreviousButton(progressProvider: () -> Float, endpointsPx: MorphEndpointsPx, size: Dp) {
+private fun MiniPreviousButton(progressProvider: () -> Float, endpointsPx: MorphEndpointsPx, size: Dp, flight: TransportFlight?) {
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
     val haptics = LocalMochyHaptics.current
-    val cycle = remember { SkipCycleState() }
+    val cycle = remember(flight) { flight?.previousCycle ?: SkipCycleState() }
     Box(
         modifier = Modifier
             .requiredSize(size)
@@ -1502,7 +1523,7 @@ private fun MiniPreviousButton(progressProvider: () -> Float, endpointsPx: Morph
                 val scale = 1f + p
                 scaleX = scale
                 scaleY = scale
-                alpha = (1f - (p / 0.5f)).coerceIn(0f, 1f)
+                alpha = miniButtonAlpha(p, flight)
             }
     ) {
         MiniPlayerButton(
@@ -1529,6 +1550,22 @@ private val MiniButtonHighlight = RoundedHighlight(
 // the old icons' size in their 20dp box: the play triangle nearly as tall, the skip pair nearly as wide
 private val MiniPlayHeight = 19.dp
 private val MiniSkipWidth = 19.dp
+private val MiniReplaySize = 20.dp
+
+// the buttons fade out by halfway, or go at once when travelling copies take over from them
+private fun miniButtonAlpha(p: Float, flight: TransportFlight?): Float =
+    if (flight?.flying == true) 0f else (1f - p / 0.5f).coerceIn(0f, 1f)
+
+// where the mini player's buttons sit, for the ones that travel out of them
+private fun miniButtons(at: MorphEndpointsPx, half: Float, withPrevious: Boolean, tint: Color) = MiniButtons(
+    previous = if (withPrevious) Offset(at.miniPrevXPx + half, at.miniSkipYPx + half) else null,
+    play = Offset(at.miniPlayXPx + half, at.miniPlayYPx + half),
+    next = Offset(at.miniSkipXPx + half, at.miniSkipYPx + half),
+    playHeight = MiniPlayHeight,
+    replaySize = MiniReplaySize,
+    skipWidth = MiniSkipWidth,
+    tint = tint,
+)
 
 /** Play turning into pause (and back) pops the new icon in from small as the old one shrinks away. */
 private val MiniIconSwap = (fadeIn(tween(160)) + scaleIn(tween(220, easing = FastOutSlowInEasing), initialScale = 0.6f)) togetherWith
@@ -2082,7 +2119,7 @@ private const val PillGlassMountBelow = 0.19f
 // in the wide bar the mini player's own glass is all the way in by this much of the open
 private const val MergedGlassInBy = 0.06f
 
-private fun sheetBackdropAlpha(p: Float): Float =
+internal fun sheetBackdropAlpha(p: Float): Float =
     FastOutSlowInEasing.transform((p / BackdropSolidAt).coerceIn(0f, 1f))
 
 // size the native frost once for the part of the opening where it can show through the sheet
@@ -2119,10 +2156,13 @@ private fun SheetPillGlass(
     val fixedFrost = glassBlur && !merged && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
         com.mochyy.mochymusic.ui.component.rememberChromeModuleGlass() == null
     val covered = remember { derivedStateOf { currentProgress() >= BackdropSolidAt } }
-    val surfaceExtent = remember(fixedFrost) {
+    // a look's glass draws a rim along its edge, so it has to be the sheet's own size all the way or the rim cuts across it
+    val lookGlass = com.mochyy.mochymusic.ui.component.rememberChromeModuleGlass() != null
+    val surfaceExtent = remember(fixedFrost, lookGlass) {
         derivedStateOf {
             when {
                 fixedFrost -> BackdropSolidAt
+                lookGlass -> currentProgress().coerceIn(0f, PillGlassUnmountAbove)
                 currentProgress() > 0.001f -> PillGlassUnmountAbove
                 else -> 0f
             }
@@ -2166,6 +2206,12 @@ private fun SheetPillGlass(
             modifier = Modifier.fillMaxSize(),
             surface = com.mochyy.mochymusic.ui.component.ChromeSurface.MiniPlayer,
             obscured = if (fixedFrost) remember(covered) { { covered.value } } else null,
+            corner = if (!lookGlass) null else remember(density) {
+                {
+                    val p = currentProgress()
+                    if (p <= 0f) -1f else with(density) { com.mochyy.mochymusic.ui.component.sheetPillCorner(p).toPx() }
+                }
+            },
         )
     }
 }

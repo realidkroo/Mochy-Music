@@ -1,4 +1,4 @@
-<img width="1799" height="927" alt="Frame 420" src="https://github.com/user-attachments/assets/27c15815-ac02-4785-99b8-9dc9d7ffd4a2" />
+<img width="7956" height="4176" alt="Frame 67" src="https://github.com/user-attachments/assets/db6900d0-75e9-4a81-9071-dd74e6749d71" />
 
 <div align="center">
 
@@ -132,6 +132,16 @@ Found a bug? Report it on [issues](https://github.com/realidkroo/mochy-music/iss
    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=realidkroo/mochy-music&type=date&legend=top-left" />
  </picture>
 </a>
+
+## Goated contributors
+<a href="https://github.com/realidkroo/mochy-music/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=realidkroo/mochy-music" />
+</a>
+
+## Oh and, thanks 4 your support
+<a href="https://trendshift.io/repositories/305501?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-305501" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/305501?theme=dark" alt="realidkroo/Mochy-Music | Trendshift" width="250" height="55"/></a> <a href="https://trendshift.io/repositories/305501?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-305501" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/305501/weekly?language=Kotlin&amp;theme=dark" alt="realidkroo/Mochy-Music | Trendshift" width="250" height="55"/></a>
+
+</div>
 
 <div align="center">
   <sub>star the repo pls, appreciate it! :3c</sub>

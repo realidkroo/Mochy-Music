@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.lerp
 import com.mochyy.mochymusic.LocalGlassState
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.modules.skin.LookPlace
+import com.mochyy.mochymusic.modules.skin.SkinMiniPill
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,7 +66,37 @@ class MiniPillFrame(
     val withPrevious: Boolean,
     // how tall the pill is: the phone's 64dp, or the wide bar's, which shrinks on a short screen
     val height: Dp = NavBarHeight,
+    // which of a look's mini players goes in it, and the room that one wants before the cover
+    val place: LookPlace = LookPlace.Phone,
+    val lead: Dp = 0.dp,
 )
+
+// how far the side bars and the camera cutout reach in, and the room left between them
+@Immutable
+data class ChromeRoom(val start: Dp, val end: Dp, val width: Dp)
+
+@Composable
+fun rememberChromeRoom(): ChromeRoom {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val sides = WindowInsets.stableSystemBars.union(WindowInsets.displayCutout)
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width
+    return with(density) {
+        val start = sides.getLeft(density, direction).toDp()
+        val end = sides.getRight(density, direction).toDp()
+        ChromeRoom(start, end, (window.toDp() - start - end).coerceAtLeast(0.dp))
+    }
+}
+
+// the pill of a look's own mini player on a wide window, centred in what [beside] leaves of it and as wide as it is with [narrowest] taken
+fun lookMiniFrame(pill: SkinMiniPill, place: LookPlace, room: ChromeRoom, beside: Dp, narrowest: Dp = beside): MiniPillFrame {
+    val narrow = (room.width - narrowest).coerceAtLeast(0.dp)
+    val side = (room.width - beside - (narrow - pill.sideIn(narrow) * 2)) / 2
+    return MiniPillFrame(
+        start = room.start + beside + side, end = room.end + side,
+        merged = false, withPrevious = false, height = pill.height, place = place, lead = pill.lead,
+    )
+}
 
 // the phone's mini player: the full width less 24dp each side, in its own glass
 val PhoneMiniPill = MiniPillFrame(start = 24.dp, end = 24.dp, merged = false, withPrevious = false)

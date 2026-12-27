@@ -57,7 +57,15 @@ private val PillSettle by curved(MotionGroup.TABS) { MotionGroup.TABS.spring<Flo
 private const val TapSettleMs = 450L
 
 /** what a look's glass hears about the pill, in the bar's own pixels, read while drawing */
-class ChromePill(val rect: Rect, val shown: Float, val lift: Float)
+class ChromePill(
+    val rect: Rect,
+    val shown: Float,
+    val lift: Float,
+    val tabs: Int = 0,
+    /** the middle of the first tab, and how far the next one is from it */
+    val firstTab: Float = 0f,
+    val tabStep: Float = 0f,
+)
 
 /** where the pill is, in tabs: its back and front edges, how shown it is, and how lifted by a finger */
 @Stable
@@ -79,7 +87,8 @@ internal class NavPillState(initial: Int) {
     /** the pill as a bar's glass sees it, for a row sitting [rowPadding] in from both of the bar's ends */
     fun forGlass(barSize: Size, rowPadding: Float, tabCount: Int, density: Density): ChromePill? {
         val rect = rect(Size(barSize.width - rowPadding * 2f, barSize.height), tabCount, density) ?: return null
-        return ChromePill(rect.translate(rowPadding, 0f), shown.value, lift.value)
+        val step = (barSize.width - rowPadding * 2f) / tabCount
+        return ChromePill(rect.translate(rowPadding, 0f), shown.value, lift.value, tabCount, rowPadding + step / 2f, step)
     }
 
     /** how much the lifted lens sits over tab [index], 0 to 1, for a tab that lights up under it; read while drawing */

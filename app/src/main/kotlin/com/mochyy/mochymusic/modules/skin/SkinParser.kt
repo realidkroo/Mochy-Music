@@ -58,9 +58,12 @@ internal object SkinParser {
         val parsedBar = (bar as? JsonObject)?.let { SkinBarParser.bar(it, fromZip = fromZip) }
         val parsedMini = (mini as? JsonObject)?.let { SkinPlayerParser.mini(it, moduleName, fromZip = fromZip) }
         // a slimmer or wider pill than mochy's own 64dp with 24dp sides
-        val parsedMiniPill = (mini as? JsonObject)?.takeIf { it["height"] != null || it["side"] != null }?.let {
-            SkinMiniPill(height = (it.float("height") ?: 64f).coerceIn(44f, 72f).dp, side = (it.float("side") ?: 24f).coerceIn(8f, 40f).dp)
-        }
+        val parsedMiniPill = (mini as? JsonObject)?.takeIf { it["height"] != null || it["side"] != null }?.let(::miniPill)
+        // a sideways phone or a tablet gets them only when the look says so, mochy's wide bar has both otherwise
+        val wideBar = (bar as? JsonObject)?.takeIf { parsedBar != null }?.laidOver("wide")
+        fun miniOn(part: String) = (mini as? JsonObject)?.let { it.laidOver(part) ?: it }
+            ?.let { o -> SkinPlayerParser.mini(o, moduleName, fromZip = fromZip)?.let { SkinMini(it, miniPill(o)) } }
+            .takeIf { wideBar != null }
         val parsedFloating = SkinExtrasParser.floating(floating)
         val parsedSheet = SkinExtrasParser.sheetStyle(sheet)
         val parsedAppBg = SkinExtrasParser.appBackground(appBackground ?: background, fromZip, ::pageBackground)
@@ -93,6 +96,9 @@ internal object SkinParser {
             barSource = (bar as? JsonObject)?.takeIf { parsedBar != null },
             mini = parsedMini,
             miniPill = parsedMiniPill,
+            wideBarSource = wideBar,
+            wideMini = miniOn("wide"),
+            sideMini = miniOn("beside"),
             surface = surface,
             floating = parsedFloating,
             sheet = parsedSheet,
@@ -104,6 +110,13 @@ internal object SkinParser {
             opening = parsedOpening,
         )
     }
+
+    private fun miniPill(o: JsonObject) = SkinMiniPill(
+        height = (o.float("height") ?: 64f).coerceIn(44f, 72f).dp,
+        side = (o.float("side") ?: 24f).coerceIn(8f, 160f).dp,
+        widest = o.float("widest")?.coerceIn(240f, 1200f)?.dp,
+        lead = if (o["lead"] == null) 0.dp else (o.float("leadWidth") ?: 120f).coerceIn(0f, 400f).dp,
+    )
 
     // ---- the bottom bar's glass -----------------------------------------------------------------
 
@@ -131,8 +144,24 @@ internal object SkinParser {
             blurKey = blurKey,
             blurRange = blurRange,
             blurBy = blurBy,
+            buttons = glassPart(o["buttons"]),
+            popups = glassPart(o["popups"]),
+            tabs = glassPart(o["tabs"]),
         )
     }
+
+    // true, or a setting's key like "liquidButtons" or "glassLook=clear"; left out, that part keeps its own look
+    private fun glassPart(element: JsonElement?): SkinCondition? {
+        val raw = (element as? JsonPrimitive)?.contentOrNull?.trim()?.removePrefix("$") ?: return null
+        return when (raw.lowercase()) {
+            "", "false" -> null
+            "true" -> Always
+            else -> SkinAnimationParser.condition(raw)
+        }
+    }
+
+    // holds for every module, there's no setting with this name
+    private val Always = SkinCondition(key = "", value = null, negate = true)
 
     // "fallback": "#99131313" or { "tint": "#88131313", "rim": "#40FFFFFF", "sheen": 0.12 } for api 24-28 or blur-off
     private fun glassFallback(element: JsonElement?): SkinGlassFallback? = when (element) {
@@ -195,6 +224,7 @@ internal object SkinParser {
             header = o.bool("header") ?: true,
             layers = extraLayers.take(MaxPageLayers),
             edgeToEdge = o.bool("edgeToEdge") ?: o.bool("fullBleed") ?: false,
+            pullZoom = o.string("overscroll")?.lowercase() == "zoom",
         )
     }
 
@@ -606,6 +636,7 @@ internal object SkinParser {
         cardWidth = (o.float("cardWidth") ?: 150f).coerceIn(110f, 220f).dp,
         showFeatures = o.bool("showFeatures") ?: true,
         showTitles = o.bool("showTitles") ?: true,
+        showCharts = o.bool("showCharts") ?: false,
         tile = if (o.string("tile")?.lowercase() == "duotone") MoodTile.Duotone else MoodTile.Sleeve,
         gap = (o.float("gap") ?: 12f).coerceIn(4f, 28f).dp,
         labels = pageLabels(o),
@@ -692,5 +723,5 @@ internal object SkinParser {
     val PageUniforms = setOf("size", "time", "density", "touch", "pressed", "accent")
     // what mochy hands every glass shader itself
     private val LabelKey = Regex("[A-Za-z][A-Za-z0-9]{0,23}")
-    val MochyUniforms = setOf("content", "size", "margin", "radius", "density", "quality", "chrome", "accent", "kind", "pill", "pillShown", "pillLift")
+    val MochyUniforms = setOf("content", "size", "margin", "radius", "density", "quality", "chrome", "accent", "kind", "pill", "pillShown", "pillLift", "press", "pull", "tabCount", "tabRow")
 }

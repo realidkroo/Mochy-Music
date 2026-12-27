@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -47,13 +48,13 @@ internal fun BarShader(active: ActiveBar, pill: NavPillState, tabCount: Int, acc
     val source = active.bar.shader ?: return
     val chrome = if (pureBlack) Color.Black else Color(0xFF131313)
     if (program.isNative && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        NativeBarShader(program, source, pill, tabCount, accent, chrome, obscured, stage)
+        NativeBarShader(program, source, pill, tabCount, active.bar.rowPadding, accent, chrome, obscured, stage)
         return
     }
     val transpiled = program.shader as? TranspiledAgsl ?: return
     var failed by remember(program) { mutableStateOf(false) }
     if (!failed) {
-        FallbackBarShader(transpiled, program.declared, source, pill, tabCount, accent, chrome, obscured, stage, onFailed = { failed = true })
+        FallbackBarShader(transpiled, program.declared, source, pill, tabCount, active.bar.rowPadding, accent, chrome, obscured, stage, onFailed = { failed = true })
     }
 }
 
@@ -64,6 +65,7 @@ private fun NativeBarShader(
     source: SkinShaderSource,
     pill: NavPillState,
     tabCount: Int,
+    rowPadding: Dp,
     accent: Color,
     chrome: Color,
     obscured: () -> Boolean,
@@ -88,7 +90,7 @@ private fun NativeBarShader(
                 if ("pillLift" in declared) shader.setAgslUniform("pillLift", pill.lift.value)
                 if ("pressed" in declared) shader.setAgslUniform("pressed", pill.lift.value)
                 if ("pill" in declared) {
-                    val rect = pill.forGlass(size, NavRowPadding.toPx(), tabCount, this)?.rect
+                    val rect = pill.forGlass(size, rowPadding.toPx(), tabCount, this)?.rect
                     if (rect != null) shader.setAgslUniform("pill", rect.left, rect.top, rect.right, rect.bottom) else shader.setAgslUniform("pill", 0f, 0f, 0f, 0f)
                 }
                 if ("accent" in declared) shader.setAgslColorUniform("accent", accent.toArgb())
@@ -107,6 +109,7 @@ private fun FallbackBarShader(
     source: SkinShaderSource,
     pill: NavPillState,
     tabCount: Int,
+    rowPadding: Dp,
     accent: Color,
     chrome: Color,
     obscured: () -> Boolean,
@@ -116,7 +119,7 @@ private fun FallbackBarShader(
     val time = rememberBarTime(running = "time" in declared, obscured = obscured)
     val followed = remember(declared) { BarStageUniforms.filterKeys { it in declared }.toList() }
     val realDensity = LocalDensity.current
-    val navPadPx = with(realDensity) { NavRowPadding.toPx() }
+    val navPadPx = with(realDensity) { rowPadding.toPx() }
     val accentArgb = accent.toArgb()
     val chromeArgb = chrome.toArgb()
     FallbackGlShaderBox(

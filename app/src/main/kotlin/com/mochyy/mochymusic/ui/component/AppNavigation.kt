@@ -128,6 +128,13 @@ private fun owningTabRoute(currentRoute: String?, navigationItems: List<Screens>
     return null
 }
 
+// the route this page was opened with, its arguments filled in, so album/{albumId} is the album that's on
+@Suppress("DEPRECATION")
+fun NavBackStackEntry.openedRoute(): String? =
+    destination.route?.substringBefore('?')?.replace(RouteArgument) { arguments?.get(it.groupValues[1])?.toString().orEmpty() }
+
+private val RouteArgument = Regex("\\{(\\w+)\\}")
+
 // the tab the page on screen belongs to, the nearest tab page under it in the back stack, remembering the last tab from the route alone kept the wrong tab lit for pages no tab claims and reset to home wehn the bar left the screen
 fun owningTab(backStack: List<NavBackStackEntry>, navigationItems: List<Screens>): String {
     val tabRoutes = navigationItems.mapTo(HashSet()) { it.route }
@@ -194,9 +201,9 @@ fun AppNavigationBar(
     onBack: () -> Unit = {},
     /** the player is over the app, so a look's moving bar can rest */
     obscured: () -> Boolean = { false },
+    /** a look with a nav bar of its own draws it in this one's place */
+    moduleBar: com.mochyy.mochymusic.modules.skin.ActiveBar? = com.mochyy.mochymusic.modules.skin.ActiveSkin.bar,
 ) {
-    // a look with a nav bar of its own draws it in this one's place
-    val moduleBar = com.mochyy.mochymusic.modules.skin.ActiveSkin.bar
     if (moduleBar != null) {
         ModuleNavBar(
             active = moduleBar,
@@ -236,7 +243,7 @@ fun AppNavigationBar(
                 .height(NavBarHeight)
                 .press3D(maxTilt = 4f, pressedScale = 0.985f)
                 .then(if (moduleGlass?.shadow == false) Modifier else Modifier.dropShadow(NavBarShape, ChromeShadow))
-                .overlayEdge(NavBarShape, deepest = 6.dp)
+                .overlayEdge(NavBarShape, deepest = 6.dp, isTabBar = true)
                 .clip(NavBarShape)
                 .drawWithContent {
                     drawContent()

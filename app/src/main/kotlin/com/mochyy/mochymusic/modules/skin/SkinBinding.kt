@@ -7,6 +7,14 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
+/** this block with what it keeps under [part] laid over it, for the same thing on another kind of screen; null when it says nothing there */
+internal fun JsonObject.laidOver(part: String): JsonObject? = when (val own = this[part]) {
+    is JsonObject -> merge(JsonObject(this - part), own)
+    // "wide": true is the very same thing there too
+    is JsonPrimitive -> JsonObject(this - part).takeIf { own.content == "true" }
+    else -> null
+}
+
 /** this block as the module's settings have it now, or null when its own "when" doesn't hold */
 internal fun JsonObject.boundTo(values: Map<String, String>): JsonObject? = bind(this, values, 0)
 

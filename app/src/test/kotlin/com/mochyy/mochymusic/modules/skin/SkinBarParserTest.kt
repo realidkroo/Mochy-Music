@@ -146,4 +146,55 @@ class SkinBarParserTest {
         val files = SkinBarParser.shaderFiles(block("""{ "shader": "shaders/a.agsl", "cases": [ { "when": "x", "shader": "shaders/b.agsl" }, { "when": "y", "shader": "notes.txt" } ] }"""))
         assertEquals(setOf("shaders/a.agsl", "shaders/b.agsl"), files)
     }
+
+    @Test
+    fun aFoldKeepsItsSpringInRange() {
+        val plain = bar("""{ "collapse": { "onScroll": true } }""").collapse!!
+        assertEquals(listOf(210f, 0.8f, 0.35f, 0.5f), listOf(plain.stiffness, plain.damping, plain.follow, plain.gel))
+        val wild = bar("""{ "collapse": { "onScroll": true, "stiffness": 1, "damping": 0, "follow": 9, "gel": -2 } }""").collapse!!
+        assertEquals(listOf(40f, 0.4f, 1f, 0f), listOf(wild.stiffness, wild.damping, wild.follow, wild.gel))
+    }
+
+    @Test
+    fun aSidebarFoldsIntoABarThatCanBringItBack() {
+        val raw = """{ "height": 60, "collapse": { "onScroll": true }, "sidebar": {
+            "sections": [ { "items": ["home", "search"] }, { "title": "Playlists", "playlists": true }, { "title": "Nothing" } ],
+            "folded": { "height": 46, "labels": "only", "tabs": ["home", { "tab": "search", "label": "" }] } } }"""
+        val side = bar(raw).sidebar!!
+        assertEquals(listOf(null, "Playlists"), side.sections.map { it.title })
+        val top = side.folded!!
+        assertEquals(46.dp, top.height)
+        assertTrue(top.labelsOnly)
+        assertNull(top.collapse)
+        assertNull(top.sidebar)
+        // the way back is put in when the module left it out
+        assertEquals(BarTarget.Sidebar, top.tabs.first().target)
+        assertEquals("", top.tabs.first { it.target == BarTarget.Tab("search_input") }.label)
+    }
+
+    @Test
+    fun aWideBarKeepsToItsWidestInTheMiddle() {
+        val wide = block("""{ "height": 60, "side": 20, "wide": { "height": 44, "widest": 640 } }""").laidOver("wide")!!
+        val parsed = SkinBarParser.bar(wide, fromZip = true)
+        assertEquals(44.dp, parsed.height)
+        assertEquals(100.dp, parsed.sideIn(840.dp))
+        assertEquals(20.dp, parsed.sideIn(600.dp))
+        assertNull(block("""{ "height": 60 }""").laidOver("wide"))
+    }
+
+    @Test
+    fun aPlayerTurnsIntoItsOtherLayoutsAndKeepsTheRest() {
+        val player = SkinPlayerParser.player(
+            block("""{ "padding": 30, "blocks": [ { "type": "title" } ], "queuePage": { "blocks": [ { "type": "artist" } ] },
+                "landscape": { "side": { "share": 0.4, "blocks": [ { "type": "cover" } ] } }, "tablet": { "padding": 50 } }"""),
+            "x", fromZip = true,
+        )!!
+        val sideways = player.facing(sideways = true, big = false)
+        assertEquals(0.4f, sideways.side!!.share)
+        assertEquals(30.dp, sideways.padding)
+        // the column beside the player stands beside its pages as well
+        assertNotNull(sideways.queuePage!!.side)
+        assertEquals(50.dp, player.facing(sideways = false, big = true).padding)
+        assertEquals(player, player.facing(sideways = false, big = false))
+    }
 }

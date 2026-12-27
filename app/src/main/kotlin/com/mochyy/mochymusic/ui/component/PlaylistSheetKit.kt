@@ -334,12 +334,12 @@ internal fun SheetHeader(
 ) {
     SheetHeaderRow(title, subtitle, modifier, trailing) {
         AsyncImage(
-            model = thumbnailUrl?.resize(240, 240),
+            model = (if (LocalPopupMenu.current?.takesHeader == true) 480 else 240).let { thumbnailUrl?.resize(it, it) },
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(headerTileSize())
-                .clip(HeaderTileShape)
+                .clip(headerTileShape())
                 .background(MenuRowSurface),
         )
     }
@@ -359,7 +359,7 @@ internal fun SheetHeader(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(headerTileSize())
-                .clip(HeaderTileShape)
+                .clip(headerTileShape())
                 .background(MenuRowSurface),
         ) {
             SheetIcon(icon, size = if (LocalPopupMenu.current == null) 28.dp else 20.dp)
@@ -371,7 +371,16 @@ private val HeaderTileSize = 60.dp
 
 // a popup's header is a smaller one unless its look asks for the whole thing
 @Composable
-private fun headerTileSize(): Dp = if (LocalPopupMenu.current?.rows?.header == PopupHeader.Compact) 40.dp else HeaderTileSize
+private fun headerTileSize(): Dp {
+    val menu = LocalPopupMenu.current ?: return HeaderTileSize
+    menu.opening.held?.let { return it.cover }
+    return if (menu.rows.header == PopupHeader.Compact) 40.dp else HeaderTileSize
+}
+
+@Composable
+private fun headerTileShape(): androidx.compose.ui.graphics.Shape =
+    LocalPopupMenu.current?.opening?.held?.let { RoundedCornerShape(it.coverCorner) } ?: HeaderTileShape
+
 private val HeaderTileShape by squarable { RoundedCornerShape(16.dp) }
 
 // the tile, then the title and its second line, then the trailing button
@@ -383,7 +392,12 @@ private fun SheetHeaderRow(
     trailing: (@Composable () -> Unit)?,
     tile: @Composable () -> Unit,
 ) {
-    val menu = LocalPopupMenu.current?.takeIf { it.isMenu }
+    val holder = LocalPopupMenu.current
+    if (holder?.takesHeader == true) {
+        holder.showsHeld(title, subtitle, trailing, tile)
+        return
+    }
+    val menu = holder?.takeIf { it.isMenu }
     if (menu?.rows?.header == PopupHeader.Hidden) return
     val inset = if (menu == null) Modifier else Modifier.padding(horizontal = menu.rows.padding, vertical = 8.dp)
     Row(

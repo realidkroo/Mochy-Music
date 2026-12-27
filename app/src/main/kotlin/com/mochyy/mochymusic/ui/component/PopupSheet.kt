@@ -117,7 +117,7 @@ class PopupSheetState(
     /** how dark the app behind gets right now, a popup asks for its own amount */
     internal fun dimNow(sheetDim: Float): Float {
         var most = 0f
-        for (i in frames.indices) most = maxOf(most, frames[i].presence * (frames[i].popup?.look?.dim ?: sheetDim))
+        for (i in frames.indices) most = maxOf(most, frames[i].presence * (frames[i].popup?.dim ?: sheetDim))
         return most
     }
 

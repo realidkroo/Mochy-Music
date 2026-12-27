@@ -27,7 +27,9 @@ class SettingsScroll(
     val state: ScrollState? = null,
     val clearTop: Dp,
     val lazyState: LazyListState? = null,
-)
+) {
+    val isMoving: Boolean get() = state?.isScrollInProgress == true || lazyState?.isScrollInProgress == true
+}
 
 val LocalSettingsScroll = staticCompositionLocalOf<SettingsScroll?> { null }
 

@@ -454,7 +454,7 @@
     var mobileRow = box.querySelector('[data-k="mobile"]').parentNode;
     mobileRow.style.opacity = on ? "1" : "0.4";
     document.getElementById("saverText").textContent = !on
-      ? "off : evrything plays at the quality you picked."
+      ? "off : everything plays at the quality you picked."
       : (mobile ? "on mobile data : " : "always : ") + "youtube plays its lightest stream, modules play High insted of lossless, and canvas covers and video backgrounds stay off.";
   }
   saver();
@@ -511,7 +511,7 @@
         title: "Whole app theme, look & font",
         keys: ["look", "font", "theme"],
         fmt: "zip (or a link if its just look)",
-        desc: "changes mochy's own settngs like accent color, pure black, cover corners and blur. you can also swap the font evrywhere or restyle corners, switches, sliders, tap flicker, cover shaders and screen shaders across the whole app.",
+        desc: "changes mochy's own settings like accent color, pure black, cover corners and blur. you can also swap the font everywhere or restyle corners, switches, sliders, tap flicker, cover shaders and screen shaders across the whole app.",
         code: '{\n  "look": { "accentColor": "#f5e27a", "pureBlack": "true" },\n  "font": { "regular": "fonts/Mono.ttf", "scope": "app" },\n  "theme": { "corners": "square", "outline": 2 }\n}',
         href: "#modules-look",
         go: "check out look, fonts & theme",
@@ -520,7 +520,7 @@
         title: "App background",
         keys: ["appBackground", "background"],
         fmt: "zip for shaders, or a link",
-        desc: "paints a live backdrop behind mochy's screens (playing cover blur, ambient colors, gradients, images or an agsl shader). mochy's nav bar and glass automaticaly blur whatevr you draw back here.",
+        desc: "paints a live backdrop behind mochy's screens (playing cover blur, ambient colors, gradients, images or an agsl shader). mochy's nav bar and glass automaticaly blur whatever you draw back here.",
         code: '"appBackground": {\n  "type": "playingCover",\n  "blur": 48,\n  "dim": 0.5\n}',
         href: "#modules-floating",
         go: "check out floating, sheets & app bg",
@@ -547,7 +547,7 @@
         title: "Nav bar & glass shader",
         keys: ["bar", "glass"],
         fmt: "zip (shaders need a zip)",
-        desc: "glass swaps the agsl shader behind the nav bar, wide bar and mini player (native on android 13+, gles 3.0 fallback on 10 to 12). bar lets you pick up to 6 tabs, custm icons, indicator style, scroll collapse and its own shader.",
+        desc: "glass swaps the agsl shader behind the nav bar, wide bar and mini player (native on android 13+, gles 3.0 fallback on 10 to 12). bar lets you pick up to 7 tabs, custom icons, indicator style, scroll collapse and its own shader.",
         code: '"glass": { "shader": "glass.agsl", "blur": 7, "margin": 22 },\n"bar": {\n  "tabs": ["home", "search", "library", "settings"],\n  "indicator": { "type": "pill" }\n}',
         href: "#modules-glass",
         go: "check out glass, nav bar & mini",
@@ -556,7 +556,7 @@
         title: "Player background & layers",
         keys: ["player.background", "dim"],
         fmt: "zip for shaders or local pics",
-        desc: "stack up to 4 background layers behind your player : ambient, blurredCover, coverBlur, liveCover, color, gradient, image or an agsl shader. frosted boxes inside your player blur whatevr sits here.",
+        desc: "stack up to 4 background layers behind your player : ambient, blurredCover, coverBlur, liveCover, color, gradient, image or an agsl shader. frosted boxes inside your player blur whatever sits here.",
         code: '"background": [\n  { "type": "blurredCover" },\n  { "type": "gradient", "colors": ["#00000000", "#AA000000"] }\n]',
         href: "#modules-player-panels",
         go: "check out backgrounds & panels",
@@ -583,7 +583,7 @@
         title: "Lyrics, queue & live text info",
         keys: ["lyrics", "queue", "text"],
         fmt: "zip or link",
-        desc: "pick expressive lyrics, flowing lines (style flow), full custm keyframes and shaders (style custom) or mochy's own lyrics view (style mochy), plus inline queue lists and live placeholders like {line}, {codec}, {khz}, {next} and {about}.",
+        desc: "pick expressive lyrics, flowing lines (style flow), full custom keyframes and shaders (style custom) or mochy's own lyrics view (style mochy), plus inline queue lists and live placeholders like {line}, {codec}, {khz}, {next} and {about}.",
         code: '{ "type": "lyrics", "style": "flow", "height": 220,\n  "blur": 3, "sweep": true, "seek": true }',
         href: "#modules-player-lyrics",
         go: "check out lyrics, queue & info",
@@ -592,7 +592,7 @@
         title: "Progress, controls & animations",
         keys: ["progress", "controls", "volume", "button"],
         fmt: "zip or link",
-        desc: "hook any button or box up to 55+ playback controls, 23 native sheets, your own sheets, safe routes or settng toggles. drive keyframes from time, song progress, bass, mid, treble, lyric line or sung word.",
+        desc: "hook any button or box up to 55+ playback controls, 23 native sheets, your own sheets, safe routes or setting toggles. drive keyframes from time, song progress, bass, mid, treble, lyric line or sung word.",
         code: '{ "type": "progress", "style": "thin" },\n{ "type": "controls", "size": 54 },\n{ "type": "button", "sheet": "output" }',
         href: "#modules-player-motion",
         go: "check out motion, keyframes & states",
@@ -646,7 +646,7 @@
         title: "Native bottom sheets & menus",
         keys: ["sheet", "menu", "sheetPage"],
         fmt: "zip or link",
-        desc: "sheet recolors mochy's built in bottom sheets evrywhere (clamped to at least 86% opacity so text stays readable). sheetPage pops any of your custm pages inside a bottom sheet.",
+        desc: "sheet recolors mochy's built in bottom sheets everywhere (clamped to at least 86% opacity so text stays readable). sheetPage pops any of your custom pages inside a bottom sheet.",
         code: '"sheet": {\n  "surface": "#EB15151C",\n  "rowSurface": "#1CFFFFFF",\n  "corner": 28\n}',
         href: "#modules-floating--bubble-menu-and-native-sheets",
         go: "check out native sheets & menus",
@@ -655,7 +655,7 @@
         title: "Whole catalog & online stuff (.mochypck)",
         keys: ["CatalogModule", "CoverModule", "CanvasModule"],
         fmt: ".mochypck (compiled kotlin)",
-        desc: "mochy ships offline by defualt (BYOS). a .mochypck pack bundles kotlin providers for search, home, artist/album/playlist pages, streams, lyrics, covers, animated canvas and account sync.",
+        desc: "mochy ships offline by default (BYOS). a .mochypck pack bundles kotlin providers for search, home, artist/album/playlist pages, streams, lyrics, covers, animated canvas and account sync.",
         code: '{\n  "id": "example.pack",\n  "providers": [{\n    "id": "example.catalog",\n    "capabilities": ["catalog", "search", "audio"],\n    "entryClass": "com.example.MyCatalog"\n  }]\n}',
         href: "#packs",
         go: "check out module packs",
@@ -1071,11 +1071,11 @@
       });
       html += "</div>";
 
-      var winners = { glass: "mochy frost", font: "Inter (defualt)", accentColor: "your own accent", players: [] };
+      var winners = { glass: "mochy frost", font: "Inter (default)", accentColor: "your own accent", players: [] };
       looks.forEach(function (l) {
         if (!l.on) return;
         if (l.sets.glass && winners.glass === "mochy frost") winners.glass = l.sets.glass + " (from " + l.name + ")";
-        if (l.sets.font && winners.font === "Inter (defualt)") winners.font = l.sets.font + " (from " + l.name + ")";
+        if (l.sets.font && winners.font === "Inter (default)") winners.font = l.sets.font + " (from " + l.name + ")";
         if (l.sets.accentColor && winners.accentColor === "your own accent") winners.accentColor = l.sets.accentColor + " (from " + l.name + ")";
         if (l.sets.player) winners.players.push(l.sets.player + " (" + l.name + ")");
       });
@@ -1278,7 +1278,7 @@
       }
 
       var notes = {
-        frost: "mochy's defualt frost (bottomBar : FROSTED). runs natively on android 12+.",
+        frost: "mochy's default frost (bottomBar : FROSTED). runs natively on android 12+.",
         glass: "your own agsl glass (glass.agsl). runs natively on android 13+, and automaticaly falls back to gles 3.0 + dual kawase on android 10 to 12.",
         fb: "android 7 to 9 fallback (glass.fallback tint, rim and sheen). zero backdrop capture overhead on older phones.",
       };

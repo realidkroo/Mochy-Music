@@ -9,7 +9,7 @@ all the module docs live in the wiki now : **[realidkroo.github.io/Mochy-Music/w
   - [Make your first module](https://realidkroo.github.io/Mochy-Music/wiki/#modules-builder) : pick what you wanna build and grab a ready to copy manifest + 2 min zip guide
 - **How it works**
   - [How modules run &amp; stack](https://realidkroo.github.io/Mochy-Music/wiki/#modules-how) : live song routing, stacked looks and audio fx simulator
-  - [manifest.json &amp; files](https://realidkroo.github.io/Mochy-Music/wiki/#modules-manifest) : evry top level field, zip rules, shelves and art
+  - [manifest.json &amp; files](https://realidkroo.github.io/Mochy-Music/wiki/#modules-manifest) : every top level field, zip rules, shelves and art
   - [Settings &amp; options](https://realidkroo.github.io/Mochy-Music/wiki/#modules-settings) : `select`, `toggle`, `text` and `slider` controls
 - **Visuals &amp; UI**
   - [Look, fonts &amp; theme](https://realidkroo.github.io/Mochy-Music/wiki/#modules-look) : `look`, `font` and whole app `theme`

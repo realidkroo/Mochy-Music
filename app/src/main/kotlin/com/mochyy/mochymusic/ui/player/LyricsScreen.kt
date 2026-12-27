@@ -217,6 +217,9 @@ fun LyricsScreen(
     // the page sits right on a cover-coloured background, so resting lines can soft-light onto it
     onCoverBackdrop: Boolean = false,
 
+    // a module's page with controls of its own: how tall they are, whether they may hide, and a count that goes up when a tap wants them back
+    controls: PageControls? = null,
+
     modifier: Modifier = Modifier,
 ) {
     if (com.mochyy.mochymusic.ui.theme.LookTheme.terminalLyrics) {
@@ -365,12 +368,13 @@ fun LyricsScreen(
     LaunchedEffect(immersive, listState) {
         if (immersive) return@LaunchedEffect
         snapshotFlow { userScrollingState.value }.collectLatest { scrolling ->
-            if (!scrolling) {
+            if (!scrolling && controls?.mayHide != false) {
                 delay(ImmersiveDelayMs)
                 immersive = true
             }
         }
     }
+    WakeControls(controls) { immersive = false }
 
     LaunchedEffect(listState) {
         var previous = -1L
@@ -382,7 +386,7 @@ fun LyricsScreen(
             previous = now
             if (last < 0L || autoScrollCount > 0) return@collect
             val delta = now - last
-            if (delta > ScrollDirectionThresholdPx) immersive = true
+            if (delta > ScrollDirectionThresholdPx) immersive = controls?.mayHide != false
             else if (delta < -ScrollDirectionThresholdPx) immersive = false
         }
     }
@@ -576,7 +580,7 @@ fun LyricsScreen(
                 .fillMaxWidth()
                 // ends at the top of the seek bar and is read in layout, it used to reach 28dp past it so lines scrolled behind the bar, and the immersive toggle no longer recomposes the page
                 .layout { measurable, constraints ->
-                    val inset = (contentBottomInset * (1f - immersion.value)).coerceAtLeast(0.dp).roundToPx()
+                    val inset = ((controls?.height() ?: contentBottomInset) * (1f - immersion.value)).coerceAtLeast(0.dp).roundToPx()
                     val inner = constraints.offset(vertical = -inset)
                     // keep the list padding derived from the stable container height instead of changing contentpadding every frame of the immersion animation
                     listPadding.heightPx = constraints.maxHeight

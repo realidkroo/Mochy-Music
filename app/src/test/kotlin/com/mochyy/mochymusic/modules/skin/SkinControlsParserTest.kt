@@ -79,12 +79,12 @@ class SkinControlsParserTest {
 
     @Test
     fun aPanelHangsFromAButtonUpTopAndStandsOnOneDownLow() {
-        val high = placePopup(Offset(370f, 80f), 20f, panel, room, cover = true, gap = 8f)
+        val high = placePopup(Rect(Offset(370f, 80f), 20f), panel, room, cover = true, gap = 8f)
         assertTrue(high.down)
         assertEquals(60f, high.top)
         // its right edge lines up with the button, then stays inside the margin
         assertEquals(140f, high.left)
-        val low = placePopup(Offset(30f, 760f), 20f, panel, room, cover = true, gap = 8f)
+        val low = placePopup(Rect(Offset(30f, 760f), 20f), panel, room, cover = true, gap = 8f)
         assertFalse(low.down)
         assertEquals(480f, low.top)
         assertEquals(10f, low.left)
@@ -92,9 +92,9 @@ class SkinControlsParserTest {
 
     @Test
     fun besideMeansTheTapStaysInView() {
-        val below = placePopup(Offset(200f, 200f), 20f, panel, room, cover = false, gap = 8f)
+        val below = placePopup(Rect(Offset(200f, 200f), 20f), panel, room, cover = false, gap = 8f)
         assertEquals(228f, below.top)
-        val above = placePopup(Offset(200f, 700f), 20f, panel, room, cover = false, gap = 8f)
+        val above = placePopup(Rect(Offset(200f, 700f), 20f), panel, room, cover = false, gap = 8f)
         assertEquals(672f, above.top + panel.height)
     }
 
@@ -103,18 +103,26 @@ class SkinControlsParserTest {
         val tall = Size(250f, 740f)
         for (y in 0..800 step 40) for (x in 0..400 step 40) {
             val spot = Offset(x.toFloat(), y.toFloat())
-            val place = placePopup(spot, 20f, tall, room, cover = true, gap = 0f)
+            val place = placePopup(Rect(spot, 20f), tall, room, cover = true, gap = 0f)
             assertTrue(place.top >= room.top && place.top + tall.height <= room.bottom)
             assertTrue(place.left >= room.left && place.left + tall.width <= room.right)
-            val start = popupStart(spot, 20f, place, tall)
+            val start = popupStart(Rect(spot, 20f), 20f, place, tall)
             assertTrue(start.left >= 0f && start.top >= 0f && start.right <= tall.width && start.bottom <= tall.height)
         }
     }
 
     @Test
     fun withNoTapThePanelSitsInTheMiddle() {
-        val place = placePopup(null, 20f, panel, room, cover = true, gap = 0f)
+        val place = placePopup(null, panel, room, cover = true, gap = 0f)
         assertEquals(75f, place.left)
         assertEquals(270f, place.top)
+    }
+
+    @Test
+    fun aPopupOnlyStretchesWhenTheLookAsks() {
+        assertEquals(0f, SkinControlsParser.popup(block("""{ "width": 250 }"""))!!.liquid)
+        val raw = block("""{ "width": 250, "liquid": "${'$'}stretch|0.8" }""")
+        assertEquals(0.8f, SkinControlsParser.popup(raw.boundTo(emptyMap())!!)!!.liquid)
+        assertEquals(1f, SkinControlsParser.popup(raw.boundTo(mapOf("stretch" to "4"))!!)!!.liquid)
     }
 }

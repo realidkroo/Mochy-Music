@@ -43,6 +43,7 @@ internal fun BoxScope.SkinBackdrop(context: SkinContext) {
     Box(Modifier.fillMaxSize().then(capture)) {
         SkinBackgroundFill(layout.background, context, Modifier.fillMaxSize())
         SkinLayers(context)
+        context.mirror?.let { CoverMirrorBackdrop(it, context) }
         if (layout.dim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = layout.dim)))
     }
 }

@@ -139,6 +139,10 @@ private const val PillEdgeFadeEnd = 0.08f
 
 /** The collapsed sheet, the mini player: its corners; how tall it is and how far in from each side are the MiniPillFrame's. */
 private val PillCornerRadius = 20.dp
+/** the sheet's corner on its way from the pill to the open player */
+internal fun sheetPillCorner(progress: Float): Dp =
+    androidx.compose.ui.unit.lerp(PillCornerRadius.rounded(), 0.dp, progress.coerceIn(0f, 1f))
+
 private val PillShape by squarable { RoundedCornerShape(PillCornerRadius) }
 
 private val PillTiltSpring by curved(MotionGroup.TAPS) {
@@ -242,6 +246,8 @@ fun BottomSheet(
     // where in the open the content starts showing and how long it takes; a player that rides up with the sheet shows almost at once
     contentRevealFrom: Float = 0.15f,
     contentRevealOver: Float = 0.25f,
+    // what travels from the mini player to the open one, over both and outside the content's fade, pill transition only
+    travellingContent: @Composable (BoxScope.() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -742,6 +748,10 @@ fun BottomSheet(
                         ) {
                             content()
                         }
+                    }
+
+                    if (showControls && travellingContent != null) {
+                        Box(modifier = Modifier.fillMaxSize(), content = travellingContent)
                     }
 
                     if (!pillFrame.merged && moduleGlass?.outline != false) {

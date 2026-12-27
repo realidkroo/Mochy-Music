@@ -64,6 +64,8 @@ data class SkinGlassConfig(
     val bleed: Boolean = true,
     val outline: Boolean = false,
     val shader: SkinShaderSource? = null,
+    /** the look's own glass, the one its bars wear, where the phone can run it; the rest here is for where it can't */
+    val look: Boolean = false,
 )
 
 /** custom styling for the player's chevron / bubble popup menu */

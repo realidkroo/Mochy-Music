@@ -204,7 +204,7 @@ fun CustomisationScreen(navController: NavController) {
                     .widthIn(max = contentMaxWidth)
                     .fillMaxSize(),
             ) {
-                item(key = "customise_header") {
+                item(key = "customise_header", contentType = "header") {
                     if (landscape) {
                         // compact top bar in landscape so the search box sits beside the title instead of eating vertical space
                         Row(
@@ -239,7 +239,7 @@ fun CustomisationScreen(navController: NavController) {
                 }
 
                 if (shown.isEmpty()) {
-                    item(key = "customise_empty") {
+                    item(key = "customise_empty", contentType = "empty") {
                         Text(
                             text = stringResource(R.string.customise_nothing_matches, query),
                             fontFamily = InterFontFamily,
@@ -253,6 +253,7 @@ fun CustomisationScreen(navController: NavController) {
                     itemsIndexed(
                         items = pairs,
                         key = { _, pair -> "pair_${pair[0].name}" },
+                        contentType = { _, pair -> pair },
                     ) { rowIndex, pair ->
                         Column(Modifier.fillMaxWidth()) {
                             if (rowIndex > 0) SectionRule()
@@ -278,6 +279,8 @@ fun CustomisationScreen(navController: NavController) {
                     itemsIndexed(
                         items = shown,
                         key = { _, section -> section.name },
+                        // no two sections are alike, so one scrolled away is only ever reused by itself and not rebuilt out of another's parts
+                        contentType = { _, section -> section },
                     ) { index, section ->
                         Column(Modifier.fillMaxWidth()) {
                             if (index > 0) SectionRule()
