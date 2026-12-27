@@ -43,6 +43,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import java.net.URI
+import java.net.URLDecoder
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -238,6 +239,7 @@ class NavidromeModule : SourceModule, ServiceIntegrationModule, LyricsModule, Mo
     private val matchCache = ConcurrentHashMap<String, CachedSong>()
     private val missCache = ConcurrentHashMap<String, Long>()
     @Volatile private var playlistsCache: Pair<Long, List<IntegrationPlaylist>>? = null
+    @Volatile private var cachedCoverPrefix: String? = null
 
     override fun attach(host: ModuleHost) {
         this.host = host
@@ -258,19 +260,31 @@ class NavidromeModule : SourceModule, ServiceIntegrationModule, LyricsModule, Mo
 
     private var serverUrl: String?
         get() = host.storage.get(KeyServerUrl)
-        set(value) = host.storage.set(KeyServerUrl, value?.let(::normalizeServerUrl)?.takeIf { it.isNotBlank() })
+        set(value) {
+            cachedCoverPrefix = null
+            host.storage.set(KeyServerUrl, value?.let(::normalizeServerUrl)?.takeIf { it.isNotBlank() })
+        }
 
     private var username: String?
         get() = host.storage.get(KeyUsername)
-        set(value) = host.storage.set(KeyUsername, value?.trim()?.takeIf { it.isNotBlank() })
+        set(value) {
+            cachedCoverPrefix = null
+            host.storage.set(KeyUsername, value?.trim()?.takeIf { it.isNotBlank() })
+        }
 
     private var password: String?
         get() = host.storage.get(KeyPassword)
-        set(value) = host.storage.set(KeyPassword, value?.takeIf { it.isNotEmpty() })
+        set(value) {
+            cachedCoverPrefix = null
+            host.storage.set(KeyPassword, value?.takeIf { it.isNotEmpty() })
+        }
 
     private var authMode: String
         get() = host.storage.get(KeyAuthMode) ?: AuthToken
-        set(value) = host.storage.set(KeyAuthMode, value)
+        set(value) {
+            cachedCoverPrefix = null
+            host.storage.set(KeyAuthMode, value)
+        }
 
     private var verified: Boolean
         get() = host.storage.get(KeyVerified) == "true"
@@ -386,6 +400,7 @@ class NavidromeModule : SourceModule, ServiceIntegrationModule, LyricsModule, Mo
         matchCache.clear()
         missCache.clear()
         playlistsCache = null
+        cachedCoverPrefix = null
     }
 
     // ---- streaming (SourceModule) -------------------------------------------------------------
@@ -1246,12 +1261,55 @@ class NavidromeModule : SourceModule, ServiceIntegrationModule, LyricsModule, Mo
         return "$base/rest/$endpoint.view?$qs"
     }
 
-    // deterministic salt per server+user so Coil's URL-keyed memory and disk caches actually hit across refreshes
-    private fun coverArtUrl(coverArtId: String): String? {
-        val base = serverUrl ?: return null
-        val user = username ?: return null
-        val salt = md5Hex("mochy-cover|$user|$base").take(12)
-        return buildEndpointUrl("getCoverArt", mapOf("id" to coverArtId, "size" to "600"), stableSalt = salt)
+    // deterministic salt per server+user, cached so bulk lists and Coil cover rewrites avoid repeated vault reads & MD5 hashing
+    private fun coverArtPrefix(): String? {
+        cachedCoverPrefix?.let { return it }
+        val base = serverUrl?.takeIf { it.isNotBlank() } ?: return null
+        val user = username?.takeIf { it.isNotBlank() } ?: return null
+        val pass = password?.takeIf { it.isNotEmpty() } ?: return null
+        val authParams = if (authMode == AuthLegacy) {
+            listOf("u" to user, "p" to "enc:${hexEncode(pass.toByteArray(Charsets.UTF_8))}")
+        } else {
+            val salt = md5Hex("mochy-cover|$user|$base").take(12)
+            val token = md5Hex(pass + salt)
+            listOf("u" to user, "t" to token, "s" to salt)
+        }
+        val all = authParams + listOf("v" to SubsonicApiVersion, "c" to ClientName, "f" to "json")
+        val qs = all.joinToString("&") { (k, v) -> "${enc(k)}=${enc(v)}" }
+        return "$base/rest/getCoverArt.view?$qs".also { cachedCoverPrefix = it }
+    }
+
+    fun coverArtUrl(coverArtId: String): String? = coverArtUrl(coverArtId, 600)
+
+    fun coverArtUrl(coverArtId: String, size: Int): String? {
+        val prefix = coverArtPrefix() ?: return null
+        return "$prefix&id=${enc(coverArtId)}&size=$size"
+    }
+
+    /**
+     * Rewrites a stored Navidrome/Subsonic getCoverArt URL to use the currently configured server URL
+     * and credentials while preserving its `id` and `size` query parameters. Returns null if the URL
+     * is not a getCoverArt URL or Navidrome is not signed in.
+     */
+    fun refreshCoverArtUrl(staleUrl: String): String? {
+        if (!staleUrl.contains("/rest/getCoverArt.view")) return null
+        if (accountState() !is AccountState.SignedIn) return null
+        val qIdx = staleUrl.indexOf('?')
+        if (qIdx < 0 || qIdx + 1 >= staleUrl.length) return null
+        var coverId: String? = null
+        var sizeParam: Int? = null
+        for (part in staleUrl.substring(qIdx + 1).split('&')) {
+            val eq = part.indexOf('=')
+            if (eq <= 0) continue
+            val k = part.substring(0, eq)
+            if (k == "id") {
+                coverId = runCatching { URLDecoder.decode(part.substring(eq + 1), "UTF-8") }.getOrNull()
+            } else if (k == "size") {
+                sizeParam = part.substring(eq + 1).toIntOrNull()?.takeIf { it > 0 }
+            }
+        }
+        val id = coverId?.takeIf { it.isNotBlank() } ?: return null
+        return coverArtUrl(id, sizeParam ?: 600)
     }
 
     // ---- JSON parsers -------------------------------------------------------------------------
