@@ -112,7 +112,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 import com.mochyy.mochymusic.ui.player.flagship.AnimatedPlayGlyph
 import com.mochyy.mochymusic.ui.player.flagship.AnimatedSkipGlyph
+import com.mochyy.mochymusic.ui.player.flagship.MiniButtons
 import com.mochyy.mochymusic.ui.player.flagship.SkipCycleState
+import com.mochyy.mochymusic.ui.player.flagship.TransportFlight
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.isActive
@@ -504,6 +506,8 @@ fun MorphingCover(
     moduleCover: Boolean = false,
     // set when that module's own cover does the flying, this one is then only the closed mini player's
     morph: com.mochyy.mochymusic.ui.player.styles.PlayerMorph? = null,
+    // the flagship's play and skips travel out of the mini player's, which hide while they're on their way
+    buttonFlight: TransportFlight? = null,
     // skips off-screen mini-player glass blur while the sheet is dismissed below the viewport
     isDismissedProvider: () -> Boolean = { false },
 ) {
@@ -1401,6 +1405,15 @@ fun MorphingCover(
             )
         }
 
+        if (buttonFlight != null) {
+            val tint = MaterialTheme.colorScheme.onSurface
+            androidx.compose.runtime.SideEffect {
+                // a module's own mini player keeps its buttons, there's nothing here to send off
+                val leaves = if (moduleMini != null) null else miniButtons(endpointsPx, with(density) { miniPlaySize.toPx() } / 2f, pillFrame.withPrevious, tint)
+                if (buttonFlight.leaves != leaves) buttonFlight.leaves = leaves
+            }
+        }
+
         if (moduleMini == null) {
             MiniSongInfo(
                 carousel = carousel,
@@ -1411,7 +1424,7 @@ fun MorphingCover(
             )
 
             if (pillFrame.withPrevious) {
-                MiniPreviousButton(progressProvider = progressProvider, endpointsPx = endpointsPx, size = miniPlaySize)
+                MiniPreviousButton(progressProvider = progressProvider, endpointsPx = endpointsPx, size = miniPlaySize, flight = buttonFlight)
             }
 
             Box(
@@ -1425,7 +1438,7 @@ fun MorphingCover(
                         scaleX = playScale
                         scaleY = playScale
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
-                        alpha = (1f - (p / 0.5f)).coerceIn(0f, 1f)
+                        alpha = miniButtonAlpha(p, buttonFlight)
                     }
             ) {
                 val miniHaptics = LocalMochyHaptics.current
@@ -1445,7 +1458,7 @@ fun MorphingCover(
                         label = "miniPlayerIcon",
                     ) { ended ->
                         if (ended) {
-                            Icon(painter = painterResource(R.drawable.replay), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                            Icon(painter = painterResource(R.drawable.replay), contentDescription = null, tint = tint, modifier = Modifier.size(MiniReplaySize))
                         } else {
                             AnimatedPlayGlyph(playing = isPlaying, color = tint, height = MiniPlayHeight)
                         }
@@ -1464,12 +1477,12 @@ fun MorphingCover(
                         scaleX = playScale
                         scaleY = playScale
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
-                        alpha = (1f - (p / 0.5f)).coerceIn(0f, 1f)
+                        alpha = miniButtonAlpha(p, buttonFlight)
                     }
             ) {
                 val skipScope = rememberCoroutineScope()
                 val skipHaptics = LocalMochyHaptics.current
-                val skipCycle = remember { SkipCycleState() }
+                val skipCycle = remember(buttonFlight) { buttonFlight?.nextCycle ?: SkipCycleState() }
                 MiniPlayerButton(
                     progressProvider = progressProvider,
                     onClick = {
@@ -1495,11 +1508,11 @@ fun MorphingCover(
 
 // the wide mini player's previous button, fading and growing away with the open like play and next
 @Composable
-private fun MiniPreviousButton(progressProvider: () -> Float, endpointsPx: MorphEndpointsPx, size: Dp) {
+private fun MiniPreviousButton(progressProvider: () -> Float, endpointsPx: MorphEndpointsPx, size: Dp, flight: TransportFlight?) {
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
     val haptics = LocalMochyHaptics.current
-    val cycle = remember { SkipCycleState() }
+    val cycle = remember(flight) { flight?.previousCycle ?: SkipCycleState() }
     Box(
         modifier = Modifier
             .requiredSize(size)
@@ -1510,7 +1523,7 @@ private fun MiniPreviousButton(progressProvider: () -> Float, endpointsPx: Morph
                 val scale = 1f + p
                 scaleX = scale
                 scaleY = scale
-                alpha = (1f - (p / 0.5f)).coerceIn(0f, 1f)
+                alpha = miniButtonAlpha(p, flight)
             }
     ) {
         MiniPlayerButton(
@@ -1537,6 +1550,22 @@ private val MiniButtonHighlight = RoundedHighlight(
 // the old icons' size in their 20dp box: the play triangle nearly as tall, the skip pair nearly as wide
 private val MiniPlayHeight = 19.dp
 private val MiniSkipWidth = 19.dp
+private val MiniReplaySize = 20.dp
+
+// the buttons fade out by halfway, or go at once when travelling copies take over from them
+private fun miniButtonAlpha(p: Float, flight: TransportFlight?): Float =
+    if (flight?.flying == true) 0f else (1f - p / 0.5f).coerceIn(0f, 1f)
+
+// where the mini player's buttons sit, for the ones that travel out of them
+private fun miniButtons(at: MorphEndpointsPx, half: Float, withPrevious: Boolean, tint: Color) = MiniButtons(
+    previous = if (withPrevious) Offset(at.miniPrevXPx + half, at.miniSkipYPx + half) else null,
+    play = Offset(at.miniPlayXPx + half, at.miniPlayYPx + half),
+    next = Offset(at.miniSkipXPx + half, at.miniSkipYPx + half),
+    playHeight = MiniPlayHeight,
+    replaySize = MiniReplaySize,
+    skipWidth = MiniSkipWidth,
+    tint = tint,
+)
 
 /** Play turning into pause (and back) pops the new icon in from small as the old one shrinks away. */
 private val MiniIconSwap = (fadeIn(tween(160)) + scaleIn(tween(220, easing = FastOutSlowInEasing), initialScale = 0.6f)) togetherWith

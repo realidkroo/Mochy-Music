@@ -91,6 +91,8 @@ import com.mochyy.mochymusic.ui.player.flagship.FlagshipLandscape
 import com.mochyy.mochymusic.ui.player.flagship.FlagshipPillLook
 import com.mochyy.mochymusic.ui.player.flagship.FlagshipPillMorphSurface
 import com.mochyy.mochymusic.ui.player.flagship.FlagshipTransportRow
+import com.mochyy.mochymusic.ui.player.flagship.FlyingTransport
+import com.mochyy.mochymusic.ui.player.flagship.TransportFlight
 import com.mochyy.mochymusic.ui.player.flagship.ControlsShade
 import com.mochyy.mochymusic.ui.player.flagship.CoverFrost
 import com.mochyy.mochymusic.ui.player.flagship.flagshipBarFootprint
@@ -385,7 +387,7 @@ private fun PlayerSheet(
     var turntableBackground by rememberEnumPreference(PlayerBackgroundStyleKey, PlayerBackgroundStyle.COVER_GRADIENT)
     var flagshipBackground by rememberEnumPreference(FlagshipBackgroundStyleKey, PlayerBackgroundStyle.AMBIENT)
     val backgroundStyle = if (isFlagship) flagshipBackground else turntableBackground
-    var transportLayout by rememberEnumPreference(FlagshipTransportLayoutKey, FlagshipTransportLayout.Default)
+    var transportLayout by rememberEnumPreference(FlagshipTransportLayoutKey, FlagshipTransportLayout.THREE)
     // the colours the flagship's backdrop and cover fade drift between
     val ambient = rememberAmbientColors()
     // what sits under the play buttons: the card deck or the volume bar
@@ -719,6 +721,10 @@ private fun PlayerSheet(
         val miniMorph = remember(moduleMorphs, progressProvider) {
             if (moduleMorphs) com.mochyy.mochymusic.ui.player.styles.PlayerMorph(progressProvider) else null
         }
+        // the flagship's play and skips travel out of the mini player; on its side it lays itself out too late for them to have somewhere to go
+        val buttonFlight = remember(isFlagship, landscapeFlagship, progressProvider) {
+            if (isFlagship && !landscapeFlagship) TransportFlight(progressProvider) else null
+        }
         val horizontalOffsetProvider = remember(state) { { state.horizontalOffset } }
 
         // vertical swipes on the expanded player come here before the sheet, up around the controls pulls the card's page, down from the seek bar pushes it back, and only the top strip or flat cover closes the player
@@ -995,6 +1001,7 @@ private fun PlayerSheet(
                     alternateStyle = !playerStyle.flagshipFamily || landscapeFlagship,
                     moduleCover = playerStyle == PlayerStyle.MODULE && !landscapeFlagship,
                     morph = miniMorph,
+                    buttonFlight = buttonFlight,
                     miniVideo = playerStyle == PlayerStyle.VIDEO,
                     coverOffsetProvider = layoutTweaks::controlsOffset,
                     onLongPressCover = holdToStudio,
@@ -1028,6 +1035,9 @@ private fun PlayerSheet(
             // module players ride up immediately while flagship keeps its exact 0.25 to 0.85 reveal curve
             contentRevealFrom = if (playerStyle == PlayerStyle.MODULE) 0f else 0.25f,
             contentRevealOver = if (miniMorph != null) com.mochyy.mochymusic.ui.player.styles.PlayerMorph.MorphFrom else if (playerStyle == PlayerStyle.MODULE) 0.05f else 0.60f,
+            travellingContent = if (buttonFlight == null) null else {
+                { FlyingTransport(buttonFlight, shown = { 1f - controlsHiddenState.value }) }
+            },
         ) {
 
             // alternate styles replace the player outright, so none of the default blur, morphing cover or controls runs while one is active
@@ -1719,6 +1729,7 @@ private fun PlayerSheet(
                         queueOpen = showQueueState.value,
                         onQueue = { if (showQueueState.value) transition.close() else transition.open(PlayerPage.QUEUE) },
                         modifier = transportModifier,
+                        flight = buttonFlight,
                     )
                     }
                 } else {
