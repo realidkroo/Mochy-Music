@@ -92,11 +92,14 @@ import com.mochyy.mochymusic.ui.component.rememberRevealSeenState
 import com.mochyy.mochymusic.ui.component.revealOnAppear
 import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.component.glassRoot
+import com.mochyy.mochymusic.ui.screens.library.openLibraryItem
 import com.mochyy.mochymusic.ui.screens.profiles.rememberProfilePopupAnchor
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.MoodAndGenresViewModel
 import com.mochyy.mochymusic.viewmodels.coverKey
 import com.mochyy.mochymusic.viewmodels.OnlineSearchSuggestionViewModel
+import com.mochyy.mochymusic.viewmodels.SearchSuggestionViewState
+import com.mochyy.mochymusic.viewmodels.withoutLibraryRepeats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.mochyy.mochymusic.ui.component.navigateToTab
@@ -572,7 +575,7 @@ private fun SearchBrowseContent(
 internal fun SearchActiveContent(
     listState: LazyListState,
     query: String,
-    state: com.mochyy.mochymusic.viewmodels.SearchSuggestionViewState,
+    state: SearchSuggestionViewState,
     onFill: (String) -> Unit,
     onSubmit: (String) -> Unit,
     onDeleteHistory: (SearchHistory) -> Unit,
@@ -588,10 +591,12 @@ internal fun SearchActiveContent(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val offlineMode by rememberPreference(com.mochyy.mochymusic.constants.OfflineModeKey, defaultValue = false)
-    if (state.forQuery != query) {
+    // while typing, the last letter's rows stay the few frames the phone's own matches take, so the loader doesn't flash on every key
+    if (state.forQuery != query && (state.forQuery.isEmpty() || query.isEmpty())) {
         Box(Modifier.fillMaxSize().padding(top = topPadding), contentAlignment = Alignment.TopCenter) { SearchPillLoader() }
         return
     }
+    val answer = remember(state) { state.withoutLibraryRepeats() }
     // offline the matches are library songs: they play from the phone, a youtube radio can't find their files and stopped at the first pause
     val playFromLibrary: (SongItem) -> Unit = { picked ->
         coroutineScope.launch {
@@ -607,6 +612,13 @@ internal fun SearchActiveContent(
                     ListQueue(title = context.getString(R.string.queue_searched_songs), items = items, startIndex = start),
                 )
             }
+        }
+    }
+    // a song from a file has no radio to start, so it's looked up first
+    val openFromLibrary: (CatalogItem) -> Unit = { picked ->
+        coroutineScope.launch {
+            val songs = if (picked is SongItem) database.getSongsByIds(listOf(picked.id)) else emptyList()
+            openLibraryItem(picked, navController, playerConnection, songs)
         }
     }
     val catalogAvailable by com.mochyy.mochymusic.backend.CatalogBackend.isAvailable.collectAsState()
@@ -626,6 +638,7 @@ internal fun SearchActiveContent(
             state.history.firstOrNull()?.query ?: state.recommendedSongs.firstOrNull()?.id
         } else {
             (if (handleSearch) people.firstOrNull()?.id else null)
+                ?: state.libraryItems.firstOrNull()?.id
                 ?: state.topMatches.firstOrNull()?.id
                 ?: state.suggestions.firstOrNull()
                 ?: people.firstOrNull()?.id
@@ -741,8 +754,32 @@ internal fun SearchActiveContent(
             // searching with @handle puts Mochy Users straight at the top
             if (handleSearch) addPeopleSection()
 
-            val artist = state.items.filterIsInstance<ArtistItem>().firstOrNull().takeUnless { localOnly }
-            if (state.topMatches.isNotEmpty()) {
+            // on top, so nothing you're about to tap moves when the source answers
+            if (answer.libraryItems.isNotEmpty()) {
+                val ruleAbove = renderedSection
+                renderedSection = true
+                item(key = "library_header") {
+                    ArrivingRow("library_header", revealSeen) {
+                        if (ruleAbove) Spacer(modifier = Modifier.height(10.dp))
+                        SearchSectionHeader(
+                            title = stringResource(R.string.from_your_library),
+                            ruleAbove = ruleAbove,
+                        )
+                    }
+                }
+                items(
+                    items = answer.libraryItems,
+                    key = { "library_${it.id}" },
+                    contentType = { "ytItem" },
+                ) { item ->
+                    ArrivingRow("library_${item.id}", revealSeen) {
+                        SuggestionResultRow(item = item, onClick = { openFromLibrary(item) })
+                    }
+                }
+            }
+
+            val artist = answer.items.filterIsInstance<ArtistItem>().firstOrNull().takeUnless { localOnly }
+            if (answer.topMatches.isNotEmpty()) {
                 val ruleAbove = renderedSection
                 renderedSection = true
                 item(key = "top_matches_header") {
@@ -755,7 +792,7 @@ internal fun SearchActiveContent(
                     }
                 }
                 items(
-                    items = state.topMatches,
+                    items = answer.topMatches,
                     key = { "top_match_${it.id}" },
                     contentType = { "topMatch" },
                 ) { song ->
@@ -781,7 +818,7 @@ internal fun SearchActiveContent(
                 renderedSection = true
             }
 
-            if (state.recommendedSongs.isNotEmpty()) {
+            if (answer.recommendedSongs.isNotEmpty()) {
                 val ruleAbove = renderedSection
                 renderedSection = true
                 item(key = "song_recs_header") {
@@ -794,7 +831,7 @@ internal fun SearchActiveContent(
                     }
                 }
                 items(
-                    items = state.recommendedSongs,
+                    items = answer.recommendedSongs,
                     key = { "song_rec_${it.id}" },
                     contentType = { "ytItem" },
                 ) { song ->
@@ -813,7 +850,9 @@ internal fun SearchActiveContent(
                 }
             }
 
-            if (state.suggestions.isNotEmpty()) {
+            // offline there's nothing to search again, so past searches stay away
+            val searched = if (localOnly) emptyList() else answer.history
+            if (answer.suggestions.isNotEmpty() || searched.isNotEmpty()) {
                 val ruleAbove = renderedSection
                 renderedSection = true
                 item(key = "suggestion_header") {
@@ -826,7 +865,22 @@ internal fun SearchActiveContent(
                     }
                 }
                 items(
-                    items = state.suggestions.take(3),
+                    items = searched,
+                    key = { "searched_${it.query}" },
+                    contentType = { "suggestion" },
+                ) { entry ->
+                    ArrivingRow("searched_${entry.query}", revealSeen) {
+                        SearchSimpleRow(
+                            text = entry.query,
+                            leadingIcon = R.drawable.history,
+                            pill = true,
+                            onClick = { onSubmit(entry.query) },
+                            trailing = { RowGlyph(R.drawable.arrow_top_left) { onFill(entry.query) } },
+                        )
+                    }
+                }
+                items(
+                    items = answer.suggestions.take(3),
                     key = { "suggestion_$it" },
                     contentType = { "suggestion" },
                 ) { suggestion ->
@@ -843,7 +897,7 @@ internal fun SearchActiveContent(
 
             if (!handleSearch) addPeopleSection()
 
-            val remaining = state.items.filterNot { it == artist }
+            val remaining = answer.items.filterNot { it == artist }
             if (remaining.isNotEmpty()) {
                 val ruleAbove = renderedSection
                 renderedSection = true
@@ -865,16 +919,10 @@ internal fun SearchActiveContent(
                         SuggestionResultRow(
                             item = item,
                             onClick = {
-                                when (item) {
-                                    is SongItem -> if (localOnly) {
-                                        playFromLibrary(item)
-                                    } else {
-                                        playerConnection?.playQueue(YouTubeQueue.radio(item.toMediaMetadata()))
-                                    }
-
-                                    is AlbumItem -> navController.navigate("album/${item.id}")
-                                    is ArtistItem -> navController.navigate("artist/${item.id}")
-                                    is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
+                                if (localOnly && item is SongItem) {
+                                    playFromLibrary(item)
+                                } else {
+                                    openLibraryItem(item, navController, playerConnection)
                                 }
                             },
                         )
@@ -882,7 +930,9 @@ internal fun SearchActiveContent(
                 }
             }
 
-            if (state.suggestions.isEmpty() && state.items.isEmpty() && state.topMatches.isEmpty() && state.recommendedSongs.isEmpty() && people.isEmpty()) {
+            val nothingYet = answer.libraryItems.isEmpty() && answer.suggestions.isEmpty() && answer.items.isEmpty() &&
+                answer.topMatches.isEmpty() && answer.recommendedSongs.isEmpty() && people.isEmpty()
+            if (nothingYet || answer.isLoading) {
                 item(key = "suggest_loading") {
                     if (localOnly) {
                         Box(
