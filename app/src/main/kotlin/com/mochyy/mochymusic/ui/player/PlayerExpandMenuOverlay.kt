@@ -6,8 +6,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +45,9 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.PlayerHorizontalPadding
 import com.mochyy.mochymusic.ui.component.BlurEffectCache
 import com.mochyy.mochymusic.ui.component.ShuffleHoldMenu
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.models.TransportState
 import com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction
 import com.mochyy.mochymusic.ui.player.studio.PlayerMenuLayout
@@ -118,7 +119,7 @@ internal fun ExpandMenuOverlay(
             launch {
                 bgAlpha.animateTo(
                     targetValue = ChevronMenuDim,
-                    animationSpec = tween(durationMillis = 350, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+                    animationSpec = MotionGroup.SHEETS.tween(durationMillis = 350, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
                 )
             }
             itemProgress.forEachIndexed { index, anim ->
@@ -126,7 +127,7 @@ internal fun ExpandMenuOverlay(
                     delay((menuItems.size - 1 - index) * 40L)
                     anim.animateTo(
                         targetValue = 1f,
-                        animationSpec = spring(dampingRatio = 0.54f, stiffness = 320f),
+                        animationSpec = MotionGroup.SHEETS.spring(dampingRatio = 0.76f, stiffness = 260f),
                     )
                 }
             }
@@ -140,7 +141,7 @@ internal fun ExpandMenuOverlay(
                         delay(index * 20L)
                         anim.animateTo(
                             targetValue = 0f,
-                            animationSpec = spring(dampingRatio = 0.90f, stiffness = 420f),
+                            animationSpec = MotionGroup.SHEETS.spring(dampingRatio = 1f, stiffness = 380f),
                         )
                     }
                 }
@@ -318,22 +319,22 @@ private fun OverlayChevron(open: Boolean, onClick: () -> Unit, size: Dp) {
     val chevronRotation by animateFloatAsState(
         targetValue = if (open) 180f else 0f,
         label = "overlayChevronRot",
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 380f),
+        animationSpec = MotionGroup.SHEETS.spring(dampingRatio = 0.78f, stiffness = 320f),
     )
     val chevronScale by animateFloatAsState(
         targetValue = if (open) 0.86f else 1f,
         label = "overlayChevronScale",
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 380f),
+        animationSpec = MotionGroup.SHEETS.spring(dampingRatio = 0.78f, stiffness = 320f),
     )
     val overlayChevronBgColor by animateColorAsState(
         targetValue = if (open) Color.White.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.15f),
         label = "overlayChevronBgColor",
-        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        animationSpec = MotionGroup.SHEETS.tween(durationMillis = 280, easing = FastOutSlowInEasing),
     )
     val overlayChevronTint by animateColorAsState(
         targetValue = if (open) Color.White else Color.White.copy(alpha = 0.90f),
         label = "overlayChevronTint",
-        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        animationSpec = MotionGroup.SHEETS.tween(durationMillis = 280, easing = FastOutSlowInEasing),
     )
     PressScaleActionButton(
         icon = R.drawable.expand_less,

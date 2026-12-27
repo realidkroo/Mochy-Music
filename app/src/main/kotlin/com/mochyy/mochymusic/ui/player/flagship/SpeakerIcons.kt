@@ -3,7 +3,6 @@ package com.mochyy.mochymusic.ui.player.flagship
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -19,6 +18,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.MusicVolume
 import com.mochyy.mochymusic.ui.player.smoothstepF
 import kotlinx.coroutines.flow.collectLatest
@@ -45,9 +47,9 @@ private const val WaveDim = 0.28f
 // how far the echoes travel right before they're gone, in speaker heights
 private const val EchoTravel = 0.5f
 
-private val MuteDraw = tween<Float>(durationMillis = 280, easing = FastOutSlowInEasing)
-private val MuteLift = tween<Float>(durationMillis = 200, easing = FastOutSlowInEasing)
-private val EchoRun = tween<Float>(durationMillis = 560, easing = LinearOutSlowInEasing)
+private val MuteDraw by curved(MotionGroup.FADES) { tween<Float>(durationMillis = 280, easing = FastOutSlowInEasing) }
+private val MuteLift by curved(MotionGroup.FADES) { tween<Float>(durationMillis = 200, easing = FastOutSlowInEasing) }
+private val EchoRun by curved(MotionGroup.FADES) { tween<Float>(durationMillis = 560, easing = LinearOutSlowInEasing) }
 
 // the speakers' own motion: the slash over a muted one, and the loud one's waves echoing out as the volume goes up
 @Stable

@@ -5,6 +5,8 @@ package com.mochyy.mochymusic.modules
 import android.content.Context
 import android.media.AudioDeviceInfo
 import com.mochyy.mochymusic.module.CatalogTrack
+import com.mochyy.mochymusic.crossmix.CrossmixEngine
+import com.mochyy.mochymusic.module.bridge.BridgedModule
 import com.mochyy.mochymusic.module.jiosaavn.JioSaavnModule
 import com.mochyy.mochymusic.modules.web.ProviderRow
 import com.mochyy.mochymusic.modules.web.WebModule
@@ -316,6 +318,13 @@ class SourceModules @Inject constructor(
     /** a module songs can play from; null for youtube and for modules that only add lyrics or a look */
     fun module(id: String): SourceModule? =
         (registry.module(id) as? SourceModule)?.takeIf { ModuleFeature.AudioSource in it.adds }
+
+    /** the crossmix pack with this id, null when it's gone, switched off or signed out; may load the modules, so call it off the main thread */
+    fun crossmixEngine(id: String): CrossmixEngine? {
+        val module = (registry.module(id) as? BridgedModule)?.takeIf { it.supportsCrossmix } ?: return null
+        if (!isEnabled(id) || module.accountState() !is AccountState.SignedIn) return null
+        return CrossmixEngine(id, module.info.version, module::listen)
+    }
 
     fun isEnabled(id: String): Boolean = registry.isEnabled(id)
 

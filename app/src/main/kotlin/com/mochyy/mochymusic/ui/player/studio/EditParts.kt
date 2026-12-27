@@ -1,7 +1,6 @@
 package com.mochyy.mochymusic.ui.player.studio
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.constants.PlayerBottomBarStyle
+import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.player.HeldPart
 import com.mochyy.mochymusic.ui.player.PlayerLayoutTweaks
 import kotlin.math.roundToInt

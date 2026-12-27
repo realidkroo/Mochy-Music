@@ -104,7 +104,7 @@ object ModuleCategories {
             hasSurface(module) -> ModuleCategory.Minigames
             ModuleFeature.AudioSource in adds || ModuleFeature.Catalog in adds -> ModuleCategory.Sources
             ModuleFeature.Look in adds -> ModuleCategory.Looks
-            ModuleFeature.AudioProcessor in adds -> ModuleCategory.AudioFx
+            ModuleFeature.AudioProcessor in adds || ModuleFeature.Crossmix in adds -> ModuleCategory.AudioFx
             ModuleFeature.Lyrics in adds -> ModuleCategory.Lyrics
             ModuleFeature.Metadata in adds || ModuleFeature.Cover in adds || ModuleFeature.Canvas in adds -> ModuleCategory.Info
             else -> ModuleCategory.Tools

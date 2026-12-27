@@ -4,8 +4,6 @@ package com.mochyy.mochymusic.ui.screens.profiles
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -54,6 +52,8 @@ import com.mochyy.mochymusic.profiles.MochyProfile
 import com.mochyy.mochymusic.profiles.ProfileLock
 import com.mochyy.mochymusic.ui.component.CodeBoxes
 import com.mochyy.mochymusic.ui.component.RemoteFocus
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.Onb
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.OnbError
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.OnbTitleTracking

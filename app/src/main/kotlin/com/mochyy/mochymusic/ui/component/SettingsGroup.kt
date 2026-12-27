@@ -3,7 +3,6 @@
 package com.mochyy.mochymusic.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,6 +44,9 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
@@ -53,8 +55,8 @@ import com.mochyy.mochymusic.ui.utils.animateFloatOnChange
 private val ClassicCardShape by squarable { RoundedCornerShape(20.dp) }
 private val GroupedCardShape by squarable { RoundedCornerShape(28.dp) }
 private val ClusterPillShape by squarable { RoundedCornerShape(22.dp) }
-private val HighlightFadeSpec = tween<Float>(durationMillis = 450)
-private val ClusterPillSpec = tween<Float>(durationMillis = 300)
+private val HighlightFadeSpec by curved(MotionGroup.TABS) { MotionGroup.TABS.tween<Float>(durationMillis = 450) }
+private val ClusterPillSpec by curved(MotionGroup.TABS) { MotionGroup.TABS.tween<Float>(durationMillis = 300) }
 
 enum class SettingsGroupStyle {
 
@@ -98,8 +100,8 @@ private fun VisibleSettingsRow(visible: Boolean?, content: @Composable () -> Uni
     } else {
         AnimatedVisibility(
             visible = visible,
-            enter = expandVertically(animationSpec = tween(300)) + fadeIn(animationSpec = tween(300)),
-            exit = shrinkVertically(animationSpec = tween(300)) + fadeOut(animationSpec = tween(300)),
+            enter = expandVertically(animationSpec = MotionGroup.TABS.tween(300)) + fadeIn(animationSpec = MotionGroup.TABS.tween(300)),
+            exit = shrinkVertically(animationSpec = MotionGroup.TABS.tween(300)) + fadeOut(animationSpec = MotionGroup.TABS.tween(300)),
         ) { content() }
     }
 }

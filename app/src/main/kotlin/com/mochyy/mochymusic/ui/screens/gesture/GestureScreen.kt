@@ -3,10 +3,7 @@
 package com.mochyy.mochymusic.ui.screens.gesture
 
 import android.widget.Toast
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,24 +31,20 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -60,33 +53,25 @@ import androidx.navigation.NavController
 import com.mochyy.mochymusic.LocalPlayerAwareWindowInsets
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.constants.AppRoundingKey
 import com.mochyy.mochymusic.constants.HomeStyle
 import com.mochyy.mochymusic.constants.HomeStyleKey
 import com.mochyy.mochymusic.constants.PlayerStyle
 import com.mochyy.mochymusic.constants.PlayerStyleKey
 import com.mochyy.mochymusic.constants.PlaylistStyle
 import com.mochyy.mochymusic.constants.PlaylistStyleKey
-import com.mochyy.mochymusic.constants.SwipeLeftActionKey
-import com.mochyy.mochymusic.constants.SwipeRightActionKey
 import com.mochyy.mochymusic.constants.ThumbnailCornerRadiusKey
-import com.mochyy.mochymusic.ui.component.DefaultSwipeLeft
-import com.mochyy.mochymusic.ui.component.DefaultSwipeRight
 import com.mochyy.mochymusic.ui.component.HomeCardCornerRadius
-import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.component.LocalPlayerBottomSheetState
-import com.mochyy.mochymusic.ui.component.SheetIcon
-import com.mochyy.mochymusic.ui.component.SheetOptionRow
-import com.mochyy.mochymusic.ui.component.SongSwipeAction
 import com.mochyy.mochymusic.ui.component.bleedHorizontally
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.audiolab.LabBackButton
 import com.mochyy.mochymusic.ui.screens.audiolab.LabCard
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
-import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.constants.PlayerSwipeDownAnywhereKey
 import com.mochyy.mochymusic.constants.PlayerSwipeUpFollowsKey
 import com.mochyy.mochymusic.ui.screens.audiolab.LabToggleRow
-import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
@@ -122,7 +107,7 @@ private val LandscapePageMaxWidth = 1080.dp
 private val PageTitleStyleCache = com.mochyy.mochymusic.ui.theme.headingTextStyle(
     TextStyle(fontWeight = FontWeight.Bold, fontSize = 34.sp, lineHeight = 38.sp, letterSpacing = (-0.04).em),
 )
-private val PageTitleStyle: TextStyle get() = PageTitleStyleCache.current()
+internal val PageTitleStyle: TextStyle get() = PageTitleStyleCache.current()
 
 @Composable
 fun GestureScreen(navController: NavController) = CustomisationScreen(navController)
@@ -131,17 +116,19 @@ fun GestureScreen(navController: NavController) = CustomisationScreen(navControl
 private enum class CustomiseSection(@StringRes val titleRes: Int, val keys: List<String>, val words: String) {
     ICONS(R.string.customise_icons, listOf("Icons", "App icon"), "icon icons app launcher home screen mochy outline anime material you white black dark transparent"),
     FONT(R.string.customise_font, listOf(FontHighlightKey), "font typeface ttf otf import system heading subheading global bold italic light customizer 폰트 글꼴"),
-    ROUNDING(R.string.customise_cover_rounding, listOf("Cover rounding"), "cover rounding corner radius square rounded art"),
+    ROUNDING(R.string.customise_rounding, listOf("Cover rounding"), "cover rounding corner radius square rounded art corners bottom bar search sheets cards buttons"),
     PLAYLIST(R.string.customise_playlist_styles, listOf("Playlist styles"), "playlist styles flow classic minimal header"),
     PLAYER(R.string.customise_player_styles, listOf("Player styles"), "player styles flagship turntable ipod poster timeline lyrics editor customize"),
     HOME(R.string.customise_home_styles, listOf("Home styles"), "home styles mochyy listen now hop in hero"),
     BLUR(R.string.appearance_blur, listOf("Blur", "Progressive blur", "Blur quality", "Blur strength"), "blur glass frosted progressive flat quality low high strength px"),
     ELEMENT_BLUR(R.string.customise_element_blur, listOf("Element blur"), "element blur lyrics lines cover zoom titles menus page swipes"),
-    ANIMATION(R.string.appearance_animation, listOf("Animation", "Animation speed"), "animation speed motion transitions off faster slower"),
+    ANIMATION(R.string.appearance_animation, listOf("Animation", "Animation speed"), "animation speed motion transitions off faster slower curves spring bounce easing smooth"),
+    PAGE_SWIPE(R.string.customise_page_follows, listOf("Swipe a page to close"), "swipe page close back follow finger cover playlist album shrink minimize gesture predictive"),
+    EDGE_BOUNCE(R.string.customise_edge_bounce, listOf("Edge bounce"), "edge bounce rubber band overscroll stretch top bottom cover zoom hero scroll spring"),
     LYRICS(R.string.appearance_lyrics_animation, listOf("Lyrics animation"), "lyrics animation style 1 2 boring plain shader glow wave"),
     TOP_BAR(R.string.customise_top_bar, listOf(TopBarHighlightKey), "top bar status bar player clock battery icons hide"),
     BOTTOM_BAR(R.string.customise_bottom_bar, listOf(BottomBarHighlightKey), "bottom bar navigation bar nav buttons gesture handle back home recents player hide"),
-    GESTURE(R.string.customise_gesture, listOf("Gesture", "Swipe right", "Swipe left", "Swipe down anywhere to close"), "gesture swipe left right slide songs player close down");
+    GESTURE(R.string.customise_gesture, listOf("Gesture", "Swipe right", "Swipe left", "Swipe down anywhere to close"), "gesture swipe left right slide songs buttons player close down");
 
     // launcher icons only switch on android 8+, where launchers draw adaptive icons
     val available: Boolean get() = this != ICONS || android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
@@ -179,6 +166,7 @@ fun CustomisationScreen(navController: NavController) {
         w > h && w >= 600.dp
     }
     val listState = rememberLazyListState()
+    val openCurves = remember(navController) { { navController.navigate(MotionCurvesRoute) } }
     val settingsScroll = remember(listState, statusTop) { SettingsScroll(state = null, clearTop = statusTop + 16.dp, lazyState = listState) }
 
     // scroll straight to a highlighted section if it lives below the fold in the lazy list
@@ -274,11 +262,11 @@ fun CustomisationScreen(navController: NavController) {
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Box(Modifier.weight(1f).highlightTarget(pair[0].keys)) {
-                                    CustomiseSectionContent(pair[0], fontSectionState, bleedPager = false)
+                                    CustomiseSectionContent(pair[0], fontSectionState, openCurves, bleedPager = false)
                                 }
                                 if (pair.size > 1) {
                                     Box(Modifier.weight(1f).highlightTarget(pair[1].keys)) {
-                                        CustomiseSectionContent(pair[1], fontSectionState, bleedPager = false)
+                                        CustomiseSectionContent(pair[1], fontSectionState, openCurves, bleedPager = false)
                                     }
                                 } else {
                                     Spacer(Modifier.weight(1f))
@@ -294,7 +282,7 @@ fun CustomisationScreen(navController: NavController) {
                         Column(Modifier.fillMaxWidth()) {
                             if (index > 0) SectionRule()
                             Box(Modifier.highlightTarget(section.keys)) {
-                                CustomiseSectionContent(section, fontSectionState, bleedPager = !landscape)
+                                CustomiseSectionContent(section, fontSectionState, openCurves, bleedPager = !landscape)
                             }
                         }
                     }
@@ -305,17 +293,24 @@ fun CustomisationScreen(navController: NavController) {
 }
 
 @Composable
-private fun CustomiseSectionContent(section: CustomiseSection, fontSectionState: FontSectionState, bleedPager: Boolean = true) {
+private fun CustomiseSectionContent(
+    section: CustomiseSection,
+    fontSectionState: FontSectionState,
+    onOpenCurves: () -> Unit,
+    bleedPager: Boolean = true,
+) {
     val pagerBleed = if (bleedPager) Modifier.bleedHorizontally(CustomisePageMargin) else Modifier
     when (section) {
         CustomiseSection.ICONS -> IconsSection()
         CustomiseSection.FONT -> FontSection(fontSectionState)
         CustomiseSection.ROUNDING -> {
             val (coverRadiusPx, onCoverRadiusChange) = rememberPreference(ThumbnailCornerRadiusKey, defaultValue = DefaultCoverRadius)
+            val (_, onRoundingChange) = rememberPreference(AppRoundingKey, defaultValue = DefaultCoverRadius)
             CoverRoundingSection(
                 radiusPx = coverRadiusPx,
                 onRadiusChange = { next ->
                     onCoverRadiusChange(next)
+                    onRoundingChange(next)
                     HomeCardCornerRadius = next.dp
                 },
             )
@@ -349,7 +344,9 @@ private fun CustomiseSectionContent(section: CustomiseSection, fontSectionState:
         }
         CustomiseSection.BLUR -> BlurSection()
         CustomiseSection.ELEMENT_BLUR -> ElementBlurSection()
-        CustomiseSection.ANIMATION -> AnimationSection()
+        CustomiseSection.ANIMATION -> AnimationSection(onOpenCurves = onOpenCurves)
+        CustomiseSection.PAGE_SWIPE -> PageSwipeSection()
+        CustomiseSection.EDGE_BOUNCE -> EdgeBounceSection()
         CustomiseSection.LYRICS -> LyricsStyleSection(modifier = pagerBleed)
         CustomiseSection.TOP_BAR -> TopBarSection()
         CustomiseSection.BOTTOM_BAR -> BottomBarSection()
@@ -381,8 +378,6 @@ private fun PlayerSection() {
 
 @Composable
 private fun GestureSection() {
-    val (right, setRight) = rememberEnumPreference(SwipeRightActionKey, defaultValue = DefaultSwipeRight)
-    val (left, setLeft) = rememberEnumPreference(SwipeLeftActionKey, defaultValue = DefaultSwipeLeft)
     Column {
         Text(
             text = stringResource(R.string.customise_gesture),
@@ -395,21 +390,9 @@ private fun GestureSection() {
             color = Color.White,
         )
         Spacer(Modifier.height(14.dp))
-        SwipeCard(
-            title = stringResource(R.string.customise_swipe_right),
-            subtitle = stringResource(R.string.customise_swipe_right_desc),
-            toRight = true,
-            action = right,
-            onPick = setRight,
-        )
+        SwipeRightCard()
         Spacer(Modifier.height(14.dp))
-        SwipeCard(
-            title = stringResource(R.string.customise_swipe_left),
-            subtitle = stringResource(R.string.customise_swipe_left_desc),
-            toRight = false,
-            action = left,
-            onPick = setLeft,
-        )
+        SwipeLeftCard()
         Spacer(Modifier.height(14.dp))
         PlayerGestureCard()
     }
@@ -458,118 +441,6 @@ private fun SectionRule() {
         color = Color.White.copy(alpha = 0.1f),
         modifier = Modifier.padding(top = 18.dp, bottom = 20.dp),
     )
-}
-
-@Composable
-private fun SwipeCard(
-    title: String,
-    subtitle: String,
-    toRight: Boolean,
-    action: SongSwipeAction,
-    onPick: (SongSwipeAction) -> Unit,
-) {
-    val sheets = LocalMenuState.current
-    LabCard(padding = CardPadding) {
-        Text(
-            title,
-            fontFamily = InterFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 20.sp,
-            letterSpacing = (-0.02).em,
-            color = LabColors.Primary,
-        )
-        Text(
-            subtitle,
-            fontFamily = InterFontFamily,
-            fontWeight = FontWeight.Medium,
-            fontSize = 13.sp,
-            color = LabColors.Secondary,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-        Spacer(Modifier.height(20.dp))
-        // the demo runs edge to edge, like the mock: the row slides off the card's side
-        SwipePreview(action, toRight, Modifier.bleedHorizontally(CardPadding))
-        Spacer(Modifier.height(20.dp))
-        ActionDropdown(action) {
-            sheets.show {
-                ActionPicker(selected = action) { picked ->
-                    onPick(picked)
-                    sheets.dismiss()
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ActionDropdown(action: SongSwipeAction, onClick: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(LabColors.Row)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
-    ) {
-        ActionOptionBadge(action = action)
-        Crossfade(targetState = action, animationSpec = tween(180), modifier = Modifier.weight(1f), label = "swipeAction") { shown ->
-            Text(
-                stringResource(shown.title),
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp,
-                letterSpacing = (-0.01).em,
-                color = LabColors.Primary,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        Icon(
-            painter = painterResource(R.drawable.expand_more),
-            contentDescription = null,
-            tint = LabColors.Secondary,
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}
-
-@Composable
-private fun ActionPicker(selected: SongSwipeAction, onPick: (SongSwipeAction) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-        SongSwipeAction.entries.forEach { option ->
-            SheetOptionRow(
-                title = stringResource(option.title),
-                onClick = { onPick(option) },
-                leading = { ActionOptionBadge(action = option) },
-                trailing = {
-                    if (option == selected) SheetIcon(R.drawable.check, size = 18.dp)
-                },
-            )
-        }
-    }
-}
-
-// colored circle badge so each gesture option shows its pill color in the selector and sheet
-@Composable
-private fun ActionOptionBadge(action: SongSwipeAction) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(28.dp)
-            .clip(CircleShape)
-            .background(action.color.copy(alpha = 0.22f)),
-    ) {
-        Icon(
-            painter = painterResource(action.icon),
-            contentDescription = null,
-            tint = action.color,
-            modifier = Modifier.size(16.dp),
-        )
-    }
 }
 
 // the open player's own gestures, out of the box only its top strip and its cover close it with a swipe down so a crooked swipe over the controls cant throw it away, and this brings back closing it from anywhere for those who'd rather not reach for the top of a tall phone

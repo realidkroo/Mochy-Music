@@ -238,7 +238,7 @@ fun LabSheetTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-private val LabGroupShape = RoundedCornerShape(30.dp)
+private val LabGroupShape by squarable { RoundedCornerShape(30.dp) }
 private val TopScrimBrush = Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = 0.85f), Color.Transparent))
 
 /** the rounded group a section's rows sit in */

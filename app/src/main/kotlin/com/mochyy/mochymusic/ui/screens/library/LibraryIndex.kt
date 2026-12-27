@@ -5,8 +5,6 @@ package com.mochyy.mochymusic.ui.screens.library
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -41,6 +39,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -378,7 +378,8 @@ fun LibraryIndexRail(
             expansions.forEach { (script, anim) ->
                 val target = if (script == group) 1f else 0f
                 if (anim.targetValue != target) {
-                    scope.launch { anim.animateTo(target, spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)) }
+                    // no bounce here: a big group shrinking past its end would take up less than nothing and jumble the letters
+                    scope.launch { anim.animateTo(target, spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow)) }
                 }
             }
         }
@@ -397,7 +398,7 @@ fun LibraryIndexRail(
         scope.launch {
             delay(260)
             expansions.values.forEach { anim ->
-                launch { anim.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessLow)) }
+                launch { anim.animateTo(0f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessLow)) }
             }
         }
     }

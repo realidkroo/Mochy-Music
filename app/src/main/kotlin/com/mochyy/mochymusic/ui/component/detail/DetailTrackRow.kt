@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.ThumbnailCornerRadius
 import com.mochyy.mochymusic.ui.component.ItemThumbnail
-import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 
 @Composable
 fun DetailTrackRow(
@@ -53,7 +53,7 @@ fun DetailTrackRow(
                 thumbnailUrl = thumbnailUrl,
                 isActive = isActive,
                 isPlaying = isPlaying,
-                shape = RoundedCornerShape(ThumbnailCornerRadius),
+                shape = ExactCornerShape(ThumbnailCornerRadius),
                 modifier = Modifier.size(48.dp),
             )
             Column(

@@ -58,6 +58,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.tween
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -248,7 +250,7 @@ fun MenuSheetSurface(
                     animate(
                         initialValue = entry.presence,
                         targetValue = 0f,
-                        animationSpec = androidx.compose.animation.core.tween(MenuAnimMillis, easing = MenuEasing),
+                        animationSpec = MotionGroup.SHEETS.tween(MenuAnimMillis, easing = MenuEasing),
                     ) { value, _ -> entry.presence = value }
                     stack.entries.remove(entry)
                 }
@@ -329,7 +331,7 @@ fun MenuSheetSurface(
             animate(
                 initialValue = start,
                 targetValue = target,
-                animationSpec = androidx.compose.animation.core.tween(MenuAnimMillis, easing = MenuEasing),
+                animationSpec = MotionGroup.SHEETS.tween(MenuAnimMillis, easing = MenuEasing),
             ) { value, _ -> setOffset(value) }
         }
 
@@ -377,7 +379,7 @@ fun MenuSheetSurface(
                 animate(
                     initialValue = offsetPx.floatValue,
                     targetValue = target,
-                    animationSpec = androidx.compose.animation.core.tween(MenuAnimMillis, easing = MenuEasing),
+                    animationSpec = MotionGroup.SHEETS.tween(MenuAnimMillis, easing = MenuEasing),
                 ) { value, _ -> setOffset(value) }
                 onEnd()
             }

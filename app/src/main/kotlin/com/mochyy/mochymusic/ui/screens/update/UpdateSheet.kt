@@ -12,8 +12,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.tween as loopTween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -95,6 +94,8 @@ import com.mochyy.mochymusic.core.updater.parseFullVersion
 import com.mochyy.mochymusic.ui.component.BetaBadge
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.pressBounce
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
 import com.mochyy.mochymusic.ui.player.menu.MenuSurface
 import com.mochyy.mochymusic.ui.screens.donate.showSupportSheet
@@ -286,8 +287,8 @@ private fun ColumnScope.UpdateSheetContent(
                 )
                 AnimatedVisibility(
                     visible = previous != null,
-                    enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
-                    exit = shrinkVertically() + fadeOut(),
+                    enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(tween()),
+                    exit = shrinkVertically(tween()) + fadeOut(tween()),
                 ) {
                     previous?.let { older ->
                         ActionRow(
@@ -349,8 +350,8 @@ private fun ChannelBadge(latestRelease: GithubRelease?) {
     AnimatedContent(
         targetState = label,
         transitionSpec = {
-            (scaleIn(spring(dampingRatio = 0.5f, stiffness = 500f), initialScale = 0.6f) + fadeIn())
-                .togetherWith(scaleOut(targetScale = 0.6f) + fadeOut())
+            (scaleIn(spring(dampingRatio = 0.5f, stiffness = 500f), initialScale = 0.6f) + fadeIn(tween()))
+                .togetherWith(scaleOut(targetScale = 0.6f) + fadeOut(tween()))
         },
         label = "channelBadge",
     ) { text ->
@@ -415,7 +416,7 @@ private fun StatusRow(
         rememberInfiniteTransition(label = "statusPulse").animateFloat(
             initialValue = 0.35f,
             targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+            animationSpec = infiniteRepeatable(loopTween(700), RepeatMode.Reverse),
             label = "statusPulseAlpha",
         )
     } else {
@@ -594,7 +595,7 @@ private fun ColumnScope.UpdateDetailContent(
             .clip(RoundedCornerShape(18.dp))
             .background(MenuRowSurface)
             .padding(16.dp)
-            .animateContentSize()
+            .animateContentSize(tween())
     ) {
         Text(text = stringResource(R.string.update_changelog), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(4.dp))

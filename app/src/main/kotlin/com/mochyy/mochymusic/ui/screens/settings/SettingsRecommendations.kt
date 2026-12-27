@@ -61,6 +61,7 @@ import com.mochyy.mochymusic.constants.PlayerStyleKey
 import com.mochyy.mochymusic.constants.ResumeOnBluetoothConnectKey
 import com.mochyy.mochymusic.constants.SwipeLeftActionKey
 import com.mochyy.mochymusic.constants.SwipeRightActionKey
+import com.mochyy.mochymusic.constants.SwipeRightSecondActionKey
 import com.mochyy.mochymusic.constants.transitionModeOf
 import com.mochyy.mochymusic.di.AudioLabEntryPoint
 import com.mochyy.mochymusic.eq.EqSettings
@@ -265,7 +266,7 @@ private val RecommendedOptions = listOf(
         route = "customisation_settings",
         icon = { painterResource(R.drawable.swipe) },
         highlight = "Gesture",
-        applies = untouched(SwipeRightActionKey, SwipeLeftActionKey),
+        applies = untouched(SwipeRightActionKey, SwipeRightSecondActionKey, SwipeLeftActionKey),
     ),
     // launcher icons only switch on android 8+, the customize page hides the card below that
     RecommendedSetting(

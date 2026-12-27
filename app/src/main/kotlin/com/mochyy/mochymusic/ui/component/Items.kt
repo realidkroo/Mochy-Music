@@ -6,7 +6,6 @@ import com.mochyy.mochymusic.models.toMediaMetadata
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandIn
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -101,8 +100,9 @@ import com.mochyy.mochymusic.db.entities.Playlist
 import com.mochyy.mochymusic.db.entities.Song
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.models.MediaMetadata
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
-import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.joinByBullet
@@ -116,8 +116,8 @@ import kotlinx.coroutines.launch
 const val ActiveBoxAlpha = 0.6f
 
 val DefaultListContentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)
-private val ListThumbnailShape by squarable { RoundedCornerShape(ThumbnailCornerRadius) }
-private val GridThumbnailShape by squarable { RoundedCornerShape(com.mochyy.mochymusic.constants.GridThumbnailCornerRadius) }
+private val ListThumbnailShape by squarable { ExactCornerShape(ThumbnailCornerRadius) }
+private val GridThumbnailShape by squarable { ExactCornerShape(com.mochyy.mochymusic.constants.GridThumbnailCornerRadius) }
 private val PlaylistQuadAlignments = listOf(
     Alignment.TopStart,
     Alignment.TopEnd,
@@ -204,7 +204,7 @@ fun ListItem(
                         .align(Alignment.Center)
                         .background(
                             Color.Black.copy(alpha = 0.25f),
-                            RoundedCornerShape(ThumbnailCornerRadius)
+                            ExactCornerShape(ThumbnailCornerRadius)
                         )
                 ) {
                     Icon(
@@ -779,7 +779,7 @@ fun PlaylistListItem(
                     modifier = Modifier.size(ListThumbnailSize / 2)
                 )
             },
-            shape = RoundedCornerShape(ThumbnailCornerRadius)
+            shape = ExactCornerShape(ThumbnailCornerRadius)
         )
         }
     },
@@ -875,7 +875,7 @@ fun PlaylistGridItem(
                             )
                         }
                     },
-                    shape = RoundedCornerShape(com.mochyy.mochymusic.constants.GridThumbnailCornerRadius)
+                    shape = ExactCornerShape(com.mochyy.mochymusic.constants.GridThumbnailCornerRadius)
                 )
             }
         }
@@ -1088,7 +1088,7 @@ fun LocalSongsGrid(
             thumbnailUrl = thumbnailUrl,
             isActive = isActive,
             isPlaying = isPlaying,
-            shape = RoundedCornerShape(ThumbnailCornerRadius),
+            shape = ExactCornerShape(ThumbnailCornerRadius),
             modifier = if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier,
             showCenterPlay = true,
             playButtonVisible = false
@@ -1146,7 +1146,7 @@ fun LocalAlbumsGrid(
             thumbnailUrl = thumbnailUrl,
             isActive = isActive,
             isPlaying = isPlaying,
-            shape = RoundedCornerShape(ThumbnailCornerRadius),
+            shape = ExactCornerShape(ThumbnailCornerRadius),
             modifier = if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier,
             showCenterPlay = false,
             playButtonVisible = true
@@ -1202,8 +1202,8 @@ fun ItemThumbnail(
         if (albumIndex != null) {
             AnimatedVisibility(
                 visible = !isActive,
-                enter = fadeIn() + expandIn(expandFrom = Alignment.Center),
-                exit = shrinkOut(shrinkTowards = Alignment.Center) + fadeOut()
+                enter = fadeIn(tween()) + expandIn(expandFrom = Alignment.Center),
+                exit = shrinkOut(shrinkTowards = Alignment.Center) + fadeOut(tween())
             ) {
                 Text(
                     text = albumIndex.toString(),
@@ -1296,8 +1296,8 @@ fun LocalThumbnail(
         if (showCenterPlay) {
             AnimatedVisibility(
                 visible = !(isActive && isPlaying),
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = fadeIn(tween()),
+                exit = fadeOut(tween()),
                 modifier = Modifier
                     .align(Alignment.Center)
                     .padding(8.dp)
@@ -1397,8 +1397,8 @@ fun BoxScope.OverlayPlayButton(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(tween()),
+        exit = fadeOut(tween()),
         modifier = Modifier
             .align(Alignment.Center)
     ) {
@@ -1427,8 +1427,8 @@ fun BoxScope.OverlayEditButton(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(tween()),
+        exit = fadeOut(tween()),
         modifier = Modifier
             .align(alignment)
             .then(if (alignment == Alignment.BottomEnd) Modifier.padding(8.dp) else Modifier)
@@ -1459,8 +1459,8 @@ fun BoxScope.AlbumPlayButton(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(tween()),
+        exit = fadeOut(tween()),
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .padding(8.dp)
@@ -1542,7 +1542,7 @@ object Icon {
 @Composable
 fun LikedSongsThumbnail(
     size: Dp,
-    shape: Shape = RoundedCornerShape(com.mochyy.mochymusic.constants.ThumbnailCornerRadius),
+    shape: Shape = ExactCornerShape(com.mochyy.mochymusic.constants.ThumbnailCornerRadius),
     modifier: Modifier = Modifier,
 ) {
     LikedCover(

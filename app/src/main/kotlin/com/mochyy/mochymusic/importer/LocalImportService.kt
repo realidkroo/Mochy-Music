@@ -33,6 +33,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.IOException
 import java.time.LocalDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -147,6 +148,8 @@ class LocalImportService @Inject constructor(
             if (file.keepAccess) {
                 context.contentResolver.takePersistableUriPermission(file.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
+            // a file that won't open fails here, it used to come in as an unknown artist at 0:00 that never plays
+            context.contentResolver.openFileDescriptor(file.uri, "r")?.close() ?: throw IOException("nothing behind the link")
             importLocalAudio(context, database, file.uri, file.lyrics, file.cover).also { id ->
                 database.insert(ImportSessionSong(sessionId = session, songId = id, addedToLibrary = true, liked = false))
             }

@@ -4,8 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -36,6 +34,10 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.LocalDownloadUtil
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.utils.resize
 import kotlinx.coroutines.delay
@@ -55,9 +57,9 @@ private val PileStep = 4.dp
 /** where a cover starts its drop, above the badge */
 private val DropHeight = 24.dp
 
-private val PopIn = spring<Float>(dampingRatio = 0.45f, stiffness = 420f)
-private val DropIn = spring<Float>(dampingRatio = 0.5f, stiffness = 300f)
-private val Settle = spring<Float>(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow)
+private val PopIn by curved(MotionGroup.TAPS) { spring<Float>(dampingRatio = 0.45f, stiffness = 420f) }
+private val DropIn by curved(MotionGroup.TAPS) { spring<Float>(dampingRatio = 0.5f, stiffness = 300f) }
+private val Settle by curved(MotionGroup.TAPS) { spring<Float>(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow) }
 
 /** one cover dropped into the badge */
 private class DroppedCover(val key: String, val url: String?) {

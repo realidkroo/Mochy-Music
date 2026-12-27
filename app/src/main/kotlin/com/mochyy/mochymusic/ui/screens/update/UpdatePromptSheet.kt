@@ -2,7 +2,6 @@ package com.mochyy.mochymusic.ui.screens.update
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,6 +45,7 @@ import com.mochyy.mochymusic.core.updater.GithubRelease
 import com.mochyy.mochymusic.core.updater.downloadApk
 import com.mochyy.mochymusic.core.updater.formatBytes
 import com.mochyy.mochymusic.core.updater.installApk
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
 import com.mochyy.mochymusic.ui.player.menu.MenuSheetSurface
 import kotlinx.coroutines.launch
@@ -107,7 +107,7 @@ fun UpdatePromptSheet(
                 .padding(top = sheetHandleRoom())
                 .padding(horizontal = 24.dp)
                 .padding(top = 12.dp, bottom = 24.dp)
-                .animateContentSize()
+                .animateContentSize(tween())
         ) {
 
             Box(

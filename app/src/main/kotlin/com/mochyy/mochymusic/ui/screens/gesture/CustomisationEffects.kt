@@ -4,8 +4,6 @@ package com.mochyy.mochymusic.ui.screens.gesture
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,6 +37,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -59,6 +58,9 @@ import com.mochyy.mochymusic.constants.PlayerNavBarKey
 import com.mochyy.mochymusic.constants.PlayerStatusBarDefault
 import com.mochyy.mochymusic.constants.PlayerStatusBarKey
 import com.mochyy.mochymusic.ui.component.AppSwitch
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -183,7 +185,7 @@ internal fun ElementBlurSection(modifier: Modifier = Modifier) {
 
 // every animation in the app: off stops them all, the speed sits on top of android's own animation scale
 @Composable
-internal fun AnimationSection(modifier: Modifier = Modifier) {
+internal fun AnimationSection(onOpenCurves: () -> Unit, modifier: Modifier = Modifier) {
     val (enabled, onEnabled) = rememberPreference(EnableElementBlurAnimatorKey, defaultValue = true)
     val (speed, onSpeed) = rememberPreference(AnimationSpeedKey, defaultValue = 1f)
     val haptic = LocalHapticFeedback.current
@@ -220,6 +222,8 @@ internal fun AnimationSection(modifier: Modifier = Modifier) {
             },
             enabled = enabled,
         )
+        Spacer(Modifier.height(11.dp))
+        MotionCurvesCard(onClick = onOpenCurves)
     }
 }
 
@@ -343,7 +347,7 @@ internal fun BottomBarSection(modifier: Modifier = Modifier) {
 
 // a card with a switch in its corner, what it controls on the left and a live preview peeking up on the right
 @Composable
-private fun EffectCard(
+internal fun EffectCard(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
@@ -354,7 +358,7 @@ private fun EffectCard(
     canReset: Boolean = false,
     onReset: (() -> Unit)? = null,
     preview: @Composable BoxScope.() -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit = {},
 ) {
     Box(
         modifier = modifier
@@ -422,19 +426,26 @@ private fun PillSwitchRow(title: String, checked: Boolean, onCheckedChange: (Boo
 
 // a small two-way picker with a white pill sliding to the chosen side
 @Composable
-private fun MiniSegmented(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, enabled: Boolean) {
+internal fun MiniSegmented(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    enabled: Boolean,
+    height: Dp = 24.dp,
+    track: Color = LabColors.Card,
+) {
     val count = options.size.coerceAtLeast(1)
     val slide = animateFloatAsState(
         targetValue = selectedIndex.toFloat(),
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f),
+        animationSpec = MotionGroup.TABS.spring(dampingRatio = 0.82f, stiffness = 520f),
         label = "miniSegment",
     )
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(24.dp)
+            .height(height)
             .clip(MiniSegmentTrackShape)
-            .background(LabColors.Card)
+            .background(track)
             .padding(2.dp),
     ) {
         Box(
@@ -449,7 +460,7 @@ private fun MiniSegmented(options: List<String>, selectedIndex: Int, onSelect: (
             options.forEachIndexed { index, label ->
                 val color by animateColorAsState(
                     if (index == selectedIndex) Color.Black else Color.White,
-                    tween(160),
+                    MotionGroup.TABS.tween(160),
                     label = "miniSegmentText",
                 )
                 Box(
@@ -466,5 +477,5 @@ private fun MiniSegmented(options: List<String>, selectedIndex: Int, onSelect: (
     }
 }
 
-private val MiniSegmentTrackShape = RoundedCornerShape(12.dp)
-private val MiniSegmentThumbShape = RoundedCornerShape(10.dp)
+private val MiniSegmentTrackShape by squarable { RoundedCornerShape(50) }
+private val MiniSegmentThumbShape by squarable { RoundedCornerShape(50) }

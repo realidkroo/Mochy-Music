@@ -3,7 +3,6 @@
 package com.mochyy.mochymusic.ui.player
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import com.mochyy.mochymusic.ui.utils.rememberSettled

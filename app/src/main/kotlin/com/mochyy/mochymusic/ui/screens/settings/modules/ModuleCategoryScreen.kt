@@ -51,6 +51,7 @@ import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
 import com.mochyy.mochymusic.ui.component.bleedHorizontally
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.audiolab.LabChip
 import com.mochyy.mochymusic.ui.screens.audiolab.LabChips
 import com.mochyy.mochymusic.ui.screens.settings.integrations.integrationManageRoute
@@ -157,7 +158,7 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
                         leading = { Spacer(Modifier.width(ShelfPadding - 8.dp)) },
                         trailing = { Spacer(Modifier.width(ShelfPadding - 8.dp)) },
                     )
-                    AnimatedVisibility(sorting && sort == ShelfSort.Yours, enter = fadeIn(), exit = fadeOut()) {
+                    AnimatedVisibility(sorting && sort == ShelfSort.Yours, enter = fadeIn(tween()), exit = fadeOut(tween())) {
                         Text(
                             stringResource(R.string.done),
                             fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.Black, maxLines = 1,

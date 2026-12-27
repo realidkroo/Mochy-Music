@@ -3,7 +3,6 @@ package com.mochyy.mochymusic.ui.player.flagship
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -79,6 +78,9 @@ import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.playback.audio.AudioOutputs
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.player.PlayerPageTransition
 import com.mochyy.mochymusic.ui.player.rememberMusicVolume
 import com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction
@@ -118,7 +120,7 @@ private val StretchMax = 26.dp
 private val SpeakerGap = 10.dp
 
 // no bounce, about a third of a second, quick enough that a held volume key never lags behind
-private val VolumeGlide = spring<Float>(dampingRatio = 1f, stiffness = 400f)
+private val VolumeGlide by curved(MotionGroup.TAPS) { spring<Float>(dampingRatio = 1f, stiffness = 400f) }
 
 private val PillTextCache = com.mochyy.mochymusic.ui.theme.globalTextStyle(
     TextStyle(fontWeight = FontWeight.Bold, fontSize = 9.5.sp, letterSpacing = (-0.03).em, color = Color.White),

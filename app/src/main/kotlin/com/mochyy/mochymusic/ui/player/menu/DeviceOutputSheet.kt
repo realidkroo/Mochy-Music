@@ -60,6 +60,7 @@ import com.mochyy.mochymusic.constants.UsbPassthroughKey
 import com.mochyy.mochymusic.playback.audio.AudioOutputs
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.SheetIcon
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.rememberPreference
@@ -193,7 +194,7 @@ fun DeviceOutputSheet(onDismiss: () -> Unit) {
             Spacer(modifier = Modifier.height(22.dp))
             SectionLabel(stringResource(R.string.ps_device_play_on))
 
-            Column(modifier = Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.animateContentSize(tween()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DeviceRow(
                     label = stringResource(R.string.ps_device_automatic),
                     detail = stringResource(R.string.ps_device_automatic_desc),

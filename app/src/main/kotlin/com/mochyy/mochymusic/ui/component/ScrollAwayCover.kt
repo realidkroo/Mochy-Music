@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -24,17 +25,29 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.constants.DisableBlurKey
 import com.mochyy.mochymusic.constants.ElementBlurKey
 import com.mochyy.mochymusic.utils.rememberPreference
 
 private const val CoverZoom = 0.22f
+private const val CoverZoomFrom = 0.35f
 private const val CoverSoftBy = 0.55f
 private const val CoverFadeFrom = 0.2f
 private const val CoverFadeTo = 0.85f
 private const val CoverDim = 0.22f
 private const val CoverSoftRadius = 30f
+
+// pulled down past the top the cover goes this soft at most, reached once it's been pulled this far
+private const val PullSoftRadius = 14f
+private const val PullSoftShare = 0.45f
+private val PullSoftBy = 150.dp
+
+/** how soft a cover pulled down by [pulled] px is, 0 sharp to 1 as soft as a pull makes it */
+internal fun Density.pullSoftness(pulled: Float): Float = if (pulled <= 0f) 0f else smoothstep(0f, PullSoftBy.toPx(), pulled)
 
 /** 0 up to [from], 1 from [to] on, an s-curve in between */
 internal fun smoothstep(from: Float, to: Float, x: Float): Float {
@@ -77,30 +90,34 @@ fun ScrollAwayCover(
     softFrom: Float = 0f,
     // when the cover sits over a solid page background, fading to that colour skips offscreen buffers completely
     fadeColor: (() -> Color)? = null,
+    // px the list is pulled down past its top, the cover grows to fill what opened up and goes a little soft
+    pulled: () -> Float = { 0f },
     content: @Composable BoxScope.() -> Unit,
 ) {
     val frameBlur = rememberElementBlurAvailable()
     val highQuality = LocalBlurQuality.current == BlurQuality.HIGH
     val frame = rememberGraphicsLayer()
-    val needsBlurLayer by remember(frameBlur, softFrom) {
-        derivedStateOf {
-            if (!frameBlur) false else {
-                val p = progress()
-                p > softFrom && p < CoverFadeTo
-            }
-        }
+    val density = LocalDensity.current
+    val currentPulled by rememberUpdatedState(pulled)
+    val isSoft = {
+        val p = progress()
+        (p > softFrom && p < CoverFadeTo) || currentPulled() > 1f
     }
+    val needsBlurLayer by remember(frameBlur, softFrom) { derivedStateOf { frameBlur && isSoft() } }
 
     // outer layer only scales, translates and fades without offscreen allocation so scrolling never creates dozens of scaled render targets
     Box(
         modifier = modifier
             .graphicsLayer {
                 val p = progress()
-                translationY = p * size.height * follow
-                val zoom = 1f + p * CoverZoom
+                val down = pulled()
+                // it only grows into the gap: pinned behind a list its top stays put, carried by one its foot does
+                val hold = if (follow < 0f) CoverZoomFrom else CoverZoomFrom - 1f
+                translationY = p * size.height * follow + down * hold
+                val zoom = 1f + p * CoverZoom + if (size.height > 0f) down / size.height else 0f
                 scaleX = zoom
                 scaleY = zoom
-                transformOrigin = TransformOrigin(0.5f, 0.35f)
+                transformOrigin = TransformOrigin(0.5f, CoverZoomFrom)
                 if (fadeColor == null) {
                     alpha = 1f - smoothstep(CoverFadeFrom, CoverFadeTo, p)
                 }
@@ -169,8 +186,7 @@ fun ScrollAwayCover(
                     .then(
                         if (frameBlur) {
                             Modifier.drawWithContent {
-                                val p = progress()
-                                if (p > softFrom && p < CoverFadeTo) {
+                                if (isSoft()) {
                                     frame.record { this@drawWithContent.drawContent() }
                                     drawLayer(frame)
                                 } else {
@@ -188,33 +204,29 @@ fun ScrollAwayCover(
                 DownscaledBlur(
                     radius = {
                         val p = progress()
-                        if (p <= softFrom || p >= CoverFadeTo) 0f else CoverSoftRadius * smoothstep(softFrom, CoverSoftBy, p)
+                        val away = if (p <= softFrom || p >= CoverFadeTo) 0f else CoverSoftRadius * smoothstep(softFrom, CoverSoftBy, p)
+                        maxOf(away, PullSoftRadius * density.pullSoftness(currentPulled()))
                     },
                     tileMode = Shader.TileMode.CLAMP,
                     mask = null,
                     modifier = Modifier
                         .matchParentSize()
-                        .graphicsLayer {
-                            val p = progress()
-                            alpha = if (p > softFrom && p < CoverFadeTo) 1f else 0f
-                        },
+                        .graphicsLayer { alpha = if (isSoft()) 1f else 0f },
                 ) {
                     drawLayer(frame)
                 }
             } else if (needsBlurLayer) {
                 // low quality: one fixed blur at downscaled resolution faded in, saving 4x pixels over a full-res cover blur
                 DownscaledBlur(
-                    radius = {
-                        val p = progress()
-                        if (p > softFrom && p < CoverFadeTo) CoverSoftRadius else 0f
-                    },
+                    radius = { if (isSoft()) CoverSoftRadius else 0f },
                     tileMode = Shader.TileMode.CLAMP,
                     mask = null,
                     modifier = Modifier
                         .matchParentSize()
                         .graphicsLayer {
                             val p = progress()
-                            alpha = if (p > softFrom && p < CoverFadeTo) smoothstep(softFrom, CoverSoftBy, p) else 0f
+                            val away = if (p > softFrom && p < CoverFadeTo) smoothstep(softFrom, CoverSoftBy, p) else 0f
+                            alpha = maxOf(away, PullSoftShare * pullSoftness(currentPulled()))
                             compositingStrategy = CompositingStrategy.ModulateAlpha
                         },
                 ) {

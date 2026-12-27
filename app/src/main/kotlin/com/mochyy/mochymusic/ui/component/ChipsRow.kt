@@ -7,8 +7,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
@@ -56,6 +54,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 
@@ -82,9 +82,9 @@ fun <E> ChipsRow(
 
             val cornerRadius by animateDpAsState(
                 targetValue = if (isSelected) 20.dp else 8.dp,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium
+                animationSpec = MotionGroup.TABS.spring(
+                    dampingRatio = 0.86f,
+                    stiffness = 500f,
                 ),
                 label = "corner_radius"
             )
@@ -114,9 +114,9 @@ fun <E> ChipsRow(
                 // a theme that draws things as lines outlines every chip, and the picked one gets its wash too
                 border = LookTheme.line?.takeIf { LookTheme.outline > 0.dp }?.let { BorderStroke(LookTheme.outline, it) },
                 modifier = Modifier.animateContentSize(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium
+                    animationSpec = MotionGroup.TABS.spring(
+                        dampingRatio = 0.86f,
+                        stiffness = 500f,
                     )
                 )
             )

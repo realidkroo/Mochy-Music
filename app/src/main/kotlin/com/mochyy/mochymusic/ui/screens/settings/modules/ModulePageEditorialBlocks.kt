@@ -9,7 +9,6 @@ import android.util.LruCache
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -133,9 +132,11 @@ import com.mochyy.mochymusic.ui.menu.YouTubeAlbumMenu
 import com.mochyy.mochymusic.ui.menu.YouTubeArtistMenu
 import com.mochyy.mochymusic.ui.menu.YouTubePlaylistMenu
 import com.mochyy.mochymusic.ui.menu.YouTubeSongMenu
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.artist.ArtistBanner
 import com.mochyy.mochymusic.ui.screens.artist.ArtistName
 import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.makeTimeString
@@ -280,7 +281,7 @@ internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContex
                     .background(Color.White.copy(alpha = 0.14f))
                     .border(0.6.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(50))
                     .padding(horizontal = 6.dp)
-                    .animateContentSize(),
+                    .animateContentSize(tween()),
             ) {
                 pillActions.forEach { action ->
                     val icon = when (action) {
@@ -760,9 +761,9 @@ private fun HeroPortraitCard(
             .width(238.dp)
             .aspectRatio(0.73f)
             .homeSharedElement(coverTransitionKey(pick.item), corner, pick.item.thumbnail)
-            .clip(RoundedCornerShape(corner))
+            .clip(ExactCornerShape(corner))
             .background(Color(0xFF1A1A1E))
-            .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(corner))
+            .border(0.5.dp, Color.White.copy(alpha = 0.14f), ExactCornerShape(corner))
             .combinedClickable(onClick = onClick, onLongClick = onMenu),
     ) {
         if (pick.isMadeForYouMesh) {
@@ -929,7 +930,7 @@ private fun LocalItemShelfCard(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .homeSharedElement(localTransitionKey(item), corner, item.thumbnailUrl)
-                .clip(if (isArtist) CircleShape else RoundedCornerShape(corner))
+                .clip(if (isArtist) CircleShape else ExactCornerShape(corner))
                 .background(Color.White.copy(alpha = 0.06f)),
         )
         Spacer(Modifier.height(6.dp))
@@ -967,7 +968,7 @@ private fun StandardShelfCard(
     val isVideo = (item as? SongItem)?.isVideoSong == true
     val isArtist = item is ArtistItem
     val cardW = if (isVideo) 220.dp else width
-    val artShape = if (isArtist) CircleShape else RoundedCornerShape(corner)
+    val artShape = if (isArtist) CircleShape else ExactCornerShape(corner)
     val subtitle = catalogSubtitle(item)
     val req = rememberBoundedImageRequest(item.thumbnail, if (isVideo) 480 else 360)
     Column(
@@ -1291,7 +1292,7 @@ private fun MoodSleeveCard(
     Box(
         modifier = modifier
             .aspectRatio(aspect)
-            .clip(RoundedCornerShape(corner))
+            .clip(ExactCornerShape(corner))
             .background(stripe)
             .clickable(onClick = onClick),
     ) {
@@ -1338,7 +1339,7 @@ private fun MoodTileCard(item: MoodAndGenres.Item, width: Dp, corner: Dp, onClic
         modifier = Modifier
             .width(width)
             .height(82.dp)
-            .clip(RoundedCornerShape(corner))
+            .clip(ExactCornerShape(corner))
             .background(Brush.linearGradient(listOf(stripe, stripe.copy(alpha = 0.58f))))
             .clickable(onClick = onClick)
             .padding(12.dp),

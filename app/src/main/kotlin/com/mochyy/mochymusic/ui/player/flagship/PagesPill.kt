@@ -2,7 +2,6 @@ package com.mochyy.mochymusic.ui.player.flagship
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -49,6 +48,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.BehindDimPeak
 import com.mochyy.mochymusic.ui.player.CardMorphState
 import com.mochyy.mochymusic.ui.player.PlayerCardLook
@@ -71,7 +73,7 @@ internal val PillIconSize = 12.5.dp
 private val PillLit = Color.White.copy(alpha = 0.2f)
 
 // the button coming away from the pill runs on its own clock, the page's spring is far too quick at its start
-private val PillAwaySpec = tween<Float>(durationMillis = 180, easing = FastOutSlowInEasing)
+private val PillAwaySpec by curved(MotionGroup.TABS) { MotionGroup.TABS.tween<Float>(durationMillis = 180, easing = FastOutSlowInEasing) }
 
 // lyrics sits first in the pill, so it's on the left unless the layout runs right to left
 internal fun pillHalfOnLeft(page: PlayerPage, layoutDirection: LayoutDirection): Boolean =

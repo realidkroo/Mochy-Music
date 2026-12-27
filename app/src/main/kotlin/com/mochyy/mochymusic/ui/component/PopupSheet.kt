@@ -5,7 +5,6 @@ package com.mochyy.mochymusic.ui.component
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -87,11 +86,14 @@ import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
 import com.mochyy.mochymusic.ui.player.menu.MenuSurface
 import com.mochyy.mochymusic.ui.player.menu.resolvedSheetRowSurface
 import com.mochyy.mochymusic.ui.player.menu.resolvedSheetSurface
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
+import com.mochyy.mochymusic.ui.theme.LookShapes
+import com.mochyy.mochymusic.ui.theme.MaxRoundness
+import com.mochyy.mochymusic.ui.theme.rounded
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 
 // backing state for a popup sheet stack, three composition local copies exist so menus, info pages and overlays like donate don't fight over one showing slot
@@ -276,8 +278,9 @@ private val TabletBreakpoint = 600.dp
 /** Leaves this much of the screen visible above the sheet - status bar, zoomed-out app behind. */
 private const val MaxSheetHeightFraction = 0.86f
 
-// one iOS-calibrated spring for every transition in this file: crisp settle, zero overshoot, preserves drag velocity, and tiny visibility threshold so the tail never hitches
-private val PopupSpring = com.mochyy.mochymusic.ui.utils.MochyMotion.Sheet
+// the sheets' curve from the customize page, coming up and leaving; both keep the finger's speed
+private val PopupSpring get() = com.mochyy.mochymusic.ui.utils.MochyMotion.Sheet
+private val PopupAwaySpring get() = com.mochyy.mochymusic.ui.utils.MochyMotion.SheetAway
 
 /** How much the app behind every sheet zooms out. */
 private const val BackdropRecede = 0.08f
@@ -327,7 +330,7 @@ fun PopupSheetHost(
                     val scale = 1f - BackdropRecede * p
                     scaleX = scale
                     scaleY = scale
-                    shape = PopupBackdropShapes[(p * PopupBackdropMaxStep + 0.5f).toInt()]
+                    shape = PopupBackdropShapes[(p * PopupBackdropStep * LookShapes.roundness + 0.5f).toInt().coerceAtMost(PopupBackdropShapes.lastIndex)]
                     clip = p > 0f
                     // only check player progress while a popup sheet is actually moving
                     val moving = p > 0f && p < 1f
@@ -367,10 +370,10 @@ fun PopupSheetHost(
 }
 
 /** Phone/tablet geometry shared by every frame in a stack. */
-// Pre-allocated rounded shapes (0dp..28dp in 0.5dp steps) so popup open/close never allocates shapes per frame.
-private const val PopupBackdropMaxStep = 56
-private val PopupBackdropShapes = Array(PopupBackdropMaxStep + 1) { step ->
-    RoundedCornerShape((step * 0.5f).dp)
+// the app behind a sheet rounds up to 28dp in half dp steps, or as far as the rounding slider takes it; made ahead so no frame makes a shape
+private const val PopupBackdropStep = 56
+private val PopupBackdropShapes = Array((PopupBackdropStep * MaxRoundness).toInt() + 1) { step ->
+    androidx.compose.foundation.shape.RoundedCornerShape((step * 0.5f).dp)
 }
 
 @Immutable
@@ -473,7 +476,7 @@ private class FrameMotion(
     private fun run(target: Float, velocity: Float, onEnd: () -> Unit) {
         job?.cancel()
         job = scope.launch {
-            animate(frame.offset, target, velocity, PopupSpring) { value, _ -> frame.offset = value }
+            animate(frame.offset, target, velocity, if (exiting) PopupAwaySpring else PopupSpring) { value, _ -> frame.offset = value }
             onEnd()
         }
     }
@@ -645,7 +648,7 @@ private fun BoxWithConstraintsScope.PopupSheetFrame(
     val effectiveFloating = metrics.floating || tooShortForPortrait
     val centred = metrics.isTablet && !effectiveFloating
     val customCorner = activeSheet?.sheet?.corner
-    val shape = remember(centred, effectiveFloating, customCorner) { sheetSurfaceShape(centred, effectiveFloating, customCorner) }
+    val shape = remember(centred, effectiveFloating, customCorner, LookShapes.roundness) { sheetSurfaceShape(centred, effectiveFloating, customCorner) }
     val minHeight = if (centred || frame.fixedPortraitAspect != null) 0.dp else with(LocalDensity.current) { frame.minHeightPx.toDp() }
     val imeBottomPx = WindowInsets.ime.getBottom(LocalDensity.current).toFloat()
 
@@ -687,9 +690,12 @@ private fun BoxWithConstraintsScope.PopupSheetFrame(
                     scaleY = scale * com.mochyy.mochymusic.ui.theme.glitchScaleY(q)
                     alpha = depthAlpha * com.mochyy.mochymusic.ui.theme.flickerOf(q)
                 } else {
-                    translationY = baseY + frame.offset * metrics.travel(size.height)
+                    val slide = frame.offset * metrics.travel(size.height)
+                    // a bounce past the top stretches a sheet that stands on the screen's edge, lifting it would open a gap under it
+                    val stretch = if (slide < 0f && !centred && !effectiveFloating && size.height > 0f) -slide / size.height else 0f
+                    translationY = baseY + slide
                     scaleX = scale
-                    scaleY = scale
+                    scaleY = scale * (1f + stretch)
                     alpha = depthAlpha
                 }
                 transformOrigin = TransformOrigin(0.5f, 0f)
@@ -736,19 +742,12 @@ private fun BoxWithConstraintsScope.PopupSheetFrame(
     }
 }
 
-private fun sheetSurfaceShape(isTablet: Boolean, floating: Boolean, customCorner: Dp? = null): Shape =
-    if (floating) {
-        RoundedCornerShape(customCorner ?: FloatingCorner)
-    } else {
-        val top = customCorner ?: if (isTablet) 28.dp else 24.dp
-        val bottom = if (isTablet) (customCorner ?: 28.dp) else 0.dp
-        RoundedCornerShape(
-            topStart = top,
-            topEnd = top,
-            bottomStart = bottom,
-            bottomEnd = bottom,
-        )
-    }
+// a look's own sheet corner stays as the look has it, mochy's follow the rounding slider
+private fun sheetSurfaceShape(isTablet: Boolean, floating: Boolean, customCorner: Dp? = null): Shape {
+    val corner = customCorner ?: (if (floating || isTablet) FloatingCorner else 24.dp).rounded()
+    val foot = if (floating || isTablet) corner else 0.dp
+    return ExactCornerShape(topStart = corner, topEnd = corner, bottomEnd = foot, bottomStart = foot)
+}
 
 @Composable
 private fun BoxWithConstraintsScope.sheetSizeModifier(

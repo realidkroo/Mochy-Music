@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.palette.graphics.Palette
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
@@ -95,7 +96,7 @@ fun MochyTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = typography,
-        shapes = if (LookShapes.square) SquareShapes else DefaultShapes,
+        shapes = materialShapes(),
     ) {
         // material put its ripple here; a theme that flickers taps puts its flash on every plain tap instead
         if (look?.flickerPress == true) {
@@ -139,14 +140,21 @@ fun Bitmap.extractGradientColors(): List<Color> {
 
 private val DefaultShapes = Shapes()
 
-// material's own cards, sheets, fields and dialogs under a theme that squares every corner
-private val SquareShapes = Shapes(
-    extraSmall = RoundedCornerShape(0),
-    small = RoundedCornerShape(0),
-    medium = RoundedCornerShape(0),
-    large = RoundedCornerShape(0),
-    extraLarge = RoundedCornerShape(0),
-)
+// material's own cards, sheets, fields and dialogs, with the same rounding as mochy's
+@Composable
+private fun materialShapes(): Shapes {
+    val by = LookShapes.roundness
+    return remember(by) {
+        if (by == 1f) return@remember DefaultShapes
+        Shapes(
+            extraSmall = RoundedCornerShape(4.dp),
+            small = RoundedCornerShape(8.dp),
+            medium = RoundedCornerShape(12.dp),
+            large = RoundedCornerShape(16.dp),
+            extraLarge = RoundedCornerShape(28.dp),
+        )
+    }
+}
 
 // a look's theme colours laid over mochy's dark scheme, each one it leaves out stays mochy's
 private fun ColorScheme.withLook(look: ActiveTheme?): ColorScheme {

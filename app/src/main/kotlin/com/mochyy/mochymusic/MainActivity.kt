@@ -20,7 +20,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -51,8 +50,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -72,10 +69,13 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import com.mochyy.mochymusic.ui.component.lookScreen
 import com.mochyy.mochymusic.ui.component.lookTransitionGlitch
 import androidx.compose.ui.draw.drawWithCache
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.isWideLayout
 import com.mochyy.mochymusic.link.isTelevision
 import com.mochyy.mochymusic.ui.utils.stableSystemBars
@@ -464,6 +464,7 @@ class MainActivity : ComponentActivity() {
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             com.mochyy.mochymusic.ui.component.claimContainerTransformAt(androidx.compose.ui.geometry.Offset(ev.x, ev.y))
+            com.mochyy.mochymusic.ui.component.OpenSwipeRow.touchedAt(androidx.compose.ui.geometry.Offset(ev.x, ev.y))
         }
         return selection.dispatch(ev)
     }
@@ -946,7 +947,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val stretch = androidx.compose.foundation.LocalOverscrollFactory.current
                 CompositionLocalProvider(
+                    androidx.compose.foundation.LocalOverscrollFactory provides
+                        if (com.mochyy.mochymusic.ui.utils.AppMotion.edgeBounce) com.mochyy.mochymusic.ui.utils.EdgeBounceFactory else stretch,
                     androidx.compose.ui.platform.LocalHapticFeedback provides mochyHaptics,
                     com.mochyy.mochymusic.ui.component.LocalMochyHaptics provides mochyHaptics,
                     com.mochyy.mochymusic.ui.component.LocalSongSelection provides selection,
@@ -1432,6 +1436,7 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         Modifier.weight(1f)
                                     }
+                                    com.mochyy.mochymusic.ui.component.BridgedBack {
                                     NavHost(
                                         navController = navController,
                                         startDestination = when (tabOpenedFromShortcut ?: defaultOpenTab) {
@@ -1500,6 +1505,7 @@ class MainActivity : ComponentActivity() {
                                             activity = this@MainActivity,
                                             snackbarHostState = snackbarHostState
                                         )
+                                    }
                                     }
                                     }
                                     }
@@ -1707,7 +1713,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // copies the animation, element blur and cover rounding settings where draw code and the animation scale read them, the moment they're saved
+    // copies the animation, element blur and rounding settings where draw code and the animation scale read them, the moment they're saved
     private fun followLookSettings() {
         lifecycleScope.launch {
             dataStore.data
@@ -1717,6 +1723,11 @@ class MainActivity : ComponentActivity() {
                         speed = prefs[com.mochyy.mochymusic.constants.AnimationSpeedKey] ?: 1f,
                         elementBlur = prefs[com.mochyy.mochymusic.constants.ElementBlurKey] ?: true,
                         coverRadius = prefs[com.mochyy.mochymusic.constants.ThumbnailCornerRadiusKey] ?: 25f,
+                        rounding = prefs[com.mochyy.mochymusic.constants.AppRoundingKey]
+                            ?: prefs[com.mochyy.mochymusic.constants.ThumbnailCornerRadiusKey] ?: 25f,
+                        curves = prefs[com.mochyy.mochymusic.constants.MotionCurvesKey],
+                        pageFollows = prefs[com.mochyy.mochymusic.constants.PageFollowsFingerKey] ?: true,
+                        edgeBounce = prefs[com.mochyy.mochymusic.constants.EdgeBounceKey] ?: true,
                     )
                 }
                 .distinctUntilChanged()
@@ -1724,15 +1735,28 @@ class MainActivity : ComponentActivity() {
                     com.mochyy.mochymusic.ui.utils.AppMotion.enabled = look.animations
                     com.mochyy.mochymusic.ui.utils.AppMotion.speed = look.speed
                     com.mochyy.mochymusic.ui.utils.AppMotion.elementBlur = look.elementBlur
+                    com.mochyy.mochymusic.ui.utils.AppMotion.pageFollows = look.pageFollows
+                    com.mochyy.mochymusic.ui.utils.AppMotion.edgeBounce = look.edgeBounce
                     val r = look.coverRadius.coerceIn(0f, 45f)
                     com.mochyy.mochymusic.ui.component.HomeCardCornerRadius = r.dp
                     com.mochyy.mochymusic.constants.GridThumbnailCornerRadius = (r * 0.6f).coerceIn(0f, 28f).dp
                     com.mochyy.mochymusic.constants.ThumbnailCornerRadius = (r * 0.35f).coerceIn(0f, 16f).dp
+                    com.mochyy.mochymusic.ui.theme.LookShapes.setRounding(look.rounding)
+                    com.mochyy.mochymusic.ui.motion.MotionCurves.load(look.curves)
                 }
         }
     }
 
-    private data class LookSettings(val animations: Boolean, val speed: Float, val elementBlur: Boolean, val coverRadius: Float)
+    private data class LookSettings(
+        val animations: Boolean,
+        val speed: Float,
+        val elementBlur: Boolean,
+        val coverRadius: Float,
+        val rounding: Float,
+        val curves: String?,
+        val pageFollows: Boolean,
+        val edgeBounce: Boolean,
+    )
 
     // people who had the old lyrics shader switch off land on the matching shaderless lyric style, once
     private fun moveOffOldLyricsShaderSwitch() {

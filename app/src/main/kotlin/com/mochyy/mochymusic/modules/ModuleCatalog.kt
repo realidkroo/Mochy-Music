@@ -67,6 +67,7 @@ class ModuleCatalog @Inject constructor() {
         "metadata", "info" -> ModuleFeature.Metadata
         "effects", "fx", "dsp", "mixer" -> ModuleFeature.AudioProcessor
         "integration", "account", "sync" -> ModuleFeature.Integration
+        "crossmix", "mix", "automix" -> ModuleFeature.Crossmix
         else -> null
     }
 
