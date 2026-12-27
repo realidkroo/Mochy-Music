@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- one triangle of the bold row's skip button; back is it mirrored -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="28.56dp"
+    android:viewportWidth="57.51"
+    android:viewportHeight="68.44">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6.690 0.647L55.408 30.474A4.395 4.395 0 0 1 55.408 37.971L6.690 67.798A4.395 4.395 0 0 1 0.000 64.050L0.000 4.395A4.395 4.395 0 0 1 6.690 0.647Z" />
+</vector>

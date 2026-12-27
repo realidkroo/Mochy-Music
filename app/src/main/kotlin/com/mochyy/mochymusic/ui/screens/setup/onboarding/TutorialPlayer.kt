@@ -241,7 +241,7 @@ internal fun TutorialPlayer(
         }
     }
     val backgroundStyle by rememberEnumPreference(FlagshipBackgroundStyleKey, PlayerBackgroundStyle.AMBIENT)
-    val transportLayout by rememberEnumPreference(FlagshipTransportLayoutKey, FlagshipTransportLayout.THREE)
+    val transportLayout by rememberEnumPreference(FlagshipTransportLayoutKey, FlagshipTransportLayout.Default)
     val ambient = rememberAmbientColors()
     FollowPicture(ambient, song.cover)
     val statusTop = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()

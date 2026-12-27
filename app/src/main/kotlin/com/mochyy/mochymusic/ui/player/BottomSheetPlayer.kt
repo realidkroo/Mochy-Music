@@ -385,7 +385,7 @@ private fun PlayerSheet(
     var turntableBackground by rememberEnumPreference(PlayerBackgroundStyleKey, PlayerBackgroundStyle.COVER_GRADIENT)
     var flagshipBackground by rememberEnumPreference(FlagshipBackgroundStyleKey, PlayerBackgroundStyle.AMBIENT)
     val backgroundStyle = if (isFlagship) flagshipBackground else turntableBackground
-    var transportLayout by rememberEnumPreference(FlagshipTransportLayoutKey, FlagshipTransportLayout.THREE)
+    var transportLayout by rememberEnumPreference(FlagshipTransportLayoutKey, FlagshipTransportLayout.Default)
     // the colours the flagship's backdrop and cover fade drift between
     val ambient = rememberAmbientColors()
     // what sits under the play buttons: the card deck or the volume bar

@@ -99,7 +99,7 @@ fun FlagshipTransportRow(
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val transportState by playerConnection.uiState.transportState.collectAsState()
-    val shapes = rememberTransportShapes(small = layout != FlagshipTransportLayout.THREE)
+    val shapes = rememberTransportShapes(layout.cut)
 
     val holdSpeed = remember(playerConnection) { HoldSpeed { playerConnection.player } }
     // a hold that outlives the row (the player closed under the finger) still lets go
@@ -122,7 +122,7 @@ fun FlagshipTransportRow(
         val fiveSkipTouch = minOf(if (compact) 42.dp else TenSkipTouch, maxWidth * 0.145f).coerceAtLeast(32.dp)
         val fiveOuterTouch = minOf(if (compact) 40.dp else 56.dp, maxWidth * 0.145f).coerceAtLeast(32.dp)
         when (layout) {
-            FlagshipTransportLayout.THREE -> {
+            FlagshipTransportLayout.BOLD, FlagshipTransportLayout.THREE -> {
                 SlotRow(ThreeCentres) {
                     SkipButton(
                         shapes = shapes, unit = unit, backwards = true,
@@ -631,8 +631,8 @@ private fun RepeatIcon(size: DpSize, spin: () -> Float = { 0f }) {
 // a layout drawn small and still, for the editor's controls sheet
 @Composable
 fun TransportLayoutPreview(layout: FlagshipTransportLayout, modifier: Modifier = Modifier) {
-    val five = layout != FlagshipTransportLayout.THREE
-    val shapes = rememberTransportShapes(small = five)
+    val five = layout.hasOuterButtons
+    val shapes = rememberTransportShapes(layout.cut)
     val still = remember { PlayGlyphState(playing = false) }
     val unit = 0.2.dp
     Row(
@@ -643,7 +643,7 @@ fun TransportLayoutPreview(layout: FlagshipTransportLayout, modifier: Modifier =
         when (layout) {
             FlagshipTransportLayout.TEN_SECONDS -> TenSecondsIcon(DpSize(unit * TenIconWidth, unit * TenIconHeight))
             FlagshipTransportLayout.QUEUE_REPEAT -> QueueIcon(DpSize(unit * QueueIconSize, unit * QueueIconSize))
-            FlagshipTransportLayout.THREE -> {}
+            FlagshipTransportLayout.BOLD, FlagshipTransportLayout.THREE -> {}
         }
         StillSkip(shapes, unit, backwards = true)
         if (five) {
@@ -665,7 +665,7 @@ fun TransportLayoutPreview(layout: FlagshipTransportLayout, modifier: Modifier =
         when (layout) {
             FlagshipTransportLayout.TEN_SECONDS -> TenSecondsIcon(DpSize(unit * TenIconWidth, unit * TenIconHeight))
             FlagshipTransportLayout.QUEUE_REPEAT -> RepeatIcon(DpSize(unit * RepeatIconWidth, unit * RepeatIconHeight))
-            FlagshipTransportLayout.THREE -> {}
+            FlagshipTransportLayout.BOLD, FlagshipTransportLayout.THREE -> {}
         }
     }
 }
@@ -673,8 +673,8 @@ fun TransportLayoutPreview(layout: FlagshipTransportLayout, modifier: Modifier =
 // the row at the live player's own size and spacing, still and playing, for setup's tutorial where there's no song to read
 @Composable
 internal fun TransportStill(layout: FlagshipTransportLayout, modifier: Modifier = Modifier) {
-    val five = layout != FlagshipTransportLayout.THREE
-    val shapes = rememberTransportShapes(small = five)
+    val five = layout.hasOuterButtons
+    val shapes = rememberTransportShapes(layout.cut)
     val playing = remember { PlayGlyphState(playing = true) }
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val unit = (maxWidth / DesignWidth).coerceIn(0.18.dp, 0.42.dp)

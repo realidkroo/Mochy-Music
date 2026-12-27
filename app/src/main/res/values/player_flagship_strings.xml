@@ -21,6 +21,7 @@
     <string name="flagship_volume">Volume</string>
 
     <!-- the flagship's controls sheet in the player editor -->
+    <string name="flagship_layout_bold">Bold back, play, next</string>
     <string name="flagship_layout_three">Back, play, next</string>
     <string name="flagship_layout_three_caption">Three big buttons, nothing round them</string>
     <string name="flagship_layout_ten">With 10 second skips</string>
