@@ -159,27 +159,19 @@ private class BandPlan {
             band.end = if (i + 1 < count) starts[i + 1] else length
             val strongest = 0.57735f * radiusAt(band.end) / band.k + 0.5f
             band.preSigma = (strongest * PreBlurOfSigma).takeIf { it >= MinPreSigma } ?: 0f
-            var before = 0f
             var after = 0f
             for (j in 0..16) {
                 val a = band.start + (band.end - band.start) * j / 16f
-                val r = reach(radiusAt(a), band.k, band.preSigma)
-                before = max(before, r - (a - band.start))
-                after = max(after, a + r - band.end)
+                after = max(after, a + reach(radiusAt(a), band.k, band.preSigma) - band.end)
             }
             if (band.k >= 4 || count == 1) {
                 // quarter-res and single-band blurs are tiny, so recording the full box keeps one fixed layer size
                 band.captureStart = 0f
                 band.captureEnd = length
-            } else if (band.k == 2) {
-                // half-res top band of a tall frost only records its needed top stretch, snapped to coarse chunks to reuse render targets
+            } else {
+                // only as far as its taps read, in coarse steps to reuse render targets: rounded up to half the box, the cover's frost blurred five times too much at full size on every clip frame
                 band.captureStart = 0f
                 band.captureEnd = minOf(length, ceil((band.end + after) / CaptureGrid) * CaptureGrid)
-            } else {
-                // full-res sharp band always starts at 0 and buckets its end to halves of length
-                val half = ceil(length * 0.5f)
-                band.captureStart = 0f
-                band.captureEnd = if (band.end + after <= half) half else length
             }
         }
     }
