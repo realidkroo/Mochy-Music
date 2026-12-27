@@ -569,7 +569,7 @@ fun MorphingCover(
         val miniHeight = pillFrame.height
         val miniArtHeight = 48.dp * miniScale
         // 8dp in from the pill's edge like its top and bottom, so the cover lines up with the nav bar's frist tab highlight
-        val miniArtX = pillFrame.start + 8.dp
+        val miniArtX = pillFrame.start + pillFrame.lead + 8.dp
         val miniArtY = (miniHeight - miniArtHeight) / 2
 
         val miniPlaySize = 36.dp * miniScale
@@ -779,14 +779,14 @@ fun MorphingCover(
         )
 
         // a look's own mini player draws in the pill in place of mochy's words and buttons; the cover stays mochy's, so it still grows into the player
-        val moduleMini = com.mochyy.mochymusic.modules.skin.ActiveSkin.mini?.takeIf { !pillFrame.merged }
+        val moduleMini = com.mochyy.mochymusic.modules.skin.ActiveSkin.mini?.takeIf { !pillFrame.merged }?.on(pillFrame.place)
         if (moduleMini != null) {
             val miniTextStartDp = with(density) { endpointsPx.miniTextXPx().toDp() }
             com.mochyy.mochymusic.ui.player.styles.ModuleMiniPlayer(
                 mini = moduleMini,
                 carousel = carousel,
                 progress = progressProvider,
-                space = com.mochyy.mochymusic.ui.player.styles.MiniPillSpace(pillFrame.start, pillFrame.end, pillFrame.height, miniTextStartDp),
+                space = com.mochyy.mochymusic.ui.player.styles.MiniPillSpace(pillFrame.start, pillFrame.end, pillFrame.height, miniTextStartDp, pillFrame.lead),
             )
         }
 

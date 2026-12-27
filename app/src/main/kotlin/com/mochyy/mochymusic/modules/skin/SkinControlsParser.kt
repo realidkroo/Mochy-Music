@@ -226,7 +226,18 @@ internal object SkinControlsParser {
         damping = o.number("damping", 0.78f, 0.4f, 1f),
         rows = popupRows(o.block("rows")),
         liquid = o.number("liquid", 0f, 0f, 1f),
+        held = (o["held"] as? JsonObject)?.let(::heldCard),
     ).takeIf { it.menus == PopupShow.Popup || it.pages == PopupShow.Popup }
+
+    private fun heldCard(o: JsonObject) = SkinHeldCard(
+        fill = o.color("fill") ?: SkinColor.Fixed(androidx.compose.ui.graphics.Color(0xFF1C1C1E)),
+        corner = o.dp("corner", 28f, 0f, 44f),
+        gap = o.dp("gap", 12f, 0f, 28f),
+        padding = o.dp("padding", 16f, 6f, 28f),
+        cover = o.dp("cover", 88f, 40f, 140f),
+        coverCorner = o.dp("coverCorner", 12f, 0f, 40f),
+        dim = o.number("dim", 0.5f, 0f, 0.85f),
+    )
 
     private fun popupRows(o: JsonObject) = SkinPopupRows(
         height = o.dp("height", 44f, 40f, 64f),
@@ -240,6 +251,7 @@ internal object SkinControlsParser {
         ink = o.color("ink"),
         press = o.color("press") ?: SkinColor.Chip,
         line = o.color("line"),
+        lineRoom = o.dp("lineRoom", 11f, 4f, 28f),
         tiles = when (o.string("tiles")?.lowercase()) {
             "rows" -> PopupTiles.Rows
             "cards" -> PopupTiles.Cards

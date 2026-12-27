@@ -96,7 +96,11 @@ enum class SkinFlag(val key: String) {
     LyricsPage("@lyricsPage"),
     QueuePage("@queuePage"),
     /** the page's controls have slid away */
-    ControlsHidden("@controlsHidden");
+    ControlsHidden("@controlsHidden"),
+    /** songs like these keep coming once the queue runs out */
+    Autoplay("@autoplay"),
+    /** songs flow into each other instead of stopping in between */
+    Mix("@mix");
 
     companion object {
         fun of(key: String): SkinFlag? {

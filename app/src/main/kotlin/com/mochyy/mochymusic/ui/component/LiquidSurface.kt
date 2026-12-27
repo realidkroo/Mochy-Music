@@ -38,12 +38,20 @@ import kotlinx.coroutines.launch
 class LiquidTouch(private val scope: CoroutineScope) {
     private val pressed = Animatable(0f)
     private val pulled = Animatable(Offset.Zero, Offset.VectorConverter)
+    private val trailed = Animatable(Offset.Zero, Offset.VectorConverter)
 
     /** 0 to 1, a touch past it as it springs */
     val press: Float get() = pressed.value
 
     /** in px, already held back the further it goes */
     val pull: Offset get() = pulled.value
+
+    /** the same pull a moment later, for a second piece that's towed along; only moves once [tows] is set */
+    val trail: Offset get() = trailed.value
+    var tows = false
+
+    /** how much of the finger's way it goes before the band starts to hold it back */
+    var give = BandGive
 
     // what a scroll that ran out has pulled so far, kept here so a recomposition mid-drag doesn't lose it
     internal var leftover = 0f
@@ -54,14 +62,20 @@ class LiquidTouch(private val scope: CoroutineScope) {
 
     /** follows the finger, giving less and less towards [most] */
     fun pullTo(finger: Offset, most: Float) {
-        scope.launch { pulled.snapTo(heldBack(finger, most)) }
+        val held = heldBack(finger, most, give)
+        scope.launch { pulled.snapTo(held) }
+        if (tows) scope.launch { trailed.animateTo(held, TowSpring) }
     }
 
     fun letGo(velocity: Offset = Offset.Zero) {
         scope.launch { pressed.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 320f)) }
-        scope.launch { pulled.animateTo(Offset.Zero, spring(dampingRatio = 0.42f, stiffness = 260f), velocity) }
+        scope.launch { pulled.animateTo(Offset.Zero, spring(dampingRatio = if (tows) 0.68f else 0.42f, stiffness = 260f), velocity) }
+        if (tows) scope.launch { trailed.animateTo(Offset.Zero, TowSpring) }
     }
 }
+
+private const val BandGive = 0.55f
+private val TowSpring = spring<Offset>(dampingRatio = 0.72f, stiffness = 340f)
 
 @Composable
 internal fun rememberLiquidTouch(): LiquidTouch {
@@ -70,15 +84,15 @@ internal fun rememberLiquidTouch(): LiquidTouch {
 }
 
 // the same curve as a rubber band: free at first, never past the end
-private fun heldBack(finger: Offset, most: Float): Offset {
+private fun heldBack(finger: Offset, most: Float, give: Float): Offset {
     val far = finger.getDistance()
     if (far < 0.5f || most <= 0f) return Offset.Zero
-    return finger * (most * (1f - 1f / (far / most * 0.55f + 1f)) / far)
+    return finger * (most * (1f - 1f / (far / most * give + 1f)) / far)
 }
 
 /** swells under a finger and leans after it, without taking the tap or the scroll from what's inside */
 internal fun Modifier.liquidPress(touch: LiquidTouch, enabled: () -> Boolean = { true }, most: Dp = 26.dp): Modifier = this
-    .graphicsLayer { stretch(touch, swell = 0.09f, follow = 0.45f) }
+    .graphicsLayer { stretch(touch, swell = PressSwell, follow = 0.45f) }
     .pointerInput(touch) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -100,7 +114,7 @@ internal fun Modifier.liquidPress(touch: LiquidTouch, enabled: () -> Boolean = {
     }
 
 // drags the whole panel about: a scroll that has run out pulls it too, and a drag far enough away calls [onFar] when it's let go
-internal fun Modifier.liquidDrag(touch: LiquidTouch, enabled: () -> Boolean, most: Dp = 90.dp, far: Dp = 140.dp, onFar: () -> Unit): Modifier = this
+internal fun Modifier.liquidDrag(touch: LiquidTouch, enabled: () -> Boolean, most: Dp = 90.dp, far: Dp = 140.dp, onStart: () -> Unit = {}, onFar: () -> Unit): Modifier = this
     .nestedScroll(LeftoverPull(touch, enabled, most))
     .pointerInput(touch) {
         awaitEachGesture {
@@ -112,6 +126,7 @@ internal fun Modifier.liquidDrag(touch: LiquidTouch, enabled: () -> Boolean, mos
                 change.consume()
                 moved = over
             } ?: return@awaitEachGesture
+            onStart()
             touch.hold()
             touch.pullTo(moved, most.toPx())
             val speed = VelocityTracker()
@@ -158,7 +173,7 @@ private data class LeftoverPull(val touch: LiquidTouch, val enabled: () -> Boole
 }
 
 // a fast flick would throw the panel clean off the screen before the spring caught it
-private const val LetGoSpeed = 0.25f
+internal const val LetGoSpeed = 0.25f
 
 /** longer along the pull and thinner across it, the way a drop goes, and bigger while pressed */
 internal fun GraphicsLayerScope.stretch(touch: LiquidTouch, swell: Float, follow: Float) {
@@ -173,6 +188,8 @@ internal fun GraphicsLayerScope.stretch(touch: LiquidTouch, swell: Float, follow
     translationY = pull.y * follow
 }
 
+/** how much bigger a button is under a finger */
+internal const val PressSwell = 0.09f
 private const val StretchAlong = 0.55f
 private const val StretchAcross = 0.3f
 
@@ -202,6 +219,8 @@ internal fun LiquidSurface(
     touch: LiquidTouch? = null,
     blurDp: Float = glass.blurDp,
     obscured: (() -> Boolean)? = null,
+    kind: (() -> Float)? = null,
+    blurShare: (() -> Float)? = null,
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     ModuleChromeGlass(
@@ -215,5 +234,7 @@ internal fun LiquidSurface(
         corner = corner,
         touch = touch,
         blurDp = blurDp,
+        kind = kind,
+        blurShare = blurShare,
     )
 }

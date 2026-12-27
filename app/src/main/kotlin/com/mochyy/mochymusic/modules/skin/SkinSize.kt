@@ -9,15 +9,15 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.floatOrNull
 
-/** [designWidth] the screen width in dp the part was laid out on, [scale] its own size, [scaleKey] a setting that changes it */
+/** [designWidth] the screen width in dp the part was laid out on, [scale] its own size, [scaleKey] a setting that changes it, [largest] how far a big screen may blow it up */
 @Immutable
-data class SkinSize(val designWidth: Float? = null, val scale: Float = 1f, val scaleKey: String? = null) {
+data class SkinSize(val designWidth: Float? = null, val scale: Float = 1f, val scaleKey: String? = null, val largest: Float = MaxFit) {
 
     val plain: Boolean get() = designWidth == null && scale == 1f && scaleKey == null
 
     /** what every dp and sp inside the part is multiplied by on a screen [screenWidthDp] wide */
     fun factor(screenWidthDp: Float, values: Map<String, String>): Float {
-        val fit = designWidth?.takeIf { screenWidthDp > 0f }?.let { (screenWidthDp / it).coerceIn(MinFit, MaxFit) } ?: 1f
+        val fit = designWidth?.takeIf { screenWidthDp > 0f }?.let { (screenWidthDp / it).coerceIn(MinFit, largest) } ?: 1f
         // a setting that isn't a number yet (a blank text field) leaves the part at its own scale
         val own = scaleKey?.let { values[it]?.trim()?.toFloatOrNull() }?.takeIf { it.isFinite() } ?: scale
         return fit * own.coerceIn(MinScale, MaxScale)
@@ -34,7 +34,7 @@ data class SkinSize(val designWidth: Float? = null, val scale: Float = 1f, val s
         internal fun of(o: JsonObject, scaleName: String = "scale"): SkinSize {
             val design = (o.float("designWidth") ?: o.float("fit"))?.coerceIn(200f, 1600f)
             val (scale, key) = scaleOf(o[scaleName])
-            return SkinSize(design, scale, key)
+            return SkinSize(design, scale, key, largest = (o.float("maxFit") ?: MaxFit).coerceIn(1f, MaxFit))
         }
 
         private fun scaleOf(element: JsonElement?): Pair<Float, String?> = when (element) {

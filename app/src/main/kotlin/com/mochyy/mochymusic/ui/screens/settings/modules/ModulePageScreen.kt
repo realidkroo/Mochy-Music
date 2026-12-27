@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
+import com.mochyy.mochymusic.ui.utils.isWideLayout
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -121,6 +122,8 @@ import com.mochyy.mochymusic.ui.player.share.song.SongShare
 import com.mochyy.mochymusic.ui.player.styles.ScaledContent
 import com.mochyy.mochymusic.ui.player.styles.adjustVolume
 import com.mochyy.mochymusic.ui.player.styles.applySafeAppSetting
+import com.mochyy.mochymusic.ui.player.styles.toggleAutoplay
+import com.mochyy.mochymusic.ui.player.styles.toggleMix
 import com.mochyy.mochymusic.ui.player.styles.iconForButton
 import com.mochyy.mochymusic.ui.player.styles.iconForSheet
 import com.mochyy.mochymusic.ui.player.video.VideoQualitySheet
@@ -349,6 +352,8 @@ internal fun ModulePage(
                 val feed = block.shownWith(entry.values) as? PageBlock.HomeFeed
                 if (feed == null) null else androidx.compose.runtime.key(index) { rememberHomeFeed(feed, blocks) }
             }
+            // a list page on a wide window stands in from both sides, level with the cover in its header
+            val blockInset = if (page.edgeToEdge && isWideLayout() && bodyBlocks.any { it.shownWith(entry.values) is PageBlock.DetailHeader }) DetailSideInset else 16.dp
             // art at the very top grows by itself, any other page just opens up over its first block
             val opensRoom = bodyBlocks.firstOrNull()?.shownWith(entry.values).let { it !is PageBlock.DetailHeader && it !is PageBlock.ArtistShowcase }
                 ScaledContent(scale) {
@@ -373,7 +378,7 @@ internal fun ModulePage(
                                 val isFullBleedBlock = block is PageBlock.DetailHeader || block is PageBlock.ArtistShowcase ||
                                     block is PageBlock.ExploreGrid || block is PageBlock.SearchLive
                                 Column(Modifier.fillMaxWidth().then(if (index == 0 && opensRoom) Modifier.pullRoom(pull) else Modifier)) {
-                                    Box(Modifier.fillMaxWidth().padding(horizontal = if (isFullBleedBlock) 0.dp else 16.dp)) {
+                                    Box(Modifier.fillMaxWidth().padding(horizontal = if (isFullBleedBlock) 0.dp else blockInset)) {
                                         PageSingleBlock(block, blocks, glass)
                                     }
                                     Spacer(Modifier.height(if (isFullBleedBlock) 4.dp else 10.dp))
@@ -727,6 +732,8 @@ internal fun rememberPageActionRunner(page: PageContext): (ActionTarget) -> Unit
                     ButtonKind.Like -> connection?.toggleLike()
                     ButtonKind.Shuffle -> connection?.toggleShuffle()
                     ButtonKind.Repeat -> connection?.toggleRepeat()
+                    ButtonKind.Autoplay -> scope.launch { toggleAutoplay(context, connection) }
+                    ButtonKind.Mix -> scope.launch { toggleMix(context) }
                     ButtonKind.Forward -> connection?.let { it.seekTo((it.player.currentPosition + 10_000L).coerceAtLeast(0L)) }
                     ButtonKind.Rewind -> connection?.let { it.seekTo((it.player.currentPosition - 10_000L).coerceAtLeast(0L)) }
                     ButtonKind.Forward30 -> connection?.let { it.seekTo((it.player.currentPosition + 30_000L).coerceAtLeast(0L)) }

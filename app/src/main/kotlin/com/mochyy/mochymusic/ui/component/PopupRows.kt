@@ -59,6 +59,10 @@ internal class PopupMenuScope(val opening: PopupOpening) {
     var isMenu by mutableStateOf(false)
     val rows: SkinPopupRows get() = opening.look.rows
 
+    /** what the held thing's card shows, handed over by the menu's own header */
+    var held by mutableStateOf<HeldItem?>(null)
+    val takesHeader: Boolean get() = opening.held != null
+
     @Composable
     fun color(color: SkinColor?): Color? = color?.onChrome(MaterialTheme.colorScheme.primary, opening.values)
 
@@ -210,6 +214,8 @@ internal fun MenuHeaderGap(height: Dp = SheetHeaderGap) {
     val menu = LocalPopupMenu.current
     when {
         menu == null -> Spacer(Modifier.height(height))
+        // the header is up in a card of its own
+        menu.takesHeader -> Unit
         menu.rows.header != PopupHeader.Hidden -> PopupLine(menu)
     }
 }
@@ -221,7 +227,7 @@ private fun PopupLine(menu: PopupMenuScope) {
     Spacer(
         Modifier
             .fillMaxWidth()
-            .height(if (line != null) 11.dp else 6.dp)
+            .height(if (line != null) menu.rows.lineRoom else 6.dp)
             .drawBehind {
                 if (line == null) return@drawBehind
                 val y = size.height / 2f

@@ -119,6 +119,8 @@ fun QueueScreen(
     onImmersiveChange: (Boolean) -> Unit = {},
     // off where the queue sits in a pane with no cover above it (the full video mode)
     showHeader: Boolean = true,
+    // off where the page already shows the song above the list
+    showPlaying: Boolean = true,
     // a module's page with controls of its own, like the lyrics take them
     controls: PageControls? = null,
     modifier: Modifier = Modifier,
@@ -140,7 +142,7 @@ fun QueueScreen(
     val trackInfo by playerConnection.uiState.trackInfo.collectAsState()
     val haptic = LocalHapticFeedback.current
 
-    val playerRows = remember(queueItems, currentIndex) { buildQueueRows(queueItems, currentIndex) }
+    val playerRows = remember(queueItems, currentIndex, showPlaying) { buildQueueRows(queueItems, currentIndex, showPlaying) }
 
     // the list's own copy while a drag is reordering it, moves land here straight away and reach the player once when the finger lifts so no player update can yank the rows mid drag
     var localRows by remember { mutableStateOf<List<QueueRow>?>(null) }
@@ -165,7 +167,7 @@ fun QueueScreen(
 
     val listState = rememberLazyListState(
         // open on now playing with history tucked above it, and the list keeps that header wher it is as songs move from one section into the next
-        initialFirstVisibleItemIndex = rows.indexOfFirst { it is QueueRow.Header && it.section == QueueSection.NOW_PLAYING }
+        initialFirstVisibleItemIndex = rows.indexOfFirst { it is QueueRow.Header && it.section != QueueSection.HISTORY }
             .coerceAtLeast(0),
     )
     val reorderState = rememberReorderableLazyListState(
@@ -527,7 +529,7 @@ private sealed interface QueueRow {
 }
 
 // splits the play order around the current sogn which gets a section of its own, rows keep each song's key as it moves so a song change slides the rows up a place, and hand queued songs lead the upcoming ones in their own next in queue section
-private fun buildQueueRows(items: List<QueueItemData>, currentIndex: Int): List<QueueRow> {
+private fun buildQueueRows(items: List<QueueItemData>, currentIndex: Int, showPlaying: Boolean): List<QueueRow> {
     val rows = ArrayList<QueueRow>(items.size + 4)
     // window uids are hashed down to an int, if two collide keep the lazy keys unique anyway rather than crash the list
     val usedKeys = HashSet<Any>(items.size * 2)
@@ -542,7 +544,7 @@ private fun buildQueueRows(items: List<QueueItemData>, currentIndex: Int): List<
         rows += QueueRow.Header(QueueSection.HISTORY)
         for (i in 0 until current) addSong(i, QueueSection.HISTORY)
     }
-    if (current >= 0) {
+    if (current >= 0 && showPlaying) {
         rows += QueueRow.Header(QueueSection.NOW_PLAYING)
         addSong(current, QueueSection.NOW_PLAYING)
     }

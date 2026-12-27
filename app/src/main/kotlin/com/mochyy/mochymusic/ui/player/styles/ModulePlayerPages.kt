@@ -50,7 +50,7 @@ internal fun StyleOrModuleLyricsPage(
     onCoveredChange: (Boolean) -> Unit,
     onSwitchSource: () -> Unit,
 ) {
-    val module = ActiveSkin.style?.takeIf { playerStyle == PlayerStyle.MODULE }
+    val module = ActiveSkin.style?.takeIf { playerStyle == PlayerStyle.MODULE }?.facingWindow()
     val page = module?.player?.lyricsPage
     if (module != null && page != null) {
         ModulePlayerPage(open, onClose, page, LyricsPageName, module, actions, onCoveredChange)
@@ -68,7 +68,7 @@ internal fun StyleOrModuleQueuePage(
     actions: StyleActions,
     onCoveredChange: (Boolean) -> Unit,
 ) {
-    val module = ActiveSkin.style?.takeIf { playerStyle == PlayerStyle.MODULE }
+    val module = ActiveSkin.style?.takeIf { playerStyle == PlayerStyle.MODULE }?.facingWindow()
     val page = module?.player?.queuePage
     if (module != null && page != null) {
         ModulePlayerPage(open, onClose, page, QueuePageName, module, actions, onCoveredChange)
@@ -143,23 +143,31 @@ private fun ModulePlayerPage(
                         modifier = Modifier
                             .fillMaxSize()
                             .then(if (page.scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                            .stableStatusBarsPadding()
+                            .then(if (page.side == null) Modifier.stableStatusBarsPadding() else Modifier)
                             .then(room)
-                            .padding(start = page.padding, end = page.padding, top = top),
+                            .padding(
+                                start = page.padding,
+                                end = page.padding + if (page.side == null) 0.dp else context.fixed(insets.end),
+                                top = if (page.side == null) top else 0.dp,
+                            ),
                         horizontalAlignment = page.align.horizontal,
                     ) {
                         ColumnBlocks(page.blocks, context, grow = !page.scroll)
                     }
                 }
-                if (strip == null || controls == null) {
-                    column(Modifier.navigationBarsPadding().padding(bottom = 16.dp))
-                } else {
-                    PageOverControls(
-                        controls = controls,
-                        page = { Box(Modifier.graphicsLayer { translationY = (1f - shown.value.coerceIn(0f, 1f)) * PageRise.toPx() }) { column(Modifier) } },
-                        strip = { SkinStrip(strip, context, insets) },
-                    )
+                // what stands beside the page is the player's own, so it holds still and only the rest rises
+                SkinBeside(context, insets) { room ->
+                    if (strip == null || controls == null) {
+                        column(Modifier.navigationBarsPadding().padding(bottom = 16.dp))
+                    } else {
+                        PageOverControls(
+                            controls = controls,
+                            page = { Box(Modifier.graphicsLayer { translationY = (1f - shown.value.coerceIn(0f, 1f)) * PageRise.toPx() }) { column(Modifier) } },
+                            strip = { SkinStrip(strip, context, room) },
+                        )
+                    }
                 }
+                SkinHeader(context, insets)
             }
         }
     }

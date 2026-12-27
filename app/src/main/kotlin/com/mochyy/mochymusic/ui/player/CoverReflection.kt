@@ -55,19 +55,7 @@ internal fun CoverReflection(
     steady: Boolean = false,
 ) {
     if (url == null) return
-    val context = LocalContext.current
-    val request = remember(context, url) {
-        ImageRequest.Builder(context)
-            .data(url.resize(ReflectionPx, ReflectionPx))
-            .allowHardware(false)
-            .transformations(BackdropBlurTransformation(radiusPx = ReflectionBlurPx))
-            .crossfade(false)
-            .size(CoilSize(ReflectionPx, ReflectionPx))
-            .build()
-    }
-    val picture by produceState<Bitmap?>(null, request) {
-        value = runCatching { context.imageLoader.execute(request).image?.toBitmap() }.getOrNull()
-    }
+    val picture = rememberReflectionPicture(url)
     val mesh = remember { ReflectionMesh() }
     Spacer(
         modifier = modifier.drawBehind {
@@ -77,6 +65,27 @@ internal fun CoverReflection(
             mesh.draw(this, bitmap, coverHeight(), magnify(), a, steady)
         },
     )
+}
+
+/** the cover small and already blurred, worked out once off the main thread; null until it's there */
+@Composable
+internal fun rememberReflectionPicture(url: String?): Bitmap? {
+    val context = LocalContext.current
+    val request = remember(context, url) {
+        url?.let {
+            ImageRequest.Builder(context)
+                .data(it.resize(ReflectionPx, ReflectionPx))
+                .allowHardware(false)
+                .transformations(BackdropBlurTransformation(radiusPx = ReflectionBlurPx))
+                .crossfade(false)
+                .size(CoilSize(ReflectionPx, ReflectionPx))
+                .build()
+        }
+    }
+    val picture by produceState<Bitmap?>(null, request) {
+        value = request?.let { runCatching { context.imageLoader.execute(it).image?.toBitmap() }.getOrNull() }
+    }
+    return picture
 }
 
 // reused every frame: the vertices and their colours are only rewritten, never reallocated

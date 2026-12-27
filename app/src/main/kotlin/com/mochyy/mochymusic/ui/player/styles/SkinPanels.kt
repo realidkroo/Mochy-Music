@@ -44,8 +44,11 @@ import com.mochyy.mochymusic.ui.component.ChromeSurface
 import com.mochyy.mochymusic.ui.component.GlassPillBackground
 import com.mochyy.mochymusic.ui.component.LiquidSurface
 import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
+import com.mochyy.mochymusic.ui.component.growsMenu
+import com.mochyy.mochymusic.ui.component.lendsIcon
 import com.mochyy.mochymusic.ui.component.liquidPress
 import com.mochyy.mochymusic.ui.component.rememberLiquidTouch
+import com.mochyy.mochymusic.ui.component.rememberPopupButton
 import com.mochyy.mochymusic.ui.component.rememberSurfaceGlass
 import kotlin.math.min
 
@@ -130,7 +133,11 @@ internal fun SkinBox(block: SkinBlock.Box, context: SkinContext, modifier: Modif
     val touch = if (lookGlass != null && target != null) rememberLiquidTouch() else null
     // while something in it is on its way from the mini player it's outside this box, clipping it would hide it until it lands
     val travelling = LocalPlayerMorph.current?.takeIf { remember(block) { block.carriesTravellers() } }
+    // the menu of a glass button, or of a small bare icon, grows out of the button itself
+    val opensMenus = target != null && !context.preview && (cfg != null || (block.width != null && block.height != null))
+    val button = if (opensMenus) rememberPopupButton(touch, if (colors.isEmpty()) null else gradient(colors, block.gradient), bare = cfg == null && colors.isEmpty()) else null
     val sized = modifier
+        .growsMenu(button)
         .then(if (touch != null) Modifier.liquidPress(touch, enabled = { !context.preview && interactive() }) else Modifier)
         .then(block.width?.let { Modifier.width(it) } ?: if (inRow) Modifier else Modifier.fillMaxWidth())
         .then(block.height?.let { Modifier.height(it) } ?: Modifier)
@@ -184,6 +191,7 @@ internal fun SkinBox(block: SkinBlock.Box, context: SkinContext, modifier: Modif
         }
         block.stroke?.let { Box(Modifier.matchParentSize().border(it, context.color(block.strokeColor), shape)) }
         val inner = Modifier
+            .lendsIcon(button)
             .then(if (block.height != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
             .padding(block.padding)
         if (block.row) {

@@ -2,6 +2,12 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
+import com.mochyy.mochymusic.ui.player.CanvasArtworkPlayer
+import com.mochyy.mochymusic.ui.utils.stableStatusBars
+import com.mochyy.mochymusic.ui.utils.isWideLayout
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
 import android.content.Intent
 import android.net.Uri
 import androidx.annotation.StringRes
@@ -1487,17 +1493,12 @@ private fun SearchResultSongRow(
 
 @Composable
 internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageContext) {
-    val context = LocalContext.current
-    val connection = LocalPlayerConnection.current
-    val database = LocalDatabase.current
     val obscured = LocalAppContentObscured.current
     val disableBlur by rememberPreference(DisableBlurKey, false)
-    val scope = rememberCoroutineScope()
     val subject = page.subject
     val forceFullBleed = block.fullBleedKey != null && page.entry.values[block.fullBleedKey].equals("true", ignoreCase = true)
 
     val albumEntity = subject.albumEntity
-    val isBookmarked = albumEntity?.album?.bookmarkedAt != null
     val primaryArtist = albumEntity?.artists?.firstOrNull()
     val artistDisplay = albumEntity?.artists?.joinToString(", ") { it.name }?.takeIf { it.isNotBlank() }
         ?: subject.onlinePlaylist?.author?.name
@@ -1554,13 +1555,25 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
             if (totalSec > 0) add(makeTimeString(totalSec * 1000L))
         }.joinToString(" · ").ifBlank { subject.subtitle }
     }
-    val sidePad = 16.dp
+    val beside = page.edgeToEdge && isWideLayout()
+    val sidePad = if (beside) DetailSideInset else 16.dp
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        if (useFullBleed && !subject.cover.isNullOrBlank()) {
+        if (beside) {
+            DetailBeside(block, page, motionUrl) {
+                DetailTitleMeta(
+                    title = subject.title,
+                    artistDisplay = artistDisplay,
+                    primaryArtistId = primaryArtist?.id,
+                    metaLine = metaLine,
+                    navController = page.navController,
+                    centred = false,
+                )
+            }
+        } else if (useFullBleed && !subject.cover.isNullOrBlank()) {
             // the art runs edge to edge from the very top and dissolves into the page's colour behind the title and buttons
             Box(
                 modifier = Modifier
@@ -1643,73 +1656,7 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
             Spacer(Modifier.height(16.dp))
         }
 
-        // shuffle, a white play pill, then save or download, in one row
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = sidePad + 12.dp),
-        ) {
-            DetailGlassCircleButton(
-                under = page.under,
-                icon = R.drawable.shuffle,
-                active = false,
-                size = 48.dp,
-                onClick = {
-                    val items = subject.songs.shuffled().map(MediaMetadata::toMediaItem)
-                    if (items.isNotEmpty()) connection?.playQueue(ListQueue(title = subject.title, items = items))
-                },
-            )
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .width(172.dp)
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White)
-                    .clickable {
-                        val items = subject.songs.map(MediaMetadata::toMediaItem)
-                        if (items.isNotEmpty()) connection?.playQueue(ListQueue(title = subject.title, items = items))
-                    },
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Icon(lookIcon(R.drawable.play), contentDescription = stringResource(R.string.play), tint = Color.Black, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.play), fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Color.Black)
-                }
-            }
-            if (block.showBookmark && albumEntity != null) {
-                DetailGlassCircleButton(
-                    under = page.under,
-                    icon = if (isBookmarked) R.drawable.check else R.drawable.add,
-                    active = isBookmarked,
-                    size = 48.dp,
-                    onClick = {
-                        scope.launch(Dispatchers.IO) {
-                            database.query {
-                                update(albumEntity.album.copy(bookmarkedAt = if (isBookmarked) null else LocalDateTime.now()))
-                            }
-                        }
-                    },
-                )
-            } else if (block.showDownload && subject.songs.isNotEmpty()) {
-                DetailGlassCircleButton(
-                    under = page.under,
-                    icon = R.drawable.download,
-                    active = false,
-                    size = 48.dp,
-                    onClick = {
-                        subject.songs.forEach { song ->
-                            val req = DownloadRequest.Builder(song.id, song.id.toUri())
-                                .setCustomCacheKey(song.id)
-                                .setData(song.title.toByteArray())
-                                .build()
-                            DownloadService.sendAddDownload(context, ExoDownloadService::class.java, req, false)
-                        }
-                    },
-                )
-            }
-        }
+        if (!beside) DetailButtons(block, page, Modifier.fillMaxWidth().padding(horizontal = sidePad + 12.dp), Alignment.CenterHorizontally)
 
         // Expandable in-list search filter
         AnimatedVisibility(visible = block.showSearchFilter && page.subjectSearchOpen) {
@@ -1786,6 +1733,125 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
     }
 }
 
+// shuffle, a white play pill, then save or download, in one row
+@Composable
+private fun DetailButtons(block: PageBlock.DetailHeader, page: PageContext, modifier: Modifier, align: Alignment.Horizontal) {
+    val context = LocalContext.current
+    val connection = LocalPlayerConnection.current
+    val database = LocalDatabase.current
+    val scope = rememberCoroutineScope()
+    val subject = page.subject
+    val albumEntity = subject.albumEntity
+    val isBookmarked = albumEntity?.album?.bookmarkedAt != null
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp, align),
+        modifier = modifier,
+    ) {
+        DetailGlassCircleButton(
+            under = page.under,
+            icon = R.drawable.shuffle,
+            active = false,
+            size = 48.dp,
+            onClick = {
+                val items = subject.songs.shuffled().map(MediaMetadata::toMediaItem)
+                if (items.isNotEmpty()) connection?.playQueue(ListQueue(title = subject.title, items = items))
+            },
+        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .width(172.dp)
+                .height(48.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.White)
+                .clickable {
+                    val items = subject.songs.map(MediaMetadata::toMediaItem)
+                    if (items.isNotEmpty()) connection?.playQueue(ListQueue(title = subject.title, items = items))
+                },
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Icon(lookIcon(R.drawable.play), contentDescription = stringResource(R.string.play), tint = Color.Black, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.play), fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Color.Black)
+            }
+        }
+        if (block.showBookmark && albumEntity != null) {
+            DetailGlassCircleButton(
+                under = page.under,
+                icon = if (isBookmarked) R.drawable.check else R.drawable.add,
+                active = isBookmarked,
+                size = 48.dp,
+                onClick = {
+                    scope.launch(Dispatchers.IO) {
+                        database.query {
+                            update(albumEntity.album.copy(bookmarkedAt = if (isBookmarked) null else LocalDateTime.now()))
+                        }
+                    }
+                },
+            )
+        } else if (block.showDownload && subject.songs.isNotEmpty()) {
+            DetailGlassCircleButton(
+                under = page.under,
+                icon = R.drawable.download,
+                active = false,
+                size = 48.dp,
+                onClick = {
+                    subject.songs.forEach { song ->
+                        val req = DownloadRequest.Builder(song.id, song.id.toUri())
+                            .setCustomCacheKey(song.id)
+                            .setData(song.title.toByteArray())
+                            .build()
+                        DownloadService.sendAddDownload(context, ExoDownloadService::class.java, req, false)
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** the cover at the side with the title and the buttons beside it, where a cover across the whole window would leave no room for the songs */
+@Composable
+private fun DetailBeside(block: PageBlock.DetailHeader, page: PageContext, motionUrl: String?, words: @Composable () -> Unit) {
+    val obscured = LocalAppContentObscured.current
+    val side = if (LocalConfiguration.current.screenHeightDp < 600) 200.dp else 260.dp
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(34.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = DetailSideInset, end = DetailSideInset, bottom = 24.dp)
+            .windowInsetsPadding(WindowInsets.stableStatusBars)
+            .padding(top = 10.dp)
+            .height(side),
+    ) {
+        Box(
+            Modifier
+                .size(side)
+                .shadow(20.dp, RoundedCornerShape(10.dp), ambientColor = Color.Black, spotColor = Color.Black)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color.White.copy(alpha = 0.08f)),
+        ) {
+            AsyncImage(
+                model = rememberBoundedImageRequest(page.subject.cover, 640),
+                contentDescription = page.subject.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (!motionUrl.isNullOrBlank() && !obscured.value) {
+                CanvasArtworkPlayer(primaryUrl = motionUrl, fallbackUrl = null, isPlaying = true, maxSizePx = 720, modifier = Modifier.fillMaxSize())
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            Spacer(Modifier.weight(0.42f))
+            words()
+            Spacer(Modifier.weight(1f))
+            DetailButtons(block, page, Modifier.fillMaxWidth(), Alignment.Start)
+        }
+    }
+}
+
+/** how far in a list page stands on a wide window, clear of the back button floating at its corner */
+internal val DetailSideInset = 74.dp
+
 @Composable
 private fun DetailTitleMeta(
     title: String,
@@ -1793,8 +1859,10 @@ private fun DetailTitleMeta(
     primaryArtistId: String?,
     metaLine: String,
     navController: NavController,
+    centred: Boolean = true,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+    val align = if (centred) TextAlign.Center else TextAlign.Start
+    Column(horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start, modifier = Modifier.fillMaxWidth()) {
         Text(
             text = title,
             fontFamily = InterFontFamily,
@@ -1802,7 +1870,7 @@ private fun DetailTitleMeta(
             fontSize = 21.sp,
             lineHeight = 25.sp,
             color = Color.White,
-            textAlign = TextAlign.Center,
+            textAlign = align,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -1814,7 +1882,7 @@ private fun DetailTitleMeta(
                 fontWeight = FontWeight.Normal,
                 fontSize = 18.sp,
                 color = Color.White.copy(alpha = 0.88f),
-                textAlign = TextAlign.Center,
+                textAlign = align,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = if (primaryArtistId != null) Modifier.clickable { navController.navigate("artist/$primaryArtistId") } else Modifier,
@@ -1828,7 +1896,7 @@ private fun DetailTitleMeta(
                 fontWeight = FontWeight.Medium,
                 fontSize = 12.sp,
                 color = Color.White.copy(alpha = 0.62f),
-                textAlign = TextAlign.Center,
+                textAlign = align,
             )
         }
     }

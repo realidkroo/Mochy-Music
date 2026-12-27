@@ -103,6 +103,7 @@ internal fun SkinMochyQueue(block: SkinBlock.MochyQueue, context: SkinContext, m
             onImmersiveChange = { controls?.hidden = it },
             controls = controls,
             showHeader = block.header,
+            showPlaying = block.nowPlaying,
             modifier = Modifier.fillMaxSize(),
         )
     }

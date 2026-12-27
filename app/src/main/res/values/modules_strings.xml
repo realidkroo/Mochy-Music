@@ -701,4 +701,5 @@
     <string name="module_store_open_discord">Open on Discord</string>
     <string name="module_store_trend_up">Up this week</string>
     <string name="module_store_trend_down">Down this week</string>
+    <string name="look_sidebar_fold">Hide sidebar</string>
 </resources>

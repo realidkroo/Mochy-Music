@@ -106,6 +106,10 @@ internal fun ModuleChromeGlass(
     touch: LiquidTouch? = null,
     // more blur than the look's own, so a menu's words stay readable over a busy page
     blurDp: Float = glass.blurDp,
+    // in between two surfaces' numbers while one turns into the other, a button into its menu
+    kind: (() -> Float)? = null,
+    // how much of its blur it has yet, 0 to 1
+    blurShare: (() -> Float)? = null,
 ) {
     val density = LocalDensity.current
     val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary.toArgb()
@@ -159,11 +163,13 @@ internal fun ModuleChromeGlass(
                     val round = corner?.invoke() ?: -1f
                     val press = touch?.press ?: 0f
                     val pull = touch?.pull ?: Offset.Zero
+                    val kindNow = kind?.invoke() ?: surface.kind
+                    val blurNow = blurPx * (blurShare?.invoke() ?: 1f)
                     if (cache.effect == null || cache.corner != round || cache.press != press || cache.pull != pull || cache.glass !== glass || cache.width != size.width || cache.height != size.height ||
                         cache.margin != margin || cache.low != low || cache.chrome != chrome || cache.accent != accent ||
-                        cache.pillRect != lit?.rect || cache.pillShown != (lit?.shown ?: 0f) || cache.pillLift != (lit?.lift ?: 0f) || cache.kind != surface.kind || cache.density != density.density || cache.blur != blurPx
+                        cache.pillRect != lit?.rect || cache.pillShown != (lit?.shown ?: 0f) || cache.pillLift != (lit?.lift ?: 0f) || cache.kind != kindNow || cache.density != density.density || cache.blur != blurNow
                     ) {
-                        cache.effect = glassEffect(glass, shader, declared, size, margin.toFloat(), density.density, low, chrome, accent, surface.kind, blurPx, lit, round, press, pull)
+                        cache.effect = glassEffect(glass, shader, declared, size, margin.toFloat(), density.density, low, chrome, accent, kindNow, blurNow, lit, round, press, pull)
                         cache.corner = round
                         cache.press = press
                         cache.pull = pull
@@ -177,9 +183,9 @@ internal fun ModuleChromeGlass(
                         cache.low = low
                         cache.chrome = chrome
                         cache.accent = accent
-                        cache.kind = surface.kind
+                        cache.kind = kindNow
                         cache.density = density.density
-                        cache.blur = blurPx
+                        cache.blur = blurNow
                     }
                     renderEffect = cache.effect
                 },
@@ -198,6 +204,23 @@ internal fun ModuleChromeGlass(
             // a coloured page's wash goes in under the shader, so the glass bends it like everything else
             val wash = accentWash?.invoke()
             if (wash != null && wash.alpha > 0f) drawRect(wash.copy(alpha = wash.alpha * 0.6f))
+        }
+    }
+}
+
+/** puts the tabs through the look's own glass while its pill is lifted, so the lens bends and lights the icons under it; [pill] and [lit] are the bar's */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+internal fun Modifier.throughGlass(glass: ActiveGlass, pill: (Size) -> ChromePill?, lit: Color): Modifier {
+    val low = LocalBlurQuality.current == BlurQuality.LOW
+    val shader = remember(glass) { ModuleGlassShaderCache.shaderFor(glass, ChromeSurface.Tabs) }
+    val declared = remember(glass) { ModuleGlassShaderCache.declaredUniforms(glass) }
+    val chrome = GlassChromeColor.toArgb()
+    val accent = lit.toArgb()
+    return graphicsLayer {
+        val lens = pill(size)
+        renderEffect = if (lens == null || lens.lift < 0.004f) null else {
+            glassEffect(glass, shader, declared, size, 0f, density, low, chrome, accent, ChromeSurface.Tabs.kind, 0f, lens, -1f, 0f, Offset.Zero)
         }
     }
 }
@@ -239,6 +262,8 @@ private fun glassEffect(
     set("pill") { shader.setAgslUniform("pill", rect?.left ?: 0f, rect?.top ?: 0f, rect?.right ?: 0f, rect?.bottom ?: 0f) }
     set("pillShown") { shader.setAgslUniform("pillShown", pill?.shown ?: 0f) }
     set("pillLift") { shader.setAgslUniform("pillLift", pill?.lift ?: 0f) }
+    set("tabRow") { shader.setAgslUniform("tabRow", (pill?.firstTab ?: 0f) + margin, pill?.tabStep ?: 0f) }
+    set("tabCount") { shader.setAgslUniform("tabCount", (pill?.tabs ?: 0).toFloat()) }
     set("press") { shader.setAgslUniform("press", press) }
     set("pull") { shader.setAgslUniform("pull", pull.x, pull.y) }
     glass.uniforms.forEach { (name, value) -> set(name) { shader.setAgslUniform(name, value) } }

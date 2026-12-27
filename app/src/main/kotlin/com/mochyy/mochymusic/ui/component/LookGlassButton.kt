@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.ui.theme.CircleShape
 
@@ -25,21 +26,25 @@ internal fun LookGlassButton(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val glass = if (under != null) rememberSurfaceGlass(ChromeSurface.Button) else null
-    if (glass == null || under == null) {
+    val touch = if (glass != null) rememberLiquidTouch() else null
+    val fill = if (active) SolidColor(Color.White.copy(alpha = 0.18f)) else null
+    val button = if (onClick != null) rememberPopupButton(touch, fill) else null
+    if (glass == null || under == null || touch == null) {
         Box(
-            modifier = modifier
+            modifier = Modifier
+                .growsMenu(button)
+                .then(modifier)
                 .clip(CircleShape)
                 .background(Color.White.copy(alpha = if (active) 0.24f else 0.14f))
                 .border(0.6.dp, Color.White.copy(alpha = 0.19f), CircleShape)
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
             contentAlignment = Alignment.Center,
-            content = content,
-        )
+        ) { Box(Modifier.lendsIcon(button), contentAlignment = Alignment.Center, content = content) }
         return
     }
-    val touch = rememberLiquidTouch()
     Box(
         modifier = Modifier
+            .growsMenu(button)
             .liquidPress(touch)
             .then(modifier)
             .clip(CircleShape)
@@ -47,7 +52,7 @@ internal fun LookGlassButton(
         contentAlignment = Alignment.Center,
     ) {
         LiquidSurface(under, glass, ChromeSurface.Button, Modifier.matchParentSize(), touch = touch)
-        if (active) Box(Modifier.matchParentSize().background(Color.White.copy(alpha = 0.18f)))
-        content()
+        if (fill != null) Box(Modifier.matchParentSize().background(fill))
+        Box(Modifier.lendsIcon(button), contentAlignment = Alignment.Center, content = content)
     }
 }

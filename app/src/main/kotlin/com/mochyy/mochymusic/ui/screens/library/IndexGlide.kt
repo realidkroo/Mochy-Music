@@ -7,7 +7,6 @@ import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -15,6 +14,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.ui.motion.MotionGroup
 import com.mochyy.mochymusic.ui.motion.curved
 import com.mochyy.mochymusic.ui.motion.spring
@@ -36,7 +36,7 @@ private val GlideRate = sqrt(GlideStiffness)
 
 // where a picked letter rests on the playlist-style pages: just under the collapsed back pill
 @Composable
-fun indexLandingUnderBar(): Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
+fun indexLandingUnderBar(): Dp = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding() + 64.dp
 
 // slides a list to the row a rail letter starts at instead of jumping there
 class IndexGlide internal constructor(

@@ -51,6 +51,7 @@ class ActiveGlass(
     /** what wears it besides the bars, with the module's settings already asked */
     val onButtons: Boolean = false,
     val onPopups: Boolean = false,
+    val onTabs: Boolean = false,
 )
 
 /** one of the player's shaders, compiled as RuntimeShader on 13+ or transpiled glsl on 7-12, with its declared uniforms */
@@ -81,7 +82,26 @@ data class ActiveBar(val skin: ModuleSkin, val bar: SkinBar, val values: Map<Str
 
 /** the look's own mini player, with its module's settings */
 @Immutable
-data class ActiveMini(val skin: ModuleSkin, val layout: SkinPlayer, val values: Map<String, String>)
+data class ActiveMini(val skin: ModuleSkin, val layout: SkinPlayer, val values: Map<String, String>) {
+    private val wide: ActiveMini by lazy { skin.wideMini?.let { ActiveMini(skin, it.layout, values) } ?: this }
+    private val beside: ActiveMini by lazy { skin.sideMini?.let { ActiveMini(skin, it.layout, values) } ?: this }
+
+    /** the one laid out for this kind of window */
+    fun on(place: LookPlace): ActiveMini = when (place) {
+        LookPlace.Phone -> this
+        LookPlace.Wide -> wide
+        LookPlace.Beside -> beside
+    }
+
+    fun pill(place: LookPlace): SkinMiniPill? = when (place) {
+        LookPlace.Phone -> skin.miniPill
+        LookPlace.Wide -> skin.wideMini?.pill
+        LookPlace.Beside -> skin.sideMini?.pill
+    }
+}
+
+/** where a look's bar and mini player are: a phone held upright, a wide window, or beside its sidebar */
+enum class LookPlace { Phone, Wide, Beside }
 
 /** a module page taking one of mochy's pages over, with its module's settings for the page's conditions */
 @Immutable
@@ -238,6 +258,10 @@ object ActiveSkin {
     var bar: ActiveBar? by mutableStateOf(null)
         private set
 
+    /** the same look's bar for a wide window, null to keep mochy's wide bar */
+    var wideBar: ActiveBar? by mutableStateOf(null)
+        private set
+
     /** the highest look's own mini player, null to keep mochy's */
     var mini: ActiveMini? by mutableStateOf(null)
         private set
@@ -362,10 +386,11 @@ object ActiveSkin {
                 val nextSheet = parts.sheet?.let { (skin, values) -> skin.sheet?.let { ActiveSheet(skin, it, values) } }?.also { it.popup }
                 val nextTheme = parts.theme?.let { (skin, values) -> skin.theme?.let { themeOf(skin, it, values, loadedPrograms) } }?.also { it.controls; it.settings }
                 val playerFonts = (parts.players + parts.lockScreens).mapNotNull { (skin, _) -> fonts[skin]?.let { skin.moduleId to it } }.toMap()
-                val nextBar = parts.bar?.let { (skin, values) ->
-                    boundBar(skin, values)?.let { own -> ActiveBar(skin, own, values, own.shader?.let { loadedPrograms["${skin.moduleId}/${it.file}"] }) }
-                }
-                Loaded(parts.font?.let { fonts[it] }, playerFonts, compiled, loadedPrograms, problems, nextSheet, nextTheme, nextBar)
+                fun barOf(skin: ModuleSkin, own: SkinBar, values: Map<String, String>) = ActiveBar(skin, own, values, own.shader?.let { loadedPrograms["${skin.moduleId}/${it.file}"] })
+                val nextBar = parts.bar?.let { (skin, values) -> (if (skin.barSource == null) skin.bar else uprightBar.on(skin, skin.barSource, values))?.let { barOf(skin, it, values) } }
+                // a look that has its own bar turned off for now has none on a wide window either
+                val nextWide = parts.bar?.takeIf { nextBar != null }?.let { (skin, values) -> skin.wideBarSource?.let { sidewaysBar.on(skin, it, values) }?.let { barOf(skin, it, values) } }
+                Loaded(parts.font?.let { fonts[it] }, playerFonts, compiled, loadedPrograms, problems, nextSheet, nextTheme, nextBar, nextWide)
             }
             withContext(Dispatchers.Main) {
                 if (requested != parts) return@withContext
@@ -393,12 +418,14 @@ object ActiveSkin {
                         shaderSource = loaded.compiled.source,
                         onButtons = parts.glass.buttons?.holdsFor(parts.glassValues) == true,
                         onPopups = parts.glass.popups?.holdsFor(parts.glassValues) == true,
+                        onTabs = parts.glass.tabs?.holdsFor(parts.glassValues) == true,
                     )
                 } else null
                 glassProblem = loaded.compiled.problem?.let { glassSkin?.moduleId.orEmpty() to it }
                 if (shaderProblems != loaded.problems) shaderProblems = loaded.problems
                 if (shaders != loaded.programs) shaders = loaded.programs
                 if (loaded.bar != bar) bar = loaded.bar
+                if (loaded.wideBar != wideBar) wideBar = loaded.wideBar
                 val nextMini = parts.mini?.let { (skin, values) -> skin.mini?.let { ActiveMini(skin, it, values) } }
                 if (nextMini != mini) mini = nextMini
                 val nextFloating = parts.floating?.let { (skin, values) -> skin.floating?.let { ActiveFloating(skin, it, values) } }
@@ -423,21 +450,25 @@ object ActiveSkin {
         }
     }
 
-    // the last bar worked out, by what it was worked out from: a setting that has nothing to do with the bar leaves it alone, so its animations don't start over
-    private var barFrom: Pair<ModuleSkin, JsonObject>? = null
-    private var barMade: SkinBar? = null
-
     // the bar with the module's settings worked into every value; null, so mochy's own bar, while the bar's own "when" doesn't hold
-    private fun boundBar(skin: ModuleSkin, values: Map<String, String>): SkinBar? {
-        val written = skin.barSource ?: return skin.bar
-        val bound = written.boundTo(values) ?: return null
-        val last = barFrom
-        if (last == null || last.first !== skin || last.second != bound) {
-            barMade = SkinBarParser.bar(bound, fromZip = skin.fromZip)
-            barFrom = skin to bound
+    private class BoundBar {
+        // the last one worked out, by what it was worked out from: a setting that has nothing to do with the bar leaves it alone, so its animations don't start over
+        private var from: Pair<ModuleSkin, JsonObject>? = null
+        private var made: SkinBar? = null
+
+        fun on(skin: ModuleSkin, written: JsonObject, values: Map<String, String>): SkinBar? {
+            val bound = written.boundTo(values) ?: return null
+            val last = from
+            if (last == null || last.first !== skin || last.second != bound) {
+                made = SkinBarParser.bar(bound, fromZip = skin.fromZip)
+                from = skin to bound
+            }
+            return made
         }
-        return barMade
     }
+
+    private val uprightBar = BoundBar()
+    private val sidewaysBar = BoundBar()
 
     // the theme with the shaders its settings pick, the first of each list whose condition holds; a shader that didn't compile leaves that part as mochy's
     private fun themeOf(skin: ModuleSkin, theme: SkinTheme, values: Map<String, String>, programs: Map<String, SkinProgram>): ActiveTheme {
@@ -485,6 +516,7 @@ object ActiveSkin {
         val sheet: ActiveSheet?,
         val theme: ActiveTheme?,
         val bar: ActiveBar?,
+        val wideBar: ActiveBar?,
     )
 
     // each of a skin's shader files, compiled once and kept while the file stays the same; [problem] hears the last thing that went wrong

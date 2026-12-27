@@ -589,6 +589,24 @@ private fun PlayerSheet(
         )
     }
 
+    // a look's mini player can have these buttons itself, the player comes up on the page it asked for
+    val miniActions = remember(styleActions, state) {
+        fun opens(page: () -> Unit): () -> Unit = {
+            if (currentPlayerStyleForStudio == PlayerStyle.MODULE) page()
+            state.expandSoft()
+        }
+        com.mochyy.mochymusic.ui.player.styles.StyleActions(
+            onOtherMenu = styleActions.onOtherMenu,
+            onEditPlayer = {},
+            onLyrics = opens { styleLyricsOpen = true },
+            onQueue = opens { styleQueueOpen = true },
+            onOpenArtist = styleActions.onOpenArtist,
+            onOpenAlbum = styleActions.onOpenAlbum,
+            onOpenRoute = styleActions.onOpenRoute,
+            onOpenSheet = styleActions.onOpenSheet,
+        )
+    }
+
     // keyed on where the sheet is headed, not on it sitting at the top, becuase a height change under the player shut the chevron's menu as it opened
     OnSheetHeadingDown(state) {
         studio.reset()
@@ -979,7 +997,10 @@ private fun PlayerSheet(
                 // read track and transport inside this leaf scope so song changes only update morphing cover
                 val trackInfo = trackInfoState.value
                 val transport = transportStateHolder.value
-                androidx.compose.runtime.CompositionLocalProvider(com.mochyy.mochymusic.ui.player.styles.LocalPlayerMorph provides miniMorph) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.mochyy.mochymusic.ui.player.styles.LocalPlayerMorph provides miniMorph,
+                    com.mochyy.mochymusic.ui.player.styles.LocalMiniActions provides miniActions,
+                ) {
                 MorphingCover(
                     progressProvider = progressProvider,
                     horizontalOffsetProvider = horizontalOffsetProvider,

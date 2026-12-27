@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -58,6 +60,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +76,7 @@ import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.LocalAppContentObscured
 import com.mochyy.mochymusic.LocalArtworkColor
 import com.mochyy.mochymusic.LocalPlayerConnection
+import com.mochyy.mochymusic.ui.component.lightened
 import com.mochyy.mochymusic.modules.skin.ActiveSkin
 import com.mochyy.mochymusic.modules.skin.CoverShape
 import com.mochyy.mochymusic.modules.skin.MenuSide
@@ -150,6 +154,8 @@ internal class SkinContext(
     val lockScreen: Boolean = false,
     /** which of the player's pages these blocks are on, null on the player itself */
     val page: SkinPageState? = null,
+    /** where the cover hands its picture to the background to be flipped under it, null when no cover asks */
+    val mirror: CoverMirror? = null,
 ) {
     /** a size that stays mochy's own however the blocks are scaled, for what lines up with the chevron */
     fun fixed(size: Dp): Dp = size / scale
@@ -163,6 +169,7 @@ internal class SkinContext(
         SkinColor.Chip -> tones.chip
         SkinColor.Cover -> cover
         SkinColor.Accent -> accent
+        is SkinColor.Light -> cover.lightened(color.alpha)
         // a setting can't point at another setting, so this never loops
         is SkinColor.Setting -> skinColor(values[color.key])?.takeIf { it !is SkinColor.Setting }?.let(::color) ?: color(color.fallback)
     }
@@ -198,6 +205,8 @@ internal class SkinContext(
         SkinFlag.LyricsPage -> page?.name == LyricsPageName
         SkinFlag.QueuePage -> page?.name == QueuePageName
         SkinFlag.ControlsHidden -> page?.controls?.hidden == true
+        SkinFlag.Autoplay -> live.autoplay
+        SkinFlag.Mix -> live.mix
     }
 }
 
@@ -209,7 +218,7 @@ internal fun ModulePlayerStyle(
     lockScreen: Boolean = false,
 ) {
     // the look can go off a frame before the player falls back to the flagship; nothing is drawn for that frame
-    val style = LocalModuleStyle.current ?: (if (lockScreen) ActiveSkin.lockStyle else ActiveSkin.style) ?: return
+    val style = (LocalModuleStyle.current ?: (if (lockScreen) ActiveSkin.lockStyle else ActiveSkin.style) ?: return).facingWindow()
     val skin = style.skin
     val layout = style.player
     var customiseOpen by remember { mutableStateOf(false) }
@@ -250,7 +259,7 @@ internal fun ModulePlayerStyle(
                     if (full != null) {
                         SurfaceFullscreenHost(full, context, insets)
                     } else {
-                        SkinBody(context, insets)
+                        SkinBeside(context, insets) { SkinBody(context, it) }
                         SkinHeader(context, insets)
                     }
                 }
@@ -371,6 +380,8 @@ internal fun rememberSkinContext(
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     // a frosted box blurs the player's own backdrop, captured only when one asks and never in the small preview
     val glass = if (layout.frosted && !preview) remember { GlassState() } else null
+    // a tones background is drawn by the shared frame, with no place to put a mirror in
+    val mirror = if (layout.mirrors && layout.background != SkinBackground.Tones) remember { CoverMirror() } else null
     val audio = rememberSkinAudio(needed = layout.audio, preview = preview)
     val queue = rememberSkinQueue(needed = layout.queue, preview = preview)
     val songInfo = rememberSkinSongInfo(needed = layout.songInfo, preview = preview)
@@ -384,7 +395,7 @@ internal fun rememberSkinContext(
         openMenu = openMenu, openCustomise = openCustomise,
         live = live, events = events, landscape = landscape, glass = glass, audio = audio, queue = queue,
         lyricClock = lyricClock, scale = scale, editor = editor, songInfo = songInfo,
-        lockScreen = lockScreen, page = page,
+        lockScreen = lockScreen, page = page, mirror = mirror,
     )
 }
 
@@ -397,6 +408,38 @@ internal fun PlayerFont(moduleId: String, content: @Composable () -> Unit) {
         return
     }
     androidx.compose.material3.ProvideTextStyle(LocalTextStyle.current.copy(fontFamily = family), content)
+}
+
+/** this style laid out for the way the window is turned, the same one when the module has a single layout */
+@Composable
+internal fun ModuleStyle.facingWindow(): ModuleStyle {
+    val sideways = com.mochyy.mochymusic.ui.utils.isLandscapeWindow()
+    val big = com.mochyy.mochymusic.ui.utils.isWideLayout()
+    return remember(this, sideways, big) {
+        val player = player.facing(sideways, big)
+        if (player === this.player) this else ModuleStyle(key, skin, player, name, sub, values)
+    }
+}
+
+/** what stands at the player's side, and [content] in the room it leaves, told which edges of the screen it still touches */
+@Composable
+internal fun SkinBeside(context: SkinContext, insets: StyleInsets, content: @Composable (StyleInsets) -> Unit) {
+    val side = context.layout.side
+    if (side == null) {
+        content(insets)
+        return
+    }
+    val rest = remember(insets.top, insets.end, insets.bottom) { StyleInsets(start = 0.dp, top = insets.top, end = insets.end, bottom = insets.bottom) }
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Column(
+            modifier = Modifier.weight(side.share).fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            ColumnBlocks(side.blocks, context)
+        }
+        // a tablet has more height than the words and buttons need, so they keep to the middle of it
+        Box(Modifier.weight(1f - side.share).then(side.tallest?.let { Modifier.heightIn(max = it) } ?: Modifier).fillMaxHeight()) { content(rest) }
+    }
 }
 
 // the blocks top to bottom, scrolling when the module asks and they don't fit
@@ -438,7 +481,7 @@ private fun SkinColumn(context: SkinContext, insets: StyleInsets, modifier: Modi
 
 // the header row sits level with the chevron and keeps clear of it, so words like [liked] can share the top line
 @Composable
-private fun SkinHeader(context: SkinContext, insets: StyleInsets) {
+internal fun SkinHeader(context: SkinContext, insets: StyleInsets) {
     val layout = context.layout
     if (layout.header.isEmpty()) return
     val side = layout.menuButton.side
@@ -609,6 +652,16 @@ private fun SkinCover(block: SkinBlock.Cover, context: SkinContext, modifier: Mo
     // a bleeding cover is recorded once, its foot is drawn again through a growing blur, and only its last stretch fades into the player's background
     val bleedLayer = if (block.bleed) androidx.compose.ui.graphics.rememberGraphicsLayer() else null
     val morph = LocalPlayerMorph.current.takeIf { !context.preview }
+    // on its side or in the mini player there's nothing under the cover to flip it into
+    val mirrorLook = block.mirror?.takeIf { bleedLayer != null && !context.landscape && context.layout.id != "mini" && context.holds(it.shows) }
+    val mirror = context.mirror.takeIf { mirrorLook != null }
+    val foot = if (mirrorLook == null) CoverFootFade else rememberLiveMirror(context.preview).let { live -> remember(mirrorLook.from, live) { mirrorFoot(mirrorLook.from, live) } }
+    if (mirror != null && mirrorLook != null && bleedLayer != null) {
+        DisposableEffect(mirror, bleedLayer, mirrorLook) {
+            mirror.shows(bleedLayer, mirrorLook)
+            onDispose { mirror.leaves(bleedLayer) }
+        }
+    }
     Box(modifier.coverSize(block).moduleCoverSlot(slotCorner, outOfSlot)) {
     Box(
         modifier = Modifier
@@ -640,11 +693,13 @@ private fun SkinCover(block: SkinBlock.Cover, context: SkinContext, modifier: Mo
             } else {
                 Modifier
                     .matchParentSize()
+                    // while it's still flying up nothing shows of the mirror, so nobody has to know where the cover is
+                    .then(if (mirror != null) Modifier.onGloballyPositioned { if (morph == null || morph.progress() > 0.55f) mirror.coverAt(it) } else Modifier)
                     .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                     .drawWithContent {
                         bleedLayer.record { this@drawWithContent.drawContent() }
                         drawLayer(bleedLayer)
-                        drawRect(brush = CoverFootFade, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                        drawRect(brush = foot, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                     }
             },
         ) {
@@ -685,7 +740,7 @@ private fun SkinCover(block: SkinBlock.Cover, context: SkinContext, modifier: Mo
             )
         }
         }
-        if (bleedLayer != null) CoverFootBlur(bleedLayer)
+        if (bleedLayer != null && mirror == null) CoverFootBlur(bleedLayer)
     }
     // on its way up from the mini player it's a whole picture, its foot only starts melting away near the end
     if (bleedLayer != null && morph != null) {
@@ -696,6 +751,7 @@ private fun SkinCover(block: SkinBlock.Cover, context: SkinContext, modifier: Mo
                 .drawBehind { drawLayer(bleedLayer) },
         )
     }
+    if (mirror != null) CoverTopShade(mirror, Modifier.matchParentSize())
     }
 }
 

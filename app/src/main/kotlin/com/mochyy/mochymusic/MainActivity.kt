@@ -191,6 +191,7 @@ import com.mochyy.mochymusic.playback.PlayerConnection
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.component.AppNavigationBar
 import com.mochyy.mochymusic.ui.component.navigateToTab
+import com.mochyy.mochymusic.ui.component.LookTopBar
 import com.mochyy.mochymusic.ui.component.onTabTapped
 import com.mochyy.mochymusic.ui.component.LocalBottomSheetPageState
 import com.mochyy.mochymusic.ui.component.LocalMenuState
@@ -772,13 +773,34 @@ class MainActivity : ComponentActivity() {
                     com.mochyy.mochymusic.ui.component.TabOwnership(navigationItems)
                 }
                 // a phone on its side or a tablet: the mini player and the tabs share one pill along the bottom; check actual maxWidth too so a mid-rotation frame never feeds portrait width into the wide bar
-                val wideBar = if (isWideLayout() && rootMaxWidth >= 600.dp) {
+                val wideWindow = isWideLayout() && rootMaxWidth >= 600.dp
+                // a look can keep its own bar on a wide window, or swap it for a column of places where there's room for one
+                val lookWideBar = com.mochyy.mochymusic.modules.skin.ActiveSkin.wideBar?.takeIf { wideWindow && !com.mochyy.mochymusic.ui.utils.isTvLayout() }
+                // too narrow to give the column room of its own, a look with a bar at the top still has it come out over the page
+                val sidebar = lookWideBar?.bar?.sidebar?.takeIf { rootMaxHeight >= 600.dp && (rootMaxWidth >= it.from || it.folded != null) }
+                val sidebarFold = com.mochyy.mochymusic.ui.component.rememberSidebarFold(sidebar, over = sidebar != null && rootMaxWidth < sidebar.from)
+                val besideWidth = sidebar?.width ?: 0.dp
+                val lookPlace = when {
+                    lookWideBar == null -> com.mochyy.mochymusic.modules.skin.LookPlace.Phone
+                    sidebar == null -> com.mochyy.mochymusic.modules.skin.LookPlace.Wide
+                    else -> com.mochyy.mochymusic.modules.skin.LookPlace.Beside
+                }
+                val wideBar = if (wideWindow && lookWideBar == null) {
                     com.mochyy.mochymusic.ui.component.rememberWideBar(rootMaxWidth, rootMaxHeight, navigationItems.size)
                 } else null
                 // a look can bring its own pill, slimmer or wider than mochy's, and everything that leaves room for the mini player follows it
-                val moduleMiniPill = com.mochyy.mochymusic.modules.skin.ActiveSkin.mini?.skin?.miniPill
-                val phoneMiniPill = remember(moduleMiniPill) {
+                val lookMini = com.mochyy.mochymusic.modules.skin.ActiveSkin.mini
+                val moduleMiniPill = remember(lookMini, lookPlace, lookWideBar) {
+                    // on a wide window it's as wide as the bar unless it says otherwise, never the whole screen
+                    lookMini?.pill(lookPlace) ?: lookWideBar?.bar?.let { com.mochyy.mochymusic.modules.skin.SkinMiniPill(MiniPlayerHeight, it.side, it.widest) }
+                }
+                val chromeRoom = com.mochyy.mochymusic.ui.component.rememberChromeRoom()
+                val besideNow = sidebarFold?.beside ?: 0.dp
+                val phoneMiniPill = remember(moduleMiniPill, lookPlace, chromeRoom, besideNow, sidebarFold) {
                     moduleMiniPill?.let {
+                        if (lookPlace != com.mochyy.mochymusic.modules.skin.LookPlace.Phone) {
+                            return@let com.mochyy.mochymusic.ui.component.lookMiniFrame(it, lookPlace, chromeRoom, besideNow, if (sidebarFold?.over == false) besideWidth else besideNow)
+                        }
                         com.mochyy.mochymusic.ui.component.MiniPillFrame(start = it.side, end = it.side, merged = false, withPrevious = false, height = it.height)
                     } ?: com.mochyy.mochymusic.ui.component.PhoneMiniPill
                 }
@@ -786,9 +808,12 @@ class MainActivity : ComponentActivity() {
                 val phoneMiniHeight = moduleMiniPill?.height ?: MiniPlayerHeight
 
                 // the row the tabs take along the bottom: the wide bar's shrinks with a short screen
-                val moduleBar = com.mochyy.mochymusic.modules.skin.ActiveSkin.bar.takeIf { wideBar == null }
-                // a look's bar can ask for more room than mochy's own, or next to none once it's gone
-                val moduleRoom = moduleBar?.bar?.room
+                val moduleBar = when {
+                    wideBar != null || sidebar != null -> null
+                    else -> lookWideBar ?: com.mochyy.mochymusic.modules.skin.ActiveSkin.bar
+                }
+                // a look's bar can ask for more room than mochy's own, or next to none once it's gone; beside a column of places the mini player has the foot of the screen to itself
+                val moduleRoom = if (sidebar != null) 10.dp else moduleBar?.bar?.room
                 val navRowHeight = wideBar?.rowHeight ?: moduleRoom ?: NavigationBarHeight
                 val navPadding = if (slimNav && wideBar == null && moduleRoom == null) SlimNavBarHeight else navRowHeight
 
@@ -943,7 +968,7 @@ class MainActivity : ComponentActivity() {
                 val chromeScrollCollapse = remember { com.mochyy.mochymusic.ui.component.ChromeScrollCollapseState() }
                 val barStripPx by rememberUpdatedState(with(density) { (bottomInset + navPadding).toPx() })
                 val barStrip = remember { { barStripPx } }
-                val activeModuleBar = com.mochyy.mochymusic.modules.skin.ActiveSkin.bar
+                val activeModuleBar = moduleBar
                 val collapseDensity = LocalDensity.current
                 LaunchedEffect(activeModuleBar, collapseDensity) {
                     val cfg = activeModuleBar?.bar?.takeIf { it.folds }?.collapse?.takeIf { it.onScroll && it.condition?.holdsFor(activeModuleBar.values) != false }
@@ -1190,8 +1215,12 @@ class MainActivity : ComponentActivity() {
                                                         )
                                                         onDrawBehind {
                                                             val baseTint = com.mochyy.mochymusic.ui.theme.LookTheme.background ?: Color.Black
+                                                            // the column beside the page is its own ground all the way down
+                                                            val from = if (sidebarFold != null && !sidebarFold.over) (chromeRoom.start + besideWidth).toPx() * sidebarFold.out.value else 0f
                                                             drawRect(
                                                                 brush = mask,
+                                                                topLeft = androidx.compose.ui.geometry.Offset(from, 0f),
+                                                                size = androidx.compose.ui.geometry.Size((size.width - from).coerceAtLeast(0f), size.height),
                                                                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
                                                                     detailAccent.scrimColor(baseTint),
                                                                     androidx.compose.ui.graphics.BlendMode.Modulate,
@@ -1277,6 +1306,9 @@ class MainActivity : ComponentActivity() {
                                                 pureBlack = pureBlack,
                                                 modifier = Modifier
                                                     .launchRise(order = 3)
+                                                    .then(
+                                                        if (sidebarFold != null) Modifier.graphicsLayer { with(sidebarFold) { slideMini(playerBottomSheetState.progress.coerceIn(0f, 1f)) } } else Modifier
+                                                    )
                                                     // a look's bar that slides away can take the mini player along, back in its place as the player opens
                                                     .then(
                                                         if (wideBar == null && chromeScrollCollapse.carryMini != null) {
@@ -1337,7 +1369,7 @@ class MainActivity : ComponentActivity() {
                                                 modifier = barVisual.fillMaxWidth(),
                                                 rowModifier = barTapGuard,
                                             )
-                                        } else {
+                                        } else if (sidebar == null) {
                                             // isolate nav route reads here so switching tabs only recomposes the bar, never the player sheet
                                             com.mochyy.mochymusic.ui.utils.OwnScope {
                                                 val navEntry by navController.currentBackStackEntryAsState()
@@ -1360,9 +1392,24 @@ class MainActivity : ComponentActivity() {
                                                     onOpenRoute = onOpenRoute,
                                                     onBack = { navController.navigateUp() },
                                                     obscured = chromeObscured,
+                                                    moduleBar = moduleBar,
                                                     modifier = barMotion,
                                                 )
                                             }
+                                        } else if (sidebarFold != null && lookWideBar != null) {
+                                            LookTopBar(
+                                                active = lookWideBar,
+                                                fold = sidebarFold,
+                                                navController = navController,
+                                                navigationItems = navigationItems,
+                                                onItemClick = onNavItemClick,
+                                                onOpenRoute = onOpenRoute,
+                                                onSearchDoubleTap = onSearchDoubleTap,
+                                                pureBlack = pureBlack,
+                                                obscured = chromeObscured,
+                                                playerOpen = { playerBottomSheetState.progress.coerceIn(0f, 1f) },
+                                                modifier = Modifier.align(Alignment.TopCenter).then(barTapGuard),
+                                            )
                                         }
                                         }
                                     }
@@ -1406,6 +1453,8 @@ class MainActivity : ComponentActivity() {
                                     CompositionLocalProvider(
                                         LocalSharedTransitionScope provides this,
                                         LocalAppContentObscured provides appContentObscured,
+                                        // beside a column of places the pages lay themselves out for the room they really have
+                                        LocalConfiguration provides com.mochyy.mochymusic.ui.utils.rememberNarrowed(if (sidebarFold?.makesRoom == true && !hideAppChrome.value) besideWidth else 0.dp),
                                         // a module page standing in for one of mochy's opens things the way the page it replaces would
                                         com.mochyy.mochymusic.ui.screens.settings.modules.LocalModuleNavController provides navController,
                                     ) {
@@ -1439,6 +1488,8 @@ class MainActivity : ComponentActivity() {
                                                             (!chromeCapturePaused.value && !this@SharedTransitionLayout.isTransitionActive))
                                                 },
                                             )
+                                            // pages slide while a column of places folds, and the glass over the strip they leave would have nothing to show
+                                            .then(if (sidebarFold != null) Modifier.background(com.mochyy.mochymusic.ui.theme.LookTheme.background ?: Color.Black) else Modifier)
                                     ) {
                                     // skip route observation unless a look module actually supplied an app background
                                     if (com.mochyy.mochymusic.modules.skin.ActiveSkin.appBackground != null) {
@@ -1450,7 +1501,19 @@ class MainActivity : ComponentActivity() {
                                             )
                                         }
                                     }
-                                    Row(Modifier.fillMaxSize()) {
+                                    val showsSidebar = sidebarFold != null && !hideAppChrome.value
+                                    val topBarRoom = if (showsSidebar) sidebarFold?.topRoom ?: 0.dp else 0.dp
+                                    CompositionLocalProvider(
+                                        // under a bar along the top the pages start a little lower, their own headers with them
+                                        com.mochyy.mochymusic.ui.utils.LocalTopBarRoom provides topBarRoom,
+                                        LocalPlayerAwareWindowInsets provides (if (topBarRoom > 0.dp) playerAwareWindowInsets.add(WindowInsets(top = topBarRoom)) else playerAwareWindowInsets),
+                                    ) {
+                                    Row(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .padding(start = if (showsSidebar && sidebarFold?.makesRoom == true) besideWidth else 0.dp)
+                                            .then(if (showsSidebar && sidebarFold != null) Modifier.graphicsLayer { with(sidebarFold) { slidePage() } } else Modifier),
+                                    ) {
                                     if (isWideLayout() && rootMaxWidth >= 600.dp) {
                                         com.mochyy.mochymusic.ui.utils.OwnScope {
                                             val backStack by navController.currentBackStack.collectAsState()
@@ -1555,6 +1618,18 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                     }
+                                    }
+                                    }
+                                    // drawn over the pages, which slide out from under its edge as it folds
+                                    if (sidebarFold != null && showsSidebar && !sidebarFold.over && lookWideBar != null) {
+                                        com.mochyy.mochymusic.ui.component.LookSidebar(
+                                            active = lookWideBar,
+                                            fold = sidebarFold,
+                                            navController = navController,
+                                            navigationItems = navigationItems,
+                                            onItemClick = { screen, again -> navController.onTabTapped(screen, again) { coroutineScope.launch { topAppBarScrollBehavior.state.resetHeightOffset() } } },
+                                            onOpenRoute = navController::navigateToTab,
+                                        )
                                     }
                                     }
                                     }

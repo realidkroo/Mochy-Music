@@ -36,7 +36,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-// one separable gaussian pass whose radius grows along the blur (maxRadius * t^2, full ramp of the way along); taps past the picture get no weight, and preSigma of blur already in it is taken off
+// one separable gaussian pass whose radius grows along the blur (maxRadius * t^2, full ramp of the way along); taps lose their weight over the last step before the picture's edge (dropped all at once they drew stripes along the sides), and preSigma of blur already in it is taken off
 private const val VariableBlurSource = """
 uniform shader content;
 uniform float2 dir;
@@ -49,6 +49,11 @@ uniform float across;
 uniform float ramp;
 uniform float preSigma;
 
+float inside(float2 q, float2 edge) {
+    float2 a = clamp(q * edge, 0.0, 1.0) * clamp((size - q) * edge, 0.0, 1.0);
+    return a.x * a.y;
+}
+
 half4 main(float2 p) {
     float2 g = (p + origin) / full;
     float along = clamp(mix(g.y, g.x, across), 0.0, 1.0);
@@ -59,6 +64,7 @@ half4 main(float2 p) {
     float rest = sigma * sigma - preSigma * preSigma;
     if (r < 0.5 || rest < 0.25) { return content.eval(p); }
     float2 stepVec = dir * (sqrt(rest) * 0.25);
+    float2 edge = 1.0 / max(abs(stepVec), float2(0.001));
     // precomputed exp(-0.03125 * i^2) paired symmetrically for 25 taps at 0.25-sigma spacing without per-pixel exp()
     float4 sum = float4(content.eval(p));
     float total = 1.0;
@@ -67,18 +73,18 @@ half4 main(float2 p) {
     float2 q2;
     float in1;
     float in2;
-    w = 0.969233; q1 = p + stepVec * 1.0; q2 = p - stepVec * 1.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.882497; q1 = p + stepVec * 2.0; q2 = p - stepVec * 2.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.754840; q1 = p + stepVec * 3.0; q2 = p - stepVec * 3.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.606531; q1 = p + stepVec * 4.0; q2 = p - stepVec * 4.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.457833; q1 = p + stepVec * 5.0; q2 = p - stepVec * 5.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.324652; q1 = p + stepVec * 6.0; q2 = p - stepVec * 6.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.216265; q1 = p + stepVec * 7.0; q2 = p - stepVec * 7.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.135335; q1 = p + stepVec * 8.0; q2 = p - stepVec * 8.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.079560; q1 = p + stepVec * 9.0; q2 = p - stepVec * 9.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.043937; q1 = p + stepVec * 10.0; q2 = p - stepVec * 10.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.022794; q1 = p + stepVec * 11.0; q2 = p - stepVec * 11.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.011109; q1 = p + stepVec * 12.0; q2 = p - stepVec * 12.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.969233; q1 = p + stepVec * 1.0; q2 = p - stepVec * 1.0; in1 = inside(q1, edge) * w; in2 = inside(q2, edge) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.882497; q1 = p + stepVec * 2.0; q2 = p - stepVec * 2.0; in1 = inside(q1, edge) * w; in2 = inside(q2, edge) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.754840; q1 = p + stepVec * 3.0; q2 = p - stepVec * 3.0; in1 = inside(q1, edge) * w; in2 = inside(q2, edge) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.606531; q1 = p + stepVec * 4.0; q2 = p - stepVec * 4.0; in1 = inside(q1, edge) * w; in2 = inside(q2, edge) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.457833; q1 = p + stepVec * 5.0; q2 = p - stepVec * 5.0; in1 = inside(q1, edge) * w; in2 = inside(q2, edge) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.324652; q1 = p + stepVec * 6.0; q2 = p - stepVec * 6.0; in1 = inside(q1, edge) * w; in2 = inside(q2, edge) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.216265; q1 = p + stepVec * 7.0; q2 = p - stepVec * 7.0; in1 = inside(q1, edge) * w; in2 = inside(q2, edge) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.135335; q1 = p + stepVec * 8.0; q2 = p - stepVec * 8.0; in1 = inside(q1, edge) * w; in2 = inside(q2, edge) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.079560; q1 = p + stepVec * 9.0; q2 = p - stepVec * 9.0; in1 = inside(q1, edge) * w; in2 = inside(q2, edge) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.043937; q1 = p + stepVec * 10.0; q2 = p - stepVec * 10.0; in1 = inside(q1, edge) * w; in2 = inside(q2, edge) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.022794; q1 = p + stepVec * 11.0; q2 = p - stepVec * 11.0; in1 = inside(q1, edge) * w; in2 = inside(q2, edge) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    w = 0.011109; q1 = p + stepVec * 12.0; q2 = p - stepVec * 12.0; in1 = inside(q1, edge) * w; in2 = inside(q2, edge) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
     return half4(sum / max(total, 0.0001));
 }
 """

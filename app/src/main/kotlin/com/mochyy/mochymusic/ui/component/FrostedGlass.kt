@@ -168,7 +168,7 @@ internal fun rememberChromeModuleGlass(): com.mochyy.mochymusic.modules.skin.Act
 }
 
 /** the bars that share the chrome glass; [kind] is the number a look's glass shader gets for each */
-enum class ChromeSurface(val kind: Float) { NavBar(0f), MiniPlayer(1f), WideBar(2f), Button(3f), Popup(4f) }
+enum class ChromeSurface(val kind: Float) { NavBar(0f), MiniPlayer(1f), WideBar(2f), Button(3f), Popup(4f), Tabs(5f) }
 
 // the chrome's hairline round a rounded rect kept just inside it so the parent's clip can't shave half of it off, alpha fades it for the mini player as it opens
 fun DrawScope.drawChromeOutline(
