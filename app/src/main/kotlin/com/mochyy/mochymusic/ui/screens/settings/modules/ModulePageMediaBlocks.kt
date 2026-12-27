@@ -65,6 +65,7 @@ import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.homeSharedElement
 import com.mochyy.mochymusic.backend.CanvasBackend
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.appleArtworkUrl
 import com.mochyy.mochymusic.constants.AlbumSortType
 import com.mochyy.mochymusic.constants.ArtistSortType
@@ -112,6 +113,7 @@ import com.mochyy.mochymusic.ui.screens.artist.artistStats
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.screens.search.searchRoute
 import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.resize
@@ -293,7 +295,7 @@ internal fun PageBioBlock(block: PageBlock.Bio, page: PageContext) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(LabColors.Card)
-            .animateContentSize()
+            .animateContentSize(tween())
             .then(if (block.expandable) Modifier.clickable { expanded = !expanded } else Modifier)
             .padding(16.dp),
     ) {
@@ -634,14 +636,14 @@ private fun SongTile(
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier
-            .clip(RoundedCornerShape(corner))
+            .clip(ExactCornerShape(corner))
             .background(LabColors.Card)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(10.dp),
     ) {
         AsyncImage(
             model = song.thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(corner)).background(LabColors.Row),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(ExactCornerShape(corner)).background(LabColors.Row),
         )
         Text(
             song.title, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
@@ -1485,7 +1487,7 @@ private fun MediaCardTile(
             .then(
                 if (card) {
                     Modifier
-                        .clip(RoundedCornerShape(corner))
+                        .clip(ExactCornerShape(corner))
                         .background(LabColors.Card)
                         .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                         .padding(10.dp)
@@ -1500,7 +1502,7 @@ private fun MediaCardTile(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .homeSharedElement(transitionKey, corner, cover)
-                .clip(if (circle) CircleShape else RoundedCornerShape(corner))
+                .clip(if (circle) CircleShape else ExactCornerShape(corner))
                 .background(LabColors.Row),
         ) {
             if (cover != null) {
@@ -1522,7 +1524,7 @@ private fun MediaCardTile(
 
 @Composable
 private fun MediaThumb(url: String?, fallbackIcon: Int, size: androidx.compose.ui.unit.Dp, corner: androidx.compose.ui.unit.Dp, circle: Boolean) {
-    val shape = if (circle) CircleShape else RoundedCornerShape(corner)
+    val shape = if (circle) CircleShape else ExactCornerShape(corner)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier.size(size).clip(shape).background(LabColors.Row),

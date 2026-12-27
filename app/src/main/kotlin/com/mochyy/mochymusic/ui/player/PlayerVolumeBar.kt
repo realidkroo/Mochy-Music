@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -48,6 +47,7 @@ import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.SeekBarStyle
 import com.mochyy.mochymusic.ui.component.SeekBarTrack
+import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

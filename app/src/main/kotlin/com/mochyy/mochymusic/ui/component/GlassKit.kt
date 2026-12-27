@@ -732,6 +732,8 @@ fun ProgressiveGlassBackground(
     steps: Int = 5,
     fallbackBlur: Boolean = true,
     obscured: () -> Boolean = { false },
+    // how much of the sharp end the one-pass blur fades in over
+    sharpEnd: Float = 1f / steps.coerceAtLeast(1),
 ) {
     if (LookTheme.noBlur) {
         val flat = LookTheme.cardFill(foundationColor ?: Color.Black)
@@ -801,12 +803,11 @@ fun ProgressiveGlassBackground(
     val smooth = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     if (smooth) {
         // one pass whose radius grows row by row, faded in where the first step used to fade in (low draws it in one band, see BandPlan)
-        val fade = 1f / steps.coerceAtLeast(1)
-        val mask = remember(direction, fade) {
+        val mask = remember(direction, sharpEnd) {
             if (direction == BlurDirection.TopToBottom) {
-                Brush.verticalGradient(0f to Color.Transparent, fade to Color.Black, 1f to Color.Black)
+                Brush.verticalGradient(0f to Color.Transparent, sharpEnd to Color.Black, 1f to Color.Black)
             } else {
-                Brush.verticalGradient(0f to Color.Black, (1f - fade) to Color.Black, 1f to Color.Transparent)
+                Brush.verticalGradient(0f to Color.Black, (1f - sharpEnd) to Color.Black, 1f to Color.Transparent)
             }
         }
         Box(modifier = modifier) {

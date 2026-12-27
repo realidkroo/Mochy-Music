@@ -44,6 +44,7 @@ import com.mochyy.mochymusic.models.TransferBatch
 import com.mochyy.mochymusic.models.TransferItem
 import com.mochyy.mochymusic.models.TransferState
 import com.mochyy.mochymusic.models.toMediaMetadata
+import com.mochyy.mochymusic.utils.DownloadedCoverPx
 import com.mochyy.mochymusic.utils.OfflineMode
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -221,7 +222,7 @@ constructor(
                         id = mediaId,
                         title = playbackData.title ?: "Unknown",
                         duration = playbackData.durationSec ?: 0,
-                        thumbnailUrl = playbackData.thumbnailUrl?.resize(1200, 1200),
+                        thumbnailUrl = playbackData.thumbnailUrl?.resize(DownloadedCoverPx, DownloadedCoverPx),
                         dateDownload = now,
                         isDownloaded = false
                     )
@@ -232,7 +233,7 @@ constructor(
                 updatedSong.thumbnailUrl?.let { url ->
                     // disk-only precache so background downloads don't flood coil's ram cache with 1200 px covers
                     val request = ImageRequest.Builder(context)
-                        .data(url)
+                        .data(url.resize(DownloadedCoverPx, DownloadedCoverPx))
                         .memoryCachePolicy(CachePolicy.DISABLED)
                         .diskCachePolicy(CachePolicy.ENABLED)
                         .build()

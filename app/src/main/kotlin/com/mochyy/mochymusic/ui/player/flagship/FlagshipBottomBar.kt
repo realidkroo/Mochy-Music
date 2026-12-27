@@ -3,8 +3,6 @@ package com.mochyy.mochymusic.ui.player.flagship
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -50,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -79,6 +78,9 @@ import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.playback.audio.AudioOutputs
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.player.PlayerPageTransition
 import com.mochyy.mochymusic.ui.player.rememberMusicVolume
 import com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction
@@ -89,6 +91,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import com.mochyy.mochymusic.ui.component.RemoteFocus
+import com.mochyy.mochymusic.ui.component.LocalBackdropTint
+import com.mochyy.mochymusic.ui.component.drawTinted
 
 // the volume's row, the room under it and the pills' row (the pill is drawn smaller inside, the rest is touch room)
 private val VolumeRowHeight = 28.dp
@@ -118,7 +122,7 @@ private val StretchMax = 26.dp
 private val SpeakerGap = 10.dp
 
 // no bounce, about a third of a second, quick enough that a held volume key never lags behind
-private val VolumeGlide = spring<Float>(dampingRatio = 1f, stiffness = 400f)
+private val VolumeGlide by curved(MotionGroup.TAPS) { spring<Float>(dampingRatio = 1f, stiffness = 400f) }
 
 private val PillTextCache = com.mochyy.mochymusic.ui.theme.globalTextStyle(
     TextStyle(fontWeight = FontWeight.Bold, fontSize = 9.5.sp, letterSpacing = (-0.03).em, color = Color.White),
@@ -197,6 +201,7 @@ private fun AppleVolume(listening: Boolean) {
         }
     }
     val speakers = rememberSpeakerMotion(volume)
+    val backdropTint = LocalBackdropTint.current
     val description = stringResource(R.string.flagship_volume)
 
     Spacer(
@@ -276,7 +281,9 @@ private fun AppleVolume(listening: Boolean) {
                     val thickness = (TrackThin.toPx() + (TrackThick.toPx() - TrackThin.toPx()) * h) * (1f - 0.18f * pull)
                     val radius = CornerRadius(thickness / 2f)
                     val top = cy - thickness / 2f
-                    drawRoundRect(Color.White.copy(alpha = 0.22f + 0.08f * h), Offset(left, top), Size(right - left, thickness), radius)
+                    drawTinted(Color.White.copy(alpha = 0.22f + 0.08f * h), backdropTint?.invoke() ?: 0f) { color, blend ->
+                        drawRoundRect(color, Offset(left, top), Size(right - left, thickness), radius, blendMode = blend)
+                    }
                     val level = if (volume.isDragging) volume.shown else line.value
                     val filled = (right - left) * level.coerceIn(0f, 1f)
                     if (filled > 0.5f) {
@@ -324,6 +331,7 @@ private fun OutputPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
     val description = stringResource(R.string.flagship_output_change)
     val source = remember { MutableInteractionSource() }
+    val backdropTint = LocalBackdropTint.current
     Box(
         contentAlignment = Alignment.CenterStart,
         modifier = modifier
@@ -342,7 +350,7 @@ private fun OutputPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
                 .height(PillHeight)
                 .pressShrink(source)
                 .clip(RoundedCornerShape(50))
-                .background(PillFill)
+                .drawBehind { drawTinted(PillFill, backdropTint?.invoke() ?: 0f) { color, blend -> drawRect(color, blendMode = blend) } }
                 .padding(horizontal = 11.dp),
         ) {
             Icon(painter = painter, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.5.dp))

@@ -45,6 +45,7 @@ import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.modules.ModuleOrigin
 import com.mochyy.mochymusic.modules.browser.ModuleFeed
 import com.mochyy.mochymusic.modules.security.ModuleUrlGuard
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
@@ -151,6 +152,7 @@ internal fun featureIcon(feature: ModuleFeature): Int = when (feature) {
     ModuleFeature.Cover -> R.drawable.image
     ModuleFeature.Canvas -> R.drawable.slow_motion_video
     ModuleFeature.Integration -> R.drawable.integration
+    ModuleFeature.Crossmix -> R.drawable.ic_mix_it
 }
 
 internal fun featureLabel(feature: ModuleFeature): Int = when (feature) {
@@ -163,6 +165,7 @@ internal fun featureLabel(feature: ModuleFeature): Int = when (feature) {
     ModuleFeature.Cover -> R.string.module_adds_cover
     ModuleFeature.Canvas -> R.string.module_adds_canvas
     ModuleFeature.Integration -> R.string.module_adds_integration
+    ModuleFeature.Crossmix -> R.string.module_adds_crossmix
 }
 
 // built once, this runs for every module row on each recomposition
@@ -233,7 +236,8 @@ internal val ModuleEntry.isLookOnly: Boolean
         !adds(ModuleFeature.Catalog) &&
         !adds(ModuleFeature.Cover) &&
         !adds(ModuleFeature.Canvas) &&
-        !adds(ModuleFeature.Integration)
+        !adds(ModuleFeature.Integration) &&
+        !adds(ModuleFeature.Crossmix)
 
 /** a module that only brings effects for the mixer */
 internal val ModuleEntry.isEffectsOnly: Boolean
@@ -260,8 +264,8 @@ internal fun ModuleSectionTitle(title: String, subtitle: String? = null, showDon
             )
             AnimatedVisibility(
                 showDone,
-                enter = fadeIn() + scaleIn(initialScale = 0.85f),
-                exit = fadeOut() + scaleOut(targetScale = 0.85f),
+                enter = fadeIn(tween()) + scaleIn(initialScale = 0.85f),
+                exit = fadeOut(tween()) + scaleOut(targetScale = 0.85f),
             ) {
                 DonePill(onDone)
             }

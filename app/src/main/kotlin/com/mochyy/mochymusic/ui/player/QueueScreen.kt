@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -63,9 +61,13 @@ import com.mochyy.mochymusic.constants.PlayerHorizontalPadding
 import com.mochyy.mochymusic.ui.component.PlayingIndicatorBox
 import com.mochyy.mochymusic.ui.component.SwipeAction
 import com.mochyy.mochymusic.ui.component.SwipeActionsBox
-import com.mochyy.mochymusic.ui.component.SwipeQueueColor
-import com.mochyy.mochymusic.ui.component.SwipeSaveColor
+import com.mochyy.mochymusic.ui.component.SwipePlayNextColor
+import com.mochyy.mochymusic.ui.component.SwipeRemoveColor
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.models.QueueItemData
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.resize
 import kotlinx.coroutines.delay
 import sh.calvin.reorderable.ReorderableItem
@@ -79,14 +81,15 @@ private const val ImmersiveScrollPx = 24f
 
 /** The artwork's top inside a 60dp row - where the card's artwork grows to. */
 private val RowArtTop = (60.dp - RowArtSize) / 2
-private val RowArtShape = RoundedCornerShape(8.dp)
+private val RowArtShape by squarable { RoundedCornerShape(8.dp) }
 
 /** The handle's touch target. Centred on the button column below (34dp at [PlayerHorizontalPadding]). */
 private val HandleSize = 44.dp
 private val RowEndPadding = PlayerHorizontalPadding + 17.dp - HandleSize / 2
 
 private val RowHighlightInset = 10.dp
-private val RowHighlightShape = RoundedCornerShape(14.dp)
+private val PageHighlightEnd = 15.dp
+private val RowHighlightShape by squarable { RoundedCornerShape(14.dp) }
 
 private val ListTopFade = 18.dp
 
@@ -116,6 +119,8 @@ fun QueueScreen(
     onImmersiveChange: (Boolean) -> Unit = {},
     // off where the queue sits in a pane with no cover above it (the full video mode)
     showHeader: Boolean = true,
+    // a module's page with controls of its own, like the lyrics take them
+    controls: PageControls? = null,
     modifier: Modifier = Modifier,
 ) {
     if (com.mochyy.mochymusic.ui.theme.LookTheme.treeQueue) {
@@ -199,9 +204,11 @@ fun QueueScreen(
     var immersive by remember { mutableStateOf(false) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onImmersiveChange(false) } }
     LaunchedEffect(immersive) { onImmersiveChange(immersive) }
+    WakeControls(controls) { immersive = false }
+    val highlightEnd = if (controls != null) PageHighlightEnd else RowHighlightInset
     val immersion by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (immersive) 1f else 0f,
-        animationSpec = androidx.compose.animation.core.tween(
+        animationSpec = tween(
             durationMillis = 420,
             easing = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 0.2f, 1f),
         ),
@@ -221,7 +228,7 @@ fun QueueScreen(
                 if (dy == 0f) return androidx.compose.ui.geometry.Offset.Zero
                 // Accumulated in one direction, so a jittery finger doesn't flip it back and forth.
                 travel = if ((travel < 0f) == (dy < 0f)) travel + dy else dy
-                if (travel < -ImmersiveScrollPx) immersive = true
+                if (travel < -ImmersiveScrollPx) immersive = controls?.mayHide != false
                 if (travel > ImmersiveScrollPx || !listState.canScrollBackward) immersive = false
                 return androidx.compose.ui.geometry.Offset.Zero
             }
@@ -327,7 +334,7 @@ fun QueueScreen(
                 .fillMaxWidth()
                 // ends at the top of the seek bar and fades into it like the lyrics, rows run on under the button column, and it's read while measuring so the 420ms slide doesn't recompose the page every frame
                 .layout { measurable, constraints ->
-                    val inset = (contentBottomInset * (1f - immersion)).roundToPx().coerceAtLeast(0)
+                    val inset = ((controls?.height() ?: contentBottomInset) * (1f - immersion)).roundToPx().coerceAtLeast(0)
                     val placeable = measurable.measure(
                         constraints.copy(
                             minHeight = (constraints.minHeight - inset).coerceAtLeast(0),
@@ -427,21 +434,26 @@ fun QueueScreen(
                             // The song playing can't be removed or moved next.
                             enabled = draggingSection == null && !nowPlaying,
                             start = {
-                                SwipeAction(
-                                    icon = R.drawable.remove,
-                                    color = SwipeSaveColor,
-                                    label = stringResource(R.string.remove_from_queue),
-                                ) { playerConnection.removeQueueItems(listOf(uid)) }
+                                listOf(
+                                    SwipeAction(
+                                        icon = R.drawable.remove,
+                                        color = SwipeRemoveColor,
+                                        label = stringResource(R.string.remove_from_queue),
+                                    ) { playerConnection.removeQueueItems(listOf(uid)) },
+                                )
                             },
                             end = {
-                                SwipeAction(
-                                    icon = R.drawable.playlist_play,
-                                    color = SwipeQueueColor,
-                                    label = stringResource(R.string.play_next),
-                                ) { playerConnection.playQueueItemNext(uid) }
+                                listOf(
+                                    SwipeAction(
+                                        icon = R.drawable.swipe_play_next,
+                                        color = SwipePlayNextColor,
+                                        label = stringResource(R.string.play_next),
+                                    ) { playerConnection.playQueueItemNext(uid) },
+                                )
                             },
                         ) {
                             QueueSongRow(
+                                highlightEnd = highlightEnd,
                                 item = row.item,
                                 dimmed = row.section == QueueSection.HISTORY,
                                 nowPlaying = nowPlaying,
@@ -645,6 +657,8 @@ private fun QueueSongRow(
     nowPlaying: Boolean,
     isDragging: Boolean,
     onClick: () -> Unit,
+    // on a module's page the queue runs further out on the right for its handles, the highlight takes that back to stay even with its left side
+    highlightEnd: Dp,
     handle: (@Composable () -> Unit)?,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -670,7 +684,7 @@ private fun QueueSongRow(
                 scaleY = s
             }
             // Inset like the swipe slab, so the press highlight and the lifted row share its shape.
-            .padding(horizontal = RowHighlightInset)
+            .padding(start = RowHighlightInset, end = highlightEnd)
             .clip(RowHighlightShape)
             .background(
                 when {
@@ -685,7 +699,7 @@ private fun QueueSongRow(
                 indication = ripple(color = Color.White),
                 onClick = onClick,
             )
-            .padding(start = LyricsHeaderArtX - RowHighlightInset, end = RowEndPadding - RowHighlightInset),
+            .padding(start = LyricsHeaderArtX - RowHighlightInset, end = RowEndPadding - highlightEnd),
     ) {
         Box(modifier = Modifier.size(RowArtSize)) {
             AsyncImage(

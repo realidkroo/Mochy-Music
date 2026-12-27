@@ -78,12 +78,11 @@ import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.ProfilePicUriKey
-import com.mochyy.mochymusic.ui.component.BlurDirection
+import com.mochyy.mochymusic.ui.component.BarGlass
 import com.mochyy.mochymusic.ui.component.BlurEffectCache
 import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.component.LocalBottomSheetPageState
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
-import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.utils.resize
@@ -321,16 +320,13 @@ fun StatsScreen(navController: NavController) {
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(topInset + 84.dp)
-                    .graphicsLayer { alpha = collapse },
+                    .height(topInset + 84.dp),
         ) {
             if (showGlass) {
-                ProgressiveGlassBackground(
+                BarGlass(
                     state = glassState,
-                    maxBlurRadius = { 50f * collapse },
-                    foundationColor = Color.Black.copy(alpha = 0.5f),
-                    direction = BlurDirection.BottomToTop,
-                    steps = 3,
+                    progress = { collapse },
+                    maxBlurRadius = 50f,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -338,7 +334,7 @@ fun StatsScreen(navController: NavController) {
                 com.mochyy.mochymusic.ui.component
                     .rememberProgressiveBlur()
             Box(
-                Modifier.fillMaxSize().background(
+                Modifier.fillMaxSize().graphicsLayer { alpha = collapse }.background(
                     if (progressiveBar) {
                         Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = 0.7f), Color.Transparent))
                     } else {

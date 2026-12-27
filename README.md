@@ -1,4 +1,4 @@
-<img width="1799" height="927" alt="Frame 420" src="https://github.com/user-attachments/assets/27c15815-ac02-4785-99b8-9dc9d7ffd4a2" />
+<img width="7956" height="4176" alt="Frame 67" src="https://github.com/user-attachments/assets/db6900d0-75e9-4a81-9071-dd74e6749d71" />
 
 <div align="center">
 

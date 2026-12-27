@@ -9,10 +9,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -38,8 +38,12 @@ import com.mochyy.mochymusic.modules.skin.ButtonKind
 import com.mochyy.mochymusic.modules.skin.ModuleMenu
 import com.mochyy.mochymusic.modules.skin.SheetKind
 import com.mochyy.mochymusic.ui.component.LocalMenuState
+import com.mochyy.mochymusic.ui.component.MenuGroupGap
+import com.mochyy.mochymusic.ui.component.MenuRowGap
+import com.mochyy.mochymusic.ui.component.PopupMenuRow
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.SheetIcon
+import com.mochyy.mochymusic.ui.component.popupMenu
 import com.mochyy.mochymusic.ui.screens.search.searchRoute
 import com.mochyy.mochymusic.ui.screens.settings.devspace.openDevUrl
 import com.mochyy.mochymusic.ui.screens.settings.modules.ModulePageSheetContent
@@ -55,13 +59,13 @@ internal fun ModuleMenuRows(song: MediaMetadata?, onDismiss: () -> Unit, onOpenR
     if (actions.isEmpty() && customise == null) return
     val context = LocalContext.current
     val menuState = LocalMenuState.current
-    Spacer(Modifier.height(16.dp))
+    MenuGroupGap(16.dp)
     if (customise != null && onCustomise != null) {
         val name = customise.title
         ModuleMenuRow(stringResource(R.string.skin_customise_row, name), picture = null, enabled = true, onClick = onCustomise)
     }
     actions.forEachIndexed { index, item ->
-        if (index > 0 || customise != null) Spacer(Modifier.height(8.dp))
+        if (index > 0 || customise != null) MenuRowGap()
         // a page or a search needs somewhere to open, a web link only needs the phone's browser
         val enabled = song != null && (item.action.target is ActionTarget.Link || onOpenRoute != null)
         ModuleMenuRow(item.action.title, item.skin.resolve(item.action.icon), enabled) {
@@ -122,6 +126,17 @@ internal fun openModuleTarget(
 // the same look as the menu's own rows, with the module's picture in place of mochy's icon when it brings one
 @Composable
 private fun ModuleMenuRow(title: String, picture: Any?, enabled: Boolean, onClick: () -> Unit) {
+    popupMenu()?.let { menu ->
+        val icon: @Composable () -> Unit = {
+            if (picture != null) {
+                AsyncImage(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(menu.rows.iconSize).clip(RoundedCornerShape(5.dp)))
+            } else {
+                SheetIcon(R.drawable.puzzle, size = menu.rows.iconSize, tint = LocalContentColor.current)
+            }
+        }
+        PopupMenuRow(menu, icon, enabled, onClick) { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        return
+    }
     val alpha = if (enabled) 1f else 0.35f
     val rowBg = resolvedSheetRowSurface()
     val rowCorner = resolvedSheetRowCorner()

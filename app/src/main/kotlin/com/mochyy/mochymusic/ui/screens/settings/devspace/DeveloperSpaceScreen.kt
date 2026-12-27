@@ -3,7 +3,6 @@
 package com.mochyy.mochymusic.ui.screens.settings.devspace
 
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -46,11 +45,11 @@ import androidx.navigation.NavController
 import com.mochyy.mochymusic.BuildConfig
 import com.mochyy.mochymusic.LocalPlayerAwareWindowInsets
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.ui.component.BlurDirection
+import com.mochyy.mochymusic.ui.component.BarGlass
 import com.mochyy.mochymusic.ui.component.GlassState
-import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.ui.component.pressBounce
+import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.utils.stableSystemBars
 import kotlinx.coroutines.delay
@@ -137,16 +136,13 @@ fun DeveloperSpaceScreen(navController: NavController, initialPage: Int = 0) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(topInset + 72.dp)
-                .graphicsLayer { alpha = barP },
+                .height(topInset + 72.dp),
         ) {
             if (showBar) {
-                ProgressiveGlassBackground(
+                BarGlass(
                     state = glassState,
-                    maxBlurRadius = { 50f },
-                    foundationColor = Color.Black.copy(alpha = 0.5f),
-                    direction = BlurDirection.BottomToTop,
-                    steps = 3,
+                    progress = { barP },
+                    maxBlurRadius = 50f,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -160,7 +156,7 @@ fun DeveloperSpaceScreen(navController: NavController, initialPage: Int = 0) {
                         } else {
                             androidx.compose.ui.graphics.SolidColor(Color.Black.copy(alpha = com.mochyy.mochymusic.ui.component.FlatBarScrimAlpha))
                         }
-                        onDrawBehind { drawRect(brush) }
+                        onDrawBehind { drawRect(brush, alpha = barP) }
                     },
             )
         }

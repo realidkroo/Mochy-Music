@@ -3,8 +3,6 @@
 package com.mochyy.mochymusic.ui.screens.audiolab
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,6 +28,8 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.eq.ReverbPresets
 import com.mochyy.mochymusic.eq.ReverbSettings
 import com.mochyy.mochymusic.eq.audio.AudioTap
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.viewmodels.AudioLabViewModel
 import kotlin.math.exp

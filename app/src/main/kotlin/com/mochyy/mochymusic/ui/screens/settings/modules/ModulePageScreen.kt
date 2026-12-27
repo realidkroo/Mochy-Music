@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -255,7 +256,13 @@ internal fun ModulePage(
     insetTop: Boolean = true,
 ) {
     // a frosted card or blur block blurs the page's own background, captured only when requested
-    val glass = remember(page) { if (page.frosted) GlassState() else null }
+    val lookButtons = com.mochyy.mochymusic.ui.component.rememberSurfaceGlass(com.mochyy.mochymusic.ui.component.ChromeSurface.Button) != null
+    val glass = remember(page, lookButtons) { if (page.frosted || lookButtons) GlassState() else null }
+    // a bar pinned over the page bends everything on it, so for that one the whole page is captured
+    val floatingOverlay = if (page.edgeToEdge && !page.header) page.blocks.firstOrNull() as? PageBlock.FloatingBar else null
+    val over = remember(page, lookButtons) { if (floatingOverlay != null && lookButtons) GlassState() else null }
+    val listState = rememberLazyListState()
+    val pull = if (page.pullZoom && !page.header) rememberPagePull(listState) else null
     val scale = page.size.factor(LocalConfiguration.current.screenWidthDp.toFloat(), entry.values)
     var activeSheet by remember { mutableStateOf<SheetKind?>(null) }
     var subjectSearchOpen by remember { mutableStateOf(false) }
@@ -285,6 +292,9 @@ internal fun ModulePage(
             }
         },
         edgeToEdge = page.edgeToEdge,
+        list = listState,
+        pull = pull,
+        under = glass,
     )
     val connection = LocalPlayerConnection.current
     val needsTitleMeta = page.header && '{' in page.title
@@ -294,6 +304,7 @@ internal fun ModulePage(
     val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
     val sharedScope = com.mochyy.mochymusic.ui.component.LocalSharedTransitionScope.current
     Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().then(over?.let { Modifier.glassRoot(it, isActive = { !obscured.value && sharedScope?.isTransitionActive != true }) } ?: Modifier)) {
         if (page.background != null || page.layers.isNotEmpty()) {
             PageBackdrop(page, skin, glass, entry.values, subject.cover)
         } else if (glass != null) {
@@ -312,7 +323,6 @@ internal fun ModulePage(
                 page.edgeToEdge || !insetTop -> insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                 else -> insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).add(statusTop)
             }
-            val listState = rememberLazyListState()
             val scrollCollapse = com.mochyy.mochymusic.ui.component.LocalChromeScrollCollapse.current
             androidx.compose.runtime.LaunchedEffect(listState, scrollCollapse) {
                 if (scrollCollapse == null) return@LaunchedEffect
@@ -330,12 +340,17 @@ internal fun ModulePage(
                         lastOff = off
                     }
             }
-            val floatingOverlay = if (page.edgeToEdge) page.blocks.firstOrNull() as? PageBlock.FloatingBar else null
             val bodyBlocks = remember(page.blocks, floatingOverlay) {
                 if (floatingOverlay != null) page.blocks.drop(1) else page.blocks
             }
             val padValues = appliedInsets.asPaddingValues()
-            Box(Modifier.fillMaxSize()) {
+            // a home feed joins the list row by row, so what it shows is worked out up here
+            val feeds = bodyBlocks.mapIndexed { index, block ->
+                val feed = block.shownWith(entry.values) as? PageBlock.HomeFeed
+                if (feed == null) null else androidx.compose.runtime.key(index) { rememberHomeFeed(feed, blocks) }
+            }
+            // art at the very top grows by itself, any other page just opens up over its first block
+            val opensRoom = bodyBlocks.firstOrNull()?.shownWith(entry.values).let { it !is PageBlock.DetailHeader && it !is PageBlock.ArtistShowcase }
                 ScaledContent(scale) {
                     LazyColumn(
                         state = listState,
@@ -343,31 +358,41 @@ internal fun ModulePage(
                             top = padValues.calculateTopPadding(),
                             bottom = padValues.calculateBottomPadding() + 28.dp,
                         ),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().then(if (pull != null) Modifier.nestedScroll(pull.connection) else Modifier),
                     ) {
-                        itemsIndexed(bodyBlocks, key = { i, b -> "$i:${b::class.simpleName}" }) { _, block ->
-                            // these pad themselves, so their carousels run to the screen's edges instead of stopping 16dp short
-                            val isFullBleedBlock = block is PageBlock.DetailHeader || block is PageBlock.ArtistShowcase ||
-                                block is PageBlock.HomeFeed || block is PageBlock.ExploreGrid || block is PageBlock.SearchLive
-                            val sidePad = if (isFullBleedBlock) 0.dp else 16.dp
-                            Box(Modifier.fillMaxWidth().padding(horizontal = sidePad)) {
-                                PageSingleBlock(block, blocks, glass)
+                        bodyBlocks.forEachIndexed { index, whole ->
+                            // looked at without its "when", or a block with one would be padded a second time and sit further in than the rest
+                            val block = whole.shownWith(entry.values) ?: return@forEachIndexed
+                            val feed = feeds[index]
+                            if (feed != null) {
+                                homeFeed(feed, "$index")
+                                return@forEachIndexed
                             }
-                            Spacer(Modifier.height(if (isFullBleedBlock) 4.dp else 10.dp))
+                            item(key = "$index:${block::class.simpleName}", contentType = block::class) {
+                                // these pad themselves, so their carousels run to the screen's edges instead of stopping 16dp short
+                                val isFullBleedBlock = block is PageBlock.DetailHeader || block is PageBlock.ArtistShowcase ||
+                                    block is PageBlock.ExploreGrid || block is PageBlock.SearchLive
+                                Column(Modifier.fillMaxWidth().then(if (index == 0 && opensRoom) Modifier.pullRoom(pull) else Modifier)) {
+                                    Box(Modifier.fillMaxWidth().padding(horizontal = if (isFullBleedBlock) 0.dp else 16.dp)) {
+                                        PageSingleBlock(block, blocks, glass)
+                                    }
+                                    Spacer(Modifier.height(if (isFullBleedBlock) 4.dp else 10.dp))
+                                }
+                            }
                         }
                     }
                 }
-                if (floatingOverlay != null) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .windowInsetsPadding(statusTop.union(insets.only(WindowInsetsSides.Horizontal)))
-                            .padding(horizontal = 16.dp),
-                    ) {
-                        PageFloatingBarBlock(floatingOverlay, blocks)
-                    }
-                }
+        }
+        }
+        if (floatingOverlay != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.stableStatusBars.union(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal)))
+                    .padding(horizontal = 16.dp),
+            ) {
+                PageFloatingBarBlock(floatingOverlay, blocks, over)
             }
         }
         activeSheet?.let { kind ->
@@ -397,7 +422,17 @@ internal class PageContext(
     val onSubjectQueryChange: (String) -> Unit = {},
     val onCycleSubjectSort: () -> Unit = {},
     val edgeToEdge: Boolean = false,
+    /** the page's own list, for a block that loads more as its end comes up */
+    val list: androidx.compose.foundation.lazy.LazyListState? = null,
+    /** how far the page is pulled down past its top, null while pages just stretch */
+    val pull: PagePull? = null,
+    /** what a glass button on the page sees through itself */
+    val under: GlassState? = null,
 )
+
+// the block itself once its "when" holds, null while it doesn't
+private fun PageBlock.shownWith(values: Map<String, String>): PageBlock? =
+    if (this is PageBlock.Conditional) inner.takeIf { condition.holdsFor(values) }?.shownWith(values) else this
 
 // the blocks one after another; containers and cards recurse through the same renderer
 @Composable
@@ -418,6 +453,7 @@ private fun PageSingleBlock(block: PageBlock, page: PageContext, glass: GlassSta
         }
         // the module's own setting, changed right here the same way as on its page
         is PageBlock.Setting -> PageStyledSettingBlock(block, page)
+        is PageBlock.SettingGroup -> PageSettingGroupBlock(block, page)
         is PageBlock.Card -> PageCardBlock(block, glass, page) { PageBlocks(block.blocks, page, glass = null) }
         is PageBlock.Shader -> PageShaderBlock(block, page.skin, page.entry.values)
         is PageBlock.Blur -> PageBlurBlock(block, page, glass)

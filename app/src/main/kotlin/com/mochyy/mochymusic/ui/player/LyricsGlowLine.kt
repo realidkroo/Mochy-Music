@@ -693,6 +693,18 @@ private fun androidx.compose.ui.unit.Density.fontPx(layout: TextLayoutResult): F
 
 private const val EdgeLeadPx = 6f
 
+// how far a letter's tail hangs under its baseline and how high the tallest ones stand over it, in ems
+private const val TailEm = 0.3f
+private const val TallEm = 0.85f
+
+// where a row's ink ends and the next row's begins: tight rows end above the tail of a g, which got cut off and drawn in the next row's colour
+private fun TextLayoutResult.rowEdge(line: Int): Float {
+    val em = with(layoutInput.density) { fontPx(this@rowEdge) }
+    val tail = getLineBaseline(line) + em * TailEm
+    val nextTop = getLineBaseline(line + 1) - em * TallEm
+    return maxOf(getLineBottom(line), minOf(tail, nextTop))
+}
+
 private const val WaveCharsBehind = 4f
 private const val WaveCharsAhead = 3f
 
@@ -1060,9 +1072,9 @@ internal fun KaraokeSweepText(
                             val reach = MotionBleed.toPx()
                             val lastLine = layout.lineCount - 1
                             // the sung area reaches into the spare room only on the outside edges, between lines it stops at the boundary
-                            fun topOf(line: Int) = layout.getLineTop(line) - if (line == 0) reach else 0f
+                            fun topOf(line: Int) = if (line == 0) layout.getLineTop(line) - reach else layout.rowEdge(line - 1)
                             fun bottomOf(line: Int) =
-                                layout.getLineBottom(line) + if (line == lastLine) reach else 0f
+                                if (line == lastLine) layout.getLineBottom(line) + reach else layout.rowEdge(line)
 
                             val headOffset = h.toInt().coerceIn(0, len)
                             val headLine = layout.shownLineFor(headOffset.coerceAtMost(len - 1))
@@ -2190,8 +2202,8 @@ private fun buildMotionLayout(
     for (k in 0 until n) {
         val line = lines[k]
         // exact line boundaries between lines so a moving letter never carries a sliver of the line next to it
-        clipTop[k] = layout.getLineTop(line) - if (line == 0) edgePadPx else 0f
-        clipBottom[k] = layout.getLineBottom(line) + if (line == lastLine) edgePadPx else 0f
+        clipTop[k] = if (line == 0) layout.getLineTop(line) - edgePadPx else layout.rowEdge(line - 1)
+        clipBottom[k] = if (line == lastLine) layout.getLineBottom(line) + edgePadPx else layout.rowEdge(line)
         baseline[k] = layout.getLineBaseline(line)
     }
 

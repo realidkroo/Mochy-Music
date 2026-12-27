@@ -54,8 +54,10 @@ val SliderStyleKey = stringPreferencesKey("sliderStyle")
 val SquigglySliderKey = booleanPreferencesKey("squigglySlider")
 val SwipeToSongKey = booleanPreferencesKey("SwipeToSong")
 val SwipeToRemoveSongKey = booleanPreferencesKey("SwipeToRemoveSong")
-// what sliding a song does, per side (Settings > Customisation); the names are SongSwipeAction values
+// what sliding a song all the way does, per side (Settings > Customisation); the names are SongSwipeAction values
 val SwipeRightActionKey = stringPreferencesKey("swipeRightAction")
+// the button beside it, further in from the edge, only a tap does that one
+val SwipeRightSecondActionKey = stringPreferencesKey("swipeRightSecondAction")
 val SwipeLeftActionKey = stringPreferencesKey("swipeLeftAction")
 
 // the top layout of the home tab, picked in customisation settings
@@ -98,6 +100,10 @@ val LarpLevelKey = stringPreferencesKey("larpLevel")
 val PlayerSwipeDownAnywhereKey = booleanPreferencesKey("playerSwipeDownAnywhere")
 // pulling the mini player up carries the player on the finger and lets it go at the finger's speed; off, any pull up opens it on its own spring
 val PlayerSwipeUpFollowsKey = booleanPreferencesKey("playerSwipeUpFollows")
+// an album or playlist page swiped sideways shrinks and stays on the finger, then flies back into its cover
+val PageFollowsFingerKey = booleanPreferencesKey("pageFollowsFinger")
+// lists carry on past their ends and spring back, and the cover on top grows with the pull; off, android's own stretch
+val EdgeBounceKey = booleanPreferencesKey("edgeBounce")
 val DeveloperModeKey = booleanPreferencesKey("developerMode")
 
 enum class SliderStyle {
@@ -341,6 +347,8 @@ val CrossmixTempoMatchKey = stringPreferencesKey("crossmixTempoMatch")
 /** a CrossmixStyle name, or CrossmixStyleAuto for the planner's own pick */
 val CrossmixStyleKey = stringPreferencesKey("crossmixStyle")
 const val CrossmixStyleAuto = "AUTO"
+/** the crossmix pack that listens to songs, by module id; blank for the built-in listener */
+val CrossmixEngineKey = stringPreferencesKey("crossmixEngine")
 val CrossmixStuntsKey = booleanPreferencesKey("crossmixStunts")
 // every hand-over a real blend of both songs, never a drop right at the end and never a plain fade
 val CrossmixAlwaysMixKey = booleanPreferencesKey("crossmixAlwaysMix")
@@ -1496,6 +1504,10 @@ val BlurStrengthPxKey = floatPreferencesKey("blurStrengthPx")
 val ElementBlurKey = booleanPreferencesKey("elementBlur")
 // how fast animations run on top of android's own animation speed, 1 means just follow android
 val AnimationSpeedKey = floatPreferencesKey("animationSpeed")
+// the animation curves someone changed, as MotionCurves writes them; the ones left out are at their defaults
+val MotionCurvesKey = stringPreferencesKey("motionCurves")
+// how round the bars, sheets, fields and cards are; the slider sets it with the covers, but a look that rounds covers leaves it alone
+val AppRoundingKey = floatPreferencesKey("appRounding")
 // the phone's status bar over the open player, off hides it on every player style, the ipod too
 val PlayerStatusBarKey = booleanPreferencesKey("playerStatusBar")
 // out of the box the open player runs to the top of the screen with the status bar hidden

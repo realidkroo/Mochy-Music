@@ -3,7 +3,6 @@
 package com.mochyy.mochymusic.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,6 +44,11 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.mochyy.mochymusic.modules.skin.SkinSettings
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.tween
+import com.mochyy.mochymusic.ui.theme.LookControls
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
@@ -53,8 +57,8 @@ import com.mochyy.mochymusic.ui.utils.animateFloatOnChange
 private val ClassicCardShape by squarable { RoundedCornerShape(20.dp) }
 private val GroupedCardShape by squarable { RoundedCornerShape(28.dp) }
 private val ClusterPillShape by squarable { RoundedCornerShape(22.dp) }
-private val HighlightFadeSpec = tween<Float>(durationMillis = 450)
-private val ClusterPillSpec = tween<Float>(durationMillis = 300)
+private val HighlightFadeSpec by curved(MotionGroup.TABS) { MotionGroup.TABS.tween<Float>(durationMillis = 450) }
+private val ClusterPillSpec by curved(MotionGroup.TABS) { MotionGroup.TABS.tween<Float>(durationMillis = 300) }
 
 enum class SettingsGroupStyle {
 
@@ -69,6 +73,10 @@ fun SettingsGroup(
     items: List<SettingsItem>,
     style: SettingsGroupStyle = SettingsGroupStyle.Classic,
 ) {
+    LookControls.settings?.let { look ->
+        LookSettingsGroup(look, title, items)
+        return
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -90,16 +98,37 @@ fun SettingsGroup(
     }
 }
 
+// a look's group: its header, then every row on one card with a line between them, sub-options in a pill or flat like the rest
+@Composable
+private fun LookSettingsGroup(look: SkinSettings, title: String?, items: List<SettingsItem>) {
+    Column(Modifier.fillMaxWidth()) {
+        title?.let { LookSettingsHeader(look, it, Modifier.padding(top = 8.dp)) }
+        val clusters = remember(items) { clusterItems(items) }
+        val first = clusters.firstOrNull { it.parent.isVisible != false }
+        LookSettingsCard(look) {
+            clusters.forEach { cluster ->
+                VisibleSettingsRow(cluster.parent.isVisible) {
+                    if (cluster.subs.isEmpty() || !look.flatSubs) ClusterRows(cluster, line = cluster !== first)
+                    else Column {
+                        SettingsItemRow(cluster.parent, SettingsGroupStyle.Grouped, line = cluster !== first)
+                        cluster.subs.forEach { sub -> VisibleSettingsRow(sub.isVisible) { SettingsItemRow(sub, SettingsGroupStyle.Grouped, line = true) } }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // rows without a visibility condition never enter or leave, so they need no transition or extra layout
 @Composable
-private fun VisibleSettingsRow(visible: Boolean?, content: @Composable () -> Unit) {
+internal fun VisibleSettingsRow(visible: Boolean?, content: @Composable () -> Unit) {
     if (visible == null) {
         content()
     } else {
         AnimatedVisibility(
             visible = visible,
-            enter = expandVertically(animationSpec = tween(300)) + fadeIn(animationSpec = tween(300)),
-            exit = shrinkVertically(animationSpec = tween(300)) + fadeOut(animationSpec = tween(300)),
+            enter = expandVertically(animationSpec = MotionGroup.TABS.tween(300)) + fadeIn(animationSpec = MotionGroup.TABS.tween(300)),
+            exit = shrinkVertically(animationSpec = MotionGroup.TABS.tween(300)) + fadeOut(animationSpec = MotionGroup.TABS.tween(300)),
         ) { content() }
     }
 }
@@ -170,10 +199,10 @@ private fun GroupedItems(items: List<SettingsItem>) {
 }
 
 @Composable
-private fun ClusterRows(cluster: ItemCluster) {
+private fun ClusterRows(cluster: ItemCluster, line: Boolean = false) {
     // skip the animated sub-option pill container altogether when a row has no sub-options
     if (cluster.subs.isEmpty()) {
-        SettingsItemRow(item = cluster.parent, style = SettingsGroupStyle.Grouped)
+        SettingsItemRow(item = cluster.parent, style = SettingsGroupStyle.Grouped, line = line)
         return
     }
     val hasVisibleSubs = cluster.subs.any { it.isVisible != false }
@@ -209,6 +238,8 @@ private fun ClusterRows(cluster: ItemCluster) {
 private fun SettingsItemRow(
     item: SettingsItem,
     style: SettingsGroupStyle,
+    // the line over the row, only a look draws those
+    line: Boolean = false,
 ) {
     // only a requested row needs placement tracking, scrolling and a highlight animation
     val key = item.highlightKey
@@ -248,6 +279,11 @@ private fun SettingsItemRow(
             }
     } else {
         Modifier
+    }
+
+    LookControls.settings?.let { look ->
+        LookSettingsRow(look, item, line, highlightModifier)
+        return
     }
 
     val haptics = LocalMochyHaptics.current

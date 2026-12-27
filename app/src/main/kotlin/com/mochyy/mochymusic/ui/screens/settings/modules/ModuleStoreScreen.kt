@@ -25,6 +25,7 @@ import com.mochyy.mochymusic.ui.component.rememberElementBlurAvailable
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
+import com.mochyy.mochymusic.ui.utils.pulledDown
 import com.mochyy.mochymusic.ui.utils.scrollEdgeFade
 import android.text.format.Formatter
 import androidx.compose.foundation.background
@@ -48,6 +49,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -133,6 +135,7 @@ fun ModuleStoreScreen(navController: NavController, post: String, viewModel: Mod
     // the page takes its colour from the banner or icon, like an added module's own page
     val art = remember(module?.banner, module?.icon) { listOfNotNull(module?.banner ?: module?.icon) }
     val scroll = rememberScrollState()
+    val edge = rememberOverscrollEffect()
     val bannerPx = with(LocalDensity.current) { StoreBannerHeight.toPx() }
     var removing by remember { mutableStateOf(false) }
 
@@ -146,11 +149,12 @@ fun ModuleStoreScreen(navController: NavController, post: String, viewModel: Mod
     ) {
         // on a tablet or a phone on its side the words stay in a readable column under the full-width banner
         val column = Modifier.widthIn(max = StorePageMaxWidth).fillMaxWidth().padding(horizontal = 24.dp)
-        Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll, edge), horizontalAlignment = Alignment.CenterHorizontally) {
             // like home's hero: as the page scrolls the banner zooms, blurs and dissolves, read at draw time so it never recomposes
             ScrollAwayCover(
                 progress = { (scroll.value / bannerPx).coerceIn(0f, 1f) },
                 follow = 0.2f,
+                pulled = { edge.pulledDown() },
                 modifier = Modifier.fillMaxWidth().height(StoreBannerHeight),
             ) {
                 StoreBannerArt(module?.banner ?: module?.icon)

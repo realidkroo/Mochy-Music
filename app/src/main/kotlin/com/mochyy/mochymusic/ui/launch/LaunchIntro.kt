@@ -51,6 +51,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.PathParser
 import com.mochyy.mochymusic.ui.component.BlurEffectCache
 import com.mochyy.mochymusic.utils.AppIcon
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -244,15 +245,19 @@ private class MarkPlacement(val origin: Offset, val unit: Float)
 
 // sits on top of the whole app for the intro, the black of the splash and the mark flying from the splash's spot into home's logo, the mark waits for the essentials before it moves
 @Composable
-fun LaunchIntroOverlay(
+internal fun LaunchIntroOverlay(
     state: LaunchIntroState,
     essentialsReady: Boolean,
     hold: Boolean = false,
     animationPreload: kotlinx.coroutines.Job? = null,
+    // a pack's own scene, played around the mark before it flies; whether there is one is only known once the hold is over
+    scene: PackOpeningState? = null,
+    sceneDue: () -> Boolean = { false },
 ) {
     if (state.done) return
     val ready by rememberUpdatedState(essentialsReady)
     val currentHold by rememberUpdatedState(hold)
+    val currentSceneDue by rememberUpdatedState(sceneDue)
     val art = remember { LaunchMarkArt() }
     val context = LocalContext.current
     // read once for the first frame: it has to match what the splash showed
@@ -261,6 +266,7 @@ fun LaunchIntroOverlay(
     LaunchedEffect(state) {
         // while Who's Listening is on screen, hold the mark still instead of letting the essentials timeout fly underneath it
         if (currentHold) snapshotFlow { !currentHold }.first { it }
+        val sceneReady = scene?.takeIf { currentSceneDue() }?.let { async { it.load(context, context.resources.displayMetrics.widthPixels) } }
         val shownAt = SystemClock.uptimeMillis()
         val inTime = withTimeoutOrNull(EssentialsTimeoutMillis) {
             snapshotFlow { ready && state.homeComposed && state.markBounds != null }.first { it }
@@ -280,6 +286,8 @@ fun LaunchIntroOverlay(
         if (state.prelude.value < 1f) {
             state.prelude.animateTo(1f, tween(PreludeMillis, easing = LinearEasing))
         }
+        // mochy's own mark first, then the pack's scene builds up around it
+        if (sceneReady?.await() == true) scene?.play(context)
         val flightAt = SystemClock.uptimeMillis()
         var worstFrame = 0L
         coroutineScope {
@@ -311,7 +319,10 @@ fun LaunchIntroOverlay(
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
-                            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            // a tap means get on with it
+                            if (event.changes.any { it.pressed && !it.previousPressed }) scene?.skip()
+                            event.changes.forEach { it.consume() }
                         }
                     }
                 }
@@ -320,6 +331,8 @@ fun LaunchIntroOverlay(
                     if (backdrop > 0f) drawRect(Color.Black.copy(alpha = backdrop))
                 }
         )
+
+        if (scene != null) PackOpeningLayers(scene, front = false, flight = { state.flight.value })
 
         // the anime icon's ripple, running out from under the mark as it bounces in; drawn flat, never blurred
         if (iconArt != null) {
@@ -394,6 +407,8 @@ fun LaunchIntroOverlay(
                     }
                 }
         )
+
+        if (scene != null) PackOpeningLayers(scene, front = true, flight = { state.flight.value })
     }
 }
 

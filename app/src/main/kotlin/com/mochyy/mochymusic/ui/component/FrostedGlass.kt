@@ -81,6 +81,8 @@ fun FrostedChromeGlass(
     fallbackBlur: Boolean = true,
     // lets chrome bars outside LocalAppContentObscured pause fallback captures behind the open player
     obscured: (() -> Boolean)? = null,
+    // the corner in px for a look's glass on a shape that isn't a bar any more, below 0 for round ends
+    corner: (() -> Float)? = null,
 ) {
     if (LookTheme.noBlur) {
         Box(modifier = modifier.fillMaxSize().background(LookTheme.cardFill(Color.Black)))
@@ -91,7 +93,7 @@ fun FrostedChromeGlass(
     if (moduleGlass != null) {
         if (moduleGlass.isNative && moduleGlass.shader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (state.hasBackdropContent) {
-                ModuleChromeGlass(state, moduleGlass, pureBlack, accentWash, surface, modifier, pill, obscured)
+                ModuleChromeGlass(state, moduleGlass, pureBlack, accentWash, surface, modifier, pill, obscured, corner = corner)
                 return
             }
         } else {
@@ -166,7 +168,7 @@ internal fun rememberChromeModuleGlass(): com.mochyy.mochymusic.modules.skin.Act
 }
 
 /** the bars that share the chrome glass; [kind] is the number a look's glass shader gets for each */
-enum class ChromeSurface(val kind: Float) { NavBar(0f), MiniPlayer(1f), WideBar(2f) }
+enum class ChromeSurface(val kind: Float) { NavBar(0f), MiniPlayer(1f), WideBar(2f), Button(3f), Popup(4f) }
 
 // the chrome's hairline round a rounded rect kept just inside it so the parent's clip can't shave half of it off, alpha fades it for the mini player as it opens
 fun DrawScope.drawChromeOutline(

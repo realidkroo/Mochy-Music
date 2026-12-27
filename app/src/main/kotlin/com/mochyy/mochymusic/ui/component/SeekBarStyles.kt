@@ -3,8 +3,6 @@ package com.mochyy.mochymusic.ui.component
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +25,10 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import kotlin.math.sin
 
 // seek bar appearance chosen per player style, the wavy variants are drawn as a path and not a shader so they animate the same on every supported android version
@@ -93,6 +95,8 @@ fun SeekBarTrack(
     clockRunning: Boolean = true,
     // how far the bar has opened under the finger, 0 to 1; without it the bar springs open on its own while active
     expandProvider: (() -> Float)? = null,
+    // how much the unplayed part takes the backdrop's colour, 0 to 1; plain without it
+    inactiveTint: (() -> Float)? = null,
 ) {
     val wavy = style == SeekBarStyle.M3_EXPRESSIVE || style == SeekBarStyle.M3_EXPRESSIVE_LINE
     val ownExpand = animateFloatAsState(
@@ -148,14 +152,15 @@ fun SeekBarTrack(
         val open = expand()
         val waveScale = waveScaleState.value
         val loadingAlpha = loadingAlphaState.value
+        val tint = inactiveTint?.invoke() ?: 0f
         val phase = if (wavy && waveScale > 0f) {
             (clockMs.longValue % WaveSpeedMillis) / WaveSpeedMillis.toFloat()
         } else {
             0f
         }
         when (style) {
-            SeekBarStyle.DEFAULT -> drawDefaultTrack(f, open, activeColor, inactiveColor)
-            SeekBarStyle.PLAIN -> drawPlainTrack(f, open, activeColor, inactiveColor)
+            SeekBarStyle.DEFAULT -> drawDefaultTrack(f, open, activeColor, inactiveColor, tint)
+            SeekBarStyle.PLAIN -> drawPlainTrack(f, open, activeColor, inactiveColor, tint)
             SeekBarStyle.M3_EXPRESSIVE -> drawWavyTrack(
                 cache = waveCache,
                 fraction = f,
@@ -164,6 +169,7 @@ fun SeekBarTrack(
                 waveScale = waveScale,
                 activeColor = activeColor,
                 inactiveColor = inactiveColor,
+                inactiveTint = tint,
                 thumb = ThumbShape.ROUND,
             )
             SeekBarStyle.M3_EXPRESSIVE_LINE -> drawWavyTrack(
@@ -174,6 +180,7 @@ fun SeekBarTrack(
                 waveScale = waveScale,
                 activeColor = activeColor,
                 inactiveColor = inactiveColor,
+                inactiveTint = tint,
                 thumb = ThumbShape.LINE,
             )
         }
@@ -219,7 +226,7 @@ private fun DrawScope.drawLoadingSweep(progress: Float, color: Color, alpha: Flo
 private enum class ThumbShape { ROUND, LINE }
 
 // one spring for the bar opening under the finger and everything that moves with it
-val SeekBarExpandSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 520f)
+val SeekBarExpandSpring by curved(MotionGroup.TAPS) { spring<Float>(dampingRatio = 0.72f, stiffness = 520f) }
 
 // the default bar is 7dp at rest and 14dp held
 private fun defaultBarThickness(open: Float): Dp = (7f + 7f * open).dp
@@ -227,16 +234,19 @@ private fun defaultBarThickness(open: Float): Dp = (7f + 7f * open).dp
 // thin bars get a touch thicker and their thumb a touch bigger while held
 private fun heldStroke(open: Float): Dp = (4f + 2f * open).dp
 
-private fun DrawScope.drawDefaultTrack(fraction: Float, open: Float, activeColor: Color, inactiveColor: Color) {
+private fun DrawScope.drawDefaultTrack(fraction: Float, open: Float, activeColor: Color, inactiveColor: Color, inactiveTint: Float) {
     val h = defaultBarThickness(open).toPx()
     val y = size.height / 2f
-    drawLine(
-        color = inactiveColor,
-        start = Offset(h / 2f, y),
-        end = Offset(size.width - h / 2f, y),
-        strokeWidth = h,
-        cap = StrokeCap.Round,
-    )
+    drawTinted(inactiveColor, inactiveTint) { color, blend ->
+        drawLine(
+            color = color,
+            start = Offset(h / 2f, y),
+            end = Offset(size.width - h / 2f, y),
+            strokeWidth = h,
+            cap = StrokeCap.Round,
+            blendMode = blend,
+        )
+    }
     val end = (h / 2f + (size.width - h) * fraction).coerceAtLeast(h / 2f)
     drawLine(
         color = activeColor,
@@ -247,7 +257,7 @@ private fun DrawScope.drawDefaultTrack(fraction: Float, open: Float, activeColor
     )
 }
 
-private fun DrawScope.drawPlainTrack(fraction: Float, open: Float, activeColor: Color, inactiveColor: Color) {
+private fun DrawScope.drawPlainTrack(fraction: Float, open: Float, activeColor: Color, inactiveColor: Color, inactiveTint: Float) {
     val y = size.height / 2f
     val stroke = heldStroke(open).toPx()
     val thumbRadius = (7f + 1f * open).dp.toPx()
@@ -255,13 +265,16 @@ private fun DrawScope.drawPlainTrack(fraction: Float, open: Float, activeColor: 
     val inset = 8.dp.toPx().coerceAtMost(size.width * 0.5f)
     val endX = (size.width - inset).coerceAtLeast(inset)
     val x = inset + (endX - inset) * fraction
-    drawLine(
-        color = inactiveColor,
-        start = Offset(inset, y),
-        end = Offset(endX, y),
-        strokeWidth = stroke,
-        cap = StrokeCap.Round,
-    )
+    drawTinted(inactiveColor, inactiveTint) { color, blend ->
+        drawLine(
+            color = color,
+            start = Offset(inset, y),
+            end = Offset(endX, y),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+            blendMode = blend,
+        )
+    }
     drawLine(
         color = activeColor,
         start = Offset(inset, y),
@@ -342,6 +355,7 @@ private fun DrawScope.drawWavyTrack(
     waveScale: Float,
     activeColor: Color,
     inactiveColor: Color,
+    inactiveTint: Float,
     thumb: ThumbShape,
 ) {
     val y = size.height / 2f
@@ -407,13 +421,16 @@ private fun DrawScope.drawWavyTrack(
     val inactiveStart = (x + thumbGap).coerceAtMost(size.width)
     val inactiveEnd = (size.width - stroke * 0.5f).coerceAtLeast(0f)
     if (inactiveStart < inactiveEnd) {
-        drawLine(
-            color = inactiveColor,
-            start = Offset(inactiveStart, y),
-            end = Offset(inactiveEnd, y),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round,
-        )
+        drawTinted(inactiveColor, inactiveTint) { color, blend ->
+            drawLine(
+                color = color,
+                start = Offset(inactiveStart, y),
+                end = Offset(inactiveEnd, y),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+                blendMode = blend,
+            )
+        }
     }
 
     when (thumb) {

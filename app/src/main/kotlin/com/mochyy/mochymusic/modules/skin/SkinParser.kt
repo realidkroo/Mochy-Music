@@ -43,6 +43,8 @@ internal object SkinParser {
         theme: JsonElement? = null,
         lockScreen: JsonElement? = null,
         lockScreens: JsonElement? = null,
+        overlay: JsonElement? = null,
+        opening: JsonElement? = null,
     ): ModuleSkin? {
         val fromZip = files != null
         val parsedPlayers = SkinPlayerParser.players(player, players, moduleName, fromZip = fromZip)
@@ -69,10 +71,12 @@ internal object SkinParser {
             .distinctBy { it.id }
             .take(MaxSheets)
         val parsedTheme = SkinThemeParser.theme(theme, fromZip)
+        val parsedOverlay = SkinOverlayParser.overlay(overlay, fromZip)
+        val parsedOpening = SkinOpeningParser.opening(opening, fromZip)
         if (parsedPlayers.isEmpty() && parsedLockScreens.isEmpty() && parsedFont == null && parsedPages.isEmpty() && parsedActions.isEmpty() &&
             parsedGlass == null && parsedBar == null && parsedMini == null &&
             parsedFloating == null && parsedSheet == null && parsedAppBg == null && parsedMenuStyle == null && parsedSheets.isEmpty() &&
-            parsedTheme == null
+            parsedTheme == null && parsedOverlay == null && parsedOpening == null
         ) return null
         return ModuleSkin(
             moduleId = moduleId,
@@ -86,6 +90,7 @@ internal object SkinParser {
             actions = parsedActions,
             glass = parsedGlass,
             bar = parsedBar,
+            barSource = (bar as? JsonObject)?.takeIf { parsedBar != null },
             mini = parsedMini,
             miniPill = parsedMiniPill,
             surface = surface,
@@ -95,6 +100,8 @@ internal object SkinParser {
             menuStyle = parsedMenuStyle,
             sheets = parsedSheets,
             theme = parsedTheme,
+            overlay = parsedOverlay,
+            opening = parsedOpening,
         )
     }
 
@@ -124,8 +131,23 @@ internal object SkinParser {
             blurKey = blurKey,
             blurRange = blurRange,
             blurBy = blurBy,
+            buttons = glassPart(o["buttons"]),
+            popups = glassPart(o["popups"]),
         )
     }
+
+    // true, or a setting's key like "liquidButtons" or "glassLook=clear"; left out, that part keeps its own look
+    private fun glassPart(element: JsonElement?): SkinCondition? {
+        val raw = (element as? JsonPrimitive)?.contentOrNull?.trim()?.removePrefix("$") ?: return null
+        return when (raw.lowercase()) {
+            "", "false" -> null
+            "true" -> Always
+            else -> SkinAnimationParser.condition(raw)
+        }
+    }
+
+    // holds for every module, there's no setting with this name
+    private val Always = SkinCondition(key = "", value = null, negate = true)
 
     // "fallback": "#99131313" or { "tint": "#88131313", "rim": "#40FFFFFF", "sheen": 0.12 } for api 24-28 or blur-off
     private fun glassFallback(element: JsonElement?): SkinGlassFallback? = when (element) {
@@ -188,6 +210,7 @@ internal object SkinParser {
             header = o.bool("header") ?: true,
             layers = extraLayers.take(MaxPageLayers),
             edgeToEdge = o.bool("edgeToEdge") ?: o.bool("fullBleed") ?: false,
+            pullZoom = o.string("overscroll")?.lowercase() == "zoom",
         )
     }
 
@@ -302,6 +325,7 @@ internal object SkinParser {
             val style = o.string("style")?.lowercase()?.takeIf { it in setOf("default", "segmented", "grouped") } ?: "default"
             PageBlock.Setting(key, style)
         }
+        "settings", "settinggroup" -> settingRows(o["keys"] ?: o["rows"]).takeIf { it.isNotEmpty() }?.let { PageBlock.SettingGroup(o.string("title")?.take(60), it) }
         // container blocks enforce a strict depth cap, and cards cannot hold nested cards
         "card", "box", "panel" -> if (inCard || depth >= MaxPageDepth) null else pageBlocks(o["blocks"], fromZip, depth + 1, inCard = true).takeIf { it.isNotEmpty() }?.let { inside ->
             PageBlock.Card(
@@ -511,20 +535,14 @@ internal object SkinParser {
             showMoods = o.bool("showMoods") ?: true,
             cardWidth = (o.float("cardWidth") ?: 150f).coerceIn(110f, 220f).dp,
             cardCorner = (o.float("cardCorner") ?: 12f).coerceIn(0f, 32f).dp,
+            hero = heroCards(o["hero"] as? JsonObject),
             hideTopPicksKey = o.string("hideTopPicks")?.removePrefix("$")?.take(60),
             hideRecentsKey = o.string("hideRecents")?.removePrefix("$")?.take(60),
             hideMoodsKey = o.string("hideMoods")?.removePrefix("$")?.take(60),
             hideVideosKey = o.string("hideVideos")?.removePrefix("$")?.take(60),
             labels = pageLabels(o),
         )
-        "exploregrid", "moodgrid", "explore" -> PageBlock.ExploreGrid(
-            columns = (o.float("columns")?.toInt() ?: 2).coerceIn(2, 4),
-            corner = (o.float("corner") ?: 18f).coerceIn(0f, 32f).dp,
-            aspect = (o.float("aspect") ?: 1.72f).coerceIn(1f, 2.5f),
-            showNewReleases = o.bool("showNewReleases") ?: true,
-            cardWidth = (o.float("cardWidth") ?: 150f).coerceIn(110f, 220f).dp,
-            labels = pageLabels(o),
-        )
+        "exploregrid", "moodgrid", "explore" -> exploreGrid(o)
         "searchlive", "livesearch" -> PageBlock.SearchLive(
             placeholder = o.string("placeholder")?.take(60),
             corner = (o.float("corner") ?: 22f).coerceIn(8f, 32f).dp,
@@ -532,11 +550,14 @@ internal object SkinParser {
             showSourceSwitcher = o.bool("showSourceSwitcher") ?: true,
             showFilters = o.bool("showFilters") ?: true,
             showHistory = o.bool("showHistory") ?: true,
+            browse = (o["browse"] as? JsonObject)?.let(::exploreGrid),
             labels = pageLabels(o),
         )
         "floatingbar", "topbar" -> PageBlock.FloatingBar(
             title = o.string("title")?.take(60),
             showBack = o.bool("showBack") ?: o.bool("back") ?: false,
+            titleSize = (o.float("titleSize") ?: 33f).coerceIn(14f, 48f),
+            line = o.bool("line") ?: false,
             actions = (o["actions"] as? JsonArray).orEmpty()
                 .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase()?.take(20) }
                 .distinct()
@@ -562,7 +583,7 @@ internal object SkinParser {
                 .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase()?.take(24) }
                 .distinct()
                 .take(10)
-            PageBlock.LibraryLinks(items.ifEmpty { listOf("playlists", "artists", "albums", "songs", "downloaded") }, labels = pageLabels(o))
+            PageBlock.LibraryLinks(items.ifEmpty { listOf("playlists", "artists", "albums", "songs", "downloaded") }, skinColor(o.string("iconColor")), pageLabels(o))
         }
         "play", "shuffle", "original", "use" -> control(o, type)
         "control" -> o.string("action")?.lowercase()?.let { control(o, it) }
@@ -573,6 +594,39 @@ internal object SkinParser {
         "styles", "substyles" -> PageBlock.Styles
         else -> null
     }
+
+    // ["accent", { "key": "size", "style": "segments", "when": "big" }]
+    private fun settingRows(element: JsonElement?): List<SettingRow> = (element as? JsonArray).orEmpty().mapNotNull { el ->
+        when (el) {
+            is JsonPrimitive -> el.contentOrNull?.trim()?.take(60)?.takeIf { it.isNotEmpty() }?.let { SettingRow(it) }
+            is JsonObject -> el.string("key")?.take(60)?.let { key ->
+                SettingRow(key, el.string("style")?.lowercase() in setOf("segments", "segmented"), el.string("when")?.let(SkinAnimationParser::condition))
+            }
+            else -> null
+        }
+    }.take(MaxSettingRows)
+
+    private fun heroCards(o: JsonObject?): HeroCards = if (o == null) HeroCards() else HeroCards(
+        width = (o.float("width") ?: 238f).coerceIn(140f, 340f).dp,
+        aspect = (o.float("aspect") ?: 0.73f).coerceIn(0.5f, 1.8f),
+        corner = (o.float("corner") ?: 16f).coerceIn(0f, 40f).dp,
+        captionAbove = o.string("caption")?.lowercase() == "above",
+        mesh = o.bool("mesh") ?: true,
+    )
+
+    private fun exploreGrid(o: JsonObject) = PageBlock.ExploreGrid(
+        columns = (o.float("columns")?.toInt() ?: 2).coerceIn(2, 4),
+        corner = (o.float("corner") ?: 18f).coerceIn(0f, 32f).dp,
+        aspect = (o.float("aspect") ?: 1.72f).coerceIn(1f, 2.5f),
+        showNewReleases = o.bool("showNewReleases") ?: true,
+        cardWidth = (o.float("cardWidth") ?: 150f).coerceIn(110f, 220f).dp,
+        showFeatures = o.bool("showFeatures") ?: true,
+        showTitles = o.bool("showTitles") ?: true,
+        showCharts = o.bool("showCharts") ?: false,
+        tile = if (o.string("tile")?.lowercase() == "duotone") MoodTile.Duotone else MoodTile.Sleeve,
+        gap = (o.float("gap") ?: 12f).coerceIn(4f, 28f).dp,
+        labels = pageLabels(o),
+    )
 
     private fun stackAlign(raw: String?): StackAlign = when (raw?.trim()?.lowercase()) {
         "top" -> StackAlign.Top
@@ -643,6 +697,7 @@ internal object SkinParser {
     private const val MaxSongs = 500
     private const val MaxPages = 20
     private const val MaxPageBlocks = 120
+    private const val MaxSettingRows = 40
     private const val MaxPageDepth = 3
     private const val MaxRowBlocks = 6
     private const val MaxPageLayers = 4
@@ -654,5 +709,5 @@ internal object SkinParser {
     val PageUniforms = setOf("size", "time", "density", "touch", "pressed", "accent")
     // what mochy hands every glass shader itself
     private val LabelKey = Regex("[A-Za-z][A-Za-z0-9]{0,23}")
-    val MochyUniforms = setOf("content", "size", "margin", "radius", "density", "quality", "chrome", "accent", "kind", "pill", "pillShown", "pillLift")
+    val MochyUniforms = setOf("content", "size", "margin", "radius", "density", "quality", "chrome", "accent", "kind", "pill", "pillShown", "pillLift", "press", "pull")
 }

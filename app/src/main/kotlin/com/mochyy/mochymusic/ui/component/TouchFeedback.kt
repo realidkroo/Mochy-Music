@@ -3,8 +3,6 @@
 package com.mochyy.mochymusic.ui.component
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.FocusInteraction
@@ -27,8 +25,12 @@ import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
+import com.mochyy.mochymusic.ui.theme.LookShapes
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.theme.flickerOf
+import com.mochyy.mochymusic.ui.theme.rounded
 import kotlinx.coroutines.launch
 
 /** the pressed row from the Figma: #1E1E1E on the black pages, and the same lift on any darker colour */
@@ -115,7 +117,7 @@ private class RoundedHighlightNode(
                     color = color.copy(alpha = color.alpha * s),
                     topLeft = Offset(-dx, -dy),
                     size = Size(size.width + dx * 2f, size.height + dy * 2f),
-                    cornerRadius = CornerRadius(cornerRadius.toPx()),
+                    cornerRadius = CornerRadius(cornerRadius.rounded().toPx().coerceAtMost(LookShapes.pill(size.height + dy * 2f))),
                 )
             }
         }

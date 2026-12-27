@@ -5,8 +5,6 @@ package com.mochyy.mochymusic.ui.screens.settings.appmanager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -67,6 +65,8 @@ import com.mochyy.mochymusic.modules.graph.StackIcon
 import com.mochyy.mochymusic.modules.graph.StackRow
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.rememberLogoPainter
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleLogo
 import com.mochyy.mochymusic.ui.theme.CircleShape

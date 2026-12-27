@@ -3,7 +3,6 @@
 package com.mochyy.mochymusic.ui.mixit
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,6 +49,7 @@ import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.constants.CrossmixEngineKey
 import com.mochyy.mochymusic.crossmix.TrackAnalysis
 import com.mochyy.mochymusic.db.entities.PlaylistTransition
 import com.mochyy.mochymusic.db.entities.Song
@@ -64,11 +64,15 @@ import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.SheetPillButton
 import com.mochyy.mochymusic.ui.component.TopToaster
+import com.mochyy.mochymusic.ui.component.indexOfEngine
 import com.mochyy.mochymusic.ui.component.pressBounce
+import com.mochyy.mochymusic.ui.component.rememberCrossmixEngines
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.resize
+import com.mochyy.mochymusic.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -206,22 +210,30 @@ private fun MixItEditorContent(
         }
     }
 
-    // run track analysis and lyrics independently so waveforms draw as soon as decoding finishes instead of waiting on slow lyrics
-    LaunchedEffect(outSong.id, inSong.id) {
+    val engines = rememberCrossmixEngines()
+    val (engineId, onEngineIdChange) = rememberPreference(CrossmixEngineKey, defaultValue = "")
+    val engineKey by (playerConnection?.crossmixEngineKey
+        ?: remember { kotlinx.coroutines.flow.MutableStateFlow("") })
+        .collectAsState()
+
+    // run track analysis and lyrics independently so waveforms draw as soon as decoding finishes instead of waiting on slow lyrics; another engine hears both songs again
+    LaunchedEffect(outSong.id, inSong.id, engineKey) {
+        analyzingOut = true
+        analyzingIn = true
         val conn = playerConnection ?: run {
             analyzingOut = false
             analyzingIn = false
             return@LaunchedEffect
         }
         val outLyricsJob = async {
-            val raw = conn.fetchLyricsForMixIt(outItem)
+            val raw = outLyricsRaw ?: conn.fetchLyricsForMixIt(outItem)
             val lines = withContext(Dispatchers.Default) { parseSyncedLines(raw) }
             outLyricsRaw = raw
             outSyncedLines = lines
             raw
         }
         val inLyricsJob = async {
-            val raw = conn.fetchLyricsForMixIt(inItem)
+            val raw = inLyricsRaw ?: conn.fetchLyricsForMixIt(inItem)
             val lines = withContext(Dispatchers.Default) { parseSyncedLines(raw) }
             inLyricsRaw = raw
             inSyncedLines = lines
@@ -305,8 +317,8 @@ private fun MixItEditorContent(
     }
 
     val beatMode = remember(draft.beatMatchMode) { MixItBeatMatchMode.fromName(draft.beatMatchMode) }
-    val tempoSummary = remember(outAnalysis, inAnalysis, beatMode, draft.customSpeedRatio) {
-        MixItPlanner.describeTempoMatch(outAnalysis, inAnalysis, beatMode, draft.customSpeedRatio)
+    val tempoSummary = remember(outAnalysis, inAnalysis, beatMode, draft.customSpeedRatio, draft.outStartMs, draft.inStartMs, draft.durationMs) {
+        MixItPlanner.describeTempoMatch(outAnalysis, inAnalysis, beatMode, draft.customSpeedRatio, window = draft)
     }
 
     Column(
@@ -375,6 +387,15 @@ private fun MixItEditorContent(
                         )
                     }
                 }
+            }
+
+            // only there once a crossmix pack is on, with nothing to pick from it would be a dead button
+            if (engines.size > 1) {
+                MixItEngineButton(engines[engines.indexOfEngine(engineId)]) {
+                    playerConnection?.stopMixItPreview()
+                    sheetState.showMixItEnginePicker(engines, engineId, onSelect = onEngineIdChange)
+                }
+                Spacer(Modifier.width(8.dp))
             }
 
             // Presets pill button (matches Image 1 Screen 2!)
