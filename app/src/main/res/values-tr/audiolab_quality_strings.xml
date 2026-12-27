@@ -34,4 +34,22 @@
     <string name="aq_status_on">Açık</string>
     <string name="aq_status_off_tap">Kapalı, açmak için dokun</string>
     <string name="aq_status_not_installed">Yüklü değil</string>
+    <string name="aq_page_title">Ses Kalitesi</string>
+    <string name="aq_section_streaming_options">Akış seçenekleri</string>
+    <string name="aq_studio_only">Sadece stüdyo versiyonunu kullan</string>
+    <string name="aq_fast_start_upgrade">Yüksek kaliteli dosya yüklenene kadar önce düşük kaliteli oynat</string>
+    <string name="aq_provider_wait">Sağlayıcıyı bekle</string>
+    <string name="aq_streaming_order">Akış Sırası</string>
+    <string name="aq_streaming_order_sub">Sırayı değiştirmek için sürükle, sıradan silmek için kaydır</string>
+    <string name="aq_download_order">İndirme Sırası</string>
+    <string name="aq_download_order_sub">mevcut değilse sıraya ekle</string>
+    <string name="aq_add_provider">Sağlayıcı ekle</string>
+    <string name="aq_add_provider_empty">Mevcut tüm sağlayıcılar zaten bu sırada</string>
+    <string name="aq_open_modules">Modüllerde ara</string>
+    <string name="aq_remove_from_order">Sil</string>
+    <string name="aq_empty_order">Sırada herhangi bir sağlayıcı yok. Eklemek için + butonuna dokunun.</string>
+    <string name="aq_sheet_stream_sub">Akış kalitesi</string>
+    <string name="aq_sheet_download_sub">İndirme kalitesi</string>
+    <string name="aq_quality_hires">Hi-Res Kayıpsız</string>
+    <string name="aq_upgrading_note">%1$s den %2$s\'e %3$s tarafından güncelleniyor…</string>
 </resources>

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- signal path: a usb dac song's road as a chain in stream info, with a check that every bit arrives untouched -->
+    <string name="signal_path_option">Sinyal yolu</string>
+    <string name="signal_path_option_desc">USB DAC kullanırken Yayın bilgisi, her şarkının DAC\'e kadar izlediği yolu zincir olarak gösterir ve her bitin dokunulmadan ulaştığını kontrol eder.</string>
+    <string name="signal_path_idle">Sinyal yolunu görmek için bir şarkı çal.</string>
+    <string name="signal_path_title">Sinyal yolu</string>
+
+    <string name="signal_stage_source">Kaynak</string>
+    <string name="signal_stage_decoder">Kod çözücü</string>
+    <string name="signal_stage_resampler">Örnekleme hızı dönüştürücü</string>
+    <string name="signal_stage_dsp">DSP zinciri</string>
+    <string name="signal_stage_output">Çıkış</string>
+
+    <string name="signal_badge_lossless">Kayıpsız</string>
+    <string name="signal_badge_lossy">Kayıplı</string>
+    <string name="signal_badge_decoded">Çözüldü</string>
+    <string name="signal_badge_exact">Birebir</string>
+    <string name="signal_badge_cut">16 bite kırpıldı</string>
+    <string name="signal_badge_reshaped">Değiştirildi</string>
+    <string name="signal_badge_rounded">Yuvarlandı</string>
+    <string name="signal_badge_bypassed">Atlandı</string>
+    <string name="signal_badge_mochy">Mochy hi-fi</string>
+    <string name="signal_badge_android">Android</string>
+    <string name="signal_badge_stretch">Zaman esnetme</string>
+    <string name="signal_badge_as_needed">Android karar verir</string>
+    <string name="signal_badge_casting">Yansıtılıyor</string>
+    <string name="signal_badge_flat">Düz</string>
+    <string name="signal_badge_active">Etkin</string>
+    <string name="signal_badge_bitperfect">Bit-perfect</string>
+    <string name="signal_badge_exclusive">Özel erişim</string>
+    <string name="signal_badge_shared">Paylaşımlı</string>
+    <string name="signal_badge_bluetooth">Bluetooth</string>
+
+    <string name="signal_line_resolution">Çözünürlük</string>
+    <string name="signal_line_engine">Motor</string>
+    <string name="signal_line_precision">Hassasiyet</string>
+    <string name="signal_line_resampling">Yeniden örnekleme</string>
+    <string name="signal_line_path">Yol</string>
+    <string name="signal_line_dac">DAC</string>
+    <string name="signal_line_stream_rate">Akış hızı</string>
+    <string name="signal_line_equalizer">Ekolayzır</string>
+    <string name="signal_line_stream">Akış</string>
+
+    <string name="signal_value_pair">%1$s · %2$s</string>
+    <string name="signal_value_bits_rate">%1$d-bit / %2$s</string>
+    <string name="signal_value_float_holds">32-bit float, %1$d bitin tamamını tutar</string>
+    <string name="signal_value_none_bitperfect">Yok, bit-perfect</string>
+    <string name="signal_value_none">Yok</string>
+    <string name="signal_value_mochy_rs">%1$s → %2$s, Mochy\'nin sinc filtresi</string>
+    <string name="signal_value_android_rs">%1$s → %2$s, Android mikserinde</string>
+    <string name="signal_value_off">Kapalı</string>
+    <string name="signal_value_untouched">Dokunulmadı</string>
+    <string name="signal_value_stream">%1$s / %2$d-bit</string>
+    <string name="signal_value_stream_padded">%1$s / %3$d-bit yuvalarda %2$d-bit</string>
+    <string name="signal_value_buffer">%1$d kare · %2$d ms</string>
+
+    <string name="signal_path_bitperfect_usb">Android\'in bit-perfect USB çıkışı</string>
+    <string name="signal_path_direct_usb">Mochy\'nin kendi USB sürücüsü</string>
+    <string name="signal_path_direct_libusb">libusb üzerinden Mochy\'nin USB sürücüsü</string>
+    <string name="signal_path_aaudio_usb">USB DAC\'e özel erişimli AAudio akışı</string>
+    <string name="signal_path_aaudio_dac">Dahili DAC\'e özel erişimli AAudio akışı</string>
+    <string name="signal_path_mixer_bitperfect">Android mikseri, DAC bit-perfect modda</string>
+    <string name="signal_path_mixer_song_rate">Şarkının örnekleme hızında Android mikseri</string>
+    <string name="signal_path_mixer">Android\'in paylaşımlı mikseri</string>
+    <string name="signal_path_bluetooth">Bluetooth, yolda yeniden kodlanıyor</string>
+
+    <!-- the integrity card under the chain -->
+    <string name="signal_integrity">Sinyal bütünlüğü</string>
+    <string name="signal_score">%1$d/100</string>
+    <string name="signal_check_path">Yol</string>
+    <string name="signal_check_source">Kaynak</string>
+    <string name="signal_check_samples">Örnekler</string>
+    <string name="signal_check_decoder">Kod çözücü</string>
+    <string name="signal_check_resampling">Yeniden örnekleme</string>
+    <string name="signal_check_effects">Efektler</string>
+    <string name="signal_check_volume">Ses seviyesi</string>
+    <string name="signal_check_dither">Dither</string>
+    <string name="signal_check_clipping">Kırpılma</string>
+    <string name="signal_check_peak">Tepe seviyesi</string>
+
+    <string name="signal_value_casting">%1$s cihazına yansıtılıyor</string>
+    <string name="signal_value_lossless">Kayıpsız</string>
+    <string name="signal_value_lossless_bits">Kayıpsız, %1$d-bit</string>
+    <string name="signal_value_lossy">Kayıplı, %1$s</string>
+    <string name="signal_value_exact">Birebir, her bit çözüldüğü gibi</string>
+    <string name="signal_value_untouched_after_decode">Çözüldükten sonra dokunulmadı</string>
+    <string name="signal_value_rounded">Mochy\'ye ulaşmadan önce yuvarlandı</string>
+    <string name="signal_value_reshaped">Kod çözücü örnekleme hızını veya kanalları değiştirdi</string>
+    <string name="signal_value_converted">Mochy tarafından DAC\'in kabul ettiği bir hıza dönüştürüldü</string>
+    <string name="signal_value_decoder_exact">Birebir, dosyanın kendi bit derinliği ve hızı</string>
+    <string name="signal_value_cut">16 bite kırpıldı</string>
+    <string name="signal_value_bypassed">Atlandı</string>
+    <string name="signal_value_stretch">Hız veya perde değiştirildi</string>
+    <string name="signal_value_as_needed">Android karar verir</string>
+    <string name="signal_value_effects_none">Yok</string>
+    <string name="signal_value_volume_dac">DAC üzerinden ayarlanıyor</string>
+    <string name="signal_value_volume_dac_db">DAC üzerinden ayarlanıyor, %1$s dB</string>
+    <string name="signal_value_volume_fixed">Tam seviye, DAC\'in kendi ses ayarı yok</string>
+    <string name="signal_value_volume_full">Telefon sonuna kadar açık, dokunulmadı</string>
+    <string name="signal_value_volume_scaled">Android ölçekleyebilir, telefon %%%1$d seviyesinde</string>
+    <string name="signal_value_volume_mochy">Mochy %%%1$d seviyesine ayarlıyor</string>
+    <string name="signal_value_volume_normalized">Şarkı seslerini eşitle ayarı değiştiriyor</string>
+    <string name="signal_value_volume_mixer">Android mikseri ayarlıyor</string>
+    <string name="signal_value_clean">Temiz</string>
+    <plurals name="signal_value_clips">
+        <item quantity="one">Kayıtta %1$d kırpılmış nokta</item>
+        <item quantity="other">Kayıtta %1$d kırpılmış nokta</item>
+    </plurals>
+    <string name="signal_value_peak">%1$s dBFS</string>
+</resources>

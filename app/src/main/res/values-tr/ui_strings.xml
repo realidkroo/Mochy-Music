@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_hero_rewrap_title">Yıllık Rewrap\'in hazır</string>
+    <string name="ui_hero_summon_speed_dial">Hızlı erişimi aç</string>
+    <string name="ui_search_history">Dinlediğin bir şeyi bul</string>
+    <string name="ui_search_in">%1$s içinde ara</string>
+    <plurals name="ui_items_count">
+        <item quantity="one">%1$d öğe</item>
+        <item quantity="other">%1$d öğe</item>
+    </plurals>
+    <string name="ui_local_playlist">Yerel çalma listesi</string>
+    <string name="ui_account_guest">Misafir</string>
+    <string name="ui_library_shelf_local">Yerel</string>
+    <string name="ui_library_shelf_cached">Önbellekte</string>
+    <string name="ui_library_shelf_downloaded">İndirilenler</string>
+    <string name="ui_local_liked_songs">Beğenilen yerel şarkılar</string>
+    <string name="ui_cached_liked_songs">Önbellekteki beğenilen şarkılar</string>
+    <string name="ui_recently_added">Son eklenenler</string>
+    <string name="ui_import_order">İçe aktarma sırası</string>
+    <string name="ui_search_cached_songs">Önbellekteki şarkılarda ara</string>
+    <string name="ui_search_top_songs">En çok dinlediklerinde ara</string>
+    <string name="ui_layout_grid">Izgara</string>
+    <string name="ui_layout_list">Liste</string>
+    <string name="ui_in_this_playlist">Bu çalma listesinde · %1$s</string>
+    <string name="ui_discord_placeholder_example">{artist} - {name} ({album})</string>
+    <string name="ui_service_rotation_title">%1$s\'da sık dinlediklerin</string>
+    <string name="ui_service_favorites_title">Tüm zamanların %1$s favorileri</string>
+    <string name="ui_time_mornings">sabahları</string>
+    <string name="ui_time_afternoons">öğleden sonraları</string>
+    <string name="ui_time_evenings">akşamları</string>
+    <string name="ui_time_nights">geceleri</string>
+</resources>

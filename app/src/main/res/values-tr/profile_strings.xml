@@ -52,4 +52,24 @@
     <string name="profile_your_playlists">Çalma listelerin</string>
     <string name="profile_top_artists">En iyi sanatçılar</string>
     <string name="profile_top_artists_empty">En çok çaldığın sanatçılar burada görünecek.</string>
+    <string name="profile_section_what_to_do">Ne yapmak istersin?</string>
+    <string name="profile_section_mochy_stuff">mochy işleri</string>
+    <string name="profile_listening_stats">Dinleme istatistikleri</string>
+    <string name="profile_module_store">Modül mağazası</string>
+    <string name="profile_version_label">sürüm</string>
+    <string name="profile_join_bar_eyebrow">Hadi eğlenelim!</string>
+    <string name="profile_join_bar_title">Mochy bar\'a katıl!</string>
+    <string name="profile_app_info_contributors">Uygulama bilgisi ve havalı katkıcılar</string>
+    <string name="profile_support_project">Projeye\ndestek ol</string>
+    <string name="profile_developer_playground">Geliştirici\noyun alanı</string>
+    <string name="profile_socials_eyebrow">birlikte dinle, çalma listesi paylaş</string>
+    <string name="profile_socials_title">Sosyal</string>
+    <string name="home_recommended_eyebrow">SENİN İÇİN</string>
+    <string name="home_recommended_for_you">Senin için önerilenler</string>
+    <string name="home_recommended_for_user">%1$s için önerilenler</string>
+    <string name="search_top_matches">En iyi eşleşmeler</string>
+    <string name="search_recommended_songs">Önerilen şarkılar</string>
+    <string name="search_recommended_for_you">Senin için önerilenler</string>
+    <string name="playback_queue_moods">Kuyruk modları</string>
+    <string name="playback_queue_moods_desc">Sıradaki bölümde ruh hali ve keşif filtre düğmelerini göster</string>
 </resources>

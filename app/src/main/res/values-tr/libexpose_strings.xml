@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="libexpose_title">Çalma listesi erişimi</string>
+    <string name="libexpose_explain">%1$s seçilmiş çalma listesi adlarını, parça kimliklerini, başlıkları ve sanatçıları hizmetine gönderebilir. Düzenleme yetkisi ayrıca bir çalma listesinin adını değiştirmesine ve parçaları değiştirmesine veya kaldırmasına izin verir. Değişiklikler hemen geçerli olur.</string>
+    <string name="libexpose_startup">Uygulama açılışında eşitle</string>
+    <string name="libexpose_empty">Henüz düzenlenebilir yerel çalma listesi yok.</string>
+    <string name="libexpose_read">Okuma</string>
+    <string name="libexpose_edit">Düzenleme</string>
+    <string name="libexpose_revoke">Tümünü iptal et</string>
+</resources>

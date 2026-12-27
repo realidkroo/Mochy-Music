@@ -28,4 +28,5 @@
     <string name="xmix_effect_reverb">Yankı dalgası</string>
     <string name="xmix_effect_filter">Filtre süpürmesi</string>
     <string name="xmix_test_title">Bu şarkıda test et</string>
+    <string name="transition_gapless">Geçiş efektsiz kesintisiz oynatma</string>
 </resources>

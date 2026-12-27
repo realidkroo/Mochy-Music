@@ -11,13 +11,17 @@
     <string name="about_and_more">Ve daha fazlası →</string>
     <string name="about_license">Lisans</string>
     <string name="about_more_license">Lisans hakkında daha fazla</string>
+    <string name="about_license_offline_subtitle">GPL-3.0 lisansını çevrimdışı olarak tamamen oku</string>
+    <string name="about_license_loading">Lisans metni yükleniyor...</string>
+    <string name="about_license_open_online">GitHub\'da Görüntüle \u2192</string>
+    <string name="about_license_failed">Paketlenmiş lisans dosyası okunamadı.</string>
     <string name="about_cool_contributors">Harika katkıda bulunanlar</string>
     <string name="about_credits">Katkılar</string>
     <string name="update_actions">Eylemler</string>
     <string name="update_checking">Denetleniyor…</string>
-    <string name="update_check_for_update">Güncelleme denetle</string>
+    <string name="update_check_for_update">Güncellemeleri denetle</string>
     <string name="update_downgrade_to">%1$s sürümüne düşür</string>
-    <string name="update_switch_nightly">Gece sürümüne geç</string>
+    <string name="update_switch_nightly">Nightly sürümüne geç</string>
     <string name="update_not_out_yet">Henüz çıkmadı</string>
     <string name="update_help_us">Bize yardım et!</string>
     <string name="update_status_new_update">Yeni güncelleme!</string>
@@ -70,10 +74,16 @@
     <string name="search_category_all">Tümü</string>
     <string name="search_category_music">Müzik</string>
     <string name="search_category_artist">Sanatçı</string>
+    <string name="search_category_users">Mochy Kullanıcıları</string>
     <string name="search_category_video">Video</string>
     <string name="search_category_album">Albüm</string>
     <string name="search_category_playlist">Çalma listesi</string>
     <string name="search_category_featured">Öne çıkanlar</string>
+    <string name="search_users_sign_in">Kullanıcıları aramak için Mochy Socials\'a giriş yapın</string>
+    <string name="search_users_sign_in_action">Socials\'i aç</string>
+    <string name="search_users_min_chars">Mochy kullanıcılarını aramak için en az 2 karakter yazın</string>
+    <string name="search_users_empty">Mochy kullanıcısı bulunamadı</string>
+    <string name="search_users_see_all">Hepsini gör</string>
     <string name="search_top_results">En iyi sonuçlar</string>
     <string name="search_exact_matches">Tam eşleşmeler</string>
     <string name="search_no_results">Sonuç yok</string>
@@ -100,4 +110,25 @@
     <string name="album_releases_for_you">Senin için çıkanlar</string>
     <string name="album_explicit_tag">Açık sözlü</string>
     <string name="album_load_failed">Bu albüm yüklenemedi. Tekrar denemek için dokun</string>
+    <string name="playlist_menu_duplicates">Kopyaları kaldır</string>
+    <string name="playlist_menu_duplicates_desc">Bu listede birden fazla kez bulunan şarkıları incele</string>
+    <string name="duplicates_title">Kopyalar</string>
+    <string name="duplicates_looking">Listede iki kez geçen şarkılar aranıyor…</string>
+    <string name="duplicates_none">Bu çalma listesindeki her şarkı yalnızca bir kez bulunuyor.</string>
+    <string name="duplicates_hint">İşaretlenen kopyalar kaldırılır. Aynı şarkının tekrarı senin için işaretlenir; müzik klibi gibi diğer sürümler sen işaretlemedikçe kalır.</string>
+    <string name="duplicates_group">%1$s · %2$s</string>
+    <string name="duplicates_row_first">Çalma listesinde ilk · #%1$d</string>
+    <string name="duplicates_row_same">Aynı şarkının tekrarı · #%1$d</string>
+    <string name="duplicates_row_video">Müzik klibi · #%1$d</string>
+    <string name="duplicates_row_version">Başka sürüm · #%1$d</string>
+    <string name="duplicates_nothing_ticked">Kaldırmak için bir kopya işaretle</string>
+    <string name="duplicates_removing">Kaldırılıyor…</string>
+    <plurals name="duplicates_remove">
+        <item quantity="one">%d şarkıyı kaldır</item>
+        <item quantity="other">%d şarkıyı kaldır</item>
+    </plurals>
+    <plurals name="duplicates_removed">
+        <item quantity="one">%2$s listesinden %1$d kopya kaldırıldı</item>
+        <item quantity="other">%2$s listesinden %1$d kopya kaldırıldı</item>
+    </plurals>
 </resources>

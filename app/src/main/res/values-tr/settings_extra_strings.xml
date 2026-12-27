@@ -7,6 +7,7 @@
     <string name="experimental_force_playback_title">Oynatmayı zorla</string>
     <string name="experimental_force_yt_blur_title">YouTube bulanıklığını 1500 piksele zorla</string>
     <string name="experimental_force_recap_title">Aylık özeti zorla göster</string>
+    <string name="experimental_rewarp_title">Yeniden</string>
     <string name="experimental_big_disc_title">Büyük disk kapak stilleri</string>
     <string name="experimental_music_haptics_title">Müzik titreşimi</string>
     <string name="experimental_haptic_sensitivity_title">Titreşim hassasiyeti</string>
@@ -163,4 +164,23 @@
     <string name="discord_playing_prefix">Şunu çalıyor:</string>
     <string name="discord_time_elapsed">%1$s geçti</string>
     <string name="discord_cd_avatar">Discord resmin</string>
+    <string name="discord_image_spotify_canvas">Spotify Canvas</string>
+    <string name="discord_image_apple_cover">Apple Music hareketli kapak</string>
+    <string name="discord_image_canvas_or_apple">Spotify Canvas veya Apple Music hareketli kapak</string>
+    <string name="discord_canvas_smoothness">Akıcılık</string>
+    <string name="discord_canvas_size">Görsel boyutu</string>
+    <string name="discord_canvas_note">Discord video oynatamadığı için Mochy videodan döngülü bir GIF yapıp ücretsiz bir dosya barındırma sitesine yükler (uguu.se, dosyayı üç saat sonra siler). Yüksek fps ve büyük görseller GIF\'i büyütür ve görünmesi uzar; o sırada sabit kapak görseli gösterilir. 4 MB\'ı aşan GIF\'te karelerin yarısı atılır. GIF hazır olmadan şarkı biterse, bir dahaki sefere hazır olsun diye arka planda işleme devam edilir.</string>
+    <string name="discord_canvas_idle">GIF hazırlanırken ilerleme burada görünür</string>
+    <string name="discord_canvas_making">%1$s için GIF hazırlanıyor</string>
+    <string name="discord_canvas_ready">%1$s için GIF hazır</string>
+    <string name="discord_canvas_failed">%1$s için GIF hazırlanamadı</string>
+    <string name="discord_canvas_ready_detail">Tamamdır, artık durumunda görünüyor</string>
+    <string name="discord_canvas_failed_detail">Birkaç dakika içinde tekrar denenecek, o sırada sabit kapak görseli gösterilir</string>
+    <string name="discord_canvas_eta_seconds">yaklaşık %1$d sn kaldı</string>
+    <string name="discord_canvas_eta_minutes">yaklaşık %1$d dk kaldı</string>
+    <string name="discord_canvas_stage_find">Video aranıyor</string>
+    <string name="discord_canvas_stage_download">Video indiriliyor</string>
+    <string name="discord_canvas_stage_frames">Kareler ayrılıyor</string>
+    <string name="discord_canvas_stage_encode">GIF oluşturuluyor</string>
+    <string name="discord_canvas_stage_upload">Yükleniyor</string>
 </resources>

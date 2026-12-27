@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profiles_whos_listening">Kim Dinliyor?</string>
+    <string name="profiles_or">veya</string>
+    <string name="profiles_create_new">Yeni profil oluştur</string>
+    <string name="profiles_unnamed">Henüz isim yok</string>
+    <string name="profiles_locked_cd">Şifreli</string>
+
+    <string name="profiles_enter_passcode">Şifreyi gir</string>
+    <plurals name="profiles_wrong_passcode">
+        <item quantity="one">Yanlış şifre. Kısa bir beklemeden önce %1$d deneme hakkın kaldı.</item>
+        <item quantity="other">Yanlış şifre. Kısa bir beklemeden önce %1$d deneme hakkın kaldı.</item>
+    </plurals>
+    <string name="profiles_wait">Çok fazla deneme yapıldı. %1$s sonra tekrar dene.</string>
+    <plurals name="profiles_seconds">
+        <item quantity="one">%1$d saniye</item>
+        <item quantity="other">%1$d saniye</item>
+    </plurals>
+
+    <string name="profiles_forgot">Şifreni mi unuttun?</string>
+    <string name="profiles_answer_hint">Cevabın</string>
+    <string name="profiles_answer_wrong">Bu cevap eşleşmiyor.</string>
+    <string name="profiles_answer_wait">Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.</string>
+    <string name="profiles_continue">Devam et</string>
+    <string name="profiles_passcode_removed">Şifre kaldırıldı. Profili düzenle kısmından yeni bir şifre belirleyebilirsin.</string>
+
+    <string name="profiles_create_title">Yeni profil oluştur</string>
+    <string name="profiles_username">Kullanıcı adı</string>
+    <string name="profiles_username_hint">Sana nasıl seslenelim?</string>
+    <string name="profiles_passcode">Şifre</string>
+    <string name="profiles_passcode_optional">İsteğe bağlı, 6 haneli. İstemiyorsan boş bırak.</string>
+    <string name="profiles_create_button">Profil oluştur</string>
+
+    <string name="profiles_sheet_title">Profil</string>
+    <string name="profiles_mochy_page">Mochy sayfası</string>
+    <string name="profiles_edit_home">Ana sayfayı düzenle</string>
+    <string name="profiles_switch_to">şu profile geç:</string>
+    <string name="edit_home_subtitle">Sıralamak için sürükle, kaldırmak için sola kaydır</string>
+    <string name="edit_home_hidden">Geri ekle</string>
+    <string name="edit_home_reset">Sıfırla</string>
+    <string name="edit_home_remove_cd">Kategoriyi kaldır</string>
+    <string name="edit_home_add_cd">Kategoriyi geri ekle</string>
+    <string name="edit_home_reorder_cd">Sıralamak için sürükle</string>
+    <string name="home_section_recommendations">Senin için seçildi</string>
+    <string name="home_section_discover_feed">Keşfet akışı</string>
+    <string name="profiles_edit_cd">Profili düzenle</string>
+    <string name="profiles_delete_cd">Profili sil</string>
+    <string name="profiles_export_cd">Profili dışa aktar</string>
+    <string name="profiles_exported">Profil dışa aktarıldı</string>
+    <string name="profiles_cancel">İptal</string>
+
+    <string name="profiles_delete_title">%1$s silinsin mi?</string>
+    <string name="profiles_delete_body">Bu profilin kitaplığı, geçmişi, ayarları, oturumları ve indirilenleri bu telefondan silinir. Bu işlem geri alınamaz.</string>
+    <string name="profiles_delete_last_body">Bu son profil. Her şey silinir ve Mochy kurulumla sıfırdan başlar. Bu işlem geri alınamaz.</string>
+    <string name="profiles_delete_passcode">Silmek için bu profilin şifresini gir</string>
+    <string name="profiles_delete_confirm">Sil</string>
+
+    <string name="profiles_set_passcode">Şifre belirle</string>
+    <string name="profiles_change_passcode">Şifreyi değiştir</string>
+    <string name="profiles_remove_passcode">Şifreyi kaldır</string>
+    <string name="profiles_add_backup_question">Yedek soru ekle</string>
+    <string name="profiles_change_backup_question">Yedek soruyu değiştir</string>
+    <string name="profiles_passcode_current">Mevcut şifreni gir</string>
+    <string name="profiles_passcode_new">6 haneli bir şifre seç</string>
+    <string name="profiles_passcode_repeat">Tekrar yaz</string>
+    <string name="profiles_passcode_mismatch">Şifreler eşleşmedi. Tekrar dene.</string>
+    <string name="profiles_passcode_saved">Şifre kaydedildi</string>
+    <string name="profiles_passcode_removed_plain">Şifre kaldırıldı</string>
+
+    <string name="profiles_backup_title">Yedek soru</string>
+    <string name="profiles_backup_body">Şifreni unutursan doğru cevapla tekrar giriş yapabilirsin.</string>
+    <string name="profiles_backup_question_hint">Sadece senin cevaplayabileceğin bir soru</string>
+    <string name="profiles_backup_saved">Yedek soru kaydedildi</string>
+    <string name="profiles_save">Kaydet</string>
+</resources>

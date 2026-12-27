@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="builtin_module_apple_description">Apple Music aboneliğini tüm Audio Lab efektleriyle AAC 256 kalitesinde çalar; çalma listelerini, albümleri, geçmişi ve bağlantıları entegre eder</string>
+    <string name="builtin_module_spotify_description">Çalma listeleri, kaydedilen albümler, dinleme geçmişi, bağlantı kopyalama ve Canvas için Spotify hesabını bağlar</string>
+    <string name="builtin_module_monochrome_description">Monochrome\'daki her şarkı için hesap gerektirmeden, tüm Audio Lab efektleriyle kayıpsız FLAC sunar</string>
+    <string name="builtin_module_jiosaavn_description">JioSaavn kataloğunu 320 kbps\'ye varan AAC kalitesinde sunar, hesap gerekmez. Hint müziğinde en güçlüsüdür</string>
+    <string name="builtin_module_stream">Akış</string>
+    <string name="builtin_module_apple_aac_description">Apple Music\'in standart stereo akışı</string>
+    <string name="builtin_module_apple_he_description">Yavaş veya kotalı ağlar için dörtte bir veri kullanımı</string>
+    <string name="builtin_module_saavn_320_description">JioSaavn\'ın en iyisi; olmayan şarkılarda 160</string>
+    <string name="builtin_module_saavn_160_description">Yarı yarıya veri kullanımı, yine de net</string>
+    <string name="builtin_module_saavn_96_description">Yavaş veya kotalı ağlar için</string>
+    <string name="builtin_module_region">Bölge</string>
+    <string name="builtin_module_account_region">Hesabınınki</string>
+    <string name="builtin_module_account_region_description">Apple hesabının ülkesine ait katalogda arar</string>
+    <string name="builtin_module_region_description">%1$s kataloğunda arar. Hesabının ülkesinde lisansı olmayan şarkılar yine reddedilebilir</string>
+</resources>

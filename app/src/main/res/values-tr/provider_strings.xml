@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="module_domains">%1$s için ağ erişimi</string>
+    <string name="module_key_change">İmza anahtarı değişti. Yalnızca yeni parmak izine güveniyorsan devam et.\n%1$s</string>
+    <string name="module_search_failed">Bu sağlayıcı sonuçları yükleyemedi.</string>
+    <string name="module_upgraded">Şu an %2$s kaynağından %1$s çalınıyor</string>
+    <string name="module_traffic">Son ağ etkinliği</string>
+    <string name="module_traffic_empty">Bu oturumda kaydedilen istek yok</string>
+    <string name="module_support_title">%1$s için destek ol</string>
+    <string name="module_support_visit">Ziyaret et: %1$s</string>
+    <string name="module_support_mute">Hatırlatmaları durdur</string>
+    <string name="module_support_later">Belki sonra</string>
+    <string name="module_review_needed">Güncellemeden önce bu modülün yeni izinlerini incele.</string>
+    <string name="module_auto_web">Onaylanan güncellemeleri otomatik uygula</string>
+    <string name="module_network_permissions">İzin verilen web siteleri</string>
+    <string name="module_allow_host">%1$s için erişime izin verilsin mi?</string>
+    <string name="module_allow_host_detail">%1$s; aramalarını, şarkı bilgilerini ve modül ayarlarını şu adrese gönderebilir: %2$s. Yalnızca tanıdığın bir web sitesine izin ver. Bu izni daha sonra buradan kapatabilirsin.</string>
+    <string name="module_approve_host">Bu web sitesine izin ver</string>
+    <string name="module_script_isolated">Yalıtılmış bir Android işleminde çalışır. Mochy dosyalarına ve yerel kütüphanelere erişimi engellenir.</string>
+    <string name="module_script_cert">Geliştirici sertifikası\n%1$s</string>
+    <string name="module_no_network">Onaylanmış web sitesi yok. Engellenen HTTPS isteklerini modül sayfasından inceleyebilirsin.</string>
+    <string name="module_script_incompatible">Bu ZIP yalıtılmış olarak çalışamaz. Benzersiz bir modül kimliği, tam web sitesi adları ve yerel kütüphane ya da ses efekti içermeyen uyumlu Android kodu gerekiyor.</string>
+    <string name="module_unsigned_hash">Doğrulanmamış dosya · SHA-256\n%1$s</string>
+    <string name="module_identity_change">İmza anahtarı veya imzasız dosya değişti. Devam etmeden önce parmak izini geliştiriciyle doğrula.</string>
+    <string name="module_untrusted_detail">%1$s yalıtılmış olarak çalışır. Girdiğin verileri ve dinleme bilgilerini onaylanan web siteleriyle paylaşabilir. Mochy şifreni asla girme.</string>
+    <string name="module_continue">Devam et</string>
+    <string name="module_accept_risk">Riski kabul et</string>
+    <string name="module_allow_scripts">Betiklere izin ver</string>
+    <string name="module_grant_week">Güvenilmeyen betiklere bir hafta boyunca izin verilsin mi? Süre dolunca Mochy, sen tekrar izin verene kadar bunları çalıştırmaz.</string>
+    <string name="module_grant_ongoing">Güvenlik ve gizlilik kısmından kapatana kadar güvenilmeyen betiklere izin verilsin mi? Daha önce onaylanan betikler tekrar çalışabilir.</string>
+    <string name="module_kind">Modül türü</string>
+    <string name="module_requested_access">İstenen web siteleri</string>
+    <string name="module_more_hosts">+ %1$d tane daha</string>
+    <string name="module_review_add">Bu modülü eklemek istiyor musun?</string>
+    <string name="module_review_update">Bu modül güncellensin mi?</string>
+</resources>

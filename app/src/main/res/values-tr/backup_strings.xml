@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="integration_backup_name">Yedek</string>
+    <string name="integration_backup_desc">Kütüphaneni ve istatistiklerini kendi bulutunda güvende tut</string>
+    <string name="backup_page_subtitle">Çalma listelerin, beğenilerin, dinleme istatistiklerin, özetin, profilin ve ayarların kendi bulutunda saklanır. Şarkılar dahil edilmez, bu yüzden yedekler küçük kalır.</string>
+    <string name="backup_group_where">Yedekleme yeri</string>
+    <string name="backup_not_set_up">Bu sürümde ayarlanmamış</string>
+    <string name="backup_signed_in_as">%1$s olarak giriş yapıldı</string>
+    <string name="backup_webdav_connected">%1$s adresine yedekleniyor</string>
+    <string name="backup_waiting_browser">Giriş yapmayı tarayıcında tamamla</string>
+    <string name="backup_finishing_sign_in">Giriş yapılıyor…</string>
+    <string name="backup_no_browser">Bu telefonda giriş yapmak için tarayıcı yok.</string>
+    <string name="backup_dropbox_notice">Dropbox yedeklemesi hâlâ test aşamasında. Yalnızca ilk 500 kişi bağlanabilir ve Dropbox, Mochy\'yi onaylayana kadar yeni girişleri daha erken durdurabilir. Dropbox izin vermezse WebDAV\'da sınır yoktur.</string>
+    <string name="backup_disconnect">Bağlantıyı kes</string>
+    <string name="backup_connected_toast">Bağlandı. Yedeklerin artık %1$s konumuna gidecek.</string>
+    <string name="backup_group_backups">Yedekler</string>
+    <string name="backup_now">Şimdi yedekle</string>
+    <string name="backup_last">Son yedek: %1$s · %2$s</string>
+    <string name="backup_never">Henüz yedek yok</string>
+    <string name="backup_connect_first">Önce yukarıdan bir bulut bağla</string>
+    <string name="backup_packing">Paketleniyor… %1$d%%</string>
+    <string name="backup_uploading">Yükleniyor… %1$d%%</string>
+    <string name="backup_downloading">İndiriliyor… %1$d%%</string>
+    <string name="backup_unpacking">Açılıyor… %1$d%%</string>
+    <string name="backup_restored">Geri yüklendi. Mochy yeniden başlatılıyor…</string>
+    <string name="backup_done_toast">%1$s konumuna yedeklendi</string>
+    <string name="backup_last_failed">Son otomatik yedekleme başarısız oldu. %1$s</string>
+    <string name="backup_restore_title">Yedek geri yükle</string>
+    <string name="backup_auto_title">Otomatik yedekle</string>
+    <string name="backup_auto_desc">Bağlantı olduğunda arka planda çalışır, hiçbir şey değişmediyse sırayı atlar</string>
+    <string name="backup_every">Sıklık</string>
+    <string name="backup_keep">Bulutta saklanacak sayı</string>
+    <string name="backup_keep_note">Her yedeklemeden sonra bu telefonun en eski yedekleri silinir, yalnızca bu kadarı kalır. Diğer telefonların yedeklerine dokunulmaz.</string>
+    <plurals name="backup_every_minutes">
+        <item quantity="one">Her dakika</item>
+        <item quantity="other">Her %d dakikada bir</item>
+    </plurals>
+    <plurals name="backup_every_hours">
+        <item quantity="one">Her saat</item>
+        <item quantity="other">Her %d saatte bir</item>
+    </plurals>
+    <plurals name="backup_every_days">
+        <item quantity="one">Her gün</item>
+        <item quantity="other">Her %d günde bir</item>
+    </plurals>
+    <plurals name="backup_every_weeks">
+        <item quantity="one">Her hafta</item>
+        <item quantity="other">Her %d haftada bir</item>
+    </plurals>
+    <plurals name="backup_keep_count">
+        <item quantity="one">%d yedek</item>
+        <item quantity="other">%d yedek</item>
+    </plurals>
+    <string name="backup_restore_body">Birini seç. Kütüphanen, istatistiklerin ve ayarların seçtiğin yedekle değiştirilir, ardından Mochy yeniden başlatılır. İndirilen şarkılar olduğu gibi kalır.</string>
+    <string name="backup_restore_loading">Bulutuna bakılıyor…</string>
+    <string name="backup_restore_empty">Orada henüz yedek yok.</string>
+    <string name="backup_restore_item">%1$s · %2$s</string>
+    <string name="backup_restore_this">Geri yükle ve yeniden başlat</string>
+    <string name="backup_try_again">Tekrar dene</string>
+    <string name="webdav_title">WebDAV sunucusu bağla</string>
+    <string name="webdav_body">Yedekler bu adresteki bir Mochy Backups klasörüne gider. Şifren bu telefonda kalır ve hiçbir zaman yedeğe eklenmez.</string>
+    <string name="webdav_address">Sunucu adresi</string>
+    <string name="webdav_address_hint">https://cloud.example.com/remote.php/dav/files/you/</string>
+    <string name="webdav_username_hint">Kullanıcı adın</string>
+    <string name="webdav_password_hint">Şifren veya uygulama şifresi</string>
+    <string name="webdav_connect">Bağlan</string>
+    <string name="webdav_connecting">Kontrol ediliyor…</string>
+    <string name="cloud_problem_offline">Buluta ulaşılamadı. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="cloud_problem_signed_out">Mochy\'nin oturumu kapanmış. Yedeklemeye devam etmek için tekrar giriş yap.</string>
+    <string name="cloud_problem_wrong_login">Sunucu bu kullanıcı adını veya şifreyi reddetti.</string>
+    <string name="cloud_problem_bad_address">Bu bir sunucu adresine benzemiyor.</string>
+    <string name="cloud_problem_not_found">Sunucuda bu klasör bulunamadı. Adresi kontrol et.</string>
+    <string name="cloud_problem_not_webdav">Bu adres bir WebDAV sunucusu gibi yanıt vermiyor. Kontrol edip tekrar dene.</string>
+    <string name="cloud_problem_full">Bulut alanın dolu. Biraz yer açıp tekrar dene.</string>
+    <string name="cloud_problem_no_room">Yedek paketlenemedi. Bu telefonda yeterli boş alan olduğundan emin olup tekrar dene.</string>
+    <string name="cloud_problem_busy">Bulut şu an meşgul. Birazdan tekrar dene.</string>
+    <string name="cloud_problem_denied">Giriş sayfasında izin vermedin, bu yüzden hiçbir şey bağlanmadı.</string>
+    <string name="cloud_problem_expired">Giriş bağlantısının süresi dolmuş. Tekrar giriş yapmayı dene.</string>
+</resources>

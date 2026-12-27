@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="module_adds_catalog">Katalog ve arama</string>
+    <string name="module_adds_cover">Kapaklar</string>
+    <string name="module_adds_canvas">Canvas</string>
+
+    <string name="byos_offline_badge">Yerel çevrimdışı mod</string>
+    <string name="byos_no_pack_title">Kaynak paketi yüklü değil</string>
+    <string name="byos_no_pack_body">Akış, arama, kapak veya şarkı sözü için bir .mochypck kaynak paketi ekleyene kadar Mochy yerel olarak çevrimdışı çalışır.</string>
+    <string name="byos_import_pack">.mochypck içe aktar</string>
+    <string name="byos_open_modules">Modülleri ve paketleri yönet</string>
+
+    <string name="modules_pack_verified">Doğrulanmış resmi paket</string>
+    <string name="modules_pack_community">Topluluk paketi</string>
+    <string name="modules_pack_preinstalled">Önceden yüklü</string>
+    <string name="modules_pack_trust_title">Topluluk paketi yüklensin mi?</string>
+    <string name="modules_pack_trust_body">Bu .mochypck Mochy\'nin anahtarıyla imzalanmamış. Kodu dosyalarından, oturumlarından ve anahtarlarından uzak, kilitli bir sandbox içinde çalışır; ancak aradığın şarkılar gibi Mochy\'nin sorduğu şeyleri yine de görür. Yalnızca güvendiğin kişilerin paketlerini ekle.</string>
+    <string name="modules_pack_fingerprint">SHA-256: %1$s</string>
+    <string name="modules_pack_providers_count">%1$d sağlayıcı dahil</string>
+    <string name="modules_pack_invalid">Bu .mochypck dosyası doğrulanamadı: %1$s</string>
+    <string name="modules_choose_pack_or_zip">.mochypck veya .zip dosyaları seç</string>
+
+    <plurals name="modules_pack_brings">
+        <item quantity="one">%d modül de ekler</item>
+        <item quantity="other">%d modül de ekler</item>
+    </plurals>
+    <string name="modules_pack_module_in_pack">Paket içinde gelir</string>
+    <string name="modules_pack_module_from_store">Modül mağazasından</string>
+    <plurals name="modules_pack_remove_modules">
+        <item quantity="one">Eklediği modülü de kaldır</item>
+        <item quantity="other">Eklediği %d modülü de kaldır</item>
+    </plurals>
+    <string name="modules_pack_skipped">%1$s eklenemedi: %2$s</string>
+
+    <string name="pack_module_broken">Eklenirken bir sorun oluştu</string>
+    <string name="pack_module_store_failed">Modül mağazasından alınamadı</string>
+    <string name="pack_module_store_signed_out">Eklemek için modül mağazasına giriş yap</string>
+    <string name="pack_module_not_a_module">Bu, bir paketin ekleyebileceği bir şey değil</string>
+    <string name="pack_module_have_it">Zaten sende var</string>
+
+    <string name="cipher_byos_status_pack">Kaynak paketi tarafından yönetiliyor</string>
+    <string name="cipher_byos_status_none">Akış paketi yüklü değil</string>
+    <string name="cipher_byos_desc">Akış şifre çözme ve oynatıcı betikleri, Mochy çekirdeği yerine yüklü .mochypck arka uç paketinin içinde yer alır.</string>
+    <string name="cipher_byos_refresh_done">Etkin pakette yeni akış motoru ısındırması istendi.</string>
+    <string name="cipher_byos_cleared">Etkin paketteki akış motoru önbellekleri temizlendi.</string>
+</resources>

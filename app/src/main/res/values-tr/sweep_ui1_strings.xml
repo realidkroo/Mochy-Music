@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Playlist / artist / search UI sweep -->
+    <string name="sweep_ui1_creators_two">%1$s ve %2$s</string>
+    <string name="sweep_ui1_creators_more">%1$s, %2$s ve %3$d kişi daha</string>
+    <string name="sweep_ui1_artist_albums_title">%1$s albümleri</string>
+    <string name="sweep_ui1_artist_songs_in_library">Kitaplığındaki %1$s şarkıları</string>
+    <plurals name="sweep_ui1_track_count">
+        <item quantity="one">%1$d parça</item>
+        <item quantity="other">%1$d parça</item>
+    </plurals>
+
+    <!-- Import & sync status / export -->
+    <string name="sweep_ui1_reading_source_playlist">%1$s çalma listesi okunuyor…</string>
+    <string name="sweep_ui1_link_source">bağlantı</string>
+    <string name="sweep_ui1_reading_file">Dosya okunuyor…</string>
+    <string name="sweep_ui1_file_too_big">Bu dosya bir çalma listesi dışa aktarımı olamayacak kadar büyük.</string>
+    <string name="sweep_ui1_no_songs_in_file">Bu dosyada şarkı yok. En azından \"Track name\" sütunu olan bir başlık satırı gerekiyor.</string>
+    <string name="sweep_ui1_couldnt_read_csv">Dosya okunamadı. .csv dışa aktarımı olduğundan emin ol.</string>
+    <string name="sweep_ui1_couldnt_open_file">Dosya açılamadı</string>
+    <string name="sweep_ui1_couldnt_write_file">Dosya yazılamadı</string>
+    <string name="sweep_ui1_export_done">%1$d beğenilen şarkı ve %2$d çalma listesi (%3$d şarkı) dışa aktarıldı.</string>
+    <string name="sweep_ui1_export_failed">Dışa aktarma başarısız: %1$s</string>
+
+    <!-- Artist release card -->
+    <string name="sweep_ui1_artist_highlight">Öne çıkan</string>
+    <string name="sweep_ui1_release_single">Single</string>
+
+    <!-- iPod library -->
+    <string name="sweep_ui1_ipod_album_load_failed">Albüm yüklenemedi, bağlantını kontrol et</string>
+
+    <!-- Genre descriptions -->
+    <string name="sweep_ui1_genre_chill">Düşük tempolu, yormayan bir dinleme: downtempo elektronik, yumuşak indie, sakin soul ve lo-fi beat\'ler. Fikir, 90\'ların kulüplerindeki chill-out odalarından doğdu; DJ\'ler dans pistinin yanında daha yavaş ikinci bir oda işletirdi ve o günden beri telaşsız müziğin kısa adı oldu.</string>
+    <string name="sweep_ui1_genre_commute">Yolda geçen zaman için müzik: istikrarlı tempolar, güçlü nakaratlar ve trafik gürültüsüne de ucuz bir kulaklığa da dayanan şarkılar. Dikkat isteyen işler yerine pop, hip-hop ve tanıdık parçalara yaslanır.</string>
+    <string name="sweep_ui1_genre_energize">Canlanman gerektiğinde yüksek tempolu, itici parçalar: dance, pop-punk, big-room elektronik ve hızlı hip-hop. İvme için seçildi: hızlı tempolar, parlak prodüksiyon ve erken gelen nakaratlar.</string>
+    <string name="sweep_ui1_genre_feel_good">Her on yıldan soul, funk, disco ve parlak popla sıcak, majör tonda, hiç utanmadan neşeli müzik. Bir türden çok bir garanti: buradaki hiçbir şey moralini bozmaz.</string>
+    <string name="sweep_ui1_genre_focus">Arka planda kalsın diye tasarlanmış müzik: ambient, modern klasik, enstrümantal hip-hop ve minimal elektronika. Bilerek çoğunlukla sözsüz, çünkü sözler okuma ve yazmayla dikkatinin aynı kısmı için yarışır.</string>
+    <string name="sweep_ui1_genre_gaming">Uzun oyun seansları için: elektronik, synthwave, metal, phonk ve orkestral oyun müzikleri. Saatlerce yoğunluğunu kaybetmeden ve takip etmeni istemeden eşlik etmek üzere kuruldu.</string>
+    <string name="sweep_ui1_genre_party">Dans pisti müziği: house, hip-hop, Latin, Afrobeats ve herkesin sözlerini ezbere bildiği pop. Kulaklık için değil ortam için sıralandı: tanıdık, gürültülü ve aralıksız.</string>
+    <string name="sweep_ui1_genre_romance">Birini arzulamak üzerine yavaş şarkılar: klasik soul ve quiet storm\'dan çağdaş R&amp;B ile şarkıcı-söz yazarı baladlarına. Soy ağacı 50\'lerin doo-wop ve Motown\'undan doğrudan modern bedroom pop\'a uzanır.</string>
+    <string name="sweep_ui1_genre_sad">Hüznü üstünden atmak yerine onunla oturmak için müzik: baladlar, ayrılık şarkıları, slowcore, karşılıksız aşk şarkıları ve melankolik indie. Minör tonlar, yavaş tempolar ve çözüme bağlanmayan sözler.</string>
+    <string name="sweep_ui1_genre_sleep">Sessiz, yavaş ve çoğunlukla vuruşsuz: ambient drone\'lar, piyano, yumuşak yaylılar ve doğayı andıran dokular. Brian Eno\'nun Music for Airports (1978) albümünden ve müziğin ilginç olduğu kadar göz ardı edilebilir de olabileceği fikrinden gelir.</string>
+    <string name="sweep_ui1_genre_workout">Antrenman için tempo odaklı müzik: genellikle 120–150 BPM, yani çoğu insanın koşu adım sıklığı. Sabit nabız ve sürekli itiş için seçilmiş hip-hop, EDM, hard rock ve drill.</string>
+    <string name="sweep_ui1_genre_african">Tek bir sound değil, bir kıtanın müziği: Lagos ve Akra\'dan Afrobeats, Güney Afrika\'dan amapiano, highlife, soukous ve asıl Afrobeat, yani Fela Kuti\'nin 1970\'ler Nijerya\'sında kurduğu nefeslilerle yürüyen, politik yüklü tarz.</string>
+    <string name="sweep_ui1_genre_arabic">Ümmü Gülsüm ve Abdülhalim Hafız\'ın orkestralı tarabından modern Körfez popuna ve Mısır mahraganatına. Makam üzerine kuruludur: Batı\'daki yarım sesten küçük aralıklar içeren bir sistem; ilk başta yerine oturtamaman bundandır.</string>
+    <string name="sweep_ui1_genre_blues">1900 dolaylarında Mississippi Deltası\'nda iş şarkılarından, tarla çağrılarından ve ilahilerden doğdu. On iki ölçülük formu, blue note\'ları ve soru-cevap yapısı cazın, R&amp;B\'nin, rock and roll\'un ve sonrasındaki hemen her şeyin temelidir.</string>
+    <string name="sweep_ui1_genre_bollywood_indian">Ana akım olarak film müziği: playback şarkıcıları, dev düzenlemeler ve beyaz perde için yazılmış şarkılar; yanında klasik Hindustani ve Karnatik gelenekleri, bhangra ve bağımsız Hint popu.</string>
+    <string name="sweep_ui1_genre_country">ABD\'nin güney kırsalından çıkan halk müziği; kökü 1920\'lerin yaylı çalgı topluluklarına ve Jimmie Rodgers ile Carter Family\'yi kaydeden 1927 Bristol kayıtlarına uzanır. Hikâye anlatan sözler, sade bir dil ve honky-tonk\'tan günümüzün stadyum country\'sine düz bir çizgi.</string>
+    <string name="sweep_ui1_genre_dance_electronic">Dolu salonlar için makinelerden yapılan müzik: 80\'lerde Chicago house ve Detroit techno, ardından rave, trance, garage, dubstep ve festival dünyasının o günden beri ürettiği her şey.</string>
+    <string name="sweep_ui1_genre_decades">Dönemlere göre arşiv. Her on yıl, listelere gerçekten girenleri ve listelerden uzun yaşayanları toplar; hem nostalji için hem de ana akımın ne kadar hızlı değiştiğini duymak için.</string>
+    <string name="sweep_ui1_genre_family">Odada çocuklar varken birlikte dinlemelik müzik: film müzikleri, eşlik edilecek şarkılar ve yalnızca zararsız olduğu için değil, gerçekten her yaşa uyduğu için seçilmiş pop.</string>
+    <string name="sweep_ui1_genre_folk_acoustic">İnsan sesi ve elektriksiz çalgıların taşıdığı şarkılar: geleneksel baladlardan 60\'ların canlanışına (Dylan, Baez, Nick Drake) ve çağdaş şarkıcı-söz yazarlarına. Önce söz, sonra düzenleme.</string>
+    <string name="sweep_ui1_genre_hip_hop">1970\'lerde Bronx\'ta DJ Kool Herc\'ün funk plaklarındaki break\'leri döngüye aldığı mahalle partilerinden dünyanın baskın popüler müziğine. Dört unsur (MC\'lik, DJ\'lik, breaking ve grafiti), ilk ikisi plak endüstrisine dönüştü.</string>
+    <string name="sweep_ui1_genre_indie_alternative">Büyük şirketlerin dışında kalan, sonra kendi ana akımına dönüşen müzik: post-punk, college rock, 90\'ların alternatifi ve 2000\'lerin indie dalgası. Başta kimin yayınladığıyla, sonra bir sound\'la tanımlandı.</string>
+    <string name="sweep_ui1_genre_j_pop">Kendi kendine yeten bir ekosistem olarak Japon popüler müziği: idol grupları, anime ve dizi iş birlikleri, city pop\'un 80\'ler dirilişi ve başka bir yer gibi tınlamaya hiç ihtiyaç duymayacak kadar büyük bir iç pazar.</string>
+    <string name="sweep_ui1_genre_jazz">1900\'lerin başında New Orleans: blues ve ragtime bando çalgılarıyla buluşuyor. Asıl mesele doğaçlama; gelenek swing, bebop, modal, free ve fusion boyunca hiç durulmadan sürüyor.</string>
+    <string name="sweep_ui1_genre_k_pop">Yoğun bir eğitim ve A&amp;R sistemi üzerine kurulu, Batı popunu, hip-hop\'u ve R&amp;B\'yi güçlü koreografi ve görsel prodüksiyonla harmanlayan Güney Kore popu. Yaklaşık 2010\'dan beri küresel bir ihracat sektörü.</string>
+    <string name="sweep_ui1_genre_latin">Reggaeton, salsa, bachata, cumbia, bölgesel Meksika müziği ve Latin pop: artık küresel listelerde kalıcı yeri olan Karayip, Güney Amerika ve Meksika gelenekleri.</string>
+    <string name="sweep_ui1_genre_metal">Doğduğu blues rock\'tan daha ağır, daha gürültülü ve daha hızlı: Black Sabbath\'ın 1970\'te akordu pesleştirip gerçekten ürkütücü bir şeye dönüştürmesi, ardından thrash, death, black, doom ve metalcore\'a bölünmesi.</string>
+    <string name="sweep_ui1_genre_pop">O an ana akım neyse o. Çalgılarla değil niyetle tanımlanır: olabildiğince çok kişiye ulaşmak için yazılır, akılda kalan melodilere kurulur ve diğer türlerde ne tutuyorsa sürekli içine çeker.</string>
+    <string name="sweep_ui1_genre_rnb_soul">1940\'lardan çıkan rhythm and blues, ardından gospel tekniğinin din dışı şarkılara uygulanmasıyla soul: Motown, Stax, Philadelphia. Çağdaş R&amp;B vokal geleneğini daha yavaş, daha elektronik bir prodüksiyon üzerinde sürdürür.</string>
+    <string name="sweep_ui1_genre_reggae">1960\'ların sonunda Jamaika: ska ve rocksteady yavaşladı, vurgu ara vuruşa kaydı, bas öne çıktı. Aynı zamanda dub\'ın, onun üzerinden de remix kültürünün doğum yeri.</string>
+    <string name="sweep_ui1_genre_rock">Popüler müziğin merkezinde elektro gitar: 50\'lerin rock and roll\'undan British Invasion, hard rock, punk ve alternatife. Neredeyse anlamsız kalacak kadar geniş, karıştırılamayacak kadar da belirgin.</string>
+    <string name="sweep_ui1_genre_soundtracks_musicals">Başka bir şeye hizmet etsin diye yazılmış müzik: film müzikleri, sahne müzikalleri ve oyun müzikleri. Görüntüye ve olay örgüsüne göre bestelendiği için tek başına farklı işler.</string>
+    <string name="sweep_ui1_genre_fallback">%1$s türünden öne çıkan çalma listeleri, albümler ve sanatçılar.</string>
+</resources>

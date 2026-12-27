@@ -60,6 +60,8 @@
     <string name="audiopass_resampler">Mochy\'nin kendi hi-fi yeniden örnekleyicisi</string>
     <string name="audiopass_passthrough">Bit-perfect doğrudan geçiş</string>
     <string name="audiopass_modes">Modlar</string>
+    <string name="audiopass_mode_native">Yerel</string>
+    <string name="audiopass_mode_native_desc">Mochy, FLAC\'i kendisi libFLAC ile çözer ve her şarkıyı kendi hızında DAC\'e gönderir, bu telefonunuzun sahip olduğu en iyi yoldur. Yalnızca DAC bir hızı alamadığında Mochy\'nin kendi filtresi bunu dönüştürür.</string>
     <string name="audiopass_mode_song_rate">Şarkının oranı</string>
     <string name="audiopass_mode_song_rate_desc">Android, DAC\'ı her şarkının kendi oranında çalıştırır. Efektler çalışmaya devam eder.</string>
     <string name="audiopass_mode_bit_perfect">Bit-perfect</string>
@@ -80,6 +82,7 @@
     <string name="audiopass_blocker_normalization">Şarkıları eşitle (normalizasyon)</string>
     <string name="audiopass_blocker_speed">Hız veya perde değiştirilmiş</string>
     <string name="audiopass_blocker_transitions">Crossfade veya bir solma efekti</string>
+    <string name="audiopass_blocker_mix_it">Çalan oynatma listesine karıştır (o oynatma listesinin ayarlarından kapat)</string>
     <string name="audiopass_blocker_silence">Sessizlik atlama veya titreşim</string>
     <string name="audiopass_blocker_lossy">Kayıplı şarkılar (YouTube, Apple Music) her zaman normal şekilde çalar.</string>
     <string name="audiopass_now_bitperfect">%1$s cihazına bit-perfect · %2$s kHz · %3$s-bit</string>
@@ -92,6 +95,8 @@
     <string name="audiopass_usb_permission_hint">Android, DAC her takıldığında sorar. İzin verene kadar şarkılar normal şekilde çalar.</string>
     <string name="audiopass_usb_no_dac">Bir USB DAC tak, gerisini Mochy halleder.</string>
     <string name="audiopass_fixed_volume">Kendi ses seviyesi olmayan DAC\'lar</string>
+    <string name="audiopass_usb_driver">USB sürücüsü</string>
+    <string name="audiopass_usb_driver_mochy">Mochy\'nin kendisi</string>
     <string name="audiopass_dac_volume">DAC ses düzeyi</string>
     <string name="audiopass_dac_volume_desc">DAC\'ın kendisinde ayarlanır, böylece müzik ölçeklenmez. Ses tuşları da onu hareket ettirir.</string>
     <string name="audiopass_value_db">%1$s dB</string>
@@ -115,4 +120,11 @@
     <string name="audiopass_offer_title">Birkaç şey önünde duruyor</string>
     <string name="audiopass_offer_body">Doğrudan geçiş, sesi değiştiren hiçbir şey olmadığında şarkıları alır. Şu an bunlar açık:</string>
     <string name="audiopass_offer_keep">Açık bırak</string>
+    <string name="audiopass_now_converted">%1$s\'e özel · %2$s → %3$s kHz · %4$s-bit. DAC şarkının kendi hızını alamıyor, bu yüzden Mochy\'nin kendi filtresi dönüştürüyor.</string>
+    <string name="audiopass_now_turned_down">Doğrudan %1$s\'e · %2$s kHz · %3$s-bit; ses seviyesini Mochy kısıyor.</string>
+    <string name="audiopass_now_scaled">%1$s\'e özel · %2$s kHz · %3$s-bit; ancak telefonun sesi tam açık değilse Android örnekleri ölçekleyebilir.</string>
+    <string name="audiopass_usb_driver_desc">Mochy\'nin kendi sürücüsü DAC ile doğrudan konuşur. libusb, birçok USB ses oynatıcısının kullandığı açık kaynaklı kitaplıktır; DAC çıtırdarsa, sessiz kalırsa veya başlamazsa dene, işe yaramazsa geri al.</string>
+    <string name="audiopass_every_rate">DAC listelemese bile her hız</string>
+    <string name="audiopass_every_rate_desc">DAC çalamayacağını söylese bile şarkıyı kendi hızında gönderir. Bazı DAC\'lar kusursuz çalar, bazılarında cızırtı olur. Dene ve bir hız daha kötü gelirse kapat.</string>
+    <string name="audiopass_volume_failed">Oynatma durdu. USB cihazı doğrulanamadı. Devam etmeden önce DAC’i çıkarın veya USB geçişini kapatın.</string>
 </resources>

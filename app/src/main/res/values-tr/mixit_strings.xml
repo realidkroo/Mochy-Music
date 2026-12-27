@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mix It effects -->
+    <string name="mixit_effect_none_desc">Yalnızca temiz ses eğrisi, ekstra ses efekti yok</string>
+    <string name="mixit_effect_crossfade_short">Geçiş</string>
+    <string name="mixit_effect_crossfade_desc">Üst frekansları hafif yumuşatan akıcı, doğal karışım</string>
+    <string name="mixit_effect_echo_short">Eko</string>
+    <string name="mixit_effect_echo_desc">Sonraki parçaya yumuşakça uzanan, vuruş senkronlu eko tekrarları</string>
+    <string name="mixit_effect_dub_echo_label">Dub Echo</string>
+    <string name="mixit_effect_dub_echo_short">Dub</string>
+    <string name="mixit_effect_dub_echo_desc">Sıcak, koyu tekrarlara sahip sol-sağ seken stereo eko</string>
+    <string name="mixit_effect_reverb_short">Yankı</string>
+    <string name="mixit_effect_reverb_desc">Parçayı atmosfere eriten ferah salon kuyruğu</string>
+    <string name="mixit_effect_low_pass_label">Alçak Geçiren Süpürme</string>
+    <string name="mixit_effect_low_pass_short">LPF</string>
+    <string name="mixit_effect_low_pass_desc">Kulüp duvarının arkasından çalıyor gibi sıcak ve boğuk süpürme</string>
+    <string name="mixit_effect_high_pass_label">Yüksek Geçiren Kaldırma</string>
+    <string name="mixit_effect_high_pass_short">HPF</string>
+    <string name="mixit_effect_high_pass_desc">Sonraki drop\'un sert girmesi için bası yukarı çeken ferah süpürme</string>
+    <string name="mixit_effect_backspin_label">Plak Geri Sarma</string>
+    <string name="mixit_effect_backspin_short">Dönüş</string>
+    <string name="mixit_effect_backspin_desc">Sonraki şarkı girmeden hemen önce klasik DJ pikap geri çekmesi</string>
+    <string name="mixit_effect_tape_stop_short">Dur</string>
+    <string name="mixit_effect_tape_stop_desc">Pikabı kapatıyormuş gibi parçayı yavaşlatıp durdurur</string>
+    <string name="mixit_effect_loop_roll_label">Döngü Rulosu</string>
+    <string name="mixit_effect_loop_roll_short">Rulo</string>
+    <string name="mixit_effect_loop_roll_desc">Drop\'a girerken giderek hızlanan vuruş tekrarları (1 → 1/2 → 1/4 → 1/8)</string>
+    <string name="mixit_effect_stutter_gate_label">Kekeme Gate</string>
+    <string name="mixit_effect_stutter_gate_short">Gate</string>
+    <string name="mixit_effect_stutter_gate_desc">Groove ile zamanlı atan ritmik, vuruş senkronlu kesici</string>
+    <string name="mixit_effect_riser_label">Enerji Yükseltici</string>
+    <string name="mixit_effect_riser_short">Riser</string>
+    <string name="mixit_effect_riser_desc">Sonraki parçaya tansiyon katan süpürmeli beyaz gürültü şişmesi</string>
+    <string name="mixit_effect_phaser_label">Phaser Süzülme</string>
+    <string name="mixit_effect_phaser_short">Phase</string>
+    <string name="mixit_effect_phaser_desc">Geçiş boyunca jet uçağı gibi dönen stereo süzülme</string>
+    <string name="mixit_effect_lofi_melt_label">Lo-Fi Erime</string>
+    <string name="mixit_effect_lofi_melt_short">Lo-Fi</string>
+    <string name="mixit_effect_lofi_melt_desc">Miks içinde dağılan sıcak, retro bit-crushed doku</string>
+    <string name="mixit_effect_orbit_label">3D Yörünge</string>
+    <string name="mixit_effect_orbit_short">Yörünge</string>
+    <string name="mixit_effect_orbit_desc">Kulaklarının etrafını saran uzamsal stereo dönüş</string>
+    <string name="mixit_effect_dampen_short">Uzak</string>
+    <string name="mixit_effect_dampen_desc">Gelen parçanın arkasında şarkıyı yumuşakça uzağa çeker</string>
+
+    <!-- Beat match modes -->
+    <string name="mixit_bm_auto_label">Akıllı Otomatik</string>
+    <string name="mixit_bm_auto_sub">Tempolar yakınsa vuruşları otomatik kilitler</string>
+    <string name="mixit_bm_match_out_label">1. Şarkıya Uydur</string>
+    <string name="mixit_bm_match_out_sub">Miks sırasında 2. Şarkıyı 1. Şarkı\'nın vuruşuna ayarlar</string>
+    <string name="mixit_bm_match_in_label">2. Şarkıya Uydur</string>
+    <string name="mixit_bm_match_in_sub">Miksten önce 1. Şarkıyı yumuşakça 2. Şarkı\'nın vuruşuna çıkarır</string>
+    <string name="mixit_bm_off_label">Özgün Hızlar</string>
+    <string name="mixit_bm_off_sub">Hiçbir şarkının çalma hızını değiştirmez</string>
+
+    <!-- Unconfigured pair fallback modes -->
+    <string name="mixit_fallback_default_label">Geçiş Ayarın</string>
+    <string name="mixit_fallback_default_desc">Ayarlar → Geçişler bölümünde seçtiğini izler (varsayılan CrossMix)</string>
+    <string name="mixit_fallback_crossmix_desc">Yapılandırılmamış şarkılar için akıllı otomatik DJ geçişleri</string>
+    <string name="mixit_fallback_auto_desc">Yapılandırılmamış şarkılar arasında basit 5 saniyelik akıcı geçiş</string>
+    <string name="mixit_no_transition">Geçiş Yok</string>
+    <string name="mixit_fallback_off_desc">Yapılandırılmamış şarkıları bindirme olmadan doğrudan çalar</string>
+
+    <!-- One-tap DJ presets -->
+    <string name="mixit_preset_smooth_blend_title">Akıcı Karışım</string>
+    <string name="mixit_preset_smooth_blend_subtitle">Temiz bas devriyle zahmetsiz, dengeli geçiş</string>
+    <string name="mixit_preset_club_bass_swap_title">Kulüp Bas Değişimi</string>
+    <string name="mixit_preset_club_bass_swap_subtitle">İki parça birlikte akar, sonra kick tam vuruşta değişir</string>
+    <string name="mixit_preset_echo_drop_title">Eko Drop</string>
+    <string name="mixit_preset_echo_drop_subtitle">2. Şarkı temiz girerken 1. Şarkı vuruşta ekoyla çıkar</string>
+    <string name="mixit_preset_filter_ride_title">Filtre Sürüşü</string>
+    <string name="mixit_preset_filter_ride_subtitle">2. Şarkı parlak açılırken sıcak alçak geçirenle eriyerek çıkar</string>
+    <string name="mixit_preset_dreamy_reverb_title">Rüyamsı Yankı</string>
+    <string name="mixit_preset_dreamy_reverb_subtitle">İki havayı birbirine eriten süzülen salon yıkaması</string>
+    <string name="mixit_preset_vinyl_backspin_title">Plak Geri Sarma</string>
+    <string name="mixit_preset_vinyl_backspin_subtitle">Doğrudan sonraki parçaya giden hızlı DJ pikap geri dönüşü</string>
+    <string name="mixit_preset_tape_stop_drop_title">Tape Stop</string>
+    <string name="mixit_preset_tape_stop_drop_subtitle">Deck durma noktasına iner, ardından 2. Şarkı sert girer</string>
+    <string name="mixit_preset_hype_loop_roll_title">Hype Döngü Rulosu</string>
+    <string name="mixit_preset_hype_loop_roll_subtitle">Doğrudan drop\'a çıkan seri vuruş rulosu yükselişi</string>
+    <string name="mixit_preset_lofi_melt_title">Lo-Fi Erime</string>
+    <string name="mixit_preset_lofi_melt_subtitle">Sonraki şarkıda eriyen retro kırpılmış parıltı</string>
+    <string name="mixit_preset_spatial_orbit_title">3D Yörünge</string>
+    <string name="mixit_preset_spatial_orbit_subtitle">Yer değiştirirken şarkılar başının etrafında döner</string>
+
+    <!-- Mix It editor and deck UI -->
+    <string name="mixit_badge_fx">Fx</string>
+    <string name="mixit_badge_mix">Miks</string>
+    <string name="mixit_fx_label">" · FX: %1$s"</string>
+    <string name="mixit_effects_song1_title">1. Şarkı · %1$s</string>
+    <string name="mixit_effects_song2_title">2. Şarkı · %1$s</string>
+    <string name="mixit_song1">1. Şarkı</string>
+    <string name="mixit_song2">2. Şarkı</string>
+    <string name="mixit_stem_full">Tam</string>
+    <string name="mixit_stem_no_voice">Vokalsiz</string>
+    <string name="mixit_stem_no_bass">Bassız</string>
+    <string name="mixit_stem_vocals">Vokal</string>
+    <string name="mixit_stem_cut">KES</string>
+    <string name="mixit_beats_count">%1$d vuruş</string>
+    <string name="mixit_auto_percent">Oto · %1$d%%</string>
+    <string name="mixit_sync_tag_lock">KİLİT</string>
+    <string name="mixit_sync_tag_free">SERBEST</string>
+    <string name="mixit_tempo_synced">%1$d BPM · Eşitlendi</string>
+    <string name="mixit_tempo_speed_percent">%1$d%% Hız</string>
+    <string name="mixit_tempo_match_song1">Uydur → 1. Şarkı</string>
+    <string name="mixit_tempo_match_song2">Uydur → 2. Şarkı</string>
+    <string name="mixit_tempo_free_sync">Serbest Eşitleme</string>
+    <string name="mixit_tempo_sync_off">Eşitleme Kapalı</string>
+    <string name="mixit_custom_fade">Özel Geçiş</string>
+    <string name="mixit_crossfade_seconds">Çapraz geçiş · %1$ds</string>
+    <string name="mixit_duration_beats_seconds">%1$d vuruş · %2$s</string>
+</resources>

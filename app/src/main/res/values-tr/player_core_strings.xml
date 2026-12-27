@@ -98,6 +98,13 @@
     <string name="pc_info_provider">Sağlayıcı</string>
     <string name="pc_info_format_about">Format ve hakkında</string>
     <string name="pc_info_force_change">Değişmeye zorla</string>
+    <string name="pc_provider_search_title">Sağlayıcıda ara</string>
+    <string name="pc_provider_search_hint">Belirli sağlayıcıda tam şarkıyı bul ve baştan oynatmayı zorla</string>
+    <string name="pc_provider_search_placeholder">Şarkı veya sanatçı ara…</string>
+    <string name="pc_provider_search_direct">%2$s üzerinde “%1$s” eşleşmesini zorla</string>
+    <string name="pc_provider_search_direct_sub">Bu tam sorguyu doğrudan sağlayıcıya gönder ve 0:00\'dan itibaren çal</string>
+    <string name="pc_provider_search_empty">Eşleşme bulunamadı. Başlığı düzenleyin veya sağlayıcıyı değiştirin.</string>
+    <string name="pc_provider_search_no_providers">Burada arama yapmak için Modüller\'de bir kaynak sağlayıcı etkinleştirin.</string>
     <string name="pc_star_github">GitHub\'da yıldızla</string>
     <string name="pc_added_one">%1$s, %2$s listesine eklendi</string>
     <string name="pc_added_many">%1$d şarkı %2$s listesine eklendi</string>
@@ -136,6 +143,7 @@
     <string name="pc_like_mixing">Karıştırılıyor…</string>
     <string name="pc_no_lyrics_found">Şarkı sözü bulunamadı</string>
     <string name="pc_lyrics_source">Kaynak</string>
+    <string name="pc_lyrics_submitted_by">Tarafında sunuldu:</string>
     <string name="pc_lyrics_song_file">Şarkı dosyası</string>
     <string name="pc_lyrics_your_edit">Senin düzenlemen</string>
     <string name="pc_lyrics_switch">Değiştir</string>
@@ -158,6 +166,7 @@
     <string name="pc_stat_matched_as">Şöyle eşleşti:</string>
     <string name="pc_stat_volume">Ses düzeyi</string>
     <string name="pc_stat_loudness">Yükseklik</string>
+    <string name="pc_stat_source_loudness">Kaynak ses düzeyi</string>
     <string name="pc_stat_file_size">Dosya boyutu</string>
     <string name="pc_stat_decoder">Kod çözücü</string>
     <string name="pc_stat_decoder_name">Kod çözücü adı</string>
@@ -207,6 +216,7 @@
     <string name="pc_stat_dither_tpdf">TPDF, 16-bit\'e</string>
     <string name="pc_stat_normalization">Normalizasyon</string>
     <string name="pc_stat_on">Açık</string>
+    <string name="pc_stat_off">Kapalı</string>
     <string name="pc_stat_hires_path">Hi-res yolu</string>
     <string name="pc_stat_hires_float">32-bit float, doğrudan geçiş</string>
     <string name="pc_stat_hires_paused">Bir efekt açıkken duraklatıldı</string>
@@ -264,4 +274,7 @@
         <item quantity="one">%1$d eski içe aktarımın bağlantısına ihtiyacı var, bu yüzden onu kendi menüsünden yeniden senkronize et.</item>
         <item quantity="other">%1$d eski içe aktarımın bağlantısına ihtiyacı var, bu yüzden onları kendi menülerinden yeniden senkronize et.</item>
     </plurals>
+    <string name="pc_lyrics_reading_source">Telaffuz</string>
+    <string name="pc_lyrics_reading_in_hangul">Hangul\'da %1$s</string>
+    <string name="pc_lyrics_reading_note">Telaffuz otomatik olarak tespit edilir, bu yüzden bazı kelimeler gerçekte nasıl söylendikleriyle uyuşmayabilir.</string>
 </resources>

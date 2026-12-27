@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_already_on_phone">Bu şarkı zaten telefonunda var</string>
+    <string name="local_error_file_gone">Bu şarkı dosyası artık telefonunda yok. Taşınmış veya silinmiş olabilir.</string>
+    <string name="local_error_access_lost">Mochy artık bu dosyayı açamıyor. Geri getirmek için Library\'den klasörünü tekrar ekle.</string>
+    <string name="local_error_permission">Mochy\'nin bu şarkıyı çalabilmesi için müziklerinizi okuma iznine ihtiyacı var</string>
+    <string name="local_error_format">Mochy bu tür bir dosyayı henüz oynatamıyor</string>
+    <string name="local_error_damaged">Bu dosya hasar görmüş görünüyor, bu yüzden oynatılamıyor</string>
+    <string name="local_import_folder_cap">O klasörde %1$d’dan fazla şarkı var, bu yüzden sadece ilk %1$d içeri alındı. Kalanlar için klasörlerini tek tek ekle.</string>
+    <string name="local_import_pick_folder_hint">Bu kadar çok şarkı için, direkt klasörü ekle. Android yalnızca yaklaşık 500 tekil dosyaya erişimi sürdürür, sonra en eskisi çalmayı bırakır.</string>
+    <string name="local_missing_remove">Kaldır</string>
+</resources>
