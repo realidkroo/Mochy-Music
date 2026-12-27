@@ -1258,6 +1258,7 @@ class MainActivity : ComponentActivity() {
 
                                         // folding into a module bar, the bar's capsule takes this pill's exact place on the fold's first frame and reshapes from there, so this one steps aside instead of fading
                                         val foldsMini = wideBar == null && chromeScrollCollapse.mergesMini
+                                        val capsuleShift = remember { com.mochyy.mochymusic.ui.component.CapsuleShift() }
                                         CompositionLocalProvider(com.mochyy.mochymusic.ui.component.LocalMiniPillFrame provides miniPill) {
                                         // the whole player comes in front, its chevron menu and sheets with it; on the sheet alone it covered them and the chevron's menu opened unseen behind it
                                         Box(
@@ -1287,9 +1288,24 @@ class MainActivity : ComponentActivity() {
                                                     .then(
                                                         if (foldsMini) {
                                                             Modifier.graphicsLayer {
-                                                                val folded = if (chromeScrollCollapse.fold.value > 0.001f) 1f else 0f
-                                                                val opening = (playerBottomSheetState.progress / 0.04f).coerceIn(0f, 1f)
-                                                                alpha = 1f - folded * (1f - opening)
+                                                                val fold = chromeScrollCollapse.miniFold.value
+                                                                if (fold <= 0.001f) return@graphicsLayer
+                                                                // pressed into the capsule's shape and carried along with it, so the two are one thing while they swap, and back in its own shape as the player opens
+                                                                val opening = playerBottomSheetState.progress.coerceIn(0f, 1f)
+                                                                val hold = (1f - opening / 0.22f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+                                                                chromeScrollCollapse.capsule?.invoke(capsuleShift)
+                                                                translationX = capsuleShift.x * hold
+                                                                translationY = capsuleShift.y * hold
+                                                                scaleX = 1f + (capsuleShift.scaleX - 1f) * hold
+                                                                scaleY = 1f + (capsuleShift.scaleY - 1f) * hold
+                                                                if (size.width > 0f && size.height > 0f) {
+                                                                    val middle = size.width / 2f + (miniPill.start - miniPill.end).toPx() / 2f
+                                                                    val pillMiddle = size.height - (playerBottomSheetState.collapsedBound - miniPill.height / 2).toPx()
+                                                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(middle / size.width, pillMiddle / size.height)
+                                                                }
+                                                                // hidden only once the capsule covers all of it
+                                                                val covered = if (com.mochyy.mochymusic.ui.component.capsuleShown(fold) >= 1f) 1f else 0f
+                                                                alpha = 1f - covered * (1f - com.mochyy.mochymusic.ui.component.sheetTakesOver(opening))
                                                             }
                                                         } else Modifier
                                                     ),

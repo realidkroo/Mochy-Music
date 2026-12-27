@@ -95,6 +95,14 @@ data class BarCollapseConfig(
     val mergeMini: Boolean = true,
     val collapsedHeight: Dp = 48.dp,
     val gap: Dp = 12.dp,
+    /** the fold's own spring: lower is slower and softer */
+    val stiffness: Float = 210f,
+    /** under 1 it swings a little past the end and settles back */
+    val damping: Float = 0.8f,
+    /** how far the mini player trails behind the bar, 0 together to 1 well after */
+    val follow: Float = 0.35f,
+    /** how much the pieces stretch along the way while they're moving fast */
+    val gel: Float = 0.5f,
 )
 
 /** one tab: one of mochy's pages or one of the module's own, its pictures (unlit and lit) and its words */

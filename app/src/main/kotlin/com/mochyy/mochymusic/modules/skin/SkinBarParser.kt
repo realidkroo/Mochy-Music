@@ -148,6 +148,10 @@ internal object SkinBarParser {
             mergeMini = o.bool("mergeMini") ?: o.bool("inlineMini") ?: true,
             collapsedHeight = (o.float("height") ?: o.float("collapsedHeight") ?: 48f).coerceIn(40f, 58f).dp,
             gap = (o.float("gap") ?: 12f).coerceIn(6f, 24f).dp,
+            stiffness = (o.float("stiffness") ?: 210f).coerceIn(40f, 1_500f),
+            damping = (o.float("damping") ?: 0.8f).coerceIn(0.4f, 1f),
+            follow = (o.float("follow") ?: 0.35f).coerceIn(0f, 1f),
+            gel = (o.float("gel") ?: 0.5f).coerceIn(0f, 1f),
         )
     }
 

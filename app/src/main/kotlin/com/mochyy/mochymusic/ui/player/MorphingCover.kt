@@ -502,6 +502,8 @@ fun MorphingCover(
     frostedCover: Boolean = false,
     // a module player draws its own cover, and the mini player's flies into it once that cover was seen in an open player
     moduleCover: Boolean = false,
+    // set when that module's own cover does the flying, this one is then only the closed mini player's
+    morph: com.mochyy.mochymusic.ui.player.styles.PlayerMorph? = null,
     // skips off-screen mini-player glass blur while the sheet is dismissed below the viewport
     isDismissedProvider: () -> Boolean = { false },
 ) {
@@ -643,6 +645,12 @@ fun MorphingCover(
                 coverOffset = { currentCoverOffset() },
                 targetArt = if (moduleCover) ({ com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.rect }) else ({ null }),
             )
+        }
+    }
+    if (morph != null) {
+        val miniCorner = with(density) { ThumbnailCornerRadius.toPx() }
+        androidx.compose.runtime.SideEffect {
+            morph.coverLeavesFrom(endpointsPx.miniArtXPx, endpointsPx.miniArtYPx, endpointsPx.miniArtWidthProvider(), endpointsPx.miniArtHeightPx, miniCorner)
         }
     }
 
@@ -1005,7 +1013,7 @@ fun MorphingCover(
                         // flying into a module's own cover it stays whole until that cover takes over, otherwise it fades out by 40% open
                         val intoModule = moduleCover && com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.rect != null
                         if (alternateStyle) {
-                            alpha = if (intoModule) 1f - com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.handoff(p) else (1f - p / 0.4f).coerceIn(0f, 1f)
+                            alpha = if (morph?.takes(com.mochyy.mochymusic.ui.player.styles.PlayerMorph.CoverKey) == true) 0f else if (intoModule) 1f - com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.handoff(p) else (1f - p / 0.4f).coerceIn(0f, 1f)
                         }
 
                         val side = size.width.coerceAtLeast(1f)
@@ -2082,7 +2090,7 @@ private const val PillGlassMountBelow = 0.19f
 // in the wide bar the mini player's own glass is all the way in by this much of the open
 private const val MergedGlassInBy = 0.06f
 
-private fun sheetBackdropAlpha(p: Float): Float =
+internal fun sheetBackdropAlpha(p: Float): Float =
     FastOutSlowInEasing.transform((p / BackdropSolidAt).coerceIn(0f, 1f))
 
 // size the native frost once for the part of the opening where it can show through the sheet
@@ -2119,10 +2127,13 @@ private fun SheetPillGlass(
     val fixedFrost = glassBlur && !merged && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
         com.mochyy.mochymusic.ui.component.rememberChromeModuleGlass() == null
     val covered = remember { derivedStateOf { currentProgress() >= BackdropSolidAt } }
-    val surfaceExtent = remember(fixedFrost) {
+    // a look's glass draws a rim along its edge, so it has to be the sheet's own size all the way or the rim cuts across it
+    val lookGlass = com.mochyy.mochymusic.ui.component.rememberChromeModuleGlass() != null
+    val surfaceExtent = remember(fixedFrost, lookGlass) {
         derivedStateOf {
             when {
                 fixedFrost -> BackdropSolidAt
+                lookGlass -> currentProgress().coerceIn(0f, PillGlassUnmountAbove)
                 currentProgress() > 0.001f -> PillGlassUnmountAbove
                 else -> 0f
             }
@@ -2166,6 +2177,12 @@ private fun SheetPillGlass(
             modifier = Modifier.fillMaxSize(),
             surface = com.mochyy.mochymusic.ui.component.ChromeSurface.MiniPlayer,
             obscured = if (fixedFrost) remember(covered) { { covered.value } } else null,
+            corner = if (!lookGlass) null else remember(density) {
+                {
+                    val p = currentProgress()
+                    if (p <= 0f) -1f else with(density) { com.mochyy.mochymusic.ui.component.sheetPillCorner(p).toPx() }
+                }
+            },
         )
     }
 }

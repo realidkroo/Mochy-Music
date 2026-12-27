@@ -119,9 +119,35 @@ internal object SkinPlayerParser {
             edit = editParts(o["edit"]),
             menuStyle = SkinExtrasParser.menuStyle(o["menuStyle"] ?: o["menuLook"] ?: o["bubbleMenu"]),
             handle = o.bool("handle") ?: true,
+            morphs = o.string("open")?.lowercase() == "morph",
+            controls = controlStrip(o["controls"], reader, (o.float("padding") ?: 24f)),
             lyricsPage = page(o["lyricsPage"], o, fallbackName, fromZip),
             queuePage = page(o["queuePage"], o, fallbackName, fromZip),
         )
+    }
+
+    // "controls": [ blocks ] or { "blocks": [ ... ], "padding": 32, "hide": true }, "hide" being true or a setting's key
+    private fun controlStrip(element: JsonElement?, reader: Reader, side: Float): SkinControlStrip? {
+        val o = element as? JsonObject
+        val blocks = reader.blocks(o?.get("blocks") ?: element, depth = 1)
+        if (blocks.isEmpty()) return null
+        val hide = o?.string("hide")?.trim()?.removePrefix("$")
+        return SkinControlStrip(
+            blocks = blocks,
+            padding = (o?.float("padding") ?: side).coerceIn(0f, 64f).dp,
+            hide = when (hide?.lowercase()) {
+                null, "", "false" -> null
+                "true" -> SkinCondition(key = "", value = null, negate = true)
+                else -> SkinAnimationParser.condition(hide)
+            },
+        )
+    }
+
+    // the player's strip as a page takes it over: the same blocks at the same margin, whatever the page's own padding is
+    private fun sharedControls(parent: JsonObject): JsonElement? {
+        val strip = parent["controls"] ?: return null
+        val o = strip as? JsonObject ?: JsonObject(mapOf("blocks" to strip))
+        return if ("padding" in o) o else JsonObject(o + ("padding" to JsonPrimitive(parent.float("padding") ?: 24f)))
     }
 
     // a lyrics or queue page is a layout of its own that borrows the player's styles and keyframes by name, and can't open pages itself
@@ -129,6 +155,10 @@ internal object SkinPlayerParser {
         val own = element as? JsonObject ?: return null
         val merged = buildMap {
             putAll(own - "lyricsPage" - "queuePage")
+            // the player's controls carry on onto its pages unless a page brings its own or says "controls": false
+            if ("controls" !in own) sharedControls(parent)?.let { put("controls", it) }
+            // laid out for the same screen as the player, or the shared controls would come out a few pixels off
+            if (SizeKeys.none { it in own }) for (key in SizeKeys) parent[key]?.let { put(key, it) }
             for (key in MergedKeys) {
                 val a = parent[key] as? JsonObject
                 val b = own[key] as? JsonObject
@@ -426,7 +456,7 @@ internal object SkinPlayerParser {
             }
             "box", "panel", "card" -> box(o, depth)
             "bottombar", "deck" -> bottomBar(o)
-            "queue", "upnext" -> if (o.string("style")?.lowercase() in MochyStyles) SkinBlock.MochyQueue(fillHeight(o), header = o.bool("header") ?: false) else queueList(o)
+            "queue", "upnext" -> if (o.string("style")?.lowercase() in MochyStyles) SkinBlock.MochyQueue(fillHeight(o), header = o.bool("header") ?: false, bleed = o.bool("bleed") ?: false) else queueList(o)
             "scroll", "scroller" -> scroll(o, depth)
             "volume" -> volume(o)
             "path", "vector", "svg" -> vector(o)
@@ -448,7 +478,7 @@ internal object SkinPlayerParser {
                 color = skinColor(o.string("color")),
                 icon = skinColor(o.string("icon")),
             )
-            "lyrics" -> if (o.string("style")?.lowercase() in MochyStyles) SkinBlock.MochyLyrics(fillHeight(o), header = o.bool("header") ?: false) else {
+            "lyrics" -> if (o.string("style")?.lowercase() in MochyStyles) SkinBlock.MochyLyrics(fillHeight(o), header = o.bool("header") ?: false, bleed = o.bool("bleed") ?: false) else {
                 // a flowing list is small words, the sung-through kind needs room for its big ones
                 val style = o.string("style")?.lowercase()
                 val terminal = style == "terminal"
@@ -522,6 +552,7 @@ internal object SkinPlayerParser {
                     fill = skinColor(o.string("fill")),
                     image = o.string("image"),
                     imageOn = o.string("imageOn"),
+                    tint = skinColor(o.string("tint")),
                 )
             }
             "shape" -> SkinBlock.Shape(
@@ -775,6 +806,7 @@ internal object SkinPlayerParser {
         align = skinAlign(o.string("align")),
         wrap = o.bool("wrap") ?: false,
         spacing = (o.float("spacing") ?: 0f).coerceIn(-0.1f, 1f),
+        leading = o.float("lineHeight")?.coerceIn(0.9f, 2.5f) ?: 0f,
     )
 
     private fun colors(element: JsonElement?): List<SkinColor>? =
@@ -899,6 +931,7 @@ internal object SkinPlayerParser {
     private const val MaxMedia = 4
     private const val MaxBlocks = 40
     private const val MaxDepth = 4
+    private val SizeKeys = listOf("designWidth", "fit", "scale")
     private const val MaxLoops = 4
     private const val DefaultLoopMs = 2000
     private const val DefaultEnterMs = 600

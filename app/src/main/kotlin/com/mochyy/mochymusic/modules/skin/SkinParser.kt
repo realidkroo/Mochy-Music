@@ -131,8 +131,23 @@ internal object SkinParser {
             blurKey = blurKey,
             blurRange = blurRange,
             blurBy = blurBy,
+            buttons = glassPart(o["buttons"]),
+            popups = glassPart(o["popups"]),
         )
     }
+
+    // true, or a setting's key like "liquidButtons" or "glassLook=clear"; left out, that part keeps its own look
+    private fun glassPart(element: JsonElement?): SkinCondition? {
+        val raw = (element as? JsonPrimitive)?.contentOrNull?.trim()?.removePrefix("$") ?: return null
+        return when (raw.lowercase()) {
+            "", "false" -> null
+            "true" -> Always
+            else -> SkinAnimationParser.condition(raw)
+        }
+    }
+
+    // holds for every module, there's no setting with this name
+    private val Always = SkinCondition(key = "", value = null, negate = true)
 
     // "fallback": "#99131313" or { "tint": "#88131313", "rim": "#40FFFFFF", "sheen": 0.12 } for api 24-28 or blur-off
     private fun glassFallback(element: JsonElement?): SkinGlassFallback? = when (element) {
@@ -195,6 +210,7 @@ internal object SkinParser {
             header = o.bool("header") ?: true,
             layers = extraLayers.take(MaxPageLayers),
             edgeToEdge = o.bool("edgeToEdge") ?: o.bool("fullBleed") ?: false,
+            pullZoom = o.string("overscroll")?.lowercase() == "zoom",
         )
     }
 
@@ -606,6 +622,7 @@ internal object SkinParser {
         cardWidth = (o.float("cardWidth") ?: 150f).coerceIn(110f, 220f).dp,
         showFeatures = o.bool("showFeatures") ?: true,
         showTitles = o.bool("showTitles") ?: true,
+        showCharts = o.bool("showCharts") ?: false,
         tile = if (o.string("tile")?.lowercase() == "duotone") MoodTile.Duotone else MoodTile.Sleeve,
         gap = (o.float("gap") ?: 12f).coerceIn(4f, 28f).dp,
         labels = pageLabels(o),
@@ -692,5 +709,5 @@ internal object SkinParser {
     val PageUniforms = setOf("size", "time", "density", "touch", "pressed", "accent")
     // what mochy hands every glass shader itself
     private val LabelKey = Regex("[A-Za-z][A-Za-z0-9]{0,23}")
-    val MochyUniforms = setOf("content", "size", "margin", "radius", "density", "quality", "chrome", "accent", "kind", "pill", "pillShown", "pillLift")
+    val MochyUniforms = setOf("content", "size", "margin", "radius", "density", "quality", "chrome", "accent", "kind", "pill", "pillShown", "pillLift", "press", "pull")
 }

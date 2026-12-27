@@ -626,8 +626,9 @@
     <string name="page_label_moods">Moods and genres</string>
     <string name="page_label_load_more">Load more</string>
     <string name="page_label_loading">Loading…</string>
-    <string name="page_label_refresh">Refresh feed</string>
-    <string name="page_label_refreshing">Refreshing…</string>
+    <string name="page_label_try_again">Try again</string>
+    <string name="page_label_top_songs">Top songs</string>
+    <string name="page_label_charts">Charts</string>
     <string name="page_label_new_releases">New releases</string>
     <string name="page_label_new_release">New release</string>
     <string name="page_label_new_release_year">New release · %1$s</string>

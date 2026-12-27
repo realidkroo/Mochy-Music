@@ -88,6 +88,7 @@ private val HandleSize = 44.dp
 private val RowEndPadding = PlayerHorizontalPadding + 17.dp - HandleSize / 2
 
 private val RowHighlightInset = 10.dp
+private val PageHighlightEnd = 15.dp
 private val RowHighlightShape by squarable { RoundedCornerShape(14.dp) }
 
 private val ListTopFade = 18.dp
@@ -118,6 +119,8 @@ fun QueueScreen(
     onImmersiveChange: (Boolean) -> Unit = {},
     // off where the queue sits in a pane with no cover above it (the full video mode)
     showHeader: Boolean = true,
+    // a module's page with controls of its own, like the lyrics take them
+    controls: PageControls? = null,
     modifier: Modifier = Modifier,
 ) {
     if (com.mochyy.mochymusic.ui.theme.LookTheme.treeQueue) {
@@ -201,6 +204,8 @@ fun QueueScreen(
     var immersive by remember { mutableStateOf(false) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onImmersiveChange(false) } }
     LaunchedEffect(immersive) { onImmersiveChange(immersive) }
+    WakeControls(controls) { immersive = false }
+    val highlightEnd = if (controls != null) PageHighlightEnd else RowHighlightInset
     val immersion by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (immersive) 1f else 0f,
         animationSpec = tween(
@@ -223,7 +228,7 @@ fun QueueScreen(
                 if (dy == 0f) return androidx.compose.ui.geometry.Offset.Zero
                 // Accumulated in one direction, so a jittery finger doesn't flip it back and forth.
                 travel = if ((travel < 0f) == (dy < 0f)) travel + dy else dy
-                if (travel < -ImmersiveScrollPx) immersive = true
+                if (travel < -ImmersiveScrollPx) immersive = controls?.mayHide != false
                 if (travel > ImmersiveScrollPx || !listState.canScrollBackward) immersive = false
                 return androidx.compose.ui.geometry.Offset.Zero
             }
@@ -329,7 +334,7 @@ fun QueueScreen(
                 .fillMaxWidth()
                 // ends at the top of the seek bar and fades into it like the lyrics, rows run on under the button column, and it's read while measuring so the 420ms slide doesn't recompose the page every frame
                 .layout { measurable, constraints ->
-                    val inset = (contentBottomInset * (1f - immersion)).roundToPx().coerceAtLeast(0)
+                    val inset = ((controls?.height() ?: contentBottomInset) * (1f - immersion)).roundToPx().coerceAtLeast(0)
                     val placeable = measurable.measure(
                         constraints.copy(
                             minHeight = (constraints.minHeight - inset).coerceAtLeast(0),
@@ -448,6 +453,7 @@ fun QueueScreen(
                             },
                         ) {
                             QueueSongRow(
+                                highlightEnd = highlightEnd,
                                 item = row.item,
                                 dimmed = row.section == QueueSection.HISTORY,
                                 nowPlaying = nowPlaying,
@@ -651,6 +657,8 @@ private fun QueueSongRow(
     nowPlaying: Boolean,
     isDragging: Boolean,
     onClick: () -> Unit,
+    // on a module's page the queue runs further out on the right for its handles, the highlight takes that back to stay even with its left side
+    highlightEnd: Dp,
     handle: (@Composable () -> Unit)?,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -676,7 +684,7 @@ private fun QueueSongRow(
                 scaleY = s
             }
             // Inset like the swipe slab, so the press highlight and the lifted row share its shape.
-            .padding(horizontal = RowHighlightInset)
+            .padding(start = RowHighlightInset, end = highlightEnd)
             .clip(RowHighlightShape)
             .background(
                 when {
@@ -691,7 +699,7 @@ private fun QueueSongRow(
                 indication = ripple(color = Color.White),
                 onClick = onClick,
             )
-            .padding(start = LyricsHeaderArtX - RowHighlightInset, end = RowEndPadding - RowHighlightInset),
+            .padding(start = LyricsHeaderArtX - RowHighlightInset, end = RowEndPadding - highlightEnd),
     ) {
         Box(modifier = Modifier.size(RowArtSize)) {
             AsyncImage(

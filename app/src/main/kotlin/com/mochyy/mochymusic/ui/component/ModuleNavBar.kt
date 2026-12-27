@@ -3,13 +3,13 @@
 package com.mochyy.mochymusic.ui.component
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,14 +33,23 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Density
 import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.LookShapes
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
@@ -194,8 +203,11 @@ internal fun ModuleNavBar(
     val connection = LocalPlayerConnection.current
     val playerSheet = LocalPlayerBottomSheetState.current
     val stageRef = remember { arrayOfNulls<BarStage>(1) }
-    val onSlot: (BarSlot, Boolean) -> Unit = { slot, alreadySelected ->
+    val onSlot: (BarSlot, Boolean) -> Unit = onSlot@{ slot, alreadySelected ->
+        // a tap that catches the bar on its way in only opens it back up, it was meant for the orb that's about to be there
+        val wasFolded = scrollCollapse?.collapsed == true
         scrollCollapse?.expand()
+        if (wasFolded && alreadySelected && slot.screen != null) return@onSlot
         scrollCollapse?.page?.touch()
         stageRef[0]?.send(BarEvent.Tap)
         when {
@@ -212,10 +224,11 @@ internal fun ModuleNavBar(
         mainSlots.getOrNull(index)?.let { onSlot(it, index == mainSelectedIndex) }
     }
 
-    // one spring folds the bar into its current tab's orb, buds the standalone tab off its right end and reshapes the mini player into the gap; it's the scroll state's own, so the real mini player folds on the same frames
+    // three soft springs: the bar into its current tab's orb, the standalone tab down to its own, and the mini player into the gap a little after them; they're the scroll state's, so the real mini player moves on the same frames
     val foldState = scrollCollapse?.fold
-    LaunchedEffect(foldState, isCollapsed) {
-        foldState?.animateTo(if (isCollapsed) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 300f))
+    LaunchedEffect(scrollCollapse, isCollapsed) {
+        val cfg = collapseCfg ?: bar.collapse
+        scrollCollapse?.foldTo(isCollapsed, cfg?.stiffness ?: 210f, cfg?.damping ?: 0.8f, cfg?.follow ?: 0f)
     }
     val foldProgress: () -> Float = remember(foldState) { { foldState?.value ?: 0f } }
     val stage = rememberBarStage(
@@ -261,9 +274,9 @@ internal fun ModuleNavBar(
         }
         return
     }
-    // both rows are there only while it moves, read through derived flags so the spring's frames don't recompose the bar
-    val showFull by remember(foldState) { derivedStateOf { foldProgress() < 0.999f } }
-    val showFolded by remember(foldState) { derivedStateOf { foldProgress() > 0.001f } }
+    // both rows stay made once the bar can fold, only the one that shows is placed: building one as the fold starts cost its first frames, and rebuilt tabs played their entrance every time it opened
+    val showFull = remember(scrollCollapse) { derivedStateOf { scrollCollapse?.landed != true } }
+    val showFolded = remember(scrollCollapse) { derivedStateOf { scrollCollapse != null && (scrollCollapse.folding || foldProgress() > 0.001f) } }
     val foldedHeightPx = with(density) { (collapseCfg?.collapsedHeight ?: height).toPx() }
     // the bar's width before it folds, so the tabs inside keep their places while it narrows round them
     val fullBarWidth = remember { IntArray(1) }
@@ -272,6 +285,7 @@ internal fun ModuleNavBar(
     val foldingPill = remember(glassPill, foldState) { { size: Size -> if (foldProgress() > 0.01f) null else glassPill(size) } }
     // where mochy's own mini player pill sits, in this row's pixels, so the folded capsule grows out of exactly that
     val miniFrame = LocalMiniPillFrame.current
+    val gel = collapseCfg?.gel ?: 0f
     val miniFrom = with(density) {
         MiniFrom(
             left = (miniFrame.start - bar.side).toPx(),
@@ -298,17 +312,22 @@ internal fun ModuleNavBar(
                     scaleY = s
                 },
         ) {
-            if (showFolded && collapseCfg != null) {
+            if (collapseCfg != null) {
                 CollapsedInlineBar(
-                    progress = foldProgress,
+                    shows = showFolded,
+                    collapse = scrollCollapse ?: return@Box,
+                    detached = detachWhileExpanded,
+                    gel = gel,
                     rowHeight = height,
                     miniFrom = miniFrom,
                     active = active,
                     bar = bar,
                     cfg = collapseCfg,
-                    activeSlot = slots.getOrNull(selectedIndex) ?: slots.firstOrNull(),
+                    // on the standalone tab itself its own circle already shows it, so the other one stands for the rest of the tabs
+                    activeSlot = if (detachWhileExpanded) mainSlots.getOrNull(mainSelectedIndex) ?: mainSlots.firstOrNull() else slots.getOrNull(selectedIndex) ?: slots.firstOrNull(),
+                    activeLit = !detachWhileExpanded || mainSelectedIndex >= 0,
                     // on the standalone tab itself the left orb already shows it, so a second one would only repeat it
-                    standaloneSlot = slots.getOrNull(standaloneIdx)?.takeIf { selectedIndex != standaloneIdx },
+                    standaloneSlot = slots.getOrNull(standaloneIdx)?.takeIf { selectedIndex != standaloneIdx || detachWhileExpanded },
                     standaloneSelected = standaloneIdx >= 0 && selectedIndex == standaloneIdx,
                     glassState = glassState,
                     accentWash = accentWash,
@@ -320,13 +339,15 @@ internal fun ModuleNavBar(
                     onSearchDoubleTap = onSearchDoubleTap,
                 )
             }
-            if (showFull) {
+            run {
                 Row(
                     // held at the bar's height so the glass narrows and shortens round its own middle while it folds
                     modifier = Modifier
                         .then(bar.ownWidth(mainSlots.size, factor)?.let { Modifier.widthIn(max = it).fillMaxWidth().align(bar.align.across()) } ?: Modifier.fillMaxWidth())
-                        .height(height + under),
-                    horizontalArrangement = Arrangement.spacedBy(collapseCfg?.gap ?: 10.dp),
+                        .height(height + under)
+                        .placedWhile(showFull),
+                    // the standalone tab stays against the right end however small it gets
+                    horizontalArrangement = Arrangement.spacedBy(collapseCfg?.gap ?: 10.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val moduleGlass = rememberChromeModuleGlass()
@@ -337,6 +358,10 @@ internal fun ModuleNavBar(
                             .weight(1f)
                             .height(height + under)
                             .foldInto(foldProgress, foldedHeightPx, fullBarWidth)
+                            .graphicsLayer {
+                                // the speed alone isn't watched, reading where the fold is keeps this running with it
+                                if (foldProgress() > 0f) gelStretch(foldState?.velocity ?: 0f, gel, TransformOrigin(0f, 0.5f))
+                            }
                             .press3D(maxTilt = 4f, pressedScale = 0.985f)
                             .then(if (bar.shadow) Modifier.dropShadow(shape, ChromeShadow) else Modifier)
                             // tabs on nothing at all have no edge to land on
@@ -375,7 +400,7 @@ internal fun ModuleNavBar(
                             } else ScaledContent(factor) {
                                 Row(
                                     modifier = Modifier
-                                        .keepTabsWhileFolding(foldProgress, fullBarWidth, mainSelectedIndex, mainSlots.size, rowPaddingPx)
+                                        .keepTabsWhileFolding(foldProgress, foldedHeightPx, fullBarWidth, mainSelectedIndex.coerceAtLeast(0), mainSlots.size, rowPaddingPx)
                                         .fillMaxSize()
                                         .padding(horizontal = NavRowPadding)
                                         .then(if (hideFlatIndicator) Modifier else Modifier.barIndicator(bar, pill, mainSlots.size, accent, active.values))
@@ -413,6 +438,7 @@ internal fun ModuleNavBar(
                             bar = bar,
                             active = active,
                             size = height,
+                            sizeNow = collapseCfg?.let { cfg -> { lerpPx(height.toPx(), cfg.collapsedHeight.toPx(), scrollCollapse?.endFold?.value ?: 0f) } },
                             lit = selectedIndex == standaloneIdx,
                             glassState = glassState,
                             accentWash = accentWash,
@@ -432,8 +458,12 @@ internal fun ModuleNavBar(
 /** compact scroll-collapsed row: the current tab's orb, the mini player as a capsule and the standalone tab's orb, each placed by the fold's progress */
 @Composable
 private fun CollapsedInlineBar(
-    // 0 open to 1 folded, read only while laying out and drawing
-    progress: () -> Float,
+    shows: State<Boolean>,
+    // the fold's three springs, read only while laying out and drawing
+    collapse: ChromeScrollCollapseState,
+    // the standalone tab has its own circle while the bar is open too, and that one shrinks into this row's
+    detached: Boolean,
+    gel: Float,
     // the open bar's height, so this row's middle is the bar's middle
     rowHeight: Dp,
     // where mochy's own mini player pill sits, the capsule grows out of it
@@ -442,6 +472,7 @@ private fun CollapsedInlineBar(
     bar: SkinBar,
     cfg: BarCollapseConfig,
     activeSlot: BarSlot?,
+    activeLit: Boolean,
     standaloneSlot: BarSlot?,
     standaloneSelected: Boolean,
     glassState: GlassState,
@@ -462,20 +493,44 @@ private fun CollapsedInlineBar(
     val density = LocalDensity.current
     val capsuleFinalWidth = remember { IntArray(1) }
 
+    var rowWidth by remember { mutableIntStateOf(0) }
+    DisposableEffect(collapse, miniFrom, cfg, standaloneSlot != null, showInlineMini) {
+        if (showInlineMini) collapse.capsule = { shift ->
+            with(density) {
+                val e = collapse.miniFold.value
+                val orb = pillHeight.toPx()
+                val gap = cfg.gap.toPx()
+                val wide = rowWidth.toFloat()
+                val end = if (standaloneSlot != null) wide - orb - gap else wide
+                val fromWidth = (wide - miniFrom.right - miniFrom.left).coerceAtLeast(1f)
+                val left = lerpPx(miniFrom.left, orb + gap, e)
+                val right = lerpPx(wide - miniFrom.right, end, e)
+                val high = lerpPx(miniFrom.height, orb, e)
+                shift.x = (left + right) / 2f - (miniFrom.left + wide - miniFrom.right) / 2f
+                shift.y = lerpPx(miniFrom.top, (rowHeight.toPx() - orb) / 2f, dropped(e)) + high / 2f - (miniFrom.top + miniFrom.height / 2f)
+                shift.scaleX = if (wide > 0f) (right - left) / fromWidth else 1f
+                shift.scaleY = high / miniFrom.height.coerceAtLeast(1f)
+            }
+        }
+        onDispose { collapse.capsule = null }
+    }
+
     Layout(
         modifier = Modifier
             .fillMaxWidth()
-            .height(rowHeight),
+            .onSizeChanged { rowWidth = it.width }
+            .height(rowHeight)
+            .placedWhile(shows),
         content = {
-            // the folding bar becomes this orb on its last frame, so it only shows once the fold has landed
-            Box(Modifier.graphicsLayer { alpha = if (progress() >= 0.999f) 1f else 0f }) {
+            // the folding bar has shrunk to exactly this orb when it lands, so it only shows from then on
+            Box(Modifier.graphicsLayer { alpha = if (collapse.landed) 1f else 0f }) {
                 if (activeSlot != null) {
                     StandaloneGlassOrb(
                         slot = activeSlot,
                         bar = bar,
                         active = active,
                         size = pillHeight,
-                        lit = true,
+                        lit = activeLit,
                         glassState = glassState,
                         accentWash = accentWash,
                         accent = accent,
@@ -486,12 +541,19 @@ private fun CollapsedInlineBar(
                     )
                 }
             }
-            Box {
+            Box(
+                Modifier.graphicsLayer {
+                    // comes in over the real mini player, which moves along underneath until this has taken over, and hands back to it as the player opens
+                    alpha = capsuleShown(collapse.miniFold.value) * (1f - sheetTakesOver(sheetState?.progress ?: 0f))
+                    gelStretch(collapse.miniFold.velocity, gel * 0.6f, TransformOrigin.Center)
+                },
+            ) {
                 if (showInlineMini && media != null) {
                     val current = media!!
                     val shape = RoundedCornerShape(50)
-                    val ink = bar.active?.onChrome(accent, active.values) ?: Color.White
-                    val muted = bar.color?.onChrome(accent, active.values) ?: Color.White.copy(alpha = 0.65f)
+                    // the bar's plain colour, the lit one is for tabs and the mini player it came from isn't lit
+                    val ink = bar.color?.onChrome(accent, active.values) ?: Color.White
+                    val muted = ink.copy(alpha = ink.alpha * 0.66f)
                     Box(
                         modifier = Modifier
                             .press3D(maxTilt = 3f, pressedScale = 0.985f)
@@ -513,6 +575,7 @@ private fun CollapsedInlineBar(
                                     },
                                 )
                             }
+                            .pullsPlayerUp(sheetState, onExpand)
                             .clickable {
                                 onExpand()
                                 sheetState?.expandSoft()
@@ -586,7 +649,7 @@ private fun CollapsedInlineBar(
                     }
                 }
             }
-            Box {
+            Box(Modifier.graphicsLayer { alpha = if (!detached || collapse.landed) 1f else 0f }) {
                 if (standaloneSlot != null) {
                     StandaloneGlassOrb(
                         slot = standaloneSlot,
@@ -606,23 +669,23 @@ private fun CollapsedInlineBar(
             }
         },
     ) { measurables, constraints ->
-        val c = progress()
-        val e = c * c * (3f - 2f * c)
+        val e = collapse.miniFold.value
+        val drop = dropped(e)
         val width = constraints.maxWidth
         val height = rowHeight.roundToPx()
         val orb = pillHeight.toPx()
         val gap = cfg.gap.toPx()
         val middle = (height - orb) / 2f
         // the standalone tab buds off the bar's right end, a sliver at first, a full circle once the bar has pulled away
-        val bud = ((c - 0.05f) / 0.7f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+        val bud = if (detached) 1f else ((collapse.endFold.value - 0.05f) / 0.7f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
         val budWidth = orb * bud
         val rightOrbWidth = if (standaloneSlot != null) budWidth else 0f
         val rightEdgeAfterOrb = if (standaloneSlot != null) width - orb - gap else width.toFloat()
         // the capsule reshapes from the mini player's own pill above the bar into the gap between the orbs
         val capLeft = lerpPx(miniFrom.left, orb + gap, e)
         val capRight = lerpPx(width - miniFrom.right, rightEdgeAfterOrb, e)
-        val capTop = lerpPx(miniFrom.top, middle, e)
-        val capHeight = lerpPx(miniFrom.height, orb, e)
+        val capTop = lerpPx(miniFrom.top, middle, drop)
+        val capHeight = lerpPx(miniFrom.height, orb, e).coerceAtLeast(orb * 0.8f)
         capsuleFinalWidth[0] = (rightEdgeAfterOrb - orb - gap).roundToInt()
 
         val left = measurables[0].measure(Constraints.fixed(orb.roundToInt(), orb.roundToInt()))
@@ -644,9 +707,62 @@ private fun CollapsedInlineBar(
 /** where mochy's own mini player pill sits, in the bar row's pixels: its gap to each end of the row, its top (above the row, so negative) and its height */
 private class MiniFrom(val left: Float, val right: Float, val top: Float, val height: Float)
 
+// the real mini player comes back within the first bit of an open, by then it's grown past the capsule
+internal fun sheetTakesOver(progress: Float): Float = (progress / 0.03f).coerceIn(0f, 1f)
+
+// it narrows first and comes down after, so it's thin enough to fit between the circles by the time it's level with them
+private fun dropped(fold: Float): Float = if (fold <= 0f || fold >= 1f) fold else fold * (0.55f + 0.45f * fold)
+
+// made but not placed, so it costs nothing to draw and takes no taps
+private fun Modifier.placedWhile(shows: State<Boolean>): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) { if (shows.value) placeable.place(0, 0) }
+}
+
+/** longer the way it's going and thinner across while it moves fast, like something soft being pulled */
+private fun GraphicsLayerScope.gelStretch(speed: Float, amount: Float, origin: TransformOrigin) {
+    val give = (abs(speed) * 0.016f).coerceAtMost(0.085f) * amount
+    if (give <= 0f) return
+    scaleX = 1f + give * 0.6f
+    scaleY = 1f - give
+    transformOrigin = origin
+}
+
+// dragging the folded capsule up is dragging the player open, the finger holds it the whole way like it does on the mini player
+private fun Modifier.pullsPlayerUp(sheet: BottomSheetState?, onStart: () -> Unit): Modifier = if (sheet == null) this else pointerInput(sheet) {
+    val speed = VelocityTracker()
+    var total = 0f
+    var held = false
+    fun letGo() {
+        if (!held) return
+        held = false
+        val velocity = speed.calculateVelocity().y
+        sheet.release(velocity, density, collapse = velocity > 300f || (velocity > -300f && sheet.progress < 0.25f))
+    }
+    detectVerticalDragGestures(
+        onDragStart = {
+            total = 0f
+            speed.resetTracking()
+        },
+        onVerticalDrag = { change, amount ->
+            speed.addPointerInputChange(change)
+            total += amount
+            if (!held && total < 0f && !sheet.isExpandedOrExpanding) {
+                held = true
+                onStart()
+                sheet.hold()
+            }
+            if (held) sheet.dragHeld(amount, density)
+            change.consume()
+        },
+        onDragEnd = ::letGo,
+        onDragCancel = ::letGo,
+    )
+}
+
 private fun lerpPx(start: Float, stop: Float, fraction: Float): Float = start + (stop - start) * fraction
 
-// folding, the bar's own box narrows toward its left end into the orb, so the glass reshapes instead of fading
+// folding, the bar's own box narrows toward its left end into the orb, so the glass reshapes instead of fading; it keeps its place in the row, a smaller size reported from here would be centred by the row
 private fun Modifier.foldInto(progress: () -> Float, foldedPx: Float, fullWidth: IntArray): Modifier = layout { measurable, constraints ->
     val c = progress()
     if (constraints.hasBoundedWidth) fullWidth[0] = constraints.maxWidth
@@ -654,15 +770,18 @@ private fun Modifier.foldInto(progress: () -> Float, foldedPx: Float, fullWidth:
         val placeable = measurable.measure(constraints)
         return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
     }
-    val e = c * c * (3f - 2f * c)
-    val w = lerpPx(constraints.maxWidth.toFloat(), foldedPx, e).roundToInt().coerceAtLeast(1)
-    val h = lerpPx(constraints.maxHeight.toFloat(), foldedPx, e).roundToInt().coerceAtLeast(1)
+    // past the end of the spring it's squeezed a little thinner than the orb and gives the difference in height
+    val w = lerpPx(constraints.maxWidth.toFloat(), foldedPx, c).coerceAtLeast(foldedPx * 0.88f).roundToInt()
+    val h = (lerpPx(constraints.maxHeight.toFloat(), foldedPx, c.coerceAtMost(1f)) + (foldedPx - w).coerceAtLeast(0f) * 0.5f).roundToInt().coerceAtLeast(1)
     val placeable = measurable.measure(Constraints.fixed(w, h))
-    layout(w, h) { placeable.place(0, 0) }
+    val folded = foldedPx.roundToInt()
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        placeable.place(((folded - w).coerceAtLeast(0)) / 2, (constraints.maxHeight - h) / 2)
+    }
 }
 
-// while the bar folds, its tabs keep their full width and slide so the lit one stays in the middle of the narrowing glass
-private fun Modifier.keepTabsWhileFolding(progress: () -> Float, fullWidth: IntArray, litIndex: Int, tabCount: Int, rowPaddingPx: Float): Modifier =
+// while the bar folds, its tabs keep their full width and the lit one drifts from its own place to the middle of the orb it ends in
+private fun Modifier.keepTabsWhileFolding(progress: () -> Float, foldedPx: Float, fullWidth: IntArray, litIndex: Int, tabCount: Int, rowPaddingPx: Float): Modifier =
     layout { measurable, constraints ->
         val full = fullWidth[0]
         if (progress() <= 0f || full <= constraints.maxWidth || tabCount == 0 || litIndex < 0) {
@@ -673,7 +792,7 @@ private fun Modifier.keepTabsWhileFolding(progress: () -> Float, fullWidth: IntA
         val slot = (full - rowPaddingPx * 2f) / tabCount
         val litMiddle = rowPaddingPx + (litIndex + 0.5f) * slot
         layout(constraints.maxWidth, constraints.maxHeight) {
-            placeable.place((constraints.maxWidth / 2f - litMiddle).roundToInt(), 0)
+            placeable.place(((foldedPx / 2f - litMiddle) * progress().coerceAtMost(1f)).roundToInt(), 0)
         }
     }
 
@@ -707,6 +826,8 @@ private fun StandaloneGlassOrb(
     onTap: () -> Unit,
     onDoubleTap: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    // its size this frame in px, for one that's shrinking; [size] is the biggest it gets
+    sizeNow: (Density.() -> Float)? = null,
 ) {
     val viewConfiguration = LocalViewConfiguration.current
     val haptics = LocalMochyHaptics.current
@@ -719,7 +840,13 @@ private fun StandaloneGlassOrb(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(size)
+            .then(
+                if (sizeNow == null) Modifier.size(size) else Modifier.layout { measurable, _ ->
+                    val now = sizeNow().roundToInt().coerceAtLeast(1)
+                    val placeable = measurable.measure(Constraints.fixed(now, now))
+                    layout(now, now) { placeable.place(0, 0) }
+                },
+            )
             .press3D(maxTilt = 4f, pressedScale = 0.94f)
             .then(if (bar.shadow) Modifier.dropShadow(CircleShape, ChromeShadow) else Modifier)
             .clip(CircleShape)

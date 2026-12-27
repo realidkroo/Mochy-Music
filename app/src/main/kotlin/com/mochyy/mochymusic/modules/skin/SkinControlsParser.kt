@@ -225,6 +225,7 @@ internal object SkinControlsParser {
         stiffness = o.number("stiffness", 380f, 60f, 3_000f),
         damping = o.number("damping", 0.78f, 0.4f, 1f),
         rows = popupRows(o.block("rows")),
+        liquid = o.number("liquid", 0f, 0f, 1f),
     ).takeIf { it.menus == PopupShow.Popup || it.pages == PopupShow.Popup }
 
     private fun popupRows(o: JsonObject) = SkinPopupRows(

@@ -30,6 +30,7 @@ import com.mochyy.mochymusic.modules.skin.ActiveSkin
 import com.mochyy.mochymusic.modules.skin.ModuleStyle
 import com.mochyy.mochymusic.modules.skin.SkinBackground
 import com.mochyy.mochymusic.modules.skin.SkinPlayer
+import com.mochyy.mochymusic.ui.player.PageControls
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.theme.applyLookTransition
 import com.mochyy.mochymusic.ui.utils.stableStatusBarsPadding
@@ -52,7 +53,7 @@ internal fun StyleOrModuleLyricsPage(
     val module = ActiveSkin.style?.takeIf { playerStyle == PlayerStyle.MODULE }
     val page = module?.player?.lyricsPage
     if (module != null && page != null) {
-        ModulePlayerPage(open, onClose, page, "lyrics", module, actions, onCoveredChange)
+        ModulePlayerPage(open, onClose, page, LyricsPageName, module, actions, onCoveredChange)
     } else {
         StyleLyricsPage(open = open, onClose = onClose, screenHeight = screenHeight, onCoveredChange = onCoveredChange, onSwitchSource = onSwitchSource)
     }
@@ -70,7 +71,7 @@ internal fun StyleOrModuleQueuePage(
     val module = ActiveSkin.style?.takeIf { playerStyle == PlayerStyle.MODULE }
     val page = module?.player?.queuePage
     if (module != null && page != null) {
-        ModulePlayerPage(open, onClose, page, "queue", module, actions, onCoveredChange)
+        ModulePlayerPage(open, onClose, page, QueuePageName, module, actions, onCoveredChange)
     } else {
         StyleQueuePage(open = open, onClose = onClose, onCoveredChange = onCoveredChange)
     }
@@ -109,7 +110,13 @@ private fun ModulePlayerPage(
 
     val pageStyle = remember(style, page, name) { ModuleStyle("${style.key}#$name", style.skin, page, style.name, style.sub, style.values) }
     val pageActions = remember(actions, onClose) { actions.closingWith(onClose) }
-    val context = rememberSkinContext(pageStyle, pageActions, preview = false, carousel = null, values = style.values, openMenu = {}, openCustomise = {})
+    val strip = page.controls
+    // whether they hide is a setting's to say, so it's asked again whenever the settings change
+    val controls = remember(strip, style.values) { strip?.let { PageControls(mayHide = it.hide?.holdsFor(style.values) == true) } }
+    val state = remember(name, controls) { SkinPageState(name, controls) }
+    val context = rememberSkinContext(pageStyle, pageActions, preview = false, carousel = null, values = style.values, openMenu = {}, openCustomise = {}, page = state)
+    // asked for out here, in mochy's own dp, the same way the player measures its edges
+    val insets = styleInsets(context.landscape)
     // room under the status bar for the player's white bar, unless the module took it away
     val top = if (style.player.handle) 40.dp else 12.dp
     Box(
@@ -121,7 +128,8 @@ private fun ModulePlayerPage(
                     applyLookTransition(p)
                 } else {
                     alpha = p
-                    translationY = (1f - p) * 48.dp.toPx()
+                    // with shared controls only what's over them rises, the controls themselves stay exactly where the player has them
+                    if (strip == null) translationY = (1f - p) * PageRise.toPx()
                 }
                 // each draw fades on its own instead of the whole page going through one buffer
                 compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -130,18 +138,31 @@ private fun ModulePlayerPage(
         SkinBackdrop(context)
         PlayerFont(style.skin.moduleId) {
             ScaledContent(context.scale) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(if (page.scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                        .stableStatusBarsPadding()
-                        .navigationBarsPadding()
-                        .padding(start = page.padding, end = page.padding, top = top, bottom = 16.dp),
-                    horizontalAlignment = page.align.horizontal,
-                ) {
-                    ColumnBlocks(page.blocks, context, grow = !page.scroll)
+                val column: @Composable (Modifier) -> Unit = { room ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(if (page.scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                            .stableStatusBarsPadding()
+                            .then(room)
+                            .padding(start = page.padding, end = page.padding, top = top),
+                        horizontalAlignment = page.align.horizontal,
+                    ) {
+                        ColumnBlocks(page.blocks, context, grow = !page.scroll)
+                    }
+                }
+                if (strip == null || controls == null) {
+                    column(Modifier.navigationBarsPadding().padding(bottom = 16.dp))
+                } else {
+                    PageOverControls(
+                        controls = controls,
+                        page = { Box(Modifier.graphicsLayer { translationY = (1f - shown.value.coerceIn(0f, 1f)) * PageRise.toPx() }) { column(Modifier) } },
+                        strip = { SkinStrip(strip, context, insets) },
+                    )
                 }
             }
         }
     }
 }
+
+private val PageRise = 48.dp

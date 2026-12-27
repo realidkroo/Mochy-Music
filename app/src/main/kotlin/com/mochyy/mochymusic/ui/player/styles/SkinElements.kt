@@ -98,6 +98,7 @@ internal fun SkinButton(block: SkinBlock.Button, context: SkinContext, modifier:
         modifier = modifier,
         active = on && picture == null && block.fill == null,
         picture = picture,
+        pictureTint = block.tint?.let(context::color),
     )
 }
 

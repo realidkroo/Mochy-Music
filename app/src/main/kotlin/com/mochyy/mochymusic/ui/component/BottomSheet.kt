@@ -139,6 +139,10 @@ private const val PillEdgeFadeEnd = 0.08f
 
 /** The collapsed sheet, the mini player: its corners; how tall it is and how far in from each side are the MiniPillFrame's. */
 private val PillCornerRadius = 20.dp
+/** the sheet's corner on its way from the pill to the open player */
+internal fun sheetPillCorner(progress: Float): Dp =
+    androidx.compose.ui.unit.lerp(PillCornerRadius.rounded(), 0.dp, progress.coerceIn(0f, 1f))
+
 private val PillShape by squarable { RoundedCornerShape(PillCornerRadius) }
 
 private val PillTiltSpring by curved(MotionGroup.TAPS) {

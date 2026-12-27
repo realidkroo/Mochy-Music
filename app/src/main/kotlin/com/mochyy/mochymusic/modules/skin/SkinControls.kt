@@ -211,6 +211,8 @@ data class SkinPopup(
     val stiffness: Float,
     val damping: Float,
     val rows: SkinPopupRows,
+    /** how much the panel gives when it's dragged, zero for one that stays put */
+    val liquid: Float = 0f,
 )
 
 /** what a menu's big cards turn into inside a popup */

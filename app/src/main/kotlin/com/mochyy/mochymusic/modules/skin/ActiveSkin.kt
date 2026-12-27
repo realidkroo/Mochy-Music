@@ -48,6 +48,9 @@ class ActiveGlass(
     val isNative: Boolean = true,
     val fallback: SkinGlassFallback? = null,
     val shaderSource: String? = null,
+    /** what wears it besides the bars, with the module's settings already asked */
+    val onButtons: Boolean = false,
+    val onPopups: Boolean = false,
 )
 
 /** one of the player's shaders, compiled as RuntimeShader on 13+ or transpiled glsl on 7-12, with its declared uniforms */
@@ -173,6 +176,8 @@ internal data class SkinParts(
     val font: ModuleSkin? = null,
     val glassSkin: ModuleSkin? = null,
     val glass: SkinGlass? = null,
+    /** the settings of the module the glass is from */
+    val glassValues: Map<String, String> = emptyMap(),
     val bar: LookValues? = null,
     val pages: List<LookValues> = emptyList(),
     val mini: LookValues? = null,
@@ -386,6 +391,8 @@ object ActiveSkin {
                         isNative = loaded.compiled.isNative,
                         fallback = parts.glass.fallback,
                         shaderSource = loaded.compiled.source,
+                        onButtons = parts.glass.buttons?.holdsFor(parts.glassValues) == true,
+                        onPopups = parts.glass.popups?.holdsFor(parts.glassValues) == true,
                     )
                 } else null
                 glassProblem = loaded.compiled.problem?.let { glassSkin?.moduleId.orEmpty() to it }

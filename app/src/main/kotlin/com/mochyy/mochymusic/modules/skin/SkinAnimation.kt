@@ -91,7 +91,12 @@ enum class SkinFlag(val key: String) {
     /** the stream playing now is lossless */
     Lossless("@lossless"),
     /** the song has a few words about it to show, from {about} */
-    About("@about");
+    About("@about"),
+    /** the block is on the module's lyrics page or its queue page right now, for controls both share */
+    LyricsPage("@lyricsPage"),
+    QueuePage("@queuePage"),
+    /** the page's controls have slid away */
+    ControlsHidden("@controlsHidden");
 
     companion object {
         fun of(key: String): SkinFlag? {

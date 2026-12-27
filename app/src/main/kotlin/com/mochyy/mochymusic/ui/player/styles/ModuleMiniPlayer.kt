@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.modules.skin.ActiveMini
@@ -46,11 +47,14 @@ private fun MiniBody(mini: ActiveMini, carousel: SongCarousel?, progress: () -> 
     val actions = remember { StyleActions(onOtherMenu = {}, onEditPlayer = {}) }
     val context = rememberSkinContext(style, actions, preview = false, carousel = carousel, values = mini.values, openMenu = {}, openCustomise = {})
     val layout = mini.layout
+    val morph = LocalPlayerMorph.current
     Box(
         Modifier
             .fillMaxWidth()
             .height(space.height)
-            .graphicsLayer { alpha = (1f - progress() / 0.5f).coerceIn(0f, 1f) },
+            .onPlaced { morph?.mini = it }
+            // what doesn't travel into the player is out of the way sooner when the rest does
+            .graphicsLayer { alpha = (1f - progress() / (if (morph != null) 0.2f else 0.5f)).coerceIn(0f, 1f) },
     ) {
         // the module's own ground over mochy's glass; a mini player that names none keeps the glass as it is
         if (layout.background != SkinBackground.Tones) {

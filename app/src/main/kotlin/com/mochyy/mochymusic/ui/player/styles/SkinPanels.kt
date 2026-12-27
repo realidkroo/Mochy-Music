@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -39,8 +40,13 @@ import com.mochyy.mochymusic.modules.skin.SkinBlock
 import com.mochyy.mochymusic.modules.skin.SkinBlurDirection
 import com.mochyy.mochymusic.modules.skin.SkinGlassConfig
 import com.mochyy.mochymusic.ui.component.BlurDirection
+import com.mochyy.mochymusic.ui.component.ChromeSurface
 import com.mochyy.mochymusic.ui.component.GlassPillBackground
+import com.mochyy.mochymusic.ui.component.LiquidSurface
 import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
+import com.mochyy.mochymusic.ui.component.liquidPress
+import com.mochyy.mochymusic.ui.component.rememberLiquidTouch
+import com.mochyy.mochymusic.ui.component.rememberSurfaceGlass
 import kotlin.math.min
 
 /** a standalone frosted or progressive blur band over the player's backdrop */
@@ -119,16 +125,25 @@ internal fun SkinBox(block: SkinBlock.Box, context: SkinContext, modifier: Modif
     val target = block.target
     val run = if (target != null) rememberTargetRunner(context) else null
     val interactive = LocalStyleInteractive.current
+    val cfg = block.glassConfig ?: block.glass?.let { SkinGlassConfig(blur = it) }
+    val lookGlass = if (cfg?.look == true && context.glass != null) rememberSurfaceGlass(ChromeSurface.MiniPlayer) else null
+    val touch = if (lookGlass != null && target != null) rememberLiquidTouch() else null
+    // while something in it is on its way from the mini player it's outside this box, clipping it would hide it until it lands
+    val travelling = LocalPlayerMorph.current?.takeIf { remember(block) { block.carriesTravellers() } }
     val sized = modifier
+        .then(if (touch != null) Modifier.liquidPress(touch, enabled = { !context.preview && interactive() }) else Modifier)
         .then(block.width?.let { Modifier.width(it) } ?: if (inRow) Modifier else Modifier.fillMaxWidth())
         .then(block.height?.let { Modifier.height(it) } ?: Modifier)
         .then(if (block.shadow) Modifier.shadow(16.dp, shape) else Modifier)
-        .clip(shape)
+        .then(travelling?.let { morph -> Modifier.graphicsLayer { this.shape = shape; clip = morph.progress() >= 1f } } ?: Modifier.clip(shape))
         .then(if (target != null && run != null) Modifier.clickable { if (!context.preview && interactive()) run(target) } else Modifier)
-    val cfg = block.glassConfig ?: block.glass?.let { SkinGlassConfig(blur = it) }
     val glass = if (com.mochyy.mochymusic.ui.theme.LookTheme.noBlur) null else context.glass.takeIf { cfg != null }
     Box(sized) {
-        if (glass != null && cfg != null) {
+        if (lookGlass != null && glass != null) {
+            val round = with(LocalDensity.current) { block.corner.toPx() }
+            LiquidSurface(glass, lookGlass, ChromeSurface.Button, Modifier.matchParentSize(), corner = { round }, touch = touch)
+            if (colors.isNotEmpty()) Box(Modifier.matchParentSize().background(gradient(colors, block.gradient)))
+        } else if (glass != null && cfg != null) {
             val radius = with(LocalDensity.current) { cfg.blur.dp.toPx() }
             val tint = cfg.tint?.let(context::color) ?: colors.singleOrNull() ?: Color.Transparent
             val progressive = when (cfg.progressive) {

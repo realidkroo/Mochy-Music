@@ -66,6 +66,7 @@ import com.mochyy.mochymusic.ui.player.menu.resolvedSheetSurface
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.utils.rememberPreference
+import kotlin.math.abs
 import kotlinx.coroutines.flow.first
 
 // where the panel rests and the little box it grows from, worked out in layout and read only by its layer
@@ -75,6 +76,13 @@ private class PopupGeometry {
     var down: Boolean? = null
     // true from the moment it starts growing, from then on it stays on the side it opened to
     var opened = false
+
+    fun boxAt(look: SkinPopup, open: Float, size: Size): Rect = lerp(start, Rect(0f, 0f, size.width, size.height), grownBy(look, open))
+
+    fun cornerAt(look: SkinPopup, open: Float, corner: Float): Float = lerp(start.minDimension / 2f, corner, grownBy(look, open))
+
+    // only a panel growing out of the tap changes its outline, the others are whole the whole time
+    private fun grownBy(look: SkinPopup, open: Float) = if (look.grow == PopupGrow.Source) open.coerceIn(0f, 1f) else 1f
 }
 
 @Composable
@@ -128,6 +136,7 @@ internal fun PopupPanelFrame(
     val statusBars = WindowInsets.stableStatusBars
     val foot = WindowInsets.navigationBars.union(WindowInsets.ime)
     val covered = { state.coveredByPopups(frame) }
+    val touch = if (look.liquid > 0f) rememberLiquidTouch() else null
 
     Box(
         modifier = Modifier
@@ -188,6 +197,16 @@ internal fun PopupPanelFrame(
                 alpha *= 1f - under
                 scaleX = scale * (1f - UnderShrink * under)
                 scaleY = scaleX
+                if (touch != null && size.width > 0f && size.height > 0f) {
+                    val pull = touch.pull * look.liquid
+                    val across = abs(pull.x) / size.width
+                    val along = abs(pull.y) / size.height
+                    // it stays held where it grew from and gets longer towards the finger, thinner the other way
+                    scaleX *= 1f + across * PullLonger - along * PullThinner
+                    scaleY *= 1f + along * PullLonger - across * PullThinner
+                    translationX += pull.x * PullFollow
+                    translationY += pull.y * PullFollow
+                }
                 if (size.width > 0f && size.height > 0f) {
                     transformOrigin = TransformOrigin(start.center.x / size.width, start.center.y / size.height)
                 }
@@ -197,12 +216,13 @@ internal fun PopupPanelFrame(
             // a covered panel isn't drawn at all, or its glass would keep blurring under the one on top
             .drawWithContent { if (covered() < 1f) drawContent() }
             .pointerInput(Unit) {}
+            .then(if (touch != null) Modifier.liquidDrag(touch, enabled = { currentIsFront && !frame.closing }) { if (!frame.locked) state.dismissFromOutside() } else Modifier)
             .then(if (isFront) Modifier else Modifier.clearAndSetSemantics {})
             .focusRequester(focus)
             .focusProperties { onExit = { if (currentIsFront && currentRemote) cancelFocusChange() } }
             .focusGroup(),
     ) {
-        PopupSurface(popup, frame.surface, glass, Modifier.matchParentSize())
+        PopupSurface(popup, frame.surface, glass, geometry, { 1f - frame.offset }, touch, { covered() >= 1f }, Modifier.matchParentSize())
         PopupBody(frame, menu) { contentAlpha(1f - frame.offset) }
         PopupRim(popup, geometry, { 1f - frame.offset }, Modifier.matchParentSize())
         if (!isFront) Box(Modifier.matchParentSize().backdropClick { if (!frame.closing) state.dismissFromOutside() })
@@ -211,14 +231,43 @@ internal fun PopupPanelFrame(
 
 // the panel's fill: the app behind it, blurred, under the look's colour, or that colour solid when there's no blur to be had
 @Composable
-private fun PopupSurface(popup: PopupOpening, own: Color?, glass: GlassState?, modifier: Modifier) {
+private fun PopupSurface(
+    popup: PopupOpening,
+    own: Color?,
+    glass: GlassState?,
+    geometry: PopupGeometry,
+    open: () -> Float,
+    touch: LiquidTouch?,
+    obscured: () -> Boolean,
+    modifier: Modifier,
+) {
     val look = popup.look
     val accent = MaterialTheme.colorScheme.primary
     val fill = own ?: look.fill?.onChrome(accent, popup.values) ?: resolvedSheetSurface()
     val (blurOff) = rememberPreference(DisableBlurKey, defaultValue = false)
+    val corner = with(LocalDensity.current) { look.corner.toPx() }
     val sees = glass != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     if (!sees || own != null || look.glass <= 0f || blurOff || LookTheme.noBlur) {
         Spacer(modifier.background(fill.copy(alpha = 1f)))
+        return
+    }
+    val lookGlass = rememberSurfaceGlass(ChromeSurface.Popup)
+    if (lookGlass != null) {
+        LiquidSurface(
+            state = glass ?: return,
+            glass = lookGlass,
+            surface = ChromeSurface.Popup,
+            // as big as the panel is right now, so its lit rim is on the edge from the first frame
+            modifier = modifier.layout { measurable, constraints ->
+                val box = geometry.boxAt(look, open(), Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()))
+                val placeable = measurable.measure(Constraints.fixed(box.width.toInt().coerceAtLeast(1), box.height.toInt().coerceAtLeast(1)))
+                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(box.left.toInt(), box.top.toInt()) }
+            },
+            corner = { geometry.cornerAt(look, open(), corner) },
+            touch = touch,
+            blurDp = look.glass,
+            obscured = obscured,
+        )
         return
     }
     val radius = with(LocalDensity.current) { look.glass.dp.toPx() }
@@ -269,9 +318,8 @@ private fun PopupRim(popup: PopupOpening, geometry: PopupGeometry, open: () -> F
     Spacer(
         modifier.drawBehind {
             val line = RimWidth.toPx()
-            val grown = if (popup.look.grow == PopupGrow.Source) open().coerceIn(0f, 1f) else 1f
-            val box = lerp(geometry.start, Rect(0f, 0f, size.width, size.height), grown).deflate(line / 2f)
-            val corner = lerp(geometry.start.minDimension / 2f, popup.look.corner.toPx(), grown).coerceAtMost(box.minDimension / 2f)
+            val box = geometry.boxAt(popup.look, open(), size).deflate(line / 2f)
+            val corner = geometry.cornerAt(popup.look, open(), popup.look.corner.toPx()).coerceAtMost(box.minDimension / 2f)
             drawRoundRect(color, box.topLeft, box.size, CornerRadius(corner), Stroke(line))
         },
     )
@@ -310,3 +358,6 @@ private const val BodyFrom = 0.86f
 private const val BodyAfter = 0.18f
 private const val BodyBy = 0.72f
 private const val CloseFaster = 1.25f
+private const val PullLonger = 0.7f
+private const val PullThinner = 0.3f
+private const val PullFollow = 0.35f
