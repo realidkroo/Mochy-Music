@@ -60,6 +60,16 @@
         <item quantity="one">%1$s playtime and %2$d play</item>
         <item quantity="other">%1$s playtime and %2$d plays</item>
     </plurals>
+    <string name="rc_stats_album_number_one">You kept coming back to this album</string>
+    <plurals name="rc_stats_album_row">
+        <item quantity="one">%1$s · %2$d play · %3$s</item>
+        <item quantity="other">%1$s · %2$d plays · %3$s</item>
+    </plurals>
+    <string name="rc_stats_album_by">%1$s by %2$s</string>
+    <plurals name="rc_stats_album_summary">
+        <item quantity="one">%1$s playtime and %2$d play</item>
+        <item quantity="other">%1$s playtime and %2$d plays</item>
+    </plurals>
 
     <string name="rc_stats_weekday_month">This month, you like to listen to music every</string>
     <string name="rc_stats_weekday_year">This year, you like to listen to music every</string>

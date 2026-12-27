@@ -290,6 +290,7 @@ fun StatsScreen(navController: NavController) {
                     item(key = "genre") { GenreCard(genres, expanded) }
                     s.topArtists.firstOrNull()?.let { top -> item(key = "artist") { ArtistCard(s, top, expanded) } }
                     s.topSongs.firstOrNull()?.let { top -> item(key = "song") { SongCard(s, top, expanded) } }
+                    s.topAlbums.firstOrNull()?.let { top -> item(key = "album") { AlbumCard(s, top, expanded) } }
                     s.repeat?.let { repeat -> item(key = "repeat") { RepeatCard(repeat) } }
                     // when everything is new (the very first month) there's nothing to tell apart
                     if (s.newSongCount in 1 until s.songCount) item(key = "new") { NewFindsCard(s, expanded) }
@@ -411,8 +412,7 @@ fun StatsScreen(navController: NavController) {
         }
     }
 }
-
-private val CardKeys = listOf("total", "genre", "artist", "song", "new", "weekday", "hour")
+private val CardKeys = listOf("total", "genre", "artist", "song", "album", "new", "weekday", "hour")
 
 internal sealed interface GenreState {
     data object Loading : GenreState
@@ -761,6 +761,58 @@ private fun SongCard(
                 )
                 Text(
                     pluralStringResource(R.plurals.rc_stats_song_summary, top.plays, shortDuration(top.playTimeMs), top.plays),
+                    style = statsText(12f, FontWeight.SemiBold, StatsInkMuted, 0f),
+                )
+            }
+        }
+    }
+}
+@Composable
+private fun AlbumCard(
+    s: ListeningStats,
+    top: RecapAlbum,
+    expanded: MutableMap<String, Boolean>,
+) {
+    StatsCardBox(
+        expandKey = "album",
+        expanded = expanded,
+        detail = {
+            RankList(
+                rows =
+                    s.topAlbums.take(10).map { album ->
+                        RankRow(
+                            album.title,
+                            pluralStringResource(
+                                R.plurals.rc_stats_album_row,
+                                album.plays,
+                                album.artistName,
+                                album.plays,
+                                shortDuration(album.playTimeMs),
+                            ),
+                            album.plays.toLong(),
+                            album.thumbnailUrl,
+                        )
+                    },
+                circle = false,
+            )
+        },
+    ) {
+        Text(stringResource(R.string.rc_stats_album_number_one), style = statsText(15f))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
+            AsyncImage(
+                model = top.thumbnailUrl?.resize(240, 240),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(78.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2A2A2A)),
+            )
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text(
+                    stringResource(R.string.rc_stats_album_by, top.title, top.artistName),
+                    style = statsText(20f, tracking = -0.6f),
+                )
+                Text(
+                    pluralStringResource(R.plurals.rc_stats_album_summary, top.plays, shortDuration(top.playTimeMs), top.plays),
                     style = statsText(12f, FontWeight.SemiBold, StatsInkMuted, 0f),
                 )
             }
