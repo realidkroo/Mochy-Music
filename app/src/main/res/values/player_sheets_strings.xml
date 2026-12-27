@@ -259,6 +259,7 @@
     <string name="ps_cover_disc_big_label">Disc Music - label - big</string>
     <string name="ps_cover_disc_album">Disc + album Music</string>
     <string name="ps_cover_turntable">Turntable</string>
+    <string name="ps_lock_ios_card">iOS Card</string>
     <string name="ps_cover_animated_canvas">Animated canvas</string>
     <string name="ps_cover_animated_canvas_desc">Animated canvas ( not from youtube )</string>
     <string name="ps_cover_yt_video">Yt video background</string>

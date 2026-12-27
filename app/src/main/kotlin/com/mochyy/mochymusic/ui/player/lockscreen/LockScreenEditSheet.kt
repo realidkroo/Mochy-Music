@@ -35,6 +35,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.LockScreenAlwaysOnKey
+import com.mochyy.mochymusic.constants.LockScreenIosCardShowCodecBadgeKey
+import com.mochyy.mochymusic.constants.LockScreenIosCardShowLyricsKey
+import com.mochyy.mochymusic.constants.LockScreenIosCardSurfaceStyleKey
+import com.mochyy.mochymusic.constants.LockScreenStyle
 import com.mochyy.mochymusic.modules.skin.ModuleStyle
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
@@ -44,15 +48,20 @@ import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.utils.rememberPreference
 
-// lock screen editor sheet opened from the Lock Screen selector's Edit button: controls Always-on display and links to custom module options when applicable
+// lock screen editor sheet opened from the Lock Screen selector's Edit button: controls Always-on display, iOS card options, and custom module options when applicable
 @Composable
 fun LockScreenEditSheet(
     onDismiss: () -> Unit,
+    lockStyle: LockScreenStyle = LockScreenStyle.FLAGSHIP,
     moduleStyle: ModuleStyle? = null,
     onOpenModuleOptions: ((ModuleStyle) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var alwaysOn by rememberPreference(LockScreenAlwaysOnKey, defaultValue = false)
+    var iosShowLyrics by rememberPreference(LockScreenIosCardShowLyricsKey, defaultValue = false)
+    var iosShowCodecBadge by rememberPreference(LockScreenIosCardShowCodecBadgeKey, defaultValue = false)
+    var iosSurfaceStyle by rememberPreference(LockScreenIosCardSurfaceStyleKey, defaultValue = "FROSTED")
+
     var needsPermission by remember { mutableStateOf(LockScreenController.needsLockScreenPermission(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         needsPermission = LockScreenController.needsLockScreenPermission(context)
@@ -81,7 +90,7 @@ fun LockScreenEditSheet(
             )
             Spacer(Modifier.height(4.dp))
 
-            // Always-on display toggle (FLAG_KEEP_SCREEN_ON on LockScreenActivity)
+            // Always-on display toggle
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -120,6 +129,125 @@ fun LockScreenEditSheet(
                     checked = alwaysOn,
                     onCheckedChange = { alwaysOn = it },
                 )
+            }
+
+            // IOS_CARD specific configuration options
+            if (lockStyle == LockScreenStyle.IOS_CARD) {
+                // Show Lyrics Toggle
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MenuRowSurface)
+                        .clickable { iosShowLyrics = !iosShowLyrics }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.apple_lyrics),
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.88f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Show flowing lyrics",
+                            color = Color.White,
+                            fontFamily = InterFontFamily,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "Display real-time lyrics above the card",
+                            color = Color.White.copy(alpha = 0.56f),
+                            fontFamily = InterFontFamily,
+                            fontSize = 12.5.sp,
+                        )
+                    }
+                    AppSwitch(
+                        checked = iosShowLyrics,
+                        onCheckedChange = { iosShowLyrics = it },
+                    )
+                }
+
+                // Show Codec Badge Toggle
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MenuRowSurface)
+                        .clickable { iosShowCodecBadge = !iosShowCodecBadge }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.edit),
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.88f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Show audio codec badge",
+                            color = Color.White,
+                            fontFamily = InterFontFamily,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "Display OPUS / sample rate info",
+                            color = Color.White.copy(alpha = 0.56f),
+                            fontFamily = InterFontFamily,
+                            fontSize = 12.5.sp,
+                        )
+                    }
+                    AppSwitch(
+                        checked = iosShowCodecBadge,
+                        onCheckedChange = { iosShowCodecBadge = it },
+                    )
+                }
+
+                // Surface Style Selector (Frosted, Glass, Solid)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MenuRowSurface)
+                        .clickable {
+                            iosSurfaceStyle = when (iosSurfaceStyle) {
+                                "FROSTED" -> "GLASS"
+                                "GLASS" -> "SOLID"
+                                else -> "FROSTED"
+                            }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.lock_open),
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.88f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Card surface style",
+                            color = Color.White,
+                            fontFamily = InterFontFamily,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "Current: $iosSurfaceStyle",
+                            color = Color.White.copy(alpha = 0.56f),
+                            fontFamily = InterFontFamily,
+                            fontSize = 12.5.sp,
+                        )
+                    }
+                }
             }
 
             if (hasModuleOptions) {

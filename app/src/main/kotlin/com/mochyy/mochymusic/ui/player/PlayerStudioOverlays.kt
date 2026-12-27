@@ -151,9 +151,10 @@ internal fun PlayerStudioOverlays(
         SkinCustomiseSheet(onDismiss = { onModuleCustomiseOpenChange(false) })
     }
 
-    lockEditTarget?.let { (_, moduleStyle) ->
+    lockEditTarget?.let { (lockStyle, moduleStyle) ->
         LockScreenEditSheet(
             onDismiss = { onLockEditTargetChange(null) },
+            lockStyle = lockStyle,
             moduleStyle = moduleStyle,
             onOpenModuleOptions = { target ->
                 val editor = target.player.editor
