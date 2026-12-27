@@ -43,6 +43,7 @@ import kotlin.coroutines.coroutineContext
 class LocalImportService @Inject constructor(
     @ApplicationContext private val context: Context,
     private val database: MusicDatabase,
+    private val navidromeLocalSync: NavidromeLocalSync,
 ) {
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> Timber.e(e, "Local import failed") },
@@ -133,6 +134,10 @@ class LocalImportService @Inject constructor(
                                 if (it.state == TransferState.Waiting || it.state == TransferState.Running) it.copy(state = TransferState.Failed) else it
                             },
                         )
+                    }
+                    // Strictly link any newly imported phone files that match tracks on Navidrome
+                    if (_batch.value.items.any { it.state == TransferState.Done }) {
+                        navidromeLocalSync.syncInBackground()
                     }
                 }
             }

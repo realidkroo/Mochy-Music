@@ -83,6 +83,7 @@ data class ServiceSyncStatus(
 class ServiceSyncEngine @Inject constructor(
     @ApplicationContext private val context: Context,
     private val database: MusicDatabase,
+    private val navidromeLocalSync: NavidromeLocalSync,
 ) {
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e ->
@@ -211,7 +212,8 @@ class ServiceSyncEngine @Inject constructor(
 
     /** two-way write: pushes a Like/Unlike action from Mochy back to signed-in Navidrome / service accounts */
     fun pushLikeBySongIdIfEnabled(song: SongEntity) {
-        if (song.isLocal || com.mochyy.mochymusic.utils.OfflineMode.isOn) return
+        val isLinkedNavidrome = com.mochyy.mochymusic.module.navidrome.NavidromeModule.extractSongId(song.id) != null
+        if ((song.isLocal && !isLinkedNavidrome) || com.mochyy.mochymusic.utils.OfflineMode.isOn) return
         scope.launch {
             val navId = com.mochyy.mochymusic.module.navidrome.NavidromeModule.extractSongId(song.id)
             if (navId != null && ServiceIntegrationBackend.isSignedIn(ServiceIds.NAVIDROME)) {
@@ -411,6 +413,9 @@ class ServiceSyncEngine @Inject constructor(
                         updateStatus(serviceId) { it.copy(label = context.getString(R.string.msg_checking_playlists)) }
                         playlistsUpdated = syncPlaylistsLocked(serviceId, userPlaylists, maxPlaylists = if (manual) 30 else 8)
                     }
+                }
+                if (serviceId == ServiceIds.NAVIDROME) {
+                    runCatching { navidromeLocalSync.syncLocalSongs() }
                 }
 
                 val nowSec = System.currentTimeMillis() / 1000L

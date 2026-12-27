@@ -76,6 +76,8 @@ internal fun LazyListScope.libraryNavidromeTab(
     playlists: List<NavidromePlaylist>?,
     starred: NavidromeStarred?,
     genres: List<NavidromeGenre>?,
+    localFileIds: Set<String>,
+    localSyncRunning: Boolean,
     nowPlayingId: String?,
     onPlaySongs: (title: String, songs: List<NavidromeSong>, index: Int, shuffle: Boolean) -> Unit,
     onDownloadSongs: (List<NavidromeSong>) -> Unit,
@@ -83,6 +85,7 @@ internal fun LazyListScope.libraryNavidromeTab(
     onNewPlaylist: () -> Unit,
     onRefresh: () -> Unit,
     onScanServer: () -> Unit,
+    onSyncLocalFiles: () -> Unit,
     onOpenSettings: () -> Unit,
     navController: NavController,
 ) {
@@ -110,6 +113,7 @@ internal fun LazyListScope.libraryNavidromeTab(
                     .padding(horizontal = SearchHorizontalPadding),
             ) {
                 SmallActionChip("Refresh", onClick = onRefresh)
+                SmallActionChip(if (localSyncRunning) "Syncing local…" else "Sync local files", onClick = onSyncLocalFiles)
                 SmallActionChip("Scan server", onClick = onScanServer)
                 SmallActionChip("Server & quality", onClick = onOpenSettings)
                 if (section == NavidromeSection.Playlists) {
@@ -270,10 +274,12 @@ internal fun LazyListScope.libraryNavidromeTab(
                             Spacer(Modifier.height(6.dp))
                         }
                         itemsIndexed(starred.songs, key = { idx, s -> "nav_st_s_${s.id}_$idx" }) { index, song ->
+                            val mid = NavidromeModule.songMediaId(song.id)
                             NavidromeSongRow(
                                 song = song,
                                 trackNum = null,
-                                isActive = nowPlayingId == NavidromeModule.songMediaId(song.id),
+                                isActive = nowPlayingId == mid,
+                                isOnDevice = mid in localFileIds,
                                 onClick = { onPlaySongs("Starred Songs", starred.songs, index, false) },
                                 onDownload = { onDownloadSongs(listOf(song)) },
                                 onToggleStar = { next -> onToggleSongStar(song, next) },

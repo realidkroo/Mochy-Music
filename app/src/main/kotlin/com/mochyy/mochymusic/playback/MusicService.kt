@@ -6205,6 +6205,15 @@ class MusicService :
         return failedSources[mediaId].orEmpty()
     }
 
+    private fun canOpenLocalUri(uriString: String): Boolean = runCatching {
+        val parsed = android.net.Uri.parse(uriString)
+        when (parsed.scheme) {
+            "file" -> parsed.path?.let { java.io.File(it).canRead() } == true
+            "content" -> contentResolver.openAssetFileDescriptor(parsed, "r")?.use { true } == true
+            else -> false
+        }
+    }.getOrDefault(false)
+
     // a song's own file or download plays from there and never looks online, or a module ahead of youtube streamed it instead
     private suspend fun deviceStream(mediaItem: androidx.media3.common.MediaItem): com.mochyy.mochymusic.playback.custom.CustomStreamResult? {
         val mediaId = mediaItem.mediaId
@@ -6212,7 +6221,7 @@ class MusicService :
         val saved = database.song(mediaId).first()?.song
         val local = mediaId.startsWith("LOCAL_") || saved?.isLocal == true
         val file = localPlaybackUri(saved?.localUri?.takeIf { local }, uri?.toString())
-        if (file != null) {
+        if (file != null && (!mediaId.startsWith("svc:") || canOpenLocalUri(file))) {
             forgetModuleFacts(mediaId)
             notePlayingFrom(mediaId, PlayingFrom(PlayingFrom.Device, getString(R.string.s3_playing_from_this_device_label)))
             // announced as "Playing from this device"
@@ -6250,7 +6259,7 @@ class MusicService :
                 cacheKey = com.mochyy.mochymusic.link.phone.ComputerFiles.cacheKeyOf(mediaId),
             )
         }
-        if (local) throw java.io.FileNotFoundException("No local file for $mediaId")
+        if (mediaId.startsWith("LOCAL_")) throw java.io.FileNotFoundException("No local file for $mediaId")
         return null
     }
 

@@ -1710,6 +1710,167 @@ interface DatabaseDao {
     fun updateNavidromeSongThumbnail(songId: String, thumbnailUrl: String)
 
     @Transaction
+    @Query("SELECT * FROM song WHERE id LIKE 'LOCAL_%' AND localUri IS NOT NULL AND localUri != ''")
+    fun unlinkedLocalPhoneSongs(): List<Song>
+
+    @Transaction
+    @Query("SELECT * FROM song WHERE id LIKE 'svc:navidrome:%' AND localUri IS NOT NULL AND localUri != ''")
+    fun linkedNavidromeLocalSongs(): List<Song>
+
+    @Transaction
+    @Query("SELECT * FROM song WHERE id LIKE 'svc:navidrome:%' AND (localUri IS NULL OR localUri = '')")
+    fun unlinkedNavidromeSongs(): List<Song>
+
+    @Query("SELECT id FROM song WHERE id LIKE 'svc:navidrome:%' AND localUri IS NOT NULL AND localUri != ''")
+    fun navidromeLocalFileSongIds(): Flow<List<String>>
+
+    @Query("SELECT id FROM song WHERE id LIKE 'svc:navidrome:%' AND localUri IS NOT NULL AND localUri != ''")
+    fun navidromeLocalFileSongIdsBlocking(): List<String>
+
+    @Query("UPDATE song SET isDownloaded = 0 WHERE id = :songId AND isDownloaded = 1")
+    fun clearSongDownloadedFlag(songId: String)
+
+    @Query("SELECT MAX(timestamp) FROM event WHERE songId = :songId")
+    fun latestEventTimestamp(songId: String): LocalDateTime?
+
+    @Query("UPDATE event SET songId = :newSongId WHERE songId = :oldSongId")
+    fun repointEvents(oldSongId: String, newSongId: String)
+
+    @Query("SELECT * FROM playCount WHERE song = :songId")
+    fun playCountsForSong(songId: String): List<PlayCountEntity>
+
+    @Query("UPDATE playCount SET count = count + :delta WHERE song = :songId AND year = :year AND month = :month")
+    fun addPlayCountDelta(songId: String, year: Int, month: Int, delta: Int): Int
+
+    @Query("DELETE FROM playCount WHERE song = :songId")
+    fun deletePlayCountsForSong(songId: String)
+
+    @Query("DELETE FROM playlist_song_map WHERE songId = :oldSongId AND playlistId IN (SELECT playlistId FROM playlist_song_map WHERE songId = :newSongId)")
+    fun deleteDuplicatePlaylistEntries(oldSongId: String, newSongId: String)
+
+    @Query("UPDATE playlist_song_map SET songId = :newSongId WHERE songId = :oldSongId")
+    fun repointPlaylistEntries(oldSongId: String, newSongId: String)
+
+    @Query(
+        "INSERT OR IGNORE INTO lyrics (id, lyrics, provider, translatedLyrics, translationLanguage, translationMode, missedAt) " +
+            "SELECT :newSongId, lyrics, provider, translatedLyrics, translationLanguage, translationMode, missedAt FROM lyrics WHERE id = :oldSongId",
+    )
+    fun copyLyricsIfMissing(oldSongId: String, newSongId: String)
+
+    @Query("DELETE FROM lyrics WHERE id = :songId")
+    fun deleteLyricsById(songId: String)
+
+    @Query(
+        "INSERT OR IGNORE INTO format (id, itag, mimeType, codecs, bitrate, sampleRate, contentLength, loudnessDb, perceptualLoudnessDb, playbackUrl) " +
+            "SELECT :newSongId, itag, mimeType, codecs, bitrate, sampleRate, contentLength, loudnessDb, perceptualLoudnessDb, playbackUrl FROM format WHERE id = :oldSongId",
+    )
+    fun copyFormatIfMissing(oldSongId: String, newSongId: String)
+
+    @Query("DELETE FROM format WHERE id = :songId")
+    fun deleteFormatById(songId: String)
+
+    @Query("DELETE FROM import_session_song WHERE songId = :oldSongId AND sessionId IN (SELECT sessionId FROM import_session_song WHERE songId = :newSongId)")
+    fun deleteDuplicateImportSessionSongs(oldSongId: String, newSongId: String)
+
+    @Query("UPDATE import_session_song SET songId = :newSongId WHERE songId = :oldSongId")
+    fun repointImportSessionSongs(oldSongId: String, newSongId: String)
+
+    @Query("DELETE FROM speed_dial_item WHERE id = :oldSongId AND EXISTS (SELECT 1 FROM speed_dial_item WHERE id = :newSongId)")
+    fun deleteDuplicateSpeedDialItem(oldSongId: String, newSongId: String)
+
+    @Query("UPDATE speed_dial_item SET id = :newSongId WHERE id = :oldSongId")
+    fun repointSpeedDialItem(oldSongId: String, newSongId: String)
+
+    @Query(
+        "DELETE FROM album WHERE id = :albumId AND id LIKE 'LOCAL_ALBUM_%' " +
+            "AND NOT EXISTS (SELECT 1 FROM song WHERE albumId = :albumId) " +
+            "AND NOT EXISTS (SELECT 1 FROM song_album_map WHERE albumId = :albumId)",
+    )
+    fun cleanupEmptyLocalAlbum(albumId: String)
+
+    /**
+     * Atomically merges a phone-local song (`LOCAL_*`) into its matching Navidrome song (`svc:navidrome:*`),
+     * preserving `localUri`, `localFolder`, `isLocal = true`, combined play time/history, playlists, lyrics,
+     * format info, and likes so there is only one entry in Home and Library.
+     */
+    @Transaction
+    fun mergeLocalSongIntoNavidrome(
+        localSong: Song,
+        navMetadata: MediaMetadata,
+        navStarred: Boolean,
+        navGenre: String?,
+    ): Boolean {
+        val oldId = localSong.id
+        val newId = navMetadata.id
+        val localUri = localSong.song.localUri ?: return false
+        if (oldId == newId) return false
+
+        // Ensure the Navidrome song row and artist links exist first
+        insert(navMetadata)
+        val target = getSongByIdBlocking(newId)?.song ?: return false
+
+        val mergedLiked = target.liked || localSong.song.liked || navStarred
+        val mergedLikedDate = when {
+            !mergedLiked -> null
+            target.likedDate != null -> target.likedDate
+            localSong.song.likedDate != null -> localSong.song.likedDate
+            else -> LocalDateTime.now()
+        }
+        val mergedInLibrary = listOfNotNull(target.inLibrary, localSong.song.inLibrary).minOrNull()
+            ?: LocalDateTime.now()
+        val mergedGenre = target.genre?.takeIf { it.isNotBlank() }
+            ?: localSong.song.genre?.takeIf { it.isNotBlank() }
+            ?: navGenre?.takeIf { it.isNotBlank() }
+
+        update(
+            target.copy(
+                isLocal = true,
+                isDownloaded = false,
+                localUri = localUri,
+                localFolder = localSong.song.localFolder ?: target.localFolder,
+                liked = mergedLiked,
+                likedDate = mergedLikedDate,
+                totalPlayTime = target.totalPlayTime + localSong.song.totalPlayTime,
+                inLibrary = mergedInLibrary,
+                thumbnailUrl = navMetadata.thumbnailUrl ?: target.thumbnailUrl ?: localSong.song.thumbnailUrl,
+                genre = mergedGenre,
+            ),
+        )
+
+        // Move play events, play counts, playlist memberships, lyrics, format, import history, and pins
+        repointEvents(oldId, newId)
+        for (pc in playCountsForSong(oldId)) {
+            val updated = addPlayCountDelta(newId, pc.year, pc.month, pc.count)
+            if (updated == 0) {
+                insert(PlayCountEntity(song = newId, year = pc.year, month = pc.month, count = pc.count))
+            }
+        }
+        deletePlayCountsForSong(oldId)
+
+        deleteDuplicatePlaylistEntries(oldId, newId)
+        repointPlaylistEntries(oldId, newId)
+
+        copyLyricsIfMissing(oldId, newId)
+        deleteLyricsById(oldId)
+
+        copyFormatIfMissing(oldId, newId)
+        deleteFormatById(oldId)
+
+        deleteDuplicateImportSessionSongs(oldId, newId)
+        repointImportSessionSongs(oldId, newId)
+
+        deleteDuplicateSpeedDialItem(oldId, newId)
+        repointSpeedDialItem(oldId, newId)
+
+        val oldAlbumId = localSong.song.albumId
+        delete(localSong.song)
+        if (oldAlbumId != null) {
+            cleanupEmptyLocalAlbum(oldAlbumId)
+        }
+        return true
+    }
+
+    @Transaction
     fun insert(
         mediaMetadata: MediaMetadata,
         block: (SongEntity) -> SongEntity = { it },
