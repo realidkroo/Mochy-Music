@@ -194,10 +194,11 @@ internal object SkinExtrasParser {
             }?.coerceIn(0f, 48f),
             stroke = o.float("stroke")?.coerceIn(0.5f, 4f)?.dp,
             strokeColor = skinColor(o.string("strokeColor")),
+            popup = o["popup"] as? JsonObject,
         )
         return style.takeIf {
             it.surface != null || it.rowSurface != null || it.ink != null || it.accent != null ||
-                it.corner != null || it.rowCorner != null || it.dim != null || it.glass != null || it.stroke != null
+                it.corner != null || it.rowCorner != null || it.dim != null || it.glass != null || it.stroke != null || it.popup != null
         }
     }
 

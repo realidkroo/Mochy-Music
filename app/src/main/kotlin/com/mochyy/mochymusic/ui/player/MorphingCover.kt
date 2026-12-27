@@ -1379,6 +1379,20 @@ fun MorphingCover(
             }
         }
 
+        // an overlay lands on the open squared cover in a layer of its own, the cover under it never redraws for it
+        if (squaredCards) {
+            com.mochyy.mochymusic.ui.overlay.OpenCoverEdge(
+                corner = SquaredCoverCornerRadius,
+                place = endpointsPx::fillFullArt,
+                zoom = coverMagnify,
+                shown = {
+                    val open = ((progressProvider() - 0.97f) / 0.03f).coerceIn(0f, 1f)
+                    val still = (1f - 6f * kotlin.math.abs(carousel?.playingOffset ?: 0f)).coerceIn(0f, 1f)
+                    open * still * (1f - 10f * lyricsProgressProvider()).coerceIn(0f, 1f)
+                },
+            )
+        }
+
         if (moduleMini == null) {
             MiniSongInfo(
                 carousel = carousel,

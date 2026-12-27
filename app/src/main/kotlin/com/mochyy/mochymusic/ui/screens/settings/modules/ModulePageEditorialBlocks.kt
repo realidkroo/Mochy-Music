@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -53,6 +54,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -116,6 +119,8 @@ import com.mochyy.mochymusic.module.catalog.SearchFilter
 import com.mochyy.mochymusic.module.catalog.SearchSummaryPage
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.module.catalog.WatchEndpoint
+import com.mochyy.mochymusic.modules.skin.HeroCards
+import com.mochyy.mochymusic.modules.skin.MoodTile
 import com.mochyy.mochymusic.modules.skin.PageBlock
 import com.mochyy.mochymusic.modules.skin.SheetKind
 import com.mochyy.mochymusic.playback.ExoDownloadService
@@ -138,7 +143,9 @@ import com.mochyy.mochymusic.ui.screens.artist.ArtistName
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.LookControls
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.lookIcon
 import com.mochyy.mochymusic.utils.makeTimeString
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.ExploreViewModel
@@ -161,6 +168,7 @@ private val PaletteColorCache = LruCache<String, Color>(128)
 private val AlbumMotionUrlCache = LruCache<String, String>(64)
 private val DefaultPaletteWash = Color(0xFF1A181C)
 private const val NoMotionSentinel = "__NONE__"
+private val BarLine = Color.White.copy(alpha = 0.14f)
 
 @Composable
 internal fun rememberSubjectPaletteColor(coverUrl: String?): Color {
@@ -247,7 +255,8 @@ internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContex
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 4.dp),
+            .then(if (block.line) Modifier.drawBehind { drawLine(BarLine, Offset(0f, size.height), Offset(size.width, size.height), 0.6.dp.toPx()) } else Modifier)
+            .padding(top = 6.dp, bottom = if (block.line) 10.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -261,7 +270,7 @@ internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContex
                 text = title,
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 33.sp,
+                fontSize = block.titleSize.sp,
                 letterSpacing = (-0.6).sp,
                 color = Color.White,
                 maxLines = 1,
@@ -320,7 +329,7 @@ internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContex
                                     }
                                 },
                         ) {
-                            Icon(painterResource(icon), contentDescription = action, tint = Color.White, modifier = Modifier.size(19.dp))
+                            Icon(lookIcon(icon), contentDescription = action, tint = Color.White, modifier = Modifier.size(19.dp))
                         }
                     }
                 }
@@ -374,7 +383,7 @@ private fun FloatingGlassCircle(icon: Int, onClick: () -> Unit) {
             .border(0.6.dp, Color.White.copy(alpha = 0.20f), CircleShape)
             .clickable(onClick = onClick),
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Icon(lookIcon(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -510,7 +519,7 @@ internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
         val featuredPlaylist = stringResource(R.string.page_label_featured_playlist)
         val recommendedArtist = stringResource(R.string.page_label_recommended_artist)
         val topPick = stringResource(R.string.page_label_top_pick)
-        val heroPicks = remember(dailyDiscover, similarRecs, sections, madeForYou, moreFrom) {
+        val heroPicks = remember(dailyDiscover, similarRecs, sections, madeForYou, moreFrom, block.hero.mesh) {
             buildList {
                 val seen = HashSet<String>()
                 // the first card is the feed's first playlist, drawn as a big gradient mix card
@@ -525,7 +534,7 @@ internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
                             title = pl.title,
                             subtitle = pl.author?.name ?: pl.songCountText ?: mixedFromListening,
                             item = pl,
-                            isMadeForYouMesh = true,
+                            isMadeForYouMesh = block.hero.mesh,
                         ),
                     )
                 }
@@ -594,12 +603,21 @@ internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     items(heroPicks, key = { it.key }) { pick ->
-                        HeroPortraitCard(
-                            pick = pick,
-                            corner = 16.dp,
-                            onClick = { openCatalogItem(pick.item, page.navController, connection) },
-                            onMenu = { openCatalogMenu(pick.item, page.navController, menuState, scope) },
-                        )
+                        val card = @Composable {
+                            HeroPortraitCard(
+                                pick = pick,
+                                look = block.hero,
+                                onClick = { openCatalogItem(pick.item, page.navController, connection) },
+                                onMenu = { openCatalogMenu(pick.item, page.navController, menuState, scope) },
+                            )
+                        }
+                        if (!block.hero.captionAbove) card() else Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.width(block.hero.width)) {
+                            Text(
+                                text = pick.eyebrow, fontFamily = InterFontFamily, fontSize = 13.sp, color = Color.White.copy(alpha = 0.56f),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            card()
+                        }
                     }
                 }
             }
@@ -621,7 +639,7 @@ internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
                         LocalItemShelfCard(
                             item = item,
                             width = block.cardWidth,
-                            corner = 10.dp,
+                            corner = block.cardCorner,
                             navController = page.navController,
                             connection = connection,
                             menuState = menuState,
@@ -713,7 +731,7 @@ internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
                             StandardShelfCard(
                                 item = item,
                                 width = block.cardWidth,
-                                corner = 10.dp,
+                                corner = block.cardCorner,
                                 onClick = { openCatalogItem(item, page.navController, connection) },
                                 onMenu = { openCatalogMenu(item, page.navController, menuState, scope) },
                             )
@@ -751,15 +769,16 @@ internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
 @Composable
 private fun HeroPortraitCard(
     pick: HeroPickEntry,
-    corner: Dp,
+    look: HeroCards,
     onClick: () -> Unit,
     onMenu: () -> Unit,
 ) {
+    val corner = look.corner
     val req = rememberBoundedImageRequest(pick.item.thumbnail, 540)
     Box(
         modifier = Modifier
-            .width(238.dp)
-            .aspectRatio(0.73f)
+            .width(look.width)
+            .aspectRatio(look.aspect)
             .homeSharedElement(coverTransitionKey(pick.item), corner, pick.item.thumbnail)
             .clip(ExactCornerShape(corner))
             .background(Color(0xFF1A1A1E))
@@ -796,7 +815,7 @@ private fun HeroPortraitCard(
                 modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Text(
+                if (!look.captionAbove) Text(
                     text = pick.eyebrow,
                     fontFamily = InterFontFamily,
                     fontWeight = FontWeight.Medium,
@@ -844,7 +863,7 @@ private fun HeroPortraitCard(
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Text(
+                if (!look.captionAbove) Text(
                     text = pick.eyebrow,
                     fontFamily = InterFontFamily,
                     fontWeight = FontWeight.Normal,
@@ -1116,7 +1135,7 @@ internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContex
         val newReleases = explorePage?.newReleaseAlbums.orEmpty()
 
         // wide feature cards, the label, title and subtitle above a 16:10 picture
-        if (newReleases.isNotEmpty()) {
+        if (block.showFeatures && newReleases.isNotEmpty()) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = edgePad),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1169,11 +1188,11 @@ internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContex
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.padding(horizontal = edgePad),
             ) {
-                ShelfHeader(title = group.title)
+                if (block.showTitles) ShelfHeader(title = group.title)
                 val rows = remember(group.items, block.columns) { group.items.chunked(block.columns) }
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(block.gap)) {
                     rows.forEach { rowItems ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(block.gap), modifier = Modifier.fillMaxWidth()) {
                             rowItems.forEach { item ->
                                 LaunchedEffect(item.endpoint.browseId, item.endpoint.params) {
                                     moodVm.requestCovers(item.endpoint.browseId, item.endpoint.params)
@@ -1184,6 +1203,7 @@ internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContex
                                     coverUrl = cover,
                                     aspect = block.aspect,
                                     corner = block.corner,
+                                    duotoneFill = block.tile == MoodTile.Duotone,
                                     modifier = Modifier.weight(1f),
                                     onClick = { openMoodItem(item, page.navController) },
                                 )
@@ -1272,6 +1292,8 @@ private fun MoodSleeveCard(
     coverUrl: String?,
     aspect: Float,
     corner: Dp,
+    // the cover over the whole tile with the name at the bottom, instead of peeking out at the side
+    duotoneFill: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
@@ -1303,11 +1325,11 @@ private fun MoodSleeveCard(
                 contentScale = ContentScale.Crop,
                 colorFilter = duotone,
                 modifier = Modifier
-                    .fillMaxWidth(0.74f)
-                    .fillMaxSize()
+                    .fillMaxWidth(if (duotoneFill) 1f else 0.74f)
+                    .fillMaxHeight()
                     .align(Alignment.CenterEnd),
             )
-            Box(
+            if (!duotoneFill) Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Brush.horizontalGradient(0f to stripe, 0.32f to stripe.copy(alpha = 0.85f), 0.75f to Color.Transparent)),
@@ -1321,13 +1343,13 @@ private fun MoodSleeveCard(
         Text(
             text = item.title,
             fontFamily = InterFontFamily,
-            fontWeight = FontWeight.Bold,
+            fontWeight = if (duotoneFill) FontWeight.SemiBold else FontWeight.Bold,
             fontSize = 15.sp,
             lineHeight = 18.sp,
             color = Color.White,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
+            modifier = Modifier.align(if (duotoneFill) Alignment.BottomStart else Alignment.TopStart).padding(12.dp),
         )
     }
 }
@@ -1382,7 +1404,7 @@ internal fun PageLibraryLinksBlock(block: PageBlock.LibraryLinks, page: PageCont
                     .clickable { page.navController.navigate(route) }
                     .padding(vertical = 13.dp, horizontal = 2.dp),
             ) {
-                Icon(painterResource(iconRes), contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                Icon(lookIcon(iconRes), contentDescription = null, tint = block.iconColor?.let { LookControls.color(it) } ?: Color.White, modifier = Modifier.size(22.dp))
                 Text(
                     text = label,
                     fontFamily = InterFontFamily,
@@ -1737,41 +1759,45 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
                     )
                 }
             }
-        } else if (block.showHistory && history.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text(pageLabel(block.labels, "recent", R.string.page_search_recent), fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White, modifier = Modifier.weight(1f))
-                Text(
-                    text = stringResource(R.string.clear),
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.6f),
-                    modifier = Modifier.clickable { scope.launch(Dispatchers.IO) { database.clearSearchHistory() } },
-                )
-            }
-            history.take(15).forEach { entry ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            query = entry.query
-                            submittedQuery = entry.query
-                        }
-                        .padding(vertical = 9.dp),
-                ) {
-                    Icon(painterResource(R.drawable.music_history), contentDescription = null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
-                    Text(entry.query, fontFamily = InterFontFamily, fontSize = 15.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Icon(
-                        painterResource(R.drawable.close),
-                        contentDescription = stringResource(R.string.page_search_remove),
-                        tint = Color.White.copy(alpha = 0.45f),
-                        modifier = Modifier.size(16.dp).clickable { scope.launch(Dispatchers.IO) { database.delete(entry) } },
+        } else {
+            if (block.showHistory && history.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(pageLabel(block.labels, "recent", R.string.page_search_recent), fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White, modifier = Modifier.weight(1f))
+                    Text(
+                        text = stringResource(R.string.clear),
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        color = Color.White.copy(alpha = 0.6f),
+                        modifier = Modifier.clickable { scope.launch(Dispatchers.IO) { database.clearSearchHistory() } },
                     )
                 }
-                HorizontalDivider(color = Color.White.copy(alpha = 0.07f), thickness = 0.5.dp)
+                history.take(15).forEach { entry ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                query = entry.query
+                                submittedQuery = entry.query
+                            }
+                            .padding(vertical = 9.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.music_history), contentDescription = null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
+                        Text(entry.query, fontFamily = InterFontFamily, fontSize = 15.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Icon(
+                            painterResource(R.drawable.close),
+                            contentDescription = stringResource(R.string.page_search_remove),
+                            tint = Color.White.copy(alpha = 0.45f),
+                            modifier = Modifier.size(16.dp).clickable { scope.launch(Dispatchers.IO) { database.delete(entry) } },
+                        )
+                    }
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.07f), thickness = 0.5.dp)
+                }
             }
+            // the tiles pad themselves, so they get back the room this column keeps at its sides
+            block.browse?.let { tiles -> Box(Modifier.bleedHorizontally(16.dp)) { PageExploreGridBlock(tiles, page) } }
         }
     }
 }
@@ -2072,7 +2098,7 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
                     },
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Icon(painterResource(R.drawable.play), contentDescription = stringResource(R.string.play), tint = Color.Black, modifier = Modifier.size(18.dp))
+                    Icon(lookIcon(R.drawable.play), contentDescription = stringResource(R.string.play), tint = Color.Black, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.play), fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Color.Black)
                 }
             }
@@ -2241,7 +2267,7 @@ private fun DetailGlassCircleButton(icon: Int, active: Boolean, size: Dp = 48.dp
             .border(0.6.dp, Color.White.copy(alpha = 0.18f), CircleShape)
             .clickable(onClick = onClick),
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Icon(lookIcon(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -2337,7 +2363,7 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                                 if (items.isNotEmpty()) connection?.playQueue(ListQueue(title = artist.name, items = items))
                             },
                     ) {
-                        Icon(painterResource(R.drawable.play), contentDescription = stringResource(R.string.play), tint = Color.Black, modifier = Modifier.size(28.dp))
+                        Icon(lookIcon(R.drawable.play), contentDescription = stringResource(R.string.play), tint = Color.Black, modifier = Modifier.size(28.dp))
                     }
                     DetailGlassCircleButton(
                         icon = if (artist.liked || artist.subscribed == true) R.drawable.favorite else R.drawable.favorite_border,

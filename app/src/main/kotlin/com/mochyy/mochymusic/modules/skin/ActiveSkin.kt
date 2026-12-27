@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import kotlinx.serialization.json.JsonObject
 
 /** a module that can bring a skin: its own players, a font, a glass, a nav bar, pages */
 internal interface SkinSource {
@@ -89,7 +90,10 @@ data class ActiveFloating(val skin: ModuleSkin, val floating: SkinFloating, val 
 
 /** active sheet style with its module's values */
 @Immutable
-data class ActiveSheet(val skin: ModuleSkin, val sheet: SkinSheetStyle, val values: Map<String, String>)
+data class ActiveSheet(val skin: ModuleSkin, val sheet: SkinSheetStyle, val values: Map<String, String>) {
+    /** the look's popups with its settings worked in, null while its sheets stay sheets */
+    val popup: SkinPopup? by lazy { sheet.popup?.boundTo(values)?.let(SkinControlsParser::popup) }
+}
 
 /** active app-wide background with its module's values */
 @Immutable
@@ -129,12 +133,34 @@ data class ActiveTheme(
     val outlinedDropdown: Boolean get() = (theme.dropdown == ThemeDropdown.Outlined && theme.dropdownWhen?.holdsFor(values) != false) || theme.outline.value > 0f
     val startup: ThemeStartup? get() = theme.startup?.takeIf { it.condition?.holdsFor(values) != false }
 
+    /** the look's own controls and settings pages with its settings worked in, worked out once per change */
+    val controls: SkinControls? by lazy { theme.controls?.boundTo(values)?.let(SkinControlsParser::controls) }
+    val settings: SkinSettings? by lazy { theme.settings?.boundTo(values)?.let(SkinControlsParser::settings) }
+
+    /** where each swapped icon's picture is, by the name of mochy's icon */
+    val icons: Map<String, Any> by lazy { theme.icons.mapNotNull { (name, path) -> skin.resolve(path)?.let { name to it } }.toMap() }
+
     /** one of the theme's colours as the module's settings have it now, null for one it leaves to mochy */
     fun color(pick: ThemeColors.() -> SkinColor?): androidx.compose.ui.graphics.Color? = when (val c = theme.colors.pick()) {
         is SkinColor.Fixed -> c.color
         is SkinColor.Setting -> parseHexColor(values[c.key]) ?: (c.fallback as? SkinColor.Fixed)?.color
         else -> null
     }
+}
+
+/** what moves over the app, with the module's settings for how much of it and what it may do */
+@Immutable
+data class ActiveOverlay(val skin: ModuleSkin, val overlay: SkinOverlay, val values: Map<String, String>) {
+    val amount: Float get() = (overlay.amountKey?.let { settingAsFloat(values[it]) } ?: overlay.amount).coerceIn(0f, 1f)
+    val hands: Boolean get() = overlay.stack?.let { it.condition?.holdsFor(values) != false } == true
+    val overPlayer: Boolean get() = overlay.overPlayer?.holdsFor(values) != false
+}
+
+/** a pack's scene after mochy's launch animation, with how often its settings want it */
+@Immutable
+data class ActiveOpening(val skin: ModuleSkin, val opening: SkinOpening, val values: Map<String, String>) {
+    /** always, daily or off */
+    val plays: String get() = opening.playsKey?.let { values[it]?.lowercase() } ?: opening.plays
 }
 
 /** a skin and its module's settings right now */
@@ -156,6 +182,8 @@ internal data class SkinParts(
     val menuStyle: LookValues? = null,
     val sheets: List<LookValues> = emptyList(),
     val theme: LookValues? = null,
+    val overlay: LookValues? = null,
+    val opening: LookValues? = null,
 )
 
 object ActiveSkin {
@@ -231,6 +259,14 @@ object ActiveSkin {
 
     /** the highest look's theme over the rest of the app, null to keep mochy's */
     var theme: ActiveTheme? by mutableStateOf(null)
+        private set
+
+    /** what moves over the app, null for nothing */
+    var overlay: ActiveOverlay? by mutableStateOf(null)
+        private set
+
+    /** the scene a pack plays as mochy opens, null for mochy's own launch alone */
+    var opening: ActiveOpening? by mutableStateOf(null)
         private set
 
     /** the looks have been read once since the app started, so a null [theme] now means there really is none */
@@ -317,8 +353,14 @@ object ActiveSkin {
                     val evictKey = programs.keys.firstOrNull { it !in activeKeys } ?: break
                     programs.remove(evictKey)
                 }
+                // the settings worked into the look's controls and popups here, so the first switch or menu drawn doesn't do it on the main thread
+                val nextSheet = parts.sheet?.let { (skin, values) -> skin.sheet?.let { ActiveSheet(skin, it, values) } }?.also { it.popup }
+                val nextTheme = parts.theme?.let { (skin, values) -> skin.theme?.let { themeOf(skin, it, values, loadedPrograms) } }?.also { it.controls; it.settings }
                 val playerFonts = (parts.players + parts.lockScreens).mapNotNull { (skin, _) -> fonts[skin]?.let { skin.moduleId to it } }.toMap()
-                Loaded(parts.font?.let { fonts[it] }, playerFonts, compiled, loadedPrograms, problems)
+                val nextBar = parts.bar?.let { (skin, values) ->
+                    boundBar(skin, values)?.let { own -> ActiveBar(skin, own, values, own.shader?.let { loadedPrograms["${skin.moduleId}/${it.file}"] }) }
+                }
+                Loaded(parts.font?.let { fonts[it] }, playerFonts, compiled, loadedPrograms, problems, nextSheet, nextTheme, nextBar)
             }
             withContext(Dispatchers.Main) {
                 if (requested != parts) return@withContext
@@ -349,31 +391,45 @@ object ActiveSkin {
                 glassProblem = loaded.compiled.problem?.let { glassSkin?.moduleId.orEmpty() to it }
                 if (shaderProblems != loaded.problems) shaderProblems = loaded.problems
                 if (shaders != loaded.programs) shaders = loaded.programs
-                val nextBar = parts.bar?.let { (skin, values) ->
-                    val own = skin.bar ?: return@let null
-                    ActiveBar(skin, own, values, own.shader?.let { loaded.programs["${skin.moduleId}/${it.file}"] })
-                }
-                if (nextBar != bar) bar = nextBar
+                if (loaded.bar != bar) bar = loaded.bar
                 val nextMini = parts.mini?.let { (skin, values) -> skin.mini?.let { ActiveMini(skin, it, values) } }
                 if (nextMini != mini) mini = nextMini
                 val nextFloating = parts.floating?.let { (skin, values) -> skin.floating?.let { ActiveFloating(skin, it, values) } }
                 if (nextFloating != floating) floating = nextFloating
-                val nextSheet = parts.sheet?.let { (skin, values) -> skin.sheet?.let { ActiveSheet(skin, it, values) } }
-                if (nextSheet != sheet) sheet = nextSheet
+                if (loaded.sheet != sheet) sheet = loaded.sheet
                 val nextAppBg = parts.appBackground?.let { (skin, values) -> skin.appBackground?.let { ActiveAppBackground(skin, it, values) } }
                 if (nextAppBg != appBackground) appBackground = nextAppBg
                 val nextMenuStyle = parts.menuStyle?.let { (skin, values) -> skin.menuStyle?.let { ActiveMenuStyle(skin, it, values) } }
                 if (nextMenuStyle != menuStyle) menuStyle = nextMenuStyle
                 val nextSheets = parts.sheets.associate { (skin, values) -> skin.moduleId to ActiveModuleSheets(skin, values) }
                 if (nextSheets != moduleSheets) moduleSheets = nextSheets
-                val nextTheme = parts.theme?.let { (skin, values) -> skin.theme?.let { themeOf(skin, it, values, loaded.programs) } }
-                if (nextTheme != theme) theme = nextTheme
-                LookShapes.square = nextTheme?.square == true
+                if (loaded.theme != theme) theme = loaded.theme
+                LookShapes.square = loaded.theme?.square == true
+                val nextOverlay = parts.overlay?.let { (skin, values) -> skin.overlay?.chosen(values)?.let { ActiveOverlay(skin, it, values) } }
+                if (nextOverlay != overlay) overlay = nextOverlay
+                val nextOpening = parts.opening?.let { (skin, values) -> skin.opening?.let { ActiveOpening(skin, it, values) } }
+                if (nextOpening != opening) opening = nextOpening
                 val nextTakeovers = takeoversOf(parts.pages)
                 if (nextTakeovers != takeovers) takeovers = nextTakeovers
                 ready = true
             }
         }
+    }
+
+    // the last bar worked out, by what it was worked out from: a setting that has nothing to do with the bar leaves it alone, so its animations don't start over
+    private var barFrom: Pair<ModuleSkin, JsonObject>? = null
+    private var barMade: SkinBar? = null
+
+    // the bar with the module's settings worked into every value; null, so mochy's own bar, while the bar's own "when" doesn't hold
+    private fun boundBar(skin: ModuleSkin, values: Map<String, String>): SkinBar? {
+        val written = skin.barSource ?: return skin.bar
+        val bound = written.boundTo(values) ?: return null
+        val last = barFrom
+        if (last == null || last.first !== skin || last.second != bound) {
+            barMade = SkinBarParser.bar(bound, fromZip = skin.fromZip)
+            barFrom = skin to bound
+        }
+        return barMade
     }
 
     // the theme with the shaders its settings pick, the first of each list whose condition holds; a shader that didn't compile leaves that part as mochy's
@@ -419,6 +475,9 @@ object ActiveSkin {
         val compiled: Compiled,
         val programs: Map<String, SkinProgram>,
         val problems: Map<String, String>,
+        val sheet: ActiveSheet?,
+        val theme: ActiveTheme?,
+        val bar: ActiveBar?,
     )
 
     // each of a skin's shader files, compiled once and kept while the file stays the same; [problem] hears the last thing that went wrong

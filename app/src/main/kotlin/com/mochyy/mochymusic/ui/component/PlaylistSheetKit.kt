@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -56,6 +57,8 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.offline.Download
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.modules.skin.PopupHeader
+import com.mochyy.mochymusic.modules.skin.PopupTiles
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.resize
@@ -335,7 +338,7 @@ internal fun SheetHeader(
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(HeaderTileSize)
+                .size(headerTileSize())
                 .clip(HeaderTileShape)
                 .background(MenuRowSurface),
         )
@@ -355,16 +358,20 @@ internal fun SheetHeader(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(HeaderTileSize)
+                .size(headerTileSize())
                 .clip(HeaderTileShape)
                 .background(MenuRowSurface),
         ) {
-            SheetIcon(icon, size = 28.dp)
+            SheetIcon(icon, size = if (LocalPopupMenu.current == null) 28.dp else 20.dp)
         }
     }
 }
 
 private val HeaderTileSize = 60.dp
+
+// a popup's header is a smaller one unless its look asks for the whole thing
+@Composable
+private fun headerTileSize(): Dp = if (LocalPopupMenu.current?.rows?.header == PopupHeader.Compact) 40.dp else HeaderTileSize
 private val HeaderTileShape by squarable { RoundedCornerShape(16.dp) }
 
 // the tile, then the title and its second line, then the trailing button
@@ -376,12 +383,15 @@ private fun SheetHeaderRow(
     trailing: (@Composable () -> Unit)?,
     tile: @Composable () -> Unit,
 ) {
+    val menu = LocalPopupMenu.current?.takeIf { it.isMenu }
+    if (menu?.rows?.header == PopupHeader.Hidden) return
+    val inset = if (menu == null) Modifier else Modifier.padding(horizontal = menu.rows.padding, vertical = 8.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().then(inset),
     ) {
         tile()
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(if (menu == null) 14.dp else menu.rows.gap))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -444,11 +454,16 @@ internal fun SheetActionCardRow(
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val menu = popupMenu()
+    if (menu?.rows?.tiles == PopupTiles.Rows) {
+        PopupStackedActions(modifier, content)
+        return
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (menu == null) 10.dp else 4.dp),
         content = content,
     )
 }
@@ -463,7 +478,10 @@ internal fun SheetActionCard(
     enabled: Boolean = true,
 ) {
     SheetActionCard(
-        icon = { SheetIcon(icon, size = 24.dp) },
+        icon = {
+            val menu = LocalPopupMenu.current
+            if (menu == null) SheetIcon(icon, size = 24.dp) else SheetIcon(icon, tint = LocalContentColor.current)
+        },
         title = title,
         onClick = onClick,
         modifier = modifier,
@@ -480,6 +498,10 @@ internal fun SheetActionCard(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    LocalPopupMenu.current?.takeIf { it.rows.tiles != PopupTiles.Cards }?.let { menu ->
+        PopupActionTile(menu, icon, title, enabled, onClick, modifier)
+        return
+    }
     val cardShape = RoundedCornerShape(18.dp)
     val cardBorder = com.mochyy.mochymusic.ui.theme.LookTheme.border
     val cardInk = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White

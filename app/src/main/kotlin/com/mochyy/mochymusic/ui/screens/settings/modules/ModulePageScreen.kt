@@ -418,6 +418,7 @@ private fun PageSingleBlock(block: PageBlock, page: PageContext, glass: GlassSta
         }
         // the module's own setting, changed right here the same way as on its page
         is PageBlock.Setting -> PageStyledSettingBlock(block, page)
+        is PageBlock.SettingGroup -> PageSettingGroupBlock(block, page)
         is PageBlock.Card -> PageCardBlock(block, glass, page) { PageBlocks(block.blocks, page, glass = null) }
         is PageBlock.Shader -> PageShaderBlock(block, page.skin, page.entry.values)
         is PageBlock.Blur -> PageBlurBlock(block, page, glass)

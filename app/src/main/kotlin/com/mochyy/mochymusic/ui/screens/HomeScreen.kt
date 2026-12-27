@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens
 
+import com.mochyy.mochymusic.ui.component.BarGlass
 import com.mochyy.mochymusic.ui.component.lookCover
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.ExactCornerShape
@@ -38,8 +39,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.ui.component.GlassPillBackground
-import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
-import com.mochyy.mochymusic.ui.component.BlurDirection
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.geometry.Rect
@@ -1892,22 +1891,13 @@ fun HomeScreen(
                 com.mochyy.mochymusic.ui.utils.OwnScope {
                 val showHeroOverlay by remember(heroScrollProgressProvider) { derivedStateOf { heroScrollProgressProvider() > 0.01f } }
                 if (showHeroOverlay) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .graphicsLayer {
-                                alpha = heroScrollProgressProvider().coerceIn(0f, 1f)
-                            }
-                    ) {
-                        ProgressiveGlassBackground(
-                            state = homeGlassState,
-                            maxBlurRadius = { 50f },
-                            foundationColor = backgroundColor,
-                            direction = BlurDirection.BottomToTop,
-                            steps = 3,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
+                    BarGlass(
+                        state = homeGlassState,
+                        progress = heroScrollProgressProvider,
+                        maxBlurRadius = 50f,
+                        page = backgroundColor,
+                        modifier = Modifier.matchParentSize(),
+                    )
 
                     val progressiveBar = com.mochyy.mochymusic.ui.component.rememberProgressiveBlur()
                     Box(

@@ -275,7 +275,7 @@ internal class PoseSum {
     }
 }
 
-private fun SkinKeyframes.addTo(pose: PoseSum, t: Float, fallback: Easing, weight: Float = 1f) {
+internal fun SkinKeyframes.addTo(pose: PoseSum, t: Float, fallback: Easing, weight: Float = 1f) {
     for (track in tracks) pose.add(track.prop, track.valueAt(t, fallback), weight)
 }
 

@@ -91,6 +91,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -237,6 +238,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
+import com.mochyy.mochymusic.ui.component.listensForBar
 
 private const val BackgroundZoomOnExpand = true
 
@@ -292,6 +294,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var essentialPacks: dagger.Lazy<com.mochyy.mochymusic.modules.EssentialPacks>
+
+    @Inject
+    lateinit var specialPacks: dagger.Lazy<com.mochyy.mochymusic.modules.special.SpecialPacks>
 
     // made only when first used, so a phone with nothing paired never builds it on the way in
     @Inject
@@ -466,6 +471,8 @@ class MainActivity : ComponentActivity() {
             com.mochyy.mochymusic.ui.component.claimContainerTransformAt(androidx.compose.ui.geometry.Offset(ev.x, ev.y))
             com.mochyy.mochymusic.ui.component.OpenSwipeRow.touchedAt(androidx.compose.ui.geometry.Offset(ev.x, ev.y))
         }
+        // a hold on a pile or a drag on one of its balls is the overlay's, everything else goes on as always
+        if (com.mochyy.mochymusic.ui.overlay.StackHands.dispatch(ev, selection::dispatch)) return true
         return selection.dispatch(ev)
     }
 
@@ -779,8 +786,11 @@ class MainActivity : ComponentActivity() {
                 val phoneMiniHeight = moduleMiniPill?.height ?: MiniPlayerHeight
 
                 // the row the tabs take along the bottom: the wide bar's shrinks with a short screen
-                val navRowHeight = wideBar?.rowHeight ?: NavigationBarHeight
-                val navPadding = if (slimNav && wideBar == null) SlimNavBarHeight else navRowHeight
+                val moduleBar = com.mochyy.mochymusic.modules.skin.ActiveSkin.bar.takeIf { wideBar == null }
+                // a look's bar can ask for more room than mochy's own, or next to none once it's gone
+                val moduleRoom = moduleBar?.bar?.room
+                val navRowHeight = wideBar?.rowHeight ?: moduleRoom ?: NavigationBarHeight
+                val navPadding = if (slimNav && wideBar == null && moduleRoom == null) SlimNavBarHeight else navRowHeight
 
                 val playerBottomSheetState = rememberBottomSheetState(
                     dismissedBound = 0.dp,
@@ -899,6 +909,15 @@ class MainActivity : ComponentActivity() {
                 // a restore from setup restarts mochy with setup already marked done, so setup comes back once for the tutorial and the card
                 var finishingSetup by remember { mutableStateOf(com.mochyy.mochymusic.viewmodels.OnboardingViewModel.isResumingAfterRestore(context)) }
                 var showModulePackPrompt by remember { mutableStateOf(false) }
+                // a pack offered for a few days is asked about before the app shows, but never on top of setup
+                val specialOffer = remember { com.mochyy.mochymusic.ui.launch.SpecialOfferState(asks = introRequested) }
+                val packOpening = remember { com.mochyy.mochymusic.ui.launch.PackOpeningState() }
+                LaunchedEffect(Unit) {
+                    if (introRequested) specialOffer.decide(if (setupCompleted && onboardedHere && !finishingSetup) specialPacks.get().due() else null)
+                    com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
+                    delay(6_000L)
+                    specialPacks.get().refresh()
+                }
 
                 // Existing users updating to BYOS without any modulepack installed are sent once to the modulepack picker
                 LaunchedEffect(setupCompleted, onboardedHere, modulePackPrompted) {
@@ -922,10 +941,12 @@ class MainActivity : ComponentActivity() {
 
 
                 val chromeScrollCollapse = remember { com.mochyy.mochymusic.ui.component.ChromeScrollCollapseState() }
+                val barStripPx by rememberUpdatedState(with(density) { (bottomInset + navPadding).toPx() })
+                val barStrip = remember { { barStripPx } }
                 val activeModuleBar = com.mochyy.mochymusic.modules.skin.ActiveSkin.bar
                 val collapseDensity = LocalDensity.current
                 LaunchedEffect(activeModuleBar, collapseDensity) {
-                    val cfg = activeModuleBar?.bar?.collapse?.takeIf { it.onScroll && it.condition?.holdsFor(activeModuleBar.values) != false }
+                    val cfg = activeModuleBar?.bar?.takeIf { it.folds }?.collapse?.takeIf { it.onScroll && it.condition?.holdsFor(activeModuleBar.values) != false }
                     chromeScrollCollapse.enabled = cfg != null
                     chromeScrollCollapse.mergesMini = cfg?.mergeMini == true
                     chromeScrollCollapse.thresholdPx = with(collapseDensity) { (cfg?.thresholdDp ?: 50.dp).toPx() }
@@ -944,6 +965,7 @@ class MainActivity : ComponentActivity() {
                         }
                         topAppBarScrollBehavior.state.resetHeightOffset()
                         chromeScrollCollapse.expand()
+                        chromeScrollCollapse.page.reset()
                     }
                 }
 
@@ -1254,6 +1276,14 @@ class MainActivity : ComponentActivity() {
                                                 pureBlack = pureBlack,
                                                 modifier = Modifier
                                                     .launchRise(order = 3)
+                                                    // a look's bar that slides away can take the mini player along, back in its place as the player opens
+                                                    .then(
+                                                        if (wideBar == null && chromeScrollCollapse.carryMini != null) {
+                                                            Modifier.graphicsLayer {
+                                                                translationY = (chromeScrollCollapse.carryMini?.invoke() ?: 0f) * (1f - (playerBottomSheetState.progress / 0.2f).coerceIn(0f, 1f))
+                                                            }
+                                                        } else Modifier
+                                                    )
                                                     .then(
                                                         if (foldsMini) {
                                                             Modifier.graphicsLayer {
@@ -1312,6 +1342,7 @@ class MainActivity : ComponentActivity() {
                                                     onSearchDoubleTap = onSearchDoubleTap,
                                                     currentPage = currentModulePage,
                                                     onOpenRoute = onOpenRoute,
+                                                    onBack = { navController.navigateUp() },
                                                     obscured = chromeObscured,
                                                     modifier = barMotion,
                                                 )
@@ -1323,6 +1354,7 @@ class MainActivity : ComponentActivity() {
                             },
                             modifier = Modifier
                                 .fillMaxSize()
+                                .listensForBar(chromeScrollCollapse.page, barStrip)
                                 .nestedScroll(chromeScrollCollapse.nestedScrollConnection)
                                 .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
                         ) {
@@ -1541,6 +1573,24 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    // rain, snow and the like, in front of the app and out of the way of anything that opens
+                    com.mochyy.mochymusic.ui.utils.OwnScope {
+                        val inSetup = !setupCompleted || !onboardedHere || forceShowSetup || finishingSetup || showModulePackPrompt
+                        com.mochyy.mochymusic.ui.overlay.OverlayHost(
+                            sheet = playerBottomSheetState,
+                            miniPill = miniPill,
+                            width = rootMaxWidth,
+                            height = rootMaxHeight,
+                            chrome = chromeScrollCollapse.takeIf { wideBar == null },
+                            topBarBottom = AppBarHeight + with(density) { windowsInsets.getTop(density).toDp() },
+                            quiet = {
+                                inSetup || choosingProfile || specialOffer.holds || popupStates.any { it.isVisible } ||
+                                    (!launchIntro.done && !packOpening.showing)
+                            },
+                            launching = { !launchIntro.done },
+                        )
+                    }
+
                     // action feedback ("Added to Queue", "Undo"...) drops in over the sheets too
                     com.mochyy.mochymusic.ui.component.TopToastHost()
 
@@ -1593,13 +1643,19 @@ class MainActivity : ComponentActivity() {
                         LaunchIntroOverlay(
                             state = launchIntro,
                             animationPreload = animationPreload,
-                            essentialsReady = playerConnection != null && themeSettled && !choosingProfile,
-                            hold = choosingProfile,
+                            essentialsReady = playerConnection != null && themeSettled && !choosingProfile && !specialOffer.holds,
+                            hold = choosingProfile || specialOffer.holds,
+                            scene = packOpening,
+                            sceneDue = { specialOffer.fresh || com.mochyy.mochymusic.ui.launch.PackOpening.due(context) },
                         )
                     }
 
                     com.mochyy.mochymusic.ui.launch.KeepLookStartupArmed()
-                    com.mochyy.mochymusic.ui.launch.LookStartupOverlay(plays = lookStartup, hold = choosingProfile)
+                    com.mochyy.mochymusic.ui.launch.LookStartupOverlay(plays = lookStartup, hold = choosingProfile || specialOffer.holds)
+                    com.mochyy.mochymusic.ui.launch.KeepPackOpening()
+
+                    // whoever is listening is picked first, then the offer comes up over the mark and it flies once it's answered
+                    if (!choosingProfile) com.mochyy.mochymusic.ui.launch.SpecialOffer(specialOffer) { specialPacks.get() }
 
                     // over the intro's mark, which holds still until someone's picked and then flies as usual
                     if (choosingProfile) {

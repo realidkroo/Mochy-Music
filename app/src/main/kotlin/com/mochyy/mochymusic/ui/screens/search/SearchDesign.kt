@@ -73,9 +73,11 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.runtime.mutableStateMapOf
+import com.mochyy.mochymusic.ui.component.BarGlass
 import com.mochyy.mochymusic.ui.component.RevealSeenState
 import com.mochyy.mochymusic.ui.motion.MotionGroup
 import com.mochyy.mochymusic.ui.motion.tween
+import com.mochyy.mochymusic.ui.overlay.overlayEdge
 import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.MochyMotion
 import kotlinx.coroutines.delay
@@ -94,13 +96,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.ui.component.BlurDirection
 import com.mochyy.mochymusic.ui.component.FlatBarScrimAlpha
 import com.mochyy.mochymusic.ui.component.lookCover
 import com.mochyy.mochymusic.ui.component.rememberProgressiveBlur
 import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.component.LocalPlayerBottomSheetState
-import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -253,18 +253,16 @@ fun SearchGlassTopBar(
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer {
-                        alpha = progressProvider().coerceIn(0f, 1f)
-                        if (effectiveTitle != null) translationY = -alpha * titleTravelPx
+                        if (effectiveTitle != null) translationY = -progressProvider().coerceIn(0f, 1f) * titleTravelPx
                     }
             ) {
-                ProgressiveGlassBackground(
+                BarGlass(
                     state = glassState,
-                    maxBlurRadius = { 42f },
-                    foundationColor = pageColor,
-                    direction = BlurDirection.BottomToTop,
-                    steps = 3,
+                    progress = progressProvider,
+                    maxBlurRadius = 42f,
+                    page = pageColor,
                     obscured = { obscured.value },
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }
@@ -495,6 +493,7 @@ fun SearchField(
         modifier = modifier
             .fillMaxWidth()
             .height(SearchFieldHeight)
+            .overlayEdge(fieldShape, deepest = 7.dp)
             .clip(fieldShape)
             .background(pillBackground)
             .then(
@@ -621,6 +620,7 @@ fun MoodTile(
     Box(
         modifier = modifier
             .height(76.dp)
+            .overlayEdge(RoundedCornerShape(14.dp), deepest = 7.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(brush = tileBrush)
             .clickable(onClick = onClick),

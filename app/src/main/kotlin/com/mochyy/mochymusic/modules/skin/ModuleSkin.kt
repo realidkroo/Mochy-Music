@@ -13,6 +13,7 @@ import com.mochyy.mochymusic.constants.PlayerBackgroundStyle
 import com.mochyy.mochymusic.module.bridge.shared.SurfaceBridge
 import com.mochyy.mochymusic.modules.web.resolveModulePath
 import java.io.File
+import kotlinx.serialization.json.JsonObject
 
 @Immutable
 class ModuleSkin(
@@ -29,6 +30,8 @@ class ModuleSkin(
     val actions: List<SkinAction> = emptyList(),
     val glass: SkinGlass? = null,
     val bar: SkinBar? = null,
+    /** the bar as the module wrote it, worked through again with its settings since any value can follow one */
+    val barSource: JsonObject? = null,
     /** the look's own mini player: its blocks in a row beside mochy's cover, over the pill */
     val mini: SkinPlayer? = null,
     /** how tall the phone's mini player pill is and how far in from the screen's sides, when the look wants its own */
@@ -47,6 +50,10 @@ class ModuleSkin(
     val sheets: List<SkinSheet> = emptyList(),
     /** how the rest of the app looks while this look is on, not only its own player */
     val theme: SkinTheme? = null,
+    /** what falls over the app and piles up on it while this is on */
+    val overlay: SkinOverlay? = null,
+    /** a scene of its own after mochy's launch animation */
+    val opening: SkinOpening? = null,
 ) {
     /** the first player, the one the look switches to when it's turned on */
     val player: SkinPlayer? get() = players.firstOrNull()
@@ -54,10 +61,13 @@ class ModuleSkin(
     // a player, lock screen, a font, a glass, a nav bar, a mini player, floating lyrics, sheet/menu style, app background or a theme changes how mochy looks; pages and menu rows alone don't
     val restyles: Boolean
         get() = players.isNotEmpty() || lockScreens.isNotEmpty() || font != null || glass != null || bar != null || mini != null ||
-            floating != null || sheet != null || appBackground != null || menuStyle != null || theme != null
+            floating != null || sheet != null || appBackground != null || menuStyle != null || theme != null || overlay != null || opening != null
 
     /** the pages that take one of mochy's own pages over */
     val takeovers: List<SkinPage> get() = pages.filter { it.replaces.isNotEmpty() }
+
+    /** fonts and shaders only come with a zip */
+    val fromZip: Boolean get() = files != null
 
     /** a picture or font a skin names: a link as it is, a path from the module's zip, or a path next to a link module's manifest */
     fun resolve(path: String?): Any? = resolveModulePath(path, files, base)
@@ -116,7 +126,8 @@ class ModuleSkin(
         }
         mini?.let(::player)
         sheets.forEach { player(it.layout) }
-        bar?.shader?.let { found += it.file }
+        barSource?.let { found += SkinBarParser.shaderFiles(it) }
+        bar?.layout?.let(::player)
         theme?.let { found += it.shaderFiles }
         appBackground?.let { bg ->
             pageBg(bg.background)
@@ -885,6 +896,8 @@ sealed interface PageBlock {
     data class Search(val query: String, val title: String) : PageBlock
     /** one of the module's own settings, changed right there on the page ("default", "segmented", or "grouped") */
     data class Setting(val key: String, val style: String = "default") : PageBlock
+    /** several of the module's settings as one card of rows under [title], laid out like mochy's own settings pages are right now */
+    data class SettingGroup(val title: String?, val rows: List<SettingRow>) : PageBlock
     /** blocks grouped on a card: frosted glass of [glass] dp over the page's background, or a fill */
     data class Card(
         val blocks: List<PageBlock>,
@@ -1085,6 +1098,7 @@ sealed interface PageBlock {
         val showMoods: Boolean = true,
         val cardWidth: Dp = 150.dp,
         val cardCorner: Dp = 12.dp,
+        val hero: HeroCards = HeroCards(),
         val hideTopPicksKey: String? = null,
         val hideRecentsKey: String? = null,
         val hideMoodsKey: String? = null,
@@ -1098,6 +1112,12 @@ sealed interface PageBlock {
         val aspect: Float = 1.72f,
         val showNewReleases: Boolean = true,
         val cardWidth: Dp = 150.dp,
+        /** the wide new-release cards at the top */
+        val showFeatures: Boolean = true,
+        /** each group's own title over its tiles */
+        val showTitles: Boolean = true,
+        val tile: MoodTile = MoodTile.Sleeve,
+        val gap: Dp = 12.dp,
         val labels: Map<String, String> = emptyMap(),
     ) : PageBlock
     /** unified live search experience: floating search pill, online/library switcher, filter pills, history, suggestions & results */
@@ -1108,6 +1128,8 @@ sealed interface PageBlock {
         val showSourceSwitcher: Boolean = true,
         val showFilters: Boolean = true,
         val showHistory: Boolean = true,
+        /** the mood tiles under the field while nothing is typed */
+        val browse: ExploreGrid? = null,
         val labels: Map<String, String> = emptyMap(),
     ) : PageBlock
     /** transparent floating top chrome bar with optional back circle, title, and right glass action pill */
@@ -1115,6 +1137,9 @@ sealed interface PageBlock {
         val title: String? = null,
         val showBack: Boolean = false,
         val actions: List<String> = emptyList(),
+        val titleSize: Float = 33f,
+        /** a thin line under the title */
+        val line: Boolean = false,
     ) : PageBlock
     /** editorial album/playlist detail header with framed or full-bleed cover, metadata, action bar, filter & about blurb */
     data class DetailHeader(
@@ -1136,6 +1161,7 @@ sealed interface PageBlock {
     /** clean grouped library navigation rows (Playlists, Artists, Albums, Songs, Downloaded) with icons & chevrons */
     data class LibraryLinks(
         val items: List<String> = listOf("playlists", "artists", "albums", "songs", "downloaded"),
+        val iconColor: SkinColor? = null,
         val labels: Map<String, String> = emptyMap(),
     ) : PageBlock
 
@@ -1148,6 +1174,25 @@ sealed interface PageBlock {
         else -> emptyList()
     }
 }
+
+/** one setting in a group: [segments] lays a short list out side by side, [condition] hides the row until it holds */
+@Immutable
+data class SettingRow(val key: String, val segments: Boolean = false, val condition: SkinCondition? = null)
+
+/** the tall cards at the top of the home feed */
+@Immutable
+data class HeroCards(
+    val width: Dp = 238.dp,
+    val aspect: Float = 0.73f,
+    val corner: Dp = 16.dp,
+    /** why a card was picked, over the card instead of on it */
+    val captionAbove: Boolean = false,
+    /** the first playlist as a big gradient card instead of its cover */
+    val mesh: Boolean = true,
+)
+
+/** a mood's tile: a cover peeking out at the side, or the whole cover washed in the mood's colour */
+enum class MoodTile { Sleeve, Duotone }
 
 /** what a page's control button does */
 enum class PageControl { Play, Shuffle, Original, UsePlayer }

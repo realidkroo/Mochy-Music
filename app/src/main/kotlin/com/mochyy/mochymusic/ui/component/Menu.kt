@@ -40,7 +40,7 @@ fun Material3MenuGroup(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(if (popupMenu() == null) 8.dp else 0.dp)
     ) {
         items.forEach { item ->
             MenuItemRow(
@@ -63,6 +63,10 @@ internal fun MenuItemRow(
     trailing: (@Composable () -> Unit)? = null,
     title: @Composable () -> Unit,
 ) {
+    popupMenu()?.let { menu ->
+        PopupMenuRow(menu, icon, enabled, onClick, trailing = trailing, title = title)
+        return
+    }
     val contentAlpha = if (enabled) 1f else 0.35f
     val rowShape = RoundedCornerShape(16.dp)
     val ink = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White

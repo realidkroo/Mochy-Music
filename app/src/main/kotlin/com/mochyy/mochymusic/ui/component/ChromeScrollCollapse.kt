@@ -30,6 +30,12 @@ class ChromeScrollCollapseState {
     var squeeze: Float by mutableFloatStateOf(0f)
         private set
 
+    /** where the page is and how it's moving, for a bar whose animations follow it */
+    val page = BarScrollState()
+
+    /** how far down the bar has carried the mini player with it, in px; null while it stays put */
+    var carryMini: (() -> Float)? by mutableStateOf(null)
+
     private var accumulatedDown = 0f
     private var accumulatedUp = 0f
 
@@ -82,6 +88,7 @@ class ChromeScrollCollapseState {
         }
 
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            page.onScrolled(consumed.y, available.y)
             // when the user reaches the top overscroll boundary, expand back cleanly
             if (source == NestedScrollSource.UserInput && available.y > 12f && collapsed) {
                 expand()

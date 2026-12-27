@@ -35,6 +35,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import com.mochyy.mochymusic.ui.motion.MotionGroup
 import com.mochyy.mochymusic.ui.motion.tween
+import com.mochyy.mochymusic.ui.overlay.overlayEdge
 import com.mochyy.mochymusic.ui.screens.Screens
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -189,6 +190,8 @@ fun AppNavigationBar(
     currentPage: String? = null,
     /** opens a look's own tab page */
     onOpenRoute: (String) -> Unit = {},
+    /** one page back, for a look's bar with a back button in it */
+    onBack: () -> Unit = {},
     /** the player is over the app, so a look's moving bar can rest */
     obscured: () -> Boolean = { false },
 ) {
@@ -199,9 +202,11 @@ fun AppNavigationBar(
             active = moduleBar,
             navigationItems = navigationItems,
             selectedTabRoute = selectedTabRoute,
+            currentRoute = currentRoute,
             currentPage = currentPage,
             onItemClick = onItemClick,
             onOpenRoute = onOpenRoute,
+            onBack = onBack,
             onSearchDoubleTap = onSearchDoubleTap,
             pureBlack = pureBlack,
             obscured = obscured,
@@ -231,6 +236,7 @@ fun AppNavigationBar(
                 .height(NavBarHeight)
                 .press3D(maxTilt = 4f, pressedScale = 0.985f)
                 .then(if (moduleGlass?.shadow == false) Modifier else Modifier.dropShadow(NavBarShape, ChromeShadow))
+                .overlayEdge(NavBarShape, deepest = 6.dp, isTabBar = true)
                 .clip(NavBarShape)
                 .drawWithContent {
                     drawContent()

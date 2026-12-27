@@ -16,6 +16,8 @@ enum class ModuleCategory(val wire: String) {
     Integrations("integrations"),
     AudioFx("audio_fx"),
     Minigames("minigames"),
+    /** made for a few days of the year, and offered by mochy itself while they last */
+    Special("special"),
     Lyrics("lyrics"),
     Info("info"),
     Tools("tools"),
@@ -36,6 +38,7 @@ enum class ModuleCategory(val wire: String) {
             "integration" to Integrations, "integrations" to Integrations, "account" to Integrations, "service" to Integrations,
             "audio_fx" to AudioFx, "audiofx" to AudioFx, "fx" to AudioFx, "effects" to AudioFx, "dsp" to AudioFx,
             "minigame" to Minigames, "minigames" to Minigames, "game" to Minigames, "games" to Minigames,
+            "special" to Special, "specials" to Special, "seasonal" to Special, "event" to Special, "holiday" to Special,
             "lyrics" to Lyrics, "lyric" to Lyrics,
             "info" to Info, "metadata" to Info, "covers" to Info, "canvas" to Info,
             "tool" to Tools, "tools" to Tools, "other" to Tools,

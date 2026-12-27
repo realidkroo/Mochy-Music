@@ -2,8 +2,6 @@
 
 package com.mochyy.mochymusic.ui.player.menu
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -16,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.link.LinkSongs
+import com.mochyy.mochymusic.ui.component.MenuRowGap
 import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.screens.devices.rememberDevicesLink
 import kotlinx.coroutines.launch
@@ -40,7 +39,7 @@ internal fun DeviceMenuRows(onDismiss: () -> Unit) {
     if (!shown || around.isEmpty()) return
 
     around.forEach { (device, paired) ->
-        Spacer(Modifier.height(8.dp))
+        MenuRowGap()
         MenuRow(
             icon = R.drawable.cast_connected,
             title = stringResource(R.string.tv_menu_play_on, device.name),
@@ -49,7 +48,7 @@ internal fun DeviceMenuRows(onDismiss: () -> Unit) {
                 onDismiss()
             },
         )
-        Spacer(Modifier.height(8.dp))
+        MenuRowGap()
         MenuRow(
             icon = R.drawable.playlist_play,
             title = stringResource(R.string.tv_menu_play_next_on, device.name),
@@ -63,7 +62,7 @@ internal fun DeviceMenuRows(onDismiss: () -> Unit) {
                 onDismiss()
             },
         )
-        Spacer(Modifier.height(8.dp))
+        MenuRowGap()
         MenuRow(
             icon = R.drawable.tune,
             title = stringResource(R.string.tv_menu_control, device.name),
