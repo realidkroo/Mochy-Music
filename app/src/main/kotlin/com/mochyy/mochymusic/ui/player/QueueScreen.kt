@@ -1,5 +1,3 @@
-// QueueScreen.kt
-
 package com.mochyy.mochymusic.ui.player
 
 import com.mochyy.mochymusic.ui.component.queuePick
@@ -368,44 +366,48 @@ fun QueueScreen(
                 val growsFromCard = morph != null && rowIndex == nextRowIndex
                 // on each row's own root not a wrapper, since animateitem and the reorder's lift only work on the item's root node
                 val enter = Modifier
-                        .then(
-                            if (growsFromCard) {
-                                Modifier.onGloballyPositioned { coords ->
-                                    // before the row's own layer so its flight doesn't move the point it flies to
-                                    val origin = coords.positionInRoot()
-                                    with(density) {
-                                        morph!!.pageArtAnchor = androidx.compose.ui.geometry.Offset(
-                                            origin.x + LyricsHeaderArtX.toPx(),
-                                            origin.y + RowArtTop.toPx(),
-                                        )
-                                    }
+                    .then(
+                        if (growsFromCard) {
+                            Modifier.onGloballyPositioned { coords ->
+                                // before the row's own layer so its flight doesn't move the point it flies to
+                                val origin = coords.positionInRoot()
+                                with(density) {
+                                    morph!!.pageArtAnchor = androidx.compose.ui.geometry.Offset(
+                                        origin.x + LyricsHeaderArtX.toPx(),
+                                        origin.y + RowArtTop.toPx(),
+                                    )
                                 }
-                            } else {
-                                Modifier
                             }
-                        )
-                        .graphicsLayer {
-                            val e = enterProgressProvider()
-                            val flew = growsFromCard && applyCardFlight(
-                                e = e,
-                                cardAnchor = morph!!.cardArtAnchor,
-                                pageAnchor = morph.pageArtAnchor,
-                                localAnchor = androidx.compose.ui.geometry.Offset(
-                                    LyricsHeaderArtX.toPx(),
-                                    RowArtTop.toPx(),
-                                ),
-                                cardToPage = CardToPageArtScale,
-                            )
-                            if (!flew) applyPageRowEnter(e, rowIndex - nextRowIndex.coerceAtLeast(0))
+                        } else {
+                            Modifier
                         }
+                    )
+                    .graphicsLayer {
+                        val e = enterProgressProvider()
+                        val flew = growsFromCard && applyCardFlight(
+                            e = e,
+                            cardAnchor = morph!!.cardArtAnchor,
+                            pageAnchor = morph.pageArtAnchor,
+                            localAnchor = androidx.compose.ui.geometry.Offset(
+                                LyricsHeaderArtX.toPx(),
+                                RowArtTop.toPx(),
+                            ),
+                            cardToPage = CardToPageArtScale,
+                        )
+                        if (!flew) applyPageRowEnter(e, rowIndex - nextRowIndex.coerceAtLeast(0))
+                    }
                 when (row) {
                     is QueueRow.Header -> QueueSectionHeader(
                         section = row.section,
                         queueTitle = queueTitle,
+                        showClearQueue = rows.count { it is QueueRow.Song } > 1,
                         onClearHistory = {
                             playerConnection.removeQueueItems(
                                 rows.mapNotNull { (it as? QueueRow.Song)?.takeIf { song -> song.section == QueueSection.HISTORY }?.item?.uid }
                             )
+                        },
+                        onClearQueue = {
+                            playerConnection.clearQueue()
                         },
                         modifier = Modifier.animateItem().then(enter),
                     )
@@ -426,7 +428,7 @@ fun QueueScreen(
                         modifier = enter,
                         // only rows of the section being dragged in take part, so a song can't be dropped into another section or into history by dragging past a header
                         enabled = row.section.reorderable &&
-                            (draggingSection == null || draggingSection == row.section),
+                                (draggingSection == null || draggingSection == row.section),
                     ) { isDragging ->
                         val uid = row.item.uid
                         val nowPlaying = row.section == QueueSection.NOW_PLAYING
@@ -590,7 +592,9 @@ private fun precedingUid(rows: List<QueueRow>, index: Int, currentUid: Int?): In
 private fun QueueSectionHeader(
     section: QueueSection,
     queueTitle: String?,
+    showClearQueue: Boolean,
     onClearHistory: () -> Unit,
+    onClearQueue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val title = when (section) {
@@ -643,6 +647,18 @@ private fun QueueSectionHeader(
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.12f))
                     .clickable(onClick = onClearHistory)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            )
+        } else if (section == QueueSection.NOW_PLAYING && showClearQueue) {
+            Text(
+                text = stringResource(R.string.clear_queue),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .clickable(onClick = onClearQueue)
                     .padding(horizontal = 12.dp, vertical = 5.dp),
             )
         }
