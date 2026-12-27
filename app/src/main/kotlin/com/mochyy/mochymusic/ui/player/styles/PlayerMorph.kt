@@ -248,8 +248,8 @@ private fun GraphicsLayerScope.travel(morph: PlayerMorph, key: String, flight: F
     val scale = mix(start.size / flight.size, 1f, p)
     scaleX = scale
     scaleY = scale
-    // words drop ahead of the cover growing above them, buttons ahead of the rows they'd otherwise cross as those come in
-    val down = if (flight.words > 0f) p + 1.2f * p * power(1f - p, 5) else p + 0.35f * p * (1f - p)
+    // words drop ahead of the cover growing above them
+    val down = if (flight.words > 0f) p + 1.2f * p * power(1f - p, 5) else buttonDrop(p)
     translationY = mix(box.center.y, at.y + end.center.y, down) - at.y - end.center.y * scale
     // words line up by where they start, the boxes round them are different widths
     val words = flight.words.coerceIn(0f, end.width).takeIf { it > 0f } ?: end.width
@@ -282,6 +282,9 @@ internal fun Modifier.comesIn(morph: PlayerMorph?): Modifier = if (morph == null
 
 // the travelling parts are past where the rest of the player goes by now
 private const val ComeInFrom = 0.52f
+
+/** how far down a travelling button is, ahead of the rows it would otherwise cross as those come in */
+internal fun buttonDrop(p: Float): Float = p + 0.35f * p * (1f - p)
 
 private fun power(of: Float, times: Int): Float {
     var out = 1f

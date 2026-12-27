@@ -246,6 +246,8 @@ fun BottomSheet(
     // where in the open the content starts showing and how long it takes; a player that rides up with the sheet shows almost at once
     contentRevealFrom: Float = 0.15f,
     contentRevealOver: Float = 0.25f,
+    // what travels from the mini player to the open one, over both and outside the content's fade, pill transition only
+    travellingContent: @Composable (BoxScope.() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -746,6 +748,10 @@ fun BottomSheet(
                         ) {
                             content()
                         }
+                    }
+
+                    if (showControls && travellingContent != null) {
+                        Box(modifier = Modifier.fillMaxSize(), content = travellingContent)
                     }
 
                     if (!pillFrame.merged && moduleGlass?.outline != false) {

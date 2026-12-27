@@ -95,18 +95,18 @@ fun StudioSheets(
                             TwoLines(
                                 stringResource(
                                     when (layout) {
-                                        FlagshipTransportLayout.BOLD -> R.string.flagship_layout_bold
                                         FlagshipTransportLayout.THREE -> R.string.flagship_layout_three
                                         FlagshipTransportLayout.TEN_SECONDS -> R.string.flagship_layout_ten
                                         FlagshipTransportLayout.QUEUE_REPEAT -> R.string.flagship_layout_queue_repeat
                                     }
                                 ),
-                                when (layout) {
-                                    FlagshipTransportLayout.BOLD -> ""
-                                    FlagshipTransportLayout.THREE -> stringResource(R.string.flagship_layout_three_caption)
-                                    FlagshipTransportLayout.TEN_SECONDS -> stringResource(R.string.flagship_layout_ten_caption)
-                                    FlagshipTransportLayout.QUEUE_REPEAT -> stringResource(R.string.flagship_layout_queue_repeat_caption)
-                                },
+                                stringResource(
+                                    when (layout) {
+                                        FlagshipTransportLayout.THREE -> R.string.flagship_layout_three_caption
+                                        FlagshipTransportLayout.TEN_SECONDS -> R.string.flagship_layout_ten_caption
+                                        FlagshipTransportLayout.QUEUE_REPEAT -> R.string.flagship_layout_queue_repeat_caption
+                                    }
+                                ),
                             )
                         }
                     }

@@ -1,6 +1,5 @@
 package com.mochyy.mochymusic.ui.player.flagship
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.foundation.layout.Spacer
@@ -30,7 +29,6 @@ import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.Dp
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.constants.FlagshipTransportLayout
 import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.motion.tween
 
@@ -49,49 +47,22 @@ internal class TransportShapes(
     val pairWidth: Float,
     // where the play triangle's box sits right of its slot's centre: the design centres it by eye, not by box
     val playShift: Float,
-    val pause: PauseBars,
 )
 
-// the two bars of a pause, in the same units as the shapes they swap with
-@Immutable
-internal class PauseBars(val width: Float, val height: Float, val gap: Float, val corner: Float)
-
-// which cut of the shapes a row draws
-internal enum class TransportCut(@DrawableRes val play: Int, @DrawableRes val skip: Int, val skipStep: Float, val pairWidth: Float, val playShift: Float) {
-    // big and round, nothing round them
-    Round(R.drawable.transport_play, R.drawable.transport_skip, skipStep = 61f, pairWidth = 157.32f, playShift = 12.88f),
-    // the smaller round ones of the rows with five buttons
-    Small(R.drawable.transport_play_small, R.drawable.transport_skip_small, skipStep = 45f, pairWidth = 116.22f, playShift = 9.05f),
-    // straight sides and small corners, the two skip triangles touching
-    Bold(R.drawable.transport_play_bold, R.drawable.transport_skip_bold, skipStep = 60.27f, pairWidth = 117.78f, playShift = 1.11f);
-
-    // the round cuts keep the old player's thick bars with fully round ends, sized off the triangle beside them
-    fun pause(playHeight: Float): PauseBars =
-        if (this == Bold) PauseBars(width = 33.9f, height = 120.55f, gap = 22.6f, corner = 8.79f)
-        else PauseBars(width = playHeight * 0.29f, height = playHeight * 0.86f, gap = playHeight * 0.145f, corner = playHeight * 0.145f)
-}
-
-internal val FlagshipTransportLayout.cut: TransportCut
-    get() = when {
-        hasOuterButtons -> TransportCut.Small
-        this == FlagshipTransportLayout.BOLD -> TransportCut.Bold
-        else -> TransportCut.Round
-    }
-
+// the three button row's shapes (big, nothing round them), or the ten second row's smaller ones
 @Composable
-internal fun rememberTransportShapes(cut: TransportCut = TransportCut.Round): TransportShapes {
-    val play = ImageVector.vectorResource(cut.play)
-    val skip = ImageVector.vectorResource(cut.skip)
-    return remember(play, skip, cut) {
+internal fun rememberTransportShapes(small: Boolean = false): TransportShapes {
+    val play = ImageVector.vectorResource(if (small) R.drawable.transport_play_small else R.drawable.transport_play)
+    val skip = ImageVector.vectorResource(if (small) R.drawable.transport_skip_small else R.drawable.transport_skip)
+    return remember(play, skip, small) {
         TransportShapes(
             play = play.toFlatPath(),
             playSize = Size(play.viewportWidth, play.viewportHeight),
             skip = skip.toFlatPath(),
             skipSize = Size(skip.viewportWidth, skip.viewportHeight),
-            skipStep = cut.skipStep,
-            pairWidth = cut.pairWidth,
-            playShift = cut.playShift,
-            pause = cut.pause(play.viewportHeight),
+            skipStep = if (small) 45f else 61f,
+            pairWidth = if (small) 116.22f else 157.32f,
+            playShift = if (small) 9.05f else 12.88f,
         )
     }
 }
@@ -145,7 +116,7 @@ internal fun DrawScope.drawPlayGlyph(
     val cy = size.height / 2f
     withTransform({ scale(s, s, Offset(cx, cy)) }) {
         if (glyph.showsPause) {
-            drawPause(cx, cy, shapes.pause, unit, color)
+            drawPause(cx, cy, shapes.playSize.height * unit, color)
         } else {
             val w = shapes.playSize.width * unit
             val h = shapes.playSize.height * unit
@@ -159,11 +130,12 @@ internal fun DrawScope.drawPlayGlyph(
     }
 }
 
-private fun DrawScope.drawPause(cx: Float, cy: Float, bars: PauseBars, unit: Float, color: Color) {
-    val barW = bars.width * unit
-    val barH = bars.height * unit
-    val gap = bars.gap * unit
-    val radius = CornerRadius(bars.corner * unit)
+// the old player's pause at its size beside the play triangle: two thick bars with fully round ends, a narrow gap
+private fun DrawScope.drawPause(cx: Float, cy: Float, playHeight: Float, color: Color) {
+    val barW = playHeight * 0.29f
+    val barH = playHeight * 0.86f
+    val gap = playHeight * 0.145f
+    val radius = CornerRadius(barW / 2f)
     drawRoundRect(color, Offset(cx - gap / 2f - barW, cy - barH / 2f), Size(barW, barH), radius)
     drawRoundRect(color, Offset(cx + gap / 2f, cy - barH / 2f), Size(barW, barH), radius)
 }
