@@ -130,10 +130,14 @@ Found a bug? Report it on [issues](https://github.com/realidkroo/mochy-music/iss
  </picture>
 </a>
 
-<div align="center">
-      <div>
-        <a href="https://trendshift.io/repositories/305501?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-305501" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/305501?theme=dark" alt="realidkroo/Mochy-Music | Trendshift" width="250" height="55"/></a> <a href="https://trendshift.io/repositories/305501?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-305501" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/305501/weekly?language=Kotlin&amp;theme=dark" alt="realidkroo/Mochy-Music | Trendshift" width="250" height="55"/></a>
-      </div>
+## Goated contributors
+<a href="https://github.com/realidkroo/mochy-music/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=realidkroo/mochy-music" />
+</a>
+
+## Oh and, thanks 4 your support
+<a href="https://trendshift.io/repositories/305501?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-305501" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/305501?theme=dark" alt="realidkroo/Mochy-Music | Trendshift" width="250" height="55"/></a> <a href="https://trendshift.io/repositories/305501?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-305501" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/305501/weekly?language=Kotlin&amp;theme=dark" alt="realidkroo/Mochy-Music | Trendshift" width="250" height="55"/></a>
+
 </div>
 
 <div align="center">
