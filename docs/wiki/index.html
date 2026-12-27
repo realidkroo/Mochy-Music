@@ -796,6 +796,7 @@
 <tr><td><code>cover</code>, <code>gap</code></td><td><code>cover: false</code> opens beside the thing you tapped, <code>gap</code> dp away, instead of over it</td></tr>
 <tr><td><code>dim</code>, <code>glass</code>, <code>fill</code>, <code>rim</code>, <code>shadow</code></td><td>what the panel is made of. <code>glass</code> is the blur behind it in dp</td></tr>
 <tr><td><code>grow</code>, <code>stiffness</code>, <code>damping</code></td><td><code>source</code> grows out of the tap, <code>scale</code> grows in place, <code>fade</code> only fades</td></tr>
+<tr><td><code>liquid</code></td><td>0 to 1 (0). the panel stretches after your finger like jelly when you drag it, pull it far enough and it closes</td></tr>
 <tr><td><code>rows</code></td><td><code>height</code>, <code>padding</code>, <code>corner</code>, <code>iconSize</code>, <code>gap</code>, <code>size</code>, <code>weight</code>, <code>ink</code>, <code>press</code>, <code>line</code>, <code>icon: "end"</code>, <code>tiles</code> (<code>tiles</code>, <code>rows</code>, <code>cards</code>) and <code>header</code> (<code>full</code>, <code>compact</code>, <code>hidden</code>)</td></tr>
 </table></div>
 
@@ -847,6 +848,8 @@
 <tr><td><code>customise</code>, <code>edit</code>, <code>editor</code></td><td>customise sheet, on screen tile editor or a custom editor page (<a href="#modules-player-sheets">menus, sheets &amp; editor</a>)</td></tr>
 <tr><td><code>menu</code>, <code>menuButton</code>, <code>menuStyle</code></td><td>your own bubble menu items, chevron icon/side and popup layout</td></tr>
 <tr><td><code>lyricsPage</code>, <code>queuePage</code></td><td>your own full screen lyrics and queue pages (<a href="#modules-player-sheets">menus, sheets &amp; editor</a>)</td></tr>
+<tr><td><code>controls</code></td><td>blocks held at the bottom of the player and of its pages, on the exact same spot (<a href="#modules-player-sheets--shared-controls">shared controls</a>)</td></tr>
+<tr><td><code>open</code></td><td><code>"morph"</code> makes the cover, title, artist, album and the play, next and previous <code>button</code> blocks fly out of your <code>mini</code> player into this one while you drag it up, insted of fading. everything else comes in after</td></tr>
 <tr><td><code>variants</code> (or <code>substyles</code>)</td><td>up to 8 sub styles tucked right under your player card in the picker</td></tr>
 </table></div>
 
@@ -978,7 +981,7 @@
 
 <h2 id="modules-player-motion--states-and-events">Conditions (<code>when</code>), poses (<code>states</code>) and events (<code>on</code>)</h2>
 <div class="tbl"><table>
-<tr><th>built in flags</th><td><code>@playing</code>, <code>@paused</code>, <code>@liked</code>, <code>@shuffle</code>, <code>@repeat</code>, <code>@repeatOne</code>, <code>@lyrics</code>, <code>@landscape</code>, <code>@singing</code>, <code>@hasNext</code> (<code>@next</code>), <code>@hasPrev</code> (<code>@prev</code>), <code>@lossless</code>, <code>@about</code></td></tr>
+<tr><th>built in flags</th><td><code>@playing</code>, <code>@paused</code>, <code>@liked</code>, <code>@shuffle</code>, <code>@repeat</code>, <code>@repeatOne</code>, <code>@lyrics</code>, <code>@landscape</code>, <code>@singing</code>, <code>@hasNext</code> (<code>@next</code>), <code>@hasPrev</code> (<code>@prev</code>), <code>@lossless</code>, <code>@about</code>, <code>@lyricsPage</code>, <code>@queuePage</code>, <code>@controlsHidden</code></td></tr>
 <tr><th>how to write them</th><td><code>"myKey"</code> (on), <code>"!myKey"</code> / <code>"!@lyrics"</code> (off), <code>"key=value"</code>, <code>"key!=value"</code></td></tr>
 <tr><td><code>when</code></td><td>shows or hides the whole block (takes zero space when hidden, plays <code>enter</code> when it pops in)</td></tr>
 <tr><td><code>states</code> + <code>transition</code></td><td>up to 8 condition to pose rules that blend smoothly (<code>transition</code> : ms, <code>"spring"</code>, <code>0</code> or <code>{ duration, easing }</code>)</td></tr>
@@ -1069,6 +1072,27 @@
 
 <h2 id="modules-player-sheets--your-own-lyricspage-and-queuepage">Your own <code>lyricsPage</code> and <code>queuePage</code></h2>
 <p>drop <code>lyricsPage</code> or <code>queuePage</code> inside a <code>player</code> and tapping lyrics or queue opens yours insted of mochy's. they borrow your player's <code>styles</code> and <code>keyframes</code> automaticaly, and you can still drop in <code>{ "type": "lyrics", "style": "mochy" }</code> or <code>{ "type": "queue", "style": "mochy" }</code> inside your own chrome. a <code>"action": "close"</code> button goes back to the player.</p>
+<p>mochy's own lyrics and queue take <code>"bleed": true</code> too, so they run to the screen edges while the words stay in line with your page.</p>
+<h3 id="modules-player-sheets--shared-controls">Shared controls (<code>controls</code>)</h3>
+<p>put your seek bar and buttons in <code>controls</code> insted of <code>blocks</code> and they stay on the exact same spot when lyrics or the queue opens :</p>
+<pre><code class="json">"player": {
+  "padding": 32,
+  "controls": {
+    "hide": "$tuckAway",
+    "blocks": [
+      { "type": "progress" },
+      { "type": "row", "blocks": [
+        { "type": "button", "action": "previous" },
+        { "type": "button", "action": "playpause" },
+        { "type": "button", "action": "next" }
+      ] },
+      { "type": "button", "action": "lyrics", "opacity": 0.6, "states": { "@lyricsPage": { "opacity": 1 } } }
+    ]
+  },
+  "blocks": [ { "type": "cover" }, { "type": "title" } ],
+  "lyricsPage": { "blocks": [ { "type": "lyrics", "style": "mochy", "bleed": true } ] }
+}</code></pre>
+<p><code>hide</code> (<code>true</code> or a setting) slides them away while you scroll the page, a tap or scrolling back brings them back. a page with its own <code>controls</code> uses those, <code>"controls": false</code> has none. <code>@lyricsPage</code>, <code>@queuePage</code> and <code>@controlsHidden</code> tell a block where it is.</p>
 
 <h2 id="modules-player-sheets--several-players-and-sub-styles">Multiple players &amp; sub styles (<code>players</code> / <code>variants</code>)</h2>
 <p>one look can ship up to <b>6 players</b> (<code>player</code> + <code>players</code>), each with up to <b>8 <code>variants</code></b> (alias <code>substyles</code>). a variant lays its changes over the parent player (merging <code>styles</code> and <code>keyframes</code> by name) and can hold module settings at fixed values with <code>"values": { "key": "val" }</code> while picked.</p>
@@ -1165,7 +1189,8 @@ half4 main(float2 p) {
 <tr><th>field / uniform</th><th>what it does</th></tr>
 <tr><td><code>shader</code>, <code>blur</code>, <code>margin</code></td><td><code>.agsl</code> file (&le;64 KB), pre blur 0 to 40 dp (default 6, or <code>"$settingKey"</code> / <code>blurRange</code> + <code>blurBy</code>), backdrop margin 0 to 64 dp (default 16)</td></tr>
 <tr><td><code>uniforms</code>, <code>outline</code>, <code>shadow</code>, <code>fallback</code></td><td>up to 24 float uniforms (or <code>"$key"</code>), toggle mochy's hairline &amp; shadow, android 7 to 9 tint/rim/sheen fallback</td></tr>
-<tr><td><b>Mochy shader uniforms</b></td><td><code>uniform shader content</code>, <code>float2 size</code>, <code>float margin</code>, <code>radius</code>, <code>density</code>, <code>quality</code> (1 high, 0 low), <code>kind</code> (0 nav, 1 mini, 2 wide), <code>float4 pill</code> (declaring <code>pill</code> tells mochy your shader draws the tab highlight itself), <code>pillShown</code>, <code>pillLift</code>, <code>layout(color) half4 chrome, accent</code>. no <code>time</code> uniform on purpose so idle bars dont burn battery.</td></tr>
+<tr><td><code>buttons</code>, <code>popups</code></td><td><code>true</code> or a setting like <code>"$liquidButtons"</code>. puts the same glass on round buttons and pills over pages, and on popup menus. on your own boxes write <code>"glass": "look"</code></td></tr>
+<tr><td><b>Mochy shader uniforms</b></td><td><code>uniform shader content</code>, <code>float2 size</code>, <code>float margin</code>, <code>radius</code>, <code>density</code>, <code>quality</code> (1 high, 0 low), <code>kind</code> (0 nav, 1 mini, 2 wide, 3 button, 4 popup), <code>press</code> (0 to 1 while a button is held), <code>float2 pull</code> (px its being dragged), <code>float4 pill</code> (declaring <code>pill</code> tells mochy your shader draws the tab highlight itself), <code>pillShown</code>, <code>pillLift</code>, <code>layout(color) half4 chrome, accent</code>. no <code>time</code> uniform on purpose so idle bars dont burn battery.</td></tr>
 </table></div>
 
 <h2 id="modules-glass--custom-nav-bar">Custom nav bar (<code>bar</code>)</h2>
@@ -1196,6 +1221,7 @@ half4 main(float2 p) {
 <tr><td><code>keyframes</code>, <code>press</code>, <code>select</code>, <code>idle</code></td><td>tab animations written just like player keyframes</td></tr>
 <tr><td><code>shader</code>, <code>uniforms</code></td><td>zip only agsl layer drawn over glass and under tabs. gets <code>size</code>, <code>time</code> (pauses when hidden), <code>density</code>, <code>tabs</code>, <code>selected</code>, <code>pill</code>, <code>pillShown</code>, <code>pillLift</code>, <code>pressed</code>, <code>accent</code> and <code>chrome</code></td></tr>
 <tr><td><code>collapse</code>, <code>pillOverflow</code>, <code>settingsInHeader</code></td><td>folds the bar on scroll into an active tab circle + inline mini player pill + detached <code>standalone</code> circle, plus optional lens bulge</td></tr>
+<tr><td><code>collapse.stiffness</code>, <code>damping</code>, <code>follow</code>, <code>gel</code></td><td>how the fold feels : lower <code>stiffness</code> is slower and softer (40 to 1500, 210), <code>damping</code> under 1 swings a bit past the end (0.4 to 1, 0.8), <code>follow</code> is how far the mini player trails behind (0 to 1, 0.35), <code>gel</code> is how much it all stretches while moving (0 to 1, 0.5)</td></tr>
 </table></div>
 
 <h2 id="modules-glass--bar-shape-and-material">Make the bar anything : material, shape, place</h2>
@@ -1432,6 +1458,7 @@ half4 main(float2 p) {
 <tr><th>field</th><th>what its for</th></tr>
 <tr><td><code>id</code>, <code>title</code>, <code>subtitle</code>, <code>icon</code></td><td>stable page id (a to z, 0 to 9, <code>-</code>, <code>_</code>). title and subtitle fill page placeholders</td></tr>
 <tr><td><code>inSettings</code>, <code>header</code>, <code>edgeToEdge</code></td><td>puts a row in settings, hides the native top bar (<code>header: false</code>), or floats a leading <code>floatingBar</code> over hero art</td></tr>
+<tr><td><code>overscroll</code></td><td><code>"zoom"</code> grows the art or the big title at the top when you pull the page down</td></tr>
 <tr><td><code>replaces</code>, <code>when</code>, <code>designWidth</code>, <code>scale</code></td><td>screen takeover routes (<a href="#modules-takeover">page takeovers</a>), setting guard and screen scaling</td></tr>
 <tr><td><code>background</code>, <code>layers</code></td><td>one background or a stack (base + up to 4 layers) : <code>color</code>, <code>gradient</code>, <code>image</code>, <code>subjectCover</code>, <code>playingCover</code>, <code>ambient</code>, <code>palette</code> (<code>wash</code>), or zip <code>shader</code> (gets <code>size</code>, <code>time</code>, <code>density</code>, <code>touch</code>, <code>pressed</code> and <code>accent</code>)</td></tr>
 </table></div>
@@ -1465,7 +1492,7 @@ half4 main(float2 p) {
   "place",
   { "key": "labels", "style": "segments", "when": "place=floating" }
 ] }</code></pre>
-<p>more options on the blocks above : <code>homeFeed.hero</code> (<code>width</code>, <code>aspect</code>, <code>corner</code>, <code>caption: "above"</code>, <code>mesh</code>), <code>exploreGrid.tile</code> (<code>sleeve</code> or <code>duotone</code>) with <code>showFeatures</code>, <code>showTitles</code> and <code>gap</code>, <code>searchLive.browse</code> (an explore grid under the empty search field), <code>floatingBar.titleSize</code> and <code>line</code>, and <code>libraryLinks.iconColor</code>.</p>
+<p>more options on the blocks above : <code>homeFeed.hero</code> (<code>width</code>, <code>aspect</code>, <code>corner</code>, <code>caption: "above"</code>, <code>mesh</code>), <code>exploreGrid.tile</code> (<code>sleeve</code> or <code>duotone</code>) with <code>showFeatures</code>, <code>showCharts</code> (top songs), <code>showTitles</code> and <code>gap</code>, <code>searchLive.browse</code> (an explore grid under the empty search field), <code>floatingBar.titleSize</code> and <code>line</code>, and <code>libraryLinks.iconColor</code>. <code>homeFeed</code> keeps loading more rows by itself as you scroll.</p>
 
 <h2 id="modules-pages--page-placeholders-player-menu-rows-actions">Page placeholders &amp; player menu rows (<code>actions</code>)</h2>
 <p>placeholders you can drop into page text : <code>{title}</code>, <code>{subtitle}</code>, <code>{count}</code>, <code>{bio}</code>, <code>{listeners}</code>, <code>{subscribers}</code>, <code>{nowTitle}</code>, <code>{nowArtist}</code>, <code>{nowAlbum}</code>, route args (<code>{playlistId}</code>, <code>{albumId}</code>, <code>{artistId}</code>, <code>{query}</code>) and <code>{$settingKey}</code>.</p>

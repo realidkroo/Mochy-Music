@@ -146,4 +146,12 @@ class SkinBarParserTest {
         val files = SkinBarParser.shaderFiles(block("""{ "shader": "shaders/a.agsl", "cases": [ { "when": "x", "shader": "shaders/b.agsl" }, { "when": "y", "shader": "notes.txt" } ] }"""))
         assertEquals(setOf("shaders/a.agsl", "shaders/b.agsl"), files)
     }
+
+    @Test
+    fun aFoldKeepsItsSpringInRange() {
+        val plain = bar("""{ "collapse": { "onScroll": true } }""").collapse!!
+        assertEquals(listOf(210f, 0.8f, 0.35f, 0.5f), listOf(plain.stiffness, plain.damping, plain.follow, plain.gel))
+        val wild = bar("""{ "collapse": { "onScroll": true, "stiffness": 1, "damping": 0, "follow": 9, "gel": -2 } }""").collapse!!
+        assertEquals(listOf(40f, 0.4f, 1f, 0f), listOf(wild.stiffness, wild.damping, wild.follow, wild.gel))
+    }
 }

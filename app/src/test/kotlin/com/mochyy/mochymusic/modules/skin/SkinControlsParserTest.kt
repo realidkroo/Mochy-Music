@@ -117,4 +117,12 @@ class SkinControlsParserTest {
         assertEquals(75f, place.left)
         assertEquals(270f, place.top)
     }
+
+    @Test
+    fun aPopupOnlyStretchesWhenTheLookAsks() {
+        assertEquals(0f, SkinControlsParser.popup(block("""{ "width": 250 }"""))!!.liquid)
+        val raw = block("""{ "width": 250, "liquid": "${'$'}stretch|0.8" }""")
+        assertEquals(0.8f, SkinControlsParser.popup(raw.boundTo(emptyMap())!!)!!.liquid)
+        assertEquals(1f, SkinControlsParser.popup(raw.boundTo(mapOf("stretch" to "4"))!!)!!.liquid)
+    }
 }
