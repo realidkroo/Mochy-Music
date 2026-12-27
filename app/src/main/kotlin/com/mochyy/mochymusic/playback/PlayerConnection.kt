@@ -869,6 +869,17 @@ class PlayerConnection(
         )
     }
 
+    /** Clears all songs from the queue except the currently playing one. */
+    fun clearQueue() {
+        val snapshot = queueSnapshot.value
+        val uids = snapshot.items
+            .filterIndexed { index, _ -> index != snapshot.currentIndex }
+            .map { it.uid }
+        if (uids.isNotEmpty()) {
+            removeQueueItems(uids)
+        }
+    }
+
     // the song playing now stops coming back in autoplay, radios and home, and we skip past it right away
     fun stopRecommendingCurrent() {
         val metadata = player.currentMetadata ?: return
