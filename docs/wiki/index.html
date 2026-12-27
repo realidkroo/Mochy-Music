@@ -798,6 +798,8 @@
 <tr><td><code>grow</code>, <code>stiffness</code>, <code>damping</code></td><td><code>source</code> grows out of the tap, <code>scale</code> grows in place, <code>fade</code> only fades</td></tr>
 <tr><td><code>liquid</code></td><td>0 to 1 (0). the panel stretches after your finger like jelly when you drag it, pull it far enough and it closes</td></tr>
 <tr><td><code>rows</code></td><td><code>height</code>, <code>padding</code>, <code>corner</code>, <code>iconSize</code>, <code>gap</code>, <code>size</code>, <code>weight</code>, <code>ink</code>, <code>press</code>, <code>line</code>, <code>icon: "end"</code>, <code>tiles</code> (<code>tiles</code>, <code>rows</code>, <code>cards</code>) and <code>header</code> (<code>full</code>, <code>compact</code>, <code>hidden</code>)</td></tr>
+<tr><td><code>rows.lineRoom</code></td><td>4 to 28 dp (11), the room around the lines between groups</td></tr>
+<tr><td><code>held</code></td><td>holding a song, album or tile lifts it out as a card with the menu under it, and both follow your finger with some tension. takes <code>fill</code>, <code>corner</code>, <code>gap</code>, <code>padding</code>, <code>cover</code>, <code>coverCorner</code> and <code>dim</code></td></tr>
 </table></div>
 
 <h2 id="modules-look--icons">Your own icons (<code>theme.icons</code>)</h2>
@@ -857,7 +859,7 @@
 <p>every block takes a <code>type</code> plus shared transform and animation fields : <code>x</code>/<code>y</code> (-400 to 400 dp), <code>rotate</code> (-180 to 180), <code>scale</code> (0 to 5), <code>opacity</code> (0 to 1), <code>blur</code> (0 to 60 dp, android 12+), <code>origin</code> / <code>originX</code> / <code>originY</code>, <code>animate</code>, <code>enter</code>, <code>when</code>, <code>states</code>, <code>transition</code>, <code>on</code>, <code>class</code> and <code>part</code>.</p>
 <div class="tbl"><table>
 <tr><th>group</th><th>block <code>type</code></th><th>main fields</th></tr>
-<tr><td rowspan="5"><b>Song</b></td><td><code>cover</code></td><td><code>shape</code> (rounded, circle, square), <code>corner</code> (0 to 80), <code>size</code> (0.1 to 1 width), <code>width</code>/<code>height</code>, <code>aspect</code> (<code>"16:9"</code> or 0.25 to 4), <code>fit</code> (crop/fit), <code>media</code>, <code>spin</code>, <code>spinSpeed</code>, <code>frame</code>, <code>shadow</code>, <code>bleed</code> (fades the bottom edge), <code>effect</code> (cover agsl shader)</td></tr>
+<tr><td rowspan="5"><b>Song</b></td><td><code>cover</code></td><td><code>shape</code> (rounded, circle, square), <code>corner</code> (0 to 80), <code>size</code> (0.1 to 1 width), <code>width</code>/<code>height</code>, <code>aspect</code> (<code>"16:9"</code> or 0.25 to 4), <code>fit</code> (crop/fit), <code>media</code>, <code>spin</code>, <code>spinSpeed</code>, <code>frame</code>, <code>shadow</code>, <code>bleed</code> (fades the bottom edge), <code>mirror</code> (<a href="#modules-player--a-cover-that-runs-down">a cover that runs down</a>), <code>effect</code> (cover agsl shader)</td></tr>
 <tr><td><code>title</code>, <code>artist</code>, <code>album</code></td><td>text fields : <code>size</code> (8 to 72), <code>weight</code> (thin to black), <code>color</code>, <code>lines</code> (1 to 4), <code>upper</code>, <code>align</code>, <code>spacing</code> (-0.1 to 1 em), <code>wrap</code> (hugs the words inside a row)</td></tr>
 <tr><td><code>lyrics</code></td><td><code>style</code> : default expressive, <code>flow</code>, <code>custom</code>, <code>mochy</code> or <code>terminal</code> (<a href="#modules-player-lyrics">lyrics &amp; queue</a>)</td></tr>
 <tr><td><code>time</code></td><td><code>show</code> : <code>elapsed</code>, <code>remaining</code>, <code>length</code> + text fields</td></tr>
@@ -865,7 +867,7 @@
 <tr><td rowspan="5"><b>Controls</b></td><td><code>progress</code></td><td><code>style</code> : <code>line</code>, <code>thick</code>, <code>pill</code>, <code>thin</code>, plus <code>color</code>, <code>track</code>, <code>times</code> (true) and <code>seek</code> (true)</td></tr>
 <tr><td><code>controls</code></td><td>prev, play/pause and next : <code>size</code> (28 to 96), <code>style</code> (<code>circles</code>/<code>plain</code>), <code>color</code>, <code>icon</code></td></tr>
 <tr><td><code>bottomBar</code></td><td><code>style</code> : <code>cards</code>, <code>pills</code>, <code>volume</code>, plus <code>height</code> (36 to 160), <code>corner</code>, <code>glass</code>, <code>fill</code>/<code>colors</code>, <code>color</code>, <code>gap</code></td></tr>
-<tr><td><code>queue</code></td><td><code>limit</code> (1 to 20), <code>covers</code>, <code>coverSize</code>, <code>corner</code>, <code>gap</code>, <code>times</code>, <code>numbers</code>, <code>tap</code> (play/queue/none), <code>height</code>, <code>empty</code>, or <code>style: "mochy"</code> / <code>"tree"</code></td></tr>
+<tr><td><code>queue</code></td><td><code>limit</code> (1 to 20), <code>covers</code>, <code>coverSize</code>, <code>corner</code>, <code>gap</code>, <code>times</code>, <code>numbers</code>, <code>tap</code> (play/queue/none), <code>height</code>, <code>empty</code>, or <code>style: "mochy"</code> / <code>"tree"</code>. the mochy one takes <code>nowPlaying: false</code> to start at what's next</td></tr>
 <tr><td><code>volume</code>, <code>button</code></td><td><code>volume</code> is a draggable music volume bar (<code>style</code>, <code>color</code>, <code>track</code>, <code>icons</code>). <code>button</code> is a circle button wired to any <a href="#modules-callers">caller</a> (<code>size</code>, <code>color</code>, <code>fill</code>, <code>image</code>, <code>imageOn</code>)</td></tr>
 <tr><td rowspan="3"><b>Pics &amp; deco</b></td><td><code>image</code></td><td>your pic, a link, or <code>{cover}</code> / <code>{prevCover}</code> / <code>{nextCover}</code>..<code>{next10Cover}</code> (animated gif/webp loops on android 9+), plus <code>fallback</code>, <code>width</code>, <code>height</code>, <code>corner</code>, <code>fit</code>, <code>tint</code></td></tr>
 <tr><td><code>shape</code>, <code>path</code>, <code>blur</code></td><td>simple shapes, SVG paths and standalone blur bands (<a href="#modules-player-panels">panels &amp; blur</a>)</td></tr>
@@ -875,7 +877,10 @@
 </table></div>
 
 <h2 id="modules-player--colors">Colors</h2>
-<p>anywhere a color goes you can write hex (<code>"#FFFFFF"</code>, <code>"#80FFFFFF"</code>), a song token (<code>ink</code>, <code>inkSoft</code>, <code>played</code>, <code>remaining</code>, <code>chip</code>, <code>cover</code>, <code>accent</code>), or tie it to a setting (<code>"$glow|#FFFFFF"</code>).</p>
+<p>anywhere a color goes you can write hex (<code>"#FFFFFF"</code>, <code>"#80FFFFFF"</code>), a song token (<code>ink</code>, <code>inkSoft</code>, <code>played</code>, <code>remaining</code>, <code>chip</code>, <code>cover</code>, <code>accent</code>), or tie it to a setting (<code>"$glow|#FFFFFF"</code>). <code>"light 60"</code> is the background's own color lit up by 60%, nicer than see-through white over a cover.</p>
+
+<h2 id="modules-player--a-cover-that-runs-down">A cover that runs down (<code>mirror</code>)</h2>
+<p><code>"mirror": true</code> on a <code>cover</code> flips the cover under itself and blurs it more and more on the way down, so your controls sit on the cover's own colors. videos and animated covers are mirrored live. <code>{ "from", "ramp", "blur", "fade", "shade", "when" }</code> tunes it : <code>from</code> is where the blur starts (0.2 to 0.94 of the cover), <code>ramp</code> is how fast it gets there (0.08 to 1), <code>blur</code> is 4 to 80 dp or a <code>"$setting"</code>, <code>fade</code> and <code>shade</code> (0 to 1) hand it over to the background and darken it.</p>
 
 <h2 id="modules-player--covers-that-move">Covers that move</h2>
 <p>give a <code>cover</code> block <code>"media"</code> (or use a <code>liveCover</code> background) to play video or animated art right over the still cover. pass one word or a priority list : <code>"video"</code> (youtube music video), <code>"animated"</code> (apple music, tidal or spotify canvas), <code>"auto"</code> (follows the user's settings), or a path to your own <code>.gif</code> / animated <code>.webp</code>. mochy still respects data saver and the user's video/canvas switches.</p>
@@ -899,7 +904,16 @@
 }</code></pre>
 
 <h2 id="modules-player--fitting-every-screen">Fitting every screen</h2>
-<p>set <code>designWidth</code> (200 to 1600 dp, like <code>390</code>) and optional <code>scale</code> (0.5 to 2 or <code>"$settingKey"</code>) on a <code>player</code>, variant, <code>bar</code> or <code>page</code>. mochy scales every dp and sp against the phone's short side (kept between 0.6&times; and 1.8&times;) while keeping system bars and the chevron in the right spot.</p>
+<p>set <code>designWidth</code> (200 to 1600 dp, like <code>390</code>) and optional <code>scale</code> (0.5 to 2 or <code>"$settingKey"</code>) on a <code>player</code>, variant, <code>bar</code> or <code>page</code>. mochy scales every dp and sp against the phone's short side (kept between 0.6&times; and 1.8&times;) while keeping system bars and the chevron in the right spot. <code>maxFit</code> (1 to 1.8) stops it growing earlier on big screens.</p>
+<h3 id="modules-player--sideways-and-tablets">Sideways and tablets (<code>landscape</code>, <code>tablet</code>, <code>side</code>)</h3>
+<p>put <code>landscape</code> in your player and it's laid over the same player whenever the screen is wider than its tall. <code>tablet</code> does that for a tablet held upright. only write what changes, the rest comes from your normal layout. <code>side</code> is a column that stays put next to your blocks, and next to your lyrics and queue pages too, so only the other half changes :</p>
+<pre><code class="json">"landscape": {
+  "maxFit": 1.35,
+  "side": { "share": 0.44, "height": 440, "blocks": [ { "type": "cover", "size": 0.83 } ] },
+  "blocks": [ { "type": "title" }, { "type": "progress" }, { "type": "controls" } ],
+  "lyricsPage": { "blocks": [ { "type": "lyrics", "style": "mochy" } ] }
+}</code></pre>
+<p><code>share</code> is the part of the width it takes (0.2 to 0.7), <code>height</code> is the tallest your blocks get on a tablet (200 to 900 dp).</p>
 </article>
 
 <article class="page" id="modules-player-panels" data-group="Modules" data-sub="Visuals &amp; UI" data-sub2="Now Playing (Player)" data-title="Backgrounds, panels &amp; blur">
@@ -981,7 +995,7 @@
 
 <h2 id="modules-player-motion--states-and-events">Conditions (<code>when</code>), poses (<code>states</code>) and events (<code>on</code>)</h2>
 <div class="tbl"><table>
-<tr><th>built in flags</th><td><code>@playing</code>, <code>@paused</code>, <code>@liked</code>, <code>@shuffle</code>, <code>@repeat</code>, <code>@repeatOne</code>, <code>@lyrics</code>, <code>@landscape</code>, <code>@singing</code>, <code>@hasNext</code> (<code>@next</code>), <code>@hasPrev</code> (<code>@prev</code>), <code>@lossless</code>, <code>@about</code>, <code>@lyricsPage</code>, <code>@queuePage</code>, <code>@controlsHidden</code></td></tr>
+<tr><th>built in flags</th><td><code>@playing</code>, <code>@paused</code>, <code>@liked</code>, <code>@shuffle</code>, <code>@repeat</code>, <code>@repeatOne</code>, <code>@lyrics</code>, <code>@landscape</code>, <code>@singing</code>, <code>@hasNext</code> (<code>@next</code>), <code>@hasPrev</code> (<code>@prev</code>), <code>@lossless</code>, <code>@about</code>, <code>@lyricsPage</code>, <code>@queuePage</code>, <code>@controlsHidden</code>, <code>@autoplay</code>, <code>@mix</code></td></tr>
 <tr><th>how to write them</th><td><code>"myKey"</code> (on), <code>"!myKey"</code> / <code>"!@lyrics"</code> (off), <code>"key=value"</code>, <code>"key!=value"</code></td></tr>
 <tr><td><code>when</code></td><td>shows or hides the whole block (takes zero space when hidden, plays <code>enter</code> when it pops in)</td></tr>
 <tr><td><code>states</code> + <code>transition</code></td><td>up to 8 condition to pose rules that blend smoothly (<code>transition</code> : ms, <code>"spring"</code>, <code>0</code> or <code>{ duration, easing }</code>)</td></tr>
@@ -1190,11 +1204,12 @@ half4 main(float2 p) {
 <tr><td><code>shader</code>, <code>blur</code>, <code>margin</code></td><td><code>.agsl</code> file (&le;64 KB), pre blur 0 to 40 dp (default 6, or <code>"$settingKey"</code> / <code>blurRange</code> + <code>blurBy</code>), backdrop margin 0 to 64 dp (default 16)</td></tr>
 <tr><td><code>uniforms</code>, <code>outline</code>, <code>shadow</code>, <code>fallback</code></td><td>up to 24 float uniforms (or <code>"$key"</code>), toggle mochy's hairline &amp; shadow, android 7 to 9 tint/rim/sheen fallback</td></tr>
 <tr><td><code>buttons</code>, <code>popups</code></td><td><code>true</code> or a setting like <code>"$liquidButtons"</code>. puts the same glass on round buttons and pills over pages, and on popup menus. on your own boxes write <code>"glass": "look"</code></td></tr>
-<tr><td><b>Mochy shader uniforms</b></td><td><code>uniform shader content</code>, <code>float2 size</code>, <code>float margin</code>, <code>radius</code>, <code>density</code>, <code>quality</code> (1 high, 0 low), <code>kind</code> (0 nav, 1 mini, 2 wide, 3 button, 4 popup), <code>press</code> (0 to 1 while a button is held), <code>float2 pull</code> (px its being dragged), <code>float4 pill</code> (declaring <code>pill</code> tells mochy your shader draws the tab highlight itself), <code>pillShown</code>, <code>pillLift</code>, <code>layout(color) half4 chrome, accent</code>. no <code>time</code> uniform on purpose so idle bars dont burn battery.</td></tr>
+<tr><td><code>tabs</code></td><td><code>true</code> or a setting. while a finger is on the bar the icons and words go thru your shader too (<code>kind</code> 5), so a lens can bend and light them. android 13+</td></tr>
+<tr><td><b>Mochy shader uniforms</b></td><td><code>uniform shader content</code>, <code>float2 size</code>, <code>float margin</code>, <code>radius</code>, <code>density</code>, <code>quality</code> (1 high, 0 low), <code>kind</code> (0 nav, 1 mini, 2 wide, 3 button, 4 popup, 5 the tabs' own picture), <code>press</code> (0 to 1 while a button is held), <code>float2 pull</code> (px its being dragged), <code>float4 pill</code> (declaring <code>pill</code> tells mochy your shader draws the tab highlight itself), <code>pillShown</code>, <code>pillLift</code>, <code>tabCount</code>, <code>float2 tabRow</code> (the middle of the first tab, and how far the next one is), <code>layout(color) half4 chrome, accent</code>. no <code>time</code> uniform on purpose so idle bars dont burn battery.</td></tr>
 </table></div>
 
 <h2 id="modules-glass--custom-nav-bar">Custom nav bar (<code>bar</code>)</h2>
-<p>swaps out the bottom nav bar on phones (tablets and sideways phones keep mochy's wide bar). settings always stays reachable so nobody gets locked out, unless you set <code>settingsInHeader: true</code> and keep settings in your header.</p>
+<p>swaps out the bottom nav bar on phones. tablets and sideways phones keep mochy's wide bar until you give yours a <a href="#modules-glass--wide-screens"><code>wide</code></a> part. settings always stays reachable so nobody gets locked out, unless you set <code>settingsInHeader: true</code> and keep settings in your header.</p>
 <pre><code class="json">"bar": {
   "tabs": [
     "home",
@@ -1245,11 +1260,43 @@ half4 main(float2 p) {
 <tr><td><code>edge</code>, <code>room</code></td><td><code>edge: true</code> sticks it to the bottom, running under the gesture bar. <code>room</code> is how much of the screen is kept free for it (0 to 140 dp, 80 by default), so set it for bars taller than 72 dp</td></tr>
 <tr><td><code>show</code>, <code>handle</code></td><td><code>show: false</code> removes the bar. a small handle stays (<code>width</code>, <code>height</code>, <code>color</code>), and a tap or swipe up on it lists the tabs</td></tr>
 <tr><td><code>labelSize</code>, <code>labelWeight</code></td><td>the words under the icons, 7 to 18 sp</td></tr>
+<tr><td><code>labels: "beside"</code>, <code>"only"</code></td><td>words next to the icons, or just the words. with <code>only</code> a tab with <code>"label": ""</code> shows its icon</td></tr>
+<tr><td><code>ends</code>, <code>swell</code></td><td>room before the first and after the last tab (0 to 40 dp), and how much the bar grows while you touch it (0 to 0.12)</td></tr>
+<tr><td><code>widest</code></td><td>the most dp it grows to on a big screen (240 to 1200), kept in the middle</td></tr>
 <tr><td>per tab</td><td><code>size</code>, <code>color</code>, <code>active</code>, <code>fill</code>, <code>corner</code>, <code>raise</code> (-24 to 40 dp up) and its own <code>motion</code></td></tr>
 <tr><td>tabs that do something</td><td><code>{ "action": "playPause" }</code>, also <code>previous</code>, <code>next</code>, <code>like</code>, <code>shuffle</code>, <code>repeat</code>, <code>openPlayer</code> and <code>back</code></td></tr>
 <tr><td><code>blocks</code></td><td>your own layout in a row in place of the tabs, made of the same blocks as <code>mini</code>. it needs a <code>home</code> and a <code>settings</code> button without a <code>when</code>, or mochy keeps the tabs</td></tr>
 </table></div>
 <p>a bar with <code>edge</code>, its own width or <code>blocks</code> doesn't use <code>collapse</code>.</p>
+
+<h2 id="modules-glass--wide-screens">Sideways phones and tablets (<code>wide</code>, <code>sidebar</code>)</h2>
+<p><code>wide</code> is your bar again with these changes, for any window 600 dp or wider. add a <code>sidebar</code> and tablets get a column of places insted. add <code>folded</code> and the sidebar gets a button that folds it up into a bar at the top :</p>
+<pre><code class="json">"bar": {
+  "height": 60,
+  "wide": {
+    "height": 44, "labels": "beside", "widest": 640,
+    "sidebar": {
+      "width": 284, "from": 900, "fill": "#1C1C1F", "iconColor": "accent",
+      "sections": [
+        { "items": ["home", "search"] },
+        { "title": "Library", "items": [ { "route": "library/albums", "label": "Albums" } ] },
+        { "title": "Playlists", "playlists": true }
+      ],
+      "folded": { "height": 46, "room": 60, "widest": 560, "labels": "only",
+        "tabs": [ { "action": "sidebar", "label": "" }, "home", "library", { "tab": "search", "label": "" } ] }
+    }
+  }
+}</code></pre>
+<div class="tbl"><table>
+<tr><th>field</th><th>what it does</th></tr>
+<tr><td><code>width</code>, <code>from</code></td><td>200 to 360 dp (280), and the window width where it gets room of its own (900). under that it slides over the page, if you have <code>folded</code></td></tr>
+<tr><td><code>sections</code></td><td>up to 6, each with a <code>title</code> that folds it, up to 12 <code>items</code> written like tabs, and <code>playlists: true</code> for the person's own playlists</td></tr>
+<tr><td><code>fill</code>, <code>colors</code>, <code>gradient</code></td><td>what its made of. its part of the page, so no glass here</td></tr>
+<tr><td><code>color</code>, <code>iconColor</code>, <code>quiet</code>, <code>marker</code></td><td>words, pictures, headings, and the ground behind the open place</td></tr>
+<tr><td><code>rowHeight</code>, <code>corner</code>, <code>iconSize</code>, <code>labelSize</code>, <code>icon</code></td><td>the rows, and your own picture for the fold button</td></tr>
+<tr><td><code>folded</code></td><td>the top bar : everything a bar takes, except <code>collapse</code> and <code>motion</code>. <code>{ "action": "sidebar" }</code> is the tab that brings the sidebar back, mochy adds it if you forget</td></tr>
+</table></div>
+<p>the profile and settings row at the bottom of the sidebar is always there. windows shorter than 600 dp (a phone on its side) keep the bottom bar.</p>
 
 <h2 id="modules-glass--bar-animations">Bar animations : idle, taps, scrolling, music</h2>
 <p><code>motion</code> moves the whole bar, <code>tabMotion</code> moves each tab, and a <code>motion</code> inside one tab is only for that tab. all three take the same things :</p>
@@ -1297,7 +1344,8 @@ half4 main(float2 p) {
     { "type": "button", "action": "next", "size": 34, "fill": "#00000000" }
   ]
 }</code></pre>
-<p><code>height</code> goes 44 to 72 dp (default 64), <code>side</code> goes 8 to 40 dp (default 24).</p>
+<p><code>height</code> goes 44 to 72 dp (default 64), <code>side</code> goes 8 to 160 dp (default 24).</p>
+<p><code>wide</code> and <code>beside</code> inside <code>mini</code> are the same pill with changes, for a wide bar and for next to a <code>sidebar</code>. there <code>widest</code> (240 to 1200 dp) caps the width, and <code>lead</code> is a list of blocks that go before the cover in <code>leadWidth</code> dp. <code>lyrics</code>, <code>queue</code> and <code>otherMenu</code> buttons work from the pill too.</p>
 
 <h2 id="modules-glass--real-example-liquid-glass">Real example : Liquid Glass</h2>
 <p>my own <b>Liquid Glass</b> module (<code>mochy-liquid-glass</code>) is literally just a plain look zip with <code>manifest.json</code>, <code>glass.agsl</code>, <code>icon.png</code> and <code>banner.webp</code>. it hooks one <code>glass</code> shader up to a <code>style</code> select setting (Liquid vs Clear overide <code>glass.blur</code> and <code>uniforms</code>, and Frost sets <code>look.bottomBar = "FROSTED"</code>), a <code>fringe</code> toggle for rainbow rim spread, and an <code>inSettings: true</code> page for those controls.</p>
@@ -1555,7 +1603,7 @@ half4 main(float2 p) {
 <p>give any tappable piece (<code>button</code>, <code>box</code>, <code>menu</code> item, top level <code>actions</code> row, page <code>actionButton</code> or page <code>card</code>) one target field :</p>
 <div class="tbl"><table>
 <tr><th>caller field</th><th>what happens when you tap it</th></tr>
-<tr><td><code>"action"</code></td><td><b>Playback :</b> <code>playPause</code>, <code>play</code>, <code>pause</code>, <code>previous</code>, <code>next</code>, <code>shuffle</code>, <code>repeat</code>, <code>forward</code>, <code>rewind</code>, <code>forward30</code>, <code>rewind30</code>, <code>restart</code><br><b>Library &amp; audio :</b> <code>like</code>, <code>library</code>, <code>download</code>, <code>pin</code>, <code>radio</code>, <code>share</code>, <code>volumeUp</code>, <code>volumeDown</code>, <code>mute</code>, <code>equalizer</code>, <code>audioLab</code>, <code>floatingLyrics</code><br><b>Views &amp; nav :</b> <code>lyrics</code>, <code>queue</code>, <code>openPlayer</code>, <code>close</code>, <code>menu</code>, <code>otherMenu</code>, <code>customise</code>, <code>editor</code>, <code>editPlayer</code>, <code>rotate</code>, <code>fullVideo</code>, <code>artist</code>, <code>album</code>, <code>home</code>, <code>search</code>, <code>settings</code>, <code>back</code></td></tr>
+<tr><td><code>"action"</code></td><td><b>Playback :</b> <code>playPause</code>, <code>play</code>, <code>pause</code>, <code>previous</code>, <code>next</code>, <code>shuffle</code>, <code>repeat</code>, <code>forward</code>, <code>rewind</code>, <code>forward30</code>, <code>rewind30</code>, <code>restart</code><br><b>Library &amp; audio :</b> <code>like</code>, <code>library</code>, <code>download</code>, <code>pin</code>, <code>radio</code>, <code>share</code>, <code>volumeUp</code>, <code>volumeDown</code>, <code>mute</code>, <code>equalizer</code>, <code>audioLab</code>, <code>floatingLyrics</code><br><b>Views &amp; nav :</b> <code>lyrics</code>, <code>queue</code>, <code>openPlayer</code>, <code>close</code>, <code>menu</code>, <code>otherMenu</code>, <code>autoplay</code> (songs like these once the queue ends), <code>mix</code> (songs flowing into each other), <code>customise</code>, <code>editor</code>, <code>editPlayer</code>, <code>rotate</code>, <code>fullVideo</code>, <code>artist</code>, <code>album</code>, <code>home</code>, <code>search</code>, <code>settings</code>, <code>back</code></td></tr>
 <tr><td><code>"sheet"</code></td><td>native sheets : <code>playerMenu</code>, <code>sleepTimer</code>, <code>output</code>, <code>speed</code>, <code>songDetails</code>, <code>streamInfo</code>, <code>share</code>, <code>addToPlaylist</code>, <code>createPlaylist</code>, <code>lyricsProvider</code>, <code>lyricsOffset</code>, <code>lyricsTranslation</code>, <code>lyricsEditor</code>, <code>songEdit</code>, <code>videoQuality</code>, <code>canvasQuality</code>, <code>videoPicker</code>, <code>devices</code>, <code>customise</code>, <code>editPlayer</code>, <code>songMenu</code>, <code>playlistMenu</code>, <code>artistMenu</code></td></tr>
 <tr><td><code>"sheetPage"</code></td><td>opens one of your custom pages inside mochy's native bottom sheet (max 2 deep)</td></tr>
 <tr><td><code>"openSheet"</code></td><td>opens one of your top level <code>sheets</code> (player block modal) over any player screen</td></tr>
