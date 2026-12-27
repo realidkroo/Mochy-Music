@@ -131,6 +131,12 @@ Found a bug? Report it on [issues](https://github.com/realidkroo/mochy-music/iss
 </a>
 
 <div align="center">
+      <div>
+        <a href="https://trendshift.io/repositories/305501?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-305501" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/305501?theme=dark" alt="realidkroo/Mochy-Music | Trendshift" width="250" height="55"/></a> <a href="https://trendshift.io/repositories/305501?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-305501" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/305501/weekly?language=Kotlin&amp;theme=dark" alt="realidkroo/Mochy-Music | Trendshift" width="250" height="55"/></a>
+      </div>
+</div>
+
+<div align="center">
   <sub>star the repo pls, appreciate it! :3c</sub>
 </div>
 
