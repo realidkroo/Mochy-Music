@@ -72,6 +72,13 @@ internal fun TvMochyScreen(profile: TvProfile) {
 
     val tiles = listOf(
         TvMochyTile(
+            "settings",
+            stringResource(R.string.tv_settings),
+            stringResource(R.string.tv_mochy_settings_detail),
+            R.drawable.settings,
+            wide = true,
+        ) { actions.navController.navigate(TvRoutes.Settings) },
+        TvMochyTile(
             "phone",
             stringResource(R.string.tv_your_phone),
             current.phone?.name ?: stringResource(R.string.tv_mochy_link_phone),

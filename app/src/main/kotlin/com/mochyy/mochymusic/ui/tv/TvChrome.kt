@@ -168,14 +168,14 @@ internal fun TvNowPlayingPill(
 
 // the places down the right edge; playlists live in the library
 internal enum class TvTab(val route: String, val icon: Any, val label: Int) {
-    Home(TvRoutes.Home, R.drawable.nav_mochy_outline, R.string.home),
+    Home(TvRoutes.Home, R.raw.home, R.string.home),
     Search(TvRoutes.Search, R.raw.search, R.string.search),
     Library(TvRoutes.Library, R.raw.lib, R.string.your_library),
     Mochy(TvRoutes.Mochy, R.drawable.nav_mochy_outline, R.string.tv_mochy),
 }
 
 @Composable
-internal fun TvRail(selected: TvTab?, onSelect: (TvTab) -> Unit, focus: FocusRequester, modifier: Modifier = Modifier) {
+internal fun TvRail(selected: TvTab?, onSelect: (TvTab) -> Unit, focus: FocusRequester, mochyFocus: FocusRequester? = null, modifier: Modifier = Modifier) {
     Column(
         modifier
             .clip(RoundedCornerShape(26.dp))
@@ -194,6 +194,7 @@ internal fun TvRail(selected: TvTab?, onSelect: (TvTab) -> Unit, focus: FocusReq
                 Modifier
                     .size(width = 34.dp, height = 44.dp)
                     .then(if (tab == (selected ?: TvTab.Home)) Modifier.focusRequester(focus) else Modifier)
+                    .then(if (tab == TvTab.Mochy && mochyFocus != null) Modifier.focusRequester(mochyFocus) else Modifier)
                     .tvClickable(shape = RoundedCornerShape(17.dp), look = TvFocusLook.Invert, interactionSource = interaction) { onSelect(tab) }
                     .clip(RoundedCornerShape(17.dp))
                     .background(
@@ -227,6 +228,6 @@ internal fun tabOf(route: String?): TvTab? = when {
     route.startsWith(TvRoutes.Search) || route.startsWith(TvRoutes.Browse) -> TvTab.Search
     route.startsWith(TvRoutes.Library) || route.startsWith(TvRoutes.Songs) || route.startsWith(TvRoutes.Grid) ||
         route.startsWith("local_playlist") || route.startsWith("online_playlist") -> TvTab.Library
-    route.startsWith(TvRoutes.Mochy) || route.startsWith(TvRoutes.Phone) -> TvTab.Mochy
+    route.startsWith(TvRoutes.Mochy) || route.startsWith(TvRoutes.Phone) || route.startsWith(TvRoutes.Settings) -> TvTab.Mochy
     else -> null
 }

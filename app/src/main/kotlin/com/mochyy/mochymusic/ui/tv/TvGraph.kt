@@ -16,6 +16,7 @@ internal object TvRoutes {
     const val Library = "tv_library"
     const val Phone = "tv_phone"
     const val Mochy = "tv_mochy"
+    const val Settings = "tv_settings"
     const val Recap = "tv_recap"
     const val Browse = "tv_browse"
     const val Songs = "tv_songs"
@@ -23,8 +24,8 @@ internal object TvRoutes {
 }
 
 // the tv's own pages, album, artist and playlist take the phone's route names so links from the player land here, and every destination hands its own slot of the nav transition down so a card on one page can grow into another
-internal fun NavGraphBuilder.tvGraph(profile: TvProfile) {
-    composable(TvRoutes.Home) { CompositionLocalProvider(LocalNavAnimatedContentScope provides this) { TvHomeScreen(profile) } }
+internal fun NavGraphBuilder.tvGraph(profile: TvProfile, shouldAutoFocusHome: () -> Boolean = { true }) {
+    composable(TvRoutes.Home) { CompositionLocalProvider(LocalNavAnimatedContentScope provides this) { TvHomeScreen(profile, autoFocus = shouldAutoFocusHome()) } }
     composable(
         "${TvRoutes.Search}?q={q}",
         arguments = listOf(navArgument("q") { type = NavType.StringType; nullable = true; defaultValue = null }),
@@ -32,6 +33,12 @@ internal fun NavGraphBuilder.tvGraph(profile: TvProfile) {
     composable(TvRoutes.Library) { CompositionLocalProvider(LocalNavAnimatedContentScope provides this) { TvLibraryScreen() } }
     composable(TvRoutes.Phone) { TvPhoneScreen(profile) }
     composable(TvRoutes.Mochy) { TvMochyScreen(profile) }
+    composable(
+        "${TvRoutes.Settings}?section={section}",
+        arguments = listOf(navArgument("section") { type = NavType.StringType; nullable = true; defaultValue = null }),
+    ) { entry ->
+        TvSettingsPane(initialSection = entry.arguments?.getString("section"))
+    }
     composable(TvRoutes.Recap) { TvRecapScreen() }
     composable(
         "${TvRoutes.Browse}/{browseId}?params={params}",

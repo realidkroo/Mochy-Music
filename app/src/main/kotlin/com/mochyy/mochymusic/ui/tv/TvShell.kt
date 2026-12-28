@@ -132,6 +132,8 @@ internal fun TvShell(
         val appFocus = remember { FocusRequester() }
         // back on a tab's own page takes the remote to the rail first, since the rail sits at the far right
         val railFocus = remember { FocusRequester() }
+        val mochyRailFocus = remember { FocusRequester() }
+        var initialMochyFocusPending by remember { mutableStateOf(true) }
         var railHasFocus by remember { mutableStateOf(false) }
         val onTabRoot = currentRoute in TvTab.entries.map { it.route } ||
             currentRoute?.startsWith("${TvRoutes.Search}?") == true
@@ -197,7 +199,7 @@ internal fun TvShell(
                                     ) {
                                         // the phone's pages stay reachable for anything the player opens (an equalizer, a lyrics source)
                                         navigationBuilder(navController, scrollBehavior, activity, snackbarHostState)
-                                        tvGraph(profile = profile)
+                                        tvGraph(profile = profile, shouldAutoFocusHome = { !initialMochyFocusPending })
                                     }
                                 }
                             }
@@ -210,6 +212,7 @@ internal fun TvShell(
                             player = player,
                             profile = profile,
                             railFocus = railFocus,
+                            mochyRailFocus = mochyRailFocus,
                             onRailFocus = { railHasFocus = it },
                             selected = tabOf(currentRoute),
                             onOpenPlayer = openPlayer,
@@ -239,6 +242,15 @@ internal fun TvShell(
             }
         }
 
+        // on app start highlight the mochy icon button in the sidebar
+        LaunchedEffect(Unit) {
+            if (initialMochyFocusPending) {
+                withFrameNanos { }
+                delay(80)
+                runCatching { mochyRailFocus.requestFocus() }
+                initialMochyFocusPending = false
+            }
+        }
         // a song sent from the phone opens the player, so the room sees what's on
         LaunchedEffect(Unit) { TvControl.openPlayer.collect { openPlayer() } }
 
@@ -258,6 +270,7 @@ private fun TvChromeLayer(
     player: PlayerConnection?,
     profile: TvProfile,
     railFocus: FocusRequester,
+    mochyRailFocus: FocusRequester,
     onRailFocus: (Boolean) -> Unit,
     selected: TvTab?,
     onOpenPlayer: () -> Unit,
@@ -296,6 +309,7 @@ private fun TvChromeLayer(
             selected,
             onTab,
             focus = railFocus,
+            mochyFocus = mochyRailFocus,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 32.dp)
