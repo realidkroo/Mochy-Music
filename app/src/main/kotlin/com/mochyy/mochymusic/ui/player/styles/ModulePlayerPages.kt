@@ -49,11 +49,16 @@ internal fun StyleOrModuleLyricsPage(
     actions: StyleActions,
     onCoveredChange: (Boolean) -> Unit,
     onSwitchSource: () -> Unit,
+    pages: PlayerPages,
 ) {
     val module = ActiveSkin.style?.takeIf { playerStyle == PlayerStyle.MODULE }?.facingWindow()
     val page = module?.player?.lyricsPage
     if (module != null && page != null) {
-        ModulePlayerPage(open, onClose, page, LyricsPageName, module, actions, onCoveredChange)
+        if (page.takesCover(module)) {
+            CoverPlayerPage(open, onClose, page, LyricsPageName, module, actions, onCoveredChange, pages)
+        } else {
+            ModulePlayerPage(open, onClose, page, LyricsPageName, module, actions, onCoveredChange)
+        }
     } else {
         StyleLyricsPage(open = open, onClose = onClose, screenHeight = screenHeight, onCoveredChange = onCoveredChange, onSwitchSource = onSwitchSource)
     }
@@ -67,15 +72,23 @@ internal fun StyleOrModuleQueuePage(
     playerStyle: PlayerStyle,
     actions: StyleActions,
     onCoveredChange: (Boolean) -> Unit,
+    pages: PlayerPages,
 ) {
     val module = ActiveSkin.style?.takeIf { playerStyle == PlayerStyle.MODULE }?.facingWindow()
     val page = module?.player?.queuePage
     if (module != null && page != null) {
-        ModulePlayerPage(open, onClose, page, QueuePageName, module, actions, onCoveredChange)
+        if (page.takesCover(module)) {
+            CoverPlayerPage(open, onClose, page, QueuePageName, module, actions, onCoveredChange, pages)
+        } else {
+            ModulePlayerPage(open, onClose, page, QueuePageName, module, actions, onCoveredChange)
+        }
     } else {
         StyleQueuePage(open = open, onClose = onClose, onCoveredChange = onCoveredChange)
     }
 }
+
+// a page the big cover flies into needs a small cover of its own, and room that holds still while its content comes up
+private fun SkinPlayer.takesCover(from: ModuleStyle) = from.player.coverToPages && side == null && !scroll && splitAtCover(blocks) != null
 
 // rises over the player on its own backdrop; back or a close button in it goes back to the player
 @Composable

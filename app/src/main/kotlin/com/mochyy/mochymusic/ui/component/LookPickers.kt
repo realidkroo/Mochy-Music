@@ -1,8 +1,7 @@
-// a look's ways to pick one of a few: a sliding segment, a chip, and a field whose choices open as a popup
+// a look's ways to pick one of a few: a chip, and a field whose choices open as a popup
 
 package com.mochyy.mochymusic.ui.component
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,61 +31,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.modules.skin.SkinChips
-import com.mochyy.mochymusic.modules.skin.SkinSegments
 import com.mochyy.mochymusic.modules.skin.SkinSelect
 import com.mochyy.mochymusic.ui.motion.MotionGroup
 import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.LookControls
 import com.mochyy.mochymusic.ui.theme.LookTheme
-import com.mochyy.mochymusic.ui.theme.drawLookThumb
 import com.mochyy.mochymusic.ui.theme.lookLine
 import com.mochyy.mochymusic.ui.utils.animateFloatOnChange
-
-@Composable
-internal fun LookSegments(look: SkinSegments, options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
-    val shape = ExactCornerShape(look.corner ?: (look.height / 2))
-    val pill = LookControls.color(look.pill)
-    val ink = LookControls.color(look.ink)
-    val inkOn = LookControls.color(look.inkOn)
-    val place = animateFloatAsState(selectedIndex.toFloat(), MotionGroup.TABS.spring(0.84f, 480f), label = "segment")
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(look.height)
-            .clip(shape)
-            .background(LookControls.color(look.fill))
-            .lookLine(look.border, look.borderColor?.let { LookControls.color(it) }, shape)
-            .padding(look.inset)
-            .drawBehind {
-                val width = size.width / options.size.coerceAtLeast(1)
-                val inner = look.corner?.let { (it - look.inset).coerceAtLeast(0.dp) }
-                drawLookThumb(Offset(width * (place.value + 0.5f), size.height / 2f), width, size.height, inner, pill, look.shadow, 0f)
-            },
-    ) {
-        options.forEachIndexed { index, label ->
-            val picked = index == selectedIndex
-            Box(
-                Modifier.weight(1f).fillMaxHeight().clickable(remember { MutableInteractionSource() }, RemoteFocus, role = Role.Tab) { onSelect(index) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label, color = if (picked) inkOn else ink, fontSize = look.size.sp, fontWeight = if (picked) look.weightOn else look.weight,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp),
-                )
-            }
-        }
-    }
-}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

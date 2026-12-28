@@ -509,6 +509,7 @@ private fun PlayerSheet(
     // either page fully up: the style under it stops drawing, and its clocks stop with it
     var styleCovered by remember { mutableStateOf(false) }
     var styleQueueCovered by remember { mutableStateOf(false) }
+    val stylePages = remember { com.mochyy.mochymusic.ui.player.styles.PlayerPages() }
     val styleCoveredNow = remember { { styleCovered || styleQueueCovered } }
     // the rotate button on the styles' menus, each style remembering its own; never on a tv, which doesn't turn
     val styleCanTurn = playerStyle.turnable && !onTv
@@ -534,7 +535,7 @@ private fun PlayerSheet(
                 showActionMenu = true
             },
             onEditPlayer = openStudio,
-            onLyrics = { styleLyricsOpen = true },
+            onLyrics = { styleQueueOpen = false; styleLyricsOpen = true },
             onExitVideoMode = { exitVideoMode.value() },
             onOpenArtist = { artistId ->
                 navController.navigate("artist/$artistId")
@@ -1115,6 +1116,7 @@ private fun PlayerSheet(
                         com.mochyy.mochymusic.ui.player.styles.LocalStyleCovered provides styleCoveredNow,
                         com.mochyy.mochymusic.ui.player.styles.LocalModuleEditor provides moduleEditor,
                         com.mochyy.mochymusic.ui.player.styles.LocalPlayerMorph provides miniMorph,
+                        com.mochyy.mochymusic.ui.player.styles.LocalPlayerPages provides stylePages.takeIf { com.mochyy.mochymusic.modules.skin.ActiveSkin.style?.player?.coverToPages == true },
                     ) {
                         com.mochyy.mochymusic.ui.player.styles.AlternatePlayerStyle(
                             style = playerStyle,
@@ -1152,6 +1154,7 @@ private fun PlayerSheet(
                     actions = styleActions,
                     onCoveredChange = { styleCovered = it },
                     onSwitchSource = { showLyricsSource = true },
+                    pages = stylePages,
                 )
                 com.mochyy.mochymusic.ui.player.styles.StyleOrModuleQueuePage(
                     open = styleQueueOpen && styleOpen,
@@ -1159,6 +1162,7 @@ private fun PlayerSheet(
                     playerStyle = playerStyle,
                     actions = styleActions,
                     onCoveredChange = { styleQueueCovered = it },
+                    pages = stylePages,
                 )
                 com.mochyy.mochymusic.ui.player.styles.ModuleSheetHost(styleActions, playerOpen = styleInteractive)
                 // the ipod, the full video mode and the bedside each have their own close, a bar over them would just be in the way; a module player can take it away too

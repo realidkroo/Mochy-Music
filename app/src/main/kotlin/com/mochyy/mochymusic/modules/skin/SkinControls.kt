@@ -5,6 +5,7 @@ package com.mochyy.mochymusic.modules.skin
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /** the controls a look brings, any left out stay mochy's */
 @Immutable
@@ -42,6 +43,8 @@ data class SkinSwitch(
     val swell: Float,
     /** how see-through the thumb turns halfway across, like a drop of glass sliding over the track */
     val clear: Float,
+    /** the held thumb is a drop of clear glass with the track squeezed inside, not only a see-through one */
+    val lens: Boolean,
     val mark: SwitchMark,
     val stiffness: Float,
     val damping: Float,
@@ -80,6 +83,8 @@ data class SkinSegments(
     val border: Dp,
     val borderColor: SkinColor?,
     val shadow: Float,
+    /** the picked part turns to clear glass under a finger and can be dragged to another */
+    val lens: Boolean = false,
 )
 
 /** a pick-one field: a row with its value whose list opens as a popup, or mochy's list that unrolls */
@@ -251,4 +256,11 @@ data class SkinPopupRows(
     val lineRoom: Dp,
     val tiles: PopupTiles,
     val header: PopupHeader,
-)
+    /** a finger can slide over the rows with a light under it, and the panel stays put meanwhile */
+    val slide: Boolean = false,
+    /** how tall a headline tile is, its icon and its room go along with it */
+    val tileHeight: Dp = 64.dp,
+) {
+    /** rows round enough to be pills make pills of the tiles too, however tall those are */
+    val round: Dp get() = if (corner >= height / 2) 200.dp else corner
+}

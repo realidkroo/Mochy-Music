@@ -200,6 +200,11 @@ private fun rememberTargetOn(target: SkinTarget, context: SkinContext): Boolean 
             val on by remember(android) { android.dataStore.data.map { transitionModeOf(it) != CrossmixMode.OFF } }.collectAsState(initial = true)
             on
         }
+        ButtonKind.Torch -> {
+            val android = LocalContext.current
+            androidx.compose.runtime.LaunchedEffect(Unit) { PhoneTorch.watch(android) }
+            PhoneTorch.isOn
+        }
         ButtonKind.Like -> connection.uiState.trackInfo.collectAsState().value.liked
         ButtonKind.Library -> {
             val id = connection.mediaMetadata.collectAsState().value?.id
@@ -439,6 +444,7 @@ private val SafeLockScreenButtons = setOf(
     ButtonKind.Forward, ButtonKind.Rewind, ButtonKind.Forward30, ButtonKind.Rewind30, ButtonKind.Restart,
     ButtonKind.VolumeUp, ButtonKind.VolumeDown, ButtonKind.Mute,
     ButtonKind.Close, ButtonKind.Back, ButtonKind.Unlock,
+    ButtonKind.Torch, ButtonKind.Camera, ButtonKind.Output,
 )
 
 private fun runControl(
@@ -451,6 +457,8 @@ private fun runControl(
     context: SkinContext,
 ) {
     if (context.lockScreen && kind !in SafeLockScreenButtons) return
+    // mochy's own sheet can't come up over the keyguard, android's can
+    if (context.lockScreen && kind == ButtonKind.Output) return openSystemOutputs(android)
     when (kind) {
         ButtonKind.PlayPause -> connection?.togglePlayPause()
         ButtonKind.Play -> connection?.player?.play()
@@ -462,6 +470,8 @@ private fun runControl(
         ButtonKind.Repeat -> connection?.toggleRepeat()
         ButtonKind.Autoplay -> scope.launch { toggleAutoplay(android, connection) }
         ButtonKind.Mix -> scope.launch { toggleMix(android) }
+        ButtonKind.Torch -> PhoneTorch.toggle(android)
+        ButtonKind.Camera -> openLockCamera(android)
         ButtonKind.Lyrics -> context.actions.onLyrics?.invoke()
         ButtonKind.Queue -> context.actions.onQueue?.invoke()
         ButtonKind.Forward -> {
@@ -586,6 +596,8 @@ internal fun iconForButton(kind: ButtonKind, on: Boolean = false): Int = when (k
     ButtonKind.Repeat -> if (on) R.drawable.repeat_on else R.drawable.repeat
     ButtonKind.Autoplay -> R.drawable.auto_play
     ButtonKind.Mix -> R.drawable.ic_mix_it
+    ButtonKind.Torch -> R.drawable.torch
+    ButtonKind.Camera -> R.drawable.photo_camera
     ButtonKind.Lyrics -> R.drawable.lyrics
     ButtonKind.Queue -> R.drawable.queue_music
     ButtonKind.Forward, ButtonKind.Forward30 -> R.drawable.forward
@@ -659,7 +671,7 @@ internal fun iconForSheet(kind: SheetKind): Int = when (kind) {
 private val Toggles = setOf(
     ButtonKind.Like, ButtonKind.Shuffle, ButtonKind.Repeat, ButtonKind.PlayPause,
     ButtonKind.Library, ButtonKind.Download, ButtonKind.Pin, ButtonKind.FloatingLyrics,
-    ButtonKind.Autoplay, ButtonKind.Mix,
+    ButtonKind.Autoplay, ButtonKind.Mix, ButtonKind.Torch,
 )
 private const val SeekStepMs = 10_000L
 private const val SeekBigStepMs = 30_000L

@@ -296,7 +296,7 @@ private fun mix(from: Float, to: Float, by: Float): Float = from + (to - from) *
 
 // a new one each frame on purpose, a layer only looks at its shape again when it isn't equal to the last
 @Immutable
-private data class TravelClip(val box: Rect, val corner: Float) : Shape {
+internal data class TravelClip(val box: Rect, val corner: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
         if (corner <= 0f) Outline.Rectangle(box) else Outline.Rounded(RoundRect(box, CornerRadius(corner)))
 }

@@ -1202,6 +1202,11 @@ class MainActivity : ComponentActivity() {
                                         // keep the detail-accent colour fade in its own scope and read it at draw time so transitions never recompose BottomSheetPlayer or the nav bar
                                         com.mochyy.mochymusic.ui.utils.OwnScope {
                                             val detailAccent = com.mochyy.mochymusic.ui.theme.LocalDetailAccentState.current
+                                            // a look whose glass bar floats over the bare page asks for no shade behind it
+                                            if (com.mochyy.mochymusic.modules.skin.ActiveSkin.bar?.bar?.shade == false) {
+                                                androidx.compose.runtime.SideEffect { detailAccent.scrimHeightPx = 0f }
+                                                return@OwnScope
+                                            }
                                             Box(
                                                 modifier = Modifier
                                                     .align(Alignment.BottomCenter)

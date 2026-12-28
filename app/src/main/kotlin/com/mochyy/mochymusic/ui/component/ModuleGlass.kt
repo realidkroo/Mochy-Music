@@ -155,6 +155,7 @@ internal fun ModuleChromeGlass(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
+                .damageBoundary()
                 .graphicsLayer {
                     if (currentObscured?.invoke() == true) return@graphicsLayer
                     clip = true

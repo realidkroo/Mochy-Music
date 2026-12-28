@@ -51,6 +51,7 @@ internal object SkinBarParser {
             size = SkinSize.of(o),
             collapse = collapse(o["collapse"]),
             pillOverflow = o.bool("pillOverflow") ?: false,
+            shade = o.bool("shade") ?: true,
             ends = o.float("ends")?.coerceIn(0f, 40f)?.dp,
             swell = o.float("swell")?.coerceIn(0f, 0.12f),
             settingsInHeader = settingsInHeader,

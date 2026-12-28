@@ -207,6 +207,7 @@ internal class SkinContext(
         SkinFlag.ControlsHidden -> page?.controls?.hidden == true
         SkinFlag.Autoplay -> live.autoplay
         SkinFlag.Mix -> live.mix
+        SkinFlag.Torch -> PhoneTorch.isOn
     }
 }
 
@@ -662,7 +663,14 @@ private fun SkinCover(block: SkinBlock.Cover, context: SkinContext, modifier: Mo
             onDispose { mirror.leaves(bleedLayer) }
         }
     }
-    Box(modifier.coverSize(block).moduleCoverSlot(slotCorner, outOfSlot)) {
+    // on the player it leaves for the pages, on a page it's where that one lands
+    val pages = LocalPlayerPages.current.takeIf { !context.preview && !context.lockScreen && context.page == null && context.layout.id != "mini" }
+    val flyLayer = bleedLayer ?: if (pages != null) androidx.compose.ui.graphics.rememberGraphicsLayer() else null
+    val liveMirror = mirrorLook != null && rememberLiveMirror(context.preview)
+    val melts = remember(mirrorLook, liveMirror, block.bleed) { if (!block.bleed) null else mirrorLook?.let { it.from..(it.from + if (liveMirror) 0.06f else 0.32f).coerceAtMost(1f) } ?: (0.62f..0.93f) }
+    val cornerPx = with(LocalDensity.current) { slotCorner.toPx() }
+    val travels = if (context.page != null) Modifier.pageCoverEnd(context.page.motion, cornerPx) else Modifier.playerCoverEnd(pages, flyLayer, cornerPx, melts)
+    Box(modifier.coverSize(block).moduleCoverSlot(slotCorner, outOfSlot).then(travels)) {
     Box(
         modifier = Modifier
             .matchParentSize()
@@ -689,7 +697,12 @@ private fun SkinCover(block: SkinBlock.Cover, context: SkinContext, modifier: Mo
     ) {
         Box(
             modifier = if (bleedLayer == null) {
-                Modifier.matchParentSize()
+                Modifier.matchParentSize().then(
+                    if (flyLayer == null) Modifier else Modifier.drawWithContent {
+                        flyLayer.record { this@drawWithContent.drawContent() }
+                        drawLayer(flyLayer)
+                    },
+                )
             } else {
                 Modifier
                     .matchParentSize()

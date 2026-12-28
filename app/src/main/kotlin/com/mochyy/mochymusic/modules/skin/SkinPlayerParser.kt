@@ -121,6 +121,8 @@ internal object SkinPlayerParser {
             menuStyle = SkinExtrasParser.menuStyle(o["menuStyle"] ?: o["menuLook"] ?: o["bubbleMenu"]),
             handle = o.bool("handle") ?: true,
             morphs = o.string("open")?.lowercase() == "morph",
+            uprightOnly = o.bool("landscape") == false,
+            coverToPages = o.string("pageOpen")?.lowercase() == "cover",
             controls = controlStrip(o["controls"], reader, (o.float("padding") ?: 24f)),
             lyricsPage = page(o["lyricsPage"], o, fallbackName, fromZip),
             queuePage = page(o["queuePage"], o, fallbackName, fromZip),
@@ -903,6 +905,8 @@ internal object SkinPlayerParser {
         "repeat" -> ButtonKind.Repeat
         "autoplay", "infinitequeue" -> ButtonKind.Autoplay
         "mix", "transitions" -> ButtonKind.Mix
+        "torch", "flashlight" -> ButtonKind.Torch
+        "camera" -> ButtonKind.Camera
         "lyrics" -> ButtonKind.Lyrics
         "queue" -> ButtonKind.Queue
         "forward", "forward10", "seekforward" -> ButtonKind.Forward

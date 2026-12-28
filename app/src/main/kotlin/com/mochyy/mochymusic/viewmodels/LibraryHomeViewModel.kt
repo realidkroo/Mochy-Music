@@ -234,6 +234,10 @@ constructor(
         }
     }
 
+    /** one service's albums and songs, for a page that shows only those */
+    internal fun importedAlbumsOf(source: ImportSource) = database.importedAlbums(source.key)
+    internal fun importedSongsOf(source: ImportSource) = database.importedSongsByNameAsc(source.key)
+
     fun removeFromCache(songIds: Collection<String>) = cachedSongs.remove(songIds)
 
     fun clearCache() = cachedSongs.clear()

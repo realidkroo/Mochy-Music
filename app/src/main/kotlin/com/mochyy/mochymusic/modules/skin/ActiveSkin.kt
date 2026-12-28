@@ -254,6 +254,10 @@ object ActiveSkin {
     var glass: ActiveGlass? by mutableStateOf(null)
         private set
 
+    /** how the look's buttons take a finger, there even where its glass can't run */
+    var press: GlassPress? by mutableStateOf(null)
+        private set
+
     /** the highest look's own nav bar, null to keep mochy's */
     var bar: ActiveBar? by mutableStateOf(null)
         private set
@@ -403,6 +407,7 @@ object ActiveSkin {
                 if (!sameLocks) lockStyles = nextLockStyles
                 LookFont.family = loaded.appFonts
                 if (playerFonts != loaded.playerFonts) playerFonts = loaded.playerFonts
+                press = parts.glass?.press?.takeIf { it.condition?.holdsFor(parts.glassValues) != false }
                 glass = if (glassSkin != null && parts.glass != null && (loaded.compiled.shader != null || parts.glass.fallback != null)) {
                     ActiveGlass(
                         glassSkin.moduleId,

@@ -126,6 +126,7 @@ internal fun CoverMirrorBackdrop(mirror: CoverMirror, context: SkinContext) {
     val layer = mirror.layer ?: return
     val live = rememberLiveMirror(context.preview)
     val morph = LocalPlayerMorph.current.takeIf { !context.preview }
+    val pages = LocalPlayerPages.current.takeIf { !context.preview }
     val colors = rememberAmbientColors()
     FollowPicture(colors, context.track.artwork)
     DisposableEffect(mirror, colors) {
@@ -142,7 +143,10 @@ internal fun CoverMirrorBackdrop(mirror: CoverMirror, context: SkinContext) {
             .onGloballyPositioned { mirror.groundAt(it) }
             // the cover is still on its way up from the mini player until then, a whole picture with nothing under it
             .graphicsLayer {
-                morph?.let { alpha = smooth((it.progress() - 0.6f) / 0.4f) }
+                val risen = morph?.let { smooth((it.progress() - 0.6f) / 0.4f) } ?: 1f
+                // a cover that lifts off into a page takes its reflection along, or its top edge would stand there as a line
+                val left = pages?.let { smooth(it.flown() / 0.3f) } ?: 0f
+                alpha = risen * (1f - left)
                 clip = true
             },
     ) {

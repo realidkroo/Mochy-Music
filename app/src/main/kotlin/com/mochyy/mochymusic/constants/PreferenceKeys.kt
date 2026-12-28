@@ -428,6 +428,8 @@ val MaxSongCacheSizeKey = intPreferencesKey("maxSongCacheSize")
 
 val PauseListenHistoryKey = booleanPreferencesKey("pauseListenHistory")
 val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
+// the songs, albums and artists opened from search, as json
+val RecentFindsKey = stringPreferencesKey("recentFinds")
 val DisableScreenshotKey = booleanPreferencesKey("disableScreenshot")
 // security & privacy: other apps can't record what mochy plays, and modules may use plain http or local network / tailscale; off by default
 val BlockAudioCaptureKey = booleanPreferencesKey("blockAudioCapture")

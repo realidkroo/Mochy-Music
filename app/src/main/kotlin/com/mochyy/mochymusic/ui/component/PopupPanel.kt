@@ -84,6 +84,8 @@ private class PopupGeometry(
     var down: Boolean? = null
     // true from the moment it starts growing, from then on it stays on the side it opened to
     var opened = false
+    // true when the menu is as tall as it may get, so there's a list in it that scrolls
+    var isFull = false
 
     fun boxAt(look: SkinPopup, open: Float, size: Size): Rect {
         val grown = grownBy(look, open)
@@ -116,7 +118,7 @@ internal fun PopupPanelFrame(
     val scope = rememberCoroutineScope()
     val haptics = LocalMochyHaptics.current
     val motion = remember(frame) { FrameMotion(frame, scope, coming = { look.openSpring() }, leaving = { look.closeSpring() }) }
-    val menu = remember(frame) { PopupMenuScope(popup) }
+    val menu = remember(frame) { PopupMenuScope(popup, scope) }
     val isFront = state.frames.lastOrNull { !it.closing } === frame
     val reachPx = with(LocalDensity.current) { TapReach.toPx() }
     val mostPx = with(LocalDensity.current) { Size(look.width.toPx(), MostButton.toPx()) }
@@ -165,6 +167,8 @@ internal fun PopupPanelFrame(
     val foot = WindowInsets.navigationBars.union(WindowInsets.ime)
     val covered = { state.coveredByPopups(frame) }
     val touch = if (look.liquid > 0f) rememberLiquidTouch() else null
+    // a menu a finger slides over comes back calmly, it was never thrown
+    if (touch != null && menu.slide != null) touch.settle = SlideSettle
     val held = popup.held
     val card = remember(frame) { HeldGeometry() }
     val free = { currentIsFront && !frame.closing }
@@ -192,6 +196,8 @@ internal fun PopupPanelFrame(
                 val left = if (hasCard && !heldBeside(cardSize, cardGap, width.toFloat(), room)) room.height - cardSize.height - cardGap else room.height
                 val placeable = measurable.measure(Constraints(minWidth = width, maxWidth = width, maxHeight = tallest.coerceAtMost(left).toInt().coerceAtLeast(1)))
                 val panel = Size(placeable.width.toFloat(), placeable.height.toFloat())
+                // as tall as it may get means there's more in it than fits
+                geometry.isFull = panel.height >= tallest.coerceAtMost(left) - 1f
                 val place = if (hasCard) {
                     val item = popup.item?.translate(-hostOrigin)
                     val (corner, under) = placeHeld(item?.center ?: from?.center, cardSize, cardGap, panel, room)
@@ -237,7 +243,7 @@ internal fun PopupPanelFrame(
                         translationY = geometry.fromTap.y * (1f - grown)
                         // out of a button it's the button at first, so it's there from the start
                         alpha = if (button != null) 1f else (grown / ShowsBy).coerceAtMost(1f)
-                        button?.touch?.let { scale *= 1f + PressSwell * it.press * (1f - grown) }
+                        button?.touch?.let { scale *= 1f + pressSwell() * it.press * (1f - grown) }
                     }
                     PopupGrow.Scale -> {
                         scale = lerp(ScaleFrom, 1f, open)
@@ -268,6 +274,10 @@ internal fun PopupPanelFrame(
                     translationX += pull.x * PullFollow
                     translationY += pull.y * PullFollow
                 }
+                menu.slide?.lean(size)?.let {
+                    translationX += it.x
+                    translationY += it.y
+                }
                 if (size.width > 0f && size.height > 0f) {
                     transformOrigin = TransformOrigin(start.center.x / size.width, start.center.y / size.height)
                 }
@@ -280,6 +290,7 @@ internal fun PopupPanelFrame(
             .pointerInput(Unit) {}
             .then(
                 when {
+                    menu.slide != null -> Modifier.menuSlide(menu.slide, touch, enabled = free, scrolls = { geometry.isFull }) { haptics.play(HapticCue.TICK) }
                     touch == null -> Modifier
                     held != null -> Modifier.liquidDrag(touch, enabled = free, most = HeldPull, onStart = { card.leads = false }) {}
                     else -> Modifier.liquidDrag(touch, enabled = free) { if (!frame.locked) state.dismissFromOutside() }
@@ -292,6 +303,7 @@ internal fun PopupPanelFrame(
     ) {
         val surface = if (button?.bare == true) Modifier.matchParentSize().graphicsLayer { alpha = eased((1f - frame.offset) / BareBy) } else Modifier.matchParentSize()
         PopupSurface(popup, frame.surface, glass, geometry, { 1f - frame.offset }, touch, { covered() >= 1f }, surface)
+        menu.slide?.let { MenuSlideLight(it, menu.color(look.rows.press) ?: Color.Transparent, with(LocalDensity.current) { look.rows.round.toPx() }, Modifier.matchParentSize()) }
         PopupBody(frame, menu, geometry) { contentAlpha(1f - frame.offset) }
         if (button != null) PopupIcon(button, look, geometry, { 1f - frame.offset }, Modifier.matchParentSize())
         PopupRim(popup, geometry, { 1f - frame.offset }, Modifier.matchParentSize())
@@ -488,3 +500,4 @@ private const val CloseFaster = 1.25f
 private const val PullLonger = 0.7f
 private const val PullThinner = 0.3f
 private const val PullFollow = 0.35f
+private const val SlideSettle = 0.86f

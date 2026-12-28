@@ -44,6 +44,8 @@ data class SkinBar(
     val collapse: BarCollapseConfig? = null,
     /** when true, lets a glass shader's lifted selection lens bulge outside the bar's pill clip */
     val pillOverflow: Boolean = false,
+    /** the page darkens towards the bottom of the screen behind the bar */
+    val shade: Boolean = true,
     /** room between the bar's round ends and its first and last tab, null for mochy's own */
     val ends: Dp? = null,
     /** how much bigger the whole bar gets while a finger is on it, 0.04 is 4 percent; null keeps mochy's little press */
