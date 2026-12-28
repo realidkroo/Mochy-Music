@@ -93,6 +93,7 @@ class App : Application(), SingletonImageLoader.Factory {
         // the folders a move to another drive left behind, cleared once nothing has them open
         com.mochyy.mochymusic.playback.StoragePlaces.cleanUpLeftovers(this)
         super.onCreate()
+        if (isMainProcess(this)) com.mochyy.mochymusic.utils.ShaderKeep.restore(this)
 
         AppLanguage.initialize(this)
         CrashHandler.install(this)

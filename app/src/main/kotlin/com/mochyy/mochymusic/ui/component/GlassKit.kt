@@ -165,7 +165,7 @@ internal fun android.graphics.Canvas.drawGlassNode(node: Any) {
 }
 
 @RequiresApi(Build.VERSION_CODES.Q)
-private fun damageNode(width: Int, height: Int): Any =
+internal fun damageNode(width: Int, height: Int): Any =
     RenderNode("DamageBoundary").apply {
         setPosition(0, 0, width, height)
         // the renderer only bounds a change by a node's size when the node clips to it, compose's own layers clip by outline so any change in them counted as the whole screen
@@ -185,7 +185,7 @@ private fun android.graphics.Canvas.drawDamageNode(node: Any) {
     drawRenderNode(node as RenderNode)
 }
 
-// keeps whatever animates inside from counting as a change to the rest of the screen, recorded into a node that clips to its bounds so only this rectangle is dirtied, so only use it where nothing draws outside
+// keeps whatever moves inside as a layer (place, scale, fade) from counting as a change to the rest of the screen, so only use it where nothing draws outside; something drawn anew every frame needs loopPaint, compose repaints the window for that whatever is around it
 fun Modifier.damageBoundary(): Modifier =
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
         this
@@ -477,6 +477,8 @@ internal fun DownscaledBlur(
                         }
                 } else Modifier
             )
+            // without its own bounds a blur that follows something small repaints the whole window along with itself
+            .damageBoundary()
     ) {
         androidx.compose.foundation.Canvas(
             modifier = Modifier
