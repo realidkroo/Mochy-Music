@@ -70,6 +70,30 @@ class AutoEqTest {
     }
 
     @Test
+    fun `a result without a measured curve gets it from AutoEq's correction`() {
+        val measured = xm5()
+        val csv = AutoEqRepository.curveFromGraphicEq(resource("Sony WH-1000XM5 GraphicEQ.txt"))
+        val m = AutoEqRepository.parseMeasurement(measured.entry, csv, resource("Sony WH-1000XM5 ParametricEQ.txt"))
+        assertEquals(127, m.frequencies.size)
+        assertEquals(20.0, m.frequencies.first(), 0.01)
+        assertEquals(9.9, m.raw.first(), 0.001)
+        assertSame(m.preset, AutoEqFitter.correction(m, AutoEqTuning()))
+
+        // tuning it by hand has to correct the real headphone about as well as with the measured curve
+        val tuning = AutoEqTuning(bands = 8)
+        val before = residual(measured, ParametricEQ(0.0, emptyList()))
+        val withCurve = residual(measured, AutoEqFitter.correction(measured, tuning))
+        val without = residual(measured, AutoEqFitter.correction(m, tuning))
+        println("residual dB rms: none %.2f, with the curve %.2f, without %.2f".format(before, withCurve, without))
+        assertTrue("$without should be near $withCurve", without < withCurve + 0.5)
+    }
+
+    @Test(expected = java.io.IOException::class)
+    fun `an unreadable correction is an error, not an empty curve`() {
+        AutoEqRepository.curveFromGraphicEq("404: Not Found")
+    }
+
+    @Test
     fun `default tuning uses AutoEq's fit untouched`() {
         val m = xm5()
         assertSame(m.preset, AutoEqFitter.correction(m, AutoEqTuning()))

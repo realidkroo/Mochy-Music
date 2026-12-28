@@ -93,7 +93,14 @@ class AutoEqRepository @Inject constructor(
         val folder = entry.path.substringAfterLast('/')
         val base = "$ResultsBase/" + entry.path.split('/').joinToString("/") { Uri.encode(it) }
         val cacheKey = entry.path.hashCode().toUInt().toString(16)
-        val csv = cached("$cacheKey.csv") { download("$base/${Uri.encode("$folder.csv")}") }
+        val csv = cached("$cacheKey.csv") {
+            try {
+                download("$base/${Uri.encode("$folder.csv")}")
+            } catch (e: NotInDatabase) {
+                // crinacle's results, almost a quarter of the list, come without the measured curve
+                curveFromGraphicEq(download("$base/${Uri.encode("$folder GraphicEQ.txt")}"))
+            }
+        }
         val txt = cached("$cacheKey.txt") { download("$base/${Uri.encode("$folder ParametricEQ.txt")}") }
         parseMeasurement(entry, csv, txt)
     }
@@ -107,10 +114,14 @@ class AutoEqRepository @Inject constructor(
     private fun download(url: String): String {
         val request = Request.Builder().url(url).header("User-Agent", "Mochy").build()
         client.newCall(request).execute().use { response ->
+            if (response.code == 404) throw NotInDatabase(url)
             if (!response.isSuccessful) throw IOException("AutoEq ${response.code} for $url")
             return response.body?.string() ?: throw IOException("Empty AutoEq response")
         }
     }
+
+    /** the server answered and has no such file, unlike a connection that failed */
+    private class NotInDatabase(url: String) : IOException("AutoEq has no $url")
 
     companion object {
         private const val Tag = "AutoEq"
@@ -156,6 +167,18 @@ class AutoEqRepository @Inject constructor(
                 .groupBy { it.name }
                 .map { (name, list) -> AutoEqModel(name, list) }
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+        }
+
+        /** autoeq's own correction turned around is how far the headphone is from its target, so it stands in for the measured curve with the target as a flat line */
+        internal fun curveFromGraphicEq(text: String): String {
+            val rows = text.substringAfter("GraphicEQ:", "").split(';').mapNotNull { point ->
+                val cells = point.trim().split(' ')
+                val f = cells.getOrNull(0)?.toDoubleOrNull() ?: return@mapNotNull null
+                val gain = cells.getOrNull(1)?.toDoubleOrNull() ?: return@mapNotNull null
+                "$f,${-gain},0.0"
+            }
+            if (rows.isEmpty()) throw IOException("Unreadable AutoEq correction")
+            return rows.joinToString("\n", prefix = "frequency,raw,target\n")
         }
 
         internal fun parseMeasurement(entry: AutoEqEntry, csv: String, txt: String): AutoEqMeasurement {
