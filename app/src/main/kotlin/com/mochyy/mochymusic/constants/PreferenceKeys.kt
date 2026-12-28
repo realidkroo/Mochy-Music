@@ -1545,6 +1545,10 @@ val DonateOpenPromptAtKey = longPreferencesKey("donateOpenPromptAt")
 // one-off lyrics cache clears (App.kt). raise LyricsCacheWipeGeneration to clear it again in a later release
 val LyricsCacheWipeKey = intPreferencesKey("lyricsCacheWipe")
 const val LyricsCacheWipeGeneration = 1
+
+// same, but only for the saved "no lyrics" answers. raise it when the lyrics sources got better so those songs are asked again
+val LyricsMissWipeKey = intPreferencesKey("lyricsMissWipe")
+const val LyricsMissWipeGeneration = 1
 val DiscordCanvasFpsKey = intPreferencesKey("discordPresenceCanvasFps")
 val DiscordCanvasSizeKey = intPreferencesKey("discordPresenceCanvasSize")
 
