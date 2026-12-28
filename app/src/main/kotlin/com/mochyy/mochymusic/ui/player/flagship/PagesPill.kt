@@ -65,8 +65,6 @@ import com.mochyy.mochymusic.ui.player.smoothstepF
 import com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction
 import kotlinx.coroutines.flow.collectLatest
 import com.mochyy.mochymusic.ui.component.RemoteFocus
-import com.mochyy.mochymusic.ui.component.LocalBackdropTint
-import com.mochyy.mochymusic.ui.component.drawTinted
 
 // the page's clip starts as the pill's round ends and squares off as it fills the screen, no outline
 internal val FlagshipPillLook = PlayerCardLook(PillHeight / 2, 0f, 0f, 0f, 0f, 0.dp)
@@ -74,7 +72,7 @@ internal val FlagshipPillLook = PlayerCardLook(PillHeight / 2, 0f, 0f, 0f, 0f, 0
 internal val PillIconSize = 12.5.dp
 
 // the half whose page is open, a touch brighter
-private val PillLit = Color.White.copy(alpha = 0.28f)
+private val PillLit = Color.White.copy(alpha = 0.2f)
 
 // the button coming away from the pill runs on its own clock, the page's spring is far too quick at its start
 private val PillAwaySpec by curved(MotionGroup.TABS) { MotionGroup.TABS.tween<Float>(durationMillis = 180, easing = FastOutSlowInEasing) }
@@ -145,7 +143,6 @@ internal fun PagesPill(
     val queueLit = isActive(PlayerMenuAction.QUEUE)
     val lyricsLabel = stringResource(R.string.flagship_lyrics)
     val queueLabel = stringResource(R.string.flagship_queue)
-    val backdropTint = LocalBackdropTint.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -164,13 +161,12 @@ internal fun PagesPill(
                     val top = (size.height - visualHeight) / 2f
                     val inner = visualHeight / 2f * split
                     // lyrics is the start half, queue the end half that meets the bar's edge
-                    val tint = backdropTint?.invoke() ?: 0f
                     val startOnLeft = layoutDirection == LayoutDirection.Ltr
                     val toEnd = if (startOnLeft) half else -half
                     val startRect = Rect(if (startOnLeft) 0f else half, top, if (startOnLeft) half else size.width, top + visualHeight)
                     val endRect = startRect.translate(toEnd, 0f)
-                    pillHalf(lyricsPath, startRect.translate(toEnd * lyricsSlide(), 0f), startOnLeft, visualHeight / 2f, inner, shown(PlayerPage.LYRICS), lyricsLit, tint)
-                    pillHalf(queuePath, endRect, !startOnLeft, visualHeight / 2f, inner, shown(PlayerPage.QUEUE), queueLit, tint)
+                    pillHalf(lyricsPath, startRect.translate(toEnd * lyricsSlide(), 0f), startOnLeft, visualHeight / 2f, inner, shown(PlayerPage.LYRICS), lyricsLit)
+                    pillHalf(queuePath, endRect, !startOnLeft, visualHeight / 2f, inner, shown(PlayerPage.QUEUE), queueLit)
                     val line = 0.38f * (1f - split)
                     if (line > 0.002f) {
                         drawRect(
@@ -217,20 +213,19 @@ internal fun PagesPill(
 private fun PlayerPage.pillIndex(): Int = if (this == PlayerPage.QUEUE) 1 else 0
 
 // one half of the pages pill, small and faint while it's still coming back
-private fun DrawScope.pillHalf(path: Path, rect: Rect, onLeft: Boolean, outer: Float, inner: Float, shown: Float, lit: Boolean, tint: Float) {
+private fun DrawScope.pillHalf(path: Path, rect: Rect, onLeft: Boolean, outer: Float, inner: Float, shown: Float, lit: Boolean) {
     if (shown <= 0.002f) return
     val grow = 0.7f + 0.3f * shown
     val uniformCorners = kotlin.math.abs(outer - inner) < 0.5f
     if (!uniformCorners) path.setPillHalf(rect, outer, inner, onLeft)
-    val fill = if (lit) PillLit else PillFill
     scale(grow, grow, rect.center) {
-        // the cover's colour goes along with the fill, or a half that has faded out would still light up what's behind it
-        drawTinted(fill.copy(alpha = fill.alpha * shown), tint * shown) { color, blend ->
-            if (uniformCorners) {
-                drawRoundRect(color, rect.topLeft, rect.size, CornerRadius(outer, outer), blendMode = blend)
-            } else {
-                drawPath(path, color, blendMode = blend)
-            }
+        if (uniformCorners) {
+            val radius = CornerRadius(outer, outer)
+            drawRoundRect(PillFill.copy(alpha = PillFill.alpha * shown), rect.topLeft, rect.size, radius)
+            if (lit) drawRoundRect(PillLit.copy(alpha = PillLit.alpha * shown), rect.topLeft, rect.size, radius)
+        } else {
+            drawPath(path, PillFill.copy(alpha = PillFill.alpha * shown))
+            if (lit) drawPath(path, PillLit.copy(alpha = PillLit.alpha * shown))
         }
     }
 }
@@ -289,8 +284,6 @@ internal fun FlagshipPillMorphSurface(
     transition: PlayerPageTransition,
     morph: CardMorphState,
     modifier: Modifier = Modifier,
-    // how much of the cover's colour the half it grows out of has
-    tint: (() -> Float)? = null,
 ) {
     val active by remember {
         derivedStateOf {
@@ -318,12 +311,11 @@ internal fun FlagshipPillMorphSurface(
                     val r = expandingCardRect(from, size.width, size.height, e)
                     // starts exactly as the half it left, then rounds off and fades as it fills the screen
                     val outer = mixF(from.height / 2f, 0f, t)
-                    val kept = 1f - smoothstepF(t / 0.55f)
-                    val fill = PillFill.alpha * kept
+                    val fill = PillFill.alpha * (1f - smoothstepF(t / 0.55f))
                     if (fill > 0.002f) {
                         // its inner side, square where it touched the other half, rounds off as it pulls away
                         path.setPillHalf(r, outer, outer * smoothstepF(t / 0.3f), pillHalfOnLeft(page, layoutDirection))
-                        drawTinted(Color.White.copy(alpha = fill), (tint?.invoke() ?: 0f) * kept) { color, blend -> drawPath(path, color, blendMode = blend) }
+                        drawPath(path, Color.White.copy(alpha = fill))
                     }
 
                     val iconAlpha = 1f - smoothstepF(t / 0.5f)

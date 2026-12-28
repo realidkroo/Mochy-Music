@@ -21,6 +21,7 @@ import coil3.request.crossfade
 import coil3.request.transformations
 import coil3.size.Size as CoilSize
 import coil3.toBitmap
+import com.mochyy.mochymusic.ui.player.customize.CoverPlace
 import com.mochyy.mochymusic.ui.utils.resize
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -53,6 +54,8 @@ internal fun CoverReflection(
     modifier: Modifier = Modifier,
     // the new flagship's: kept whole all the way down, the cover's own picture blurred under the controls
     steady: Boolean = false,
+    // how far the cover's top is pulled down, its mirror goes along
+    drop: () -> Float = { 0f },
 ) {
     if (url == null) return
     val picture = rememberReflectionPicture(url)
@@ -62,7 +65,7 @@ internal fun CoverReflection(
             val bitmap = picture ?: return@drawBehind
             val a = alpha().coerceIn(0f, 1f)
             if (a <= 0.004f) return@drawBehind
-            mesh.draw(this, bitmap, coverHeight(), magnify(), a, steady)
+            mesh.draw(this, bitmap, coverHeight(), magnify(), a, steady, drop())
         },
     )
 }
@@ -93,8 +96,9 @@ private class ReflectionMesh {
     private val verts = FloatArray((MeshRows + 1) * 2 * 2)
     private val colors = IntArray((MeshRows + 1) * 2)
     private val paint = android.graphics.Paint().apply { isFilterBitmap = true }
+    private val place = CoverPlace()
 
-    fun draw(scope: DrawScope, bitmap: Bitmap, coverHeight: Float, magnify: Float, alpha: Float, steady: Boolean): Unit = with(scope) {
+    fun draw(scope: DrawScope, bitmap: Bitmap, coverHeight: Float, magnify: Float, alpha: Float, steady: Boolean, drop: Float): Unit = with(scope) {
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f || coverHeight <= 0f) return
@@ -103,19 +107,15 @@ private class ReflectionMesh {
 
         // the cover crops its picture to fill its box, so the mirror crops the same way, then zooms with it
         val fit = max(w / bw, coverHeight / bh)
-        val srcLeft = (bw - w / fit) / 2f
-        val srcBottom = (bh + coverHeight / fit) / 2f
-        val scale = fit * magnify
+        place.set(bw * fit, bh * fit, 0f, 0f, w, coverHeight, drop)
 
         for (row in 0..MeshRows) {
-            val v = bh * row / MeshRows
             // flipped: the cover's bottom row sits at the top, and rows further up the picture go further down
-            val y = (srcBottom - v) * scale
+            val y = (coverHeight - place.top - place.height * row / MeshRows) * magnify
             val fade = if (steady) alpha else fadeAt(y / h) * alpha
             val colour = android.graphics.Color.argb((fade * 255f).roundToInt().coerceIn(0, 255), 255, 255, 255)
             for (col in 0..1) {
-                val u = bw * col
-                val x = w / 2f + ((u - srcLeft) * fit - w / 2f) * magnify
+                val x = w / 2f + (place.left + place.width * col - w / 2f) * magnify
                 val i = row * 2 + col
                 verts[i * 2] = x
                 verts[i * 2 + 1] = y

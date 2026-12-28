@@ -995,6 +995,11 @@ val DefaultPlayerCoverStyle: PlayerCoverStyle
         PlayerCoverStyle.SQUARED
     }
 
+// the full cover's two ways: a square until the song's animated cover is up and then edge to edge, or edge to edge for every song
+enum class FullCoverMode { ADAPTIVE, ALWAYS_FULL }
+
+val FullCoverModeKey = stringPreferencesKey("fullCoverMode")
+
 val ShowBigDiscStylesKey = booleanPreferencesKey("showBigDiscStyles")
 
 val DiscRotatingAnimationKey = booleanPreferencesKey("discRotatingAnimation")
@@ -1003,8 +1008,8 @@ val DiscRealisticModeKey = booleanPreferencesKey("discRealisticMode")
 
 val DiscNameKey = stringPreferencesKey("discName")
 
-/** how far the squared and edge to edge covers fill their box: 1 crops to fill it, 0 shows the whole picture */
-val PlayerCoverZoomKey = floatPreferencesKey("playerCoverZoom")
+// how far the full cover's top was pulled down in the editor, in dp
+val PlayerCoverDropKey = floatPreferencesKey("playerCoverDrop")
 
 enum class PlayerTextContent {
     MUSIC_NAME,

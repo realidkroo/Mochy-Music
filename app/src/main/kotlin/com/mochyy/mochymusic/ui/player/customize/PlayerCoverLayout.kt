@@ -24,6 +24,10 @@ data class CoverArtBox(val x: Dp, val y: Dp, val width: Dp, val height: Dp)
 /** [CoverArtBox] in plain numbers, in whatever unit it was worked out in. */
 class CoverBoxF(val x: Float, val y: Float, val width: Float, val height: Float)
 
+/** how tall the full cover is on a screen this tall, with the controls moved by [offset] */
+internal fun coverRegion(height: Float, offset: Float): Float =
+    (height * CoverRegionFraction + offset).coerceIn(height * MinCoverRegionFraction, height * MaxCoverRegionFraction)
+
 // the cover's box with its region's bottom moved by the offset from where it usually is, every size in one unit with the unit being 1dp in it, the edge to edge cover is the region itself so it zooms the picture in and out, a boxed cover scales with the region from half its size up to a 12dp margin and always fits under the status bar, and at offset 0 this is exactly the player's usual cover
 fun coverArtBoxF(
     boxed: Boolean,
@@ -33,15 +37,14 @@ fun coverArtBoxF(
     unit: Float,
     offset: Float = 0f,
 ): CoverBoxF {
-    val usualRegion = height * CoverRegionFraction
-    val region = (usualRegion + offset).coerceIn(height * MinCoverRegionFraction, height * MaxCoverRegionFraction)
+    val region = coverRegion(height, offset)
     if (!boxed) return CoverBoxF(0f, 0f, width, region)
 
     val top = statusTop + 16f * unit
     // never bigger than the room above the controls, or a squarish screen pushes the cover into them
     val maxSide = (region - top - 8f * unit).coerceAtLeast(0f)
     val usualSide = (width - StageInsetDp * unit * 2f).coerceIn(0f, maxSide)
-    var side = (usualSide * region / usualRegion).coerceAtMost(maxSide)
+    var side = (usualSide * region / (height * CoverRegionFraction)).coerceAtMost(maxSide)
     if (offset > 0f) side = side.coerceAtMost(minOf(maxSide, maxOf(usualSide, width - MinStageInsetDp * unit * 2f)))
     if (offset < 0f) side = side.coerceAtMost(maxSide.coerceAtLeast(usualSide * 0.5f))
     val y = ((region - side) / 2f).coerceAtLeast(top)

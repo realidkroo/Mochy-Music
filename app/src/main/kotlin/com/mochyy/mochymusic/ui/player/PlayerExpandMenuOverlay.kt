@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -45,7 +44,6 @@ import androidx.media3.common.Player
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.PlayerHorizontalPadding
 import com.mochyy.mochymusic.ui.component.BlurEffectCache
-import com.mochyy.mochymusic.ui.component.LocalBackdropTint
 import com.mochyy.mochymusic.ui.motion.MotionGroup
 import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.motion.tween
@@ -87,8 +85,6 @@ internal fun ExpandMenuOverlay(
     screenHeight: Dp,
     controlsDrawShift: Dp,
     modifier: Modifier = Modifier,
-    // the row's own tint, so the chevron looks the same as it changes hands
-    chevronTint: (() -> Float)? = null,
 ) {
     val isVisible = visible()
     var isRendered by remember { mutableStateOf(false) }
@@ -265,7 +261,7 @@ internal fun ExpandMenuOverlay(
                             }
 
                             val iconTint = if (isToggled) Color.White else Color.White.copy(alpha = 0.85f)
-                            val containerColor = if (isToggled) Color.White.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.16f)
+                            val containerColor = if (isToggled) ButtonLit else ButtonFill
 
                             if (!fromLeft) label()
                             PressScaleActionButton(
@@ -306,13 +302,11 @@ internal fun ExpandMenuOverlay(
                 },
             ),
         ) {
-            CompositionLocalProvider(LocalBackdropTint provides chevronTint) {
-                OverlayChevron(
-                    open = isVisible,
-                    onClick = onDismiss,
-                    size = if (fromLeft) chevronSizeDp else 34.dp,
-                )
-            }
+            OverlayChevron(
+                open = isVisible,
+                onClick = onDismiss,
+                size = if (fromLeft) chevronSizeDp else 34.dp,
+            )
         }
     }
 }
@@ -330,7 +324,7 @@ private fun OverlayChevron(open: Boolean, onClick: () -> Unit, size: Dp) {
         animationSpec = MotionGroup.SHEETS.spring(dampingRatio = 0.78f, stiffness = 320f),
     )
     val overlayChevronBgColor by animateColorAsState(
-        targetValue = if (open) Color.White.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.15f),
+        targetValue = if (open) ButtonLit else ButtonFill,
         label = "overlayChevronBgColor",
         animationSpec = MotionGroup.SHEETS.tween(durationMillis = 280, easing = FastOutSlowInEasing),
     )
