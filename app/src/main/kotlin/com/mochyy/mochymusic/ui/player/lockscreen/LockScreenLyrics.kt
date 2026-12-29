@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -72,7 +73,9 @@ import com.mochyy.mochymusic.ui.player.rememberShownLyric
 import com.mochyy.mochymusic.ui.player.smoothstepF
 import com.mochyy.mochymusic.ui.player.splitBackingVocal
 import com.mochyy.mochymusic.ui.player.tickerSlot
+import com.mochyy.mochymusic.ui.player.styles.isRtlText
 import com.mochyy.mochymusic.ui.player.usesAgentAlignment
+import com.mochyy.mochymusic.ui.player.spacedFor
 import com.mochyy.mochymusic.ui.player.withLetterMotionFeatures
 import com.mochyy.mochymusic.ui.player.styles.LivePosition
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
@@ -251,7 +254,6 @@ internal fun LockScreenFlowingLyrics(
                             lineEndMs = LyricsUtils.lineEndMs(lines, current.index),
                             positionProvider = positionProvider,
                             alignment = align,
-                            mirrored = mirrored,
                             motionStyle = motionStyle,
                             waveEnabled = waveEnabled,
                             highBloom = highBloom,
@@ -279,6 +281,7 @@ internal fun LockScreenFlowingLyrics(
                             bloom = waveEnabled,
                             highBloom = highBloom,
                             alignment = align,
+                            mirrored = mirrored,
                             modifier = Modifier.graphicsLayer {
                                 scaleX = 0.42f
                                 scaleY = 0.42f
@@ -311,7 +314,6 @@ private fun LockActiveFlowLine(
     lineEndMs: Long,
     positionProvider: () -> Long,
     alignment: LyricsAlignment,
-    mirrored: Boolean,
     motionStyle: LyricsMotionStyle,
     waveEnabled: Boolean,
     highBloom: Boolean,
@@ -348,7 +350,7 @@ private fun LockActiveFlowLine(
                 hasOverflow = overflow > 0f
                 val target = when {
                     overflow <= 0f -> 0f
-                    karaoke -> (probe.headX - viewport.floatValue * LockSweepKeepFraction).coerceIn(0f, overflow)
+                    karaoke -> (probe.travelled - viewport.floatValue * LockSweepKeepFraction).coerceIn(0f, overflow)
                     else -> {
                         val span = (lineEndMs - entry.time).coerceAtLeast(1L).toFloat()
                         val through = (positionProvider() - entry.time) / span
@@ -375,9 +377,11 @@ private fun LockActiveFlowLine(
         }
     }
 
+    // a long line shows the end it's read from first and slides toward its other end
+    val rtlText = remember(text) { isRtlText(text) }
     val overflows = probe.textWidth > viewport.floatValue + 0.5f
     val containerAlign = if (overflows) {
-        if (mirrored) Alignment.CenterEnd else Alignment.CenterStart
+        if (rtlText) AbsoluteAlignment.CenterRight else AbsoluteAlignment.CenterLeft
     } else {
         boxAlignmentFor(alignment)
     }
@@ -395,12 +399,12 @@ private fun LockActiveFlowLine(
                 val overflow = (probe.textWidth - size.width).coerceAtLeast(0f)
                 if (overflow <= 0f) return@drawWithContent
                 val fade = LockEdgeFade.toPx()
-                val left = if (mirrored) {
+                val left = if (rtlText) {
                     ((overflow - scroll.floatValue) / fade).coerceIn(0f, 1f)
                 } else {
                     (scroll.floatValue / fade).coerceIn(0f, 1f)
                 }
-                val right = if (mirrored) {
+                val right = if (rtlText) {
                     (scroll.floatValue / fade).coerceIn(0f, 1f)
                 } else {
                     ((overflow - scroll.floatValue) / fade).coerceIn(0f, 1f)
@@ -421,14 +425,14 @@ private fun LockActiveFlowLine(
             modifier = Modifier
                 .wrapContentWidth(
                     align = if (overflows) {
-                        if (mirrored) Alignment.End else Alignment.Start
+                        if (rtlText) AbsoluteAlignment.Right else AbsoluteAlignment.Left
                     } else {
                         horizontalAlignmentFor(alignment)
                     },
                     unbounded = true,
                 )
                 .graphicsLayer {
-                    translationX = if (mirrored) scroll.floatValue else -scroll.floatValue
+                    translationX = if (rtlText) scroll.floatValue else -scroll.floatValue
                 },
         ) {
             if (karaoke) {
@@ -456,7 +460,7 @@ private fun LockActiveFlowLine(
                         fontSize = LockActiveFontSize,
                         lineHeight = LockActiveLineHeight,
                         letterSpacing = (-0.02).em,
-                    ).withLetterMotionFeatures(motionStyle.risesWords),
+                    ).withLetterMotionFeatures(motionStyle.risesWords).spacedFor(text),
                     fontWeight = FontWeight.Bold,
                     color = Color.White.copy(alpha = if (dim) 0.55f else 1f),
                     maxLines = 1,
@@ -583,7 +587,7 @@ private fun LockSubLyricLine(
                 lineHeight = LockSubLineHeight,
                 letterSpacing = (-0.01).em,
                 color = Color.White,
-            ),
+            ).spacedFor(text),
             onTextLayout = { textWidth.floatValue = it.size.width.toFloat() },
             modifier = Modifier
                 .fillMaxWidth()

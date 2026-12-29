@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import com.mochyy.mochymusic.ui.player.MinInterludeGapMs
+import com.mochyy.mochymusic.ui.player.spacedFor
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -529,7 +530,7 @@ private fun measureLine(
             color = color,
             textAlign = align,
             textMotion = TextMotion.Animated,
-        )
+        ).spacedFor(text)
         val layout = measurer.measure(
             text = text,
             style = style,
@@ -543,7 +544,7 @@ private fun measureLine(
     val lineHeightBudget = (maxHeight - subsHeight).coerceAtLeast(maxHeight * 0.45f)
 
     val scales = wordScales(words.map { it.text })
-    fun style(i: Int, base: Float) = posterType(with(density) { (base * scales[i]).toSp() }, FontWeight.Bold).copy(color = color)
+    fun style(i: Int, base: Float) = posterType(with(density) { (base * scales[i]).toSp() }, FontWeight.Bold).copy(color = color).spacedFor(words[i].text)
     var base = basePx
     var attempt = 0
     while (true) {

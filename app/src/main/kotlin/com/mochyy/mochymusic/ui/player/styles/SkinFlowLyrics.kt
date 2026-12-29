@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +35,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextLayoutResult
@@ -58,6 +58,8 @@ import com.mochyy.mochymusic.lyrics.LyricsEntry
 import com.mochyy.mochymusic.lyrics.LyricsUtils
 import com.mochyy.mochymusic.modules.skin.SkinAlign
 import com.mochyy.mochymusic.modules.skin.SkinBlock
+import com.mochyy.mochymusic.ui.player.lyricsReadRtl
+import com.mochyy.mochymusic.ui.player.spacedFor
 import com.mochyy.mochymusic.ui.component.BlurEffectCache
 import com.mochyy.mochymusic.utils.rememberPreference
 import kotlin.math.floor
@@ -156,11 +158,9 @@ internal fun FlowLyricsView(
     val elementBlur by rememberPreference(ElementBlurKey, defaultValue = true)
     val allowBlur = !disableBlur && elementBlur && !com.mochyy.mochymusic.ui.theme.LookTheme.noBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val blank = remember(prefix) { " ".repeat(prefix.length) }
-    val origin = when (align) {
-        SkinAlign.Start -> TransformOrigin(0f, 0.5f)
-        SkinAlign.Center -> TransformOrigin(0.5f, 0.5f)
-        SkinAlign.End -> TransformOrigin(1f, 0.5f)
-    }
+    val rtl = remember(lines) { lyricsReadRtl(lines) }
+    val textAlign = align.lyricTextAlign(rtl)
+    val origin = align.lyricOrigin(rtl)
     val fadeModifier = if (!edgeFade) Modifier else Modifier
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
@@ -224,12 +224,13 @@ internal fun FlowLyricsView(
             ) {
                 Text(
                     text = text,
+                    style = LocalTextStyle.current.spacedFor(text),
                     color = resolvedColor,
                     fontSize = fontSize,
                     fontWeight = weight ?: if (sung) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    textAlign = align.textAlign,
+                    textAlign = textAlign,
                     onTextLayout = { layoutHolder.result = it },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -246,7 +247,12 @@ internal fun FlowLyricsView(
                                     val box = result.getBoundingBox(text.lastIndex)
                                     val cursorW = (box.height * 0.48f).coerceAtLeast(4f)
                                     val gapPx = (box.height * 0.22f).coerceAtLeast(2f)
-                                    val left = (box.right + gapPx).coerceAtMost((size.width - cursorW).coerceAtLeast(0f))
+                                    // after the last letter, which is on its left in a right to left line
+                                    val left = if (result.getParagraphDirection(text.lastIndex) == ResolvedTextDirection.Rtl) {
+                                        (box.left - gapPx - cursorW).coerceAtLeast(0f)
+                                    } else {
+                                        (box.right + gapPx).coerceAtMost((size.width - cursorW).coerceAtLeast(0f))
+                                    }
                                     drawRect(
                                         color = resolvedColor,
                                         topLeft = androidx.compose.ui.geometry.Offset(left, box.top + box.height * 0.1f),
@@ -263,12 +269,13 @@ internal fun FlowLyricsView(
                     if (sub != null) {
                         Text(
                             text = sub,
+                            style = LocalTextStyle.current.spacedFor(sub),
                             color = activeColor.copy(alpha = 0.72f),
                             fontSize = (fontSize.value * 0.78f).coerceAtLeast(10f).sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            textAlign = align.textAlign,
+                            textAlign = textAlign,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }

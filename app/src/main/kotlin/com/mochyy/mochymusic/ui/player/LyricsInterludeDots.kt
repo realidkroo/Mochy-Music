@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -27,6 +28,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import kotlinx.coroutines.delay
@@ -44,6 +47,10 @@ const val MinInterludeGapMs = 4_000L
 private val RowHeight = 56.dp
 
 private val DotSize = 12.dp
+
+/** The first dot's width, for finding where the dots start. */
+internal val FirstDotWidth = DotSize
+
 private val DotGap = 7.dp
 
 private const val RestAlpha = 0.3f
@@ -79,6 +86,8 @@ fun LyricsInterludeDots(
     visible: Boolean = true,
     // follows the voice that's about to sing
     alignment: LyricsAlignment = LyricsAlignment.CENTER,
+    // the lyrics read the other way from the app, so the dots light up that way too
+    mirrored: Boolean = false,
     // has to be the recenter scroll's curve, so the collapse and the scroll are one motion
     collapseEasing: androidx.compose.animation.core.Easing = LyricsRecenterEasing,
     // the lyrics' shader setting, so the dots glow exactly when the sung words do
@@ -90,6 +99,8 @@ fun LyricsInterludeDots(
     // the row's own frame, so the first dot can say where it sits inside it
     val rowCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val span = (endMs - startMs).coerceAtLeast(1L)
+
+    val rtl = (LocalLayoutDirection.current == LayoutDirection.Rtl) != mirrored
 
     // written in a frame callback and read in layers and draws, so the clock never recomposes anything
     val fills = remember { Array(DotCount) { mutableFloatStateOf(0f) } }
@@ -177,50 +188,52 @@ fun LyricsInterludeDots(
             LyricsAlignment.END -> Arrangement.End
         },
     ) {
-        Row(
-            modifier = Modifier
-                .layerBleed(GlowRoom)
-                .sweepBloom(highBloom) {
-                    if (!bloom) return@sweepBloom null
-                    dotsGlow(glows, finale.floatValue, height.value.coerceIn(0f, 1f))
-                }
-                .padding(GlowRoom),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            repeat(DotCount) { index ->
-                Spacer(
-                    modifier = Modifier
-                        .size(DotSize)
-                        .then(
-                            if (index == 0 && onDotsStart != null) {
-                                // before the dot's own bob, so the point the card flies to holds still
-                                Modifier.onPlaced { dot ->
-                                    val row = rowCoords[0]
-                                    if (row != null && row.isAttached) {
-                                        val at = row.localPositionOf(dot, Offset.Zero)
-                                        onDotsStart(Offset(at.x, at.y + dot.size.height / 2f))
+        CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+            Row(
+                modifier = Modifier
+                    .layerBleed(GlowRoom)
+                    .sweepBloom(highBloom) {
+                        if (!bloom) return@sweepBloom null
+                        dotsGlow(glows, rtl, finale.floatValue, height.value.coerceIn(0f, 1f))
+                    }
+                    .padding(GlowRoom),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(DotCount) { index ->
+                    Spacer(
+                        modifier = Modifier
+                            .size(DotSize)
+                            .then(
+                                if (index == 0 && onDotsStart != null) {
+                                    // before the dot's own bob, so the point the card flies to holds still
+                                    Modifier.onPlaced { dot ->
+                                        val row = rowCoords[0]
+                                        if (row != null && row.isAttached) {
+                                            val at = row.localPositionOf(dot, Offset.Zero)
+                                            onDotsStart(Offset(at.x, at.y + dot.size.height / 2f))
+                                        }
                                     }
+                                } else {
+                                    Modifier
                                 }
-                            } else {
-                                Modifier
+                            )
+                            .graphicsLayer {
+                                // the dot keeps its size as it lights, only the pop-in on arrival scales it
+                                val pop = pops[index].value
+                                scaleX = pop
+                                scaleY = pop
+                                alpha = (RestAlpha + (1f - RestAlpha) * fills[index].floatValue) * pop.coerceIn(0f, 1f)
+                                val phase = clockMs.longValue / BobPeriodMs * 2f * PI.toFloat() - index * BobPhaseStep
+                                translationY = sin(phase) * BobHeight.toPx()
                             }
-                        )
-                        .graphicsLayer {
-                            // the dot keeps its size as it lights, only the pop-in on arrival scales it
-                            val pop = pops[index].value
-                            scaleX = pop
-                            scaleY = pop
-                            alpha = (RestAlpha + (1f - RestAlpha) * fills[index].floatValue) * pop.coerceIn(0f, 1f)
-                            val phase = clockMs.longValue / BobPeriodMs * 2f * PI.toFloat() - index * BobPhaseStep
-                            translationY = sin(phase) * BobHeight.toPx()
-                        }
-                        // read in draw so the per-frame fill never recomposes the row
-                        .drawBehind {
-                            val fill = fills[index].floatValue
-                            drawCircle(Color.White.copy(alpha = 0.75f + 0.25f * fill), size.minDimension / 2f)
-                        }
-                )
-                if (index < DotCount - 1) Spacer(modifier = Modifier.size(DotGap))
+                            // read in draw so the per-frame fill never recomposes the row
+                            .drawBehind {
+                                val fill = fills[index].floatValue
+                                drawCircle(Color.White.copy(alpha = 0.75f + 0.25f * fill), size.minDimension / 2f)
+                            }
+                    )
+                    if (index < DotCount - 1) Spacer(modifier = Modifier.size(DotGap))
+                }
             }
         }
     }
@@ -229,6 +242,7 @@ fun LyricsInterludeDots(
 // where the bloom sits: on the dots that are glowing, spreading over all three for the finale, in the bloom layer's own px
 private fun androidx.compose.ui.unit.Density.dotsGlow(
     glows: Array<androidx.compose.runtime.MutableFloatState>,
+    rtl: Boolean,
     finale: Float,
     shown: Float,
 ): SweepHeadGeometry? {
@@ -243,7 +257,7 @@ private fun androidx.compose.ui.unit.Density.dotsGlow(
         val glow = glows[index].floatValue
         strongest = maxOf(strongest, glow)
         weight += glow
-        weighted += glow * (room + index * pitch + dot / 2f)
+        weighted += glow * (room + (if (rtl) DotCount - 1 - index else index) * pitch + dot / 2f)
     }
     val strength = strongest * shown
     if (strength < 0.01f) return null

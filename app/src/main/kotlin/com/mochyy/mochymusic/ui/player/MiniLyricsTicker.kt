@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -53,11 +55,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,6 +81,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
+import com.mochyy.mochymusic.ui.player.styles.isRtlText
 import com.mochyy.mochymusic.ui.utils.AppMotion
 
 private val TickerFontSize = 17.sp
@@ -115,8 +120,9 @@ private const val UnsungAlpha = 0.45f
 /** A line leaving the top of a tall card shrinks back a little as it goes. */
 private const val LeavingScale = 0.92f
 
-/** Lines grow and shrink from their left end, the end they're read from. */
-private val LineStart = TransformOrigin(0f, 0.5f)
+/** Lines grow and shrink from the end they're read from. */
+private val LineStartLeft = TransformOrigin(0f, 0.5f)
+private val LineStartRight = TransformOrigin(1f, 0.5f)
 
 /** A tall card's other changes (a seek, a break) roll this share of a row instead of a whole one. */
 private const val TallRollShare = 0.35f
@@ -216,101 +222,112 @@ internal fun MiniLyricsTicker(
     val tuckPx = with(density) { ExtraLinesTuck.toPx() }
     val stepPx = with(density) { UpcomingLineHeight.toPx() }
     val stack = remember(lines) { TickerStack() }
+    // arabic, hebrew... sit on the right and read from there, like on the lyrics page; without lyrics the card keeps the app's side
+    val appDirection = LocalLayoutDirection.current
+    val rtl = remember(lines, appDirection) { if (lines.isEmpty()) appDirection == LayoutDirection.Rtl else lyricsReadRtl(lines) }
+    val lineStart = if (rtl) LineStartRight else LineStartLeft
 
-    // the line gets the card's own row, a taller card hangs the reading and translation under it and lists what comes next below as its own list, clipped as a whole
-    Column(modifier = modifier.clipToBounds()) {
-        AnimatedContent(
-            targetState = shown,
-            transitionSpec = {
-                if (tall && risesFromList(lines, initialState, targetState)) {
-                    // the next line was already showing under this one so it rises from that spot growing and brightening into the row while this line lifts away by the same amount, measured once so the gliding list can't pull it mid flight
-                    val rise = (rowPx / 2f - tuckPx + stack.listTop.value + stepPx / 2f).roundToInt()
-                    val synced = !lines[targetState.index].words.isNullOrEmpty()
-                    val startAlpha = (NextLineAlpha / (if (synced) UnsungAlpha else 1f)).coerceAtMost(1f)
-                    val startScale = UpcomingFontSize.value / TickerFontSize.value
-                    (slideInVertically(LineChangeSpring) { rise } +
-                        scaleIn(LineScaleSpring, startScale, LineStart) +
-                        fadeIn(LineFadeSpring, startAlpha))
-                        .togetherWith(
-                            slideOutVertically(LineChangeSpring) { -rise } +
-                                scaleOut(LineScaleSpring, LeavingScale, LineStart) +
-                                fadeOut(LineFadeSpring)
-                        )
-                        .using(SizeTransform(clip = false))
-                } else {
-                    // anything else, the old line rolls up and out and the new one up and in like the lyrics page, only part of a row on a tall card so the new line doesn't sweep across the list
-                    val roll = if (tall) (rowPx * TallRollShare).roundToInt() else rowPx
-                    (slideInVertically(LineChangeSpring) { minOf(it, roll) } + fadeIn(LineFadeSpring))
-                        .togetherWith(slideOutVertically(LineChangeSpring) { -minOf(it, roll) } + fadeOut(LineFadeSpring))
-                        .using(SizeTransform(clip = false))
-                }
-            },
-            contentAlignment = Alignment.CenterStart,
-            label = "miniLyricsLine",
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(PlayerCardHeight),
-        ) { current ->
-            Box(
+    CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+        // the line gets the card's own row, a taller card hangs the reading and translation under it and lists what comes next below as its own list, clipped as a whole
+        Column(modifier = modifier.clipToBounds()) {
+            AnimatedContent(
+                targetState = shown,
+                transitionSpec = {
+                    if (tall && risesFromList(lines, initialState, targetState)) {
+                        // the next line was already showing under this one so it rises from that spot growing and brightening into the row while this line lifts away by the same amount, measured once so the gliding list can't pull it mid flight
+                        val rise = (rowPx / 2f - tuckPx + stack.listTop.value + stepPx / 2f).roundToInt()
+                        val synced = !lines[targetState.index].words.isNullOrEmpty()
+                        val startAlpha = (NextLineAlpha / (if (synced) UnsungAlpha else 1f)).coerceAtMost(1f)
+                        val startScale = UpcomingFontSize.value / TickerFontSize.value
+                        (slideInVertically(LineChangeSpring) { rise } +
+                            scaleIn(LineScaleSpring, startScale, lineStart) +
+                            fadeIn(LineFadeSpring, startAlpha))
+                            .togetherWith(
+                                slideOutVertically(LineChangeSpring) { -rise } +
+                                    scaleOut(LineScaleSpring, LeavingScale, lineStart) +
+                                    fadeOut(LineFadeSpring)
+                            )
+                            .using(SizeTransform(clip = false))
+                    } else {
+                        // anything else, the old line rolls up and out and the new one up and in like the lyrics page, only part of a row on a tall card so the new line doesn't sweep across the list
+                        val roll = if (tall) (rowPx * TallRollShare).roundToInt() else rowPx
+                        (slideInVertically(LineChangeSpring) { minOf(it, roll) } + fadeIn(LineFadeSpring))
+                            .togetherWith(slideOutVertically(LineChangeSpring) { -minOf(it, roll) } + fadeOut(LineFadeSpring))
+                            .using(SizeTransform(clip = false))
+                    }
+                },
                 contentAlignment = Alignment.CenterStart,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                when (current.kind) {
-                    TickerSlot.LINE, TickerSlot.END -> lines.getOrNull(current.index)?.let { entry ->
-                        TickerLine(
-                            entry = entry,
-                            dim = current.kind == TickerSlot.END,
-                            lineEndMs = LyricsUtils.lineEndMs(lines, current.index),
-                            positionProvider = positionProvider,
-                            motionStyle = motionStyle,
-                            waveEnabled = waveEnabled,
-                            highBloom = highBloom,
-                            morph = morph,
-                        )
-                        // part of the line's own slot, so they arrive and leave with it
-                        if (tall && current.kind == TickerSlot.LINE) {
-                            TickerReadings(
+                label = "miniLyricsLine",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(PlayerCardHeight),
+            ) { current ->
+                Box(
+                    contentAlignment = Alignment.CenterStart,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    when (current.kind) {
+                        TickerSlot.LINE, TickerSlot.END -> lines.getOrNull(current.index)?.let { entry ->
+                            TickerLine(
                                 entry = entry,
-                                growthProvider = growthProvider,
-                                onHeight = { stack.readingsHeights[current] = it },
-                                modifier = Modifier.align(Alignment.TopStart).hangBelow(rowPx),
+                                onRight = rtl,
+                                leading = current == shown,
+                                dim = current.kind == TickerSlot.END,
+                                lineEndMs = LyricsUtils.lineEndMs(lines, current.index),
+                                positionProvider = positionProvider,
+                                motionStyle = motionStyle,
+                                waveEnabled = waveEnabled,
+                                highBloom = highBloom,
+                                morph = morph,
+                            )
+                            // part of the line's own slot, so they arrive and leave with it
+                            if (tall && current.kind == TickerSlot.LINE) {
+                                TickerReadings(
+                                    entry = entry,
+                                    growthProvider = growthProvider,
+                                    onHeight = { stack.readingsHeights[current] = it },
+                                    modifier = Modifier.align(Alignment.TopStart).hangBelow(rowPx),
+                                )
+                            }
+                        }
+
+                        TickerSlot.GAP -> {
+                            val startMs = if (current.index < 0) 0L else LyricsUtils.lineEndMs(lines, current.index)
+                            val endMs = lines.getOrNull(current.index + 1)?.time ?: startMs
+                            LyricsInterludeDots(
+                                startMs = startMs,
+                                endMs = endMs,
+                                positionProvider = positionProvider,
+                                bloom = waveEnabled,
+                                highBloom = highBloom,
+                                alignment = LyricsAlignment.START,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = DotsScale
+                                    scaleY = DotsScale
+                                    transformOrigin = lineStart
+                                    val inset = DotsRowInset.toPx() * DotsScale
+                                    translationX = if (rtl) inset else -inset
+                                    // the page's dots grow out of the first of these
+                                    morph.cardLyricScroll = if (rtl) FirstDotWidth.toPx() * DotsScale - size.width else 0f
+                                },
                             )
                         }
-                    }
 
-                    TickerSlot.GAP -> {
-                        val startMs = if (current.index < 0) 0L else LyricsUtils.lineEndMs(lines, current.index)
-                        val endMs = lines.getOrNull(current.index + 1)?.time ?: startMs
-                        LyricsInterludeDots(
-                            startMs = startMs,
-                            endMs = endMs,
-                            positionProvider = positionProvider,
-                            bloom = waveEnabled,
-                            highBloom = highBloom,
-                            alignment = LyricsAlignment.START,
-                            modifier = Modifier.graphicsLayer {
-                                scaleX = DotsScale
-                                scaleY = DotsScale
-                                transformOrigin = TransformOrigin(0f, 0.5f)
-                                translationX = -DotsRowInset.toPx() * DotsScale
-                            },
+                        TickerSlot.LOADING -> LyricsLoadingDots(alignStart = true)
+
+                        else -> Text(
+                            text = stringResource(R.string.video_mode_no_lyrics),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White.copy(alpha = 0.55f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-
-                    TickerSlot.LOADING -> LyricsLoadingDots(alignStart = true)
-
-                    else -> Text(
-                        text = stringResource(R.string.video_mode_no_lyrics),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White.copy(alpha = 0.55f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
             }
+            if (tall) TickerUpcoming(lines, shown, stack, growthProvider)
         }
-        if (tall) TickerUpcoming(lines, shown, stack, growthProvider)
     }
 }
 
@@ -437,6 +454,10 @@ private fun UpcomingLine(text: String, alpha: Float, blur: Dp) {
 @Composable
 private fun TickerLine(
     entry: LyricsEntry,
+    /** the song reads right to left, so a line that fits sits on the right */
+    onRight: Boolean,
+    /** the card's own line, not one on its way out */
+    leading: Boolean,
     dim: Boolean,
     lineEndMs: Long,
     positionProvider: () -> Long,
@@ -454,11 +475,23 @@ private fun TickerLine(
 
     val probe = remember(entry) { SweepProbe() }
     val viewport = remember { mutableFloatStateOf(0f) }
+    // how far a long line has slid along from the end it's read from
     val scroll = remember(entry) { mutableFloatStateOf(0f) }
+    val rtlText = remember(text) { isRtlText(text) }
+    val leads by rememberUpdatedState(leading)
+    // the text's left edge in the card
+    fun textX(): Float {
+        val room = viewport.floatValue - probe.textWidth
+        return when {
+            room >= 0f -> if (onRight) room else 0f
+            rtlText -> room + scroll.floatValue
+            else -> -scroll.floatValue
+        }
+    }
 
     val playingState = LocalPlayerConnection.current?.isEffectivelyPlaying?.collectAsState()
     // the sideways slide follows the sweep for a word synced line and the clock for a lien synced one, critically damped so a sweep that jumps still glides
-    LaunchedEffect(entry, karaoke, positionProvider, lineEndMs) {
+    LaunchedEffect(entry, karaoke, positionProvider, lineEndMs, onRight, rtlText) {
         var value = 0f
         var velocity = 0f
         var lastMs = -1L
@@ -472,7 +505,7 @@ private fun TickerLine(
                 hasOverflow = overflow > 0f
                 val target = when {
                     overflow <= 0f -> 0f
-                    karaoke -> (probe.headX - viewport.floatValue * SweepKeepFraction).coerceIn(0f, overflow)
+                    karaoke -> (probe.travelled - viewport.floatValue * SweepKeepFraction).coerceIn(0f, overflow)
                     else -> {
                         val span = (lineEndMs - entry.time).coerceAtLeast(1L).toFloat()
                         val through = (positionProvider() - entry.time) / span
@@ -491,7 +524,7 @@ private fun TickerLine(
                     settled = true
                 }
                 if (value != scroll.floatValue) scroll.floatValue = value
-                morph.cardLyricScroll = value
+                if (leads) morph.cardLyricScroll = -(textX() + if (rtlText) probe.textWidth else 0f)
             }
             // rest when a short line doesn't overflow or playback is paused and settled instead of waking at 120 hz
             if (settled && !hasOverflow) {
@@ -509,7 +542,7 @@ private fun TickerLine(
 
     val fadeCache = remember { TickerFadeCache() }
     Box(
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = AbsoluteAlignment.CenterLeft,
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { viewport.floatValue = it.width.toFloat() }
@@ -523,8 +556,9 @@ private fun TickerLine(
                 val overflow = (probe.textWidth - size.width).coerceAtLeast(0f)
                 if (overflow <= 0f) return@drawWithContent
                 val fade = TickerEdgeFade.toPx()
-                val left = (scroll.floatValue / fade).coerceIn(0f, 1f)
-                val right = ((overflow - scroll.floatValue) / fade).coerceIn(0f, 1f)
+                val pastLeft = -textX()
+                val left = (pastLeft / fade).coerceIn(0f, 1f)
+                val right = ((overflow - pastLeft) / fade).coerceIn(0f, 1f)
                 val edge = (fade / size.width).coerceIn(0f, 0.5f)
                 drawRect(
                     brush = fadeCache.brush(left, right, edge),
@@ -534,8 +568,8 @@ private fun TickerLine(
     ) {
         Box(
             modifier = Modifier
-                .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                .graphicsLayer { translationX = -scroll.floatValue },
+                .wrapContentWidth(align = AbsoluteAlignment.Left, unbounded = true)
+                .graphicsLayer { translationX = textX() },
         ) {
             if (karaoke) {
                 KaraokeSweepText(
@@ -561,7 +595,7 @@ private fun TickerLine(
                     style = MaterialTheme.typography.headlineSmall.copy(
                         fontSize = TickerFontSize,
                         lineHeight = TickerLineHeight,
-                    ).withLetterMotionFeatures(motionStyle.risesWords),
+                    ).withLetterMotionFeatures(motionStyle.risesWords).spacedFor(text),
                     fontWeight = FontWeight.Bold,
                     color = Color.White.copy(alpha = if (dim) 0.55f else 1f),
                     maxLines = 1,

@@ -40,7 +40,7 @@ internal fun CardExtraLines(
             var y = 0
             placeables.forEach { placeable ->
                 val bottom = (y + placeable.height).toFloat()
-                placeable.placeWithLayer(0, y) {
+                placeable.placeRelativeWithLayer(0, y) {
                     alpha = ((growthProvider() - startProvider() - bottom) / fadePx + 1f).coerceIn(0f, 1f)
                 }
                 y += placeable.height
@@ -60,7 +60,7 @@ internal fun CardExtraLine(
 ) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp),
+        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp).spacedFor(text),
         fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Medium,
         fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
         color = Color.White.copy(alpha = alpha),
