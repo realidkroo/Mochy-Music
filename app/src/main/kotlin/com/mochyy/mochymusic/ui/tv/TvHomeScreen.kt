@@ -122,7 +122,7 @@ private sealed interface TvHomeRow {
 // home from the concept, run by the phone's own picks: the hero cycles through what the phone's hero would show, the rows follow its order
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun TvHomeScreen(profile: TvProfile, viewModel: HomeViewModel = hiltViewModel()) {
+internal fun TvHomeScreen(profile: TvProfile, autoFocus: Boolean = true, viewModel: HomeViewModel = hiltViewModel()) {
     val actions = LocalTvActions.current
     val database = LocalDatabase.current
     val player = LocalPlayerConnection.current
@@ -189,7 +189,8 @@ internal fun TvHomeScreen(profile: TvProfile, viewModel: HomeViewModel = hiltVie
     val scope = rememberCoroutineScope()
     val heroFocus = remember { FocusRequester() }
     val seen = remember { HashSet<Any>() }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(autoFocus) {
+        if (!autoFocus) return@LaunchedEffect
         delay(60)
         runCatching { heroFocus.requestFocus() }
     }

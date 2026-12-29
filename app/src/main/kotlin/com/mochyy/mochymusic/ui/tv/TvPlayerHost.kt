@@ -75,6 +75,8 @@ import com.mochyy.mochymusic.constants.PlayerStyle
 import com.mochyy.mochymusic.constants.PlayerStyleKey
 import com.mochyy.mochymusic.constants.TvFlagshipSquareKey
 import com.mochyy.mochymusic.constants.VideoModeReturnStyleKey
+import com.mochyy.mochymusic.constants.VideoQuality
+import com.mochyy.mochymusic.constants.VideoQualityKey
 import com.mochyy.mochymusic.ui.player.flagship.AnimatedPlayGlyph
 import com.mochyy.mochymusic.ui.player.flagship.AnimatedSkipGlyph
 import com.mochyy.mochymusic.ui.player.flagship.SkipCycleState
@@ -122,6 +124,7 @@ private fun TvRemoteLayer(player: PlayerConnection, onOpen: (String) -> Unit) {
     var bar by remember { mutableStateOf(TvPlayerBar.None) }
     // the song's info panel; it takes the remote while it's open, the sheets made for touch couldn't be reached
     var info by remember { mutableStateOf<TvInfoStart?>(null) }
+    var activeMenu by remember { mutableStateOf<TvPlayerMenuKind?>(null) }
     var lastKeyAt by remember { mutableLongStateOf(0L) }
     val hide: () -> Unit = {
         bar = TvPlayerBar.None
@@ -134,7 +137,7 @@ private fun TvRemoteLayer(player: PlayerConnection, onOpen: (String) -> Unit) {
     DisposableEffect(Unit) { onDispose { TvPlayerRemote.controlsShown = false } }
     // a bar steps aside once the remote has been still for a while
     LaunchedEffect(bar, lastKeyAt) {
-        if (bar == TvPlayerBar.None || info != null) return@LaunchedEffect
+        if (bar == TvPlayerBar.None || info != null || activeMenu != null) return@LaunchedEffect
         delay(BarHideMs)
         hide()
     }
@@ -149,7 +152,7 @@ private fun TvRemoteLayer(player: PlayerConnection, onOpen: (String) -> Unit) {
                 false
             }
             .onKeyEvent { event ->
-                if (bar != TvPlayerBar.None || info != null || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                if (bar != TvPlayerBar.None || info != null || activeMenu != null || event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when (event.key) {
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
                         player.player.togglePlayPause()
@@ -205,6 +208,10 @@ private fun TvRemoteLayer(player: PlayerConnection, onOpen: (String) -> Unit) {
                     bar = TvPlayerBar.None
                     info = start
                 },
+                onMenu = { kind ->
+                    bar = TvPlayerBar.None
+                    activeMenu = kind
+                },
             )
         }
         info?.let { start ->
@@ -215,6 +222,16 @@ private fun TvRemoteLayer(player: PlayerConnection, onOpen: (String) -> Unit) {
                 onDismiss = {
                     info = null
                     runCatching { layerFocus.requestFocus() }
+                },
+            )
+        }
+        activeMenu?.let { kind ->
+            TvPlayerMenuOverlay(
+                kind = kind,
+                onOpenRoute = onOpen,
+                onDismiss = {
+                    activeMenu = null
+                    bar = TvPlayerBar.Strip
                 },
             )
         }
@@ -361,6 +378,7 @@ private data class TvLook(val style: PlayerStyle, val square: Boolean, val label
 
 // the control bar the remote brings up from below: the title slides in from the cover's corner, then the seek bar, the play buttons, and the looks
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun TvControlStrip(
     player: PlayerConnection,
     firstFocus: FocusRequester,
@@ -368,10 +386,12 @@ private fun TvControlStrip(
     onOpen: (String) -> Unit,
     onSwitchLyricsSource: () -> Unit,
     onInfo: (TvInfoStart) -> Unit,
+    onMenu: (TvPlayerMenuKind) -> Unit,
 ) {
     var style by rememberEnumPreference(PlayerStyleKey, PlayerStyle.FLAGSHIP)
     var square by rememberPreference(TvFlagshipSquareKey, false)
     var videoReturn by rememberPreference(VideoModeReturnStyleKey, "")
+    val videoQuality by rememberEnumPreference(VideoQualityKey, VideoQuality.AUTO)
     val squareLabel = stringResource(R.string.tv_flagship_square)
     val styleLabels = PlayerStyle.entries.associateWith { stringResource(it.selectorNameRes) }
     val looks = remember(squareLabel, styleLabels) {
@@ -431,24 +451,46 @@ private fun TvControlStrip(
             TvTransport(player, firstFocus)
             Spacer(Modifier.width(14.dp))
             TvTransportExtras(player)
-            Spacer(Modifier.width(20.dp))
+            Spacer(Modifier.width(18.dp))
             TvPillButton(stringResource(R.string.tv_lyrics), onClick = { TvPlayerRemote.send(TvPlayerCommand.Lyrics) }, icon = R.drawable.lyrics)
             Spacer(Modifier.width(8.dp))
             TvPillButton(stringResource(R.string.tv_lyrics_provider), onClick = onSwitchLyricsSource, icon = R.drawable.lyrics)
             Spacer(Modifier.width(8.dp))
-            TvPillButton(stringResource(R.string.playlists), onClick = { onOpen("${TvRoutes.Grid}/playlists") }, icon = R.drawable.queue_music)
-            Spacer(Modifier.width(8.dp))
             TvPillButton(stringResource(R.string.tv_song_info), onClick = { onInfo(TvInfoStart.Song) }, icon = R.drawable.info)
+            Spacer(Modifier.width(8.dp))
+            TvPillButton(stringResource(R.string.tv_settings), onClick = { onMenu(TvPlayerMenuKind.Settings) }, icon = R.drawable.settings)
         }
         Spacer(Modifier.height(12.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            // nothing below the looks, down stays here
-            modifier = Modifier.onPreviewKeyEvent { event -> event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown },
-        ) {
-            looks.forEach { look ->
-                val lit = look.style == style && (look.style != PlayerStyle.FLAGSHIP || look.square == square)
-                TvPillButton(look.label, onClick = { pick(look) }, bright = lit)
+        CompositionLocalProvider(LocalBringIntoViewSpec provides TvRowPivot) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                // nothing below the looks, down stays here
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onPreviewKeyEvent { event -> event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown },
+            ) {
+                item("visual_mode_btn") {
+                    TvPillButton(
+                        stringResource(R.string.tv_visual_mode),
+                        onClick = { onMenu(TvPlayerMenuKind.VisualMode) },
+                        icon = R.drawable.palette,
+                    )
+                }
+                if (style == PlayerStyle.VIDEO) {
+                    item("video_quality_btn") {
+                        TvPillButton(
+                            "${stringResource(R.string.tv_video_quality)} · ${tvVideoQualityLabel(videoQuality)}",
+                            onClick = { onMenu(TvPlayerMenuKind.VideoQuality) },
+                            icon = R.drawable.tune,
+                            bright = true,
+                        )
+                    }
+                }
+                itemsIndexed(looks, key = { _, look -> "${look.style.name}_${look.square}" }) { _, look ->
+                    val lit = look.style == style && (look.style != PlayerStyle.FLAGSHIP || look.square == square)
+                    TvPillButton(look.label, onClick = { pick(look) }, bright = lit)
+                }
             }
         }
     }

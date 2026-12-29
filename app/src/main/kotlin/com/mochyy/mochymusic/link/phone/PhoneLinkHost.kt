@@ -22,6 +22,7 @@ import com.mochyy.mochymusic.link.LinkPeer
 import com.mochyy.mochymusic.link.LinkPlayer
 import com.mochyy.mochymusic.link.LinkRequest
 import com.mochyy.mochymusic.link.LinkResponse
+import com.mochyy.mochymusic.link.LinkSettings
 import com.mochyy.mochymusic.link.LinkSkews
 import com.mochyy.mochymusic.link.LinkWire
 import com.mochyy.mochymusic.playback.DownloadUtil
@@ -457,6 +458,16 @@ class PhoneLinkHost @Inject constructor(
         return when {
             request.path == "/hello" -> hello(request, device)
             request.path == "/avatar" -> avatar()
+            request.path == "/settings" -> {
+                val entries = LinkSettings(context).readFor(DeviceKind.Tv)
+                val out = JSONObject()
+                for (i in 0 until entries.length()) {
+                    val item = entries.optJSONObject(i) ?: continue
+                    val key = item.optString("key")
+                    if (key.isNotBlank() && item.has("value")) out.put(key, item.get("value"))
+                }
+                LinkResponse.json(out.toString())
+            }
             request.path == "/library" -> {
                 if (!device.mirrorLibrary) return LinkResponse.status(403, "library sharing is off")
                 val sent = libraryMark()

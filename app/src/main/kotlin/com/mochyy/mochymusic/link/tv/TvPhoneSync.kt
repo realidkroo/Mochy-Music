@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.link.tv
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.compose.runtime.Immutable
 import androidx.core.net.toUri
 import androidx.media3.exoplayer.offline.Download
@@ -11,6 +12,7 @@ import androidx.media3.exoplayer.offline.DownloadService
 import com.mochyy.mochymusic.db.InternalDatabase
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.link.LinkRows
+import com.mochyy.mochymusic.link.LinkSettings
 import com.mochyy.mochymusic.link.LinkAuth
 import com.mochyy.mochymusic.link.LinkCredentials
 import com.mochyy.mochymusic.link.LinkIdentity
@@ -70,6 +72,7 @@ class TvPhoneSync @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val syncing = Mutex()
+    private val prefs by lazy { context.getSharedPreferences("tv_phone_sync", Context.MODE_PRIVATE) }
     private var loop: Job? = null
     private var lastRevision: Long? = null
 
@@ -243,6 +246,13 @@ class TvPhoneSync @Inject constructor(
             }
             // a phone from before the stamp never says which picture it has, so its picture is fetched once, when the profile has none
             TvProfiles.byId(profileId)?.let { if (it.avatarPath == null && it.phoneAvatar == null) fetchAvatar(profileId, phone, null) }
+            // copy phone settings once on initial setup sync so the tv inherits the user's preferences
+            val settingsKey = "settings_synced_${profileId}_${phone.id}"
+            if (!prefs.getBoolean(settingsKey, false)) {
+                runCatching { pullSettings(base, credentials(phone)) }
+                    .onSuccess { applied -> if (applied) prefs.edit { putBoolean(settingsKey, true) } }
+                    .onFailure { Timber.tag("Link").w(it, "couldn't copy settings from ${phone.name}") }
+            }
         }
         result.onSuccess {
             val now = System.currentTimeMillis()
@@ -309,6 +319,16 @@ class TvPhoneSync @Inject constructor(
             rows.put(table, out)
         }
         return rows
+    }
+
+    private suspend fun pullSettings(base: String, auth: LinkCredentials): Boolean {
+        return LinkWire.get("$base/settings", auth).use { response ->
+            if (!response.isSuccessful) return@use false
+            val text = response.body.string()
+            if (text.isBlank()) return@use false
+            LinkSettings(context).writeAll(JSONObject(text))
+            true
+        }
     }
 
     private fun pullLibrary(base: String, auth: LinkCredentials): File {
