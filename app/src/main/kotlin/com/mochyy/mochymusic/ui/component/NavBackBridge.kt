@@ -34,6 +34,10 @@ internal class NavBackBridge(val phone: NavigationEventDispatcherOwner) : Naviga
     private var asking: Pair<PageFollow, Offset>? = null
     private var releaseSpeed: Offset? = null
     private val edgeSpeed = VelocityTracker()
+
+    /** a finger is on a back swipe right now, as opposed to a back button */
+    var swiping = false
+        private set
     private var edgeAt = Offset.Zero
 
     // swipes that start on the page go through the phone's own line, so a selection or a search in front still closes first
@@ -102,6 +106,7 @@ internal class NavBackBridge(val phone: NavigationEventDispatcherOwner) : Naviga
 
     private inner class PhoneBack : NavigationEventHandler<NavigationEventInfo>(NavigationEventInfo.None, isBackEnabled = false) {
         override fun onBackStarted(event: NavigationEvent) {
+            swiping = asking != null || event.swipeEdge != NavigationEvent.EDGE_NONE
             edgeSpeed.resetTracking()
             edgeAt = Offset(event.touchX, event.touchY)
             val onItsWayHome = held
@@ -140,9 +145,11 @@ internal class NavBackBridge(val phone: NavigationEventDispatcherOwner) : Naviga
             held = null
             page?.letGo(speed())
             toHost.complete()
+            swiping = false
         }
 
         override fun onBackCancelled() {
+            swiping = false
             val page = held
             if (page == null) {
                 toHost.cancel()

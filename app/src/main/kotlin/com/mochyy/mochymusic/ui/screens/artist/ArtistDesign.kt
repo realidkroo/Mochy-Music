@@ -260,9 +260,9 @@ private fun BoxScope.BannerBlurBand(
             Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Black.copy(alpha = 0.85f), 1f to Color.Black)
         }
     }
-    // high quality on android 13+ grows the blur toward the edge in one pass; a faded fixed blur bloomed around bright parts
+    // medium and high on android 13+ grow the blur toward the edge in one pass; a faded fixed blur bloomed around bright parts
     val smooth = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
-        com.mochyy.mochymusic.ui.component.LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.HIGH
+        com.mochyy.mochymusic.ui.component.LocalBlurQuality.current.growsBlur
     DownscaledBlur(
         radius = { BlurEffectCache.effectiveRadius(radius) },
         tileMode = Shader.TileMode.CLAMP,

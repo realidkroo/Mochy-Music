@@ -72,6 +72,7 @@ import com.mochyy.mochymusic.ui.screens.NetworkReload
 import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.viewmodels.HomeCategory
 import com.mochyy.mochymusic.viewmodels.HomeViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -111,8 +112,6 @@ internal class HomeFeed(
     val scope: CoroutineScope,
 )
 
-internal val HomeEdge = 16.dp
-private val ShelfGap = 26.dp
 
 @Composable
 internal fun rememberHomeFeed(block: PageBlock.HomeFeed, page: PageContext): HomeFeed {
@@ -241,11 +240,19 @@ internal fun rememberHomeFeed(block: PageBlock.HomeFeed, page: PageContext): Hom
     }
     // with nothing learnt yet the first row already went up into the picks, so it isn't shown twice
     val leadInPicks = picks.isNotEmpty() && dailyDiscover.isNullOrEmpty() && similarRecs.isNullOrEmpty()
-    val shelves = remember(sections, quick, leadInPicks, quickRows) {
-        sections.mapIndexedNotNull { index, section ->
+    val listened = rememberListenedRows(viewModel, quickRows)
+    val shelves = remember(sections, quick, leadInPicks, quickRows, listened) {
+        val feedRows = sections.mapIndexedNotNull { index, section ->
             if (section === quick?.section || (index == 0 && leadInPicks)) return@mapIndexedNotNull null
             val songs = section.items.filterIsInstance<SongItem>()
             HomeShelf("$index:${section.title}", section, songs.takeIf { it.size >= quickRows * 2 && it.size == section.items.size })
+        }
+        // one of the listener's own rows after each of the feed's, so neither crowds the other out
+        buildList {
+            for (i in 0 until maxOf(feedRows.size, listened.size)) {
+                feedRows.getOrNull(i)?.let(::add)
+                listened.getOrNull(i)?.let(::add)
+            }
         }
     }
     return HomeFeed(
@@ -265,6 +272,28 @@ internal fun rememberHomeFeed(block: PageBlock.HomeFeed, page: PageContext): Hom
         menuState = menuState,
         scope = scope,
     )
+}
+
+// the rows grown from what was listened to, by mochy itself or by the module that picks home's music
+@Composable
+private fun rememberListenedRows(viewModel: HomeViewModel, quickRows: Int): List<HomeShelf> {
+    val categories by viewModel.homeCategories.collectAsState()
+    val because = stringResource(R.string.home_because_you_like)
+    val moreLike = stringResource(R.string.home_more_like)
+    val newFromArtists = stringResource(R.string.home_new_from_your_artists)
+    return remember(categories, quickRows, because, moreLike, newFromArtists) {
+        categories.orEmpty().filter { it.items.isNotEmpty() }.map { row ->
+            val title = when (row.kind) {
+                HomeCategory.Kind.BecauseYouLike -> "$because ${row.title}"
+                HomeCategory.Kind.MoreLikeArtist -> "$moreLike ${row.title}"
+                HomeCategory.Kind.NewFromArtists -> newFromArtists
+                else -> row.title
+            }
+            val items = row.items.distinctBy { it.id }
+            val songs = items.filterIsInstance<SongItem>()
+            HomeShelf("row:${row.id}", HomePage.Section(title = title, endpoint = row.endpoint, items = items), songs.takeIf { it.size >= quickRows * 2 && it.size == items.size })
+        }
+    }
 }
 
 // the same moments mochy's own home looks at itself again: after some listening, coming back to it, or the network returning
@@ -318,7 +347,7 @@ internal fun PageHomeFeedBlock(block: PageBlock.HomeFeed, page: PageContext) {
 
 @Composable
 private fun HomeRow(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(bottom = ShelfGap)) { content() }
+    Column(Modifier.fillMaxWidth().padding(bottom = LocalShelfLook.current.space)) { content() }
 }
 
 @Composable
@@ -338,7 +367,7 @@ private fun HomeFoot(feed: HomeFeed) {
         GlassActionPill(
             label = stringResource(if (refreshing) R.string.page_label_loading else R.string.page_label_try_again),
             filled = false,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = HomeEdge),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = LocalShelfLook.current.edge),
             onClick = { feed.viewModel.refresh() },
         )
     }
@@ -347,7 +376,7 @@ private fun HomeFoot(feed: HomeFeed) {
 @Composable
 private fun HomeChips(feed: HomeFeed) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = HomeEdge),
+        contentPadding = PaddingValues(horizontal = LocalShelfLook.current.edge),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -375,7 +404,7 @@ private fun HomeChips(feed: HomeFeed) {
 
 @Composable
 private fun HomeHeading(title: String, onOpen: (() -> Unit)? = null) {
-    Box(Modifier.padding(start = HomeEdge, end = HomeEdge, bottom = 11.dp)) { ShelfHeader(title = title, onChevronClick = onOpen) }
+    Box(Modifier.padding(start = LocalShelfLook.current.edge, end = LocalShelfLook.current.edge, bottom = 11.dp)) { ShelfHeader(title = title, onChevronClick = onOpen) }
 }
 
 @Composable
@@ -384,8 +413,8 @@ private fun HomePicks(feed: HomeFeed) {
     val nav = feed.page.navController
     HomeHeading(pageLabel(block.labels, "topPicks", R.string.page_label_top_picks))
     LazyRow(
-        contentPadding = PaddingValues(horizontal = HomeEdge),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = LocalShelfLook.current.edge),
+        horizontalArrangement = Arrangement.spacedBy(LocalShelfLook.current.gap),
         modifier = Modifier.fillMaxWidth(),
     ) {
         items(feed.picks, key = { it.key }, contentType = { "pick" }) { pick ->
@@ -414,8 +443,8 @@ private fun HomeRecents(feed: HomeFeed) {
     val nav = feed.page.navController
     HomeHeading(pageLabel(feed.block.labels, "recentlyPlayed", R.string.page_label_recently_played)) { nav.navigate("history") }
     LazyRow(
-        contentPadding = PaddingValues(horizontal = HomeEdge),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = LocalShelfLook.current.edge),
+        horizontalArrangement = Arrangement.spacedBy(LocalShelfLook.current.gap),
         modifier = Modifier.fillMaxWidth(),
     ) {
         items(feed.recents.take(16), key = { "${it::class.simpleName}:${it.id}" }, contentType = { "card" }) { item ->
@@ -437,8 +466,8 @@ private fun HomeMoods(feed: HomeFeed) {
     val nav = feed.page.navController
     HomeHeading(pageLabel(feed.block.labels, "moods", R.string.page_label_moods)) { nav.navigate("mood_and_genres") }
     LazyRow(
-        contentPadding = PaddingValues(horizontal = HomeEdge),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = LocalShelfLook.current.edge),
+        horizontalArrangement = Arrangement.spacedBy(LocalShelfLook.current.gap),
         modifier = Modifier.fillMaxWidth(),
     ) {
         items(feed.moods.take(12), key = { "${it.endpoint.browseId}:${it.title}" }, contentType = { "mood" }) { mood ->
@@ -465,7 +494,7 @@ private fun HomeShelfRow(feed: HomeFeed, shelf: HomeShelf) {
         PagedSongsRow(
             songs = shelf.songs,
             rowsPerCol = block.quickPicksRows,
-            edgePad = HomeEdge,
+            edgePad = LocalShelfLook.current.edge,
             navController = nav,
             connection = feed.connection,
             menuState = feed.menuState,
@@ -473,8 +502,8 @@ private fun HomeShelfRow(feed: HomeFeed, shelf: HomeShelf) {
         return
     }
     LazyRow(
-        contentPadding = PaddingValues(horizontal = HomeEdge),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = LocalShelfLook.current.edge),
+        horizontalArrangement = Arrangement.spacedBy(LocalShelfLook.current.gap),
         modifier = Modifier.fillMaxWidth(),
     ) {
         items(section.items.take(18), key = { it.id }, contentType = { "card" }) { item ->

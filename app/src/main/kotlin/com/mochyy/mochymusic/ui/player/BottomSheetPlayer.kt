@@ -5,6 +5,7 @@ package com.mochyy.mochymusic.ui.player
 import androidx.compose.ui.layout.onPlaced
 import com.mochyy.mochymusic.ui.screens.devices.showDeviceIntegration
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +78,8 @@ import com.mochyy.mochymusic.constants.PlayerBackgroundStyleKey
 import com.mochyy.mochymusic.constants.PlayerCoverStyle
 import com.mochyy.mochymusic.constants.DefaultPlayerCoverStyle
 import com.mochyy.mochymusic.constants.PlayerCoverStyleKey
+import com.mochyy.mochymusic.constants.FullCoverMode
+import com.mochyy.mochymusic.constants.FullCoverModeKey
 import com.mochyy.mochymusic.constants.PlayerStyle
 import com.mochyy.mochymusic.constants.ShowPlayerBottomCardKey
 import com.mochyy.mochymusic.constants.PlayerBottomBarStyle
@@ -85,6 +88,7 @@ import com.mochyy.mochymusic.constants.FlagshipBackgroundStyleKey
 import com.mochyy.mochymusic.constants.FlagshipBottomBarStyleKey
 import com.mochyy.mochymusic.constants.FlagshipTransportLayout
 import com.mochyy.mochymusic.constants.FlagshipTransportLayoutKey
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.flagship.FlagshipBarHeight
 import com.mochyy.mochymusic.ui.player.flagship.FlagshipBottomBar
 import com.mochyy.mochymusic.ui.player.flagship.FlagshipLandscape
@@ -95,6 +99,7 @@ import com.mochyy.mochymusic.ui.player.flagship.FlyingTransport
 import com.mochyy.mochymusic.ui.player.flagship.TransportFlight
 import com.mochyy.mochymusic.ui.player.flagship.ControlsShade
 import com.mochyy.mochymusic.ui.player.flagship.CoverFrost
+import com.mochyy.mochymusic.ui.player.flagship.CoverTopFrost
 import com.mochyy.mochymusic.ui.player.flagship.flagshipBarFootprint
 import com.mochyy.mochymusic.ui.player.flagship.rememberAmbientColors
 import androidx.activity.compose.BackHandler
@@ -127,7 +132,7 @@ import kotlin.math.roundToInt
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 
 // how far the controls are pulled up over the artwork, only for an edge to edge cover or the lift dragged the title back onto other covers
-internal val ControlsDrawShift = 64.dp
+internal val ControlsDrawShift = com.mochyy.mochymusic.ui.player.customize.FullCoverLiftDp.dp
 
 /** Small upward nudge for the seek bar and its timestamps, so they sit off the controls below. */
 internal val SeekBarLift = 6.dp
@@ -289,9 +294,16 @@ private fun PlayerSheet(
     val studioPieces = com.mochyy.mochymusic.ui.player.studio.rememberStudioPieces()
     // where the editor's hold put the controls (and so how big the cover is) and how tall the card is
     val layoutTweaks = rememberPlayerLayoutTweaks()
+    // the full cover's shape right now, and how far its top was pulled down
+    val fullCoverMode by rememberEnumPreference(FullCoverModeKey, FullCoverMode.ALWAYS_FULL)
+    val adaptiveCover = fullCoverMode == FullCoverMode.ADAPTIVE
+    val coverStage = remember { CoverStage(startFull = !adaptiveCover) }
+    val coverDrop = rememberCoverDrop()
     androidx.compose.runtime.SideEffect {
         studioParts.pieces = studioPieces
         studioParts.tweaks = layoutTweaks
+        studioParts.coverStage = coverStage
+        studioParts.coverDrop = coverDrop
     }
     var showPlaybackSpeed by remember { mutableStateOf(false) }
     var showDeviceOutput by remember { mutableStateOf(false) }
@@ -378,6 +390,8 @@ private fun PlayerSheet(
     // the Turntable is the flagship around a record player, whatever cover the flagship is set to
     val isTurntable = playerStyle == com.mochyy.mochymusic.constants.PlayerStyle.TURNTABLE
     val shownCoverStyle = if (isTurntable) PlayerCoverStyle.TURNTABLE else coverStyle
+    // nothing animates the cover on the player's sideways layout, so an adaptive one is always the square there
+    val sidewaysCoverStyle = if (adaptiveCover && shownCoverStyle == PlayerCoverStyle.EDGE_TO_EDGE) PlayerCoverStyle.SQUARED else shownCoverStyle
     val controlsDrawShift = if (shownCoverStyle == PlayerCoverStyle.EDGE_TO_EDGE) ControlsDrawShift else 0.dp
     // the flagship: its own buttons and bottom bar, the cover frosting into moving colours
     val isFlagship = playerStyle == PlayerStyle.FLAGSHIP
@@ -395,12 +409,6 @@ private fun PlayerSheet(
     val cardLook = FlagshipCardLook
     StudioCameraEffect(studio, studioCapture, studioPieces, barStyle)
     val barLiftedState = remember { derivedStateOf { studioPieces.liftedPart == LiftedPart.BAR } }
-    val controlsTint = rememberControlsTint(
-        sheet = state,
-        colors = ambient,
-        enabled = isFlagship || backgroundStyle == PlayerBackgroundStyle.AMBIENT,
-        lifted = { studioPieces.lifted },
-    )
     val showDeck = showPlayerBottomCard && barStyle == PlayerBottomBarStyle.STACK
     val showVolumeBar = barStyle == PlayerBottomBarStyle.VOLUME
     val pillMorph = showVolumeBar
@@ -509,6 +517,7 @@ private fun PlayerSheet(
     // either page fully up: the style under it stops drawing, and its clocks stop with it
     var styleCovered by remember { mutableStateOf(false) }
     var styleQueueCovered by remember { mutableStateOf(false) }
+    val stylePages = remember { com.mochyy.mochymusic.ui.player.styles.PlayerPages() }
     val styleCoveredNow = remember { { styleCovered || styleQueueCovered } }
     // the rotate button on the styles' menus, each style remembering its own; never on a tv, which doesn't turn
     val styleCanTurn = playerStyle.turnable && !onTv
@@ -534,7 +543,7 @@ private fun PlayerSheet(
                 showActionMenu = true
             },
             onEditPlayer = openStudio,
-            onLyrics = { styleLyricsOpen = true },
+            onLyrics = { styleQueueOpen = false; styleLyricsOpen = true },
             onExitVideoMode = { exitVideoMode.value() },
             onOpenArtist = { artistId ->
                 navController.navigate("artist/$artistId")
@@ -549,7 +558,7 @@ private fun PlayerSheet(
                 state.collapseSoft()
             },
             onClose = { state.collapseSoft() },
-            onQueue = { styleQueueOpen = true },
+            onQueue = { styleLyricsOpen = false; styleQueueOpen = true },
             turn = if (onTv) null else styleTurn,
             onFullVideo = { enterVideoMode() },
             onEqualizer = { openEqualizer() },
@@ -598,8 +607,8 @@ private fun PlayerSheet(
         com.mochyy.mochymusic.ui.player.styles.StyleActions(
             onOtherMenu = styleActions.onOtherMenu,
             onEditPlayer = {},
-            onLyrics = opens { styleLyricsOpen = true },
-            onQueue = opens { styleQueueOpen = true },
+            onLyrics = opens { styleQueueOpen = false; styleLyricsOpen = true },
+            onQueue = opens { styleLyricsOpen = false; styleQueueOpen = true },
             onOpenArtist = styleActions.onOpenArtist,
             onOpenAlbum = styleActions.onOpenAlbum,
             onOpenRoute = styleActions.onOpenRoute,
@@ -688,7 +697,7 @@ private fun PlayerSheet(
         scaleX = scale
         scaleY = scale
         alpha = (out * 4f).coerceIn(0f, 1f)
-        // faded draw by draw, in a buffer of its own the button's tint would have no backdrop to colour it
+        // faded draw by draw, a buffer for each little button costs more than it shows
         compositingStrategy = CompositingStrategy.ModulateAlpha
     }
 
@@ -730,8 +739,11 @@ private fun PlayerSheet(
             studioParts.height = with(density) { screenHeight.toPx() }
             studioParts.statusTop = with(density) { studioStatusTop.toPx() }
             studioParts.density = density
-            studioParts.fullCover = shownCoverStyle == PlayerCoverStyle.EDGE_TO_EDGE
+            studioParts.fullCover = (if (landscapeFlagship) sidewaysCoverStyle else shownCoverStyle) == PlayerCoverStyle.EDGE_TO_EDGE
             studioParts.barStyle = barStyle
+            // set for every style, so the full cover beside another one in the editor shows its pull too
+            val heightPx = studioParts.height
+            coverDrop.setLimits(studioParts.width) { com.mochyy.mochymusic.ui.player.customize.coverRegion(heightPx, layoutTweaks.controlsOffset()) }
         }
         val progressProvider = remember(state) { { state.progress.coerceIn(0f, 1f) } }
         // a module can ask for the mini player to turn into its player piece by piece
@@ -1043,6 +1055,9 @@ private fun PlayerSheet(
                     onVideoShowingChange = { videoShowing = it },
                     ambient = if (isFlagship || backgroundStyle == PlayerBackgroundStyle.AMBIENT) ambient else null,
                     frostedCover = isFlagship,
+                    coverStage = coverStage,
+                    adaptiveCover = adaptiveCover,
+                    coverDrop = coverDrop,
                     isDismissedProvider = remember(state) { { state.isDismissed } },
                 )
                 }
@@ -1056,6 +1071,7 @@ private fun PlayerSheet(
             // module players ride up immediately while flagship keeps its exact 0.25 to 0.85 reveal curve
             contentRevealFrom = if (playerStyle == PlayerStyle.MODULE) 0f else 0.25f,
             contentRevealOver = if (miniMorph != null) com.mochyy.mochymusic.ui.player.styles.PlayerMorph.MorphFrom else if (playerStyle == PlayerStyle.MODULE) 0.05f else 0.60f,
+            contentFadesInPieces = playerStyle.flagshipFamily && !landscapeFlagship,
             travellingContent = if (buttonFlight == null) null else {
                 { FlyingTransport(buttonFlight, shown = { 1f - controlsHiddenState.value }) }
             },
@@ -1115,6 +1131,7 @@ private fun PlayerSheet(
                         com.mochyy.mochymusic.ui.player.styles.LocalStyleCovered provides styleCoveredNow,
                         com.mochyy.mochymusic.ui.player.styles.LocalModuleEditor provides moduleEditor,
                         com.mochyy.mochymusic.ui.player.styles.LocalPlayerMorph provides miniMorph,
+                        com.mochyy.mochymusic.ui.player.styles.LocalPlayerPages provides stylePages.takeIf { com.mochyy.mochymusic.modules.skin.ActiveSkin.style?.player?.coverToPages == true },
                     ) {
                         com.mochyy.mochymusic.ui.player.styles.AlternatePlayerStyle(
                             style = playerStyle,
@@ -1152,6 +1169,7 @@ private fun PlayerSheet(
                     actions = styleActions,
                     onCoveredChange = { styleCovered = it },
                     onSwitchSource = { showLyricsSource = true },
+                    pages = stylePages,
                 )
                 com.mochyy.mochymusic.ui.player.styles.StyleOrModuleQueuePage(
                     open = styleQueueOpen && styleOpen,
@@ -1159,6 +1177,7 @@ private fun PlayerSheet(
                     playerStyle = playerStyle,
                     actions = styleActions,
                     onCoveredChange = { styleQueueCovered = it },
+                    pages = stylePages,
                 )
                 com.mochyy.mochymusic.ui.player.styles.ModuleSheetHost(styleActions, playerOpen = styleInteractive)
                 // the ipod, the full video mode and the bedside each have their own close, a bar over them would just be in the way; a module player can take it away too
@@ -1188,7 +1207,7 @@ private fun PlayerSheet(
                 FlagshipLandscape(
                     pages = transition,
                     turntable = isTurntable,
-                    coverStyle = shownCoverStyle,
+                    coverStyle = sidewaysCoverStyle,
                     backgroundStyle = backgroundStyle,
                     ambient = if (isFlagship || backgroundStyle == PlayerBackgroundStyle.AMBIENT) ambient else null,
                     pureBlack = pureBlack,
@@ -1235,7 +1254,6 @@ private fun PlayerSheet(
                         }
                     },
                     bottomFlush = showDeck,
-                    controlsTint = controlsTint,
                     bottom = { barModifier ->
                         when {
                             showVolumeBar -> FlagshipBottomBar(
@@ -1298,23 +1316,36 @@ private fun PlayerSheet(
             )
 
             if (isFlagship && shownCoverStyle == PlayerCoverStyle.EDGE_TO_EDGE) {
+                // a page takes them away, and a square card has none of them
+                val coverEdges = remember(coverStage, songCarousel) {
+                    { (1f - lyricsProgressState.value) * coverStage.edges(coverStage.fullness(songCarousel)) }
+                }
+                val coverFoot = remember(coverStage, songCarousel) {
+                    { (1f - lyricsProgressState.value) * coverStage.foot(coverStage.fullness(songCarousel)) }
+                }
+                val topFrostShown = animateFloatAsState(if (coverDrop.covered) 0f else 1f, tween(450), label = "topFrost")
+                CoverTopFrost(
+                    glassState = morphingGlassState,
+                    progressProvider = progressProvider,
+                    dropProvider = coverDrop::now,
+                    fadeProvider = { coverEdges() * topFrostShown.value },
+                )
                 CoverFrost(
                     glassState = morphingGlassState,
                     progressProvider = progressProvider,
                     maxHeight = screenHeight,
-                    fadeProvider = { 1f - lyricsProgressState.value },
+                    fadeProvider = coverFoot,
                     offsetProvider = layoutTweaks::controlsOffset,
                 )
                 ControlsShade(
                     progressProvider = progressProvider,
                     maxHeight = screenHeight,
-                    fadeProvider = { 1f - lyricsProgressState.value },
+                    fadeProvider = coverEdges,
                     offsetProvider = layoutTweaks::controlsOffset,
-                    glareProvider = ambient::glare,
                 )
             }
 
-            if (pillMorph) FlagshipPillMorphSurface(transition = transition, morph = morph, tint = controlsTint)
+            if (pillMorph) FlagshipPillMorphSurface(transition = transition, morph = morph)
             else ExpandingCardSurface(transition = transition, morph = morph, look = cardLook)
 
             com.mochyy.mochymusic.ui.utils.OwnScope {
@@ -1340,7 +1371,6 @@ private fun PlayerSheet(
 
             com.mochyy.mochymusic.ui.utils.OwnScope {
             if (queuePageMountedState.value && sheetShowingState.value) {
-                FadingTint(controlsTint, shown = { queuePageProgressState.value }) {
                 QueueScreen(
                     onClose = { transition.close() },
                     contentBottomInset = lyricsBottomInset,
@@ -1353,7 +1383,6 @@ private fun PlayerSheet(
                         .fillMaxSize()
                         .pageTransitionLayer(PlayerPage.QUEUE, transition, morph, pageLook) { queuePageProgressState.value },
                 )
-                }
             }
             }
 
@@ -1431,21 +1460,19 @@ private fun PlayerSheet(
                     .studioPiece(studioPieces, StudioPieces.VOLUME_BAR)
                     .graphicsLayer {
                         val hidden = controlsHiddenState.value
-                        alpha = alphaBesideTint(1f - hidden)
+                        alpha = 1f - hidden
                         translationY = hidden * size.height * 0.75f
                         letTouchesThroughWhenHidden()
                     }
-                FadingTint(controlsTint, shown = { 1f - controlsHiddenState.value }) {
-                    FlagshipBottomBar(
-                        progressProvider = progressProvider,
-                        isActive = ::menuActionActive,
-                        onAction = onMenuAction,
-                        // the page grows out of the button that was tapped, not out of a card that isn't there
-                        onPageFrom = { morph.cardRect = it },
-                        pages = transition,
-                        modifier = volumeBarModifier,
-                    )
-                }
+                FlagshipBottomBar(
+                    progressProvider = progressProvider,
+                    isActive = ::menuActionActive,
+                    onAction = onMenuAction,
+                    // the page grows out of the button that was tapped, not out of a card that isn't there
+                    onPageFrom = { morph.cardRect = it },
+                    pages = transition,
+                    modifier = volumeBarModifier,
+                )
             }
             }
 
@@ -1472,8 +1499,6 @@ private fun PlayerSheet(
                     cardGrowable = showDeck && !isTurntable,
                 )
             }
-            val controlsShown = { (1f - controlsHiddenState.value) * (if (isTurntable) turntablePageProgressState.value else 1f) }
-            FadingTint(controlsTint, shown = controlsShown) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -1484,7 +1509,7 @@ private fun PlayerSheet(
                     .offset { androidx.compose.ui.unit.IntOffset(0, layoutTweaks.controlsOffset().roundToInt()) }
                     .graphicsLayer {
                         val hidden = controlsHiddenState.value
-                        alpha = alphaBesideTint(controlsShown())
+                        alpha = (1f - hidden) * (if (isTurntable) turntablePageProgressState.value else 1f)
 
                         translationY = hidden * size.height * 0.55f
                         // hidden over the lyrics or behind the turntable's controls they let touches through, a layer that ate every touch used to block the lyrics, record and swipes
@@ -1584,7 +1609,7 @@ private fun PlayerSheet(
                             PressScaleActionButton(
                                 icon = R.drawable.expand_less,
                                 tint = Color.White.copy(alpha = 0.90f),
-                                containerColor = Color.White.copy(alpha = 0.15f),
+                                containerColor = ButtonFill,
                                 onClick = { showExpandMenu = !showExpandMenu },
                                 hasShadow = false,
                                 modifier = Modifier
@@ -1624,7 +1649,7 @@ private fun PlayerSheet(
                                             lyricsSideAction.icon
                                         },
                                         tint = if (lyricsSideActive) Color.White else Color.White.copy(alpha = 0.85f),
-                                        containerColor = if (lyricsSideActive) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.15f),
+                                        containerColor = if (lyricsSideActive) ButtonLit else ButtonFill,
                                         onClick = {
                                             if (lyricsSideIsLike) {
                                                 val currentLiked = trackInfoState.value.liked
@@ -1663,7 +1688,7 @@ private fun PlayerSheet(
                                     PressScaleActionButton(
                                         icon = R.drawable.shuffle,
                                         tint = if (shuffleOn) Color.White else Color.White.copy(alpha = 0.85f),
-                                        containerColor = if (shuffleOn) Color.White.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.15f),
+                                        containerColor = if (shuffleOn) ButtonLit else ButtonFill,
                                         onClick = {
                                             playerHaptics.play(if (shuffleOn) com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_OFF else com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_ON)
                                             playerConnection.toggleShuffle()
@@ -1685,7 +1710,7 @@ private fun PlayerSheet(
                                     PressScaleActionButton(
                                         icon = R.drawable.all_inclusive,
                                         tint = if (infiniteQueue) Color.White else Color.White.copy(alpha = 0.85f),
-                                        containerColor = if (infiniteQueue) Color.White.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.15f),
+                                        containerColor = if (infiniteQueue) ButtonLit else ButtonFill,
                                         onClick = { playerConnection.setInfiniteQueueEnabled(!infiniteQueue) },
                                         hasShadow = false,
                                         modifier = Modifier.graphicsLayer {
@@ -1757,7 +1782,6 @@ private fun PlayerSheet(
                     PlayerTransportRow(modifier = transportModifier, flagshipGlyph = isTurntable)
                 }
             }
-            }
 
             // the turntable's own controls as its frame lays them out above the card, they give way to the flagship's while a page is up
             if (isTurntable) {
@@ -1817,7 +1841,6 @@ private fun PlayerSheet(
             screenWidth = screenWidth,
             screenHeight = screenHeight,
             controlsDrawShift = controlsDrawShift,
-            chevronTint = controlsTint,
         )
 
         // kept in a flow so opening lyrics or queue never recomposes the root player sheet

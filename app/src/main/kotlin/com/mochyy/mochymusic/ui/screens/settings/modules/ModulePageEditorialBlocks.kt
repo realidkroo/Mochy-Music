@@ -8,19 +8,16 @@ import com.mochyy.mochymusic.ui.utils.isWideLayout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsets
-import android.content.Intent
 import android.net.Uri
 import androidx.annotation.StringRes
 import android.util.LruCache
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,10 +35,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -59,8 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -68,14 +60,12 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -106,14 +96,11 @@ import com.mochyy.mochymusic.ui.component.coverTransitionKey
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.ui.component.homeSharedElement
 import com.mochyy.mochymusic.backend.CanvasBackend
-import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.constants.DisableBlurKey
-import com.mochyy.mochymusic.constants.ProfilePicUriKey
 import com.mochyy.mochymusic.db.entities.Album as LocalAlbumEntity
 import com.mochyy.mochymusic.db.entities.Artist as LocalArtistEntity
 import com.mochyy.mochymusic.db.entities.LocalItem
 import com.mochyy.mochymusic.db.entities.Playlist as LocalPlaylistEntity
-import com.mochyy.mochymusic.db.entities.SearchHistory
 import com.mochyy.mochymusic.db.entities.Song as LocalSongEntity
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.models.MediaMetadata
@@ -125,18 +112,16 @@ import com.mochyy.mochymusic.module.catalog.ArtistItem
 import com.mochyy.mochymusic.module.catalog.CatalogItem
 import com.mochyy.mochymusic.module.catalog.MoodAndGenres
 import com.mochyy.mochymusic.module.catalog.PlaylistItem
-import com.mochyy.mochymusic.module.catalog.SearchFilter
-import com.mochyy.mochymusic.module.catalog.SearchSummaryPage
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.module.catalog.WatchEndpoint
 import com.mochyy.mochymusic.modules.skin.MoodTile
 import com.mochyy.mochymusic.modules.skin.PageBlock
-import com.mochyy.mochymusic.modules.skin.SheetKind
 import com.mochyy.mochymusic.playback.ExoDownloadService
 import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.LocalMenuState
+import com.mochyy.mochymusic.ui.component.LookSegments
 import com.mochyy.mochymusic.ui.component.MenuState
 import com.mochyy.mochymusic.ui.component.rememberSurfaceGlass
 import com.mochyy.mochymusic.ui.menu.AlbumMenu
@@ -160,9 +145,11 @@ import com.mochyy.mochymusic.utils.makeTimeString
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.ChartsViewModel
 import com.mochyy.mochymusic.viewmodels.ExploreViewModel
-import com.mochyy.mochymusic.viewmodels.HomeViewModel
+import com.mochyy.mochymusic.modules.graph.AppRoutes
+import com.mochyy.mochymusic.modules.graph.Slot
+import com.mochyy.mochymusic.modules.graph.SlotItems
 import com.mochyy.mochymusic.viewmodels.MoodAndGenresViewModel
-import com.mochyy.mochymusic.viewmodels.OnlineSearchSuggestionViewModel
+import com.mochyy.mochymusic.viewmodels.ServiceShelvesViewModel
 import com.mochyy.mochymusic.viewmodels.SERVICE_CATEGORY_PREFIX
 import com.mochyy.mochymusic.viewmodels.coverKey
 import com.mochyy.mochymusic.viewmodels.parseServiceCategoryQuery
@@ -179,7 +166,6 @@ private val PaletteColorCache = LruCache<String, Color>(128)
 private val AlbumMotionUrlCache = LruCache<String, String>(64)
 private val DefaultPaletteWash = Color(0xFF1A181C)
 private const val NoMotionSentinel = "__NONE__"
-private val BarLine = Color.White.copy(alpha = 0.14f)
 
 @Composable
 internal fun rememberSubjectPaletteColor(coverUrl: String?): Color {
@@ -250,184 +236,11 @@ internal fun rememberBoundedImageRequest(url: String?, maxPx: Int): Any? {
     }
 }
 
-// ---- floating top chrome bar --------------------------------------------------------------------
-
-@Composable
-internal fun PageFloatingBarBlock(block: PageBlock.FloatingBar, page: PageContext, under: GlassState? = page.under) {
-    val context = LocalContext.current
-    val menuState = LocalMenuState.current
-    val database = LocalDatabase.current
-    val scope = rememberCoroutineScope()
-    val title = block.title?.let { page.subject.fill(it, page.entry.values) }?.takeIf { it.isNotBlank() }
-
-    val wantsProfile = "profile" in block.actions
-    val pillActions = remember(block.actions) { block.actions.filterNot { it == "profile" } }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (block.line) Modifier.drawBehind { drawLine(BarLine, Offset(0f, size.height), Offset(size.width, size.height), 0.6.dp.toPx()) } else Modifier)
-            .padding(top = 6.dp, bottom = if (block.line) 10.dp else 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (block.showBack) {
-            LookGlassButton(under, Modifier.size(40.dp), onClick = { page.navController.navigateUp() }) {
-                Icon(lookIcon(R.drawable.arrow_back), contentDescription = stringResource(R.string.back_button_desc), tint = Color.White, modifier = Modifier.size(20.dp))
-            }
-        }
-        if (title != null) {
-            Text(
-                text = title,
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = block.titleSize.sp,
-                letterSpacing = (-0.6).sp,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).pullTitle(page.pull),
-            )
-        } else {
-            Spacer(Modifier.weight(1f))
-        }
-        if (pillActions.isNotEmpty()) LookGlassButton(under, Modifier.height(40.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier
-                    .padding(horizontal = 6.dp)
-                    .animateContentSize(tween()),
-            ) {
-                pillActions.forEach { action ->
-                    val icon = when (action) {
-                        "settings" -> R.drawable.settings
-                        "history" -> R.drawable.music_history
-                        "search" -> R.drawable.search_outline
-                        "sort" -> R.drawable.tune
-                        "share" -> R.drawable.share
-                        "more" -> R.drawable.more_vert
-                        "createplaylist" -> R.drawable.add
-                        else -> null
-                    }
-                    if (icon != null) {
-                        val active = (action == "search" && page.subjectSearchOpen) || (action == "sort" && page.subjectSort != SubjectSort.Default)
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(if (active) Color.White.copy(alpha = 0.22f) else Color.Transparent)
-                                .clickable {
-                                    when (action) {
-                                        "settings" -> page.navController.navigate("mochy_settings")
-                                        "history" -> page.navController.navigate("history")
-                                        "createplaylist" -> page.onRequestSheet(SheetKind.CreatePlaylist)
-                                        "search" -> {
-                                            if (page.subject.songs.isNotEmpty() || page.subject.albumEntity != null || page.subject.playlistEntity != null || page.subject.onlinePlaylist != null) {
-                                                page.onToggleSubjectSearch()
-                                            } else {
-                                                page.navController.navigate("search_input")
-                                            }
-                                        }
-                                        "sort" -> page.onCycleSubjectSort()
-                                        "share" -> shareSubjectLink(context, page.subject)
-                                        "more" -> openSubjectMoreMenu(page, menuState, database, scope)
-                                    }
-                                },
-                        ) {
-                            Icon(lookIcon(icon), contentDescription = action, tint = Color.White, modifier = Modifier.size(19.dp))
-                        }
-                    }
-                }
-            }
-        }
-        if (wantsProfile) {
-            ProfileAvatarButton(onClick = { page.navController.navigate("mochy_settings") })
-        }
-    }
-}
-
-@Composable
-private fun ProfileAvatarButton(onClick: () -> Unit) {
-    val homeVm: HomeViewModel = hiltViewModel()
-    val accountImg by homeVm.accountImageUrl.collectAsState()
-    val profilePicUri by rememberPreference(ProfilePicUriKey, "")
-    val url = remember(profilePicUri, accountImg) {
-        profilePicUri.takeIf { it.isNotBlank() }?.let { if (it.contains("://")) it else "file://$it" } ?: accountImg
-    }
-    val req = rememberBoundedImageRequest(url, 128)
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.14f))
-            .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
-            .clickable(onClick = onClick),
-    ) {
-        if (req != null) {
-            AsyncImage(
-                model = req,
-                contentDescription = stringResource(R.string.page_label_profile),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Icon(painterResource(R.drawable.person), contentDescription = stringResource(R.string.page_label_profile), tint = Color.White, modifier = Modifier.size(20.dp))
-        }
-    }
-}
-
 // only the bending glass needs the picture captured, without it this would be a second copy of the hero for nothing
 @Composable
 private fun heroCapture(state: GlassState): Modifier {
     val obscured = LocalAppContentObscured.current
     return if (rememberSurfaceGlass(ChromeSurface.Button) != null) Modifier.glassRoot(state, isActive = { !obscured.value }) else Modifier
-}
-
-private fun shareSubjectLink(context: android.content.Context, subject: PageSubject) {
-    val url = subject.onlinePlaylist?.shareLink?.takeIf { it.isNotBlank() }
-        ?: subject.albumEntity?.album?.playlistId?.let { "https://music.youtube.com/playlist?list=$it" }
-        ?: subject.artist?.id?.let { "https://music.youtube.com/channel/$it" }
-        ?: return
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, url)
-    }
-    runCatching { context.startActivity(Intent.createChooser(send, null)) }
-}
-
-private fun openSubjectMoreMenu(
-    page: PageContext,
-    menuState: MenuState,
-    database: com.mochyy.mochymusic.db.MusicDatabase,
-    scope: CoroutineScope,
-) {
-    val subject = page.subject
-    when {
-        subject.albumEntity != null -> menuState.show {
-            AlbumMenu(originalAlbum = subject.albumEntity, navController = page.navController, onDismiss = menuState::dismiss)
-        }
-        subject.playlistEntity != null -> menuState.show {
-            PlaylistMenu(playlist = subject.playlistEntity, coroutineScope = scope, onDismiss = menuState::dismiss, navController = page.navController)
-        }
-        subject.onlinePlaylist != null -> menuState.show {
-            YouTubePlaylistMenu(playlist = subject.onlinePlaylist, coroutineScope = scope, onDismiss = menuState::dismiss)
-        }
-        subject.artist != null -> {
-            val artistId = subject.artist.id
-            scope.launch {
-                val entity = withContext(Dispatchers.IO) { database.artist(artistId).firstOrNull() }
-                if (entity != null) {
-                    menuState.show { ArtistMenu(originalArtist = entity, coroutineScope = scope, onDismiss = menuState::dismiss) }
-                } else {
-                    val item = ArtistItem(id = artistId, title = subject.artist.name, thumbnail = subject.cover)
-                    menuState.show { YouTubeArtistMenu(artist = item, onDismiss = menuState::dismiss) }
-                }
-            }
-        }
-    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -485,26 +298,7 @@ internal fun LocalItemShelfCard(
                 .clip(if (isArtist) CircleShape else ExactCornerShape(corner))
                 .background(Color.White.copy(alpha = 0.06f)),
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = item.title,
-            fontFamily = InterFontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (sub.isNotBlank()) {
-            Text(
-                text = sub,
-                fontFamily = InterFontFamily,
-                fontSize = 12.sp,
-                color = Color.White.copy(alpha = 0.56f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        ShelfWords(item.title, sub)
     }
 }
 
@@ -540,27 +334,7 @@ internal fun StandardShelfCard(
                 .clip(artShape)
                 .background(Color.White.copy(alpha = 0.06f)),
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = item.title,
-            fontFamily = InterFontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
-        )
-        if (subtitle.isNotBlank()) {
-            Text(
-                text = subtitle,
-                fontFamily = InterFontFamily,
-                fontSize = 12.sp,
-                color = Color.White.copy(alpha = 0.56f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        ShelfWords(item.title, subtitle, centred = isArtist)
     }
 }
 
@@ -574,6 +348,7 @@ internal fun PagedSongsRow(
     connection: com.mochyy.mochymusic.playback.PlayerConnection?,
     menuState: MenuState,
 ) {
+    val look = LocalShelfLook.current
     val cols = remember(songs, rowsPerCol) { songs.chunked(rowsPerCol.coerceAtLeast(1)) }
     LazyRow(
         contentPadding = PaddingValues(horizontal = edgePad),
@@ -617,7 +392,8 @@ internal fun PagedSongsRow(
                                 text = song.title,
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Medium,
-                                fontSize = 15.sp,
+                                fontSize = look.song.sp,
+                                lineHeight = look.lineOf(look.song),
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -625,7 +401,8 @@ internal fun PagedSongsRow(
                             Text(
                                 text = song.artists.joinToString(", ") { it.name },
                                 fontFamily = InterFontFamily,
-                                fontSize = 13.sp,
+                                fontSize = look.songBy.sp,
+                                lineHeight = look.lineOf(look.songBy),
                                 color = Color.White.copy(alpha = 0.56f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -640,7 +417,7 @@ internal fun PagedSongsRow(
                                     menuState.show { YouTubeSongMenu(song = song, navController = navController, onDismiss = menuState::dismiss) }
                                 },
                         ) {
-                            Icon(painterResource(R.drawable.more_vert), contentDescription = null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
+                            Icon(lookIcon(R.drawable.more_vert), contentDescription = null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
                         }
                     }
                     if (idx < col.lastIndex) {
@@ -660,14 +437,20 @@ internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContex
     val exploreVm: ExploreViewModel = hiltViewModel()
     val groups by moodVm.moodAndGenres.collectAsState()
     val explorePage by exploreVm.explorePage.collectAsState()
-    val charts = if (block.showCharts) rememberCharts() else emptyList()
+    val serviceVm: ServiceShelvesViewModel = hiltViewModel()
+    val service by serviceVm.state.collectAsState()
+    val charts = if (block.showCharts && (service.name == null || homeKeepsCatalog())) rememberCharts() else emptyList()
     val connection = LocalPlayerConnection.current
     val menuState = LocalMenuState.current
     val scope = rememberCoroutineScope()
-    val edgePad = 16.dp
+    val edgePad = page.side
+    val shelves = LocalShelfLook.current
 
-    Column(verticalArrangement = Arrangement.spacedBy(22.dp), modifier = Modifier.fillMaxWidth()) {
-        val newReleases = explorePage?.newReleaseAlbums.orEmpty()
+    Column(verticalArrangement = Arrangement.spacedBy(shelves.space - 4.dp), modifier = Modifier.fillMaxWidth()) {
+        // a module that picks home's music picks here too, the catalog's own only come along while it's still in home's stack
+        val fromCatalog = service.name == null || homeKeepsCatalog()
+        val newReleases = if (fromCatalog) explorePage?.newReleaseAlbums.orEmpty() else emptyList()
+        if (service.shelves.isNotEmpty()) PageServiceShelves(service.shelves, serviceVm, block.cardWidth, edgePad)
 
         // wide feature cards, the label, title and subtitle above a 16:10 picture
         if (block.showFeatures && newReleases.isNotEmpty()) {
@@ -694,14 +477,14 @@ internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContex
                 }
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = edgePad),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(shelves.gap),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     items(newReleases.drop(1).take(16), key = { "nr:${it.browseId}" }) { album ->
                         StandardShelfCard(
                             item = album,
                             width = block.cardWidth,
-                            corner = 10.dp,
+                            corner = shelves.cover ?: 10.dp,
                             onClick = { page.navController.navigate("album/${album.browseId}") },
                             onMenu = { openCatalogMenu(album, page.navController, menuState, scope) },
                         )
@@ -719,14 +502,14 @@ internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContex
                 } else {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = edgePad),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(shelves.gap),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         items(chart.items.distinctBy { it.id }.take(20), key = { "chart:${it.id}" }) { item ->
                             StandardShelfCard(
                                 item = item,
                                 width = block.cardWidth,
-                                corner = 10.dp,
+                                corner = shelves.cover ?: 10.dp,
                                 onClick = { openCatalogItem(item, page.navController, connection) },
                                 onMenu = { openCatalogMenu(item, page.navController, menuState, scope) },
                             )
@@ -737,7 +520,7 @@ internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContex
         }
 
         val allGroups = groups.orEmpty()
-        if (allGroups.isEmpty() && newReleases.isEmpty()) {
+        if (allGroups.isEmpty() && newReleases.isEmpty() && service.shelves.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(vertical = 44.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
             }
@@ -777,6 +560,8 @@ internal fun PageExploreGridBlock(block: PageBlock.ExploreGrid, page: PageContex
         }
     }
 }
+
+private fun homeKeepsCatalog(): Boolean = SlotItems.Catalog in AppRoutes.sources(Slot.Home)
 
 // the charts, asked for once per visit and left out quietly when there are none
 @Composable
@@ -954,538 +739,6 @@ internal fun MoodTileCard(item: MoodAndGenres.Item, width: Dp, corner: Dp, onCli
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart),
         )
-    }
-}
-
-// ---- library links: one row per part of the library ----------------------------------------------
-
-@Composable
-internal fun PageLibraryLinksBlock(block: PageBlock.LibraryLinks, page: PageContext) {
-    Column(Modifier.fillMaxWidth()) {
-        block.items.forEachIndexed { idx, key ->
-            val meta = when (key) {
-                "playlists" -> Triple(block.labels["playlists"] ?: stringResource(R.string.playlists), R.drawable.queue_music, "library/playlists")
-                "artists" -> Triple(block.labels["artists"] ?: stringResource(R.string.artists), R.drawable.artist, "library/artists")
-                "albums" -> Triple(block.labels["albums"] ?: stringResource(R.string.albums), R.drawable.album, "library/albums")
-                "songs" -> Triple(block.labels["songs"] ?: stringResource(R.string.songs), R.drawable.music_note, "library/songs")
-                "downloaded" -> Triple(block.labels["downloaded"] ?: stringResource(R.string.downloaded), R.drawable.download, "auto_playlist/downloaded")
-                "liked" -> Triple(block.labels["liked"] ?: stringResource(R.string.liked_songs), R.drawable.favorite, "auto_playlist/liked")
-                "history" -> Triple(block.labels["history"] ?: stringResource(R.string.history), R.drawable.music_history, "history")
-                else -> null
-            } ?: return@forEachIndexed
-            val (label, iconRes, route) = meta
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { page.navController.navigate(route) }
-                    .padding(vertical = 13.dp, horizontal = 2.dp),
-            ) {
-                Icon(lookIcon(iconRes), contentDescription = null, tint = block.iconColor?.let { LookControls.color(it) } ?: Color.White, modifier = Modifier.size(22.dp))
-                Text(
-                    text = label,
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 18.sp,
-                    color = Color.White,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(painterResource(R.drawable.navigate_next), contentDescription = null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(18.dp))
-            }
-            if (idx < block.items.lastIndex) {
-                HorizontalDivider(color = Color.White.copy(alpha = 0.12f), thickness = 0.5.dp, modifier = Modifier.padding(start = 38.dp))
-            }
-        }
-    }
-}
-
-// ---- unified live search block ------------------------------------------------------------------
-
-private enum class LiveSearchSource(@StringRes val label: Int) { Online(R.string.page_search_online), Library(R.string.page_search_library) }
-
-private enum class LiveSearchTab(@StringRes val label: Int, val filter: SearchFilter?) {
-    All(R.string.filter_all, null),
-    Songs(R.string.songs, SearchFilter.FILTER_SONG),
-    Videos(R.string.page_search_videos, SearchFilter.FILTER_VIDEO),
-    Albums(R.string.albums, SearchFilter.FILTER_ALBUM),
-    Artists(R.string.artists, SearchFilter.FILTER_ARTIST),
-    Playlists(R.string.playlists, SearchFilter.FILTER_COMMUNITY_PLAYLIST),
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext) {
-    // read here, since a tap that plays a library song names its queue outside composition
-    val libraryQueueTitle = stringResource(R.string.page_search_library)
-    val suggestionVm: OnlineSearchSuggestionViewModel = hiltViewModel()
-    val suggestionState by suggestionVm.viewState.collectAsState()
-    val database = LocalDatabase.current
-    val connection = LocalPlayerConnection.current
-    val menuState = LocalMenuState.current
-    val scope = rememberCoroutineScope()
-
-    val initialQuery = remember(page.subject.args) {
-        page.subject.args["query"]?.let { runCatching { Uri.decode(it) }.getOrDefault(it) }.orEmpty()
-    }
-    var query by rememberSaveable(initialQuery) { mutableStateOf(initialQuery) }
-    var submittedQuery by rememberSaveable(initialQuery) { mutableStateOf(initialQuery) }
-    var source by rememberSaveable { mutableStateOf(LiveSearchSource.Online) }
-    var activeTab by rememberSaveable { mutableStateOf(LiveSearchTab.All) }
-
-    var summary by remember { mutableStateOf<SearchSummaryPage?>(null) }
-    var filteredItems by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
-    var continuation by remember { mutableStateOf<String?>(null) }
-    var loadingResults by remember { mutableStateOf(false) }
-
-    LaunchedEffect(query) {
-        suggestionVm.query.value = query
-        if (query.isBlank()) {
-            submittedQuery = ""
-            summary = null
-            filteredItems = emptyList()
-            continuation = null
-        }
-    }
-
-    LaunchedEffect(submittedQuery, activeTab, source) {
-        val q = submittedQuery.trim()
-        if (q.isEmpty() || source != LiveSearchSource.Online) return@LaunchedEffect
-        loadingResults = true
-        withContext(Dispatchers.IO) {
-            runCatching { database.insert(SearchHistory(query = q)) }
-            val activeFilter = activeTab.filter
-            if (activeFilter == null) {
-                summary = CatalogBackend.searchSummary(q).getOrNull()
-                filteredItems = emptyList()
-                continuation = null
-            } else {
-                val res = CatalogBackend.search(q, activeFilter).getOrNull()
-                filteredItems = res?.items.orEmpty()
-                continuation = res?.continuation
-            }
-        }
-        loadingResults = false
-    }
-
-    val history by remember(database, query) { database.searchHistory(query) }.collectAsState(initial = emptyList())
-    val localSongs by remember(database, query, source) {
-        if (source == LiveSearchSource.Library && query.isNotBlank()) database.searchSongs(query, 40) else kotlinx.coroutines.flow.flowOf(emptyList())
-    }.collectAsState(initial = emptyList())
-    val localAlbums by remember(database, query, source) {
-        if (source == LiveSearchSource.Library && query.isNotBlank()) database.searchAlbums(query, 16) else kotlinx.coroutines.flow.flowOf(emptyList())
-    }.collectAsState(initial = emptyList())
-    val localArtists by remember(database, query, source) {
-        if (source == LiveSearchSource.Library && query.isNotBlank()) database.searchArtists(query, 16) else kotlinx.coroutines.flow.flowOf(emptyList())
-    }.collectAsState(initial = emptyList())
-    val localPlaylists by remember(database, query, source) {
-        if (source == LiveSearchSource.Library && query.isNotBlank()) database.searchPlaylists(query, 16) else kotlinx.coroutines.flow.flowOf(emptyList())
-    }.collectAsState(initial = emptyList())
-
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        val shape = RoundedCornerShape(block.corner)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(44.dp)
-                .clip(shape)
-                .background(if (block.glass) Color.White.copy(alpha = 0.11f) else Color(0xFF1C1C1E))
-                .border(0.6.dp, Color.White.copy(alpha = 0.14f), shape)
-                .padding(horizontal = 14.dp),
-        ) {
-            Icon(
-                painterResource(R.drawable.search_outline),
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.65f),
-                modifier = Modifier
-                    .size(18.dp)
-                    .clickable { if (query.isNotBlank()) submittedQuery = query.trim() },
-            )
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = block.placeholder ?: stringResource(R.string.page_search_placeholder),
-                        fontFamily = InterFontFamily,
-                        fontSize = 15.sp,
-                        color = Color.White.copy(alpha = 0.45f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    textStyle = TextStyle(fontFamily = InterFontFamily, fontSize = 15.sp, color = Color.White),
-                    cursorBrush = SolidColor(Color.White),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { if (query.isNotBlank()) submittedQuery = query.trim() }),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (query.isNotEmpty()) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.18f))
-                        .clickable {
-                            query = ""
-                            submittedQuery = ""
-                        },
-                ) {
-                    Icon(painterResource(R.drawable.close), contentDescription = stringResource(R.string.clear), tint = Color.White, modifier = Modifier.size(13.dp))
-                }
-            }
-        }
-
-        if (block.showSourceSwitcher) {
-            SegmentedPillBar(
-                items = LiveSearchSource.entries.map { it.name to stringResource(it.label) },
-                selected = source.name,
-                onSelect = { picked -> source = LiveSearchSource.valueOf(picked) },
-            )
-        }
-
-        if (source == LiveSearchSource.Library) {
-            if (query.isBlank()) {
-                Text(
-                    text = stringResource(R.string.page_search_library_hint),
-                    fontFamily = InterFontFamily,
-                    fontSize = 14.sp,
-                    color = Color.White.copy(alpha = 0.55f),
-                    modifier = Modifier.padding(vertical = 20.dp),
-                )
-            } else {
-                if (localSongs.isEmpty() && localAlbums.isEmpty() && localArtists.isEmpty() && localPlaylists.isEmpty()) {
-                    Text(stringResource(R.string.page_search_no_library_matches), fontFamily = InterFontFamily, fontSize = 14.sp, color = Color.White.copy(alpha = 0.55f), modifier = Modifier.padding(vertical = 20.dp))
-                }
-                if (localSongs.isNotEmpty()) {
-                    ShelfHeader(title = stringResource(R.string.songs))
-                    localSongs.forEach { song ->
-                        val meta = song.toMediaMetadata()
-                        SearchResultSongRow(
-                            title = meta.title,
-                            subtitle = meta.artists.joinToString(", ") { it.name },
-                            cover = meta.thumbnailUrl,
-                            onClick = { connection?.playQueue(ListQueue(title = libraryQueueTitle, items = listOf(meta.toMediaItem()))) },
-                            onMenu = { menuState.show { SongMenu(originalSong = song, navController = page.navController, onDismiss = menuState::dismiss) } },
-                        )
-                    }
-                }
-                if (localAlbums.isNotEmpty()) {
-                    ShelfHeader(title = stringResource(R.string.albums))
-                    localAlbums.forEach { album ->
-                        SearchResultSongRow(
-                            title = album.album.title,
-                            subtitle = album.artists.joinToString(", ") { it.name },
-                            cover = album.album.thumbnailUrl,
-                            onClick = { page.navController.navigate("album/${album.id}") },
-                            onMenu = { menuState.show { AlbumMenu(originalAlbum = album, navController = page.navController, onDismiss = menuState::dismiss) } },
-                        )
-                    }
-                }
-                if (localArtists.isNotEmpty()) {
-                    ShelfHeader(title = stringResource(R.string.artists))
-                    localArtists.forEach { artist ->
-                        SearchResultSongRow(
-                            title = artist.artist.name,
-                            subtitle = stringResource(R.string.page_kind_artist),
-                            cover = artist.artist.thumbnailUrl,
-                            circle = true,
-                            onClick = { page.navController.navigate("artist/${artist.id}") },
-                            onMenu = { menuState.show { ArtistMenu(originalArtist = artist, coroutineScope = scope, onDismiss = menuState::dismiss) } },
-                        )
-                    }
-                }
-                if (localPlaylists.isNotEmpty()) {
-                    ShelfHeader(title = stringResource(R.string.playlists))
-                    localPlaylists.forEach { pl ->
-                        SearchResultSongRow(
-                            title = pl.playlist.name,
-                            subtitle = pluralStringResource(R.plurals.n_song, pl.songCount, pl.songCount),
-                            cover = pl.playlist.thumbnailUrl ?: pl.thumbnails.firstOrNull(),
-                            onClick = { page.navController.navigate("local_playlist/${pl.id}") },
-                            onMenu = { menuState.show { PlaylistMenu(playlist = pl, coroutineScope = scope, onDismiss = menuState::dismiss, navController = page.navController) } },
-                        )
-                    }
-                }
-            }
-            return@Column
-        }
-
-        val showingResults = submittedQuery.isNotBlank() && submittedQuery.equals(query.trim(), ignoreCase = true)
-
-        if (showingResults) {
-            if (block.showFilters) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.bleedHorizontally(16.dp).fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                ) {
-                    LiveSearchTab.entries.forEach { tab ->
-                        val lit = tab == activeTab
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(if (lit) Color.White else Color.White.copy(alpha = 0.10f))
-                                .clickable { activeTab = tab }
-                                .padding(horizontal = 15.dp, vertical = 7.dp),
-                        ) {
-                            Text(stringResource(tab.label), fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = if (lit) Color.Black else Color.White)
-                        }
-                    }
-                }
-            }
-
-            if (loadingResults) {
-                Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
-                }
-            } else if (activeTab == LiveSearchTab.All) {
-                val summaries = summary?.summaries.orEmpty()
-                if (summaries.isEmpty()) {
-                    Text(stringResource(R.string.page_search_no_results, submittedQuery), fontFamily = InterFontFamily, fontSize = 14.sp, color = Color.White.copy(alpha = 0.55f), modifier = Modifier.padding(vertical = 24.dp))
-                } else {
-                    val top = summaries.firstOrNull()?.items?.firstOrNull()
-                    if (top != null) {
-                        TopResultCard(
-                            item = top,
-                            onClick = { openCatalogItem(top, page.navController, connection) },
-                            onMenu = { openCatalogMenu(top, page.navController, menuState, scope) },
-                        )
-                    }
-                    summaries.forEachIndexed { sIdx, sec ->
-                        val items = if (sIdx == 0 && top != null) sec.items.drop(1) else sec.items
-                        if (items.isNotEmpty()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                ShelfHeader(title = sec.title)
-                                items.forEach { item ->
-                                    CatalogResultRow(
-                                        item = item,
-                                        onClick = { openCatalogItem(item, page.navController, connection) },
-                                        onMenu = { openCatalogMenu(item, page.navController, menuState, scope) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                if (filteredItems.isEmpty()) {
-                    Text(stringResource(R.string.page_search_nothing_here), fontFamily = InterFontFamily, fontSize = 14.sp, color = Color.White.copy(alpha = 0.55f), modifier = Modifier.padding(vertical = 24.dp))
-                } else {
-                    filteredItems.forEach { item ->
-                        CatalogResultRow(
-                            item = item,
-                            onClick = { openCatalogItem(item, page.navController, connection) },
-                            onMenu = { openCatalogMenu(item, page.navController, menuState, scope) },
-                        )
-                    }
-                    val cont = continuation
-                    if (!cont.isNullOrBlank()) {
-                        GlassActionPill(
-                            label = stringResource(R.string.page_label_load_more),
-                            filled = false,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                scope.launch(Dispatchers.IO) {
-                                    val next = CatalogBackend.searchContinuation(cont).getOrNull()
-                                    if (next != null) {
-                                        filteredItems = (filteredItems + next.items).distinctBy { it.id }
-                                        continuation = next.continuation
-                                    }
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-        } else if (query.isNotBlank()) {
-            suggestionState.suggestions.take(4).forEach { sug ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable {
-                            query = sug
-                            submittedQuery = sug
-                        }
-                        .padding(vertical = 9.dp, horizontal = 4.dp),
-                ) {
-                    Icon(painterResource(R.drawable.search_outline), contentDescription = null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
-                    Text(sug, fontFamily = InterFontFamily, fontSize = 15.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Icon(
-                        painterResource(R.drawable.arrow_top_left),
-                        contentDescription = stringResource(R.string.page_search_fill),
-                        tint = Color.White.copy(alpha = 0.45f),
-                        modifier = Modifier.size(18.dp).clickable { query = sug },
-                    )
-                }
-            }
-            if (suggestionState.topMatches.isNotEmpty() || suggestionState.items.isNotEmpty()) {
-                HorizontalDivider(color = Color.White.copy(alpha = 0.08f), thickness = 0.5.dp)
-                (suggestionState.topMatches + suggestionState.items).distinctBy { it.id }.take(10).forEach { item ->
-                    CatalogResultRow(
-                        item = item,
-                        onClick = { openCatalogItem(item, page.navController, connection) },
-                        onMenu = { openCatalogMenu(item, page.navController, menuState, scope) },
-                    )
-                }
-            }
-        } else {
-            if (block.showHistory && history.isNotEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text(pageLabel(block.labels, "recent", R.string.page_search_recent), fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White, modifier = Modifier.weight(1f))
-                    Text(
-                        text = stringResource(R.string.clear),
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                        color = Color.White.copy(alpha = 0.6f),
-                        modifier = Modifier.clickable { scope.launch(Dispatchers.IO) { database.clearSearchHistory() } },
-                    )
-                }
-                history.take(15).forEach { entry ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                query = entry.query
-                                submittedQuery = entry.query
-                            }
-                            .padding(vertical = 9.dp),
-                    ) {
-                        Icon(painterResource(R.drawable.music_history), contentDescription = null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
-                        Text(entry.query, fontFamily = InterFontFamily, fontSize = 15.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Icon(
-                            painterResource(R.drawable.close),
-                            contentDescription = stringResource(R.string.page_search_remove),
-                            tint = Color.White.copy(alpha = 0.45f),
-                            modifier = Modifier.size(16.dp).clickable { scope.launch(Dispatchers.IO) { database.delete(entry) } },
-                        )
-                    }
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.07f), thickness = 0.5.dp)
-                }
-            }
-            // the tiles pad themselves, so they get back the room this column keeps at its sides
-            block.browse?.let { tiles -> Box(Modifier.bleedHorizontally(16.dp)) { PageExploreGridBlock(tiles, page) } }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun TopResultCard(item: CatalogItem, onClick: () -> Unit, onMenu: () -> Unit) {
-    val sub = when (item) {
-        is SongItem -> stringResource(R.string.page_search_song_by, item.artists.joinToString(", ") { it.name })
-        is AlbumItem -> stringResource(R.string.page_search_album_by, item.artists?.joinToString(", ") { it.name }.orEmpty())
-        is ArtistItem -> stringResource(R.string.page_kind_artist)
-        is PlaylistItem -> stringResource(R.string.page_search_playlist_by, item.author?.name.orEmpty())
-    }
-    val req = rememberBoundedImageRequest(item.thumbnail, 220)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color.White.copy(alpha = 0.08f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onMenu)
-            .padding(14.dp),
-    ) {
-        AsyncImage(
-            model = req,
-            contentDescription = item.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(68.dp)
-                .clip(if (item is ArtistItem) CircleShape else RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = 0.08f)),
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(stringResource(R.string.page_search_top_result).uppercase(), fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, letterSpacing = 0.8.sp, color = Color.White.copy(alpha = 0.55f))
-            Text(item.title, fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, fontFamily = InterFontFamily, fontSize = 13.sp, color = Color.White.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onMenu),
-        ) {
-            Icon(painterResource(R.drawable.more_vert), contentDescription = null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(19.dp))
-        }
-    }
-}
-
-@Composable
-private fun CatalogResultRow(item: CatalogItem, onClick: () -> Unit, onMenu: () -> Unit) {
-    val sub = when (item) {
-        is SongItem -> listOfNotNull(item.artists.joinToString(", ") { it.name }.ifBlank { null }, item.duration?.let { makeTimeString(it * 1000L) }).joinToString(" · ")
-        is AlbumItem -> listOfNotNull(stringResource(R.string.page_kind_album), item.artists?.joinToString(", ") { it.name }?.ifBlank { null }, item.year?.toString()).joinToString(" · ")
-        is ArtistItem -> stringResource(R.string.page_kind_artist)
-        is PlaylistItem -> listOfNotNull(stringResource(R.string.page_kind_playlist), item.author?.name, item.songCountText).joinToString(" · ")
-    }
-    SearchResultSongRow(
-        title = item.title,
-        subtitle = sub,
-        cover = item.thumbnail,
-        circle = item is ArtistItem,
-        onClick = onClick,
-        onMenu = onMenu,
-    )
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun SearchResultSongRow(
-    title: String,
-    subtitle: String,
-    cover: String?,
-    circle: Boolean = false,
-    onClick: () -> Unit,
-    onMenu: () -> Unit,
-) {
-    val req = rememberBoundedImageRequest(cover, 160)
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .combinedClickable(onClick = onClick, onLongClick = onMenu)
-                .padding(vertical = 7.dp),
-        ) {
-            AsyncImage(
-                model = req,
-                contentDescription = title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(50.dp)
-                    .clip(if (circle) CircleShape else RoundedCornerShape(8.dp))
-                    .background(Color.White.copy(alpha = 0.08f)),
-            )
-            Column(Modifier.weight(1f)) {
-                Text(title, fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (subtitle.isNotBlank()) {
-                    Text(subtitle, fontFamily = InterFontFamily, fontSize = 13.sp, color = Color.White.copy(alpha = 0.58f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onMenu),
-            ) {
-                Icon(painterResource(R.drawable.more_vert), contentDescription = null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
-            }
-        }
-        HorizontalDivider(color = Color.White.copy(alpha = 0.08f), thickness = 0.5.dp, modifier = Modifier.padding(start = 62.dp))
     }
 }
 
@@ -2078,7 +1331,7 @@ internal fun PageArtistShowcaseBlock(block: PageBlock.ArtistShowcase, page: Page
                         .background(Color.White.copy(alpha = 0.14f))
                         .clickable { openCatalogMenu(latestRelease, page.navController, menuState, scope) },
                 ) {
-                    Icon(painterResource(R.drawable.more_vert), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(lookIcon(R.drawable.more_vert), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -2247,6 +1500,10 @@ internal fun SegmentedPillBar(
     selected: String,
     onSelect: (String) -> Unit,
 ) {
+    LookControls.segments?.let { look ->
+        LookSegments(look, items.map { it.second }, items.indexOfFirst { it.first == selected }.coerceAtLeast(0), { onSelect(items[it].first) }, Modifier)
+        return
+    }
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
@@ -2282,36 +1539,6 @@ internal fun SegmentedPillBar(
 }
 
 // ---- shared helpers -----------------------------------------------------------------------------
-
-@Composable
-internal fun ShelfHeader(title: String, onChevronClick: (() -> Unit)? = null) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (onChevronClick != null) Modifier.clickable(onClick = onChevronClick) else Modifier),
-    ) {
-        Text(
-            text = title,
-            fontFamily = InterFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 21.sp,
-            letterSpacing = (-0.25).sp,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (onChevronClick != null) {
-            Spacer(Modifier.width(2.dp))
-            Icon(
-                painterResource(R.drawable.navigate_next),
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.55f),
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
 
 @Composable
 internal fun GlassActionPill(label: String, filled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -2377,17 +1604,6 @@ internal fun openMoodItem(item: MoodAndGenres.Item, navController: NavController
 }
 
 internal enum class SubjectSort { Default, Title, Artist }
-
-// lets a scrolling row run out under its parent's side padding to the screen's edges, so its chips aren't cut 16dp short
-private fun Modifier.bleedHorizontally(by: Dp): Modifier = layout { measurable, constraints ->
-    if (!constraints.hasBoundedWidth) {
-        val placeable = measurable.measure(constraints)
-        return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-    }
-    val extra = by.roundToPx() * 2
-    val placeable = measurable.measure(constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra))
-    layout(placeable.width - extra, placeable.height) { placeable.place(-extra / 2, 0) }
-}
 
 // the module's word for [key] when it brings one in "labels", mochy's own otherwise
 @Composable

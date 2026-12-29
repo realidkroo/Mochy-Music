@@ -86,6 +86,7 @@ private class GlassEffectCache {
     var corner = -1f
     var press = 0f
     var pull = Offset.Zero
+    var morph = 0f
     var effect: RenderEffect? = null
 }
 
@@ -110,6 +111,8 @@ internal fun ModuleChromeGlass(
     kind: (() -> Float)? = null,
     // how much of its blur it has yet, 0 to 1
     blurShare: (() -> Float)? = null,
+    // how far it is from holding still, 0 to 1, for a glass that bends light harder while it changes shape
+    morph: (() -> Float)? = null,
 ) {
     val density = LocalDensity.current
     val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary.toArgb()
@@ -155,6 +158,7 @@ internal fun ModuleChromeGlass(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
+                .damageBoundary()
                 .graphicsLayer {
                     if (currentObscured?.invoke() == true) return@graphicsLayer
                     clip = true
@@ -165,11 +169,13 @@ internal fun ModuleChromeGlass(
                     val pull = touch?.pull ?: Offset.Zero
                     val kindNow = kind?.invoke() ?: surface.kind
                     val blurNow = blurPx * (blurShare?.invoke() ?: 1f)
+                    val morphNow = morph?.invoke() ?: 0f
                     if (cache.effect == null || cache.corner != round || cache.press != press || cache.pull != pull || cache.glass !== glass || cache.width != size.width || cache.height != size.height ||
                         cache.margin != margin || cache.low != low || cache.chrome != chrome || cache.accent != accent ||
-                        cache.pillRect != lit?.rect || cache.pillShown != (lit?.shown ?: 0f) || cache.pillLift != (lit?.lift ?: 0f) || cache.kind != kindNow || cache.density != density.density || cache.blur != blurNow
+                        cache.pillRect != lit?.rect || cache.pillShown != (lit?.shown ?: 0f) || cache.pillLift != (lit?.lift ?: 0f) || cache.kind != kindNow || cache.morph != morphNow || cache.density != density.density || cache.blur != blurNow
                     ) {
-                        cache.effect = glassEffect(glass, shader, declared, size, margin.toFloat(), density.density, low, chrome, accent, kindNow, blurNow, lit, round, press, pull)
+                        cache.effect = glassEffect(glass, shader, declared, size, margin.toFloat(), density.density, low, chrome, accent, kindNow, blurNow, lit, round, press, pull, morphNow)
+                        cache.morph = morphNow
                         cache.corner = round
                         cache.press = press
                         cache.pull = pull
@@ -243,6 +249,7 @@ private fun glassEffect(
     corner: Float,
     press: Float,
     pull: Offset,
+    morph: Float = 0f,
 ): RenderEffect {
     val shader = surfaceShader ?: return android.graphics.RenderEffect.createOffsetEffect(0f, 0f).asComposeRenderEffect()
     fun set(name: String, block: () -> Unit) {
@@ -266,6 +273,7 @@ private fun glassEffect(
     set("tabCount") { shader.setAgslUniform("tabCount", (pill?.tabs ?: 0).toFloat()) }
     set("press") { shader.setAgslUniform("press", press) }
     set("pull") { shader.setAgslUniform("pull", pull.x, pull.y) }
+    set("morph") { shader.setAgslUniform("morph", morph) }
     glass.uniforms.forEach { (name, value) -> set(name) { shader.setAgslUniform(name, value) } }
     val lens = agslRenderEffect(shader, "content")
     // the blur goes first, then the shader works on the blurred picture

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import com.mochyy.mochymusic.LocalPlayerAwareWindowInsets
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -329,7 +330,6 @@ fun ProfileScreen(navController: NavController) {
     var cardHidden by remember { mutableStateOf(false) }
     val contentIn = remember { Animatable(1f) }
     var rootOnScreen by remember { mutableStateOf(Offset.Zero) }
-    val cardOnScreenRef = remember { arrayOf(Rect.Zero) }
 
     // keep the moving header still while navigation slides the whole page through its fade layer
     val page = com.mochyy.mochymusic.ui.component.LocalNavAnimatedContentScope.current?.transition
@@ -422,6 +422,10 @@ fun ProfileScreen(navController: NavController) {
         }
     }
 
+    // asked for when it's needed: a callback keeping it up to date makes compose repaint the whole window on every little sway of the card
+    fun cardOnScreen(): Rect =
+        profile.cardSlot?.takeIf { it.isAttached }?.let { Rect(it.positionOnScreen(), it.size.toSize()) } ?: Rect.Zero
+
     fun onScratched() {
         if (stage != HeaderStage.Expanded) return
         stage = HeaderStage.Scanning
@@ -434,7 +438,7 @@ fun ProfileScreen(navController: NavController) {
                     stage = HeaderStage.Story
                     val headerTop = rootOnScreen.y
                     val top = topPx
-                    val cardRect = cardOnScreenRef[0]
+                    val cardRect = cardOnScreen()
                     val totalListeningMs = runCatching { database.totalListeningTimeMs().first() }.getOrDefault(0L)
                     story = RecapStoryData(
                         stats = r.stats,
@@ -491,7 +495,6 @@ fun ProfileScreen(navController: NavController) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black)
                 .onGloballyPositioned { coords ->
                     val p = coords.positionOnScreen()
                     if (kotlin.math.abs(p.x - rootOnScreen.x) > 0.5f || kotlin.math.abs(p.y - rootOnScreen.y) > 0.5f) {
@@ -659,6 +662,41 @@ fun ProfileScreen(navController: NavController) {
                             animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
                             label = "idCardPressScale",
                         )
+                        // the tap area stays still and only the card in it leans: a button on something that moves makes compose repaint the whole window on every step
+                        val leaning = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                // under the profile page the card holds still so no frames are spent for nobody, and it eases back into leaning as the page closes over it again
+                                val follow = profile.cardFollow.value
+                                var leanX = profile.heldTiltX
+                                var leanY = profile.heldTiltY
+                                if (follow > 0f) {
+                                    val live = stage == HeaderStage.Collapsed || stage == HeaderStage.Pulling
+                                    val sway = if (live) 1f else 0f
+                                    val t = time.sway
+                                    // the phone's lean too; half as much on the back, so scratching stays steady
+                                    val lean = if (flip.value >= 0.5f) 0.5f else 1f
+                                    val liveY = flip.value * 180f + tiltY.value + deviceTilt.rotationY * lean + sway * sin(t * 0.9f) * 3f
+                                    val liveX = tiltX.value + deviceTilt.rotationX * lean + sway * cos(t * 0.7f) * 2f - (if (stage == HeaderStage.Pulling) expand * 14f else 0f)
+                                    leanX = lerpF(leanX, liveX, follow)
+                                    leanY = lerpF(leanY, liveY, follow)
+                                }
+                                rotationX = leanX
+                                rotationY = leanY
+                                val cover = if (landscape) 0f else (scrollState.value / collapsedH.coerceAtLeast(1f)).coerceIn(0f, 1f) * (1f - expand)
+                                val depthScale = 1f - cover * 0.045f
+                                val pressScale = cardPressScaleState.value
+                                scaleX = pressScale * depthScale
+                                scaleY = pressScale * depthScale
+                                // the profile page's flying copies lean the same way when they take off or land
+                                profile.cardTiltX = leanX
+                                profile.cardTiltY = leanY
+                                cameraDistance = 14f * this.density
+                                // drawn upright and leaned as one picture, on a leaning card every round corner is cut out on the cpu again each frame
+                                compositingStrategy = CompositingStrategy.Offscreen
+                                // while the profile sheet is up its copy of the card is the one on screen
+                                alpha = if (cardHidden || profileSheet.isOpen) 0f else (1f - cover * 0.45f)
+                            }
                         Box(
                             modifier = Modifier
                                 .then(
@@ -677,40 +715,6 @@ fun ProfileScreen(navController: NavController) {
                                 .aspectRatio(IdCardAspect)
                                 .offset { androidx.compose.ui.unit.IntOffset(0, lerpF(cardTopCollapsed, cardTopExpanded, expand).roundToInt()) }
                                 .onPlaced { profile.cardSlot = it }
-                                .onGloballyPositioned { coords ->
-                                    val p = coords.positionOnScreen()
-                                    cardOnScreenRef[0] = Rect(p, Size(coords.size.width.toFloat(), coords.size.height.toFloat()))
-                                }
-                                .graphicsLayer {
-                                    // under the profile page the card holds still so no frames are spent for nobody, and it eases back into leaning as the page closes over it again
-                                    val follow = profile.cardFollow.value
-                                    var leanX = profile.heldTiltX
-                                    var leanY = profile.heldTiltY
-                                    if (follow > 0f) {
-                                        val live = stage == HeaderStage.Collapsed || stage == HeaderStage.Pulling
-                                        val sway = if (live) 1f else 0f
-                                        val t = time.sway
-                                        // the phone's lean too; half as much on the back, so scratching stays steady
-                                        val lean = if (flip.value >= 0.5f) 0.5f else 1f
-                                        val liveY = flip.value * 180f + tiltY.value + deviceTilt.rotationY * lean + sway * sin(t * 0.9f) * 3f
-                                        val liveX = tiltX.value + deviceTilt.rotationX * lean + sway * cos(t * 0.7f) * 2f - (if (stage == HeaderStage.Pulling) expand * 14f else 0f)
-                                        leanX = lerpF(leanX, liveX, follow)
-                                        leanY = lerpF(leanY, liveY, follow)
-                                    }
-                                    rotationX = leanX
-                                    rotationY = leanY
-                                    val cover = if (landscape) 0f else (scrollState.value / collapsedH.coerceAtLeast(1f)).coerceIn(0f, 1f) * (1f - expand)
-                                    val depthScale = 1f - cover * 0.045f
-                                    val pressScale = cardPressScaleState.value
-                                    scaleX = pressScale * depthScale
-                                    scaleY = pressScale * depthScale
-                                    // the profile page's flying copies lean the same way when they take off or land
-                                    profile.cardTiltX = leanX
-                                    profile.cardTiltY = leanY
-                                    cameraDistance = 14f * this.density
-                                    // while the profile sheet is up its copy of the card is the one on screen
-                                    alpha = if (cardHidden || profileSheet.isOpen) 0f else (1f - cover * 0.45f)
-                                }
                                 .combinedClickable(
                                     enabled = stage == HeaderStage.Collapsed,
                                     interactionSource = cardPress,
@@ -737,34 +741,36 @@ fun ProfileScreen(navController: NavController) {
                                     profile.open()
                                 },
                         ) {
-                            if (!showBack) {
-                                ProfileIdCard(
-                                    username = accountName,
-                                    photo = photo,
-                                    cardNumber = cardNumber,
-                                    joinedText = cardJoinedText,
-                                    showIdCardOf = false,
-                                    anchors = profile.card,
-                                    partsAlpha = { if (profile.coversCard) 0f else 1f },
-                                    marqueeRunning = { !headerFullyCovered && !profile.holdsPage && !profileSheet.isOpen && !obscured.value },
-                                    showEditHint = false,
-                                    pressed = { cardPressed && stage == HeaderStage.Collapsed && !profileSheet.isOpen },
-                                )
-                            } else {
-                                val range = (recap as? RecapAvailability.Ready)?.stats?.range
-                                val payload = recapBarcodePayload(range)
-                                IdCardBack(
-                                    username = accountName,
-                                    payload = payload,
-                                    caption = recapBarcodeCaption(payload, cardNumber),
-                                    scratch = scratch.takeIf { !coatingGone && (stage == HeaderStage.Expanding || stage == HeaderStage.Expanded || stage == HeaderStage.Scanning) },
-                                    time = time,
-                                    scan = { scan.value },
-                                    verdict = { verdict },
-                                    onScratchProgress = { if (it >= 0.55f) onScratched() },
-                                    marqueeRunning = { !profile.holdsPage && !obscured.value },
-                                    modifier = Modifier.graphicsLayer { rotationY = 180f },
-                                )
+                            Box(leaning) {
+                                if (!showBack) {
+                                    ProfileIdCard(
+                                        username = accountName,
+                                        photo = photo,
+                                        cardNumber = cardNumber,
+                                        joinedText = cardJoinedText,
+                                        showIdCardOf = false,
+                                        anchors = profile.card,
+                                        partsAlpha = { if (profile.coversCard) 0f else 1f },
+                                        marqueeRunning = { !headerFullyCovered && !profile.holdsPage && !profileSheet.isOpen && !obscured.value },
+                                        showEditHint = false,
+                                        pressed = { cardPressed && stage == HeaderStage.Collapsed && !profileSheet.isOpen },
+                                    )
+                                } else {
+                                    val range = (recap as? RecapAvailability.Ready)?.stats?.range
+                                    val payload = recapBarcodePayload(range)
+                                    IdCardBack(
+                                        username = accountName,
+                                        payload = payload,
+                                        caption = recapBarcodeCaption(payload, cardNumber),
+                                        scratch = scratch.takeIf { !coatingGone && (stage == HeaderStage.Expanding || stage == HeaderStage.Expanded || stage == HeaderStage.Scanning) },
+                                        time = time,
+                                        scan = { scan.value },
+                                        verdict = { verdict },
+                                        onScratchProgress = { if (it >= 0.55f) onScratched() },
+                                        marqueeRunning = { !profile.holdsPage && !obscured.value },
+                                        modifier = Modifier.graphicsLayer { rotationY = 180f },
+                                    )
+                                }
                             }
                         }
 

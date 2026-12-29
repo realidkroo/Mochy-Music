@@ -36,7 +36,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.constants.DisableBlurKey
 import com.mochyy.mochymusic.modules.skin.SkinMirror
 import com.mochyy.mochymusic.ui.component.DownscaledBlur
@@ -112,7 +111,7 @@ internal class CoverMirror {
 internal fun rememberLiveMirror(preview: Boolean): Boolean {
     val (blurOff) = rememberPreference(DisableBlurKey, defaultValue = false)
     return !preview && !blurOff && !LookTheme.noBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        LocalBlurQuality.current == BlurQuality.HIGH
+        LocalBlurQuality.current.growsBlur
 }
 
 /** how the sharp cover ends over its mirror: at once where the copy under it is still sharp too, over a long stretch where the copy is blurred all over */
@@ -126,6 +125,7 @@ internal fun CoverMirrorBackdrop(mirror: CoverMirror, context: SkinContext) {
     val layer = mirror.layer ?: return
     val live = rememberLiveMirror(context.preview)
     val morph = LocalPlayerMorph.current.takeIf { !context.preview }
+    val pages = LocalPlayerPages.current.takeIf { !context.preview }
     val colors = rememberAmbientColors()
     FollowPicture(colors, context.track.artwork)
     DisposableEffect(mirror, colors) {
@@ -142,7 +142,10 @@ internal fun CoverMirrorBackdrop(mirror: CoverMirror, context: SkinContext) {
             .onGloballyPositioned { mirror.groundAt(it) }
             // the cover is still on its way up from the mini player until then, a whole picture with nothing under it
             .graphicsLayer {
-                morph?.let { alpha = smooth((it.progress() - 0.6f) / 0.4f) }
+                val risen = morph?.let { smooth((it.progress() - 0.6f) / 0.4f) } ?: 1f
+                // a cover that lifts off into a page takes its reflection along, or its top edge would stand there as a line
+                val left = pages?.let { smooth(it.flown() / 0.3f) } ?: 0f
+                alpha = risen * (1f - left)
                 clip = true
             },
     ) {
@@ -203,7 +206,7 @@ private val TopShade = Brush.verticalGradient(
 )
 
 // 0 for a dark or mid picture up there, 1 for a white one; the grid keeps its colours darker than the picture, so this undoes that first
-private fun AmbientColors.topLight(): Float {
+internal fun AmbientColors.topLight(): Float {
     var light = 0f
     for (cell in 1..2) {
         val c = tone(ToneGrid + cell)

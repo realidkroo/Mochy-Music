@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.constants.DisableBlurKey
 import com.mochyy.mochymusic.constants.ElementBlurKey
 import com.mochyy.mochymusic.utils.rememberPreference
@@ -95,7 +94,7 @@ fun ScrollAwayCover(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val frameBlur = rememberElementBlurAvailable()
-    val highQuality = LocalBlurQuality.current == BlurQuality.HIGH
+    val highQuality = LocalBlurQuality.current.growsBlur
     val frame = rememberGraphicsLayer()
     val density = LocalDensity.current
     val currentPulled by rememberUpdatedState(pulled)

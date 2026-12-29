@@ -2,6 +2,11 @@
 
 package com.mochyy.mochymusic.ui.component
 
+import com.mochyy.mochymusic.modules.skin.ActiveSkin
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.tween
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
@@ -50,6 +55,13 @@ class LiquidTouch(private val scope: CoroutineScope) {
     val trail: Offset get() = trailed.value
     var tows = false
 
+    /** where the finger is on it, so its light can gather there */
+    var at by mutableStateOf(Offset.Zero)
+        internal set
+
+    /** how much it wobbles once it's let go, 1 not at all */
+    var settle = 0.42f
+
     /** how much of the finger's way it goes before the band starts to hold it back */
     var give = BandGive
 
@@ -68,8 +80,12 @@ class LiquidTouch(private val scope: CoroutineScope) {
     }
 
     fun letGo(velocity: Offset = Offset.Zero) {
-        scope.launch { pressed.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 320f)) }
-        scope.launch { pulled.animateTo(Offset.Zero, spring(dampingRatio = if (tows) 0.68f else 0.42f, stiffness = 260f), velocity) }
+        scope.launch {
+            // a quick tap still gets all the way up, or it'd be over before anyone saw it
+            if (pressed.value < 0.85f) pressed.animateTo(1f, tween(90))
+            pressed.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 320f))
+        }
+        scope.launch { pulled.animateTo(Offset.Zero, spring(dampingRatio = if (tows) 0.68f else settle, stiffness = 260f), velocity) }
         if (tows) scope.launch { trailed.animateTo(Offset.Zero, TowSpring) }
     }
 }
@@ -92,11 +108,12 @@ private fun heldBack(finger: Offset, most: Float, give: Float): Offset {
 
 /** swells under a finger and leans after it, without taking the tap or the scroll from what's inside */
 internal fun Modifier.liquidPress(touch: LiquidTouch, enabled: () -> Boolean = { true }, most: Dp = 26.dp): Modifier = this
-    .graphicsLayer { stretch(touch, swell = PressSwell, follow = 0.45f) }
+    .graphicsLayer { stretch(touch, swell = pressSwell(), follow = 0.45f) }
     .pointerInput(touch) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             if (!enabled()) return@awaitEachGesture
+            touch.at = down.position
             touch.hold()
             try {
                 while (true) {
@@ -105,6 +122,7 @@ internal fun Modifier.liquidPress(touch: LiquidTouch, enabled: () -> Boolean = {
                     if (!change.pressed) break
                     val moved = change.position - down.position
                     if (change.isConsumed && moved.getDistance() > viewConfiguration.touchSlop) break
+                    touch.at = change.position
                     touch.pullTo(moved, most.toPx())
                 }
             } finally {
@@ -115,7 +133,7 @@ internal fun Modifier.liquidPress(touch: LiquidTouch, enabled: () -> Boolean = {
 
 // drags the whole panel about: a scroll that has run out pulls it too, and a drag far enough away calls [onFar] when it's let go
 internal fun Modifier.liquidDrag(touch: LiquidTouch, enabled: () -> Boolean, most: Dp = 90.dp, far: Dp = 140.dp, onStart: () -> Unit = {}, onFar: () -> Unit): Modifier = this
-    .nestedScroll(LeftoverPull(touch, enabled, most))
+    .leftoverPull(touch, enabled, most)
     .pointerInput(touch) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
@@ -141,6 +159,9 @@ internal fun Modifier.liquidDrag(touch: LiquidTouch, enabled: () -> Boolean, mos
             if (finished && moved.getDistance() > far.toPx()) onFar()
         }
     }
+
+/** what a list couldn't scroll any further pulls the panel round it instead */
+internal fun Modifier.leftoverPull(touch: LiquidTouch, enabled: () -> Boolean, most: Dp): Modifier = nestedScroll(LeftoverPull(touch, enabled, most))
 
 private data class LeftoverPull(val touch: LiquidTouch, val enabled: () -> Boolean, val most: Dp) : NestedScrollConnection {
     private var raw by touch::leftover
@@ -188,8 +209,10 @@ internal fun GraphicsLayerScope.stretch(touch: LiquidTouch, swell: Float, follow
     translationY = pull.y * follow
 }
 
-/** how much bigger a button is under a finger */
-internal const val PressSwell = 0.09f
+/** how much bigger a button is under a finger, the look's own if it says */
+internal fun pressSwell(): Float = ActiveSkin.press?.swell ?: PressSwell
+
+private const val PressSwell = 0.09f
 private const val StretchAlong = 0.55f
 private const val StretchAcross = 0.3f
 
@@ -221,6 +244,7 @@ internal fun LiquidSurface(
     obscured: (() -> Boolean)? = null,
     kind: (() -> Float)? = null,
     blurShare: (() -> Float)? = null,
+    morph: (() -> Float)? = null,
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     ModuleChromeGlass(
@@ -236,5 +260,6 @@ internal fun LiquidSurface(
         blurDp = blurDp,
         kind = kind,
         blurShare = blurShare,
+        morph = morph,
     )
 }

@@ -45,6 +45,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Density
+import com.mochyy.mochymusic.modules.skin.ActiveSkin
 import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.LookShapes
 import kotlin.math.abs
@@ -362,6 +363,7 @@ internal fun ModuleNavBar(
                     val litColor = bar.active?.onChrome(accent, active.values) ?: Color.White
                     // the tabs go through the lens as well, so it's the lens that lights them while it's up
                     val lensGlass = moduleGlass?.takeIf { hideFlatIndicator && it.onTabs && it.isNative && it.shader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU }
+                    val lamp = rememberFingerLamp()
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -394,6 +396,7 @@ internal fun ModuleNavBar(
                                     Modifier.clip(shape)
                                 },
                             )
+                            .carriesLamp(lamp)
                             .drawWithContent {
                                 drawContent()
                                 if (bar.outline && (!overflowGlass || bar.overflow)) drawChromeOutline(Offset.Zero, size, cornerRadius = bar.corner?.toPx()?.times(factor) ?: LookShapes.pill(size.height))
@@ -409,6 +412,7 @@ internal fun ModuleNavBar(
                             }
                         }
                         if (bar.border > 0.dp) Box(Modifier.fillMaxSize().border(bar.border, bar.borderColor?.onChrome(accent, active.values) ?: Color.White.copy(alpha = 0.16f), shape))
+                        if (lamp != null && bar.glass) Spacer(Modifier.fillMaxSize().clip(shape).litBy(lamp))
                         val layout = bar.layout
                         Box(Modifier.fillMaxWidth().height(height).then(if (lensGlass != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Modifier.throughGlass(lensGlass, tabsPill, litColor) else Modifier)) {
                             if (layout != null) BarBlocks(active, layout, factor, obscured) { route ->
@@ -572,6 +576,7 @@ private fun CollapsedInlineBar(
                     // the bar's plain colour, the lit one is for tabs and the mini player it came from isn't lit
                     val ink = bar.color?.onChrome(accent, active.values) ?: Color.White
                     val muted = ink.copy(alpha = ink.alpha * 0.66f)
+                    val lamp = rememberFingerLamp()
                     Box(
                         modifier = Modifier
                             .press3D(maxTilt = 3f, pressedScale = 0.985f)
@@ -581,6 +586,7 @@ private fun CollapsedInlineBar(
                                 drawContent()
                                 if (bar.outline) drawChromeOutline(Offset.Zero, size, cornerRadius = LookShapes.pill(size.height))
                             }
+                            .carriesLamp(lamp)
                             .pointerInput(connection) {
                                 var totalDx = 0f
                                 detectHorizontalDragGestures(
@@ -611,6 +617,7 @@ private fun CollapsedInlineBar(
                             )
                         }
                         if (bar.fill.isNotEmpty()) Box(Modifier.fillMaxSize().background(barBrush(bar, accent, active.values)))
+                        if (lamp != null && bar.glass) Spacer(Modifier.fillMaxSize().litBy(lamp))
                         Row(
                             modifier = Modifier
                                 // laid out at the capsule's final width and pinned to its left, so the words don't squeeze while it reshapes
@@ -858,6 +865,9 @@ private fun StandaloneGlassOrb(
     val unlit = bar.color?.onChrome(accent, active.values) ?: Color.White.copy(alpha = UnlitAlpha)
     val shown = bar.active?.onChrome(accent, active.values) ?: Color.White
     val label = slot.tab.label ?: slot.screen?.let { stringResource(it.titleId) }
+    // a round button like any other, so it swells and lights up where the look's buttons do
+    val press = ActiveSkin.press.takeIf { bar.glass }
+    val touch = if (press != null) rememberLiquidTouch() else null
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -868,7 +878,7 @@ private fun StandaloneGlassOrb(
                     layout(now, now) { placeable.place(0, 0) }
                 },
             )
-            .press3D(maxTilt = 4f, pressedScale = 0.94f)
+            .then(if (touch != null) Modifier.liquidPress(touch) else Modifier.press3D(maxTilt = 4f, pressedScale = 0.94f))
             .then(if (bar.shadow) Modifier.dropShadow(CircleShape, ChromeShadow) else Modifier)
             .clip(CircleShape)
             .drawWithContent {
@@ -890,6 +900,7 @@ private fun StandaloneGlassOrb(
             )
         }
         if (bar.fill.isNotEmpty()) Box(Modifier.fillMaxSize().background(barBrush(bar, accent, active.values)))
+        if (press != null && touch != null) Spacer(Modifier.fillMaxSize().touchLight(touch, press.light))
         TabPicture(slot, bar, active, { litness.value }, unlit, shown, label)
     }
 }

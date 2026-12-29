@@ -77,6 +77,8 @@ import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.PlayerBackgroundStyle
 import com.mochyy.mochymusic.constants.PlayerBottomBarStyle
+import com.mochyy.mochymusic.constants.FullCoverMode
+import com.mochyy.mochymusic.constants.FullCoverModeKey
 import com.mochyy.mochymusic.constants.PlayerCoverStyle
 import com.mochyy.mochymusic.constants.PlayerEndTimestamp
 import com.mochyy.mochymusic.ui.component.BlurDirection
@@ -87,6 +89,7 @@ import com.mochyy.mochymusic.ui.component.SeekBarTrack
 import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.customize.PlayerBackgroundPreview
 import com.mochyy.mochymusic.ui.player.customize.coverArtBox
+import com.mochyy.mochymusic.ui.player.customize.coverCard
 import com.mochyy.mochymusic.ui.player.customize.displayName
 import com.mochyy.mochymusic.ui.player.customize.isDisc
 import com.mochyy.mochymusic.ui.player.styles.Responsive
@@ -99,6 +102,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.ui.utils.stableStatusBarsPadding
+import com.mochyy.mochymusic.utils.rememberEnumPreference
 
 internal val PlayerBackgroundStyle.studioName: String
     @Composable get() = when (this) {
@@ -227,7 +231,8 @@ internal fun StudioTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(statusTop + 92.dp)
-                .graphicsLayer { alpha = (1f - studio.backdrop.value * studio.cover.value).coerceIn(0f, 1f) },
+                // gone in the cover editor: a second look at the plain cover hid the frost its pulled down top has in the player
+                .graphicsLayer { alpha = (1f - studio.cover.value).coerceIn(0f, 1f) },
         )
         val progressiveBar = com.mochyy.mochymusic.ui.component.rememberProgressiveBlur()
         Box(
@@ -327,6 +332,19 @@ private fun CoverEditor(
     // the other covers sit where the live one does moved with the controls under it, nothing is held while this editor is open so it's read once
     val coverOffset = with(density) { (parts.tweaks?.controlsOffset() ?: 0f).toDp() }
     val inBackdrop by remember(studio) { derivedStateOf { studio.backdrop.value > 0.5f } }
+    val landscape = w > h
+    val fullCoverMode by rememberEnumPreference(FullCoverModeKey, FullCoverMode.ALWAYS_FULL)
+    val isCard by remember(parts) { derivedStateOf { (parts.coverStage?.fullness(null) ?: 1f) < 0.5f } }
+    // the adaptive full cover is drawn as the square it is for a song that doesn't move
+    fun drawnAs(style: PlayerCoverStyle) = when {
+        style != PlayerCoverStyle.EDGE_TO_EDGE || fullCoverMode != FullCoverMode.ADAPTIVE -> style
+        landscape || isCard -> PlayerCoverStyle.SQUARED
+        else -> style
+    }
+    // that square stands where the full cover's higher controls leave room for it, not where the squared style's does
+    fun placeOf(style: PlayerCoverStyle) =
+        if (style == PlayerCoverStyle.EDGE_TO_EDGE && drawnAs(style) != style) coverCard(maxW, maxH, statusTop, coverOffset) else coverArtBox(style, maxW, maxH, statusTop, coverOffset)
+    val pulledDown: ((Float) -> Float)? = parts.coverDrop?.takeIf { !landscape }?.let { drop -> { _ -> drop.now() } }
 
     Box(
         modifier = Modifier
@@ -335,6 +353,8 @@ private fun CoverEditor(
                 if (!active) Modifier else Modifier.pointerInput(w, h) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        // the finger took the cover's own handle, that one moves the picture and nothing else
+                        if (parts.coverDrop?.held == true) return@awaitEachGesture
                         val tracker = VelocityTracker()
                         tracker.addPointerInputChange(down)
                         var dx = 0f
@@ -400,17 +420,17 @@ private fun CoverEditor(
                 }
             ),
     ) {
-        val landscape = w > h
         val startInset = WindowInsets.navigationBars.asPaddingValues().calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
         // every other cover style, waiting beside the live cover; only the ones in view are drawn
-        coverStyles.forEachIndexed { index, style ->
-            key(style) {
+        coverStyles.forEachIndexed { index, listed ->
+            key(listed) {
+                val style = drawnAs(listed)
                 val box = remember(style, maxW, maxH, statusTop, coverOffset, landscape, startInset) {
                     if (landscape) {
                         val r = com.mochyy.mochymusic.ui.player.flagship.landscapeCoverBounds(style, maxW, maxH, startInset)
                         com.mochyy.mochymusic.ui.player.customize.CoverArtBox(r.left.dp, r.top.dp, r.width.dp, r.height.dp)
                     } else {
-                        coverArtBox(style, maxW, maxH, statusTop, coverOffset)
+                        placeOf(listed)
                     }
                 }
                 Box(
@@ -425,7 +445,7 @@ private fun CoverEditor(
                         },
                 ) {
                     if (index != coverIndexOf(studio)) {
-                        CoverArt(style, track, isPlaying = false, queueIndex = queue.currentIndex)
+                        CoverArt(style, track, isPlaying = false, queueIndex = queue.currentIndex, drop = pulledDown)
                     }
                 }
             }
@@ -455,16 +475,17 @@ private fun CoverEditor(
                 ) {
                     if (index != studio.backdropCommitted) {
                         PlayerBackgroundPreview(style = style, thumbnailUrl = track.thumbnailUrl, width = maxW, height = maxH, animate = false, warp = false, modifier = Modifier.fillMaxSize())
-                        val box = remember(coverStyle, maxW, maxH, statusTop, coverOffset, landscape, startInset) {
+                        val shownCover = drawnAs(coverStyle)
+                        val box = remember(shownCover, maxW, maxH, statusTop, coverOffset, landscape, startInset) {
                             if (landscape) {
-                                val r = com.mochyy.mochymusic.ui.player.flagship.landscapeCoverBounds(coverStyle, maxW, maxH, startInset)
+                                val r = com.mochyy.mochymusic.ui.player.flagship.landscapeCoverBounds(shownCover, maxW, maxH, startInset)
                                 com.mochyy.mochymusic.ui.player.customize.CoverArtBox(r.left.dp, r.top.dp, r.width.dp, r.height.dp)
                             } else {
-                                coverArtBox(coverStyle, maxW, maxH, statusTop, coverOffset)
+                                placeOf(coverStyle)
                             }
                         }
                         Box(Modifier.offset(box.x, box.y).size(box.width, box.height)) {
-                            CoverArt(coverStyle, track, false, queue.currentIndex)
+                            CoverArt(shownCover, track, false, queue.currentIndex, drop = pulledDown)
                         }
                     }
                 }
@@ -572,22 +593,46 @@ private fun CoverEditor(
                 Text(name, color = Color.White, style = inter(StudioType.Name).copy(lineHeight = 24.sp))
             }
             Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer { alpha = (1f - studio.backdrop.value * 2f).coerceIn(0f, 1f) }
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(Color.Black.copy(alpha = 0.34f))
-                    .clickable(enabled = active && !inBackdrop) { studio.openSheet(StudioSheet.COVER_OPTIONS) }
-                    .padding(horizontal = 18.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.88f)), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.tune), null, tint = Color.Black, modifier = Modifier.size(14.dp))
+            Column(modifier = Modifier.graphicsLayer { alpha = (1f - studio.backdrop.value * 2f).coerceIn(0f, 1f) }) {
+                val onFullCover = !inBackdrop && coverStyles.getOrNull(shownIndex) == PlayerCoverStyle.EDGE_TO_EDGE
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = onFullCover && coverStyle == PlayerCoverStyle.EDGE_TO_EDGE,
+                    enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(280)),
+                    exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(240)),
+                ) {
+                    EditorRow(
+                        icon = R.drawable.fullscreen,
+                        label = stringResource(R.string.ps_cover_mode),
+                        value = stringResource(fullCoverMode.labelRes),
+                        enabled = active && onFullCover,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    ) { studio.openSheet(StudioSheet.COVER_MODE) }
                 }
-                Spacer(Modifier.width(14.dp))
-                Text(stringResource(R.string.ps_studio_more_options), color = Color.White, style = inter(StudioType.Body, FontWeight.SemiBold))
+                EditorRow(
+                    icon = R.drawable.tune,
+                    label = stringResource(R.string.ps_studio_more_options),
+                    enabled = active && !inBackdrop,
+                ) { studio.openSheet(StudioSheet.COVER_OPTIONS) }
             }
+        }
+
+        // the grip on the full cover's top, gone while the styles or backgrounds are being swiped through
+        val coverDrop = parts.coverDrop
+        if (coverDrop != null && coverStyle == PlayerCoverStyle.EDGE_TO_EDGE && !landscape) {
+            val shown = {
+                val aside = abs(studio.coverPage.value - studio.coverCommitted)
+                val full = ((parts.coverStage?.fullness(null) ?: 1f) - 0.9f) / 0.1f
+                studio.cover.value * (1f - aside * 4f).coerceIn(0f, 1f) * (1f - studio.backdrop.value * 4f).coerceIn(0f, 1f) * full.coerceIn(0f, 1f)
+            }
+            val held by remember(studio, coverDrop, parts) { derivedStateOf { shown() > 0.6f && !coverDrop.covered } }
+            CoverPullHandle(
+                drop = coverDrop,
+                top = statusTop + HandleBelowStatus,
+                shown = { if (coverDrop.covered) 0f else shown() },
+                enabled = active && held,
+                label = stringResource(R.string.ps_cover_pull),
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
 
         // the way down to the backgrounds (and back up)
@@ -613,3 +658,34 @@ private fun CoverEditor(
 }
 
 private fun coverIndexOf(studio: PlayerStudioState) = studio.coverCommitted
+
+// the cover's handle hangs just under the editor's title
+private val HandleBelowStatus = 118.dp
+
+/** one of the cover editor's rows: what it changes, and what it's set to */
+@Composable
+private fun EditorRow(
+    @androidx.annotation.DrawableRes icon: Int,
+    label: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    value: String? = null,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(Color.Black.copy(alpha = 0.34f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.88f)), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, tint = Color.Black, modifier = Modifier.size(14.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(label, color = Color.White, style = inter(StudioType.Body, FontWeight.SemiBold), modifier = Modifier.weight(1f))
+        if (value != null) Text(value, color = Color.White.copy(alpha = 0.6f), style = inter(StudioType.Subtitle, FontWeight.Medium), maxLines = 1)
+    }
+}

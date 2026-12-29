@@ -188,10 +188,15 @@ data class SkinGlass(
     val popups: SkinCondition? = null,
     /** the tabs go through it too while the pill is lifted, so its lens can bend and light the icons it's over */
     val tabs: SkinCondition? = null,
+    val press: GlassPress? = null,
 ) {
     fun with(change: GlassChange): SkinGlass =
         copy(blurDp = change.blurDp ?: blurDp, marginDp = change.marginDp ?: marginDp, uniforms = uniforms + change.uniforms)
 }
+
+/** a finger on glass: how much bigger a round button gets, how bright the light in it is, and how bright the wide lamp on bars and menus is */
+@Immutable
+data class GlassPress(val swell: Float, val light: Float, val lamp: Float, val condition: SkinCondition?)
 
 /** what a setting's option changes about the module's glass while it's picked */
 @Immutable
@@ -303,6 +308,10 @@ data class SkinPlayer(
     val handle: Boolean = true,
     /** the cover, words and buttons the look's mini player shares with this one travel into it as it opens, instead of it showing whole */
     val morphs: Boolean = false,
+    /** the big cover shrinks into the small one on the player's own pages, and what's under it there comes up from the bottom */
+    val coverToPages: Boolean = false,
+    /** a lock screen made for a phone held upright, which then doesn't turn */
+    val uprightOnly: Boolean = false,
     /** blocks held at the foot of the player and of its pages, in the very same place on each */
     val controls: SkinControlStrip? = null,
     /** the module's own lyrics page and queue page, opened in place of mochy's from this player */
@@ -411,7 +420,7 @@ val SkinSongInfoField = Regex("""\{(about|genres?|released|year|writers|producer
 val SkinQueueField = Regex("""\{(next(?:[1-9]|10)?(?:artist|length)?|prev(?:artist|length)?|queue(?:size|position|left|title)?)\}""", RegexOption.IGNORE_CASE)
 
 /** the clock and queue placeholders: how far in, how long, wall clock/date for lock screens, what's next and where in the queue */
-val SkinPlayerField = Regex("""\{(elapsed|remaining|length|percent|time|clock|date|shortdate|hour|minute|period|next(?:[1-9]|10)?(?:artist|length)?|prev(?:artist|length)?|queue(?:size|position|left|title)?)\}""", RegexOption.IGNORE_CASE)
+val SkinPlayerField = Regex("""\{(elapsed|remaining|length|percent|time|clock|date|shortdate|hour|minute|period|day|next(?:[1-9]|10)?(?:artist|length)?|prev(?:artist|length)?|queue(?:size|position|left|title)?)\}""", RegexOption.IGNORE_CASE)
 
 @Immutable
 data class SkinCustomise(val title: String?, val keys: List<String>)
@@ -513,7 +522,7 @@ enum class ButtonKind {
     SongEdit, VideoQuality, CanvasQuality, VideoPicker, Devices, EditPlayer,
     VolumeUp, VolumeDown, Mute, OpenPlayer,
     Rotate, FullVideo, Settings, Search, Home, Back, Unlock,
-    Autoplay, Mix,
+    Autoplay, Mix, Torch, Camera,
 }
 
 enum class ShapeKind { Rect, Circle, Pill, Line }
@@ -615,6 +624,10 @@ data class SkinMirror(
     fun blurFor(values: Map<String, String>): Float = (blurBy?.let { values[it]?.toFloatOrNull() } ?: blur).coerceIn(4f, 80f)
 }
 
+/** a frosted top edge for words that stand on the cover: [blur] at its widest in dp, [to] is how far down the cover it reaches, [shade] how dark it gets there on a white picture */
+@Immutable
+data class SkinCoverTop(val blur: Float = 34f, val to: Float = 0.34f, val shade: Float = 0.56f)
+
 @Immutable
 sealed interface SkinBlock {
     /** [size] is its share of the width unless [width] or [height] fix it in dp, [aspect] is width over height, [fit] shows all of a picture or video that isn't its shape, [media] moves over the picture, [effect] is the module's shader over all of it */
@@ -634,6 +647,7 @@ sealed interface SkinBlock {
         val effect: SkinShaderSource? = null,
         val bleed: Boolean = false,
         val mirror: SkinMirror? = null,
+        val top: SkinCoverTop? = null,
     ) : SkinBlock
     data class Title(val text: SkinText) : SkinBlock
     data class Artist(val text: SkinText) : SkinBlock
@@ -909,6 +923,11 @@ data class SkinPage(
     val edgeToEdge: Boolean = false,
     /** pulled down past its top, the page opens up and its art or title grows into the room instead of the whole page stretching */
     val pullZoom: Boolean = false,
+    /** the room on both sides of its blocks */
+    val side: Dp = 16.dp,
+    /** blur over the page's top edge, growing towards the status bar; zero for none */
+    val topBlur: Float = 0f,
+    val shelves: ShelfLook = ShelfLook(),
 ) {
     /** any block on the page asks for frosted glass or blur, so the page's background is captured for it */
     val frosted: Boolean get() = allBlocks.any { block ->
@@ -953,7 +972,7 @@ sealed interface PageBackground {
 
 @Immutable
 sealed interface PageBlock {
-    data class Heading(val text: String) : PageBlock
+    data class Heading(val text: String, val size: Float = 22f, val weight: FontWeight = FontWeight.Bold) : PageBlock
     data class Paragraph(val text: String) : PageBlock
     data class Picture(val image: String, val height: Dp, val corner: Dp) : PageBlock
     data class Button(val text: String, val link: String) : PageBlock
@@ -1144,6 +1163,7 @@ sealed interface PageBlock {
         val columns: Int = 3,
         val limit: Int = 9,
         val corner: Dp = 14.dp,
+        val gap: Dp = 10.dp,
         val empty: String? = null,
     ) : PageBlock
     /** user's live listening stats summary (songs played, minutes, library counts) */
@@ -1202,6 +1222,17 @@ sealed interface PageBlock {
         val showHistory: Boolean = true,
         /** the mood tiles under the field while nothing is typed */
         val browse: ExploreGrid? = null,
+        /** a tap on the field folds the page's title away, brings a way out beside it and keeps it over the results as they scroll */
+        val rises: Boolean = false,
+        val height: Dp = 44.dp,
+        /** a microphone in the empty field */
+        val mic: Boolean = false,
+        /** offers the songs and albums that were opened, not the words that were typed */
+        val finds: Boolean = false,
+        /** results as flat rows, null keeps mochy's own */
+        val row: FlatRowLook? = null,
+        val headingSize: Float = 18f,
+        val clearColor: SkinColor? = null,
         val labels: Map<String, String> = emptyMap(),
     ) : PageBlock
     /** transparent floating top chrome bar with optional back circle, title, and right glass action pill */
@@ -1210,8 +1241,22 @@ sealed interface PageBlock {
         val showBack: Boolean = false,
         val actions: List<String> = emptyList(),
         val titleSize: Float = 33f,
+        /** how far apart the title's letters stand */
+        val titleSpacing: Float = -0.4f,
         /** a thin line under the title */
         val line: Boolean = false,
+        /** the actions as separate pieces of glass, in the order they stand */
+        val groups: List<List<String>> = listOf(actions),
+        /** how tall its buttons are */
+        val buttons: Dp = 40.dp,
+        /** the title on a line of its own under the buttons, the way a page further in has it */
+        val under: Boolean = false,
+        /** the buttons hold still over the page and the title shows between them, small, once its own has scrolled off */
+        val pinned: Boolean = false,
+        /** the buttons on both ends stand this much closer to the screen's edge than the page does */
+        val reach: Dp = 0.dp,
+        /** the room left under the buttons */
+        val foot: Dp = 4.dp,
     ) : PageBlock
     /** editorial album/playlist detail header with framed or full-bleed cover, metadata, action bar, filter & about blurb */
     data class DetailHeader(
@@ -1232,10 +1277,13 @@ sealed interface PageBlock {
     ) : PageBlock
     /** clean grouped library navigation rows (Playlists, Artists, Albums, Songs, Downloaded) with icons & chevrons */
     data class LibraryLinks(
-        val items: List<String> = listOf("playlists", "artists", "albums", "songs", "downloaded"),
+        val items: List<LibraryRow> = listOf("playlists", "artists", "albums", "songs", "downloaded").map { LibraryRow(it) },
         val iconColor: SkinColor? = null,
         val labels: Map<String, String> = emptyMap(),
+        val row: FlatRowLook = FlatRowLook(height = 48.dp, thumb = 22.dp, gap = 14.dp, size = 18f, lastLine = false),
     ) : PageBlock
+    /** downloads and files coming in, only there while something is */
+    data object LibraryProgress : PageBlock
 
     fun walk(): List<PageBlock> = listOf(this) + when (this) {
         is Conditional -> inner.walk()

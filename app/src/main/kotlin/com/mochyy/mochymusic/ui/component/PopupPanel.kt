@@ -69,7 +69,10 @@ import com.mochyy.mochymusic.ui.player.menu.resolvedSheetSurface
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.utils.rememberPreference
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.pow
+import kotlin.math.sin
 import kotlinx.coroutines.flow.first
 
 // where the panel rests and the little box it grows from, worked out in layout and read only by its layer
@@ -84,10 +87,12 @@ private class PopupGeometry(
     var down: Boolean? = null
     // true from the moment it starts growing, from then on it stays on the side it opened to
     var opened = false
+    // true when the menu is as tall as it may get, so there's a list in it that scrolls
+    var isFull = false
 
     fun boxAt(look: SkinPopup, open: Float, size: Size): Rect {
         val grown = grownBy(look, open)
-        if (button == null) return lerp(start, Rect(0f, 0f, size.width, size.height), grown)
+        if (button == null && !look.melts) return lerp(start, Rect(0f, 0f, size.width, size.height), grown)
         // it widens ahead of getting taller, so a circle stretches like a drop on its way to a panel
         val across = 1f - (1f - grown) * (1f - grown)
         return Rect(lerp(start.left, 0f, across), lerp(start.top, 0f, grown), lerp(start.right, size.width, across), lerp(start.bottom, size.height, grown))
@@ -95,7 +100,7 @@ private class PopupGeometry(
 
     fun cornerAt(look: SkinPopup, open: Float, size: Size, corner: Float): Float {
         val grown = grownBy(look, open)
-        if (button == null) return lerp(start.minDimension / 2f, corner, grown)
+        if (button == null && !look.melts) return lerp(start.minDimension / 2f, corner, grown)
         // as round as it can be until it's nearly there
         return lerp(boxAt(look, open, size).minDimension / 2f, corner, eased((grown - 0.35f) / 0.65f))
     }
@@ -116,8 +121,9 @@ internal fun PopupPanelFrame(
     val scope = rememberCoroutineScope()
     val haptics = LocalMochyHaptics.current
     val motion = remember(frame) { FrameMotion(frame, scope, coming = { look.openSpring() }, leaving = { look.closeSpring() }) }
-    val menu = remember(frame) { PopupMenuScope(popup) }
+    val menu = remember(frame) { PopupMenuScope(popup, scope) }
     val isFront = state.frames.lastOrNull { !it.closing } === frame
+    val melts = look.melts
     val reachPx = with(LocalDensity.current) { TapReach.toPx() }
     val mostPx = with(LocalDensity.current) { Size(look.width.toPx(), MostButton.toPx()) }
     // a big card or a wide row can be tapped too, only something the size of a button turns into the menu
@@ -165,6 +171,8 @@ internal fun PopupPanelFrame(
     val foot = WindowInsets.navigationBars.union(WindowInsets.ime)
     val covered = { state.coveredByPopups(frame) }
     val touch = if (look.liquid > 0f) rememberLiquidTouch() else null
+    // a menu a finger slides over comes back calmly, it was never thrown
+    if (touch != null && menu.slide != null) touch.settle = SlideSettle
     val held = popup.held
     val card = remember(frame) { HeldGeometry() }
     val free = { currentIsFront && !frame.closing }
@@ -192,6 +200,8 @@ internal fun PopupPanelFrame(
                 val left = if (hasCard && !heldBeside(cardSize, cardGap, width.toFloat(), room)) room.height - cardSize.height - cardGap else room.height
                 val placeable = measurable.measure(Constraints(minWidth = width, maxWidth = width, maxHeight = tallest.coerceAtMost(left).toInt().coerceAtLeast(1)))
                 val panel = Size(placeable.width.toFloat(), placeable.height.toFloat())
+                // as tall as it may get means there's more in it than fits
+                geometry.isFull = panel.height >= tallest.coerceAtMost(left) - 1f
                 val place = if (hasCard) {
                     val item = popup.item?.translate(-hostOrigin)
                     val (corner, under) = placeHeld(item?.center ?: from?.center, cardSize, cardGap, panel, room)
@@ -228,16 +238,18 @@ internal fun PopupPanelFrame(
                 val full = Rect(0f, 0f, size.width, size.height)
                 val corner = look.corner.toPx()
                 var scale: Float
+                var taller = 1f
                 when (look.grow) {
                     PopupGrow.Source -> {
-                        // past the end of the spring the whole panel gives a little, its outline is already full
-                        scale = 1f + (open - grown) * SourceBounce
+                        // past the end of the spring the whole panel gives a little, its outline is already full; a liquid one gives more, and more in its height
+                        scale = 1f + (open - grown) * if (melts) MeltBounce else SourceBounce
+                        if (melts) taller = 1f + (open - grown) * MeltTaller
                         shape = GrowShape(geometry.boxAt(look, open, size), geometry.cornerAt(look, open, size, corner))
                         translationX = geometry.fromTap.x * (1f - grown)
                         translationY = geometry.fromTap.y * (1f - grown)
                         // out of a button it's the button at first, so it's there from the start
                         alpha = if (button != null) 1f else (grown / ShowsBy).coerceAtMost(1f)
-                        button?.touch?.let { scale *= 1f + PressSwell * it.press * (1f - grown) }
+                        button?.touch?.let { scale *= 1f + pressSwell() * it.press * (1f - grown) }
                     }
                     PopupGrow.Scale -> {
                         scale = lerp(ScaleFrom, 1f, open)
@@ -252,7 +264,7 @@ internal fun PopupPanelFrame(
                 }
                 alpha *= 1f - under
                 scaleX = scale * (1f - UnderShrink * under)
-                scaleY = scaleX
+                scaleY = scaleX * taller
                 if (touch != null && held != null) {
                     // the card and its menu go anywhere together, the one in the finger a little ahead
                     val pull = if (card.leads) touch.trail else touch.pull
@@ -268,6 +280,10 @@ internal fun PopupPanelFrame(
                     translationX += pull.x * PullFollow
                     translationY += pull.y * PullFollow
                 }
+                menu.slide?.lean(size)?.let {
+                    translationX += it.x
+                    translationY += it.y
+                }
                 if (size.width > 0f && size.height > 0f) {
                     transformOrigin = TransformOrigin(start.center.x / size.width, start.center.y / size.height)
                 }
@@ -280,6 +296,7 @@ internal fun PopupPanelFrame(
             .pointerInput(Unit) {}
             .then(
                 when {
+                    menu.slide != null -> Modifier.menuSlide(menu.slide, touch, enabled = free, scrolls = { geometry.isFull }) { haptics.play(HapticCue.TICK) }
                     touch == null -> Modifier
                     held != null -> Modifier.liquidDrag(touch, enabled = free, most = HeldPull, onStart = { card.leads = false }) {}
                     else -> Modifier.liquidDrag(touch, enabled = free) { if (!frame.locked) state.dismissFromOutside() }
@@ -292,7 +309,8 @@ internal fun PopupPanelFrame(
     ) {
         val surface = if (button?.bare == true) Modifier.matchParentSize().graphicsLayer { alpha = eased((1f - frame.offset) / BareBy) } else Modifier.matchParentSize()
         PopupSurface(popup, frame.surface, glass, geometry, { 1f - frame.offset }, touch, { covered() >= 1f }, surface)
-        PopupBody(frame, menu, geometry) { contentAlpha(1f - frame.offset) }
+        menu.slide?.let { MenuSlideLight(it, menu.color(look.rows.press) ?: Color.Transparent, with(LocalDensity.current) { look.rows.round.toPx() }, Modifier.matchParentSize()) }
+        PopupBody(frame, menu, geometry, look, { 1f - frame.offset })
         if (button != null) PopupIcon(button, look, geometry, { 1f - frame.offset }, Modifier.matchParentSize())
         PopupRim(popup, geometry, { 1f - frame.offset }, Modifier.matchParentSize())
         if (!isFront) Box(Modifier.matchParentSize().backdropClick { if (!frame.closing) state.dismissFromOutside() })
@@ -345,7 +363,13 @@ private fun PopupSurface(
             obscured = obscured,
             // a button's glass that thickens into a menu's as it grows
             kind = if (geometry.button == null) null else ({ lerp(ChromeSurface.Button.kind, ChromeSurface.Popup.kind, eased(open() / 0.6f)) }),
-            blurShare = if (geometry.button == null) null else ({ lerp(buttonBlur, 1f, open().coerceIn(0f, 1f)) }),
+            // liquid glass stays clear while it moves and only frosts over as it comes to rest
+            blurShare = when {
+                look.melts -> ({ lerp(if (geometry.button == null) ClearBlur else buttonBlur, 1f, open().coerceIn(0f, 1f).let { it * it }) })
+                geometry.button == null -> null
+                else -> ({ lerp(buttonBlur, 1f, open().coerceIn(0f, 1f)) })
+            },
+            morph = if (look.melts) ({ morphAt(open()) }) else null,
         )
         geometry.button?.fill?.let { tint ->
             Spacer(modifier.drawBehind { drawRect(tint, alpha = 1f - eased(open() / IconGoneBy)) })
@@ -364,19 +388,30 @@ private fun PopupSurface(
 
 // what the sheet holds, coming up to full size and sight a little after the panel starts to grow
 @Composable
-private fun PopupBody(frame: PopupSheetState.Frame, menu: PopupMenuScope, geometry: PopupGeometry, visible: () -> Float) {
+private fun PopupBody(frame: PopupSheetState.Frame, menu: PopupMenuScope, geometry: PopupGeometry, look: SkinPopup, open: () -> Float) {
     val side = if (menu.isMenu) MenuEdge else PageEdge
     val top = if (menu.isMenu) MenuEdge else PageEdge
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
-                val shown = visible()
+                val now = open()
+                val shown = contentAlpha(now)
                 alpha = shown
                 scaleX = lerp(BodyFrom, 1f, shown)
                 scaleY = scaleX
                 compositingStrategy = CompositingStrategy.ModulateAlpha
-                if (geometry.button != null && size.width > 0f && size.height > 0f) {
+                if (size.width <= 0f || size.height <= 0f) return@graphicsLayer
+                if (look.melts) {
+                    // the rows are in the glass: as small as it is, in the middle of it, and out of focus until it settles
+                    val box = geometry.boxAt(look, now, geometry.size)
+                    val fit = minOf(box.width / size.width, box.height / size.height).coerceIn(0f, 1f)
+                    scaleX = lerp(fit, 1f, fit * fit * fit * fit)
+                    scaleY = scaleX
+                    translationX = box.center.x - size.width / 2f
+                    translationY = box.center.y - size.height / 2f
+                    renderEffect = if (shown > 0f && shown < 1f) BlurEffectCache.element((1f - shown) * MeltBlur.toPx()) else null
+                } else if (geometry.button != null) {
                     // the rows come into focus out of the button
                     transformOrigin = TransformOrigin(geometry.start.center.x / size.width, geometry.start.center.y / size.height)
                     renderEffect = if (shown > 0f && shown < 1f) BlurEffectCache.element((1f - shown) * BodyBlur.toPx()) else null
@@ -444,6 +479,12 @@ private fun PopupRim(popup: PopupOpening, geometry: PopupGeometry, open: () -> F
     )
 }
 
+// a panel of liquid glass growing out of what was tapped
+private val SkinPopup.melts: Boolean get() = liquid > 0f && grow == PopupGrow.Source
+
+// nothing at either end and the most a third of the way in, where the glass has the furthest to go
+private fun morphAt(open: Float): Float = sin(PI.toFloat() * open.coerceIn(0f, 1f).pow(MorphEarly))
+
 private fun eased(t: Float): Float = t.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
 
 private fun contentAlpha(open: Float): Float = ((open - BodyAfter) / (BodyBy - BodyAfter)).coerceIn(0f, 1f)
@@ -466,6 +507,7 @@ private val TapReach = 20.dp
 private val MostButton = 72.dp
 private val IconBlur = 9.dp
 private val BodyBlur = 9.dp
+private val MeltBlur = 13.dp
 private val TopGap = 6.dp
 private val MenuEdge = 6.dp
 private val PageEdge = 16.dp
@@ -478,6 +520,11 @@ private const val IconGoneBy = 0.45f
 private const val BareBy = 0.3f
 private const val IconSwell = 0.5f
 private const val SourceBounce = 0.35f
+private const val MeltBounce = 0.45f
+private const val MeltTaller = 0.5f
+private const val MorphEarly = 0.65f
+// share of a menu's blur its glass starts with when there was no button to take it over from
+private const val ClearBlur = 0.25f
 private const val ScaleFrom = 0.3f
 private const val FadeFrom = 0.95f
 private const val UnderShrink = 0.05f
@@ -488,3 +535,4 @@ private const val CloseFaster = 1.25f
 private const val PullLonger = 0.7f
 private const val PullThinner = 0.3f
 private const val PullFollow = 0.35f
+private const val SlideSettle = 0.86f

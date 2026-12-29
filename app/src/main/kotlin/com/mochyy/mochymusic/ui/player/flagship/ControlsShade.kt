@@ -17,24 +17,28 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 
-// the design's shade starts here on the screen (1370 of its 2548) and runs to the bottom
-private const val ShadeTop = 0.538f
+// shares of the screen: the shade comes in under the title and is full between the seek bar and the buttons
+private const val ShadeTop = 0.52f
+private const val ShadeFull = 0.7f
 
-// on a white picture the extra dark starts a little above the frost and is full before the title's top, so the title gets it too
-private const val GlareTop = 0.48f
-private const val GlareFull = 0.545f
+// the melted colour above is calm already, so this only has to deepen it
+private const val ShadeStrength = 0.3f
 
-// how much more black a fully white picture gets under the text, on top of the usual shade
-private const val GlareShade = 0.3f
+// over the growing frost, which leaves the picture its own brightness, it's in by the title already
+private const val LiveShadeTop = 0.45f
+private const val LiveShadeFull = 0.6f
+private const val LiveShadeStrength = 0.34f
 
-// clear at the top, 24% black by 46% of the way down, then held: just enough for white text over the blurred cover
-private val ShadeStops = arrayOf(
-    0f to Color.Transparent,
-    0.46f to Color.Black.copy(alpha = 0.24f),
-    1f to Color.Black.copy(alpha = 0.24f),
-)
+// an s-curve from clear to full, so there's no line where it starts or ends
+private fun shadeStops(top: Float, full: Float, strength: Float): Array<Pair<Float, Color>> = Array(13) { i ->
+    val t = i / 12f
+    t * (full - top) / (1f - top) to Color.Black.copy(alpha = strength * t * t * (3f - 2f * t))
+} + arrayOf(1f to Color.Black.copy(alpha = strength))
 
-// the new flagship's dark shade under its controls, over the cover fading into its blurred copy; one gradient, no blur of its own
+private val ShadeStops = shadeStops(ShadeTop, ShadeFull, ShadeStrength)
+private val LiveShadeStops = shadeStops(LiveShadeTop, LiveShadeFull, LiveShadeStrength)
+
+// the new flagship's dark shade under its controls, over the melted cover; one gradient, no blur of its own
 @Composable
 fun ControlsShade(
     progressProvider: () -> Float,
@@ -43,34 +47,23 @@ fun ControlsShade(
     fadeProvider: () -> Float = { 1f },
     // how far the controls (and with them the cover's bottom) were moved, px down; read while placing only
     offsetProvider: () -> Float = { 0f },
-    // 0 to 1, how white the picture is under the text; read while drawing only
-    glareProvider: () -> Float = { 0f },
 ) {
     val drawn by remember { derivedStateOf { progressProvider() > 0.5f && fadeProvider() > 0f } }
     if (!drawn) return
     val currentProgress by rememberUpdatedState(progressProvider)
     val currentFade by rememberUpdatedState(fadeProvider)
-    val currentGlare by rememberUpdatedState(glareProvider)
+    val live = rememberLiveFrost()
+    val top = if (live) LiveShadeTop else ShadeTop
     Spacer(
         modifier = Modifier
             .fillMaxWidth()
-            .height(maxHeight * (1f - GlareTop))
-            .offset { IntOffset(0, (maxHeight.toPx() * GlareTop + offsetProvider()).roundToInt()) }
+            .height(maxHeight * (1f - top))
+            .offset { IntOffset(0, (maxHeight.toPx() * top + offsetProvider()).roundToInt()) }
             .drawWithCache {
-                val screen = size.height / (1f - GlareTop)
-                // the usual shade keeps its old place, the box just starts higher now for the glare's dark
-                val shade = Brush.verticalGradient(*ShadeStops, startY = screen * (ShadeTop - GlareTop), endY = size.height)
-                val glareDark = Brush.verticalGradient(
-                    0f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = GlareShade),
-                    startY = 0f,
-                    endY = screen * (GlareFull - GlareTop),
-                )
+                val shade = Brush.verticalGradient(*(if (live) LiveShadeStops else ShadeStops))
                 onDrawBehind {
                     val shown = ((currentProgress() - 0.5f) / 0.45f).coerceIn(0f, 1f) * currentFade().coerceIn(0f, 1f)
                     drawRect(shade, alpha = shown)
-                    val glare = currentGlare().coerceIn(0f, 1f)
-                    if (glare > 0.004f) drawRect(glareDark, alpha = shown * glare)
                 }
             },
     )

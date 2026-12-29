@@ -277,6 +277,13 @@
     <string name="module_page_empty_albums">No albums yet</string>
     <string name="module_page_empty_artists">No artists yet</string>
     <string name="module_page_empty_speed_dial">Nothing pinned yet</string>
+    <string name="module_page_empty_folders">No folders yet</string>
+    <string name="module_page_empty_genres">No genres yet</string>
+    <string name="module_page_empty_imported">Nothing imported yet</string>
+    <string name="module_page_sort_own">Default order</string>
+    <string name="module_library_add_music">Add music from phone</string>
+    <string name="module_library_import">Import playlists</string>
+    <string name="module_library_folders">Folders</string>
     <string name="module_page_search_songs">Filter songs</string>
     <string name="module_page_search_hint">Search songs, artists, albums</string>
     <string name="module_page_bio_more">Read more</string>
@@ -648,6 +655,10 @@
     <string name="page_search_song_by">Song · %1$s</string>
     <string name="page_search_album_by">Album · %1$s</string>
     <string name="page_search_playlist_by">Playlist · %1$s</string>
+    <string name="page_search_close">Close search</string>
+    <string name="page_search_voice">Search by voice</string>
+    <string name="page_search_no_voice">This phone has no voice typing to search with</string>
+    <string name="page_kind_song">Song</string>
     <string name="page_kind_artist">Artist</string>
     <string name="page_kind_album">Album</string>
     <string name="page_kind_playlist">Playlist</string>

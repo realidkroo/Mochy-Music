@@ -100,7 +100,9 @@ enum class SkinFlag(val key: String) {
     /** songs like these keep coming once the queue runs out */
     Autoplay("@autoplay"),
     /** songs flow into each other instead of stopping in between */
-    Mix("@mix");
+    Mix("@mix"),
+    /** the phone's torch is on */
+    Torch("@torch");
 
     companion object {
         fun of(key: String): SkinFlag? {

@@ -440,6 +440,8 @@ val MaxSongCacheSizeKey = intPreferencesKey("maxSongCacheSize")
 
 val PauseListenHistoryKey = booleanPreferencesKey("pauseListenHistory")
 val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
+// the songs, albums and artists opened from search, as json
+val RecentFindsKey = stringPreferencesKey("recentFinds")
 val DisableScreenshotKey = booleanPreferencesKey("disableScreenshot")
 // security & privacy: other apps can't record what mochy plays, and modules may use plain http or local network / tailscale; off by default
 val BlockAudioCaptureKey = booleanPreferencesKey("blockAudioCapture")
@@ -1005,6 +1007,11 @@ val DefaultPlayerCoverStyle: PlayerCoverStyle
         PlayerCoverStyle.SQUARED
     }
 
+// the full cover's two ways: a square until the song's animated cover is up and then edge to edge, or edge to edge for every song
+enum class FullCoverMode { ADAPTIVE, ALWAYS_FULL }
+
+val FullCoverModeKey = stringPreferencesKey("fullCoverMode")
+
 val ShowBigDiscStylesKey = booleanPreferencesKey("showBigDiscStyles")
 
 val DiscRotatingAnimationKey = booleanPreferencesKey("discRotatingAnimation")
@@ -1013,8 +1020,8 @@ val DiscRealisticModeKey = booleanPreferencesKey("discRealisticMode")
 
 val DiscNameKey = stringPreferencesKey("discName")
 
-/** how far the squared and edge to edge covers fill their box: 1 crops to fill it, 0 shows the whole picture */
-val PlayerCoverZoomKey = floatPreferencesKey("playerCoverZoom")
+// how far the full cover's top was pulled down in the editor, in dp
+val PlayerCoverDropKey = floatPreferencesKey("playerCoverDrop")
 
 enum class PlayerTextContent {
     MUSIC_NAME,
@@ -1497,10 +1504,15 @@ val HideAudioQualityBadgeKey = booleanPreferencesKey("hideAudioQualityBadge")
 
 val DisableBlurKey = booleanPreferencesKey("disableBlur")
 
-// how much work the glass blur does, low is the lighter glass from before 8.1 that blurs only what's right under the bar with no grain and a lower resolution backdrop, high is the newer frosted glass
+// how much work the glass blur does, low is the lighter glass from before 8.1 that blurs only what's right under the bar with no grain and a lower resolution backdrop, high is the newer frosted glass, medium is high's look with less blur drawn at a lower resolution
 val BlurQualityKey = stringPreferencesKey("blurQuality")
 
-enum class BlurQuality { LOW, HIGH }
+enum class BlurQuality {
+    LOW, MEDIUM, HIGH;
+
+    /** blurs that grow along their way in one pass, where low fades a single even one in */
+    val growsBlur: Boolean get() = this != LOW
+}
 
 // the glass of the nav bar and the mini player; a look module can swap mochy's frost for a glass shader it brings itself
 val ChromeGlassStyleKey = stringPreferencesKey("chromeGlassStyle")
@@ -1557,6 +1569,10 @@ val DonateOpenPromptAtKey = longPreferencesKey("donateOpenPromptAt")
 // one-off lyrics cache clears (App.kt). raise LyricsCacheWipeGeneration to clear it again in a later release
 val LyricsCacheWipeKey = intPreferencesKey("lyricsCacheWipe")
 const val LyricsCacheWipeGeneration = 1
+
+// same, but only for the saved "no lyrics" answers. raise it when the lyrics sources got better so those songs are asked again
+val LyricsMissWipeKey = intPreferencesKey("lyricsMissWipe")
+const val LyricsMissWipeGeneration = 1
 val DiscordCanvasFpsKey = intPreferencesKey("discordPresenceCanvasFps")
 val DiscordCanvasSizeKey = intPreferencesKey("discordPresenceCanvasSize")
 

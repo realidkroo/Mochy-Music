@@ -121,6 +121,8 @@ internal object SkinPlayerParser {
             menuStyle = SkinExtrasParser.menuStyle(o["menuStyle"] ?: o["menuLook"] ?: o["bubbleMenu"]),
             handle = o.bool("handle") ?: true,
             morphs = o.string("open")?.lowercase() == "morph",
+            uprightOnly = o.bool("landscape") == false,
+            coverToPages = o.string("pageOpen")?.lowercase() == "cover",
             controls = controlStrip(o["controls"], reader, (o.float("padding") ?: 24f)),
             lyricsPage = page(o["lyricsPage"], o, fallbackName, fromZip),
             queuePage = page(o["queuePage"], o, fallbackName, fromZip),
@@ -455,6 +457,17 @@ internal object SkinPlayerParser {
             else -> null
         }
 
+        // true, or { "blur": 34, "to": 0.34, "shade": 0.56 }
+        private fun coverTop(element: JsonElement?): SkinCoverTop? = when (element) {
+            is JsonPrimitive -> if (element.contentOrNull?.trim() == "true") SkinCoverTop() else null
+            is JsonObject -> SkinCoverTop(
+                blur = (element.float("blur") ?: 34f).coerceIn(4f, 80f),
+                to = (element.float("to") ?: 0.34f).coerceIn(0.1f, 1f),
+                shade = (element.float("shade") ?: 0.56f).coerceIn(0f, 1f),
+            )
+            else -> null
+        }
+
         private fun block(o: JsonObject, depth: Int): SkinBlock? = when (o.string("type")?.lowercase()) {
             "cover" -> SkinBlock.Cover(
                 shape = when (o.string("shape")?.lowercase()) {
@@ -476,6 +489,7 @@ internal object SkinPlayerParser {
                 effect = (o["effect"] as? JsonObject)?.let(::shader),
                 bleed = o.bool("bleed") ?: o.bool("fadeBottom") ?: (mirror(o["mirror"]) != null),
                 mirror = mirror(o["mirror"]),
+                top = coverTop(o["top"]),
             )
             "title" -> SkinBlock.Title(textOf(o, 24f, FontWeight.Bold, SkinColor.Ink))
             "artist" -> SkinBlock.Artist(textOf(o, 16f, FontWeight.Medium, SkinColor.InkSoft))
@@ -903,6 +917,8 @@ internal object SkinPlayerParser {
         "repeat" -> ButtonKind.Repeat
         "autoplay", "infinitequeue" -> ButtonKind.Autoplay
         "mix", "transitions" -> ButtonKind.Mix
+        "torch", "flashlight" -> ButtonKind.Torch
+        "camera" -> ButtonKind.Camera
         "lyrics" -> ButtonKind.Lyrics
         "queue" -> ButtonKind.Queue
         "forward", "forward10", "seekforward" -> ButtonKind.Forward

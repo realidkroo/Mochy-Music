@@ -70,7 +70,7 @@ class SkinControlsParserTest {
         assertEquals(PopupShow.Popup, look!!.menus)
         assertEquals(PopupShow.Sheet, look.pages)
         assertEquals(380.dp, look.width)
-        assertEquals(40.dp, look.rows.height)
+        assertEquals(34.dp, look.rows.height)
         assertEquals(PopupTiles.Rows, look.rows.tiles)
     }
 
@@ -124,5 +124,18 @@ class SkinControlsParserTest {
         val raw = block("""{ "width": 250, "liquid": "${'$'}stretch|0.8" }""")
         assertEquals(0.8f, SkinControlsParser.popup(raw.boundTo(emptyMap())!!)!!.liquid)
         assertEquals(1f, SkinControlsParser.popup(raw.boundTo(mapOf("stretch" to "4"))!!)!!.liquid)
+    }
+
+    @Test
+    fun pillRowsMakePillsOfTheTilesToo() {
+        fun rows(fields: String) = SkinControlsParser.popup(block("""{ "menus": "popup", "rows": { $fields } }"""))!!.rows
+        val pills = rows(""""height": 36.8, "corner": 18.4, "tileHeight": 46, "slide": true""")
+        assertTrue(pills.slide)
+        assertEquals(46.dp, pills.tileHeight)
+        assertTrue(pills.round > pills.tileHeight / 2)
+        val plain = rows(""""corner": 12""")
+        assertFalse(plain.slide)
+        assertEquals(64.dp, plain.tileHeight)
+        assertEquals(12.dp, plain.round)
     }
 }

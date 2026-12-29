@@ -41,7 +41,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -104,14 +103,12 @@ import coil3.toBitmap
 import com.mochyy.mochymusic.LocalAppContentObscured
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.constants.BlurStrengthPxKey
 import com.mochyy.mochymusic.constants.PlayerBackgroundStyle
 import com.mochyy.mochymusic.constants.PlayerCoverStyle
 import com.mochyy.mochymusic.ui.component.BlurEffectCache
 import com.mochyy.mochymusic.ui.component.DownscaledBlur
 import com.mochyy.mochymusic.ui.component.GlassState
-import com.mochyy.mochymusic.ui.component.LocalBackdropTint
 import com.mochyy.mochymusic.ui.component.LocalBlurQuality
 import com.mochyy.mochymusic.ui.component.drawGlassNode
 import com.mochyy.mochymusic.ui.component.glassNodeHasContent
@@ -121,17 +118,17 @@ import com.mochyy.mochymusic.ui.component.rememberProgressiveBlur
 import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.BackdropBlurTransformation
 import com.mochyy.mochymusic.ui.player.CarouselCrossfade
+import com.mochyy.mochymusic.ui.player.ButtonFill
+import com.mochyy.mochymusic.ui.player.ButtonLit
 import com.mochyy.mochymusic.ui.player.CarouselPictures
 import com.mochyy.mochymusic.ui.player.LikeBurstState
 import com.mochyy.mochymusic.ui.player.LikeSlot
-import com.mochyy.mochymusic.ui.player.FadingTint
 import com.mochyy.mochymusic.ui.player.LocalSongCarousel
 import com.mochyy.mochymusic.ui.player.LyricsScreen
 import com.mochyy.mochymusic.ui.player.PlayerPage
 import com.mochyy.mochymusic.ui.player.PlayerPageTransition
 import com.mochyy.mochymusic.ui.player.PlayerProgressSlider
 import com.mochyy.mochymusic.ui.player.PressScaleActionButton
-import com.mochyy.mochymusic.ui.player.alphaBesideTint
 import com.mochyy.mochymusic.ui.player.QueueScreen
 import com.mochyy.mochymusic.ui.player.ReflectionBlurPx
 import com.mochyy.mochymusic.ui.player.ReflectionPx
@@ -267,8 +264,6 @@ internal fun FlagshipLandscape(
     studioPieces: StudioPieces? = null,
     onDoubleTapCover: ((Offset) -> Unit)? = null,
     bottomFlush: Boolean = false,
-    // the backdrop's colour in the seek bar's grey part, the times and the round buttons
-    controlsTint: (() -> Float)? = null,
 ) {
     val connection = LocalPlayerConnection.current ?: return
     val track by connection.uiState.trackInfo.collectAsState()
@@ -509,13 +504,11 @@ internal fun FlagshipLandscape(
                     .width(leftControlsWidth)
                     .graphicsLayer {
                         val p = pageProgress()
-                        alpha = alphaBesideTint(p)
+                        alpha = p
                         translationY = (1f - p) * 18.dp.toPx()
                     },
             ) {
-                FadingTint(controlsTint, shown = pageProgress) {
-                    PlayerProgressSlider(active = sheetShowing && !panelInfoShown, horizontalPadding = 8.dp)
-                }
+                PlayerProgressSlider(active = sheetShowing && !panelInfoShown, horizontalPadding = 8.dp)
                 Spacer(Modifier.height(2.dp))
                 compactTransport(Modifier.fillMaxWidth())
             }
@@ -563,7 +556,7 @@ internal fun FlagshipLandscape(
                         }
                         .graphicsLayer {
                             val p = pageProgress()
-                            alpha = alphaBesideTint(p)
+                            alpha = p
                             translationY = (1f - p) * 20.dp.toPx()
                         },
                 ) {
@@ -596,19 +589,16 @@ internal fun FlagshipLandscape(
                             .onSizeChanged { controlsHeightPx = it.height.toFloat() }
                             .graphicsLayer {
                                 val r = controlsRetract.value
-                                alpha = alphaBesideTint(1f - r * 1.35f)
+                                alpha = (1f - r * 1.35f).coerceIn(0f, 1f)
                                 translationY = r * (controlsHeightPx + 24.dp.toPx())
                                 letTouchesThroughWhenHidden()
                             },
                     ) {
                         Spacer(Modifier.height(4.dp))
-                        // in two fading layers, the page's and the controls' own, so it takes its colour once both are whole
-                        FadingTint(controlsTint, shown = { minOf(pageProgress(), 1f - controlsRetract.value * 1.35f) }) {
-                            PlayerProgressSlider(
-                                active = sheetShowing && !panelInfoShown && controlsActive,
-                                horizontalPadding = 0.dp,
-                            )
-                        }
+                        PlayerProgressSlider(
+                            active = sheetShowing && !panelInfoShown && controlsActive,
+                            horizontalPadding = 0.dp,
+                        )
                         compactTransport(Modifier.fillMaxWidth())
                     }
                 }
@@ -616,21 +606,19 @@ internal fun FlagshipLandscape(
         }
 
         // stacked like and chevron buttons in their own right-edge gutter so nothing can overlap them
-        if (!onTv) CompositionLocalProvider(LocalBackdropTint provides controlsTint) {
-            CoverButtons(
-                liked = track.liked,
-                likeBurst = likeBurst,
-                onChevron = onChevron,
-                onChevronPlaced = onChevronPlaced,
-                settled = expanded,
-                studioAnchors = studioAnchors,
-                studioPieces = studioPieces,
-                editing = editMode,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = endInset + 14.dp, bottom = bottomInset + 16.dp),
-            )
-        }
+        if (!onTv) CoverButtons(
+            liked = track.liked,
+            likeBurst = likeBurst,
+            onChevron = onChevron,
+            onChevronPlaced = onChevronPlaced,
+            settled = expanded,
+            studioAnchors = studioAnchors,
+            studioPieces = studioPieces,
+            editing = editMode,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = endInset + 14.dp, bottom = bottomInset + 16.dp),
+        )
 
         // right panel: resting title + seek + transport, or full-height lyrics/queue, with the bottom deck/bar cleanly underneath
         Column(
@@ -648,7 +636,7 @@ internal fun FlagshipLandscape(
                             .padding(top = 24.dp, bottom = 4.dp)
                             .graphicsLayer {
                                 val p = pageProgress()
-                                alpha = alphaBesideTint(1f - p)
+                                alpha = 1f - p
                                 translationY = -p * 18.dp.toPx()
                             },
                     ) {
@@ -668,20 +656,18 @@ internal fun FlagshipLandscape(
                                 .then(if (studioAnchors != null) Modifier.studioAnchor(studioAnchors) { it.slider } else Modifier)
                                 .then(Modifier.studioMiddleLayer(studioParts) { it.slider }),
                         ) {
-                            FadingTint(controlsTint, shown = { 1f - pageProgress() }) {
-                                PlayerProgressSlider(
-                                    active = sheetShowing && panelInfoShown,
-                                    onSeekBarPlaced = { coords ->
-                                        if (!editMode) studioAnchors?.capture(studioAnchors.seekBar, coords)
-                                    },
-                                    onEndTimePlaced = { coords ->
-                                        if (!editMode) studioAnchors?.capture(studioAnchors.endTime, coords)
-                                    },
-                                    seekBarModifier = if (studioPieces != null) Modifier.studioPiece(studioPieces, StudioPieces.SEEK_BAR) else Modifier,
-                                    endTimeModifier = if (studioPieces != null) Modifier.studioPiece(studioPieces, StudioPieces.END_TIME) else Modifier,
-                                    horizontalPadding = PanelGutter,
-                                )
-                            }
+                            PlayerProgressSlider(
+                                active = sheetShowing && panelInfoShown,
+                                onSeekBarPlaced = { coords ->
+                                    if (!editMode) studioAnchors?.capture(studioAnchors.seekBar, coords)
+                                },
+                                onEndTimePlaced = { coords ->
+                                    if (!editMode) studioAnchors?.capture(studioAnchors.endTime, coords)
+                                },
+                                seekBarModifier = if (studioPieces != null) Modifier.studioPiece(studioPieces, StudioPieces.SEEK_BAR) else Modifier,
+                                endTimeModifier = if (studioPieces != null) Modifier.studioPiece(studioPieces, StudioPieces.END_TIME) else Modifier,
+                                horizontalPadding = PanelGutter,
+                            )
                         }
                         if (!onTv) {
                             Spacer(Modifier.height(6.dp))
@@ -752,7 +738,7 @@ internal fun FlagshipLandscape(
                 )
             }
             if (!onTv) {
-                CompositionLocalProvider(LocalBackdropTint provides controlsTint) { bottom(Modifier.padding(horizontal = 8.dp)) }
+                bottom(Modifier.padding(horizontal = 8.dp))
             }
         }
     }
@@ -805,7 +791,7 @@ private fun BoxScope.LandscapeBackdrop(
         }
     }
 
-    // for full cover, copy and mirror the blurred cover across its right seam like portrait's CoverReflection + CoverVeil
+    // for full cover, copy and mirror the blurred cover across its right seam like portrait's CoverReflection and CoverMelt
     if (fullCover && !onTv && thumbnailUrl != null) {
         Box(
             modifier = Modifier
@@ -1219,7 +1205,7 @@ private fun BoxScope.LandscapeCoverFrost(
     val progressiveEnabled = rememberProgressiveBlur()
     val (blurStrengthPx) = rememberPreference(BlurStrengthPxKey, defaultValue = 25f)
     val smooth = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        LocalBlurQuality.current == BlurQuality.HIGH &&
+        LocalBlurQuality.current.growsBlur &&
         progressiveEnabled
     val radiusPx = with(LocalDensity.current) { LandscapeFrostRadius.toPx() }
     val frostStart = (coverWidth * (1f - fadeShare - LandscapeFrostLead)).coerceAtLeast(0.dp)
@@ -1326,7 +1312,7 @@ private fun BoxScope.LyricsBand(
     val blurShown by remember { derivedStateOf { glassState != null && pageProgress() > 0.001f && retractProgress() < 0.995f } }
     if (blurShown && glassState != null) {
         val smooth = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            LocalBlurQuality.current == BlurQuality.HIGH &&
+            LocalBlurQuality.current.growsBlur &&
             rememberProgressiveBlur()
         var position by remember { mutableStateOf(Offset.Zero) }
         DownscaledBlur(
@@ -1445,7 +1431,7 @@ private fun CoverButtons(
         PressScaleActionButton(
             icon = if (liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
             tint = Color.White,
-            containerColor = Color.White.copy(alpha = if (liked) 0.3f else 0.18f),
+            containerColor = if (liked) ButtonLit else ButtonFill,
             size = ButtonSize,
             onClick = { likeBurst.likeFromButton(LikeSlot.PLAYER, liked, connection::toggleLike) },
             modifier = Modifier
@@ -1456,7 +1442,7 @@ private fun CoverButtons(
         PressScaleActionButton(
             icon = R.drawable.expand_less,
             tint = Color.White,
-            containerColor = Color.White.copy(alpha = 0.18f),
+            containerColor = ButtonFill,
             size = ButtonSize,
             onClick = onChevron,
             modifier = Modifier

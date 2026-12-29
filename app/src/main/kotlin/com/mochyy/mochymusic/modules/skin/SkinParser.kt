@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.modules.skin
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.module.bridge.shared.SurfaceBridge
@@ -147,6 +148,14 @@ internal object SkinParser {
             buttons = glassPart(o["buttons"]),
             popups = glassPart(o["popups"]),
             tabs = glassPart(o["tabs"]),
+            press = (o["press"] as? JsonObject)?.let { press ->
+                GlassPress(
+                    swell = (press.float("swell") ?: 0.09f).coerceIn(0f, 0.4f),
+                    light = (press.float("light") ?: 0f).coerceIn(0f, 1f),
+                    lamp = (press.float("lamp") ?: 0f).coerceIn(0f, 0.6f),
+                    condition = press.string("when")?.let(SkinAnimationParser::condition),
+                )
+            },
         )
     }
 
@@ -225,6 +234,13 @@ internal object SkinParser {
             layers = extraLayers.take(MaxPageLayers),
             edgeToEdge = o.bool("edgeToEdge") ?: o.bool("fullBleed") ?: false,
             pullZoom = o.string("overscroll")?.lowercase() == "zoom",
+            side = (o.float("side") ?: 16f).coerceIn(0f, 40f).dp,
+            topBlur = when (o.bool("topBlur")) {
+                true -> TopBlur
+                false -> 0f
+                null -> (o.float("topBlur") ?: 0f).coerceIn(0f, 60f)
+            },
+            shelves = (o["shelves"] as? JsonObject)?.let(SkinLibraryParser::shelves) ?: ShelfLook(),
         )
     }
 
@@ -299,7 +315,9 @@ internal object SkinParser {
     }?.coerceIn(0f, 60f)
 
     private fun pageBlock(o: JsonObject, fromZip: Boolean, depth: Int, inCard: Boolean): PageBlock? = when (val type = o.string("type")?.lowercase()?.replace("_", "")?.replace("-", "")) {
-        "heading" -> o.string("text")?.take(120)?.let(PageBlock::Heading)
+        "heading" -> o.string("text")?.take(120)?.let {
+            PageBlock.Heading(it, (o.float("size") ?: 22f).coerceIn(12f, 40f), skinWeight(o.string("weight")) ?: FontWeight.Bold)
+        }
         "text" -> o.string("text")?.take(2000)?.let(PageBlock::Paragraph)
         "image" -> o.string("image")?.let {
             PageBlock.Picture(it, (o.float("height") ?: 160f).coerceIn(40f, 400f).dp, (o.float("corner") ?: 16f).coerceIn(0f, 80f).dp)
@@ -518,6 +536,7 @@ internal object SkinParser {
             columns = (o.float("columns")?.toInt() ?: 3).coerceIn(2, 4),
             limit = (o.float("limit")?.toInt() ?: 9).coerceIn(1, 24),
             corner = (o.float("corner") ?: 14f).coerceIn(0f, 32f).dp,
+            gap = (o.float("gap") ?: 10f).coerceIn(0f, 40f).dp,
             empty = emptyNote(o),
         )
         "stats", "listeningstats" -> PageBlock.Stats(
@@ -565,17 +584,28 @@ internal object SkinParser {
             showFilters = o.bool("showFilters") ?: true,
             showHistory = o.bool("showHistory") ?: true,
             browse = (o["browse"] as? JsonObject)?.let(::exploreGrid),
+            rises = o.bool("rises") ?: false,
+            height = (o.float("height") ?: 44f).coerceIn(34f, 60f).dp,
+            mic = o.bool("mic") ?: false,
+            finds = o.string("recent")?.lowercase() == "items",
+            row = (o["row"] as? JsonObject)?.let(SkinLibraryParser::row),
+            headingSize = (o.float("headingSize") ?: 18f).coerceIn(11f, 28f),
+            clearColor = skinColor(o.string("clearColor")),
             labels = pageLabels(o),
         )
         "floatingbar", "topbar" -> PageBlock.FloatingBar(
             title = o.string("title")?.take(60),
             showBack = o.bool("showBack") ?: o.bool("back") ?: false,
             titleSize = (o.float("titleSize") ?: 33f).coerceIn(14f, 48f),
+            titleSpacing = (o.float("titleSpacing") ?: -0.4f).coerceIn(-2f, 3f),
             line = o.bool("line") ?: false,
-            actions = (o["actions"] as? JsonArray).orEmpty()
-                .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase()?.take(20) }
-                .distinct()
-                .take(5),
+            actions = barActions(o["actions"]).flatten(),
+            groups = barActions(o["actions"]),
+            buttons = (o.float("buttons") ?: 40f).coerceIn(30f, 56f).dp,
+            under = o.string("titleAt")?.lowercase() == "under",
+            pinned = o.bool("pinned") ?: false,
+            reach = (o.float("reach") ?: 0f).coerceIn(0f, 16f).dp,
+            foot = (o.float("foot") ?: 4f).coerceIn(0f, 24f).dp,
         )
         "detailheader", "releaseheader" -> PageBlock.DetailHeader(
             fullBleedKey = o.string("fullBleed")?.removePrefix("$")?.take(60),
@@ -593,12 +623,16 @@ internal object SkinParser {
             labels = pageLabels(o),
         )
         "librarylinks", "librarymenu" -> {
-            val items = (o["items"] as? JsonArray).orEmpty()
-                .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase()?.take(24) }
-                .distinct()
-                .take(10)
-            PageBlock.LibraryLinks(items.ifEmpty { listOf("playlists", "artists", "albums", "songs", "downloaded") }, skinColor(o.string("iconColor")), pageLabels(o))
+            val plain = PageBlock.LibraryLinks()
+            PageBlock.LibraryLinks(
+                items = SkinLibraryParser.rows(o).ifEmpty { plain.items },
+                iconColor = skinColor(o.string("iconColor")),
+                labels = pageLabels(o),
+                row = (o["row"] as? JsonObject)?.let(SkinLibraryParser::row) ?: plain.row,
+            )
         }
+        "collection" -> SkinLibraryParser.collection(o, pageLabels(o), emptyNote(o))
+        "libraryprogress" -> PageBlock.LibraryProgress
         "play", "shuffle", "original", "use" -> control(o, type)
         "control" -> o.string("action")?.lowercase()?.let { control(o, it) }
         "player", "preview" -> PageBlock.Player(
@@ -607,6 +641,18 @@ internal object SkinParser {
         )
         "styles", "substyles" -> PageBlock.Styles
         else -> null
+    }
+
+    // ["createPlaylist", "more"] is one piece of glass, [["createPlaylist", "sort"], "more"] is two
+    private fun barActions(element: JsonElement?): List<List<String>> {
+        fun word(el: JsonElement) = (el as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase()?.take(20)
+        val list = (element as? JsonArray)?.toList().orEmpty()
+        val groups = if (list.any { it is JsonArray }) {
+            list.map { el -> (el as? JsonArray)?.mapNotNull(::word) ?: listOfNotNull(word(el)) }
+        } else {
+            listOf(list.mapNotNull(::word))
+        }
+        return groups.map { it.distinct().take(5) }.filter { it.isNotEmpty() }.take(3)
     }
 
     // ["accent", { "key": "size", "style": "segments", "when": "big" }]
@@ -709,8 +755,9 @@ internal object SkinParser {
     private val PageName = Regex("[a-z0-9_/]{1,60}")
     private const val MaxReplaces = 8
     private const val MaxSongs = 500
-    private const val MaxPages = 20
+    private const val MaxPages = 40
     private const val MaxPageBlocks = 120
+    private const val TopBlur = 22f
     private const val MaxSettingRows = 40
     private const val MaxPageDepth = 3
     private const val MaxRowBlocks = 6
@@ -723,5 +770,5 @@ internal object SkinParser {
     val PageUniforms = setOf("size", "time", "density", "touch", "pressed", "accent")
     // what mochy hands every glass shader itself
     private val LabelKey = Regex("[A-Za-z][A-Za-z0-9]{0,23}")
-    val MochyUniforms = setOf("content", "size", "margin", "radius", "density", "quality", "chrome", "accent", "kind", "pill", "pillShown", "pillLift", "press", "pull", "tabCount", "tabRow")
+    val MochyUniforms = setOf("content", "size", "margin", "radius", "density", "quality", "chrome", "accent", "kind", "pill", "pillShown", "pillLift", "press", "pull", "tabCount", "tabRow", "morph")
 }

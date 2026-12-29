@@ -22,8 +22,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import com.mochyy.mochymusic.ui.component.LocalSharedTransitionScope
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -687,11 +685,14 @@ class MainActivity : ComponentActivity() {
             val config = LocalConfiguration.current
             val rootMaxWidth = if (windowSize.width > 0) with(density) { windowSize.width.toDp() } else config.screenWidthDp.dp
             val rootMaxHeight = if (windowSize.height > 0) with(density) { windowSize.height.toDp() } else config.screenHeightDp.dp
+            val paper = lookPaper ?: if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
+            // the window is already painted in this colour, a second full screen of it on every frame is work the gpu could spend on the page
+            val windowIsPaper = lookPaper == null && paper == androidx.compose.ui.res.colorResource(R.color.window_background)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .lookScreen()
-                    .background(lookPaper ?: if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
+                    .then(if (windowIsPaper) Modifier else Modifier.background(paper))
             ) {
                 val glassState = remember { GlassState().also { rootGlassState = it } }
                 val hideAppChrome = remember { mutableStateOf(false) }
@@ -1085,7 +1086,11 @@ class MainActivity : ComponentActivity() {
                                 forceShowSetup = false
                             }
                         ) {
+                            val page = MaterialTheme.colorScheme.background
                             Scaffold(
+                            // the paper under it is usually the same colour, so it isn't painted over with itself
+                            containerColor = if (page == paper) Color.Transparent else page,
+                            contentColor = androidx.compose.material3.contentColorFor(page),
                             snackbarHost = { SnackbarHost(snackbarHostState) },
                             topBar = {
                                 // read the current route only inside the top bar so route changes skip the root scaffold
@@ -1197,6 +1202,11 @@ class MainActivity : ComponentActivity() {
                                         // keep the detail-accent colour fade in its own scope and read it at draw time so transitions never recompose BottomSheetPlayer or the nav bar
                                         com.mochyy.mochymusic.ui.utils.OwnScope {
                                             val detailAccent = com.mochyy.mochymusic.ui.theme.LocalDetailAccentState.current
+                                            // a look whose glass bar floats over the bare page asks for no shade behind it
+                                            if (com.mochyy.mochymusic.modules.skin.ActiveSkin.bar?.bar?.shade == false) {
+                                                androidx.compose.runtime.SideEffect { detailAccent.scrimHeightPx = 0f }
+                                                return@OwnScope
+                                            }
                                             Box(
                                                 modifier = Modifier
                                                     .align(Alignment.BottomCenter)
@@ -1435,7 +1445,8 @@ class MainActivity : ComponentActivity() {
                                                 scaleX = scale
                                                 scaleY = scale
 
-                                                alpha = ((1f - p) / 0.25f).coerceIn(0f, 1f)
+                                                // gone a touch before the player lands: by then only a sliver round it could show, and the gpu still blended the whole screen for it
+                                                alpha = ((0.97f - p) / 0.22f).coerceIn(0f, 1f)
                                                 // while the player slides over it the app behind doesn't change but the zoom redrew it in full every frame, kept in a layer it's drawn once and the zoom and fade move that, and at alpha 0 it isn't drawn at all
                                                 if (p < 0.999f) {
                                                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
@@ -1548,6 +1559,8 @@ class MainActivity : ComponentActivity() {
                                         Modifier.weight(1f)
                                     }
                                     com.mochyy.mochymusic.ui.component.BridgedBack {
+                                    val backBridge = com.mochyy.mochymusic.ui.component.LocalNavBackBridge.current
+                                    val swipedBack = { backBridge?.swiping == true }
                                     NavHost(
                                         navController = navController,
                                         startDestination = when (tabOpenedFromShortcut ?: defaultOpenTab) {
@@ -1563,10 +1576,7 @@ class MainActivity : ComponentActivity() {
                                                 val currentRouteIndex = tabOwnership.indexOf(targetState, stack)
                                                 val previousRouteIndex = tabOwnership.indexOf(initialState, stack)
 
-                                                if (currentRouteIndex == -1 || currentRouteIndex >= previousRouteIndex)
-                                                    slideInHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { it / 8 } + fadeIn(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
-                                                else
-                                                    slideInHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { -it / 8 } + fadeIn(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
+                                                com.mochyy.mochymusic.ui.utils.pageEnter(forward = currentRouteIndex == -1 || currentRouteIndex >= previousRouteIndex)
                                             }
                                         },
 
@@ -1576,10 +1586,7 @@ class MainActivity : ComponentActivity() {
                                                 val currentRouteIndex = tabOwnership.indexOf(initialState, stack)
                                                 val targetRouteIndex = tabOwnership.indexOf(targetState, stack)
 
-                                                if (targetRouteIndex == -1 || targetRouteIndex >= currentRouteIndex)
-                                                    slideOutHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { -it / 8 } + fadeOut(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
-                                                else
-                                                    slideOutHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { it / 8 } + fadeOut(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
+                                                com.mochyy.mochymusic.ui.utils.pageExit(forward = targetRouteIndex == -1 || targetRouteIndex >= currentRouteIndex)
                                             }
                                         },
 
@@ -1589,10 +1596,7 @@ class MainActivity : ComponentActivity() {
                                                 val currentRouteIndex = tabOwnership.indexOf(targetState, stack)
                                                 val previousRouteIndex = tabOwnership.indexOf(initialState, stack)
 
-                                                if (previousRouteIndex != -1 && previousRouteIndex < currentRouteIndex)
-                                                    slideInHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { it / 8 } + fadeIn(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
-                                                else
-                                                    slideInHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { -it / 8 } + fadeIn(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
+                                                com.mochyy.mochymusic.ui.utils.pageEnter(forward = previousRouteIndex != -1 && previousRouteIndex < currentRouteIndex, swiped = swipedBack())
                                             }
                                         },
 
@@ -1602,10 +1606,7 @@ class MainActivity : ComponentActivity() {
                                                 val currentRouteIndex = tabOwnership.indexOf(initialState, stack)
                                                 val targetRouteIndex = tabOwnership.indexOf(targetState, stack)
 
-                                                if (currentRouteIndex != -1 && currentRouteIndex < targetRouteIndex)
-                                                    slideOutHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { -it / 8 } + fadeOut(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
-                                                else
-                                                    slideOutHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { it / 8 } + fadeOut(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
+                                                com.mochyy.mochymusic.ui.utils.pageExit(forward = currentRouteIndex != -1 && currentRouteIndex < targetRouteIndex, swiped = swipedBack())
                                             }
                                         },
                                         modifier = navModifier

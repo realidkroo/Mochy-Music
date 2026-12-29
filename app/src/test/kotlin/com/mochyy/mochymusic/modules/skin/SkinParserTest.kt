@@ -21,7 +21,7 @@ class SkinParserTest {
             "local.test", "Test", m.player, m.font, m.pages, files, base,
             m.actions, m.glass, m.players, m.bar, m.mini,
             floating = m.floating, background = m.background, appBackground = m.appBackground,
-            sheet = m.sheet, menu = m.menu,
+            sheet = m.sheet, menu = m.menu, lockScreen = m.lockScreen,
         )
     }
 
@@ -426,6 +426,21 @@ class SkinParserTest {
         assertEquals("0.8", size.toField().default)
         // ends the wrong way round get a sensible top
         assertEquals(4f, m.setting("x")!!.range!!.end)
+    }
+
+    @Test
+    fun `a cover can have a frosted top, plain or with its own numbers kept in range`() {
+        val text = """
+            { "id": "p", "name": "P",
+              "player": { "blocks": [
+                { "type": "cover", "top": true },
+                { "type": "cover", "top": { "blur": 900, "to": 0.02, "shade": 0.4 } },
+                { "type": "cover", "top": false },
+                { "type": "cover" }
+              ] } }
+        """
+        val tops = skin(text)!!.player!!.blocks.map { (it as SkinBlock.Cover).top }
+        assertEquals(listOf(SkinCoverTop(), SkinCoverTop(blur = 80f, to = 0.1f, shade = 0.4f), null, null), tops)
     }
 
     @Test
@@ -930,5 +945,68 @@ class SkinParserTest {
         val plain = page("", "")
         assertFalse(plain.pullZoom)
         assertFalse((plain.blocks.single() as PageBlock.ExploreGrid).showCharts)
+    }
+
+    @Test
+    fun `a finger's light on the glass is capped, and off unless it's asked for`() {
+        fun glass(fields: String) = skin("""{ "id": "g", "name": "G", "glass": { "shader": "glass.agsl" $fields } }""", files = File("/data/g"))!!.glass!!
+        assertNull(glass("").press)
+        val plain = glass(""", "press": {}""").press!!
+        assertEquals(0f, plain.light)
+        assertEquals(0f, plain.lamp)
+        val bright = glass(""", "press": { "swell": 9, "light": 4, "lamp": 0.16, "when": "shine" }""").press!!
+        assertEquals(0.4f, bright.swell)
+        assertEquals(1f, bright.light)
+        assertEquals(0.16f, bright.lamp)
+        assertTrue(bright.condition!!.holdsFor(mapOf("shine" to "true")))
+    }
+
+    @Test
+    fun `library blocks read their part, slice and rows, and drop what they don't know`() {
+        val blocks = skin(
+            """{ "id": "p", "name": "P", "pages": [ { "id": "lib", "side": 21, "topBlur": true, "blocks": [
+              { "type": "libraryLinks", "items": [ "albums", { "item": "local/songs", "label": "Phone", "page": "On_Phone", "when": "local" }, { "label": "nothing" } ] },
+              { "type": "collection", "of": "songs", "from": "page", "layout": "grid", "columns": 9, "auto": [ "liked", "nope" ], "row": { "height": 78, "lineOut": 99 } },
+              { "type": "collection", "of": "nope" }
+            ] } ] }""",
+        )!!.pages.single()
+        assertEquals(21f, blocks.side.value)
+        assertTrue(blocks.topBlur > 0f)
+        val (links, songs) = blocks.blocks.also { assertEquals(2, it.size) }
+        assertEquals(listOf("albums", "local/songs"), (links as PageBlock.LibraryLinks).items.map { it.item })
+        assertEquals("on_phone", links.items[1].page)
+        songs as LibraryCollection
+        assertEquals(LibraryPart.Songs to LibrarySlice.Page, songs.part to songs.slice)
+        assertTrue(songs.grid)
+        assertEquals(4, songs.columns)
+        assertEquals(listOf("liked"), songs.auto)
+        assertEquals(78f, songs.row.height.value)
+        assertEquals(40f, songs.row.lineOut.value)
+    }
+
+    @Test
+    fun `shelves and a rising search keep mochy's sizes until a page changes them`() {
+        fun page(fields: String, block: String) = skin("""{ "id": "p", "name": "P", "pages": [ { "id": "s", $fields "blocks": [ { "type": "searchLive" $block } ] } ] }""")!!.pages.single()
+        val plain = page("", "")
+        assertEquals(ShelfLook(), plain.shelves)
+        assertFalse((plain.blocks.single() as PageBlock.SearchLive).rises)
+        val asked = page(""""shelves": { "headingSize": 17, "corner": 7, "tight": true },""", """, "rises": true, "mic": true, "recent": "items", "height": 10""")
+        assertEquals(17f, asked.shelves.heading)
+        assertEquals(7f, asked.shelves.cover!!.value)
+        val search = asked.blocks.single() as PageBlock.SearchLive
+        assertTrue(search.rises && search.mic && search.finds)
+        assertEquals(34f, search.height.value)
+    }
+
+    @Test
+    fun `a player can shrink its cover into its pages, and a lock screen can stay upright`() {
+        val text = """{ "id": "p", "name": "P", "player": { "pageOpen": "cover", "blocks": [ { "type": "title" } ] },
+            "lockScreen": { "landscape": false, "blocks": [ { "type": "title" }, { "type": "button", "action": "flashlight" }, { "type": "button", "action": "camera" } ] } }"""
+        val read = skin(text)!!
+        assertTrue(read.player!!.coverToPages)
+        assertFalse(read.player!!.uprightOnly)
+        val lock = read.lockScreens.single()
+        assertTrue(lock.uprightOnly)
+        assertEquals(listOf(ButtonKind.Torch, ButtonKind.Camera), lock.blocks.filterIsInstance<SkinBlock.Button>().map { (it.target as SkinTarget.Control).kind })
     }
 }

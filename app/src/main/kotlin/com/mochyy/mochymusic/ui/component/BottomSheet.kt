@@ -246,6 +246,8 @@ fun BottomSheet(
     // where in the open the content starts showing and how long it takes; a player that rides up with the sheet shows almost at once
     contentRevealFrom: Float = 0.15f,
     contentRevealOver: Float = 0.25f,
+    // for content that's only words and buttons over the background: each fades on its own, one buffer for the lot is a second full screen painted on every frame of the open
+    contentFadesInPieces: Boolean = false,
     // what travels from the mini player to the open one, over both and outside the content's fade, pill transition only
     travellingContent: @Composable (BoxScope.() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
@@ -410,6 +412,7 @@ fun BottomSheet(
 
             // pressing the mini player tilts it toward the finger, in the sheet's own layer so the clip tilts with it and kept through the open so the tilt eases out instead of snapping flat
             val pillPress = remember { PillPress() }
+            val pillLamp = rememberFingerLamp()
 
             SheetExpandedHost(
                 state = state,
@@ -466,6 +469,7 @@ fun BottomSheet(
                                 }
                             }
                         )
+                        .carriesLamp(pillLamp) { isExpandable && state.progress < PillPressMaxProgress }
                         // the press tilt is watched in the initial pass and never consumed, so the tap and drags below still get every touch
                         .pointerInput(state, isExpandable) {
                             // A press cut off by this restarting must not leave the sheet tilted.
@@ -725,10 +729,12 @@ fun BottomSheet(
                     }
 
                     if (sharedContent != null) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            content = sharedContent
-                        )
+                        androidx.compose.runtime.CompositionLocalProvider(LocalPillLamp provides pillLamp) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                content = sharedContent
+                            )
+                        }
                     }
 
                     if (showControls) {
@@ -739,6 +745,7 @@ fun BottomSheet(
                                 .graphicsLayer {
                                     val p = ((state.progress.coerceIn(0f, 1f) - contentRevealFrom) / revealSpan).coerceIn(0f, 1f)
                                     alpha = lookFade(p)
+                                    if (contentFadesInPieces) compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                                     if (LookTheme.glitchMotion && p > 0f && p < 1f) {
                                         val q = stepProgress(p, 260)
                                         translationX = glitchJitterDp(q).dp.toPx()

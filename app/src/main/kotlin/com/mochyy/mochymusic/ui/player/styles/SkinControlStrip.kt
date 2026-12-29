@@ -26,7 +26,7 @@ internal const val QueuePageName = "queue"
 
 /** the page a layout's blocks are on, and its controls */
 @Stable
-internal class SkinPageState(val name: String, val controls: PageControls?)
+internal class SkinPageState(val name: String, val controls: PageControls?, val motion: PageMotions? = null)
 
 @Composable
 internal fun SkinStrip(strip: SkinControlStrip, context: SkinContext, insets: StyleInsets, modifier: Modifier = Modifier) {

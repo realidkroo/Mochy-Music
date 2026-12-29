@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.ui.player.styles
 
+import com.mochyy.mochymusic.ui.component.touchLight
+import com.mochyy.mochymusic.modules.skin.ActiveSkin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -150,6 +152,7 @@ internal fun SkinBox(block: SkinBlock.Box, context: SkinContext, modifier: Modif
             val round = with(LocalDensity.current) { block.corner.toPx() }
             LiquidSurface(glass, lookGlass, ChromeSurface.Button, Modifier.matchParentSize(), corner = { round }, touch = touch)
             if (colors.isNotEmpty()) Box(Modifier.matchParentSize().background(gradient(colors, block.gradient)))
+            if (touch != null) Box(Modifier.matchParentSize().touchLight(touch, ActiveSkin.press?.light ?: 0f))
         } else if (glass != null && cfg != null) {
             val radius = with(LocalDensity.current) { cfg.blur.dp.toPx() }
             val tint = cfg.tint?.let(context::color) ?: colors.singleOrNull() ?: Color.Transparent

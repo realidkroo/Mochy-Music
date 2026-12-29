@@ -9,10 +9,10 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -84,21 +85,27 @@ fun PlayingIndicator(
         }
     }
 
-    // the bars move every frame for as long as a song plays, bounded so it repaints these few pixels instead of the whole screen and the nav bar's and mini player's glass with it
-    Canvas(modifier = modifier.width(barWidth * bars + spacing * (bars - 1)).damageBoundary()) {
-        val w = barWidth.toPx()
-        val gap = spacing.toPx()
-        val radius = CornerRadius(w / 2f)
-        levels.forEachIndexed { index, level ->
-            val h = size.height * level.value
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(index * (w + gap), (size.height - h) / 2f),
-                size = Size(w, h),
-                cornerRadius = radius,
-            )
+    // the bars move every frame for as long as a song plays, so they repaint these few pixels instead of the whole screen and the nav bar's and mini player's glass with it
+    val paintBars: LoopPaintScope.() -> (DrawScope.() -> Unit) = remember(levels, color, barWidth, spacing) {
+        {
+            val w = barWidth.toPx()
+            val gap = spacing.toPx()
+            val radius = CornerRadius(w / 2f)
+            val paint: DrawScope.() -> Unit = {
+                levels.forEachIndexed { index, level ->
+                    val h = size.height * level.value
+                    drawRoundRect(
+                        color = color,
+                        topLeft = Offset(index * (w + gap), (size.height - h) / 2f),
+                        size = Size(w, h),
+                        cornerRadius = radius,
+                    )
+                }
+            }
+            paint
         }
     }
+    Spacer(modifier = modifier.width(barWidth * bars + spacing * (bars - 1)).loopPaint(paintBars))
 }
 
 // what an active cover shows, the bars while it plays and the play glyph while paused, big covers keep the art visible with a light dim, the bars at the left middle and the glyph in the bottom right, and list thumbnails keep everything centred and smaller than before
