@@ -51,6 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -154,6 +155,7 @@ import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.rememberPreference
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -264,6 +266,7 @@ internal fun FlagshipLandscape(
     studioPieces: StudioPieces? = null,
     onDoubleTapCover: ((Offset) -> Unit)? = null,
     bottomFlush: Boolean = false,
+    expandMenuOpen: () -> Boolean = { false },
 ) {
     val connection = LocalPlayerConnection.current ?: return
     val track by connection.uiState.trackInfo.collectAsState()
@@ -319,8 +322,12 @@ internal fun FlagshipLandscape(
     }
     LaunchedEffect(lyricsActive, controlsRetracted, controlsTouching, controlsInteractionTick, editMode) {
         if (lyricsActive && !controlsRetracted && !controlsTouching && !editMode) {
-            delay(LandscapeControlsIdleMs)
-            controlsRetracted = true
+            snapshotFlow { expandMenuOpen() }.collectLatest { menuOpen ->
+                if (!menuOpen) {
+                    delay(LandscapeControlsIdleMs)
+                    controlsRetracted = true
+                }
+            }
         }
     }
     val controlsRetract = animateFloatAsState(
@@ -687,9 +694,10 @@ internal fun FlagshipLandscape(
                         onClose = { pages.close() },
                         screenHeight = screenHeight,
                         contentBottomInset = 0.dp,
+                        pauseImmersiveProvider = expandMenuOpen,
                         onImmersiveChange = { immersive ->
                             if (lyricsActive) {
-                                if (immersive && !controlsTouching) {
+                                if (immersive && !controlsTouching && !expandMenuOpen()) {
                                     controlsRetracted = true
                                 } else if (!immersive) {
                                     controlsRetracted = false

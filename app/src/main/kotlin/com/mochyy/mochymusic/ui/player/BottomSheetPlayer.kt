@@ -1218,6 +1218,7 @@ private fun PlayerSheet(
                     likeBurst = likeBurst,
                     onChevron = { showExpandMenu = !showExpandMenu },
                     onChevronPlaced = { rectSlots.chevronButton = it },
+                    expandMenuOpen = { showExpandMenu },
                     onSongInfo = { if (!studioEngaged) showSongDetails = true },
                     onSwitchLyricsSource = { showLyricsSource = true },
                     onDoubleTapCover = { position ->
@@ -1356,6 +1357,7 @@ private fun PlayerSheet(
 
                     contentBottomInset = lyricsBottomInset,
                     onImmersiveChange = { lyricsImmersive = it },
+                    pauseImmersiveProvider = { showExpandMenu },
                     isSheetDraggingProvider = remember(state) { { !state.isExpanded && !state.isCollapsed && !state.isDismissed } },
                     isMorphing = lyricsMorphingState.value,
                     enterProgressProvider = { transition.cardMorphProgress(PlayerPage.LYRICS) },
