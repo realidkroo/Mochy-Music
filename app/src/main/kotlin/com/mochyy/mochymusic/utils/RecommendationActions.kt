@@ -20,14 +20,33 @@ object RecommendationActions {
         )
     }
 
-    fun blockArtist(context: Context, artist: MediaMetadata.Artist, thumbnail: String?) {
+    fun blockArtist(
+        context: Context,
+        artist: MediaMetadata.Artist,
+        thumbnail: String?,
+        onUndo: () -> Unit = {},
+    ) {
         val added = BlockedArtists.block(listOf(artist))
         TopToaster.show(
             text = context.getString(R.string.block_artist_done, artist.name),
             thumbnail = thumbnail,
             iconRes = R.drawable.block,
             actionLabel = context.getString(R.string.undo),
-            onAction = { BlockedArtists.unblock(added) },
+            onAction = {
+                BlockedArtists.unblock(added)
+                onUndo()
+            },
+        )
+    }
+
+    fun unblockArtist(context: Context, artist: MediaMetadata.Artist, thumbnail: String?) {
+        BlockedArtists.unblock(artist)
+        TopToaster.show(
+            text = context.getString(R.string.unblock_artist_done, artist.name),
+            thumbnail = thumbnail,
+            iconRes = R.drawable.block,
+            actionLabel = context.getString(R.string.undo),
+            onAction = { BlockedArtists.block(listOf(artist)) },
         )
     }
 }

@@ -1471,6 +1471,17 @@ interface DatabaseDao {
     @Query("SELECT COUNT(*) FROM event")
     fun eventCount(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM event WHERE songId = :songId")
+    fun songHistoryCount(songId: String): Flow<Int>
+
+    // snapshot for undoing a history removal
+    @Query("SELECT * FROM event WHERE songId = :songId")
+    fun eventsForSong(songId: String): List<Event>
+
+    // all plays, or an older one puts the song back in recently played
+    @Query("DELETE FROM event WHERE songId = :songId")
+    fun deleteEventsForSong(songId: String): Int
+
     // lightweight distinct song ids for discovery filtering without loading every joined event row
     @Query("SELECT DISTINCT songId FROM event")
     suspend fun allPlayedSongIds(): List<String>

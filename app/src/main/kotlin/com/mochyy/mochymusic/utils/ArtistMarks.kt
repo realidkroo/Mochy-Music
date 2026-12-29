@@ -61,7 +61,7 @@ class ArtistMarks(private val prefsName: String) {
         changeCount.value++
     }
 
-    private fun keyFor(id: String?, name: String) = id?.takeIf { it.isNotBlank() } ?: name.trim().lowercase()
+    fun keyFor(id: String?, name: String) = id?.takeIf { it.isNotBlank() } ?: name.trim().lowercase()
 
     // an artist with an id only matches by id, so a real artist who shares a name with a marked one stays
     fun isMarked(id: String?, name: String): Boolean {

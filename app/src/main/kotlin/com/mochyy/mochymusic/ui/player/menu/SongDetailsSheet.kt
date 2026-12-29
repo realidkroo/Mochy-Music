@@ -50,6 +50,7 @@ import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.models.MediaMetadata
+import com.mochyy.mochymusic.ui.menu.rememberIsBlocked
 import com.mochyy.mochymusic.ui.player.info.AboutPreviewCard
 import com.mochyy.mochymusic.ui.player.info.SongAbout
 import com.mochyy.mochymusic.ui.player.info.SongAboutLoader
@@ -147,6 +148,33 @@ fun SongDetailsSheet(
                         onClick = { showStream = true },
                     ) {
                         DetailGlyph(R.drawable.graphic_eq)
+                    }
+                    if (steering == null) {
+                        DetailRow(
+                            title = stringResource(R.string.not_recommended_menu),
+                            onClick = {
+                                closeSheet()
+                                playerConnection.stopRecommendingCurrent()
+                            },
+                        ) {
+                            DetailGlyph(R.drawable.thumb_down)
+                        }
+                        song.artists.firstOrNull { it.name.isNotBlank() }?.let { artist ->
+                            val isBlocked = rememberIsBlocked(artist)
+                            DetailRow(
+                                title = stringResource(
+                                    if (isBlocked) R.string.unblock_artist_menu else R.string.block_artist_menu,
+                                    artist.name,
+                                ),
+                                onClick = {
+                                    closeSheet()
+                                    if (isBlocked) playerConnection.unblockCurrentArtist()
+                                    else playerConnection.blockCurrentArtist()
+                                },
+                            ) {
+                                DetailGlyph(R.drawable.block)
+                            }
+                        }
                     }
                 }
 
