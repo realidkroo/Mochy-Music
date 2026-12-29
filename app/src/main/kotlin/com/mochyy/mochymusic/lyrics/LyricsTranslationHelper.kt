@@ -149,6 +149,8 @@ object LyricsTranslationHelper {
     // called when the playing song changes, translation carries over to the next song only when translate this whole session is on and otherwise each song starts untranslated
     fun onSongChanged(songId: String?, sessionWide: Boolean) {
         if (songId == null) return
+        // the toggle starts off with every launch, so the first song follows the saved setting; after that "show original" is respected
+        if (lastSongId == null && sessionWide) _translationOn.value = true
         if (lastSongId != null && lastSongId != songId && !sessionWide) {
             _translationOn.value = false
             _hasActiveTranslations.value = false
