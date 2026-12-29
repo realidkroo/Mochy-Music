@@ -112,3 +112,14 @@ fun PersistQueue.toQueue(): Queue {
         }
     }
 }
+
+/** [now] with the [restored] songs back in it, each after the song it followed in [before]. */
+fun restoredPlayOrder(before: List<Any>, now: List<Any>, restored: Set<Any>): List<Any> {
+    val present = now.toHashSet()
+    val following = HashMap<Any?, MutableList<Any>>()
+    var anchor: Any? = null
+    for (song in before) {
+        if (song in restored) following.getOrPut(anchor) { ArrayList() } += song else if (song in present) anchor = song
+    }
+    return following[null].orEmpty() + now.flatMap { listOf(it) + following[it].orEmpty() }
+}

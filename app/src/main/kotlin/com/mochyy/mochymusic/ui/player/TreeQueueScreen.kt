@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,6 +42,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
 import com.mochyy.mochymusic.LocalPlayerConnection
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.player.models.QueueItemData
 import com.mochyy.mochymusic.ui.theme.LookFont
 import com.mochyy.mochymusic.ui.theme.LookTheme
@@ -123,7 +125,8 @@ internal fun TreeQueueScreen(
                     line,
                     outlineWidth,
                     mono,
-                ) { playerConnection.toggleShuffle() }
+                    onClick = { playerConnection.toggleShuffle() },
+                )
                 val repLabel = when (transport.repeatMode) {
                     Player.REPEAT_MODE_ONE -> "[REP:1]"
                     Player.REPEAT_MODE_ALL -> "[REP:A]"
@@ -135,7 +138,8 @@ internal fun TreeQueueScreen(
                     line,
                     outlineWidth,
                     mono,
-                ) { playerConnection.toggleRepeat() }
+                    onClick = { playerConnection.toggleRepeat() },
+                )
                 TerminalActionChip("[ESC]", accent, line, outlineWidth, mono, onClose)
             }
             if (!queue.title.isNullOrBlank()) {
@@ -255,7 +259,22 @@ internal fun TreeQueueScreen(
                         color = ink,
                         fontFamily = mono,
                         onClick = { if (cfg.collapsible) upNextOpen = !upNextOpen },
-                    )
+                    ) {
+                        // autoplay's songs have their own switch, so they stay
+                        val clearable = upNext.filter { !it.isAutoplay }
+                        if (cfg.remove && clearable.isNotEmpty()) {
+                            TerminalActionChip(
+                                "[CLR]",
+                                muted,
+                                line,
+                                outlineWidth,
+                                mono,
+                                onClick = { playerConnection.clearAddedSongs(clearable) },
+                                onLongClick = { playerConnection.clearQueue(clearable.map { it.uid }) },
+                                onLongClickLabel = stringResource(R.string.clear_queue_all),
+                            )
+                        }
+                    }
                 }
                 if (upNextOpen) {
                     if (upNext.isEmpty()) {
@@ -315,6 +334,7 @@ private fun TreeBranchHeader(
     color: Color,
     fontFamily: FontFamily,
     onClick: () -> Unit,
+    trailing: @Composable () -> Unit = {},
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -329,7 +349,9 @@ private fun TreeBranchHeader(
             fontFamily = fontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp,
+            modifier = Modifier.weight(1f),
         )
+        trailing()
     }
 }
 

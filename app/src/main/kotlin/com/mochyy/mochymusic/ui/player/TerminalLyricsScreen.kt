@@ -5,6 +5,7 @@ package com.mochyy.mochymusic.ui.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -385,11 +386,13 @@ internal fun TerminalActionChip(
     borderWidth: Dp,
     fontFamily: FontFamily,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
 ) {
     Box(
         modifier = Modifier
             .border(borderWidth, borderColor)
-            .clickable(onClick = onClick)
+            .combinedClickable(onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 3.dp),
     ) {
         Text(

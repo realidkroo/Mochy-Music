@@ -227,7 +227,17 @@ class RemoteControl @Inject constructor(
     fun remove(indexes: Collection<Int>) {
         _now.update { now -> now?.copy(upNext = now.upNext.filterNot { it.index in indexes }) }
         // back to front, so the earlier places stay where they were while the later ones go
-        indexes.sortedDescending().forEach { send("/remove", JSONObject().put("index", it)) }
+        // one at a time, since calls sent together can land out of order and take the wrong songs
+        val target = _target.value ?: return
+        scope.launch {
+            for (index in indexes.sortedDescending()) {
+                if (call(target, "/remove", JSONObject().put("index", index)) == null) {
+                    TopToaster.error(context.getString(R.string.tv_menu_unreachable, target.name))
+                    break
+                }
+            }
+            refresh(target)
+        }
     }
 
     // a queue picked anywhere in the app plays on the steered device instead; false when nothing is steered
