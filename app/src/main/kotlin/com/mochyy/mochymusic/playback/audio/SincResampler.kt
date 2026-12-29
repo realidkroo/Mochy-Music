@@ -17,6 +17,8 @@ class SincResampler private constructor(
 ) {
     /** the filter's taps per output sample, which is what decides its steepness */
     val taps: Int get() = table.taps
+    /** how late a sound comes out: the filter is symmetric, so half its length */
+    val delayUs: Long get() = (table.taps - 1) * 500_000L / inRate
     /** where the passband ends, in hz */
     val passbandHz: Double get() = table.passbandHz
     /** the lower rate's nyquist, where the stopband starts */
