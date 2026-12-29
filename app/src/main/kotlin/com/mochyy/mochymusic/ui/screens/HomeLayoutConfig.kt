@@ -14,6 +14,8 @@ enum class HomeCategorySlot(
 ) {
     RecentlyPlayed("recently_played", R.string.recently_played, R.drawable.history),
     Pinned("pinned", R.string.library_pinned, R.drawable.ic_push_pin),
+    YourMixes("your_mixes", R.string.home_your_mixes, R.drawable.shuffle),
+    StyleMixes("style_mixes", R.string.home_style_mixes, R.drawable.artist),
     MostPlayed("most_played", R.string.home_most_played, R.drawable.star),
     Recommendations("recommendations", R.string.home_section_recommendations, R.drawable.sparks),
     FromTheCommunity("from_the_community", R.string.from_the_community, R.drawable.explore_outlined),
@@ -56,6 +58,8 @@ enum class HomeCategorySlot(
 fun HomeSection.toSlot(): HomeCategorySlot = when (this) {
     HomeSection.RecentlyPlayed -> HomeCategorySlot.RecentlyPlayed
     HomeSection.Pinned -> HomeCategorySlot.Pinned
+    HomeSection.YourMixes -> HomeCategorySlot.YourMixes
+    HomeSection.StyleMixes -> HomeCategorySlot.StyleMixes
     HomeSection.MostPlayed -> HomeCategorySlot.MostPlayed
     HomeSection.FromTheCommunity -> HomeCategorySlot.FromTheCommunity
     HomeSection.History -> HomeCategorySlot.History

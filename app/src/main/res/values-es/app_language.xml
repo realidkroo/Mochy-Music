@@ -33,6 +33,7 @@
     <string name="home_start_listening">Empieza a escuchar ahora</string>
     <string name="home_hop_in">Entrar</string>
     <string name="home_your_playlists">Tus listas de reproducción</string>
+    <string name="home_your_mixes">Tus mixes</string>
     <string name="profile_label">Perfil</string>
     <string name="library_tab_all">Todo</string>
     <string name="library_tab_local">Local</string>

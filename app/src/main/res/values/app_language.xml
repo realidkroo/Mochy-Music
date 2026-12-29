@@ -76,6 +76,7 @@
     <string name="home_start_listening">Start listening now</string>
     <string name="home_hop_in">Hop in</string>
     <string name="home_your_playlists">Your playlists</string>
+    <string name="home_your_mixes">Your mixes</string>
     <string name="profile_label">Profile</string>
     <string name="library_tab_all">All</string>
     <string name="library_tab_local">Local</string>

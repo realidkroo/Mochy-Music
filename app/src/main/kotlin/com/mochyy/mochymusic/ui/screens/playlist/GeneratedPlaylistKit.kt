@@ -82,6 +82,9 @@ fun GeneratedPlaylistPage(
     onMoreClick: (() -> Unit)? = null,
     sortControl: (@Composable () -> Unit)? = null,
     modeBar: PlaylistModeBar? = null,
+    // the header's save-to-library button, left out when null
+    isSaved: Boolean? = null,
+    onSaveClick: () -> Unit = {},
     overlay: @Composable BoxScope.() -> Unit = {},
     rows: LazyListScope.() -> Unit,
 ) {
@@ -112,6 +115,8 @@ fun GeneratedPlaylistPage(
                 onPlayClick = onPlayClick,
                 onShuffleClick = onShuffleClick,
                 sortControl = sortControl,
+                isSaved = isSaved,
+                onSaveClick = onSaveClick,
                 compact = true,
                 onSearchClick = {
                     scope.launch {
