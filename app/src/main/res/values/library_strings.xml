@@ -69,6 +69,10 @@
     <!-- Local import -->
     <string name="lib_local_no_access">Mochy can\'t see your music without access</string>
     <string name="lib_local_no_new_songs">No new songs in your music folders</string>
+    <plurals name="lib_local_auto_found">
+        <item quantity="one">Adding %1$d new song from your music folders</item>
+        <item quantity="other">Adding %1$d new songs from your music folders</item>
+    </plurals>
     <plurals name="lib_local_repaired">
         <item quantity="one">Fixed the name, lyrics or cover of %1$d song</item>
         <item quantity="other">Fixed the names, lyrics or covers of %1$d songs</item>

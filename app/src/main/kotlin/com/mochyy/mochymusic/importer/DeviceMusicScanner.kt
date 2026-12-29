@@ -42,8 +42,8 @@ object DeviceMusicScanner {
     fun hasAccess(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
-    /** every song on the phone and mounted SD cards, newest first, minus alreadyImported; keeps ringtones/alarms/notifications out while still catching SD card FLAC/Opus files whose IS_MUSIC flag is 0 */
-    suspend fun scan(context: Context, alreadyImported: Set<String>): List<DeviceSong> = withContext(Dispatchers.IO) {
+    /** every song on the phone and mounted SD cards, newest first, minus alreadyImported; keeps ringtones/alarms/notifications out while still catching SD card FLAC/Opus files whose IS_MUSIC flag is 0; addedSince in epoch seconds leaves out files that were on the phone before it */
+    suspend fun scan(context: Context, alreadyImported: Set<String>, addedSince: Long = 0L): List<DeviceSong> = withContext(Dispatchers.IO) {
         if (!hasAccess(context)) return@withContext emptyList()
         val collections: List<Pair<Uri, Boolean>> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val volumes = runCatching { MediaStore.getExternalVolumeNames(context) }.getOrNull().orEmpty()
@@ -67,11 +67,11 @@ object DeviceMusicScanner {
             MediaStore.Audio.Media.MIME_TYPE,
         )
         // media store often leaves is music at 0 on flac, opus and wav files copied onto sd cards outside the music folder, so accept tracks marked music or non alert audio of 15 seconds or more so sd card libraries are never hidden
-        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 OR (" +
+        val selection = "${MediaStore.Audio.Media.DATE_ADDED} >= $addedSince AND (${MediaStore.Audio.Media.IS_MUSIC} != 0 OR (" +
             "${MediaStore.Audio.Media.DURATION} >= 15000 AND " +
             "${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND " +
             "${MediaStore.Audio.Media.IS_ALARM} = 0 AND " +
-            "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0)"
+            "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0))"
         val songs = ArrayList<DeviceSong>()
         val seenUris = HashSet<String>(alreadyImported)
         for ((collection, isCardVolume) in collections) {
