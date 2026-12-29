@@ -49,7 +49,7 @@ object AppModule {
         .databaseBuilder(context, InternalDatabase::class.java, com.mochyy.mochymusic.link.tv.TvProfiles.databaseName(context))
         // the one list in the music database file, this copy used to be its own and stopped at 35 to 36 so every later version reached the phone as no migration path and all tables were dropped
         .addMigrations(*com.mochyy.mochymusic.db.AllMigrations)
-        .fallbackToDestructiveMigration(dropAllTables = true)
+        .fallbackToDestructiveMigration(dropAllTables = false)
         .setJournalMode(androidx.room.RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
         // four query threads match wal readers so home, player, and lyrics queries never queue behind each other
         .setTransactionExecutor(java.util.concurrent.Executors.newFixedThreadPool(2))

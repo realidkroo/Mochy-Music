@@ -17,18 +17,26 @@ class PlayerUiState(connection: PlayerConnection) {
     private val scope = connection.scope
 
     val transportState: StateFlow<TransportState> = combine(
-        connection.isEffectivelyPlaying,
-        connection.shuffleModeEnabled,
-        connection.repeatMode,
-        connection.canSkipNext,
-        connection.canSkipPrevious,
-    ) { isPlaying, shuffleModeEnabled, repeatMode, canSkipNext, canSkipPrevious ->
-        TransportState(
-            isPlaying = isPlaying,
-            shuffleModeEnabled = shuffleModeEnabled,
-            repeatMode = repeatMode,
-            canSkipNext = canSkipNext,
-            canSkipPrevious = canSkipPrevious,
+        combine(
+            connection.isEffectivelyPlaying,
+            connection.shuffleModeEnabled,
+            connection.repeatMode,
+            connection.canSkipNext,
+            connection.canSkipPrevious,
+        ) { isPlaying, shuffleModeEnabled, repeatMode, canSkipNext, canSkipPrevious ->
+            TransportState(
+                isPlaying = isPlaying,
+                shuffleModeEnabled = shuffleModeEnabled,
+                repeatMode = repeatMode,
+                canSkipNext = canSkipNext,
+                canSkipPrevious = canSkipPrevious,
+            )
+        },
+        combine(connection.abRepeatA, connection.abRepeatB, ::Pair)
+    ) { partial, (abA, abB) ->
+        partial.copy(
+            abRepeatA = abA,
+            abRepeatB = abB,
         )
     }.combine(connection.effectivePlaybackState) { partial, playbackState ->
         partial.copy(playbackState = playbackState)

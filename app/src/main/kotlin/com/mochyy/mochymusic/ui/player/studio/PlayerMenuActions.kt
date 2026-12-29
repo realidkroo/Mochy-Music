@@ -18,6 +18,7 @@ enum class PlayerMenuAction(val label: String, @param:StringRes val labelRes: In
     SLEEP_TIMER("Sleep timer", R.string.ps_action_sleep_timer, R.drawable.sleep_timer),
     SEE_VIDEO("See video", R.string.ps_action_see_video, R.drawable.slow_motion_video),
     REPEAT("Repeat", R.string.ps_action_repeat, R.drawable.repeat),
+    AB_REPEAT("A-B Repeat", R.string.repeat, R.drawable.repeat),
     SHUFFLE("Shuffle", R.string.ps_action_shuffle, R.drawable.shuffle),
     LYRICS("Lyrics", R.string.ps_action_lyrics, R.drawable.lyrics),
     QUEUE("Queue", R.string.ps_action_queue, R.drawable.queue_music),
