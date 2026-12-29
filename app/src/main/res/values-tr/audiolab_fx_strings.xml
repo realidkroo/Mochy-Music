@@ -74,4 +74,6 @@
     <string name="fx_width">Genişlik</string>
     <string name="fx_pre_delay">Ön gecikme</string>
     <string name="fx_low_cut">Alçak kesim</string>
+    <string name="fx_presets">Ön ayarlar</string>
+    <string name="fx_preset_hint">Gece geç saat sürüşü</string>
 </resources>

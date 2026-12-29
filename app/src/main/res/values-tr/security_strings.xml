@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_settings">Güvenlik ve gizlilik</string>
+    <string name="security_section_lock">Kilit</string>
+    <string name="security_passcode_lock">Şifre kilidi</string>
+    <string name="security_passcode_lock_desc">Mochy her açıldığında profilinin şifresini sorar. Müzik bildirimden çalmaya devam eder.</string>
+    <string name="security_section_privacy">Gizlilik</string>
+    <string name="security_block_audio">Ses kaydını engelle</string>
+    <string name="security_block_audio_desc">Ekran kaydediciler ve diğer uygulamalar müziğin yerine sessizlik kaydeder. Canlı altyazılar çalışmaya devam eder.</string>
+    <string name="security_section_network">Ağ</string>
+    <string name="security_allow_http">HTTP\'ye izin ver</string>
+    <string name="security_allow_http_desc">Modüllerin bu telefondaki (örneğin Termux\'ta çalışan) ya da ev ağındaki ve Tailscale üzerindeki bir sunucuya düz http ile bağlanmasını sağlar. İnternet bağlantıları her zaman https kalır; bu telefondaki bir modül de yalnızca eklenirken belirtilen porta erişebilir.</string>
+    <string name="security_section_modules">Modüller</string>
+    <string name="security_allow_unverified">Güvenilmeyen betik modüllerine izin ver</string>
+    <string name="security_allow_unverified_off">Varsayılan olarak kapalı. Mochy\'nin doğrulayamadığı kod içeren ZIP modülleri engellenir.</string>
+    <string name="security_allow_unverified_on">Sen kapatana kadar açık. Her kurulum yine onay ister.</string>
+    <string name="security_allow_unverified_until">%1$s tarihine kadar açık. Her kurulum yine onay ister.</string>
+    <string name="unverified_sure_title">Emin misin?</string>
+    <string name="module_isolated_warning">Güvenilmeyen bir betik; aramalarını, şarkı bilgilerini ve ayarlarını izin verdiğin web siteleriyle paylaşabilir. Mochy onu yalıtılmış olarak çalıştırır. Yalnızca geliştiriciye güveniyorsan devam et.</string>
+    <string name="unverified_for_a_week">Bir hafta boyunca</string>
+    <string name="module_until_disabled">Ben kapatana kadar</string>
+    <string name="warning_type_this">Şunu yaz: %1$s</string>
+    <string name="unverified_add_title">Bu modül güvenilmeyen kod çalıştırıyor</string>
+    <string name="modules_blocked_not_signed_note">İncelemek için Ayarlar → Güvenlik ve gizlilik → Güvenilmeyen betik modüllerine izin ver yolunu izle. Ardından ZIP\'i tekrar ekle.</string>
+    <string name="modules_batch_unverified_alone">Bunu tek başına ekle, önce riski onaylaman gerekecek.</string>
+</resources>

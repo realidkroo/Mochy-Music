@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_np_2x2">Şu an çalan 2×2</string>
+    <string name="widget_np_4x1">Şu an çalan 4×1</string>
+    <string name="widget_np_4x2">Şu an çalan 4×2</string>
+    <string name="widget_np_description">Önceki, oynat ve sonraki tuşlu şu an çalan kartı</string>
+    <string name="widget_np_pill_description">Beğenme, oynatma ve tekrar kontrolleri olan ince şu an çalan çubuğu</string>
+    <string name="widget_np_preview_title">Şarkı adı</string>
+    <string name="widget_np_preview_artist">Sanatçı</string>
+    <string name="widget_np_preview_title_artist">Şarkı adı - Sanatçı</string>
+    <string name="widget_np_previous">Önceki</string>
+    <string name="widget_np_next">Sonraki</string>
+    <string name="widget_np_repeat">Tekrarla</string>
+    <string name="widget_np_shuffle">Karıştır</string>
+    <string name="widget_np_lyrics_unavailable">Şarkı sözü yok</string>
+    <string name="widget_np_lyrics_loading">Şarkı sözleri aranıyor…</string>
+    <string name="widget_np_lyrics_not_synced">Bu şarkının sözleri senkronize değil</string>
+    <string name="widget_np_time_zero">00:00</string>
+    <string name="widget_config_title">Widget stili</string>
+    <string name="widget_config_style_lyrics">Şarkı sözleri</string>
+    <string name="widget_config_style_artwork">Stil 1</string>
+    <string name="widget_config_style_artwork_s2">Stil 2</string>
+    <string name="widget_config_style_artwork_s3">Stil 3</string>
+    <string name="widget_config_style_turntable">Pikap</string>
+    <string name="widget_np_brand">Mochy Music</string>
+    <string name="widget_config_style_artwork_4x2">Stil 1</string>
+    <string name="widget_config_style_s2">Stil 2</string>
+    <string name="widget_config_style_s3">Stil 3</string>
+    <string name="widget_config_style_s4">Stil 4</string>
+    <string name="widget_config_style_s5">Stil 5</string>
+    <string name="widget_config_style_s6">Stil 6</string>
+    <string name="widget_config_add_to_home">Ana ekrana ekle</string>
+    <string name="widget_config_back">Geri</string>
+</resources>

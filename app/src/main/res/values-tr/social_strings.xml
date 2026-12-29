@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- socials page -->
+    <string name="socials_title">Sosyal</string>
+    <string name="socials_privacy">Gizlilik politikaları</string>
+    <string name="socials_login_discord">Giriş yap ve Discord ile bağlan</string>
+    <string name="socials_connecting">Mochy\'ye bağlanılıyor…</string>
+    <string name="socials_or_listen">ya da birlikte dinle</string>
+    <string name="socials_third_party">3. taraf sunucu ile</string>
+    <string name="socials_local">yerel</string>
+    <string name="socials_offline">Mochy sunucusuna ulaşılamadı. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="socials_discord_failed">Discord girişe izin vermedi. Tekrar dene.</string>
+    <string name="socials_server_failed">Mochy sunucusunda bir sorun oluştu. Birazdan tekrar dene.</string>
+    <string name="socials_fork_title">Yalnızca resmî Mochy</string>
+    <string name="socials_unofficial">Bu sürüm resmî Mochy olmadığı için Mochy sunucusu bağlantıyı engelledi.</string>
+    <string name="socials_open_from_menu">Sosyal</string>
+
+    <!-- profile -->
+    <plurals name="social_mutuals">
+        <item quantity="one">%d karşılıklı takip</item>
+        <item quantity="other">%d karşılıklı takip</item>
+    </plurals>
+    <plurals name="social_followers">
+        <item quantity="one">%d takipçi</item>
+        <item quantity="other">%d takipçi</item>
+    </plurals>
+    <string name="social_all_time">tüm zamanlar</string>
+    <string name="social_this_year">bu yıl</string>
+    <string name="social_this_month">bu ay</string>
+    <string name="social_this_week">bu hafta</string>
+    <string name="social_time_hm">%1$d sa %2$d dk</string>
+    <string name="social_time_m">%1$d dk</string>
+    <string name="social_actions">İşlemler</string>
+    <string name="social_listen_together">Birlikte\ndinle</string>
+    <string name="social_local_listen_together">Yerel birlikte\ndinle</string>
+    <string name="social_shared_playlists">paylaşılan çalma listesi</string>
+    <string name="social_shared_albums">paylaşılan albümler</string>
+    <string name="social_shared_artists">paylaşılan sanatçı</string>
+    <string name="social_edit_profile">Profili düzenle</string>
+    <string name="social_follow">mochy\'de takip et: %1$s</string>
+    <string name="social_following">takip ediliyor: %1$s</string>
+    <string name="social_private">Bu profil gizli</string>
+    <string name="social_logout">Çıkış yap</string>
+    <string name="social_delete_profile">Profili sil</string>
+    <string name="social_delete_title">Profilin silinsin mi?</string>
+    <string name="social_delete_body">Profilin, paylaştığın çalma listeleri ve takip ettiklerin Mochy sunucusundan kaldırılır. Bu telefondaki müzikler kalır.</string>
+    <string name="social_delete_confirm">Sil</string>
+    <string name="social_delete_failed">Profilin silinemedi. Birazdan tekrar dene.</string>
+    <string name="social_follow_failed">Şu an takip edilemedi. Tekrar dene.</string>
+    <string name="social_sign_in_to_follow">Kişileri takip etmek için Sosyal sayfasından giriş yap</string>
+    <string name="social_not_found">Burada kimse yok. Bu profil yok ya da silinmiş.</string>
+    <string name="social_more">Daha fazla</string>
+    <string name="social_copy_profile_link">Profil bağlantısını kopyala</string>
+
+    <!-- edit profile -->
+    <string name="social_banner_hint">yalnızca bağlantı; png, jpg, gif desteklenir</string>
+    <string name="social_banner_title">Afiş bağlantısı</string>
+    <string name="social_banner_placeholder">https://…</string>
+    <string name="social_banner_paste">Yapıştır</string>
+    <string name="social_banner_save">Kaydet</string>
+    <string name="social_banner_remove">Afişi kaldır</string>
+    <string name="social_profile_name">Profil adı</string>
+    <string name="social_local_pic_note">Bu yalnızca uygulamadaki resmini değiştirir. Herkese açık resmini değiştirmek için Discord\'dan değiştir. </string>
+    <string name="social_local_pic_note_bold">Yerel resim yalnızca uygulamada görünür, bu yüzden Sosyal kısmında profilin resimsiz görünür.</string>
+    <string name="social_local_pic_note_faint"> Discord resmini herkese göstermek için yerel resmi kaldır.</string>
+    <string name="social_local_pic_remove">Yerel resmi kaldır</string>
+    <string name="social_hide_time">Dinleme süresini gizle</string>
+    <string name="social_private_profile">Gizli profil</string>
+    <string name="social_saved">Profil kaydedildi</string>
+    <string name="social_save_failed">Kaydedilemedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="social_banner_expiring">Discord bağlantıları bir gün sonra çalışmaz. Bunun yerine Imgur gibi bir görsel barındırma sitesi kullan.</string>
+    <string name="social_banner_too_big">Bu resim 5 MB\'tan büyük. Daha küçüğünü dene.</string>
+    <string name="social_banner_not_picture">Bu bağlantı bir resim değil. .png, .jpg veya .gif ile biten bir bağlantı kullan.</string>
+    <string name="social_banner_bad_link">İnternetteki bir resme giden https bağlantısı kullan.</string>
+    <string name="social_banner_unreachable">Bağlantı açılamadı. Kontrol edip tekrar dene.</string>
+
+    <!-- people lists and search -->
+    <string name="social_followers_title">Takipçiler</string>
+    <string name="social_following_title">Takip edilenler</string>
+    <string name="social_mutuals_title">Karşılıklı takipler</string>
+    <string name="social_no_followers">Henüz takipçi yok</string>
+    <string name="social_no_following">Henüz kimse takip edilmiyor</string>
+    <string name="social_no_mutuals">Henüz karşılıklı takip yok</string>
+    <string name="social_private_list">Burada kimlerin olduğunu yalnızca karşılıklı takipleşenler görebilir.</string>
+    <string name="social_people">Kişiler</string>
+    <string name="social_follow_short">Takip et</string>
+    <string name="social_following_short">Takiptesin</string>
+    <string name="social_handle">\@%1$s</string>
+
+    <string name="social_show_on_profile">Profilimde göster</string>
+    <string name="social_remove_from_profile">Profilden gizle</string>
+    <string name="social_hide">Gizle</string>
+    <string name="social_added_to_profile">Profilinde gösteriliyor</string>
+    <string name="social_removed_from_profile">Profilinden gizlendi</string>
+
+    <!-- shared playlists -->
+    <string name="playlist_collaborate">Birlikte düzenle</string>
+    <string name="playlist_invite_title">Ortak davet et</string>
+    <string name="playlist_invite_expires">Bağlantının süresi 1 saat içinde dolar</string>
+    <string name="playlist_invite_making">Bağlantı oluşturuluyor…</string>
+    <string name="playlist_invite_failed">Davet bağlantısı oluşturulamadı. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="playlist_invite_full">Bu çalma listesinde zaten beş kişi var.</string>
+    <string name="playlist_share_signed_out">Çalma listesi paylaşmak için Sosyal sayfasından giriş yap</string>
+    <string name="playlist_copy_invite">Davet bağlantısını kopyala</string>
+    <string name="playlist_stop_sharing">Paylaşımı durdur</string>
+    <string name="playlist_leave_shared">Paylaşılan listeden ayrıl</string>
+    <string name="playlist_stop_following">Takibi bırak</string>
+    <string name="playlist_stop_failed">Mochy sunucusuna ulaşılamadı. Birazdan tekrar dene.</string>
+    <string name="playlist_opening">Paylaşılan çalma listesi açılıyor…</string>
+    <string name="playlist_join_full">Bu çalma listesinde zaten beş kişi var.</string>
+    <string name="playlist_join_expired">Bu davetin süresi dolmuş. Yeni bir bağlantı iste.</string>
+    <string name="playlist_join_signed_out">Paylaşılan listelere katılmak için Sosyal sayfasından giriş yap</string>
+    <string name="playlist_open_failed">Çalma listesi açılamadı. Gizli ya da silinmiş olabilir.</string>
+
+    <!-- listen 2gather -->
+    <string name="together_title">Listen 2gather</string>
+    <string name="together_join">Var olan odaya\nkatıl</string>
+    <string name="together_make">Yeni oda\noluştur</string>
+    <string name="together_footer">Listen 2gather için bir sunucu gerekir. Kendi sunucunu kurabilirsin, mochy.fun\'da bunun rehberi var. Başka bir sunucu kullanmak için üstteki düğmeye dokun: yeşil Mochy\'nin ona ulaşabildiği, kırmızı ulaşamadığı anlamına gelir. Mochy\'nin kendi sunucusu Discord girişi ister.</string>
+    <string name="together_servers">Sunucular</string>
+    <string name="together_add_server">Sunucu ekle</string>
+    <string name="together_server_hint">l2g.example.com</string>
+    <string name="together_server_bad">Bu bir sunucu adresine benzemiyor.</string>
+    <string name="together_remove_server">Kaldır</string>
+    <string name="together_create_title">Oda oluştur</string>
+    <string name="together_create_subtitle">Hadi Listen 2gather odanı oluşturalım</string>
+    <plurals name="together_people">
+        <item quantity="one">kişi</item>
+        <item quantity="other">kişi</item>
+    </plurals>
+    <string name="together_options">seçenekler</string>
+    <string name="together_room_based">Oda görünümünü aç</string>
+    <string name="together_make_room">Odayı oluştur</string>
+    <string name="together_join_title">Odaya katıl</string>
+    <string name="together_enter_code">oda kodunu gir</string>
+    <string name="together_password">Oda şifresi</string>
+    <string name="together_seat_title">Oda #%1$s</string>
+    <string name="together_seat_welcome">Hoş geldin! %1$s adlı kişinin odasındasın. Oda sahibi oda görünümünü açmış, koltuğunu seç!</string>
+    <string name="together_room_title">Oda: %1$s</string>
+    <string name="together_host_tag">%1$s (oda sahibi)</string>
+    <plurals name="together_listeners">
+        <item quantity="one">dinleyici</item>
+        <item quantity="other">dinleyici</item>
+    </plurals>
+    <string name="together_listening_to">dinleniyor</string>
+    <string name="together_room_code">oda kodu</string>
+    <string name="together_leave">Ayrıl</string>
+    <string name="together_end">Odayı kapat</string>
+    <string name="together_use_3d">3D Sim\'leri kullan</string>
+    <string name="together_code_copied">Oda kodu kopyalandı</string>
+    <string name="together_reset_view">Görünümü sıfırla</string>
+    <string name="together_kick">Odadan çıkar</string>
+    <string name="together_transfer_host">Oda sahipliğini devret</string>
+    <string name="together_view_profile">Profili görüntüle</string>
+    <string name="together_host_transferred">Yeni oda sahibi: %1$s</string>
+    <string name="together_host_role">Oda sahibi</string>
+    <string name="together_nothing">Henüz bir şey çalmıyor</string>
+    <string name="together_nothing_sub">İlk şarkıyı oda sahibi seçer</string>
+    <string name="together_reconnecting">Yeniden bağlanılıyor…</string>
+    <string name="together_suggest">Odaya öner</string>
+    <string name="together_suggested">Odaya önerildi</string>
+    <string name="together_not_member">Mochy sunucusundaki odalar, Mochy Discord sunucusunun üyelerine özeldir.</string>
+    <string name="together_official_only_short">Yalnızca resmî Mochy</string>
+    <string name="together_unofficial_app">Mochy\'nin resmî sunucusu yalnızca resmî Mochy sürümlerine izin verir.</string>
+    <string name="together_signed_out">Mochy sunucusunu kullanmak için Sosyal sayfasından giriş yap.</string>
+    <string name="together_no_room">Bu kodla bir oda yok.</string>
+    <string name="together_room_full">Bu oda dolu.</string>
+    <string name="together_bad_password">Şifre yanlış.</string>
+    <string name="together_offline">Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="together_too_many">Sunucu şu an dolu. Birazdan tekrar dene.</string>
+    <string name="together_cant_play">Bu şarkı kaynaklarında yok, bu yüzden sende atlandı.</string>
+    <string name="together_ended">Oda kapandı.</string>
+    <string name="together_host_left">Oda sahibi ayrıldığı için oda kapandı.</string>
+    <string name="together_kicked">Oda sahibi seni odadan çıkardı.</string>
+    <string name="together_seat_taken">Az önce başka biri o koltuğa oturdu.</string>
+    <string name="together_lost">Odayla bağlantı koptu.</string>
+</resources>

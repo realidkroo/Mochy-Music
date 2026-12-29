@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sweep2_shader_file_missing">%1$s modülde yok</string>
+    <string name="sweep2_shader_file_too_big">%1$s, %2$d KB sınırından büyük</string>
+    <string name="sweep2_shader_error_prefix">%1$s: %2$s</string>
+    <string name="sweep2_shader_convert_failed">%1$s: shader bu Android sürümüne dönüştürülemedi</string>
+    <string name="sweep2_shader_nested_inputs">%1$s: iç içe shader girdileri Android 13 gerektirir</string>
+    <string name="sweep2_update_github_unreachable">GitHub\'a ulaşılamadı</string>
+    <string name="sweep2_update_headline">Güncelleme geldi~!</string>
+    <string name="sweep2_changelog_empty">Bu sürüm için değişiklik notu yok.</string>
+    <string name="sweep2_onboarding_open_failed">Dosya açılamadı.</string>
+    <string name="sweep2_onboarding_no_songs">Bu dosyada şarkı yok.</string>
+    <string name="sweep2_onboarding_read_failed">Dosya okunamadı. .csv yedeği olduğundan emin ol.</string>
+    <string name="sweep2_playlist_load_failed">Çalma listesi yüklenemedi</string>
+    <string name="sweep2_autoeq_db_unreachable">AutoEq veritabanına ulaşılamadı</string>
+    <string name="sweep2_autoeq_load_failed">%1$s yüklenemedi. Bağlantını kontrol et.</string>
+    <string name="sweep2_preview_unavailable">Ses önizlemesi yok</string>
+    <string name="sweep2_preview_stream_failed">Önizleme için ses akışı yüklenemedi</string>
+    <string name="sweep2_preview_timeout">Önizleme yüklenirken zaman aşımına uğradı</string>
+    <string name="sweep2_preview_format_unavailable">Bu parçanın ses biçimi önizlenemiyor</string>
+    <string name="sweep2_preview_stopped">Önizleme durduruldu</string>
+    <string name="sweep2_unknown_song">Bilinmeyen şarkı</string>
+    <string name="sweep2_import_reading_playlist">%2$s üzerindeki \"%1$s\" okunuyor</string>
+    <string name="sweep2_playlist_not_in_library">Bu çalma listesi artık kitaplığında değil.</string>
+    <string name="sweep2_check_connection_retry">Bağlantını kontrol edip tekrar dene.</string>
+</resources>

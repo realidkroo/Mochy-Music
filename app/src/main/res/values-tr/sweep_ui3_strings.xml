@@ -1,0 +1,358 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dev spaces -->
+    <string name="s3_dev_rate_limited">GitHub istek sınırına ulaşıldı, birkaç dakika sonra tekrar dene</string>
+    <string name="s3_dev_donate_me">Bana bağış yap!</string>
+
+    <!-- Import source labels -->
+    <string name="s3_import_source_other">diğer kaynaklar</string>
+
+    <!-- Playback stream failure and banners -->
+    <string name="s3_stream_failed_reason">Yayın başarısız: %1$s</string>
+    <string name="s3_stream_reason_no_internet">internet bağlantısı yok</string>
+    <string name="s3_stream_reason_server_error">sunucu hatası %1$d</string>
+    <string name="s3_stream_reason_unknown">bilinmeyen hata</string>
+    <string name="s3_stream_reason_timeout">bağlantı zaman aşımına uğradı</string>
+    <string name="s3_stream_reason_interrupted">bağlantı kesildi</string>
+    <string name="s3_stream_reason_ssl">güvenli bağlantı kurulamadı</string>
+    <string name="s3_stream_reason_not_found">yayın bulunamadı</string>
+    <string name="s3_stream_reason_cache">önbellek hatası</string>
+    <string name="s3_stream_reason_stream_interrupted">yayın kesildi</string>
+    <string name="s3_stream_reason_broken_file">ses dosyası bozuk geldi</string>
+    <string name="s3_audio_unknown_format">bilinmeyen biçim</string>
+    <string name="s3_audio_cant_decode_song">Bu telefon bu şarkının sesini çözemiyor (%1$s)</string>
+    <string name="s3_decoder_no_codec_available">Bu telefonda %1$s kod çözücüsü yok</string>
+    <string name="s3_decoder_no_codec_at_rate">Bu telefonda %2$s kHz için %1$s kod çözücüsü yok</string>
+    <string name="s3_decoder_cant_decode_codec">Bu telefon bu %1$s sesini çözemiyor</string>
+    <string name="s3_decoder_playing">%1$s · %2$s ile çalınıyor</string>
+    <string name="s3_decoder_playing_codec">%1$s · %3$s ile %2$s olarak çalınıyor</string>
+    <string name="s3_lyrics_synced_banner">Sözler vokale senkronlandı</string>
+    <string name="s3_offline_nothing_after">Çevrimdışı mod: bundan sonrakilerin hiçbiri cihazında yok</string>
+    <string name="s3_playing_from">Çalınan yer: %1$s</string>
+    <string name="s3_playing_from_this_device">bu cihaz</string>
+    <string name="s3_playing_from_this_device_label">Bu cihaz</string>
+    <string name="s3_playing_from_downloads">indirdiklerin</string>
+    <string name="s3_playing_from_downloads_label">İndirdiklerin</string>
+    <string name="s3_playing_from_phone">telefonun</string>
+    <string name="s3_playing_from_phone_label">Telefonun</string>
+    <string name="s3_playing_from_computer">bilgisayarın</string>
+    <string name="s3_playing_from_computer_label">Bilgisayarın</string>
+    <string name="s3_fallback_trying_next">%1$s bunu çalamadı · %2$s deneniyor</string>
+    <string name="s3_no_streaming_unplugged">yayın, Uygulama Yöneticisi\'nde bağlı değil</string>
+    <string name="s3_stream_unavailable_selected">Seçilen yayın kullanılamıyor</string>
+    <string name="s3_no_providers_youtube_off">sağlayıcılarının hiçbirinde yok ve YouTube Music kapalı</string>
+    <string name="s3_all_providers_failed">tüm sağlayıcılar bunda başarısız oldu</string>
+    <string name="s3_lyrics_auto_listen_timeout">Dinleme çok uzun sürdü. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="s3_lyrics_auto_listen_failed">Bu şarkı dinlenemedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="s3_lyrics_auto_too_little">Vokali duyabilmek için şarkının çok az kısmı ulaştı.</string>
+    <string name="s3_lyrics_auto_no_match">Vokal bu sözlerle eşleştirilemedi. Sözler başka bir sürüme ait olabilir ya da elle ayarlayabilirsin.</string>
+
+    <!-- Queue toasts -->
+    <string name="s3_queue_added_song">Sıraya eklendi: %1$s</string>
+    <string name="s3_queue_added_songs">%1$d şarkı sıraya eklendi</string>
+    <string name="s3_queue_fallback_song">şarkı</string>
+    <string name="s3_queue_removed_song">Sıradan çıkarıldı: %1$s</string>
+    <string name="s3_queue_removed_songs">%1$d şarkı sıradan çıkarıldı</string>
+
+    <!-- Playlist re-sync and account import -->
+    <string name="s3_resync_not_imported">Bu çalma listesi bir müzik servisinden gelmediği için yeniden eşitlenecek bir şey yok.</string>
+    <string name="s3_resync_busy">Bir içe aktarma hâlâ sürüyor. Bitince tekrar dene.</string>
+    <string name="s3_resync_paste_link_for">%1$s üzerindeki çalma listesinin bağlantısını yapıştır.</string>
+    <string name="s3_resync_wrong_source_link">Bu bir %1$s bağlantısı ama bu çalma listesinin kaynağı %2$s.</string>
+    <string name="s3_resync_spotify_limit_note">Spotify bağlantıyla bir listenin yalnızca ilk %1$d şarkısını paylaşıyor. Giriş yapıp kalanları kontrol etmek için tekrar eşitle.</string>
+    <string name="s3_resync_sign_in_youtube">Önce YouTube\'a giriş yap, sonra tekrar dene.</string>
+    <string name="s3_resync_playlist_not_found">\"%1$s\" YouTube Music çalma listelerinde bulunamadı.</string>
+    <string name="s3_resync_nothing_from_service">%1$s kaynağından yeniden eşitlenecek bir şey kalmadı.</string>
+    <string name="s3_resync_missing_from_library">%1$s, %2$s kitaplığında bulunamadı.</string>
+
+    <!-- Transfer export and import -->
+    <plurals name="s3_transfer_welcome_missing">
+        <item quantity="one">Tekrar hoş geldin! Kitaplığın burada ama 1 yerel şarkı bu telefonda bulunamadı.</item>
+        <item quantity="other">Tekrar hoş geldin! Kitaplığın burada ama %1$d yerel şarkı bu telefonda bulunamadı.</item>
+    </plurals>
+    <string name="s3_transfer_welcome_here">Tekrar hoş geldin! Kitaplığının tamamı burada.</string>
+    <string name="s3_transfer_export_running">Bir dışa aktarma zaten sürüyor.</string>
+    <string name="s3_transfer_export_no_space">Dışa aktarmak için yeterli boş alan yok. Biraz yer açıp tekrar dene.</string>
+    <string name="s3_transfer_export_failed">Dışa aktarılamadı. Başka bir klasör seçip tekrar dene.</string>
+    <string name="s3_transfer_export_failed_retry">Dışa aktarılamadı. Tekrar dene.</string>
+    <string name="s3_transfer_export_open_failed">Seçtiğin dosya açılamadı. Başka bir klasör seçmeyi dene.</string>
+    <string name="s3_transfer_export_empty">Dışa aktarma boş bir dosya üretti. Başka bir klasör seçmeyi dene.</string>
+    <string name="s3_transfer_import_running">Bir içe aktarma zaten sürüyor.</string>
+    <string name="s3_transfer_import_need_space_mb">Yeterli boş alan yok. İçe aktarmak için Mochy\'ye yaklaşık %1$d MB boş alan gerekiyor.</string>
+    <string name="s3_transfer_import_no_space_db">Bu telefonda kitaplık veritabanın için yeterli boş alan yok.</string>
+    <string name="s3_transfer_import_no_library">Bu dışa aktarımın içinde kitaplık yok. Eski uygulamandan tekrar dışa aktar.</string>
+    <string name="s3_transfer_import_cant_open">Dosya açılamadı. Tekrar seçmeyi dene.</string>
+    <string name="s3_transfer_import_newer">Bu dışa aktarım daha yeni bir Mochy\'den geliyor. Önce Mochy\'yi güncelle, sonra tekrar içe aktar.</string>
+    <string name="s3_transfer_import_too_old">Bu dışa aktarım Mochy\'nin okuyamayacağı kadar eski. Eski uygulamanı güncelle, tekrar dışa aktar ve onu içe aktar.</string>
+    <string name="s3_transfer_import_oversized_meta">Bu dışa aktarımda boyutu aşan bir üst veri girdisi var.</string>
+    <string name="s3_transfer_import_oversized_settings">Bu dışa aktarımda boyutu aşan bir ayar dosyası var.</string>
+    <string name="s3_transfer_import_expanded_too_big">Bu dışa aktarım açılınca bildirilen boyutunu aştı.</string>
+    <string name="s3_transfer_import_damaged">Bu dışa aktarımdaki kitaplık hasarlı. Eski uygulamandan tekrar dışa aktar.</string>
+    <string name="s3_transfer_import_not_mochy">Bu bir Mochy dışa aktarımı değil. Eski uygulamandan dışa aktardığın .zip dosyasını seç.</string>
+    <string name="s3_transfer_import_no_space_finish">Bu yedeği içe aktarmayı bitirmek için yeterli boş alan yok.</string>
+    <string name="s3_transfer_import_failed">Dosya içe aktarılamadı. Tekrar dışa aktarmayı ya da dosyayı yeniden seçmeyi dene.</string>
+
+    <!-- Link import -->
+    <string name="s3_link_not_a_link">Bu bir bağlantıya benzemiyor.</string>
+    <string name="s3_link_paste_supported">Bir Spotify, Apple Music, Tidal, Deezer, YouTube Music veya SoundCloud bağlantısı yapıştır.</string>
+    <string name="s3_link_couldnt_reach_server">Sunucuya ulaşılamadı, bağlantını kontrol et.</string>
+    <string name="s3_link_not_found_public">%1$s bulunamadı. Herkese açık mı?</string>
+    <string name="s3_link_answered_error">%1$s hata döndürdü (%2$d).</string>
+    <string name="s3_link_rate_limiting">%1$s isteklerimizi sınırlıyor. Bir dakika sonra tekrar dene.</string>
+    <string name="s3_link_paste_spotify">Bir Spotify çalma listesi, albüm veya parça bağlantısı yapıştır.</string>
+    <string name="s3_link_spotify_unavailable">Bu Spotify %1$s gizli, bu bölgede kullanılamıyor ya da Spotify sayfasını değiştirmiş.</string>
+    <string name="s3_link_spotify_no_songs">Bu Spotify %1$s içinde okuyabildiğimiz şarkı yok.</string>
+    <string name="s3_link_spotify_public_limit">Herkese açık Spotify bağlantıları yalnızca ilk %1$d şarkıyı paylaşıyor. Listenin tamamını kopyalamak için Ayarlar → Entegrasyonlar → Spotify\'dan giriş yap.</string>
+    <string name="s3_link_paste_apple">Bir Apple Music çalma listesi, albüm veya şarkı bağlantısı yapıştır.</string>
+    <string name="s3_link_apple_open_failed">Apple Music %1$s açılamadı. Herkese açık mı?</string>
+    <string name="s3_link_apple_no_track_data">Apple Music bu sayfada parça verisi sunmadı. Tam destek için Entegrasyonlar → Apple Music\'ten giriş yap.</string>
+    <string name="s3_link_apple_private_missing">Bu Apple Music %1$s gizli ya da mevcut değil.</string>
+    <string name="s3_link_apple_no_songs">Bu Apple Music %1$s içinde okuyabildiğimiz şarkı yok.</string>
+    <string name="s3_link_apple_partial">Apple Music web sayfası %2$d şarkıdan yalnızca %1$d tanesini listeledi. Tam liste için Entegrasyonlar → Apple Music\'ten giriş yap.</string>
+    <string name="s3_link_paste_tidal">Bir Tidal çalma listesi, albüm veya parça bağlantısı yapıştır.</string>
+    <string name="s3_link_tidal_read_failed">Tidal %1$s okunamadı. Herkese açık olduğundan emin ol ya da Tidal hesabından içe aktarma ile giriş yap.</string>
+    <string name="s3_link_paste_deezer">Bir Deezer çalma listesi, albüm veya parça bağlantısı yapıştır.</string>
+    <string name="s3_link_deezer_track_missing">Bu Deezer parçası bulunamadı.</string>
+    <string name="s3_link_deezer_no_songs">Bu Deezer %1$s içinde okuyabildiğimiz şarkı yok.</string>
+    <string name="s3_link_deezer_unreadable">Deezer okuyamadığımız bir şey gönderdi.</string>
+    <string name="s3_link_deezer_private">Bu Deezer çalma listesi gizli ya da mevcut değil.</string>
+    <string name="s3_link_deezer_error">Deezer: %1$s</string>
+    <string name="s3_link_deezer_rate_limited">Deezer şu an istekleri sınırlıyor. Birazdan tekrar dene.</string>
+    <string name="s3_link_paste_youtube">Bir YouTube veya YouTube Music çalma listesi, albüm veya parça bağlantısı yapıştır.</string>
+    <string name="s3_link_youtube_dynamic_mix">Bu, her seferinde değişen dinamik bir YouTube miksi. Önce çalma listesi olarak kaydet.</string>
+    <string name="s3_link_youtube_playlist_open_failed">YouTube çalma listesi açılamadı. Herkese açık veya liste dışı mı?</string>
+    <string name="s3_link_youtube_playlist_empty">Bu YouTube çalma listesi boş.</string>
+    <string name="s3_link_youtube_partial">YouTube şu an bu listenin yalnızca ilk %1$d şarkısını döndürdü.</string>
+    <string name="s3_link_youtube_album_open_failed">YouTube Music albümü açılamadı.</string>
+    <string name="s3_link_album_empty">Bu albümde şarkı yok.</string>
+    <string name="s3_link_youtube_track_title">YouTube parçası %1$s</string>
+    <string name="s3_link_paste_soundcloud">Bir SoundCloud çalma listesi veya albüm bağlantısı yapıştır.</string>
+    <string name="s3_link_soundcloud_unreadable">SoundCloud okuyamadığımız bir şey gönderdi.</string>
+    <string name="s3_link_soundcloud_no_songs">Bu SoundCloud çalma listesinde okuyabildiğimiz şarkı yok.</string>
+    <string name="s3_link_soundcloud_private">Bu SoundCloud çalma listesi gizli ya da mevcut değil.</string>
+    <string name="s3_link_soundcloud_rate_limited">SoundCloud isteklerimizi sınırlıyor. Bir dakika sonra tekrar dene.</string>
+    <string name="s3_link_soundcloud_error">SoundCloud hata döndürdü (%1$d).</string>
+    <string name="s3_link_soundcloud_denied">SoundCloud erişime izin vermedi. Birazdan tekrar dene.</string>
+    <string name="s3_link_soundcloud_page_changed">SoundCloud sayfasını değiştirmiş, bu yüzden şu an bağlantıları okuyamıyoruz.</string>
+    <string name="s3_link_soundcloud_playlist_name">SoundCloud çalma listesi</string>
+
+    <!-- Account import -->
+    <string name="s3_account_cant_reach">%1$s servisine ulaşılamadı. Bağlantını kontrol et.</string>
+    <string name="s3_account_unreadable">%1$s okuyamadığımız bir şey gönderdi.</string>
+    <string name="s3_account_signed_out">%1$s oturumunu kapattı. Tekrar giriş yap.</string>
+    <string name="s3_account_forbidden">%1$s bunu paylaşmıyor (403).</string>
+    <string name="s3_account_error">%1$s hata döndürdü (%2$d).</string>
+    <string name="s3_account_busy">%1$s şu an meşgul. Bir dakika sonra tekrar dene.</string>
+    <string name="s3_account_ytm_playlists_failed">YouTube Music çalma listelerin okunamadı. Giriş yaptığından emin ol.</string>
+    <string name="s3_account_ytm_playlist_open_failed">\"%1$s\" YouTube Music\'te açılamadı.</string>
+    <string name="s3_account_liked_music">Beğenilen müzikler</string>
+
+    <!-- Discord sign-in -->
+    <string name="s3_discord_link_expired">Giriş bağlantısının süresi dolmuş. Tekrar giriş yapmayı dene.</string>
+    <string name="s3_discord_access_denied">Discord sayfasında reddettiğin için Mochy bağlanmadı.</string>
+    <string name="s3_discord_sign_in_blocked">Discord girişe izin vermedi. Tekrar dene.</string>
+    <string name="s3_discord_sign_in_failed">Discord girişi tamamlanamadı. Bağlantını kontrol edip tekrar dene.</string>
+
+    <!-- Music recognition -->
+    <string name="s3_recognition_mic_permission">Mikrofon izni verilmedi</string>
+    <string name="s3_recognition_resample_failed">Ses yeniden örneklenemedi: %1$s</string>
+    <string name="s3_recognition_fingerprint_failed">Parmak izi oluşturulamadı: %1$s</string>
+    <string name="s3_unknown_error">Bilinmeyen hata</string>
+    <string name="s3_recognition_no_match">Eşleşme bulunamadı. Daha net bir sesle tekrar dene.</string>
+    <string name="s3_recognition_failed">Tanıma başarısız</string>
+    <string name="s3_recognition_mic_unavailable">Mikrofon kullanılamıyor</string>
+
+    <!-- Updater -->
+    <string name="s3_update_signature_failed">Güncelleme imzası doğrulanamadı</string>
+    <string name="s3_update_file_too_big">Güncelleme dosyası izin verilen en büyük boyutu aşıyor</string>
+    <string name="s3_update_file_exceeded_max">Güncelleme dosyası izin verilen en büyük boyutu aştı</string>
+    <string name="s3_update_zip_extract_failed">Zip dosyası açılamadı</string>
+    <string name="s3_update_apk_not_in_zip">Zip içinde APK bulunamadı</string>
+    <string name="s3_update_apk_too_big">Güncelleme APK\'sı izin verilen en büyük boyutu aşıyor</string>
+    <string name="s3_update_apk_exceeded_max">Güncelleme APK\'sı izin verilen en büyük boyutu aştı</string>
+    <string name="s3_update_apk_signature_failed">Güncelleme APK\'sının imzası doğrulanamadı</string>
+    <string name="s3_update_no_apk_attached">Bu sürüme APK eklenmemiş</string>
+    <string name="s3_update_new_features">Yeni özellikler ve hata düzeltmeleri</string>
+    <string name="s3_update_nightly_description">Ana daldan derlenen en güncel nightly sürüm.</string>
+
+    <!-- Lyrics translation services -->
+    <string name="s3_translate_input_empty">Girilen metin boş</string>
+    <string name="s3_translate_failed_reason">Çeviri başarısız: %1$s</string>
+    <string name="s3_translate_max_retries">En fazla deneme sayısı aşıldı</string>
+    <string name="s3_translate_https_required">API adresi HTTPS kullanmalı (düz http yalnızca kendi bilgisayarın veya ev ağın için çalışır)</string>
+    <string name="s3_translate_parsing_failed">Ayrıştırma başarısız</string>
+    <string name="s3_translate_failed">Çeviri başarısız</string>
+    <string name="s3_translate_no_received">Çeviri alınamadı</string>
+    <string name="s3_translate_parse_failed">Çeviri ayrıştırılamadı</string>
+
+    <!-- Profile and categories -->
+    <string name="s3_profile_all_time">TÜM ZAMANLAR</string>
+    <string name="s3_profile_this_month">BU AY</string>
+    <string name="s3_profile_this_week">BU HAFTA</string>
+    <string name="s3_categories_title">%1$s kategorileri</string>
+
+    <!-- Module test diagnostics -->
+    <string name="s3_module_step_error">Hata</string>
+    <string name="s3_module_step_license">Lisans</string>
+    <string name="s3_module_step_play">Çalma</string>
+    <string name="s3_module_step_lyrics">Şarkı sözleri</string>
+    <string name="s3_module_step_info">Şarkı bilgisi</string>
+    <string name="s3_module_test_license_asking">Bu telefon için lisans isteniyor…</string>
+    <string name="s3_module_test_license_ok">Bu telefonda lisanslandı (Widevine %1$s, %2$d anahtar)</string>
+    <string name="s3_module_test_play_decoding">Şarkının başı sessizce çözülüyor…</string>
+    <string name="s3_module_test_play_decoded">Burada %1$d sn çözüldü (%2$s)</string>
+    <string name="s3_module_test_blocked_url">Güvensiz yayın adresi engellendi</string>
+    <string name="s3_module_test_play_timeout">20 sn içinde çalmaya başlamadı</string>
+    <string name="s3_module_test_lyrics_asking">%1$s kaynağından sözler isteniyor…</string>
+    <string name="s3_module_test_no_lyrics">“%1$s” için söz yok</string>
+    <string name="s3_module_test_lyrics_lines">%1$d %2$s satır · “%3$s”</string>
+    <string name="s3_module_test_timed">zamanlı</string>
+    <string name="s3_module_test_plain">düz</string>
+    <string name="s3_module_test_info_asking">%1$s kaynağına şarkı soruluyor…</string>
+    <string name="s3_module_test_no_info">“%1$s” hakkında bir şey yok</string>
+    <string name="s3_module_test_written_by">yazan: %1$s</string>
+    <string name="s3_module_test_says_about">neyi anlattığını söylüyor</string>
+    <string name="s3_module_test_empty_answer">İçi boş bir yanıt</string>
+    <string name="s3_navidrome_pack_missing">Navidrome paketi yüklü değil.</string>
+    <string name="s3_navidrome_unreachable">Navidrome sunucusuna ulaşılamadı.</string>
+
+    <!-- Misc UI -->
+    <string name="s3_state_on">AÇIK</string>
+    <string name="s3_receipt_total">TOPLAM</string>
+    <string name="s3_receipt_minutes_total">%1$s DK · %2$s</string>
+    <string name="s3_audiolab_title_first">Ses</string>
+    <string name="s3_audiolab_title_second">Laboratuvarı</string>
+    <string name="s3_provider_sign_in">GİRİŞ YAP</string>
+    <string name="s3_provider_off">KAPALI</string>
+    <string name="s3_local_import_song_fallback">Şarkı</string>
+    <string name="s3_local_module_added_from_file">Dosyadan eklendi</string>
+    <string name="s3_web_module_added_from">Eklendiği yer: %1$s</string>
+    <string name="s3_imported_playlist_fallback">İçe aktarılan çalma listesi</string>
+
+    <!-- Crossmix styles and status line -->
+    <string name="s3_crossmix_style_silk_blend">İpeksi geçiş</string>
+    <string name="s3_crossmix_style_bass_swap">Bas değişimi</string>
+    <string name="s3_crossmix_style_filter_sweep">Filtre süpürme</string>
+    <string name="s3_crossmix_style_high_pass_lift">High-pass yükseliş</string>
+    <string name="s3_crossmix_style_echo_out">Yankıyla çıkış</string>
+    <string name="s3_crossmix_style_dub_throw">Dub throw</string>
+    <string name="s3_crossmix_style_reverb_wash">Reverb dalgası</string>
+    <string name="s3_crossmix_style_backspin">Backspin</string>
+    <string name="s3_crossmix_style_rewind_wash">Geri sarma dalgası</string>
+    <string name="s3_crossmix_style_tape_stop">Kaset durdurma</string>
+    <string name="s3_crossmix_style_power_down">Güç kesilmesi</string>
+    <string name="s3_crossmix_style_loop_roll">Loop roll</string>
+    <string name="s3_crossmix_style_stutter_gate">Stutter gate</string>
+    <string name="s3_crossmix_style_riser_build">Yükselen gerilim</string>
+    <string name="s3_crossmix_style_downlifter">Downlifter</string>
+    <string name="s3_crossmix_style_phaser_glide">Phaser kayışı</string>
+    <string name="s3_crossmix_style_lofi_melt">Lo-fi erime</string>
+    <string name="s3_crossmix_style_spatial_orbit">Uzamsal yörünge</string>
+    <string name="s3_crossmix_style_doppler_pass">Doppler geçişi</string>
+    <string name="s3_crossmix_style_vocal_handoff">Vokal devri</string>
+    <string name="s3_crossmix_style_drop_cut">Drop kesmesi</string>
+    <string name="s3_crossmix_style_gate_fade">Gate solması</string>
+    <string name="s3_crossmix_style_harmonic_glide">Armonik kayış</string>
+    <string name="s3_crossmix_style_breakdown_bridge">Breakdown köprüsü</string>
+    <string name="s3_crossmix_style_thunder_drop">Gök gürültüsü drop\'u</string>
+    <string name="s3_crossmix_style_far_away">Uzaklaşarak sol</string>
+    <string name="s3_crossmix_style_dampen">Boğuklaştır</string>
+    <string name="s3_crossmix_nothing_queued">Bu şarkıdan sonra sırada bir şey yok</string>
+    <string name="s3_crossmix_too_short">Bu şarkı miks için çok kısa</string>
+    <string name="s3_crossmix_preparing_mixit">Mix It geçişi hazırlanıyor…</string>
+    <string name="s3_crossmix_listening">Bu şarkı ve sonraki dinleniyor…</string>
+    <string name="s3_crossmix_continuous_album">Kesintisiz albüm: olduğu gibi çalınıyor</string>
+    <string name="s3_crossmix_too_close">Bunu mikslemek için geçiş noktasına çok yaklaşıldı</string>
+    <string name="s3_crossmix_bringing_tempo">Bu şarkı sonrakinin temposuna çıkarılıyor…</string>
+    <string name="s3_crossmix_matching_tempo">Bu şarkının temposu sonrakine eşleniyor…</string>
+    <string name="s3_crossmix_kept_own_speed">Bu telefon şarkıyı kendi hızında tuttu: bundan sonra tempo değiştirmeden mikslenecek</string>
+    <string name="s3_crossmix_getting_ready">Sonraki şarkı %1$s için hazırlanıyor…</string>
+    <string name="s3_crossmix_out_audio_cant_mix">Bu şarkının sesi (%1$s) mikslenemiyor: düz çalındı</string>
+    <string name="s3_crossmix_no_renderer">işleyici yok</string>
+    <string name="s3_crossmix_cant_open_next">Sonraki şarkı için oynatıcı açılamadı: düz çalındı</string>
+    <string name="s3_crossmix_next_failed">Sonraki şarkı yüklenemedi: düz çalındı</string>
+    <string name="s3_crossmix_next_audio_late">Sonraki şarkının sesi zamanında başlamadı: düz çalındı</string>
+    <string name="s3_crossmix_next_late">Sonraki şarkı zamanında yüklenmedi: düz çalındı</string>
+    <string name="s3_crossmix_in_audio_cant_mix">Sonraki şarkının sesi (%1$s) mikslenemiyor: düz çalındı</string>
+    <string name="s3_crossmix_next_speed_failed">Sonraki şarkı gereken hızda başlamadı: düz çalındı</string>
+    <string name="s3_crossmix_kept_next_speed">Bu telefon sonraki şarkıyı %2$sx yerine %1$sx hızında tuttu: bundan sonra tempo değiştirmeden mikslenecek</string>
+    <string name="s3_crossmix_mixing">Miksleniyor · %1$s</string>
+    <string name="s3_crossmix_mixed">%1$s ile mikslendi</string>
+    <string name="s3_crossmix_stopped_early">Miks erken durdu (%1$s)</string>
+    <string name="s3_crossmix_reason_item_changed">parça değişti</string>
+    <string name="s3_crossmix_reason_service_released">servis kapatıldı</string>
+    <string name="s3_crossmix_plan_at">%2$s anında %1$s</string>
+    <string name="s3_crossmix_plan_mixit">Mix It</string>
+    <string name="s3_crossmix_plan_your_pick">senin seçimin</string>
+    <string name="s3_crossmix_plan_beat_matched">vuruşlar eşlendi</string>
+    <string name="s3_crossmix_plan_voices_apart">vokaller ayrı tutuldu</string>
+    <string name="s3_crossmix_plan_landing">sonrakinde %1$s noktasına iniliyor</string>
+    <string name="s3_crossmix_blocker_room_guest">Listen 2gather oda sahibi takip ediliyor</string>
+    <string name="s3_crossmix_blocker_crossfade">Düz bir crossfade çalışıyor</string>
+    <string name="s3_crossmix_blocker_repeat">Tek şarkı tekrarı şarkıyı baştan döndürür</string>
+    <string name="s3_crossmix_blocker_cast">Yansıtılıyor: Crossmix dönmeni bekliyor</string>
+    <string name="s3_crossmix_blocker_sleep">Uyku zamanlayıcısı bu şarkıdan sonra durduracak</string>
+    <string name="s3_crossmix_blocker_fallback_auto">Ayarlanmamış çiftlerde otomatik crossfade kullanılır</string>
+    <string name="s3_crossmix_blocker_fallback_off">Ayarlanmamış çiftlerde geçiş yok</string>
+    <string name="s3_crossmix_blocker_crossfade_off">Crossfade kapalı</string>
+    <string name="s3_crossmix_blocker_mode">Crossfade, Crossmix\'e değil %1$s moduna ayarlı</string>
+
+    <!-- Import fallback names and misc importer -->
+    <string name="s3_kind_playlist">çalma listesi</string>
+    <string name="s3_kind_album">albüm</string>
+    <string name="s3_kind_track">parça</string>
+    <string name="s3_kind_song">şarkı</string>
+    <string name="s3_kind_named">%1$s %2$s</string>
+    <string name="s3_untitled_playlist">Adsız çalma listesi</string>
+    <string name="s3_history_played_in_mochy">Mochy\'de çalındı</string>
+
+    <!-- Web module test and status -->
+    <string name="s3_web_account_answers">%1$s · %2$s yanıt veriyor</string>
+    <string name="s3_web_doesnt_play">%1$s şarkı çalmıyor</string>
+    <string name="s3_web_not_on">%1$s üzerinde yok</string>
+    <string name="s3_web_step_find">Şarkıyı bul</string>
+    <string name="s3_web_searching">%1$s üzerinde aranıyor…</string>
+    <string name="s3_web_no_match">%1$s üzerinde eşleşen kayıt yok</string>
+    <string name="s3_web_no_stream">Çalınabilir yayın yok</string>
+    <string name="s3_web_didnt_answer">%1$s yanıt vermedi</string>
+    <string name="s3_web_stream_fallback">Yayın</string>
+    <string name="s3_web_step_stream">Yayın</string>
+    <string name="s3_sign_in_blocked">Güvensiz bir giriş sayfası engellendi.</string>
+    <string name="s3_pack_read_failed">Dosya okunamadı ya da boyut sınırını aşıyor</string>
+    <string name="s3_pack_no_providers">Paket hiçbir sağlayıcı bildirmiyor</string>
+    <string name="s3_pack_no_code_payload">Paket derlenmiş kod içeriği bildirmiyor</string>
+    <string name="s3_pack_signer_required">Topluluk sağlayıcı APK\'ları doğrulanmış tek bir imza sertifikası gerektirir</string>
+    <string name="s3_pack_needs_android8">Topluluk paketleri Android 8 veya daha yenisini gerektirir</string>
+    <string name="s3_pack_no_native">Topluluk paketleri yerel (native) kütüphane içeremez, bunu yalnızca Mochy imzalı paketler yapabilir</string>
+    <string name="s3_pack_no_code">Pakette hiç kod yok</string>
+    <string name="s3_pack_needs_android81">Bu paket Android 8.1 veya daha yenisini gerektiriyor</string>
+
+    <!-- Script security scan details -->
+    <string name="s3_scan_file_limit">dosya 25 MB sınırını aşıyor</string>
+    <string name="s3_scan_local_host">localhost\'a, yerel ağa veya engelli bir adrese yönleniyor</string>
+    <string name="s3_scan_plain_http">şifrelenmemiş http:// kullanıyor</string>
+    <string name="s3_scan_secret">bir Mochy gizli verisi taşıyor</string>
+    <string name="s3_scan_zip_entries">zip içinde aşırı sayıda girdi var</string>
+    <string name="s3_scan_zip_traversal">zip içinde path traversal var</string>
+    <string name="s3_scan_zip_huge_entry">zip girdisi şüpheli derecede büyük</string>
+    <string name="s3_scan_zip_corrupt">bozuk zip arşivi</string>
+    <string name="s3_scan_obfuscated">yoğun şekilde gizlenmiş (obfuscate) string\'ler</string>
+    <string name="s3_scan_plain_urls">düz http:// adresleriyle iletişim kuruyor</string>
+    <string name="s3_scan_rule_yt_cookies">YouTube giriş çerezlerine başvuruyor</string>
+    <string name="s3_scan_rule_secret_vault">Mochy\'nin gizli veri deposunu hedefliyor</string>
+    <string name="s3_scan_rule_saved_tokens">kayıtlı hesap şifrelerini/token\'larını hedefliyor</string>
+    <string name="s3_scan_rule_private_files">uygulamanın özel dosyalarını yokluyor</string>
+    <string name="s3_scan_rule_store_api">Mochy\'nin kendi modül mağazası API\'sini hedefliyor</string>
+    <string name="s3_scan_rule_local_uri">yerel file:// veya content:// URI\'leri kullanıyor</string>
+    <string name="s3_scan_rule_local_meta">localhost\'u veya yerel metadata\'yı yokluyor</string>
+    <string name="s3_scan_rule_jvm">Android/JVM iç yapısına dokunmaya çalışıyor</string>
+    <string name="s3_scan_rule_eval">dinamik eval() çalıştırıyor</string>
+    <string name="s3_scan_rule_function">Function() ile dinamik kod üretiyor</string>
+
+    <!-- Module skin problems -->
+    <string name="s3_skin_shader_missing">%1$s shader\'ı modülde yok ya da %2$d KB\'tan büyük</string>
+    <string name="s3_skin_shader_file_missing">%1$s shader dosyası modülde yok</string>
+    <string name="s3_skin_shader_too_big">shader\'ı %1$d KB\'tan büyük</string>
+    <string name="s3_skin_shader_no_main">shader\'da main(float2) giriş noktası yok</string>
+    <string name="s3_web_offline">çevrimdışı</string>
+</resources>

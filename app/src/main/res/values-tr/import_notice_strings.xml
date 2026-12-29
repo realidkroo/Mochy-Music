@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_notice_channel">Müzik içe aktarma</string>
+    <string name="import_notice_finished">İçe aktarma tamamlandı</string>
+    <string name="import_notice_matched">%1$d / %2$d şarkı eşleştirildi</string>
+    <string name="import_notice_resync_failed">“%1$s” yeniden eşitlenemedi. %2$s</string>
+    <plurals name="import_notice_added_missing">
+        <item quantity="one">“%2$s” listesine %1$d yeni şarkı eklendi. %3$d şarkı daha YouTube Music\'te bulunamadı</item>
+        <item quantity="other">“%2$s” listesine %1$d yeni şarkı eklendi. %3$d şarkı daha YouTube Music\'te bulunamadı</item>
+    </plurals>
+    <plurals name="import_notice_added">
+        <item quantity="one">“%2$s” listesine %1$d yeni şarkı eklendi</item>
+        <item quantity="other">“%2$s” listesine %1$d yeni şarkı eklendi</item>
+    </plurals>
+    <plurals name="import_notice_missing">
+        <item quantity="one">YouTube Music\'te %1$d yeni şarkı bulunamadı</item>
+        <item quantity="other">YouTube Music\'te %1$d yeni şarkı bulunamadı</item>
+    </plurals>
+    <string name="import_notice_up_to_date">“%1$s” güncel</string>
+    <string name="import_notice_many_added">Eklenen yeni şarkı: %1$d; güncellenen çalma listesi: %2$d</string>
+    <plurals name="import_notice_many_current">
+        <item quantity="one">İçe aktarılan %1$d çalma listen güncel</item>
+        <item quantity="other">İçe aktarılan %1$d çalma listen güncel</item>
+    </plurals>
+    <string name="import_notice_many_failed">%1$s yeniden eşitlenemedi</string>
+    <string name="import_notice_preview_failed">CSV dosyası önizlenemedi</string>
+    <string name="media_info_copied">%1$s kopyalandı</string>
+    <string name="update_notice_available">Mochy %1$s yayınlandı</string>
+    <string name="update_notice_details">Yenilikleri görmek için dokun.</string>
+</resources>

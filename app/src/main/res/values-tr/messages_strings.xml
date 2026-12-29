@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Library import messages and toasts -->
+    <string name="msg_folder_access_lost">Bu klasöre erişim sürdürülemedi. Yeniden seçmeyi dene.</string>
+    <string name="msg_folder_already_imported">Bu klasördeki tüm şarkılar zaten kütüphanende</string>
+    <plurals name="msg_covers_restored">
+        <item quantity="one">%1$d kapak geri getirildi</item>
+        <item quantity="other">%1$d kapak geri getirildi</item>
+    </plurals>
+    <plurals name="msg_downloads_cancelled">
+        <item quantity="one">%1$d indirme iptal edildi</item>
+        <item quantity="other">%1$d indirme iptal edildi</item>
+    </plurals>
+    <plurals name="msg_removed_imported">
+        <item quantity="one">İçe aktardığın %1$d şarkı kaldırıldı</item>
+        <item quantity="other">İçe aktardığın %1$d şarkı kaldırıldı</item>
+    </plurals>
+    <plurals name="msg_undid_last_import">
+        <item quantity="one">Son içe aktarma geri alındı: %1$d şarkı kaldırıldı</item>
+        <item quantity="other">Son içe aktarma geri alındı: %1$d şarkı kaldırıldı</item>
+    </plurals>
+    <string name="msg_no_import_to_undo">Geri alınacak içe aktarma yok</string>
+    <plurals name="msg_removed_imported_from">
+        <item quantity="one">%2$s kaynağından aktarılan %1$d şarkı kaldırıldı</item>
+        <item quantity="other">%2$s kaynağından aktarılan %1$d şarkı kaldırıldı</item>
+    </plurals>
+    <plurals name="msg_undid_last_local_import">
+        <item quantity="one">Son yerel içe aktarma geri alındı: %1$d şarkı kaldırıldı</item>
+        <item quantity="other">Son yerel içe aktarma geri alındı: %1$d şarkı kaldırıldı</item>
+    </plurals>
+    <string name="msg_no_local_import_to_undo">Geri alınacak yerel içe aktarma yok</string>
+    <plurals name="msg_removed_local_songs">
+        <item quantity="one">%1$d şarkı kaldırıldı. Dosyalar hâlâ telefonunda.</item>
+        <item quantity="other">%1$d şarkı kaldırıldı. Dosyalar hâlâ telefonunda.</item>
+    </plurals>
+
+    <!-- Service radio toasts and collection messages -->
+    <plurals name="msg_radio_started_tracks">
+        <item quantity="one">%1$s Radyosu başlatıldı (%2$d parça)</item>
+        <item quantity="other">%1$s Radyosu başlatıldı (%2$d parça)</item>
+    </plurals>
+    <string name="msg_radio_started_artist">%1$s Radyosu başlatıldı (%2$s)</string>
+    <plurals name="msg_radio_started_songs">
+        <item quantity="one">%1$s Radyosu başlatıldı (%2$d şarkı)</item>
+        <item quantity="other">%1$s Radyosu başlatıldı (%2$d şarkı)</item>
+    </plurals>
+    <string name="msg_couldnt_load_from">%1$s kaynağından yüklenemedi.</string>
+    <string name="msg_couldnt_read_tracks">Parçalar okunamadı.</string>
+    <string name="msg_couldnt_read_playlist">Çalma listesi okunamadı.</string>
+    <string name="msg_couldnt_read_album">Albüm okunamadı.</string>
+    <string name="msg_couldnt_read_link">Bu bağlantı okunamadı.</string>
+    <string name="msg_all_time_history_playlist">%1$s Tüm Zamanlar Geçmişi</string>
+
+    <!-- Service sync status -->
+    <string name="msg_offline_history_sync">Çevrimdışı - bağlantı kurulduğunda geçmiş eşitlemesi devam edecek.</string>
+    <string name="msg_syncing_all_time_history">Tüm zamanların geçmişi eşitleniyor…</string>
+    <string name="msg_archiving_listening_history">Dinleme geçmişi arşivleniyor…</string>
+    <string name="msg_checking_liked_songs">Beğenilen şarkılar kontrol ediliyor…</string>
+    <string name="msg_checking_playlists">Çalma listeleri kontrol ediliyor…</string>
+    <plurals name="msg_history_up_to_date">
+        <item quantity="one">Tüm zamanların geçmişi güncel (%1$d arşivlenmiş dinleme).</item>
+        <item quantity="other">Tüm zamanların geçmişi güncel (%1$d arşivlenmiş dinleme).</item>
+    </plurals>
+    <plurals name="msg_history_added_listens">
+        <item quantity="one">%1$d yeni dinleme eklendi (toplam %2$d arşivlendi).</item>
+        <item quantity="other">%1$d yeni dinleme eklendi (toplam %2$d arşivlendi).</item>
+    </plurals>
+    <string name="msg_history_sync_failed">Geçmiş eşitlemesi başarısız oldu.</string>
+    <string name="msg_syncing_service">%1$s eşitleniyor…</string>
+    <string name="msg_sync_failed">Eşitleme başarısız oldu.</string>
+    <plurals name="msg_summary_listens_archived">
+        <item quantity="one">%1$d yeni dinleme arşivlendi</item>
+        <item quantity="other">%1$d yeni dinleme arşivlendi</item>
+    </plurals>
+    <plurals name="msg_summary_liked_songs_synced">
+        <item quantity="one">%1$d beğenilen şarkı eşitlendi</item>
+        <item quantity="other">%1$d beğenilen şarkı eşitlendi</item>
+    </plurals>
+    <plurals name="msg_summary_playlists_updated">
+        <item quantity="one">%1$d çalma listesi güncellendi</item>
+        <item quantity="other">%1$d çalma listesi güncellendi</item>
+    </plurals>
+    <plurals name="msg_all_up_to_date">
+        <item quantity="one">Her şey güncel (%1$d arşivlenmiş dinleme).</item>
+        <item quantity="other">Her şey güncel (%1$d arşivlenmiş dinleme).</item>
+    </plurals>
+    <string name="msg_syncing_history_progress">Geçmiş eşitleniyor (%1$d/%2$d)…</string>
+    <string name="msg_syncing_liked_songs_progress">Beğenilen şarkılar eşitleniyor (%1$d/%2$d)…</string>
+    <string name="msg_syncing_playlist_progress">Çalma listesi eşitleniyor %1$d/%2$d: %3$s…</string>
+
+    <!-- YouTube sync status -->
+    <string name="msg_yt_syncing">YouTube Music ile eşitleniyor…</string>
+    <string name="msg_yt_syncing_history">YouTube dinleme geçmişi eşitleniyor…</string>
+    <string name="msg_yt_undoing_last_sync">Son eşitleme geri alınıyor…</string>
+    <string name="msg_yt_uploading_playlists">Çalma listeleri YouTube Music\'e yükleniyor…</string>
+    <string name="msg_yt_cleaning_duplicates">Yinelenen çalma listeleri temizleniyor…</string>
+    <string name="msg_yt_clearing_synced">Eşitlenen YouTube içeriği temizleniyor…</string>
+    <string name="msg_yt_synced_library_history">YouTube Music kütüphanen, çalma listelerin ve geçmişin eşitlendi.</string>
+    <plurals name="msg_yt_synced_with_plays">
+        <item quantity="one">Eşitlendi. YouTube geçmişinden %1$d yeni çalma eklendi.</item>
+        <item quantity="other">Eşitlendi. YouTube geçmişinden %1$d yeni çalma eklendi.</item>
+    </plurals>
+    <string name="msg_yt_synced_likes_library_playlists">Beğenilerin, kütüphanen ve çalma listelerin eşitlendi.</string>
+    <string name="msg_yt_history_up_to_date">Dinleme geçmişin zaten güncel.</string>
+    <plurals name="msg_yt_plays_copied">
+        <item quantity="one">YouTube Music\'ten %1$d yeni çalma kopyalandı.</item>
+        <item quantity="other">YouTube Music\'ten %1$d yeni çalma kopyalandı.</item>
+    </plurals>
+    <string name="msg_yt_all_playlists_synced">Tüm yerel çalma listeleri zaten YouTube Music ile eşitlendi.</string>
+    <string name="msg_yt_uploading_playlist_progress">\"%1$s\" yükleniyor (%2$d/%3$d)</string>
+    <plurals name="msg_yt_uploaded_playlists">
+        <item quantity="one">%1$d çalma listesi YouTube Music\'e yüklendi.</item>
+        <item quantity="other">%1$d çalma listesi YouTube Music\'e yüklendi.</item>
+    </plurals>
+    <string name="msg_yt_upload_failed_suffix">Başarısız: %1$s.</string>
+    <string name="msg_yt_duplicates_checked">Yinelenen eşitlenmiş çalma listeleri kontrol edildi ve kaldırıldı.</string>
+    <string name="msg_yt_cleared_synced_content">Eşitlenen YouTube beğenileri, kütüphane öğeleri ve çalma listeleri bu telefondan temizlendi.</string>
+    <string name="msg_yt_sign_in_first">Önce YouTube Music\'e giriş yap.</string>
+    <string name="msg_yt_offline_queued">İnternet bağlantısı yok. Değişiklikler çevrimiçi olduğunda işlenmek üzere sıraya alındı.</string>
+    <string name="msg_yt_something_wrong">Bir şeyler ters gitti: %1$s</string>
+
+    <!-- Import progress labels and account collection labels -->
+    <string name="msg_liking_songs_on_youtube">YouTube\'da şarkılar beğeniliyor</string>
+    <string name="msg_liked_songs_youtube_retry">Beğenilen şarkılar (sonraki eşitlemede %1$d tanesi tekrar denenecek)</string>
+    <string name="msg_adding_to_playlist_youtube">YouTube\'daki \"%1$s\" listesine ekleniyor</string>
+    <string name="msg_creating_playlist_youtube">YouTube\'da \"%1$s\" oluşturuluyor</string>
+    <string name="msg_library_songs">Kütüphane şarkıları</string>
+    <string name="msg_untitled_playlist">Adsız çalma listesi</string>
+    <string name="msg_imports_as_liked_songs">Beğenilen şarkılar olarak içe aktarılanlar</string>
+    <string name="msg_apple_library_songs_subtitle">Kütüphanendeki her şarkı, Kütüphane → Şarkılar içine</string>
+    <string name="msg_tidal_my_tracks">Parçalarım</string>
+    <string name="msg_tidal_favorite_tracks">Favori parçaların</string>
+    <string name="msg_tidal_saved_playlist">Kaydedilen çalma listesi</string>
+</resources>

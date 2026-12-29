@@ -18,6 +18,7 @@
     <string name="lyrics_file_added">Artık şarkı sözü dosyan kullanılıyor</string>
     <string name="song_edit_lyrics_unreadable">O dosya okunamadı. Bir .lrc veya .txt dosyası dene.</string>
     <string name="song_edit_lyrics_keep">Mevcut sözleri tut</string>
+    <string name="song_edit_lyrics_check">Diğer kaynakları kontrol et</string>
     <string name="song_edit_lyrics_source">%1$s · %2$s</string>
     <string name="song_edit_lyrics_word">kelime senkronlu</string>
     <string name="song_edit_lyrics_line">satır senkronlu</string>

@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- mixer entry card on audio fx -->
+    <string name="mixer_card_title">Ses Mikseri</string>
+    <string name="mixer_open">Aç</string>
+    <plurals name="mixer_effect_count">
+        <item quantity="one">%d efekt</item>
+        <item quantity="other">%d efekt</item>
+    </plurals>
+
+    <!-- mixer page -->
+    <string name="mixer_back_audio_fx">Ses Efektleri</string>
+    <string name="mixer_switch">Ses Mikseri</string>
+    <string name="mixer_mixes">Ön ayarlar</string>
+    <string name="mixer_save_mix">Kaydet</string>
+    <string name="mixer_save_mix_hint">Ön ayar adı</string>
+    <string name="mixer_reset_mix">Sıfırla</string>
+    <string name="mixer_delete_mix">Sil</string>
+    <string name="mixer_rename_mix">Yeniden adlandır</string>
+    <string name="mixer_buses">Kanallar</string>
+    <string name="mixer_add_bus">Yeni</string>
+    <string name="mixer_bus_name">Kanal %1$d</string>
+    <string name="mixer_master">Master</string>
+    <string name="mixer_mute">M</string>
+    <string name="mixer_solo">S</string>
+    <string name="mixer_mute_label">Sessize al</string>
+    <string name="mixer_solo_label">Solo</string>
+    <string name="mixer_takes_song">Giriş</string>
+    <string name="mixer_strip_fx">FX</string>
+    <string name="mixer_strip_fx_count">%1$d FX</string>
+    <string name="mixer_fader_label">%1$s seviyesi</string>
+    <string name="mixer_pan_label">%1$s pan</string>
+    <string name="mixer_clip">Kırpma</string>
+    <string name="mixer_db">%1$s dB</string>
+
+    <!-- loudness -->
+    <string name="mixer_loudness">Ses yüksekliği</string>
+    <string name="mixer_lufs_momentary">Anlık</string>
+    <string name="mixer_lufs_short">Kısa</string>
+    <string name="mixer_lufs_integrated">Bütünleşik</string>
+    <string name="mixer_lufs_range">Aralık</string>
+    <string name="mixer_true_peak">Gerçek tepe</string>
+    <string name="mixer_loudness_reset">Sıfırla</string>
+
+    <!-- sends -->
+    <string name="mixer_routing">Gönderimler</string>
+    <string name="mixer_send_to">%1$s hedefine</string>
+
+    <!-- channel / effects chain page -->
+    <string name="mixer_bus_title">Efektler</string>
+    <string name="mixer_bus_settings">Kanal</string>
+    <string name="mixer_bus_input">Şarkı girişi</string>
+    <string name="mixer_bus_focus">Odak</string>
+    <string name="mixer_focus_all">Tam miks</string>
+    <string name="mixer_focus_mid">Orta (Mid)</string>
+    <string name="mixer_focus_side">Yanlar</string>
+    <string name="mixer_focus_left">Sol</string>
+    <string name="mixer_focus_right">Sağ</string>
+    <string name="mixer_focus_centre">Merkez kanal</string>
+    <string name="mixer_focus_lfe">Subwoofer</string>
+    <string name="mixer_focus_rear">Arka</string>
+    <string name="mixer_focus_surround">Surround</string>
+    <string name="mixer_focus_top_front">Üst ön</string>
+    <string name="mixer_focus_top_rear">Üst arka</string>
+    <string name="mixer_bus_name_hint">Yeniden adlandır</string>
+    <string name="mixer_bus_colour">Renk</string>
+    <string name="mixer_remove_bus">Kaldır</string>
+    <string name="mixer_effects">Efektler</string>
+    <string name="mixer_no_effects">Efekt yok</string>
+    <string name="mixer_add_effect">Efekt ekle</string>
+    <string name="mixer_effects_full">Efekt sınırına ulaşıldı</string>
+
+    <!-- effect slot -->
+    <string name="mixer_move_up">Yukarı taşı</string>
+    <string name="mixer_move_down">Aşağı taşı</string>
+    <string name="mixer_remove_effect">Kaldır</string>
+    <string name="mixer_slot_missing">Eksik efekt</string>
+    <string name="mixer_slot_missing_body">Modül kapalı veya kaldırılmış</string>
+    <string name="mixer_decay_whole">Sönümleme</string>
+    <string name="mixer_decay_bass">Bas</string>
+    <string name="mixer_decay_treble">Tiz</string>
+    <string name="mixer_decay_long">uzun</string>
+    <string name="mixer_problem_compile">Derleme hatası: %1$s</string>
+    <string name="mixer_problem_slow">Duraklatıldı (CPU sınırı)</string>
+    <string name="mixer_problem_numbers">Geçersiz çıkış sessize alındı</string>
+    <string name="mixer_problem_no_sample">\@sample bölümü eksik</string>
+    <string name="mixer_problem_memory">Bellek yetersiz</string>
+    <string name="mixer_problem_other">Efekt başlatılamadı</string>
+    <string name="mixer_problem_resume">Devam et</string>
+    <string name="mixer_edit_script">Betiği düzenle</string>
+    <string name="mixer_console_show">Konsol</string>
+    <string name="mixer_console_hide">Konsolu gizle</string>
+    <string name="mixer_console_empty">Çıktı yok</string>
+
+    <!-- add effect sheet -->
+    <string name="mixer_add_title">Efekt ekle</string>
+    <string name="mixer_add_scripts">Betikler</string>
+    <string name="mixer_new_script">Yeni betik</string>
+    <string name="mixer_open_script">.eel dosyası içe aktar</string>
+    <string name="mixer_from_module">%1$s</string>
+    <string name="mixer_script_unreadable">.eel dosyası açılamadı</string>
+
+    <!-- script editor -->
+    <string name="liveprog_page_title">Betik düzenleyici</string>
+    <string name="liveprog_name_hint">Betik adı</string>
+    <string name="liveprog_check">Kontrol et</string>
+    <string name="liveprog_apply">Uygula</string>
+    <string name="liveprog_builds">Tamam</string>
+    <string name="liveprog_save_file">Dışa aktar</string>
+    <string name="liveprog_saved">Kaydedildi</string>
+    <string name="liveprog_no_knobs">Kontrol yok</string>
+    <plurals name="liveprog_knobs_found">
+        <item quantity="one">%d kontrol</item>
+        <item quantity="other">%d kontrol</item>
+    </plurals>
+    <string name="liveprog_unsaved">Kaydedilmedi</string>
+</resources>

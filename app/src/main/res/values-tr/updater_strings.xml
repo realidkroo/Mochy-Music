@@ -78,7 +78,7 @@
     <string name="new_update">Yeni güncelleme</string>
     <string name="release_date_v">Yayınlanma: %1$s</string>
     <string name="update_size_v">Boyut: %1$s MB</string>
-    <string name="channel_switch_to_nightly">Gece sürümüne geç</string>
+    <string name="channel_switch_to_nightly">Nightly sürümüne geç</string>
     <string name="channel_switch_to_release">Kararlı sürüme geç</string>
     <string name="channel_release_waits">Daha yeni bir sürüm gerekir</string>
     <string name="channel_nightly_title">Yol\nDeğişikliği</string>

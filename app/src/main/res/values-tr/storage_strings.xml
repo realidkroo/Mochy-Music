@@ -30,6 +30,11 @@
     <string name="storage_clear_cache_title">Önbellek temizlensin mi?</string>
     <string name="storage_clear_cache_message">Akıştan saklanan şarkılar ve kaydedilen kapak resimleri silinir. Çaldıkça ve gezdikçe geri gelirler. Kütüphanen ve indirmelerin olduğu gibi kalır.</string>
     <string name="storage_clear_cache_action">Önbelleği temizle</string>
+    <string name="storage_clear_local_covers">Yerel şarkı kapaklarını temizle</string>
+    <string name="storage_local_covers_detail">Müzik dosyalarınızdan kaydedilen %1$s resim</string>
+    <string name="storage_clear_local_covers_title">Yerel şarkı kapaklarını temizlensinmi?</string>
+    <string name="storage_clear_local_covers_message">Mochy\'nin müzik dosyalarınızdan kaydettiği resimler silindi. Şarkılarınız ve orijinal dosyalar dokunulmadı. Bir şarkı çalındığında resmi geri gelir ve Kütüphane → Yerel → Yeniden Tara tümünü geri getirir.</string>
+    <string name="storage_clear_local_covers_action">Kapakları temizle</string>
     <string name="storage_manage_downloads">İndirmeleri yönet</string>
     <string name="storage_or">Veya</string>
     <string name="storage_downloads_place">İndirmelerin kaydedileceği yeri seç</string>
@@ -68,6 +73,11 @@
     <string name="storage_export_covers">Kapak resimleri</string>
     <string name="storage_export_lyrics">Şarkı sözleri</string>
     <string name="storage_export_pick">Bir klasör seç</string>
+    <string name="storage_export_destination">Kaydedilecek yer</string>
+    <string name="storage_export_to_card">%1$s\'e kaydet</string>
+    <string name="storage_export_card_detail">Bellek kartınızdaki mochy-preserve\'e kaydeder</string>
+    <string name="storage_export_pick_folder">Farklı klasör</string>
+    <string name="storage_export_pick_folder_detail">Bu telefonda veya bir hafıza kartında herhangi bir klasör seç</string>
     <string name="storage_export_progress">Dışa aktarılıyor… %2$d içinden %1$d</string>
     <string name="storage_export_starting">Şarkılar hazırlanıyor…</string>
     <string name="storage_export_failed">Dışa aktarma yarıda durdu. Seçtiğin klasörü kontrol edip tekrar dene.</string>

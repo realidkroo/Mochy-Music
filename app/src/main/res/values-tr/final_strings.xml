@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Clipboard labels -->
+    <string name="final_clipboard_streaming_link">Akış bağlantısı</string>
+    <string name="final_clipboard_room">Mochy oda kodu</string>
+
+    <!-- Account import -->
+    <string name="final_account_getting_ready">Hazırlanıyor…</string>
+    <string name="final_account_reading_library">%1$s kütüphanesi okunuyor…</string>
+    <string name="final_account_couldnt_read_library">%1$s kütüphanesi okunamadı.</string>
+    <string name="final_account_couldnt_read_library_generic">Kütüphane okunamadı.</string>
+    <string name="final_account_reading_playlist">\"%1$s\" okunuyor</string>
+    <string name="final_account_signed_out_while_reading">Okuma sırasında %1$s oturumunu kapattı. Tekrar giriş yap.</string>
+    <string name="final_account_couldnt_read_named">%1$s okunamadı.</string>
+    <string name="final_account_couldnt_read_those_playlists">Bu çalma listeleri okunamadı.</string>
+    <string name="final_account_couldnt_read_warning">Okunamadı: %1$s. Kalanı sorunsuz içe aktarılır.</string>
+    <string name="final_account_couldnt_read_playlists_on">%1$s üzerindeki çalma listelerin okunamadı.</string>
+    <string name="final_account_couldnt_read_playlists_generic">Çalma listelerin okunamadı.</string>
+    <string name="final_account_couldnt_read_playlist_named">\"%1$s\" okunamadı.</string>
+    <string name="final_account_couldnt_read_playlist_on">%2$s üzerindeki \"%1$s\" okunamadı.</string>
+    <string name="final_account_couldnt_read_playlist_from">%2$s kaynağından \"%1$s\" okunamadı.</string>
+    <string name="final_account_by_owner">oluşturan: %1$s</string>
+    <string name="final_account_liked_songs">Beğenilen Şarkılar</string>
+
+    <!-- Sync status labels -->
+    <string name="final_sync_starting">Eşitleme başlatılıyor…</string>
+    <string name="final_sync_liked_songs">Beğenilen şarkılar eşitleniyor</string>
+    <string name="final_sync_library_songs">Kütüphane şarkıları eşitleniyor</string>
+    <string name="final_sync_uploaded_songs">Yüklenen şarkılar eşitleniyor</string>
+    <string name="final_sync_liked_albums">Beğenilen albümler eşitleniyor</string>
+    <string name="final_sync_uploaded_albums">Yüklenen albümler eşitleniyor</string>
+    <string name="final_sync_artist_subs">Sanatçı abonelikleri eşitleniyor</string>
+    <string name="final_sync_playlists">Çalma listeleri eşitleniyor</string>
+    <string name="final_sync_youtube_history">YouTube geçmişi eşitleniyor</string>
+    <string name="final_sync_clearing">Eşitlenen içerik temizleniyor</string>
+
+    <!-- CSV and shared audio import -->
+    <string name="final_csv_no_songs_found">Şarkı bulunamadı. Dosya geçersiz olabilir veya eşleşen şarkı çıkmamış olabilir.</string>
+    <string name="final_shared_audio_import_failed">İçe aktarılamadı</string>
+    <plurals name="final_shared_audio_imported">
+        <item quantity="one">%1$d şarkı Mochy\'ye aktarıldı</item>
+        <item quantity="other">%1$d şarkı Mochy\'ye aktarıldı</item>
+    </plurals>
+
+    <!-- Bundled module zip checks -->
+    <string name="final_pack_bundled_not_found">Dosya bulunamadı</string>
+    <string name="final_pack_bundled_too_big">40 MB\'tan büyük</string>
+    <string name="final_pack_bundled_not_zip">Okunabilir bir zip değil</string>
+    <string name="final_pack_bundled_too_many_files">Çok fazla dosya içeriyor</string>
+    <string name="final_pack_bundled_unsafe_path">Güvensiz dosya yolu içeriyor: %1$s</string>
+    <string name="final_pack_bundled_code_inside">İçinde kod veya başka bir arşiv var: %1$s</string>
+    <string name="final_pack_bundled_unpacks_too_big">Açıldığında 160 MB\'ı aşıyor</string>
+    <string name="final_pack_bundled_manifest_too_big">manifest.json dosyası çok büyük</string>
+    <string name="final_pack_bundled_manifest_invalid">manifest.json geçerli bir json değil</string>
+    <string name="final_pack_bundled_no_manifest">manifest.json bulunmuyor</string>
+    <string name="final_pack_bundled_brings_code">Kendi kodunu getiriyor; bir paket yalnızca telefonda bulunan modülleri getirebilir</string>
+    <string name="final_pack_bundled_brings_link">Sunucu bağlantısı getiriyor; bir paket yalnızca telefonda bulunan modülleri getirebilir</string>
+
+    <!-- Shader security checks -->
+    <string name="final_shader_empty">shader boş</string>
+    <string name="final_shader_too_big">shader %1$d KB sınırını aşıyor</string>
+    <string name="final_shader_control_chars">shader geçersiz kontrol karakterleri içeriyor</string>
+    <string name="final_shader_directive">modül shader\'ında önişlemci yönergesine izin verilmiyor</string>
+    <string name="final_shader_unbounded_while">modül shader\'ında sınırsız while/do döngüsüne izin verilmiyor</string>
+    <string name="final_shader_too_many_loops">modül shader\'ında çok fazla döngü var (en fazla %1$d)</string>
+    <string name="final_shader_unbounded_for">modül shader\'ında sınırsız for döngüsüne izin verilmiyor</string>
+    <string name="final_shader_loop_bound">for döngüsü sınırı sandbox limitini aşıyor (%1$d)</string>
+    <string name="final_shader_too_many_samples">çok fazla shader örnekleme çağrısı (en fazla %1$d)</string>
+
+    <!-- Update size fallback -->
+    <string name="final_unknown_size">bilinmeyen boyut</string>
+
+    <!-- GL fallback and surface errors -->
+    <string name="final_gl_unavailable">Bu cihazda OpenGL ES 3.0 desteklenmiyor</string>
+    <string name="final_gl_compile_timeout">shader derlemesi zaman aşımına uğradı</string>
+    <string name="final_gl_compile_failed">derleme başarısız</string>
+    <string name="final_gl_link_failed">bağlama başarısız</string>
+    <string name="final_surface_engine_error">motor hatası</string>
+
+    <!-- Player and home style labels -->
+    <string name="final_home_style_mochyy">Mochyy</string>
+    <string name="final_home_style_listen_now">Şimdi dinle</string>
+    <string name="final_playlist_style_flow">Akış</string>
+    <string name="final_playlist_style_minimal">Minimal</string>
+    <string name="final_player_style_flagship">Amiral gemisi</string>
+    <string name="final_player_style_ipod">iPod</string>
+    <string name="final_player_style_poster">Afiş</string>
+    <string name="final_player_style_timeline">Zaman çizelgesi</string>
+    <string name="final_player_style_lyrics">Şarkı sözleri</string>
+    <string name="final_player_style_lyrics_stage">Şarkı sözü sahnesi</string>
+    <string name="final_player_style_bedside_clock">Komodin saati</string>
+    <string name="final_player_style_big_clock">Büyük saat</string>
+    <string name="final_player_style_bedside">Komodin</string>
+    <string name="final_player_style_module">Modül</string>
+    <string name="final_bottom_bar_stack">Yığın</string>
+
+    <!-- Safe app settings labels -->
+    <string name="final_safe_title_bottombar">Alt çubuk camı</string>
+    <string name="final_safe_title_dynamictheme">Dinamik tema</string>
+    <string name="final_safe_title_playerstyle">Oynatıcı stili</string>
+    <string name="final_safe_title_homestyle">Ana ekran stili</string>
+    <string name="final_safe_title_playliststyle">Çalma listesi stili</string>
+    <string name="final_safe_title_coverrounding">Kapak yuvarlatma</string>
+    <string name="final_safe_title_playerbackground">Oynatıcı arka planı</string>
+    <string name="final_safe_title_flagshipbackground">Amiral gemisi arka planı</string>
+    <string name="final_safe_title_animations">Animasyonlar</string>
+    <string name="final_safe_title_slimnavbar">İnce gezinme çubuğu</string>
+    <string name="final_safe_title_playernavbar">Oynatıcıda gezinme çubuğu</string>
+    <string name="final_safe_title_highrefreshrate">Yüksek yenileme hızı</string>
+    <string name="final_safe_title_lyricsglow">Şarkı sözü parlaması</string>
+    <string name="final_safe_title_floatinglyrics">Yüzen şarkı sözü balonu</string>
+    <string name="final_safe_title_carlyrics">Araç içi şarkı sözleri</string>
+    <string name="final_safe_title_youtubebackground">YouTube video arka planı</string>
+    <string name="final_safe_title_studioforvideos">Müzik kliplerinde stüdyo sesi</string>
+    <string name="final_safe_title_autoloadmore">Otomatik devam yükle</string>
+    <string name="final_safe_title_crossmixmode">Geçiş modu</string>
+    <string name="final_safe_title_hideupdatenotice">Güncelleme bildirimini gizle</string>
+    <string name="final_safe_title_lyricsorderoverride">Şarkı sözü sıralamasını geçersiz kıl</string>
+    <string name="final_safe_title_showartistdescription">Sanatçı açıklaması</string>
+    <string name="final_safe_title_showartistsubscribers">Sanatçı abone sayısı</string>
+    <string name="final_safe_title_showartistvideo">Sanatçı afişi hareketi</string>
+    <string name="final_safe_title_hiresoutput">Hi-res float çıkış</string>
+
+    <string name="final_safe_desc_blur">Uygulama genelinde buzlu cam ve arka plan bulanıklığı</string>
+    <string name="final_safe_desc_progressiveblur">Üst ve alt arayüzde yumuşak gradyan bulanıklık geçişi</string>
+    <string name="final_safe_desc_blurquality">Cam netliği ile performansı dengele</string>
+    <string name="final_safe_desc_blurstrength">Arka plan cam bulanıklık yarıçapı</string>
+    <string name="final_safe_desc_elementblur">Şarkı sözü satırlarında, geçişlerde ve açık menülerde bulanıklık</string>
+    <string name="final_safe_desc_bottombar">Buzlu cam veya etkin görünüm modülü shader\'ı</string>
+    <string name="final_safe_desc_pureblack">Gerçek AMOLED siyah yüzeyler</string>
+    <string name="final_safe_desc_dynamictheme">Uygulamayı mevcut kapak görseline göre renklendir</string>
+    <string name="final_safe_desc_playerstyle">Tam oynatıcı düzenini seç</string>
+    <string name="final_safe_desc_homestyle">Ana sekmenin üst düzeni</string>
+    <string name="final_safe_desc_playliststyle">Çalma listeleri ve albümler için başlık düzeni</string>
+    <string name="final_safe_desc_coverrounding">Albüm kapağı köşe yarıçapı</string>
+    <string name="final_safe_desc_playerbackground">Kontrollerin arkasındaki arka plan stili</string>
+    <string name="final_safe_desc_flagshipbackground">Amiral gemisi oynatıcı için arka plan stili</string>
+    <string name="final_safe_desc_animations">Arayüz hareketi ve akıcı geçişler</string>
+    <string name="final_safe_desc_animationspeed">Geçiş süresini ölçekle</string>
+    <string name="final_safe_desc_slimnavbar">Kompakt alt sekme hapı</string>
+    <string name="final_safe_desc_playerstatusbar">Açık oynatıcının üzerinde durum çubuğunu göster</string>
+    <string name="final_safe_desc_playernavbar">Açık oynatıcının altında sistem gezinme çubuğunu göster</string>
+    <string name="final_safe_desc_swipedownanywhere">Kapatmak için oynatıcının herhangi bir yerinden aşağı çek</string>
+    <string name="final_safe_desc_swipeupfollows">Mini oynatıcıyı başparmağınla akıcı şekilde sürükle</string>
+    <string name="final_safe_desc_highrefreshrate">Akıcı oynatıcı animasyonlarında 90/120 Hz kullan</string>
+    <string name="final_safe_desc_lyricsmotion">Etkin satırın nasıl hareket edeceği</string>
+    <string name="final_safe_desc_lyricsbloom">Etkin şarkı sözlerinde ek yumuşak parlama geçişi</string>
+    <string name="final_safe_desc_lyricssoftlight">Etkin olmayan şarkı sözlerini kapak tonlarıyla hafifçe renklendir</string>
+    <string name="final_safe_desc_lyricsglow">Söylenen kelimelerde parlama vurgusu</string>
+    <string name="final_safe_desc_lyricstextsize">Temel şarkı sözü satır boyutu</string>
+    <string name="final_safe_desc_lyricslinespacing">Şarkı sözü satırları arasındaki dikey boşluk</string>
+    <string name="final_safe_desc_floatinglyrics">Eşzamanlı şarkı sözlerini diğer uygulamaların üzerinde göster</string>
+    <string name="final_safe_desc_carlyrics">Söylenen şarkı sözü satırını Android Auto\'da göster</string>
+    <string name="final_safe_desc_romanizeasmain">Latinize edilmiş metni birincil şarkı sözü satırı olarak göster</string>
+    <string name="final_safe_desc_translatelyrics">Şarkı sözlerinin altında çevrilmiş satırları göster</string>
+    <string name="final_safe_desc_youtubecaptiontranslation">Yüklenen YouTube altyazı çevirilerini kullan</string>
+    <string name="final_safe_desc_synclyricstovideo">Şarkı sözü zaman damgalarını video girişleriyle hizala</string>
+    <string name="final_safe_desc_formatbadge">Şarkı adının yanında kodek rozeti göster</string>
+    <string name="final_safe_desc_formatsamplerate">Biçim rozetine örnekleme hızını dahil et</string>
+    <string name="final_safe_desc_animatedcanvas">Oynatıcıda döngüsel kapak hareketi</string>
+    <string name="final_safe_desc_canvaswifionly">Hareketli kapakları yalnızca Wi-Fi üzerinden akıt</string>
+    <string name="final_safe_desc_canvasbestquality">En yüksek çözünürlüklü hareketli kapakları tercih et</string>
+    <string name="final_safe_desc_youtubebackground">Oynatıcının arkasında eşleşen YouTube videosunu göster</string>
+    <string name="final_safe_desc_disablevideoautoplay">Müzik kliplerini otomatik oynatmak yerine kapak görselinde tut</string>
+    <string name="final_safe_desc_studioforvideos">Müzik klibi sesi yerine stüdyo yüklemesini tercih et</string>
+    <string name="final_safe_desc_videoquality">Müzik klipleri için tercih edilen çözünürlük</string>
+    <string name="final_safe_desc_skipsilence">Çalma sırasında sessiz boşlukları kırp</string>
+    <string name="final_safe_desc_audionormalization">Şarkılar arasındaki ses yüksekliğini dengele</string>
+    <string name="final_safe_desc_persistentqueue">Yeniden açılışta sırayı ve parçayı geri yükle</string>
+    <string name="final_safe_desc_persistentshuffle">Yeni sıralarda karışık çalmayı açık tut</string>
+    <string name="final_safe_desc_autoloadmore">Sıra bittiğinde radyoyu sürdür</string>
+    <string name="final_safe_desc_mixwithotherapps">Başka uygulamalar ses çalarken duraklatma</string>
+    <string name="final_safe_desc_resumeonbluetooth">Kulaklık bağlandığında otomatik çal</string>
+    <string name="final_safe_desc_pauseonmute">Medya sesi sıfıra indiğinde müziği duraklat</string>
+    <string name="final_safe_desc_keepplayingwhenclosed">Uygulama kaydırılarak kapatıldıktan sonra çalmaya devam et</string>
+    <string name="final_safe_desc_dontskiponfailure">Başarısız akışları atlamak yerine parçada kal</string>
+    <string name="final_safe_desc_keepscreenon">Oynatıcı açıkken ekranın kapanmasını önle</string>
+    <string name="final_safe_desc_crossmixmode">Parçalar arasında Crossmix veya çapraz geçiş</string>
+    <string name="final_safe_desc_skipblend">Manuel sonraki/önceki atlamalarda yumuşak çapraz geçiş</string>
+    <string name="final_safe_desc_offlinemode">Yalnızca indirilen ve önbelleğe alınan parçaları çal</string>
+    <string name="final_safe_desc_datasaver">Daha hafif ses kullan ve video/canvas\'ı duraklat</string>
+    <string name="final_safe_desc_datasavermobileonly">Veri tasarrufunu yalnızca hücresel ağlarda etkinleştir</string>
+    <string name="final_safe_desc_hideexplicit">Göz at ve sanatçılardan müstehcen şarkıları filtrele</string>
+    <string name="final_safe_desc_hidevideosongs">Sanatçı raflarından müzik kliplerini filtrele</string>
+    <string name="final_safe_desc_albumsfromlikedsongs">Beğenilen parçaların albümlerini Kütüphane\'de göster</string>
+    <string name="final_safe_desc_localautometadata">Yerel dosyaları kapak ve şarkı sözleriyle eşleştir</string>
+    <string name="final_safe_desc_hideupdatenotice">Güncelleme banner açılır pencerelerini bastır</string>
+    <string name="final_safe_desc_pausesearchhistory">Yeni aramaları kaydetmeyi durdur</string>
+    <string name="final_safe_desc_pauselistenhistory">Dinleme geçmişini kaydetmeyi durdur</string>
+    <string name="final_safe_desc_lyricsorderoverride">Sağlayıcı sırasına kesin olarak uy</string>
+    <string name="final_safe_desc_showartistdescription">Sanatçı sayfalarında sanatçı biyografisini göster</string>
+    <string name="final_safe_desc_showartistsubscribers">Sanatçı sayfalarında abone sayılarını göster</string>
+    <string name="final_safe_desc_showmonthlylisteners">Aylık dinleyici sayılarını göster</string>
+    <string name="final_safe_desc_showartistvideo">Sanatçı afişlerinde editoryal hareket oynat</string>
+    <string name="final_safe_desc_audioquality">Tercih edilen akış katmanı</string>
+    <string name="final_safe_desc_downloadquality">YouTube indirmeleri için kalite</string>
+    <string name="final_safe_desc_preferusbdac">Çalmayı bağlı bir USB DAC\'a yönlendir</string>
+    <string name="final_safe_desc_hiresoutput">Desteklenen çıkışlarda 24-bit hassasiyeti koru</string>
+    <string name="final_safe_desc_hifiresampler">Yüksek kaliteli sinc yeniden örnekleme kullan</string>
+    <string name="final_safe_desc_spatialaudio">Uzamsal ses işlemeyi etkinleştir</string>
+    <string name="final_safe_desc_musichaptics">Çalmaya senkronize dokunsal titreşim</string>
+
+    <string name="final_safe_opt_frosted">Buzlu</string>
+    <string name="final_safe_opt_2160p">2160p</string>
+    <string name="final_safe_opt_1440p">1440p</string>
+    <string name="final_safe_opt_1080p">1080p</string>
+    <string name="final_safe_opt_720p">720p</string>
+    <string name="final_safe_opt_480p">480p</string>
+    <string name="final_safe_opt_360p">360p</string>
+    <string name="final_safe_opt_dolby_atmos">Dolby Atmos</string>
+
+    <!-- Module account status labels -->
+    <string name="final_no_account_needed">Hesap gerekmiyor</string>
+    <string name="final_server_reachable">sunucuya erişilebilir</string>
+    <string name="final_servers_reachable_count">%1$d / %2$d sunucuya erişilebilir</string>
+
+    <!-- Remaining settings search aliases -->
+    <string name="final_settings_search_preload_whole_mobile">Mobil veride şarkının tamamı</string>
+    <string name="final_settings_search_preload_ahead_mobile">Mobil veride sıradaki şarkılar</string>
+    <string name="final_settings_search_preload_seconds_mobile">Mobil veride saniye</string>
+    <string name="final_settings_search_provider_order">Sağlayıcı sırası</string>
+    <string name="final_settings_search_page_module_manager">Modül Yöneticisi</string>
+</resources>

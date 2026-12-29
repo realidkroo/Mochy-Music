@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="module_category_special">Özel</string>
+    <string name="special_offer_title">%1$s özelini indirmek ister misiniz?</string>
+    <string name="special_offer_facts">%1$s · %2$s\'e kadar</string>
+    <string name="special_offer_download">İndir</string>
+    <string name="special_offer_downloading">İndiriliyor</string>
+    <string name="special_offer_retry">Tekrar dene</string>
+    <string name="special_offer_later">Şimdi değil</string>
+    <string name="special_offer_never">Asla</string>
+    <string name="special_failed_offline">İndirilemedi. İnternat bağlantını kontrol et</string>
+    <string name="special_failed_changed">Bu dosya Mochy\'nin beklediği dosya değildi, bu yüzden yüklenmedi.</string>
+</resources>

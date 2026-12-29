@@ -21,10 +21,12 @@
     <string name="devices_kind_tablet">Tablet</string>
     <string name="devices_kind_tv">TV</string>
     <string name="devices_kind_car">Araç</string>
+    <string name="devices_kind_computer">Bilgisayar</string>
     <string name="devices_ok">Tamam</string>
     <string name="devices_remote_control">Uzaktan kumandayı etkinleştir</string>
     <string name="devices_remote_control_tv_detail">Bu telefondan çal, atla ve ayarlarını değiştir</string>
     <string name="devices_remote_control_phone_detail">Her iki telefondan birbirinizde çal, atla ve ayarları değiştir</string>
+    <string name="devices_remote_control_computer_detail">Bu telefondan veya bilgisayardan birbirinizde çalın, atlayın ve ayarları değiştirin</string>
     <string name="devices_auto_control">Bağlandığında kontrolü al</string>
     <string name="devices_auto_control_detail">Üzerinde Mochy açılır açılmaz bu telefon onun kumandası olur</string>
     <string name="devices_stream_local">Yerel müziği bu cihazdan akıt</string>
@@ -63,6 +65,8 @@
     <string name="remote_previous">Önceki</string>
     <string name="remote_play_pause">Çal veya duraklat</string>
     <string name="remote_next">Sonraki</string>
+    <string name="remote_volume_down">Kısmayı aç</string>
+    <string name="remote_volume_up">Yükseltmeyi aç</string>
     <string name="remote_remove_from_queue">Kuyruktan kaldır</string>
     <string name="remote_settings_on">%1$s üzerindeki ayarlar</string>
     <string name="remote_settings_loading">Ayarı alınıyor…</string>
@@ -70,6 +74,7 @@
     <string name="remote_settings_retry">Tekrar dene</string>
     <string name="remote_setting_failed">Bu, %1$s üzerinde değiştirilemedi</string>
     <string name="remote_seconds">%1$d sn</string>
+    <string name="remote_settings_follow">Sen %1$s üzerinde kontrol sağlarken, buradaki ayarları değiştirmen orayı da değiştirir.</string>
     <string name="link_section_playback">Oynatma</string>
     <string name="link_section_audio_lab">Ses Laboratuvarı</string>
     <string name="link_section_youtube">YouTube</string>
@@ -101,4 +106,16 @@
     <string name="link_setting_studio_for_videos">Müzik videolarının stüdyo sürümünü çal</string>
     <string name="link_setting_data_saver">Veri tasarrufu</string>
     <string name="link_setting_player_style">Oynatıcı görünümü</string>
+    <string name="link_section_now_playing">Şimdi çalan</string>
+    <string name="link_setting_pause_on_mute">Sessize alındığında duraklat</string>
+    <string name="link_setting_remember_state">Sırayı hatırla</string>
+    <string name="link_setting_keep_shuffle">Karışık çalmayı açık tut</string>
+    <string name="link_setting_hide_explicit">Sansürsüz/müstehcen şarkıları gizle</string>
+    <string name="link_setting_lyrics_blur">Uzak şarkı sözü satırlarını bulanıklaştır</string>
+    <string name="link_setting_animated_covers">Hareketli kapaklar</string>
+    <string name="link_setting_animated_covers_best">En keskin hareketli kapaklar</string>
+    <string name="link_setting_video_background">Oynatıcının arkasında müzik klibi</string>
+    <string name="remote_menu_song_details">Şarkı ayrıntıları</string>
+    <string name="remote_menu_youtube_video">YouTube videosu</string>
+    <string name="remote_menu_high_quality_covers">Yüksek kaliteli kapaklar</string>
 </resources>

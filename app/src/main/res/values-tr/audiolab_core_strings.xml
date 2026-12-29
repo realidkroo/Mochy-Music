@@ -22,12 +22,22 @@
     <string name="lab_effects_and_more">%1$s ve %2$d tane daha</string>
     <string name="lab_effect_reverb">Yankı</string>
     <string name="lab_effect_loudness">Ses Yüksekliği</string>
+    <string name="lab_effect_normalization">Normalleştirme</string>
+    <string name="lab_effect_eight_d">8D Ses</string>
     <string name="lab_effect_spatial">Uzamsal</string>
     <string name="lab_effect_surround">Sarmal</string>
     <string name="lab_effect_mono">Mono</string>
     <string name="lab_effect_playback">Oynatma</string>
     <string name="lab_effect_volume">Ses düzeyi</string>
+    <string name="lab_effect_stage">3D Sims</string>
     <string name="lab_fx_on">AÇIK</string>
     <string name="lab_fx_position">%1$d / %2$d</string>
     <string name="lab_fx_and_other">ve %1$d tane daha</string>
+    <string name="preset_sheet_new">Yeni ön ayar</string>
+    <string name="preset_sheet_edit">Ön ayarı düzenle</string>
+    <string name="preset_sheet_name">Ön ayar adı</string>
+    <string name="preset_sheet_ok">TAMAM</string>
+    <string name="preset_sheet_taken">Bu isimle zaten bir ön ayarınız var</string>
+    <string name="preset_sheet_delete">Ön ayarı sil</string>
+    <string name="preset_delete_body">Artık tamamen gitmiş, ama şu anda sahip olduğun ses olduğu gibi kalıyor.</string>
 </resources>
