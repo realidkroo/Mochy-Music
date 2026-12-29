@@ -63,6 +63,7 @@ internal fun TerminalLyricsScreen(
     modifier: Modifier = Modifier,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
+    KeepLyricsScreenAwake(playerConnection)
     val viewModel: LyricsScreenViewModel = hiltViewModel()
 
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
