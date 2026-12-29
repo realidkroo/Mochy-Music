@@ -95,6 +95,8 @@ data class WatchEndpoint(
         const val MUSIC_VIDEO_TYPE_OMV = "MUSIC_VIDEO_TYPE_OMV"
         const val MUSIC_VIDEO_TYPE_UGC = "MUSIC_VIDEO_TYPE_UGC"
         const val MUSIC_VIDEO_TYPE_ATV = "MUSIC_VIDEO_TYPE_ATV"
+        // podcast episodes are audio shows, not music videos; YouTube gives them their own type
+        const val MUSIC_VIDEO_TYPE_PODCAST_EPISODE = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
     }
 }
 
@@ -117,6 +119,7 @@ data class BrowseEndpoint(
         const val MUSIC_PAGE_TYPE_USER_CHANNEL = "MUSIC_PAGE_TYPE_USER_CHANNEL"
         const val MUSIC_PAGE_TYPE_TRACK_LYRICS = "MUSIC_PAGE_TYPE_TRACK_LYRICS"
         const val MUSIC_PAGE_TYPE_TRACK_RELATED = "MUSIC_PAGE_TYPE_TRACK_RELATED"
+        const val MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE = "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE"
     }
 }
 
@@ -162,7 +165,13 @@ data class SongItem(
     val externalShareUrl: String? = null,
 ) : CatalogItem() {
     val isVideoSong: Boolean
-        get() = musicVideoType != null && musicVideoType != WatchEndpoint.MUSIC_VIDEO_TYPE_ATV
+        get() = musicVideoType != null &&
+            musicVideoType != WatchEndpoint.MUSIC_VIDEO_TYPE_ATV &&
+            musicVideoType != WatchEndpoint.MUSIC_VIDEO_TYPE_PODCAST_EPISODE
+
+    // podcast episodes play like songs but YouTube labels them so a player can show the show name
+    val isPodcastEpisode: Boolean
+        get() = musicVideoType == WatchEndpoint.MUSIC_VIDEO_TYPE_PODCAST_EPISODE
 
     override val shareLink: String
         get() = externalShareUrl.orEmpty()
@@ -226,6 +235,8 @@ data class SearchFilter(val value: String) {
         val FILTER_ARTIST = SearchFilter("EgWKAQIgAWoKEAkQChAFEAMQBA%3D%3D")
         val FILTER_FEATURED_PLAYLIST = SearchFilter("EgeKAQQoADgBagwQDhAKEAMQBRAJEAQ%3D")
         val FILTER_COMMUNITY_PLAYLIST = SearchFilter("EgeKAQQoAEABagoQAxAEEAoQCRAF")
+        // podcast episodes, the same param music.youtube.com sends for its Episodes chip
+        val FILTER_EPISODES = SearchFilter("EgWKAQJIAWoKEAkQChAFEAMQBA%3D%3D")
     }
 }
 
@@ -653,6 +664,15 @@ fun <T : CatalogItem> List<T>.filterExplicit(enabled: Boolean = true): List<T> =
 
 fun <T : CatalogItem> List<T>.filterVideoSongs(disableVideos: Boolean = false): List<T> =
     if (disableVideos) filterNot { it is SongItem && it.isVideoSong } else this
+
+/**
+ * search lists an episode as "air date • show", which parses as artist and album; this puts the show where
+ * the artist goes. the album goes away because a show isn't one
+ */
+fun List<CatalogItem>.withEpisodeShows(): List<CatalogItem> = map { item ->
+    val show = (item as? SongItem)?.takeIf { it.isPodcastEpisode }?.album
+    if (show == null) item else item.copy(artists = listOf(CatalogArtistRef(show.name)), album = null)
+}
 
 fun <T : CatalogItem> List<T>.filterYoutubeShorts(enabled: Boolean = false): List<T> =
     if (enabled) filterNot { (it is PlaylistItem && it.id.startsWith("SS")) || (it is SongItem && it.isLikelyShort) } else this

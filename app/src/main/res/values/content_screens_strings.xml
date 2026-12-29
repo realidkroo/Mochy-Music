@@ -81,6 +81,7 @@
     <string name="item_kind_playlist">Playlist</string>
     <string name="item_kind_video">Video</string>
     <string name="item_kind_song">Song</string>
+    <string name="item_kind_episode">Episode</string>
     <string name="search_category_all">All</string>
     <string name="search_category_music">Music</string>
     <string name="search_category_artist">Artist</string>
@@ -88,6 +89,8 @@
     <string name="search_category_video">Video</string>
     <string name="search_category_album">Album</string>
     <string name="search_category_playlist">Playlist</string>
+    <string name="search_category_podcasts">Podcasts</string>
+    <string name="search_category_episodes">Episodes</string>
     <string name="search_category_featured">Featured</string>
     <string name="search_users_sign_in">Sign in to Mochy Socials to search for users</string>
     <string name="search_users_sign_in_action">Open Socials</string>

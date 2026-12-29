@@ -5,6 +5,7 @@ package com.mochyy.mochymusic.models
 import androidx.compose.runtime.Immutable
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.module.catalog.WatchEndpoint.Companion.MUSIC_VIDEO_TYPE_ATV
+import com.mochyy.mochymusic.module.catalog.WatchEndpoint.Companion.MUSIC_VIDEO_TYPE_PODCAST_EPISODE
 import com.mochyy.mochymusic.db.entities.Song
 import com.mochyy.mochymusic.db.entities.SongEntity
 import com.mochyy.mochymusic.ui.utils.resize
@@ -31,7 +32,9 @@ data class MediaMetadata(
     val localUri: String? = null,
 ) : Serializable {
     val isVideoSong: Boolean
-        get() = musicVideoType != null && musicVideoType != MUSIC_VIDEO_TYPE_ATV
+        get() = musicVideoType != null &&
+            musicVideoType != MUSIC_VIDEO_TYPE_ATV &&
+            musicVideoType != MUSIC_VIDEO_TYPE_PODCAST_EPISODE
 
     data class Artist(
         val id: String?,
