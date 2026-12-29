@@ -42,7 +42,7 @@ import com.mochyy.mochymusic.ui.player.CoverDrop
 import com.mochyy.mochymusic.ui.player.CoverStage
 import com.mochyy.mochymusic.ui.player.HeldPart
 import com.mochyy.mochymusic.ui.player.PlayerLayoutTweaks
-import com.mochyy.mochymusic.ui.player.customize.coverArtBoxF
+import com.mochyy.mochymusic.ui.player.customize.coverCardF
 import kotlin.math.roundToInt
 
 /** 0..1 eased in and out, for the stretches of a move that run off one spring */
@@ -77,7 +77,7 @@ class StudioParts(
     private fun cardCover(): Rect? {
         val stage = coverStage ?: return null
         if (!fullCover || width > height || stage.fullness(null) >= 0.5f) return null
-        val box = coverArtBoxF(true, width, height, statusTop, density.density, tweaks?.controlsOffset() ?: 0f)
+        val box = coverCardF(width, height, statusTop, density.density, tweaks?.controlsOffset() ?: 0f)
         return Rect(box.x, box.y, box.x + box.width, box.y + box.height)
     }
 

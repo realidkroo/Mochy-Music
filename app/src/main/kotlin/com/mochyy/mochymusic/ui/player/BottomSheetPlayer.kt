@@ -132,7 +132,7 @@ import kotlin.math.roundToInt
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 
 // how far the controls are pulled up over the artwork, only for an edge to edge cover or the lift dragged the title back onto other covers
-internal val ControlsDrawShift = 64.dp
+internal val ControlsDrawShift = com.mochyy.mochymusic.ui.player.customize.FullCoverLiftDp.dp
 
 /** Small upward nudge for the seek bar and its timestamps, so they sit off the controls below. */
 internal val SeekBarLift = 6.dp

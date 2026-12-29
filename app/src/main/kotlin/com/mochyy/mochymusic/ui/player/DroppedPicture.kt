@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.painter.Painter
 import coil3.compose.rememberAsyncImagePainter
 import com.mochyy.mochymusic.ui.player.customize.CoverPlace
+import com.mochyy.mochymusic.ui.player.customize.TurnedStretch
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -65,7 +66,7 @@ internal fun DroppedPicture(
             place.set(baseW, baseH, left, top, right - left, bottom - top, pulled)
             // a pixel under the picture, or the soft edges of the two cuts let the background through between them
             clipRect(top = top, bottom = place.seam + 1f) {
-                withTransform({ scale(1f, -1f, Offset(0f, place.seam)) }) {
+                withTransform({ scale(1f, -TurnedStretch, Offset(0f, place.seam)) }) {
                     drawAt(painter, place.left, place.top, place.width, place.height)
                 }
                 if (soft != null) mesh.draw(this, soft, place, top)
@@ -89,7 +90,7 @@ private class SoftTopMesh {
         val room = (place.seam - top) * SoftFullAt
         if (room <= 0f) return
         for (row in 0..SoftRows) {
-            val y = 2f * place.seam - (place.top + place.height * row / SoftRows)
+            val y = place.seam - (place.top + place.height * row / SoftRows - place.seam) * TurnedStretch
             val t = ((place.seam - y) / room).coerceIn(0f, 1f)
             val alpha = (t * t * (3f - 2f * t) * 255f).roundToInt()
             val colour = android.graphics.Color.argb(alpha, 255, 255, 255)

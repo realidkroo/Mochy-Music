@@ -143,6 +143,8 @@ import com.mochyy.mochymusic.ui.player.flagship.CoverMelt
 import com.mochyy.mochymusic.ui.player.flagship.FollowPicture
 import com.mochyy.mochymusic.ui.player.customize.coverArtBox
 import com.mochyy.mochymusic.ui.player.customize.coverArtBoxF
+import com.mochyy.mochymusic.ui.player.customize.coverCardF
+import com.mochyy.mochymusic.ui.player.customize.stageInset
 import com.mochyy.mochymusic.ui.player.customize.usesBoxedStage
 import com.mochyy.mochymusic.ui.player.customize.isDisc
 import com.mochyy.mochymusic.ui.component.ChromeHighlightColor
@@ -221,6 +223,8 @@ private class MorphEndpointsPx(
     val miniHeightPx: Float,
     val fullHeightPx: Float,
     val boxedStage: Boolean,
+    // what a boxed cover keeps clear at each side, dp
+    val stageInset: Float,
     val growLate: Boolean,
     val statusTopPx: Float,
     val dpPx: Float,
@@ -236,7 +240,7 @@ private class MorphEndpointsPx(
     fun cardArt(): FloatArray {
         val offset = coverOffset()
         if (offset != cardAt) {
-            val box = coverArtBoxF(true, fullWidthPx, fullHeightPx, statusTopPx, dpPx, offset)
+            val box = coverCardF(fullWidthPx, fullHeightPx, statusTopPx, dpPx, offset)
             card[0] = box.x
             card[1] = box.y
             card[2] = box.width
@@ -268,7 +272,7 @@ private class MorphEndpointsPx(
             out[3] = fullArtHeightPx
             return
         }
-        val box = coverArtBoxF(boxedStage, fullWidthPx, fullHeightPx, statusTopPx, dpPx, offset)
+        val box = coverArtBoxF(boxedStage, fullWidthPx, fullHeightPx, statusTopPx, dpPx, offset, inset = stageInset)
         out[0] = box.x
         out[1] = box.y
         out[2] = box.width
@@ -686,6 +690,7 @@ fun MorphingCover(
                 miniHeightPx = endpoints.miniHeight.toPx(),
                 fullHeightPx = endpoints.fullHeight.toPx(),
                 boxedStage = coverStyle.usesBoxedStage,
+                stageInset = coverStyle.stageInset,
                 growLate = coverStyle != PlayerCoverStyle.EDGE_TO_EDGE,
                 statusTopPx = statusBarTop.toPx(),
                 dpPx = density.density,

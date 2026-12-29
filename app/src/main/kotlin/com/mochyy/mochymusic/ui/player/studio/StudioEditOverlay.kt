@@ -89,6 +89,7 @@ import com.mochyy.mochymusic.ui.component.SeekBarTrack
 import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.customize.PlayerBackgroundPreview
 import com.mochyy.mochymusic.ui.player.customize.coverArtBox
+import com.mochyy.mochymusic.ui.player.customize.coverCard
 import com.mochyy.mochymusic.ui.player.customize.displayName
 import com.mochyy.mochymusic.ui.player.customize.isDisc
 import com.mochyy.mochymusic.ui.player.styles.Responsive
@@ -230,7 +231,8 @@ internal fun StudioTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(statusTop + 92.dp)
-                .graphicsLayer { alpha = (1f - studio.backdrop.value * studio.cover.value).coerceIn(0f, 1f) },
+                // gone in the cover editor: a second look at the plain cover hid the frost its pulled down top has in the player
+                .graphicsLayer { alpha = (1f - studio.cover.value).coerceIn(0f, 1f) },
         )
         val progressiveBar = com.mochyy.mochymusic.ui.component.rememberProgressiveBlur()
         Box(
@@ -339,6 +341,9 @@ private fun CoverEditor(
         landscape || isCard -> PlayerCoverStyle.SQUARED
         else -> style
     }
+    // that square stands where the full cover's higher controls leave room for it, not where the squared style's does
+    fun placeOf(style: PlayerCoverStyle) =
+        if (style == PlayerCoverStyle.EDGE_TO_EDGE && drawnAs(style) != style) coverCard(maxW, maxH, statusTop, coverOffset) else coverArtBox(style, maxW, maxH, statusTop, coverOffset)
     val pulledDown: ((Float) -> Float)? = parts.coverDrop?.takeIf { !landscape }?.let { drop -> { _ -> drop.now() } }
 
     Box(
@@ -425,7 +430,7 @@ private fun CoverEditor(
                         val r = com.mochyy.mochymusic.ui.player.flagship.landscapeCoverBounds(style, maxW, maxH, startInset)
                         com.mochyy.mochymusic.ui.player.customize.CoverArtBox(r.left.dp, r.top.dp, r.width.dp, r.height.dp)
                     } else {
-                        coverArtBox(style, maxW, maxH, statusTop, coverOffset)
+                        placeOf(listed)
                     }
                 }
                 Box(
@@ -476,7 +481,7 @@ private fun CoverEditor(
                                 val r = com.mochyy.mochymusic.ui.player.flagship.landscapeCoverBounds(shownCover, maxW, maxH, startInset)
                                 com.mochyy.mochymusic.ui.player.customize.CoverArtBox(r.left.dp, r.top.dp, r.width.dp, r.height.dp)
                             } else {
-                                coverArtBox(shownCover, maxW, maxH, statusTop, coverOffset)
+                                placeOf(coverStyle)
                             }
                         }
                         Box(Modifier.offset(box.x, box.y).size(box.width, box.height)) {

@@ -1124,9 +1124,9 @@ private fun BoxScope.HeroBlurBand(
                     navTransition.targetState != androidx.compose.animation.EnterExitState.Visible))
         }
     }
-    // one layer per band at the resolution the blur picks for its radius, with the mask inside the blur's effect, on high with android 13+ one pass grows the blur because a faded fixed blur bloomed
+    // one layer per band at the resolution the blur picks for its radius, with the mask inside the blur's effect, on medium and high with android 13+ one pass grows the blur because a faded fixed blur bloomed
     val smooth = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
-        LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.HIGH
+        LocalBlurQuality.current.growsBlur
     DownscaledBlur(
         radius = { BlurEffectCache.effectiveRadius(radius) },
         tileMode = Shader.TileMode.CLAMP,

@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.mochyy.mochymusic.constants.BlurQuality
 import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.max
@@ -139,14 +140,15 @@ private class BandPlan {
     private var length = -1f
     private var radius = -1f
     private var ramp = -1f
-    private var low = false
+    private var quality = BlurQuality.HIGH
 
-    fun update(length: Float, radius: Float, ramp: Float, low: Boolean) {
-        if (length == this.length && radius == this.radius && ramp == this.ramp && low == this.low) return
+    fun update(length: Float, radius: Float, ramp: Float, quality: BlurQuality) {
+        if (length == this.length && radius == this.radius && ramp == this.ramp && quality == this.quality) return
         this.length = length
         this.radius = radius
         this.ramp = ramp
-        this.low = low
+        this.quality = quality
+        val low = quality == BlurQuality.LOW
         val rampLength = max(ramp * length, 1f)
         fun radiusAt(a: Float): Float {
             val t = (a / rampLength).coerceIn(0f, 1f)
@@ -162,7 +164,12 @@ private class BandPlan {
         count = 1
         starts[0] = 0f
         // low draws the whole ramp at the resolution its strongest end needs: one capture, and the soft start sits under the mask's fade
-        ks[0] = glassDownscale(if (low) radius else 0f, low)
+        ks[0] = when (quality) {
+            BlurQuality.LOW -> glassDownscale(radius, quality)
+            // half the size already at the sharp end, so a medium blur is two small pictures at most where high's is three
+            BlurQuality.MEDIUM -> 2
+            BlurQuality.HIGH -> 1
+        }
         if (!low) for (step in StepRadii) {
             if (count == MaxBands || step >= radius) break
             val at = (rampLength * sqrt(step / radius) / BandGrid).roundToInt() * BandGrid
@@ -247,7 +254,7 @@ internal fun ProgressiveBlurBands(
     val currentOffscreen by rememberUpdatedState(offscreen)
     val currentObscured by rememberUpdatedState(obscured)
     val currentDraw by rememberUpdatedState(draw)
-    val low = LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.LOW
+    val quality = LocalBlurQuality.current
     val graphicsContext = LocalGraphicsContext.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     // allocate band layers lazily on first blur pass so single-band bars never allocate extra copy layers
@@ -306,7 +313,7 @@ internal fun ProgressiveBlurBands(
                         r <= 12f -> (r / 2f).roundToInt().coerceAtLeast(1) * 2f
                         else -> (r / 4f).roundToInt().coerceAtLeast(3) * 4f
                     }
-                    plan.update(length, maxRadius, ramp, low)
+                    plan.update(length, maxRadius, ramp, quality)
                     val isOffscreen = currentOffscreen?.invoke() == true
 
                     for (i in 0 until plan.count) {
@@ -338,7 +345,7 @@ internal fun ProgressiveBlurBands(
                         layer.clip = true
                         layer.compositingStrategy = if (isOffscreen) LayerCompositing.Offscreen else LayerCompositing.Auto
 
-                        val singleFullBand = low ||
+                        val singleFullBand = quality == BlurQuality.LOW ||
                             (plan.count == 1 && band.captureStart <= 0f && band.captureEnd >= length && band.start <= 0f && band.end >= length)
                         if (singleFullBand) {
                             layer.pivotOffset = Offset.Zero

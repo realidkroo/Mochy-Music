@@ -10,6 +10,9 @@ private const val KeptAtMost = 0.8f
 // on a screen wider than its cover is tall there's little to win, so a fifth of the cover is as far as it goes
 private const val DropAtLeast = 0.2f
 
+/** the part turned over above the line is drawn this much taller, so it runs on like melted glass and never reads as a plain mirror */
+internal const val TurnedStretch = 1.35f
+
 /** how far the full cover's top can be pulled down in a cover [region] tall and [width] wide */
 internal fun coverDropMax(width: Float, region: Float): Float = max(region - width * KeptAtMost, region * DropAtLeast)
 

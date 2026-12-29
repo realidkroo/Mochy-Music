@@ -28,6 +28,7 @@ import com.mochyy.mochymusic.ui.component.glassNodeHeight
 import com.mochyy.mochymusic.ui.component.glassNodeWidth
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.ui.player.customize.CoverPlace
+import com.mochyy.mochymusic.ui.player.customize.TurnedStretch
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -105,7 +106,7 @@ internal class LiveCoverFrame(
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !glassNodeHasContent(node)) return@drawWithContent
             clipRect(bottom = seam + 1f) {
                 withTransform({
-                    scale(1f, -1f, Offset(0f, seam))
+                    scale(1f, -TurnedStretch, Offset(0f, seam))
                     translate(at.left, at.top)
                     scale(at.width / glassNodeWidth(node), at.height / glassNodeHeight(node), Offset.Zero)
                 }) { drawIntoCanvas { it.nativeCanvas.drawGlassNode(node) } }

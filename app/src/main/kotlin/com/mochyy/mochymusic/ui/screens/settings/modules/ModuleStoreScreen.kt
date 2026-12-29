@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.lazy.rememberLazyListState
-import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.ui.component.BlurEffectCache
 import com.mochyy.mochymusic.ui.component.DownscaledBlur
 import com.mochyy.mochymusic.ui.component.LocalBlurQuality
@@ -224,8 +223,8 @@ fun ModuleStoreScreen(navController: NavController, post: String, viewModel: Mod
 private fun StoreBannerArt(picture: String?) {
     val recorded = rememberGraphicsLayer()
     val blur = rememberElementBlurAvailable()
-    // high quality on android 13+ grows the blur toward the bottom in one pass; a faded fixed blur bloomed around bright parts
-    val smooth = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && LocalBlurQuality.current == BlurQuality.HIGH
+    // medium and high on android 13+ grow the blur toward the bottom in one pass; a faded fixed blur bloomed around bright parts
+    val smooth = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && LocalBlurQuality.current.growsBlur
     Box(
         Modifier
             .fillMaxSize()

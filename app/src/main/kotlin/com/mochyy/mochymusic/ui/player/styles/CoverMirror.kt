@@ -36,7 +36,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.constants.DisableBlurKey
 import com.mochyy.mochymusic.modules.skin.SkinMirror
 import com.mochyy.mochymusic.ui.component.DownscaledBlur
@@ -112,7 +111,7 @@ internal class CoverMirror {
 internal fun rememberLiveMirror(preview: Boolean): Boolean {
     val (blurOff) = rememberPreference(DisableBlurKey, defaultValue = false)
     return !preview && !blurOff && !LookTheme.noBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        LocalBlurQuality.current == BlurQuality.HIGH
+        LocalBlurQuality.current.growsBlur
 }
 
 /** how the sharp cover ends over its mirror: at once where the copy under it is still sharp too, over a long stretch where the copy is blurred all over */

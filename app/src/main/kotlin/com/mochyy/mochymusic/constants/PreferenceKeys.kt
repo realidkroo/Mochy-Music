@@ -1492,10 +1492,15 @@ val HideAudioQualityBadgeKey = booleanPreferencesKey("hideAudioQualityBadge")
 
 val DisableBlurKey = booleanPreferencesKey("disableBlur")
 
-// how much work the glass blur does, low is the lighter glass from before 8.1 that blurs only what's right under the bar with no grain and a lower resolution backdrop, high is the newer frosted glass
+// how much work the glass blur does, low is the lighter glass from before 8.1 that blurs only what's right under the bar with no grain and a lower resolution backdrop, high is the newer frosted glass, medium is high's look with less blur drawn at a lower resolution
 val BlurQualityKey = stringPreferencesKey("blurQuality")
 
-enum class BlurQuality { LOW, HIGH }
+enum class BlurQuality {
+    LOW, MEDIUM, HIGH;
+
+    /** blurs that grow along their way in one pass, where low fades a single even one in */
+    val growsBlur: Boolean get() = this != LOW
+}
 
 // the glass of the nav bar and the mini player; a look module can swap mochy's frost for a glass shader it brings itself
 val ChromeGlassStyleKey = stringPreferencesKey("chromeGlassStyle")

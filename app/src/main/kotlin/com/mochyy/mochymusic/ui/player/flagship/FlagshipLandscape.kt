@@ -103,7 +103,6 @@ import coil3.toBitmap
 import com.mochyy.mochymusic.LocalAppContentObscured
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.constants.BlurStrengthPxKey
 import com.mochyy.mochymusic.constants.PlayerBackgroundStyle
 import com.mochyy.mochymusic.constants.PlayerCoverStyle
@@ -1206,7 +1205,7 @@ private fun BoxScope.LandscapeCoverFrost(
     val progressiveEnabled = rememberProgressiveBlur()
     val (blurStrengthPx) = rememberPreference(BlurStrengthPxKey, defaultValue = 25f)
     val smooth = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        LocalBlurQuality.current == BlurQuality.HIGH &&
+        LocalBlurQuality.current.growsBlur &&
         progressiveEnabled
     val radiusPx = with(LocalDensity.current) { LandscapeFrostRadius.toPx() }
     val frostStart = (coverWidth * (1f - fadeShare - LandscapeFrostLead)).coerceAtLeast(0.dp)
@@ -1313,7 +1312,7 @@ private fun BoxScope.LyricsBand(
     val blurShown by remember { derivedStateOf { glassState != null && pageProgress() > 0.001f && retractProgress() < 0.995f } }
     if (blurShown && glassState != null) {
         val smooth = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            LocalBlurQuality.current == BlurQuality.HIGH &&
+            LocalBlurQuality.current.growsBlur &&
             rememberProgressiveBlur()
         var position by remember { mutableStateOf(Offset.Zero) }
         DownscaledBlur(

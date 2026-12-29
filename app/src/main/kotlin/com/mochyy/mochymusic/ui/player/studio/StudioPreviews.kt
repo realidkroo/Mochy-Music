@@ -56,6 +56,7 @@ import com.mochyy.mochymusic.ui.player.SongInfoRow
 import com.mochyy.mochymusic.ui.player.customize.DiscCoverStack
 import com.mochyy.mochymusic.ui.player.customize.PlayerBackgroundPreview
 import com.mochyy.mochymusic.ui.player.customize.coverArtBox
+import com.mochyy.mochymusic.ui.player.customize.coverCard
 import com.mochyy.mochymusic.ui.player.customize.isDisc
 import com.mochyy.mochymusic.ui.player.models.TrackInfo
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -201,7 +202,7 @@ internal fun FlagshipPreview(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        val box = coverArtBox(coverStyle, maxWidth, maxHeight, statusTop)
+        val box = if (isCard && !turntable) coverCard(maxWidth, maxHeight, statusTop) else coverArtBox(coverStyle, maxWidth, maxHeight, statusTop)
         val density = LocalDensity.current
         val pulled: (Float) -> Float = { width -> with(density) { minOf(coverDrop.dp.toPx(), coverDropMax(width, box.height.toPx())) } }
         Box(
@@ -252,7 +253,7 @@ internal fun FlagshipPreview(
                     .padding(bottom = belowControls + TurntableControlsLift),
             )
         } else {
-            val drawShift = if (edgeToEdge) ControlsDrawShift else 0.dp
+            val drawShift = if (edgeToEdge || isCard) ControlsDrawShift else 0.dp
             val transportGap = (maxHeight * 0.19f - 37.dp - belowControls + TransportGapAboveRow + drawShift) / 2f
             val transportSpacer = (transportGap - SeekBarLift - drawShift).coerceAtLeast(0.dp)
             val buttonsLift = (transportSpacer + SeekBarLift + drawShift - transportGap.coerceAtLeast(0.dp)) / 2f

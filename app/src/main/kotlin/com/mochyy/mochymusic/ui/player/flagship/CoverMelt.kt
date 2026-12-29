@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.util.lerp
 import com.mochyy.mochymusic.ui.player.CarouselPictures
 import com.mochyy.mochymusic.ui.player.SongCarousel
 import kotlin.math.roundToInt
@@ -24,21 +25,27 @@ private const val MeltFull = 0.535f
 private const val MeltHold = 0.62f
 private const val MeltEased = 0.8f
 
-// nearly solid, so the title, the buttons and the seek bar lie on one calm colour whatever the picture has there
+// nearly solid under a flat frost, so the title, the buttons and the seek bar lie on one calm colour whatever the picture has there
 private const val MeltStrength = 0.88f
 private const val MeltLow = 0.6f
+
+// under the growing frost the picture stays alive and only gets tinted, more of it the more white the cover has there
+private const val TintStrength = 0.36f
+private const val TintGlaring = 0.74f
+private const val TintLow = 0.18f
+private const val TintLowGlaring = 0.5f
 
 // steps of the rise, an s-curve so there's no line where it starts
 private const val RiseSteps = 12
 
-private fun meltStops(colour: Color): Array<Pair<Float, Color>> {
+private fun meltStops(colour: Color, strength: Float, eased: Float): Array<Pair<Float, Color>> {
     fun at(screen: Float) = (screen - MeltTop) / (1f - MeltTop)
     val rise = Array(RiseSteps + 1) { i ->
         val t = i / RiseSteps.toFloat()
-        at(MeltTop + (MeltFull - MeltTop) * t) to colour.copy(alpha = MeltStrength * t * t * (3f - 2f * t))
+        at(MeltTop + (MeltFull - MeltTop) * t) to colour.copy(alpha = strength * t * t * (3f - 2f * t))
     }
-    val low = colour.copy(alpha = MeltLow)
-    return rise + arrayOf(at(MeltHold) to colour.copy(alpha = MeltStrength), at(MeltEased) to low, 1f to low)
+    val low = colour.copy(alpha = eased)
+    return rise + arrayOf(at(MeltHold) to colour.copy(alpha = strength), at(MeltEased) to low, 1f to low)
 }
 
 // the cover's lower end melting into its own colour, on its cover's page so a swipe slides it in and out with the cover; lies under the frost, which smooths it further
@@ -54,6 +61,7 @@ fun CoverMelt(
     offsetProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
 ) {
+    val tintsOnly = rememberLiveFrost()
     CarouselPictures(
         carousel = carousel,
         fallbackUrl = playingUrl,
@@ -63,12 +71,12 @@ fun CoverMelt(
             .offset { IntOffset(0, (maxHeight.toPx() * MeltTop + offsetProvider()).roundToInt()) },
     ) { url, _ ->
         // a flat colour has nothing to shift for depth, so it keeps the page's own place
-        MeltPage(url = url, live = if (url == playingUrl) live else null, alpha = alpha)
+        MeltPage(url = url, live = if (url == playingUrl) live else null, tintsOnly = tintsOnly, alpha = alpha)
     }
 }
 
 @Composable
-private fun MeltPage(url: String?, live: AmbientColors?, alpha: () -> Float) {
+private fun MeltPage(url: String?, live: AmbientColors?, tintsOnly: Boolean, alpha: () -> Float) {
     // the playing song's colours are already followed, only a neighbour needs its own
     val colors = if (live != null) {
         live
@@ -81,7 +89,10 @@ private fun MeltPage(url: String?, live: AmbientColors?, alpha: () -> Float) {
         modifier = Modifier
             .fillMaxSize()
             .drawWithCache {
-                val melt = Brush.verticalGradient(*meltStops(colors.tone(ToneMelt)))
+                val glare = colors.glare().coerceIn(0f, 1f)
+                val strength = if (tintsOnly) lerp(TintStrength, TintGlaring, glare) else MeltStrength
+                val eased = if (tintsOnly) lerp(TintLow, TintLowGlaring, glare) else MeltLow
+                val melt = Brush.verticalGradient(*meltStops(colors.tone(ToneMelt), strength, eased))
                 onDrawBehind {
                     val a = alpha().coerceIn(0f, 1f)
                     if (a > 0.004f) drawRect(melt, alpha = a)

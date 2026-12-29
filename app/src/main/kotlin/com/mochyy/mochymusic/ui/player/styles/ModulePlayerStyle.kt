@@ -774,9 +774,9 @@ private val CoverFootFade = androidx.compose.ui.graphics.Brush.verticalGradient(
 // the lower half of a bleeding cover again, blurred more the lower it goes and easing out at the very bottom, so the art frosts into the player instead of just fading
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.CoverFootBlur(layer: androidx.compose.ui.graphics.layer.GraphicsLayer) {
-    // high quality on android 13+ grows the blur in one pass; elsewhere it's the cheaper fixed blur under the same mask
+    // medium and high on android 13+ grow the blur in one pass; elsewhere it's the cheaper fixed blur under the same mask
     val smooth = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
-        com.mochyy.mochymusic.ui.component.LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.HIGH
+        com.mochyy.mochymusic.ui.component.LocalBlurQuality.current.growsBlur
     com.mochyy.mochymusic.ui.component.DownscaledBlur(
         radius = { com.mochyy.mochymusic.ui.component.BlurEffectCache.effectiveRadius(34f) },
         tileMode = android.graphics.Shader.TileMode.CLAMP,
