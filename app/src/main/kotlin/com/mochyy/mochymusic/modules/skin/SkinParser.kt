@@ -770,5 +770,5 @@ internal object SkinParser {
     val PageUniforms = setOf("size", "time", "density", "touch", "pressed", "accent")
     // what mochy hands every glass shader itself
     private val LabelKey = Regex("[A-Za-z][A-Za-z0-9]{0,23}")
-    val MochyUniforms = setOf("content", "size", "margin", "radius", "density", "quality", "chrome", "accent", "kind", "pill", "pillShown", "pillLift", "press", "pull", "tabCount", "tabRow")
+    val MochyUniforms = setOf("content", "size", "margin", "radius", "density", "quality", "chrome", "accent", "kind", "pill", "pillShown", "pillLift", "press", "pull", "tabCount", "tabRow", "morph")
 }

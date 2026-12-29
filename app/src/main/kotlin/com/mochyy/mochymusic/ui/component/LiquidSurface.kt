@@ -244,6 +244,7 @@ internal fun LiquidSurface(
     obscured: (() -> Boolean)? = null,
     kind: (() -> Float)? = null,
     blurShare: (() -> Float)? = null,
+    morph: (() -> Float)? = null,
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     ModuleChromeGlass(
@@ -259,5 +260,6 @@ internal fun LiquidSurface(
         blurDp = blurDp,
         kind = kind,
         blurShare = blurShare,
+        morph = morph,
     )
 }

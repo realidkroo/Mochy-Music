@@ -429,6 +429,21 @@ class SkinParserTest {
     }
 
     @Test
+    fun `a cover can have a frosted top, plain or with its own numbers kept in range`() {
+        val text = """
+            { "id": "p", "name": "P",
+              "player": { "blocks": [
+                { "type": "cover", "top": true },
+                { "type": "cover", "top": { "blur": 900, "to": 0.02, "shade": 0.4 } },
+                { "type": "cover", "top": false },
+                { "type": "cover" }
+              ] } }
+        """
+        val tops = skin(text)!!.player!!.blocks.map { (it as SkinBlock.Cover).top }
+        assertEquals(listOf(SkinCoverTop(), SkinCoverTop(blur = 80f, to = 0.1f, shade = 0.4f), null, null), tops)
+    }
+
+    @Test
     fun `a cover takes its own size, ratio and moving media, and a live cover background sits on the blurred cover`() {
         val text = """
             { "id": "p", "name": "P",

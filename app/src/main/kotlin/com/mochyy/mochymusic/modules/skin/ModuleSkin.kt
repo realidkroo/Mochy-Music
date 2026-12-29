@@ -624,6 +624,10 @@ data class SkinMirror(
     fun blurFor(values: Map<String, String>): Float = (blurBy?.let { values[it]?.toFloatOrNull() } ?: blur).coerceIn(4f, 80f)
 }
 
+/** a frosted top edge for words that stand on the cover: [blur] at its widest in dp, [to] is how far down the cover it reaches, [shade] how dark it gets there on a white picture */
+@Immutable
+data class SkinCoverTop(val blur: Float = 34f, val to: Float = 0.34f, val shade: Float = 0.56f)
+
 @Immutable
 sealed interface SkinBlock {
     /** [size] is its share of the width unless [width] or [height] fix it in dp, [aspect] is width over height, [fit] shows all of a picture or video that isn't its shape, [media] moves over the picture, [effect] is the module's shader over all of it */
@@ -643,6 +647,7 @@ sealed interface SkinBlock {
         val effect: SkinShaderSource? = null,
         val bleed: Boolean = false,
         val mirror: SkinMirror? = null,
+        val top: SkinCoverTop? = null,
     ) : SkinBlock
     data class Title(val text: SkinText) : SkinBlock
     data class Artist(val text: SkinText) : SkinBlock

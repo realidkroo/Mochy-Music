@@ -665,7 +665,7 @@ private fun SkinCover(block: SkinBlock.Cover, context: SkinContext, modifier: Mo
     }
     // on the player it leaves for the pages, on a page it's where that one lands
     val pages = LocalPlayerPages.current.takeIf { !context.preview && !context.lockScreen && context.page == null && context.layout.id != "mini" }
-    val flyLayer = bleedLayer ?: if (pages != null) androidx.compose.ui.graphics.rememberGraphicsLayer() else null
+    val flyLayer = bleedLayer ?: if (pages != null || block.top != null) androidx.compose.ui.graphics.rememberGraphicsLayer() else null
     val liveMirror = mirrorLook != null && rememberLiveMirror(context.preview)
     val melts = remember(mirrorLook, liveMirror, block.bleed) { if (!block.bleed) null else mirrorLook?.let { it.from..(it.from + if (liveMirror) 0.06f else 0.32f).coerceAtMost(1f) } ?: (0.62f..0.93f) }
     val cornerPx = with(LocalDensity.current) { slotCorner.toPx() }
@@ -764,7 +764,10 @@ private fun SkinCover(block: SkinBlock.Cover, context: SkinContext, modifier: Mo
                 .drawBehind { drawLayer(bleedLayer) },
         )
     }
-    if (mirror != null) CoverTopShade(mirror, Modifier.matchParentSize())
+    when {
+        block.top != null && flyLayer != null -> CoverTopBlur(block.top, flyLayer, context)
+        mirror != null -> CoverTopShade(mirror, Modifier.matchParentSize())
+    }
     }
 }
 

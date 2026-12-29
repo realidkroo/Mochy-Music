@@ -457,6 +457,17 @@ internal object SkinPlayerParser {
             else -> null
         }
 
+        // true, or { "blur": 34, "to": 0.34, "shade": 0.56 }
+        private fun coverTop(element: JsonElement?): SkinCoverTop? = when (element) {
+            is JsonPrimitive -> if (element.contentOrNull?.trim() == "true") SkinCoverTop() else null
+            is JsonObject -> SkinCoverTop(
+                blur = (element.float("blur") ?: 34f).coerceIn(4f, 80f),
+                to = (element.float("to") ?: 0.34f).coerceIn(0.1f, 1f),
+                shade = (element.float("shade") ?: 0.56f).coerceIn(0f, 1f),
+            )
+            else -> null
+        }
+
         private fun block(o: JsonObject, depth: Int): SkinBlock? = when (o.string("type")?.lowercase()) {
             "cover" -> SkinBlock.Cover(
                 shape = when (o.string("shape")?.lowercase()) {
@@ -478,6 +489,7 @@ internal object SkinPlayerParser {
                 effect = (o["effect"] as? JsonObject)?.let(::shader),
                 bleed = o.bool("bleed") ?: o.bool("fadeBottom") ?: (mirror(o["mirror"]) != null),
                 mirror = mirror(o["mirror"]),
+                top = coverTop(o["top"]),
             )
             "title" -> SkinBlock.Title(textOf(o, 24f, FontWeight.Bold, SkinColor.Ink))
             "artist" -> SkinBlock.Artist(textOf(o, 16f, FontWeight.Medium, SkinColor.InkSoft))

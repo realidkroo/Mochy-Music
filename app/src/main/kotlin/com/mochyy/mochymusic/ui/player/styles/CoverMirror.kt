@@ -206,7 +206,7 @@ private val TopShade = Brush.verticalGradient(
 )
 
 // 0 for a dark or mid picture up there, 1 for a white one; the grid keeps its colours darker than the picture, so this undoes that first
-private fun AmbientColors.topLight(): Float {
+internal fun AmbientColors.topLight(): Float {
     var light = 0f
     for (cell in 1..2) {
         val c = tone(ToneGrid + cell)
