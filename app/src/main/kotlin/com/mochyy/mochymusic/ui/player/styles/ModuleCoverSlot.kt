@@ -42,7 +42,8 @@ internal object ModuleCoverSlot {
 // the big cover of an open module player tells the slot where it is, and stays hidden while the mini player's cover is still flying in
 @Composable
 internal fun Modifier.moduleCoverSlot(corner: Dp, preview: Boolean): Modifier {
-    if (preview) return this
+    // a morphing player flies its own cover, there's no other one to hand over from
+    if (preview || LocalPlayerMorph.current != null) return this
     val sheet = LocalPlayerBottomSheetState.current ?: return this
     val minWidthPx = with(LocalDensity.current) { 120.dp.toPx() }
     return this

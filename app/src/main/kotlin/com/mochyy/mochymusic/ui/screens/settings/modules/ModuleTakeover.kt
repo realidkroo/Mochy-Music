@@ -182,9 +182,10 @@ private fun SafetyChip(label: String, onClick: () -> Unit) {
 internal val AllowedTakeovers = setOf(
     "home", "history", "stats", "section_detail", "coming_soon",
     "search", "search_input", "explore", "mood_and_genres", "new_release",
-    "library", "library/songs", "library/playlists", "library/added", "library/albums", "library/artists", "local_genre",
+    "library", "library/songs", "library/playlists", "library/added", "library/albums", "library/artists", "local_genre", "local_folder",
     "library/local/added", "library/local/albums", "library/local/artists", "library/local/playlists",
     "library/cached/added", "library/cached/albums", "library/cached/artists", "library/cached/playlists",
+    "library/downloaded/added", "library/downloaded/albums", "library/downloaded/artists", "library/downloaded/playlists",
     "library/imported", "library/imported/playlists", "library/imported/albums",
     "album", "artist", "playlist", "local_playlist", "online_playlist", "auto_playlist", "top_playlist", "cache_playlist",
     "mochy_settings",

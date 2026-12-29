@@ -27,7 +27,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -79,21 +78,22 @@ internal fun PlayerVolumeBar(
     isActive: (PlayerMenuAction) -> Boolean,
     onAction: (PlayerMenuAction) -> Unit,
     modifier: Modifier = Modifier,
-    /** the player sheet's open progress: like the card deck, the bar only shows on the open player */
+    /** how far the player is open, the bar rides the last of its way up with it */
     progressProvider: () -> Float = { 1f },
     /** the selector's still picture of it: it doesn't follow the volume keys */
     preview: Boolean = false,
 ) {
     if (LocalPlayerConnection.current == null) return
-    val visible by remember { derivedStateOf { progressProvider() > 0.98f } }
-    if (!visible) return
+    val ride = rememberBottomBarRide(progressProvider)
+    if (!ride.built) return
     Column(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier = modifier
+            .ridesUp(ride)
             .fillMaxWidth()
             .height(PlayerVolumeBarHeight),
     ) {
-        VolumeRow(listening = !preview)
+        VolumeRow(listening = !preview && ride.awake)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier

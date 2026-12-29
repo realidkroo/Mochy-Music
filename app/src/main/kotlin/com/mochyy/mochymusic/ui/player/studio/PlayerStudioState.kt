@@ -34,7 +34,7 @@ import kotlin.math.abs
 enum class StudioStage { PLAYER, SELECTOR, EDIT, COVER, MIDDLE, MENU, BAR }
 
 /** the sheets the editor opens over itself */
-enum class StudioSheet { CONTROLS, SEEKBAR, END_TIME, MENU_SLOT, COVER_OPTIONS, DISC_LABEL, POSTER, IPOD, BEDSIDE }
+enum class StudioSheet { CONTROLS, SEEKBAR, END_TIME, MENU_SLOT, COVER_OPTIONS, COVER_MODE, DISC_LABEL, POSTER, IPOD, BEDSIDE }
 
 /** frames the selector's cards get to be built before the player shrinks into them */
 private const val PrepareFrames = 2
@@ -441,6 +441,8 @@ fun tileLayout(
     anchors: StudioAnchors,
     fullCover: Boolean,
     barStyle: PlayerBottomBarStyle,
+    // where the cover is when that isn't where it was measured
+    card: Rect? = null,
 ): TileLayout = with(density) {
     val margin = TileMargin.toPx()
     val pad = TilePadding.toPx()
@@ -496,7 +498,7 @@ fun tileLayout(
         )
     }
 
-    val cover = anchors.cover.value.takeIf { it.width > 0f } ?: Rect(margin, height * 0.1f, width - margin, height * 0.5f)
+    val cover = card ?: anchors.cover.value.takeIf { it.width > 0f } ?: Rect(margin, height * 0.1f, width - margin, height * 0.5f)
     val middle = anchors.middle.takeIf { it.width > 0f } ?: Rect(0f, height * 0.62f, width, height * 0.74f)
     val transport = anchors.transport.value.takeIf { it.width > 0f } ?: Rect(0f, height * 0.78f, width, height * 0.86f)
     val bar = anchors.bar(barStyle).value.takeIf { it.width > 0f }

@@ -93,6 +93,7 @@ class App : Application(), SingletonImageLoader.Factory {
         // the folders a move to another drive left behind, cleared once nothing has them open
         com.mochyy.mochymusic.playback.StoragePlaces.cleanUpLeftovers(this)
         super.onCreate()
+        if (isMainProcess(this)) com.mochyy.mochymusic.utils.ShaderKeep.restore(this)
 
         AppLanguage.initialize(this)
         CrashHandler.install(this)
@@ -136,6 +137,10 @@ class App : Application(), SingletonImageLoader.Factory {
                         ),
                     )
                     dataStore.edit { it[LyricsCacheWipeKey] = LyricsCacheWipeGeneration }
+                }
+                if ((prefs[LyricsMissWipeKey] ?: 0) < LyricsMissWipeGeneration) {
+                    musicDatabase.get().clearLyricsMisses()
+                    dataStore.edit { it[LyricsMissWipeKey] = LyricsMissWipeGeneration }
                 }
             } catch (e: Exception) {
                 reportException(e)

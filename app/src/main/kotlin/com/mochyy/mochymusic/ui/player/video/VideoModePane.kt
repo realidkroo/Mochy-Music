@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.constants.DisableBlurKey
 import com.mochyy.mochymusic.ui.component.BlurEffectCache
 import com.mochyy.mochymusic.ui.component.DownscaledBlur
@@ -73,9 +72,9 @@ internal fun BoxScope.VideoPaneBackdrop(
 ) {
     val (disableBlur) = rememberPreference(DisableBlurKey, defaultValue = false)
     val blur = !disableBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    // one pass whose radius grows across the pane on High (android 13+); elsewhere one blur faded in over the ramp
+    // one pass whose radius grows across the pane on medium and high (android 13+); elsewhere one blur faded in over the ramp
     val progressive = blur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        LocalBlurQuality.current == BlurQuality.HIGH
+        LocalBlurQuality.current.growsBlur
     val density = LocalDensity.current
     val paneLeftPx = with(density) { (frame.width - frame.paneWidth).toPx() }
     val slidePx = with(density) { frame.videoSlide.toPx() }

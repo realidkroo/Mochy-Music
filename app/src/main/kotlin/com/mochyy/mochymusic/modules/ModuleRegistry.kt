@@ -447,6 +447,7 @@ class ModuleRegistry @Inject constructor(
                 font = looks.firstOrNull { it.skin?.font?.wholeApp == true }?.skin,
                 glassSkin = glass?.skin,
                 glass = glass?.glass,
+                glassValues = glass?.values.orEmpty(),
                 bar = looks.firstOrNull { it.skin?.bar != null }?.let { entry -> entry.skin?.let { LookValues(it, entry.values) } },
                 mini = looks.firstOrNull { it.skin?.mini != null }?.let { entry -> entry.skin?.let { LookValues(it, entry.values) } },
                 floating = looks.firstOrNull { it.skin?.floating != null }?.let { entry -> entry.skin?.let { LookValues(it, entry.values) } },

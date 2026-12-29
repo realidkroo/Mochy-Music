@@ -66,6 +66,7 @@ import com.mochyy.mochymusic.constants.PlayerStyle
 import com.mochyy.mochymusic.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.mochyy.mochymusic.lyrics.LyricsEntry
 import com.mochyy.mochymusic.lyrics.LyricsUtils
+import com.mochyy.mochymusic.ui.player.scrollsWhileOpen
 import com.mochyy.mochymusic.utils.makeTimeString
 import com.mochyy.mochymusic.ui.player.carouselText
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
@@ -560,7 +561,7 @@ private fun CreditLine(text: String, color: Color, style: androidx.compose.ui.te
                     }
                 }
                 .basicMarquee(
-                    iterations = Int.MAX_VALUE,
+                    iterations = scrollsWhileOpen(Int.MAX_VALUE),
                     initialDelayMillis = 2500,
                     repeatDelayMillis = 2500,
                     velocity = 26.dp,

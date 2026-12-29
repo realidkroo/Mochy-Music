@@ -51,13 +51,21 @@ import com.mochyy.mochymusic.modules.skin.SkinColor
 import com.mochyy.mochymusic.modules.skin.SkinPopupRows
 import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.LookTheme
+import kotlinx.coroutines.CoroutineScope
 
 /** the popup a menu is drawn in */
 @Stable
-internal class PopupMenuScope(val opening: PopupOpening) {
+internal class PopupMenuScope(val opening: PopupOpening, scope: CoroutineScope) {
     /** true once it held a menu's rows, so the panel takes a menu's width instead of a page's */
     var isMenu by mutableStateOf(false)
     val rows: SkinPopupRows get() = opening.look.rows
+
+    /** the light that follows a finger over the rows, for a look that has one */
+    val slide: MenuSlide? = if (opening.look.rows.slide) MenuSlide(scope) else null
+
+    /** what the held thing's card shows, handed over by the menu's own header */
+    var held by mutableStateOf<HeldItem?>(null)
+    val takesHeader: Boolean get() = opening.held != null
 
     @Composable
     fun color(color: SkinColor?): Color? = color?.onChrome(MaterialTheme.colorScheme.primary, opening.values)
@@ -98,7 +106,8 @@ internal fun PopupMenuRow(
             .fillMaxWidth()
             .heightIn(min = rows.height)
             .clip(ExactCornerShape(rows.corner))
-            .drawBehind { if (pressed.value) drawRect(press) }
+            .slideStop(menu.slide, enabled, onClick)
+            .drawBehind { if (menu.slide == null && pressed.value) drawRect(press) }
             .clickable(enabled = enabled, interactionSource = touch, indication = RemoteFocus, onClick = onClick)
             .padding(horizontal = rows.padding, vertical = 8.dp),
     ) {
@@ -107,7 +116,7 @@ internal fun PopupMenuRow(
             Spacer(Modifier.width(rows.gap))
         }
         Box(Modifier.weight(1f)) {
-            ProvideTextStyle(MaterialTheme.typography.bodyLarge.merge(TextStyle(fontSize = rows.size.sp, fontWeight = rows.weight, color = ink)), title)
+            ProvideTextStyle(MaterialTheme.typography.bodyLarge.merge(TextStyle(fontSize = rows.size.sp, lineHeight = (rows.size * 1.3f).sp, fontWeight = rows.weight, color = ink)), title)
         }
         if (trailing != null) {
             Spacer(Modifier.width(8.dp))
@@ -161,18 +170,20 @@ internal fun PopupActionTile(menu: PopupMenuScope, icon: @Composable () -> Unit,
     val touch = remember { MutableInteractionSource() }
     val pressed = touch.collectIsPressedAsState()
     val press = menu.color(menu.rows.press) ?: Color.Transparent
+    val tall = menu.rows.tileHeight
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(tall * 0.08f, Alignment.CenterVertically),
         modifier = modifier
-            .heightIn(min = TileHeight)
-            .clip(ExactCornerShape(menu.rows.corner))
-            .drawBehind { if (pressed.value) drawRect(press) }
+            .heightIn(min = tall)
+            .clip(ExactCornerShape(menu.rows.round))
+            .slideStop(menu.slide, enabled, onClick)
+            .drawBehind { if (menu.slide == null && pressed.value) drawRect(press) }
             .clickable(enabled = enabled, interactionSource = touch, indication = RemoteFocus, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+            .padding(horizontal = 6.dp, vertical = tall / 8),
     ) {
-        PopupIcon(TileIcon, ink, icon)
-        Text(title, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PopupIcon(tall * TileIcon, ink, icon)
+        Text(title, color = ink, fontSize = 12.sp, lineHeight = 14.5.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -210,6 +221,8 @@ internal fun MenuHeaderGap(height: Dp = SheetHeaderGap) {
     val menu = LocalPopupMenu.current
     when {
         menu == null -> Spacer(Modifier.height(height))
+        // the header is up in a card of its own
+        menu.takesHeader -> Unit
         menu.rows.header != PopupHeader.Hidden -> PopupLine(menu)
     }
 }
@@ -221,7 +234,7 @@ private fun PopupLine(menu: PopupMenuScope) {
     Spacer(
         Modifier
             .fillMaxWidth()
-            .height(if (line != null) 11.dp else 6.dp)
+            .height(if (line != null) menu.rows.lineRoom else 6.dp)
             .drawBehind {
                 if (line == null) return@drawBehind
                 val y = size.height / 2f
@@ -244,5 +257,5 @@ internal fun menuSidePadding(inSheet: Dp): Dp = if (LocalPopupMenu.current != nu
 internal fun menuCardFill(): Color =
     if (LocalPopupMenu.current?.isMenu == true) Color.Transparent else com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
 
-private val TileHeight = 64.dp
-private val TileIcon = 22.dp
+// how much of a tile its icon takes
+private const val TileIcon = 0.345f

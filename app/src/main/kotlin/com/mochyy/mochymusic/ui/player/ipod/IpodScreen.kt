@@ -62,6 +62,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Size as CoilSize
 import com.mochyy.mochymusic.ui.component.damageBoundary
+import com.mochyy.mochymusic.ui.player.scrollsWhileOpen
 import com.mochyy.mochymusic.ui.player.styles.LocalStyleInteractive
 import com.mochyy.mochymusic.ui.player.styles.whileStyleInteractive
 import kotlinx.coroutines.delay
@@ -304,7 +305,7 @@ private fun IpodMenuRow(row: IpodRow, art: Boolean, selected: Boolean, height: D
                 modifier = if (marquee) {
                     Modifier
                         .graphicsLayer()
-                        .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200, repeatDelayMillis = 1500, velocity = 28.dp)
+                        .basicMarquee(iterations = scrollsWhileOpen(Int.MAX_VALUE), initialDelayMillis = 1200, repeatDelayMillis = 1500, velocity = 28.dp)
                 } else Modifier,
             )
             if (art && row.subtitle != null) {

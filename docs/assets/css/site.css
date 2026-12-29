@@ -87,7 +87,7 @@ body > * { animation: page-in 0.45s cubic-bezier(0.32, 0.72, 0, 1) both; }
 .wiki { --side-w: 380px; --fold: 0.5s cubic-bezier(0.32, 0.72, 0, 1); min-height: 100vh; display: flex; flex-direction: column; }
 .side {
   position: fixed; z-index: 8; top: 0; left: 0; width: var(--side-w); height: 100vh;
-  display: flex; flex-direction: column; overflow: hidden;
+  display: flex; flex-direction: column; overflow: hidden; overflow: clip; /* hidden can still be scrolled by a jump to a link, which pushed the logo and button out of the folded pill */
   background: var(--panel); padding: 32px 36px 0 40px; border-radius: 0;
   box-shadow: 0 0 0 1px transparent, 0 18px 44px rgba(0, 0, 0, 0);
   transition: top var(--fold), left var(--fold), width var(--fold), height var(--fold), padding var(--fold), border-radius var(--fold), box-shadow var(--fold);

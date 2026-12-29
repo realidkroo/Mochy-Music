@@ -32,8 +32,18 @@ private val LiveBlur = 28.dp
 @Composable
 fun BlurredCoverPicture(url: String?, modifier: Modifier = Modifier) {
     if (url == null) return
+    AsyncImage(
+        model = rememberBlurredCoverRequest(url),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun rememberBlurredCoverRequest(url: String): ImageRequest {
     val context = LocalContext.current
-    val request = remember(context, url) {
+    return remember(context, url) {
         ImageRequest.Builder(context)
             .data(url.resize(ReflectionPx, ReflectionPx))
             .allowHardware(false)
@@ -42,12 +52,6 @@ fun BlurredCoverPicture(url: String?, modifier: Modifier = Modifier) {
             .size(CoilSize(ReflectionPx, ReflectionPx))
             .build()
     }
-    AsyncImage(
-        model = request,
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = modifier,
-    )
 }
 
 // a playing video or animated cover, blurred live at a quarter of the size, for the sharp one to fade into

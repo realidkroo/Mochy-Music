@@ -1,5 +1,13 @@
 package com.mochyy.mochymusic.ui.player.lockscreen
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -79,6 +87,15 @@ internal fun LockScreenSafeguardHost(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val edgeZonePx = with(density) { (navBottom + 64.dp).toPx() }
     val dismissThresholdPx = with(density) { 84.dp.toPx() }
+    // a module's exit button rests once nobody touches anything, and the next touch anywhere brings it back
+    var touches by remember { mutableIntStateOf(0) }
+    var exitShows by remember { mutableStateOf(true) }
+    LaunchedEffect(touches) {
+        exitShows = true
+        delay(ExitRestsAfter)
+        exitShows = false
+    }
+    val exitAlpha = animateFloatAsState(if (exitShows) 1f else 0f, tween(420), label = "lockExit")
 
     Box(
         modifier = modifier
@@ -88,6 +105,7 @@ internal fun LockScreenSafeguardHost(
                 awaitEachGesture {
                     // Initial pass runs BEFORE any custom module child can consume touches
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    touches++
                     val inBottomEdge = down.position.y >= (size.height - edgeZonePx)
                     if (!inBottomEdge) return@awaitEachGesture
 
@@ -171,7 +189,7 @@ internal fun LockScreenSafeguardHost(
             )
         }
 
-        // custom module safeguard: guaranteed, non-obscurable one-tap exit pill in the top-end safe corner
+        // a module can't cover this one, it's always on top in the corner
         if (isCustomModule) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -180,10 +198,11 @@ internal fun LockScreenSafeguardHost(
                     .align(Alignment.TopEnd)
                     .zIndex(1000f)
                     .padding(top = statusTop + 12.dp, end = 16.dp)
+                    .graphicsLayer { alpha = exitAlpha.value }
                     .clip(RoundedCornerShape(50))
                     .background(Color.Black.copy(alpha = 0.46f))
                     .border(0.75.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
-                    .clickable(onClick = onDismiss)
+                    .clickable(enabled = exitShows, onClick = onDismiss)
                     .padding(horizontal = 11.dp, vertical = 6.dp),
             ) {
                 Icon(
@@ -205,6 +224,8 @@ internal fun LockScreenSafeguardHost(
         }
     }
 }
+
+private const val ExitRestsAfter = 3_500L
 
 // renders a custom module's lock screen player with lockScreen = true (menus, routes, links and settings disabled)
 @Composable

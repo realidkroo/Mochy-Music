@@ -86,7 +86,7 @@ private val PillTextStyleCache = com.mochyy.mochymusic.ui.theme.globalTextStyle(
 )
 private val PillTextStyle: TextStyle get() = PillTextStyleCache.current()
 
-// glass blur: on or off, progressive or flat bars, low or high quality, and how strong, with the app's own glass as the preview
+// glass blur: on or off, progressive or flat bars, low, medium or high quality, and how strong, with the app's own glass as the preview
 @Composable
 internal fun BlurSection(modifier: Modifier = Modifier) {
     val (disableBlur, onDisableBlur) = rememberPreference(DisableBlurKey, defaultValue = false)
@@ -135,9 +135,9 @@ internal fun BlurSection(modifier: Modifier = Modifier) {
                     Text(stringResource(R.string.appearance_blur_quality), style = PillTextStyle, color = Color.White)
                     Spacer(Modifier.height(7.dp))
                     MiniSegmented(
-                        options = listOf(stringResource(R.string.appearance_low), stringResource(R.string.appearance_high)),
-                        selectedIndex = if (quality == BlurQuality.LOW) 0 else 1,
-                        onSelect = { onQuality(if (it == 0) BlurQuality.LOW else BlurQuality.HIGH) },
+                        options = listOf(stringResource(R.string.appearance_low), stringResource(R.string.appearance_medium), stringResource(R.string.appearance_high)),
+                        selectedIndex = quality.ordinal,
+                        onSelect = { onQuality(BlurQuality.entries[it]) },
                         enabled = blurOn,
                     )
                 }
@@ -470,7 +470,7 @@ internal fun MiniSegmented(
                         .fillMaxHeight()
                         .clickable(remember { MutableInteractionSource() }, null, enabled = enabled) { onSelect(index) },
                 ) {
-                    Text(label, style = PillTextStyle, color = color)
+                    Text(label, style = PillTextStyle, color = color, maxLines = 1, softWrap = false)
                 }
             }
         }

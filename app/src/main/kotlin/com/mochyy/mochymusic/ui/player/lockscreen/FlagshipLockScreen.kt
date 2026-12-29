@@ -65,7 +65,6 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.ui.component.BlurDirection
 import com.mochyy.mochymusic.ui.component.GlassPillBackground
 import com.mochyy.mochymusic.ui.component.GlassState
@@ -131,7 +130,7 @@ fun FlagshipLockScreen(
 
     val glassState = remember { GlassState() }
     val blurAvailable = live && rememberGlassBlurAvailable()
-    val smooth = Build.VERSION.SDK_INT >= 33 && LocalBlurQuality.current == BlurQuality.HIGH
+    val smooth = Build.VERSION.SDK_INT >= 33 && LocalBlurQuality.current.growsBlur
     val preApi31 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Build.VERSION.SDK_INT < Build.VERSION_CODES.S
     val density = LocalDensity.current
     val statusTop = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()

@@ -229,7 +229,7 @@
     if (links[page.id] && links[page.id].scrollIntoView) {
       try { links[page.id].scrollIntoView({ block: "nearest" }); } catch (e) {}
     }
-    document.title = page.dataset.title.replace(/&amp;/g, "&") + " · Mochy Wiki";
+    document.title = page.dataset.title.replace(/&amp;/g, "&") + " · Mochy Music Wiki";
     document.getElementById("side").classList.remove("open");
     document.getElementById("tocToggle").setAttribute("aria-expanded", "false");
     clearTimeout(leaving);

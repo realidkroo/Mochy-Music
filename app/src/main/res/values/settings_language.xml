@@ -42,6 +42,7 @@
     <string name="appearance_blur_low_desc">Lighter glass, like before 8.1. Smoother on slower phones</string>
     <string name="appearance_blur_high_desc">Finer frosted glass on the bar and the player</string>
     <string name="appearance_low">Low</string>
+    <string name="appearance_medium">Medium</string>
     <string name="appearance_high">High</string>
     <string name="appearance_progressive_blur">Progressive blur</string>
     <string name="appearance_progressive_blur_desc">Smooth progressive gradient blur</string>

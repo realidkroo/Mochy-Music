@@ -31,13 +31,35 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.mochyy.mochymusic.constants.BlurQuality
 import kotlin.math.ceil
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-// one separable gaussian pass whose radius grows along the blur (maxRadius * t^2, full ramp of the way along); taps past the picture get no weight, and preSigma of blur already in it is taken off
-private const val VariableBlurSource = """
+// how many taps reach out to each side, a quarter sigma apart
+private const val TapsPerSide = 12
+
+private fun tapWeight(i: Int): Float = exp(-0.03125f * i * i)
+
+// the middle and both sides added up, for taps that all count in full
+private fun fullWeight(every: Int): Float = 1f + 2f * (every..TapsPerSide step every).sumOf { tapWeight(it).toDouble() }.toFloat()
+
+/** the pairs of taps written out one by one, [every] 2 takes every other one and [edges] weighs down the ones near the picture's edge */
+private fun tapPairs(every: Int, edges: Boolean): String = (every..TapsPerSide step every).joinToString("\n") { i ->
+    val w = tapWeight(i)
+    if (edges) {
+        "q1 = p + stepVec * $i.0; q2 = p - stepVec * $i.0; in1 = inside(q1, edge) * $w; in2 = inside(q2, edge) * $w; " +
+            "sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;"
+    } else {
+        "sum += float4(content.eval(p + stepVec * $i.0) + content.eval(p - stepVec * $i.0)) * $w;"
+    }
+}
+
+// one separable gaussian pass whose radius grows along the blur (maxRadius * t^2, full ramp of the way along); taps lose their weight over the last step before the picture's edge (dropped all at once they drew stripes along the sides), and preSigma of blur already in it is taken off
+// nearly every pixel is too far from an edge for that, so those skip the check, and where the blur is under two pixels wide every other tap still leaves none out
+private val VariableBlurSource = """
 uniform shader content;
 uniform float2 dir;
 uniform float2 size;
@@ -49,6 +71,11 @@ uniform float across;
 uniform float ramp;
 uniform float preSigma;
 
+float inside(float2 q, float2 edge) {
+    float2 a = clamp(q * edge, 0.0, 1.0) * clamp((size - q) * edge, 0.0, 1.0);
+    return a.x * a.y;
+}
+
 half4 main(float2 p) {
     float2 g = (p + origin) / full;
     float along = clamp(mix(g.y, g.x, across), 0.0, 1.0);
@@ -59,26 +86,23 @@ half4 main(float2 p) {
     float rest = sigma * sigma - preSigma * preSigma;
     if (r < 0.5 || rest < 0.25) { return content.eval(p); }
     float2 stepVec = dir * (sqrt(rest) * 0.25);
-    // precomputed exp(-0.03125 * i^2) paired symmetrically for 25 taps at 0.25-sigma spacing without per-pixel exp()
     float4 sum = float4(content.eval(p));
+    float2 reach = abs(stepVec) * ${TapsPerSide + 1}.0;
+    if (p.x >= reach.x && p.y >= reach.y && size.x - p.x >= reach.x && size.y - p.y >= reach.y) {
+        if (rest < 4.0) {
+            ${tapPairs(every = 2, edges = false)}
+            return half4(sum / ${fullWeight(every = 2)});
+        }
+        ${tapPairs(every = 1, edges = false)}
+        return half4(sum / ${fullWeight(every = 1)});
+    }
+    float2 edge = 1.0 / max(abs(stepVec), float2(0.001));
     float total = 1.0;
-    float w;
     float2 q1;
     float2 q2;
     float in1;
     float in2;
-    w = 0.969233; q1 = p + stepVec * 1.0; q2 = p - stepVec * 1.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.882497; q1 = p + stepVec * 2.0; q2 = p - stepVec * 2.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.754840; q1 = p + stepVec * 3.0; q2 = p - stepVec * 3.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.606531; q1 = p + stepVec * 4.0; q2 = p - stepVec * 4.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.457833; q1 = p + stepVec * 5.0; q2 = p - stepVec * 5.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.324652; q1 = p + stepVec * 6.0; q2 = p - stepVec * 6.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.216265; q1 = p + stepVec * 7.0; q2 = p - stepVec * 7.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.135335; q1 = p + stepVec * 8.0; q2 = p - stepVec * 8.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.079560; q1 = p + stepVec * 9.0; q2 = p - stepVec * 9.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.043937; q1 = p + stepVec * 10.0; q2 = p - stepVec * 10.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.022794; q1 = p + stepVec * 11.0; q2 = p - stepVec * 11.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
-    w = 0.011109; q1 = p + stepVec * 12.0; q2 = p - stepVec * 12.0; in1 = step(0.0, q1.x) * step(q1.x, size.x) * step(0.0, q1.y) * step(q1.y, size.y) * w; in2 = step(0.0, q2.x) * step(q2.x, size.x) * step(0.0, q2.y) * step(q2.y, size.y) * w; sum += float4(content.eval(q1)) * in1 + float4(content.eval(q2)) * in2; total += in1 + in2;
+    ${tapPairs(every = 1, edges = true)}
     return half4(sum / max(total, 0.0001));
 }
 """
@@ -90,8 +114,8 @@ internal val variableBlurShader: Any by lazy { createAgslShader(VariableBlurSour
 // the pre-blur against the taps' spacing: the taps sit a quarter sigma apart, and anything finer than that came out as a grid of stripes
 private const val PreBlurOfSigma = 0.15f
 
-// below this (in the band's own pixels) the taps are close enough that nothing aliases
-private const val MinPreSigma = 0.6f
+// below this (in the band's own pixels) the taps sit under 1.7 px apart, and it takes 2 before a pixel can slip through between them
+private const val MinPreSigma = 1f
 
 // band edges land on whole pixels at every resolution, and snapping capture padding coarsely lets animating radii reuse scratch render targets
 private const val BandGrid = 4f
@@ -116,14 +140,15 @@ private class BandPlan {
     private var length = -1f
     private var radius = -1f
     private var ramp = -1f
-    private var low = false
+    private var quality = BlurQuality.HIGH
 
-    fun update(length: Float, radius: Float, ramp: Float, low: Boolean) {
-        if (length == this.length && radius == this.radius && ramp == this.ramp && low == this.low) return
+    fun update(length: Float, radius: Float, ramp: Float, quality: BlurQuality) {
+        if (length == this.length && radius == this.radius && ramp == this.ramp && quality == this.quality) return
         this.length = length
         this.radius = radius
         this.ramp = ramp
-        this.low = low
+        this.quality = quality
+        val low = quality == BlurQuality.LOW
         val rampLength = max(ramp * length, 1f)
         fun radiusAt(a: Float): Float {
             val t = (a / rampLength).coerceIn(0f, 1f)
@@ -134,18 +159,22 @@ private class BandPlan {
             return (3f * sigma + 3f * preSigma + 1f) * k
         }
 
-        // where the resolution steps up, from glassDownscale itself so both always agree
         val starts = FloatArray(MaxBands)
         val ks = IntArray(MaxBands)
         count = 1
         starts[0] = 0f
         // low draws the whole ramp at the resolution its strongest end needs: one capture, and the soft start sits under the mask's fade
-        ks[0] = glassDownscale(if (low) radius else 0f, low)
+        ks[0] = when (quality) {
+            BlurQuality.LOW -> glassDownscale(radius, quality)
+            // half the size already at the sharp end, so a medium blur is two small pictures at most where high's is three
+            BlurQuality.MEDIUM -> 2
+            BlurQuality.HIGH -> 1
+        }
         if (!low) for (step in StepRadii) {
             if (count == MaxBands || step >= radius) break
-            val k = glassDownscale(step, low)
-            if (k <= ks[count - 1]) continue
             val at = (rampLength * sqrt(step / radius) / BandGrid).roundToInt() * BandGrid
+            val k = bandDownscale(step, length - at)
+            if (k <= ks[count - 1]) continue
             if (at <= starts[count - 1] || at >= length) continue
             starts[count] = at
             ks[count] = k
@@ -159,33 +188,35 @@ private class BandPlan {
             band.end = if (i + 1 < count) starts[i + 1] else length
             val strongest = 0.57735f * radiusAt(band.end) / band.k + 0.5f
             band.preSigma = (strongest * PreBlurOfSigma).takeIf { it >= MinPreSigma } ?: 0f
-            var before = 0f
             var after = 0f
             for (j in 0..16) {
                 val a = band.start + (band.end - band.start) * j / 16f
-                val r = reach(radiusAt(a), band.k, band.preSigma)
-                before = max(before, r - (a - band.start))
-                after = max(after, a + r - band.end)
+                after = max(after, a + reach(radiusAt(a), band.k, band.preSigma) - band.end)
             }
             if (band.k >= 4 || count == 1) {
                 // quarter-res and single-band blurs are tiny, so recording the full box keeps one fixed layer size
                 band.captureStart = 0f
                 band.captureEnd = length
-            } else if (band.k == 2) {
-                // half-res top band of a tall frost only records its needed top stretch, snapped to coarse chunks to reuse render targets
+            } else {
+                // only as far as its taps read, in coarse steps to reuse render targets: rounded up to half the box, the cover's frost blurred five times too much at full size on every clip frame
                 band.captureStart = 0f
                 band.captureEnd = minOf(length, ceil((band.end + after) / CaptureGrid) * CaptureGrid)
-            } else {
-                // full-res sharp band always starts at 0 and buckets its end to halves of length
-                val half = ceil(length * 0.5f)
-                band.captureStart = 0f
-                band.captureEnd = if (band.end + after <= half) half else length
             }
         }
     }
 
     private companion object {
         val StepRadii = floatArrayOf(8f, 16f, 32f, 64f)
+
+        // px of blur that make a quarter-size picture of its own worth it, on a short bar the extra passes cost more than the pixels it saves
+        const val LongBand = 400f
+
+        // a band can go coarser sooner than a whole blur: it only starts where the blur is already a few of its own pixels wide, android 14 and older stop at 54 px and drew the player's whole frost at half size
+        fun bandDownscale(radius: Float, left: Float): Int = when {
+            radius >= 64f || (radius >= 32f && left >= LongBand) -> 4
+            radius >= 8f -> 2
+            else -> 1
+        }
     }
 }
 
@@ -223,7 +254,7 @@ internal fun ProgressiveBlurBands(
     val currentOffscreen by rememberUpdatedState(offscreen)
     val currentObscured by rememberUpdatedState(obscured)
     val currentDraw by rememberUpdatedState(draw)
-    val low = LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.LOW
+    val quality = LocalBlurQuality.current
     val graphicsContext = LocalGraphicsContext.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     // allocate band layers lazily on first blur pass so single-band bars never allocate extra copy layers
@@ -251,7 +282,7 @@ internal fun ProgressiveBlurBands(
     val plan = remember { BandPlan() }
     val effects = remember { Array(MaxBands) { BandEffect() } }
 
-    Box(modifier = modifier.clipToBounds()) {
+    Box(modifier = modifier.clipToBounds().damageBoundary()) {
         Spacer(
             Modifier
                 .fillMaxSize()
@@ -282,7 +313,7 @@ internal fun ProgressiveBlurBands(
                         r <= 12f -> (r / 2f).roundToInt().coerceAtLeast(1) * 2f
                         else -> (r / 4f).roundToInt().coerceAtLeast(3) * 4f
                     }
-                    plan.update(length, maxRadius, ramp, low)
+                    plan.update(length, maxRadius, ramp, quality)
                     val isOffscreen = currentOffscreen?.invoke() == true
 
                     for (i in 0 until plan.count) {
@@ -314,7 +345,7 @@ internal fun ProgressiveBlurBands(
                         layer.clip = true
                         layer.compositingStrategy = if (isOffscreen) LayerCompositing.Offscreen else LayerCompositing.Auto
 
-                        val singleFullBand = low ||
+                        val singleFullBand = quality == BlurQuality.LOW ||
                             (plan.count == 1 && band.captureStart <= 0f && band.captureEnd >= length && band.start <= 0f && band.end >= length)
                         if (singleFullBand) {
                             layer.pivotOffset = Offset.Zero

@@ -89,6 +89,7 @@ private val HandleSize = 44.dp
 private val RowEndPadding = PlayerHorizontalPadding + 17.dp - HandleSize / 2
 
 private val RowHighlightInset = 10.dp
+private val PageHighlightEnd = 15.dp
 private val RowHighlightShape by squarable { RoundedCornerShape(14.dp) }
 
 private val ListTopFade = 18.dp
@@ -119,6 +120,10 @@ fun QueueScreen(
     onImmersiveChange: (Boolean) -> Unit = {},
     // off where the queue sits in a pane with no cover above it (the full video mode)
     showHeader: Boolean = true,
+    // off where the page already shows the song above the list
+    showPlaying: Boolean = true,
+    // a module's page with controls of its own, like the lyrics take them
+    controls: PageControls? = null,
     modifier: Modifier = Modifier,
 ) {
     if (com.mochyy.mochymusic.ui.theme.LookTheme.treeQueue) {
@@ -138,7 +143,7 @@ fun QueueScreen(
     val trackInfo by playerConnection.uiState.trackInfo.collectAsState()
     val haptic = LocalHapticFeedback.current
 
-    val playerRows = remember(queueItems, currentIndex) { buildQueueRows(queueItems, currentIndex) }
+    val playerRows = remember(queueItems, currentIndex, showPlaying) { buildQueueRows(queueItems, currentIndex, showPlaying) }
 
     // the list's own copy while a drag is reordering it, moves land here straight away and reach the player once when the finger lifts so no player update can yank the rows mid drag
     var localRows by remember { mutableStateOf<List<QueueRow>?>(null) }
@@ -163,7 +168,7 @@ fun QueueScreen(
 
     val listState = rememberLazyListState(
         // open on now playing with history tucked above it, and the list keeps that header wher it is as songs move from one section into the next
-        initialFirstVisibleItemIndex = rows.indexOfFirst { it is QueueRow.Header && it.section == QueueSection.NOW_PLAYING }
+        initialFirstVisibleItemIndex = rows.indexOfFirst { it is QueueRow.Header && it.section != QueueSection.HISTORY }
             .coerceAtLeast(0),
     )
     val reorderState = rememberReorderableLazyListState(
@@ -202,6 +207,8 @@ fun QueueScreen(
     var immersive by remember { mutableStateOf(false) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onImmersiveChange(false) } }
     LaunchedEffect(immersive) { onImmersiveChange(immersive) }
+    WakeControls(controls) { immersive = false }
+    val highlightEnd = if (controls != null) PageHighlightEnd else RowHighlightInset
     val immersion by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (immersive) 1f else 0f,
         animationSpec = tween(
@@ -224,7 +231,7 @@ fun QueueScreen(
                 if (dy == 0f) return androidx.compose.ui.geometry.Offset.Zero
                 // Accumulated in one direction, so a jittery finger doesn't flip it back and forth.
                 travel = if ((travel < 0f) == (dy < 0f)) travel + dy else dy
-                if (travel < -ImmersiveScrollPx) immersive = true
+                if (travel < -ImmersiveScrollPx) immersive = controls?.mayHide != false
                 if (travel > ImmersiveScrollPx || !listState.canScrollBackward) immersive = false
                 return androidx.compose.ui.geometry.Offset.Zero
             }
@@ -262,7 +269,7 @@ fun QueueScreen(
             PressScaleActionButton(
                 icon = if (trackInfo.liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
                 tint = if (trackInfo.liked) Color.White else Color.White.copy(alpha = 0.85f),
-                containerColor = if (trackInfo.liked) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.15f),
+                containerColor = if (trackInfo.liked) ButtonLit else ButtonFill,
                 onClick = {
                     if (likeBurst != null) {
                         likeBurst.likeFromButton(LikeSlot.QUEUE, trackInfo.liked, playerConnection::toggleLike)
@@ -330,7 +337,7 @@ fun QueueScreen(
                 .fillMaxWidth()
                 // ends at the top of the seek bar and fades into it like the lyrics, rows run on under the button column, and it's read while measuring so the 420ms slide doesn't recompose the page every frame
                 .layout { measurable, constraints ->
-                    val inset = (contentBottomInset * (1f - immersion)).roundToPx().coerceAtLeast(0)
+                    val inset = ((controls?.height() ?: contentBottomInset) * (1f - immersion)).roundToPx().coerceAtLeast(0)
                     val placeable = measurable.measure(
                         constraints.copy(
                             minHeight = (constraints.minHeight - inset).coerceAtLeast(0),
@@ -449,6 +456,7 @@ fun QueueScreen(
                             },
                         ) {
                             QueueSongRow(
+                                highlightEnd = highlightEnd,
                                 item = row.item,
                                 dimmed = row.section == QueueSection.HISTORY,
                                 nowPlaying = nowPlaying,
@@ -522,7 +530,7 @@ private sealed interface QueueRow {
 }
 
 // splits the play order around the current sogn which gets a section of its own, rows keep each song's key as it moves so a song change slides the rows up a place, and hand queued songs lead the upcoming ones in their own next in queue section
-private fun buildQueueRows(items: List<QueueItemData>, currentIndex: Int): List<QueueRow> {
+private fun buildQueueRows(items: List<QueueItemData>, currentIndex: Int, showPlaying: Boolean): List<QueueRow> {
     val rows = ArrayList<QueueRow>(items.size + 4)
     // window uids are hashed down to an int, if two collide keep the lazy keys unique anyway rather than crash the list
     val usedKeys = HashSet<Any>(items.size * 2)
@@ -537,7 +545,7 @@ private fun buildQueueRows(items: List<QueueItemData>, currentIndex: Int): List<
         rows += QueueRow.Header(QueueSection.HISTORY)
         for (i in 0 until current) addSong(i, QueueSection.HISTORY)
     }
-    if (current >= 0) {
+    if (current >= 0 && showPlaying) {
         rows += QueueRow.Header(QueueSection.NOW_PLAYING)
         addSong(current, QueueSection.NOW_PLAYING)
     }
@@ -652,6 +660,8 @@ private fun QueueSongRow(
     nowPlaying: Boolean,
     isDragging: Boolean,
     onClick: () -> Unit,
+    // on a module's page the queue runs further out on the right for its handles, the highlight takes that back to stay even with its left side
+    highlightEnd: Dp,
     handle: (@Composable () -> Unit)?,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -677,7 +687,7 @@ private fun QueueSongRow(
                 scaleY = s
             }
             // Inset like the swipe slab, so the press highlight and the lifted row share its shape.
-            .padding(horizontal = RowHighlightInset)
+            .padding(start = RowHighlightInset, end = highlightEnd)
             .clip(RowHighlightShape)
             .background(
                 when {
@@ -692,7 +702,7 @@ private fun QueueSongRow(
                 indication = ripple(color = Color.White),
                 onClick = onClick,
             )
-            .padding(start = LyricsHeaderArtX - RowHighlightInset, end = RowEndPadding - RowHighlightInset),
+            .padding(start = LyricsHeaderArtX - RowHighlightInset, end = RowEndPadding - highlightEnd),
     ) {
         Box(modifier = Modifier.size(RowArtSize)) {
             AsyncImage(

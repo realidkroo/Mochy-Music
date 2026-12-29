@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.ui.motion.spring
@@ -78,7 +79,10 @@ private class RoundedHighlightNode(
             var focused = false
             interactionSource.interactions.collect { interaction ->
                 when (interaction) {
-                    is PressInteraction.Press -> presses.add(interaction)
+                    is PressInteraction.Press -> {
+                        presses.add(interaction)
+                        PopupSource.pressing(requireLayoutCoordinates())
+                    }
                     is PressInteraction.Release -> presses.remove(interaction.press)
                     is PressInteraction.Cancel -> presses.remove(interaction.press)
                     // the tv remote resting on it keeps the box lit, so people can see where they are
@@ -149,6 +153,10 @@ private class RemoteFocusNode(private val interactionSource: InteractionSource) 
                 val target = when (interaction) {
                     is FocusInteraction.Focus -> 1f
                     is FocusInteraction.Unfocus -> 0f
+                    is PressInteraction.Press -> {
+                        PopupSource.pressing(requireLayoutCoordinates())
+                        return@collect
+                    }
                     else -> return@collect
                 }
                 launch { strength.animateTo(target, tween(if (target > 0f) 120 else 200)) }

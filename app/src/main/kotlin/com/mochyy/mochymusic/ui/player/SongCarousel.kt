@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.mochyy.mochymusic.playback.PlayerConnection
@@ -500,9 +499,11 @@ fun CarouselPictures(
     fallbackUrl: String?,
     modifier: Modifier = Modifier,
     parallax: Float = 0.3f,
+    // how much of that parallax there is right now, a cover that's a card of its own has none
+    parallaxShare: (() -> Float)? = null,
     // with a shape each page is a card of its own that slides out whole, gap apart, instead of a picture moving inside one frame
     cardShape: ((Float) -> Shape)? = null,
-    cardGap: Dp = 0.dp,
+    cardGap: ((Float) -> Float)? = null,
     // optional visible page width and clip shape providers when the cover renders inside a larger fixed square layer
     pageWidth: ((Float) -> Float)? = null,
     pageClipShape: ((Float) -> Shape)? = null,
@@ -529,7 +530,7 @@ fun CarouselPictures(
                             }
                             if (o != 0f) {
                                 val stepW = pageWidth?.invoke(size.width) ?: size.width
-                                translationX = o * (stepW + cardGap.toPx())
+                                translationX = o * (stepW + (cardGap?.invoke(size.width) ?: 0f))
                             }
                             // each page shows only its own part of the row: unclipped, the parallax shift put a third of the next picture on screen the instant it came in
                             if (activeShapeProvider != null) shape = activeShapeProvider(size.width)
@@ -545,7 +546,7 @@ fun CarouselPictures(
                                 if (abs(o) >= 1f) return@graphicsLayer
                                 if (o != 0f && parallax != 0f) {
                                     val stepW = pageWidth?.invoke(size.width) ?: size.width
-                                    translationX = -o * stepW * parallax
+                                    translationX = -o * stepW * parallax * (parallaxShare?.invoke() ?: 1f)
                                 }
                                 // the playing cover fades through a blur as its song moves to another copy, the blur only there while it moves
                                 val swap = if (slot.step == carousel.step) carousel.sourceSwap else 0f

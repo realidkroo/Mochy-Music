@@ -4,8 +4,6 @@
 
 package com.mochyy.mochymusic.playback
 
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.media.AudioDeviceCallback
@@ -76,7 +74,6 @@ import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.mp4.FragmentedMp4Extractor
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.CommandButton
-import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -1014,6 +1011,7 @@ class MusicService :
     var castConnectionHandler: CastConnectionHandler? = null
         private set
 
+    private val playerCard by lazy { PlayerCard(this) { mediaSession } }
     private var selfControllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
     private var unregisterMemoryTrim: (() -> Unit)? = null
     private var activeCardPlayer: OriginCardPlayer? = null
@@ -1164,47 +1162,8 @@ class MusicService :
 
         playerInitialized.value = false
 
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val nm = getSystemService(NotificationManager::class.java)
-                nm?.createNotificationChannel(
-                    NotificationChannel(
-                        CHANNEL_ID,
-                        getString(R.string.music_player),
-                        NotificationManager.IMPORTANCE_LOW
-                    )
-                )
-            }
-            val pending = PendingIntent.getActivity(
-                this,
-                0,
-                Intent(this, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE
-            )
-            val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle(getString(R.string.music_player))
-                .setContentText("")
-                .setSmallIcon(R.drawable.mochy_notification)
-                .setContentIntent(pending)
-                .setOngoing(true)
-                .build()
-            startForeground(NOTIFICATION_ID, notification)
-        } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Failed to create foreground notification")
-            reportException(e)
-        }
-
-        setMediaNotificationProvider(
-            DefaultMediaNotificationProvider(
-                this,
-                { NOTIFICATION_ID },
-                CHANNEL_ID,
-                R.string.music_player
-            )
-                .apply {
-                    setSmallIcon(R.drawable.mochy_notification)
-                },
-        )
+        playerCard.start()
+        setMediaNotificationProvider(playerCard.provider())
         audioOutputs.onRouteChanged = ::applyOutputRoute
         audioOutputs.preferUsb = dataStore.get(PreferUsbDacKey, false)
         audioOutputs.passthrough = dataStore.get(UsbPassthroughKey, false)
@@ -1796,10 +1755,12 @@ class MusicService :
                     withContext(Dispatchers.Main) {
                         if (!isActive) return@withContext
                         if (restoredQueue != null) {
+                            // play tapped on a widget or an old card before the queue was back, so it starts now
+                            val playTapped = player.mediaItemCount == 0 && player.playWhenReady
                             if (player.mediaItemCount == 0 && !player.playWhenReady) pausedRestore = restoredQueue
                             playQueue(
                                 queue = restoredQueue,
-                                playWhenReady = false,
+                                playWhenReady = playTapped,
                             )
                         }
                         if (restoredPlayerState != null) {
@@ -3857,6 +3818,7 @@ class MusicService :
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (playWhenReady) playerCard.played()
 
         if (playWhenReady && castConnectionHandler?.isCasting?.value == true) {
             player.pause()
@@ -5699,6 +5661,7 @@ class MusicService :
         activeCardPlayer?.detach()
         activeCardPlayer = null
         mediaSession.release()
+        playerCard.stop()
         mediaLibrarySessionCallback.release()
         crossfadeTriggerJob?.cancel()
         discardSecondary()
@@ -5740,7 +5703,7 @@ class MusicService :
                     .onAppClosing()
             }
             player.stop()
-            stopSelf()
+            closeWithApp()
         } else if (!player.isPlaying) {
             runCatching {
                 dagger.hilt.android.EntryPointAccessors
@@ -5749,8 +5712,21 @@ class MusicService :
                     .onAppClosing()
             }
             floatingLyrics?.dismissFromTaskRemoval()
+            closeWithApp()
         }
-        super.onTaskRemoved(rootIntent)
+    }
+
+    // media3's own way of closing also turns off its grace time after a pause for good, and the phone kills mochy sooner
+    private fun closeWithApp() {
+        player.pause()
+        // the song is still playing on the tv or speaker, so its card stays
+        if (castConnectionHandler?.isCasting?.value != true) playerCard.putAway()
+        stopSelf()
+    }
+
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        if (session.player.playWhenReady || castConnectionHandler?.isCasting?.value == true) playerCard.played()
+        if (playerCard.mayUpdate(startInForegroundRequired)) super.onUpdateNotification(session, startInForegroundRequired)
     }
 
     // every player the session is handed keeps the car's lyric wrapper, a crossfade's new player used to come without it and the lyrics left the car for good
@@ -5760,8 +5736,17 @@ class MusicService :
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val playButton = intent != null && PlayerCard.isPlayButton(intent)
+        // play on a card the app didn't outlive: the saved queue is still being read, and it starts once it's in
+        if (playButton && intent?.data != null && player.mediaItemCount == 0) {
+            player.play()
+            playerCard.answerStart(waitForSong = true)
+            return START_NOT_STICKY
+        }
         when (intent?.action) {
             WidgetActions.PLAY_PAUSE -> {
+                // swiping the card away stops the player, and a stopped one ignores play until it's prepared again
+                if (!player.isPlaying && player.playbackState == STATE_IDLE && player.mediaItemCount > 0) player.prepare()
                 if (player.isPlaying) player.pause() else player.play()
                 updateWidgetUI(player.isPlaying)
             }
@@ -5794,7 +5779,15 @@ class MusicService :
             }
         }
 
-        return super.onStartCommand(intent, flags, startId)
+        super.onStartCommand(intent, flags, startId)
+        when {
+            intent == null -> Unit
+            PlayerCard.isSwipedAway(intent) -> if (!player.playWhenReady) playerCard.putAway()
+            playButton -> playerCard.answerStart(waitForSong = !player.playWhenReady && player.mediaItemCount > 0)
+            WidgetActions.isOne(intent.action) -> playerCard.answerStart(waitForSong = player.playWhenReady && !player.isPlaying)
+        }
+        // sticky had android start mochy again by itself after the phone killed it, and a paused card came up out of nowhere
+        return START_NOT_STICKY
     }
 
     private val powerManager by lazy { getSystemService(android.os.PowerManager::class.java) }

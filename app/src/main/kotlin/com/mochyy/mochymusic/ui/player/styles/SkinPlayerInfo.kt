@@ -135,6 +135,7 @@ private fun fillPlayer(text: String, context: SkinContext): String {
             .replace("{time}", clock.time, ignoreCase = true)
             .replace("{clock}", clock.time, ignoreCase = true)
             .replace("{date}", clock.date, ignoreCase = true)
+            .replace("{day}", clock.day, ignoreCase = true)
             .replace("{shortDate}", clock.shortDate, ignoreCase = true)
             .replace("{hour}", clock.hours, ignoreCase = true)
             .replace("{minute}", clock.minutes, ignoreCase = true)
@@ -183,4 +184,4 @@ private fun fillNextToken(key: String, queue: SkinQueue): String {
 private val NoTranslation = MutableStateFlow<String?>(null)
 // android's regex engine refuses a bare closing brace, so it's escaped or the player crashes on open
 private val TimeField = Regex("""\{(elapsed|remaining|length|percent)\}""", RegexOption.IGNORE_CASE)
-private val ClockField = Regex("""\{(time|clock|date|shortdate|hour|minute|period)\}""", RegexOption.IGNORE_CASE)
+private val ClockField = Regex("""\{(time|clock|date|shortdate|hour|minute|period|day)\}""", RegexOption.IGNORE_CASE)

@@ -31,15 +31,10 @@ internal object SkinBarParser {
             corner = o.float("corner")?.coerceIn(0f, 48f)?.dp,
             glass = o.bool("glass") ?: (material == null || material == "glass" || material == "frost"),
             fill = colors(o).ifEmpty { if (material == "solid") listOf(SkinColor.Fixed(SolidBar)) else emptyList() },
-            gradient = when (o.string("gradient")?.lowercase()) {
-                "vertical", "down" -> GradientKind.Vertical
-                "diagonal" -> GradientKind.Diagonal
-                "radial", "round" -> GradientKind.Radial
-                else -> GradientKind.Horizontal
-            },
+            gradient = gradient(o),
             shader = shader(o, fromZip),
             labels = when (o.string("labels")?.lowercase()) {
-                "always", "all", "true" -> BarLabels.Always
+                "always", "all", "true", "beside", "only" -> BarLabels.Always
                 "selected", "lit", "active" -> BarLabels.Selected
                 else -> BarLabels.Never
             },
@@ -56,6 +51,9 @@ internal object SkinBarParser {
             size = SkinSize.of(o),
             collapse = collapse(o["collapse"]),
             pillOverflow = o.bool("pillOverflow") ?: false,
+            shade = o.bool("shade") ?: true,
+            ends = o.float("ends")?.coerceIn(0f, 40f)?.dp,
+            swell = o.float("swell")?.coerceIn(0f, 0.12f),
             settingsInHeader = settingsInHeader,
             hidden = hidden,
             handle = handle(o["handle"] as? JsonObject),
@@ -74,7 +72,57 @@ internal object SkinBarParser {
             tabMotion = SkinBarMotionParser.motion(o["tabMotion"], library),
             idleAfterMs = SkinBarMotionParser.idleAfter(o),
             layout = layout(o, fromZip),
+            widest = o.float("widest")?.coerceIn(240f, 1200f)?.dp,
+            labelsBeside = o.string("labels")?.lowercase() == "beside",
+            labelsOnly = o.string("labels")?.lowercase() == "only",
+            sidebar = sidebar(o, library, fromZip),
         )
+    }
+
+    // "sidebar": { "width": 280, "from": 900, "sections": [ { "items": ["home"] }, { "title": "Library", "items": [...], "playlists": true } ] }
+    private fun sidebar(bar: JsonObject, library: Map<String, SkinKeyframes>, fromZip: Boolean): SkinSidebar? {
+        val o = bar["sidebar"] as? JsonObject
+        val sections = (o?.get("sections") as? JsonArray).orEmpty().mapNotNull { raw ->
+            val part = raw as? JsonObject ?: return@mapNotNull null
+            val items = (part["items"] as? JsonArray).orEmpty().mapNotNull { tab(it, library) }.distinctBy { it.target }.take(MaxPlaces)
+            val playlists = part.bool("playlists") ?: false
+            if (items.isEmpty() && !playlists) null else SideSection(part.string("title")?.take(30), items, playlists)
+        }.take(MaxSections)
+        if (o == null || sections.isEmpty()) return null
+        return SkinSidebar(
+            width = (o.float("width") ?: 280f).coerceIn(200f, 360f).dp,
+            from = (o.float("from") ?: 900f).coerceIn(720f, 1600f).dp,
+            sections = sections,
+            fill = colors(o),
+            gradient = gradient(o),
+            color = skinColor(o.string("color")),
+            iconColor = skinColor(o.string("iconColor")),
+            quiet = skinColor(o.string("quiet")),
+            marker = skinColor(o.string("marker")),
+            rowHeight = (o.float("rowHeight") ?: 44f).coerceIn(32f, 72f).dp,
+            corner = o.float("corner")?.coerceIn(0f, 36f)?.dp,
+            iconSize = (o.float("iconSize") ?: 22f).coerceIn(14f, 40f).dp,
+            labelSize = (o.float("labelSize") ?: 16f).coerceIn(10f, 24f),
+            icon = o.string("icon"),
+            folded = folded(bar, o["folded"] as? JsonObject, fromZip),
+        )
+    }
+
+    // "folded": { "tabs": [ { "action": "sidebar" }, "home" ] } is the wide bar again with this laid over it, at the top of the screen where nothing folds or hides
+    private fun folded(bar: JsonObject, o: JsonObject?, fromZip: Boolean): SkinBar? {
+        if (o == null) return null
+        val under = JsonObject(bar - setOf("sidebar", "collapse", "motion", "edge", "hidden", "show", "width", "tabWidth") + ("folded" to o))
+        val top = under.laidOver("folded")?.let { bar(JsonObject(it - "sidebar"), fromZip) } ?: return null
+        // without its button there'd be no way back to the column
+        val tabs = if (top.tabs.any { it.target == BarTarget.Sidebar }) top.tabs else listOf(SkinBarTab(BarTarget.Sidebar, null, null, "")) + top.tabs.take(MaxTabs - 1)
+        return top.copy(tabs = tabs, collapse = null, sidebar = null, hidden = false, edge = false)
+    }
+
+    private fun gradient(o: JsonObject): GradientKind = when (o.string("gradient")?.lowercase()) {
+        "vertical", "down" -> GradientKind.Vertical
+        "diagonal" -> GradientKind.Diagonal
+        "radial", "round" -> GradientKind.Radial
+        else -> GradientKind.Horizontal
     }
 
     /** every shader a bar could end up drawing with, its "cases" included, so they all compile before a setting asks for one */
@@ -148,6 +196,10 @@ internal object SkinBarParser {
             mergeMini = o.bool("mergeMini") ?: o.bool("inlineMini") ?: true,
             collapsedHeight = (o.float("height") ?: o.float("collapsedHeight") ?: 48f).coerceIn(40f, 58f).dp,
             gap = (o.float("gap") ?: 12f).coerceIn(6f, 24f).dp,
+            stiffness = (o.float("stiffness") ?: 210f).coerceIn(40f, 1_500f),
+            damping = (o.float("damping") ?: 0.8f).coerceIn(0.4f, 1f),
+            follow = (o.float("follow") ?: 0.35f).coerceIn(0f, 1f),
+            gel = (o.float("gel") ?: 0.5f).coerceIn(0f, 1f),
         )
     }
 
@@ -168,10 +220,13 @@ internal object SkinBarParser {
             ?: (o?.string("route") ?: (element as? JsonPrimitive)?.contentOrNull?.takeIf { mochyTab(it) == null })
                 ?.let(SafeModuleRoutes::sanitize)
                 ?.let { clean -> if (clean == "home" || clean == "search_input" || clean == "library") BarTarget.Tab(clean) else BarTarget.Route(clean) }
+            ?: BarTarget.Sidebar.takeIf { o?.string("action")?.trim()?.lowercase() == "sidebar" }
             ?: SkinPlayerParser.buttonKind(o?.string("action"))?.takeIf { it in TabActions }?.let(BarTarget::Action)
             ?: return null
         return SkinBarTab(
-            target, o?.string("icon"), o?.string("iconOn") ?: o?.string("activeIcon"), o?.string("label")?.take(20),
+            target, o?.string("icon"), o?.string("iconOn") ?: o?.string("activeIcon"),
+            // an empty word is a word too, it leaves the tab with only its picture
+            (o?.get("label") as? JsonPrimitive)?.contentOrNull?.trim()?.take(20),
             size = o?.float("size")?.coerceIn(14f, 64f)?.dp,
             color = skinColor(o?.string("color")),
             active = skinColor(o?.string("active")),
@@ -219,6 +274,8 @@ internal object SkinBarParser {
 
     private const val SettingsTab = "settings"
     private const val MaxTabs = 7
+    private const val MaxPlaces = 12
+    private const val MaxSections = 6
     private const val MaxShaders = 6
     private const val MaxDepth = 5
     private const val HandleRoom = 26f
