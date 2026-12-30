@@ -2,6 +2,9 @@ package com.mochyy.mochymusic.viewmodels
 
 import android.content.Context
 import android.net.Uri
+import androidx.media3.exoplayer.offline.Download
+import com.mochyy.mochymusic.playback.DownloadUtil
+import kotlinx.coroutines.flow.flowOn
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,6 +12,8 @@ import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.db.MusicDatabase
+import com.mochyy.mochymusic.db.entities.Song
+import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.importer.NavidromeAccess
 import com.mochyy.mochymusic.importer.NavidromeLocalSync
@@ -42,6 +47,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
@@ -59,6 +65,7 @@ enum class NavidromeAlbumSort(val apiType: String, val label: String) {
 class NavidromeViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val database: MusicDatabase,
+    private val downloadUtil: DownloadUtil,
     private val serviceSyncEngine: ServiceSyncEngine,
     private val navidromeLocalSync: NavidromeLocalSync,
 ) : ViewModel() {
@@ -79,14 +86,20 @@ class NavidromeViewModel @Inject constructor(
     private val _albumSort = MutableStateFlow(NavidromeAlbumSort.Newest)
     val albumSort: StateFlow<NavidromeAlbumSort> = _albumSort.asStateFlow()
 
-    private val _albums = MutableStateFlow<List<NavidromeAlbum>>(emptyList())
-    val albums: StateFlow<List<NavidromeAlbum>> = _albums.asStateFlow()
+    internal val albumPages = NavidromePages<NavidromeAlbum>(browseScope, 100, { it.id }) { offset, size ->
+        navidromeModule()?.albumList(type = _albumSort.value.apiType, size = size, offset = offset)
+    }
+    internal val songPages = NavidromePages<NavidromeSong>(browseScope, 250, { it.id }) { offset, size ->
+        navidromeModule()?.songPage(offset, size)
+    }
+    val downloadedIds = downloadUtil.downloads.map { downloads ->
+        downloads.filter { (id, entry) -> id.startsWith("svc:navidrome:") && entry.state == Download.STATE_COMPLETED }.keys.toSet()
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
-    private val _albumsLoading = MutableStateFlow(false)
-    val albumsLoading: StateFlow<Boolean> = _albumsLoading.asStateFlow()
-
-    private val _hasMoreAlbums = MutableStateFlow(true)
-    val hasMoreAlbums: StateFlow<Boolean> = _hasMoreAlbums.asStateFlow()
+    private val _recent = MutableStateFlow<List<NavidromeAlbum>?>(null)
+    val recent = _recent.asStateFlow()
+    private val _newest = MutableStateFlow<List<NavidromeAlbum>?>(null)
+    val newest = _newest.asStateFlow()
 
     private val _artists = MutableStateFlow<List<NavidromeArtist>?>(null)
     val artists: StateFlow<List<NavidromeArtist>?> = _artists.asStateFlow()
@@ -106,55 +119,38 @@ class NavidromeViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
-    private var albumsLoadedOnce = false
+    // Detail screens have their own view models. Invalidate the overview after a successful edit.
+    companion object {
+        private val edits = MutableStateFlow(0)
+    }
+    val editVersion = edits.asStateFlow()
+    private var previewVersion = edits.value
+    private var starJob: Job? = null
+    private var previewLoaded = false
 
     fun navidromeModule(): NavidromeModule? =
         ServiceIntegrationBackend.module(ServiceIds.NAVIDROME) as? NavidromeModule
 
-    fun ensureAlbumsLoaded() {
-        if (!albumsLoadedOnce && !_albumsLoading.value) {
-            refreshAlbums()
-        }
-    }
-
     fun selectAlbumSort(sort: NavidromeAlbumSort) {
-        if (_albumSort.value == sort && albumsLoadedOnce) return
-        _albumSort.value = sort
-        refreshAlbums()
-    }
-
-    fun refreshAlbums() {
-        val mod = navidromeModule() ?: return
-        browseScope.launch {
-            _albumsLoading.value = true
-            _error.value = null
-            val sort = _albumSort.value
-            val page = withContext(Dispatchers.IO) {
-                runCatching { mod.albumList(type = sort.apiType, size = PageSize, offset = 0) }
-                    .onFailure { _error.value = it.message }
-                    .getOrDefault(emptyList())
-            }
-            _albums.value = page
-            _hasMoreAlbums.value = page.size >= PageSize
-            albumsLoadedOnce = true
-            _albumsLoading.value = false
+        if (_albumSort.value != sort) {
+            albumPages.reset()
+            _albumSort.value = sort
         }
+        albumPages.start()
     }
 
-    fun loadMoreAlbums() {
-        if (_albumsLoading.value || !_hasMoreAlbums.value) return
+    fun loadOverview() {
         val mod = navidromeModule() ?: return
-        val offset = _albums.value.size
-        val sort = _albumSort.value
+        val changed = previewVersion != edits.value
+        if (previewLoaded && !changed) return
+        previewVersion = edits.value
+        previewLoaded = true
+        loadStarred(force = changed)
+        loadPlaylists(force = changed)
+        loadGenres()
         browseScope.launch {
-            _albumsLoading.value = true
-            val page = withContext(Dispatchers.IO) {
-                runCatching { mod.albumList(type = sort.apiType, size = PageSize, offset = offset) }
-                    .getOrDefault(emptyList())
-            }
-            _albums.value = (_albums.value + page).distinctBy { it.id }
-            _hasMoreAlbums.value = page.size >= PageSize
-            _albumsLoading.value = false
+            _newest.value = withContext(Dispatchers.IO) { runCatching { mod.albumList("newest", 4) }.getOrDefault(emptyList()) }
+            _recent.value = withContext(Dispatchers.IO) { runCatching { mod.albumList("recent", 8) }.getOrDefault(emptyList()) }
         }
     }
 
@@ -173,7 +169,7 @@ class NavidromeViewModel @Inject constructor(
         val mod = navidromeModule() ?: return
         browseScope.launch {
             _playlists.value = withContext(Dispatchers.IO) {
-                runCatching { mod.allPlaylists() }.getOrDefault(emptyList())
+                runCatching { mod.allPlaylists(includeStarred = false) }.getOrDefault(emptyList())
             }
         }
     }
@@ -189,13 +185,28 @@ class NavidromeViewModel @Inject constructor(
     }
 
     fun loadStarred(force: Boolean = false) {
-        if (!force && _starred.value != null) return
+        if (!force && (_starred.value != null || starJob?.isActive == true)) return
         val mod = navidromeModule() ?: return
-        browseScope.launch {
-            _starred.value = withContext(Dispatchers.IO) {
-                runCatching { mod.starredItems() }.getOrDefault(NavidromeStarred())
-            }
+        starJob?.cancel()
+        starJob = browseScope.launch {
+            _error.value = null
+            val result = withContext(Dispatchers.IO) { runCatching { mod.starredPage() }.getOrNull() }
+            if (result == null) _error.value = "Couldn’t refresh starred music" else _starred.value = result
         }
+    }
+
+    fun songStarChanged(song: NavidromeSong, next: Boolean) {
+        songPages.replace { if (it.id == song.id) it.copy(starred = next) else it }
+        _starred.value?.let { current ->
+            val rest = current.songs.filterNot { it.id == song.id }
+            _starred.value = current.copy(songs = if (next) listOf(song.copy(starred = true)) + rest else rest)
+        }
+    }
+
+    suspend fun playlistSongIds(songs: List<NavidromeSong>): List<String> = withContext(Dispatchers.IO) {
+        val metas = songs.map { it.toMediaMetadata() }
+        database.withTransaction { metas.forEach { insert(it) } }
+        metas.map { it.id }
     }
 
     private var loadedVersion = accountVersion.value
@@ -209,10 +220,11 @@ class NavidromeViewModel @Inject constructor(
     private fun clearBrowseResults() {
         // A response already in flight for a previous account must not repopulate the tab.
         browseScope.coroutineContext.cancelChildren()
-        albumsLoadedOnce = false
-        _albumsLoading.value = false
-        _hasMoreAlbums.value = true
-        _albums.value = emptyList()
+        previewLoaded = false
+        albumPages.reset()
+        songPages.reset()
+        _newest.value = null
+        _recent.value = null
         _artists.value = null
         _playlists.value = null
         _genres.value = null
@@ -224,11 +236,7 @@ class NavidromeViewModel @Inject constructor(
     fun refreshAll() {
         clearBrowseResults()
         NavidromeAccess.refresh()
-        refreshAlbums()
-        loadArtists(force = true)
-        loadPlaylists(force = true)
-        loadGenres(force = true)
-        loadStarred(force = true)
+        loadOverview()
     }
 
     fun triggerServerScan(onResult: (NavidromeScanStatus?) -> Unit = {}) {
@@ -256,15 +264,10 @@ class NavidromeViewModel @Inject constructor(
         navidromeModule()?.let { runCatching { it.playlistDetail(playlistId) }.getOrNull() }
     }
 
-    suspend fun loadGenreSongs(genre: String): List<NavidromeSong> = withContext(Dispatchers.IO) {
-        navidromeModule()?.let { runCatching { it.songsByGenre(genre, count = 200) }.getOrDefault(emptyList()) }
-            .orEmpty()
-    }
-
     suspend fun createPlaylist(name: String, comment: String? = null): NavidromePlaylist? = withContext(Dispatchers.IO) {
         val mod = navidromeModule() ?: return@withContext null
         val created = runCatching { mod.createServicePlaylist(name, comment) }.getOrNull() ?: return@withContext null
-        loadPlaylists(force = true)
+        edits.update { it + 1 }
         NavidromePlaylist(
             id = created.id,
             name = created.name,
@@ -277,13 +280,13 @@ class NavidromeViewModel @Inject constructor(
 
     suspend fun renamePlaylist(playlistId: String, newName: String): Boolean = withContext(Dispatchers.IO) {
         val ok = navidromeModule()?.let { runCatching { it.renameServicePlaylist(playlistId, newName) }.getOrDefault(false) } == true
-        if (ok) loadPlaylists(force = true)
+        if (ok) edits.update { it + 1 }
         ok
     }
 
     suspend fun deletePlaylist(playlistId: String): Boolean = withContext(Dispatchers.IO) {
         val ok = navidromeModule()?.let { runCatching { it.deleteServicePlaylist(playlistId) }.getOrDefault(false) } == true
-        if (ok) loadPlaylists(force = true)
+        if (ok) edits.update { it + 1 }
         ok
     }
 
@@ -293,11 +296,12 @@ class NavidromeViewModel @Inject constructor(
             return@withContext runCatching { mod.setTrackLiked(songId, false) }.getOrDefault(false)
         }
         runCatching { mod.removeTracksFromPlaylist(playlistId, listOf(songId)) }.getOrDefault(false)
+            .also { if (it) edits.update { count -> count + 1 } }
     }
 
     suspend fun addSongsToPlaylist(playlistId: String, songIds: List<String>): Boolean = withContext(Dispatchers.IO) {
         val ok = navidromeModule()?.let { runCatching { it.addTracksToPlaylist(playlistId, songIds) }.getOrDefault(false) } == true
-        if (ok) loadPlaylists(force = true)
+        if (ok) edits.update { it + 1 }
         ok
     }
 
@@ -305,11 +309,11 @@ class NavidromeViewModel @Inject constructor(
         val mod = navidromeModule() ?: return@withContext false
         val ok = runCatching { mod.setTrackLiked(song.id, starred) }.getOrDefault(false)
         if (ok) {
+            if (!previewLoaded) edits.update { it + 1 }
             val meta = song.toMediaMetadata()
-            database.query { insert(meta) }
-            val existing = database.getSongById(meta.id)?.song
-            if (existing != null) {
-                database.query {
+            database.withTransaction {
+                insert(meta)
+                getSongById(meta.id)?.song?.let { existing ->
                     update(existing.copy(liked = starred, likedDate = if (starred) LocalDateTime.now() else null))
                 }
             }
@@ -318,11 +322,29 @@ class NavidromeViewModel @Inject constructor(
     }
 
     suspend fun toggleAlbumStarred(albumId: String, starred: Boolean): Boolean = withContext(Dispatchers.IO) {
-        navidromeModule()?.let { runCatching { it.setAlbumStarred(albumId, starred) }.getOrDefault(false) } == true
+        val ok = navidromeModule()?.let { runCatching { it.setAlbumStarred(albumId, starred) }.getOrDefault(false) } == true
+        if (ok) edits.update { it + 1 }
+        ok
     }
 
     suspend fun toggleArtistStarred(artistId: String, starred: Boolean): Boolean = withContext(Dispatchers.IO) {
-        navidromeModule()?.let { runCatching { it.setArtistStarred(artistId, starred) }.getOrDefault(false) } == true
+        val ok = navidromeModule()?.let { runCatching { it.setArtistStarred(artistId, starred) }.getOrDefault(false) } == true
+        if (ok) edits.update { it + 1 }
+        ok
+    }
+
+    fun queueSongs(player: PlayerConnection?, songs: List<NavidromeSong>, next: Boolean) {
+        if (player == null || songs.isEmpty()) return
+        val account = accountVersion.value
+        viewModelScope.launch {
+            val items = withContext(Dispatchers.IO) {
+                val ids = playlistSongIds(songs)
+                val saved = ids.chunked(500).flatMap { database.getSongsByIds(it) }.associateBy { it.id }
+                songs.mapIndexed { index, song -> saved[ids[index]]?.toMediaItem() ?: song.toMediaMetadata().toMediaItem() }
+            }
+            if (accountVersion.value != account) return@launch
+            if (next) player.playNext(items) else player.addToQueue(items)
+        }
     }
 
     fun playSongs(
@@ -370,6 +392,16 @@ class NavidromeViewModel @Inject constructor(
         onStatus: ((String) -> Unit)? = null,
     ) {
         if (songs.isEmpty()) return
+        downloadTracks(onStatus) { songs.map { it.toMediaMetadata() } }
+    }
+
+    fun downloadSavedSongs(songs: List<Song>, onStatus: (String) -> Unit) {
+        if (songs.isEmpty()) return
+        downloadTracks(onStatus) { songs.map { it.toMediaMetadata() } }
+    }
+
+    private fun downloadTracks(onStatus: ((String) -> Unit)?, tracks: () -> List<MediaMetadata>) {
+        val account = accountVersion.value
         val wasSyncing = navidromeLocalSync.state.value.running
         if (wasSyncing) {
             onStatus?.invoke("Waiting for local sync to finish before downloading…")
@@ -379,23 +411,32 @@ class NavidromeViewModel @Inject constructor(
                 navidromeLocalSync.state.first { !it.running }
             }
             val onDevice = database.navidromeLocalFileSongIdsBlocking().toHashSet()
-            val toDownload = songs.filterNot { NavidromeModule.songMediaId(it.id) in onDevice }
+            val downloads = downloadUtil.downloads.value
+            if (accountVersion.value != account) return@launch
+            val songs = tracks()
+            val toDownload = songs.distinctBy { it.id }.filterNot {
+                val id = it.id
+                id in onDevice || when (downloads[id]?.state) {
+                    Download.STATE_COMPLETED, Download.STATE_DOWNLOADING, Download.STATE_QUEUED, Download.STATE_RESTARTING -> true
+                    else -> false
+                }
+            }
             val skipped = songs.size - toDownload.size
             if (toDownload.isEmpty()) {
                 withContext(Dispatchers.Main) {
                     onStatus?.invoke(
-                        if (songs.size == 1) "\"${songs[0].title}\" is already saved locally on this device"
-                        else "All ${songs.size} songs are already saved locally on this device",
+                        if (songs.size == 1) "\"${songs[0].title}\" is already saved or queued on this device"
+                        else "All ${songs.size} songs are already saved or queued on this device",
                     )
                 }
                 return@launch
             }
-            val metas = toDownload.map { it.toMediaMetadata() }
             database.query {
-                metas.forEach { insert(it) }
+                toDownload.forEach { insert(it) }
             }
             withContext(Dispatchers.Main) {
-                metas.forEach { meta ->
+                if (accountVersion.value != account) return@withContext
+                toDownload.forEach { meta ->
                     val request = DownloadRequest.Builder(meta.id, meta.id.toUri())
                         .setCustomCacheKey(meta.id)
                         .setData(meta.title.toByteArray())
@@ -405,7 +446,7 @@ class NavidromeViewModel @Inject constructor(
                 onStatus?.invoke(
                     when {
                         toDownload.size == 1 && skipped == 0 -> "Downloading \"${toDownload[0].title}\""
-                        skipped > 0 -> "Downloading ${toDownload.size} song(s) (skipped $skipped already on device)"
+                        skipped > 0 -> "Downloading ${toDownload.size} song(s) (skipped $skipped already saved or queued)"
                         else -> "Downloading ${toDownload.size} song(s) for offline playback"
                     },
                 )
@@ -425,9 +466,7 @@ class NavidromeViewModel @Inject constructor(
         }
     }
 
-    companion object {
-        private const val PageSize = 40
-    }
+
 }
 
 /** Converts a [NavidromeSong] to a Mochy [MediaMetadata] preserving Navidrome track/album/artist IDs. */

@@ -270,7 +270,7 @@ fun LibraryEmptyState(modifier: Modifier = Modifier, text: String = stringResour
 @Composable
 fun LibraryCategoryCard(
     title: String,
-    count: Int,
+    count: Int?,
     covers: List<String?>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -307,7 +307,7 @@ fun LibraryCategoryCard(
                 }
                 LibraryCardLabel(title)
             }
-            LibraryCount(count)
+            if (count != null) LibraryCount(count)
         }
     }
 }

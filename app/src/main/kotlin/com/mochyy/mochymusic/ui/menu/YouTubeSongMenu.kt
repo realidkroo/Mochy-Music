@@ -4,9 +4,6 @@ package com.mochyy.mochymusic.ui.menu
 
 import com.mochyy.mochymusic.ui.component.MenuGroupGap
 import com.mochyy.mochymusic.ui.component.MenuHeaderGap
-import com.mochyy.mochymusic.ui.component.SheetActionCard
-import com.mochyy.mochymusic.ui.component.SheetActionCardRow
-import com.mochyy.mochymusic.ui.component.SheetDownloadCard
 import com.mochyy.mochymusic.ui.component.SheetHeaderButton
 import com.mochyy.mochymusic.ui.component.SheetHeader
 import android.annotation.SuppressLint
@@ -90,7 +87,8 @@ fun YouTubeSongMenu(
     song: SongItem,
     navController: NavController,
     onDismiss: () -> Unit,
-    onHistoryRemoved: () -> Unit = {}
+    onHistoryRemoved: () -> Unit = {},
+    onSelect: (() -> Unit)? = null,
 ) {
     val roomSuggest = com.mochyy.mochymusic.ui.screens.together.rememberRoomSuggest(
         id = song.id,
@@ -227,46 +225,10 @@ fun YouTubeSongMenu(
         ),
     ) {
         item {
-            // download and play next are what people open a song's menu for so they get the two big cards, then the song menu mock's four rows, add to playlist, share, album and artist
-            SheetActionCardRow {
-                SheetDownloadCard(
-                    downloadState = download?.state,
-                    onDownload = {
-                        database.transaction {
-                            insert(song.toMediaMetadata())
-                        }
-                        val downloadRequest = DownloadRequest
-                            .Builder(song.id, song.id.toUri())
-                            .setCustomCacheKey(song.id)
-                            .setData(song.title.toByteArray())
-                            .build()
-                        DownloadService.sendAddDownload(
-                            context,
-                            ExoDownloadService::class.java,
-                            downloadRequest,
-                            false,
-                        )
-                    },
-                    onRemove = {
-                        DownloadService.sendRemoveDownload(
-                            context,
-                            ExoDownloadService::class.java,
-                            song.id,
-                            false,
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                SheetActionCard(
-                    icon = R.drawable.playlist_play,
-                    title = stringResource(R.string.play_next),
-                    onClick = {
-                        playerConnection.playNext(song.copy(thumbnail = song.thumbnail.resize(1200, 1200)).toMediaItem())
-                        onDismiss()
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
+            SongQueueCards(
+                onNext = { onDismiss(); playerConnection.playNext(song.copy(thumbnail = song.thumbnail.resize(1200, 1200)).toMediaItem()) },
+                onQueue = { onDismiss(); playerConnection.addToQueue(song.toMediaItem()) },
+            )
         }
 
         item { MenuGroupGap(10.dp) }
@@ -279,6 +241,34 @@ fun YouTubeSongMenu(
         item {
             Material3MenuGroup(
                 items = listOfNotNull(
+                    selectSongAction(onSelect, onDismiss),
+                    songDownloadAction(
+                        state = download?.state,
+                        onDownload = {
+                            database.transaction {
+                                insert(song.toMediaMetadata())
+                            }
+                            val downloadRequest = DownloadRequest
+                                .Builder(song.id, song.id.toUri())
+                                .setCustomCacheKey(song.id)
+                                .setData(song.title.toByteArray())
+                                .build()
+                            DownloadService.sendAddDownload(
+                                context,
+                                ExoDownloadService::class.java,
+                                downloadRequest,
+                                false,
+                            )
+                        },
+                        onRemove = {
+                            DownloadService.sendRemoveDownload(
+                                context,
+                                ExoDownloadService::class.java,
+                                song.id,
+                                false,
+                            )
+                        },
+                    ),
                     Material3MenuItemData(
                         title = { Text(text = stringResource(R.string.add_to_an_playlist)) },
                         icon = {
@@ -368,22 +358,6 @@ fun YouTubeSongMenu(
                             }
                         )
                     } else null,
-                    if (true) {
-                        Material3MenuItemData(
-                            title = { Text(text = stringResource(R.string.add_to_queue)) },
-                            description = { Text(text = stringResource(R.string.add_to_queue_desc)) },
-                            icon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.queue_music),
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                playerConnection.addToQueue(song.toMediaItem())
-                                onDismiss()
-                            }
-                        )
-                    } else null
                 )
             )
         }

@@ -234,7 +234,7 @@ fun AlbumScreen(
                 }
             }
         },
-        topBarOverride = if (isSearching) {
+        topBarOverride = if (isSearching && !inSelectMode) {
             {
                 PlaylistSearchBar(
                     query = query,
@@ -248,11 +248,11 @@ fun AlbumScreen(
         modeBar = if (inSelectMode) {
             PlaylistModeBar.Select(
                 count = selection.size,
-                allSelected = selection.size == filteredSongs.size && selection.isNotEmpty(),
+                allSelected = selection.size == shownSongs.size && selection.isNotEmpty(),
                 onToggleAll = {
-                    val selectAll = selection.size != filteredSongs.size
+                    val selectAll = selection.size != shownSongs.size
                     selection.clear()
-                    if (selectAll) selection.addAll(filteredSongs.map { it.id })
+                    if (selectAll) selection.addAll(shownSongs.map { it.id })
                 },
                 onMore = {
                     menuState.show {
@@ -331,6 +331,17 @@ fun AlbumScreen(
                 queue = { queueSwipeAction { song.toMediaItem() } },
             ) {
                 val active by remember(song.id) { derivedStateOf { song.id == mediaMetadataState.value?.id } }
+                val selectSong = {
+                    inSelectMode = true
+                    onCheckedChange(true)
+                }
+                val openMenu: () -> Unit = {
+                    if (!inSelectMode) {
+                        menuState.show {
+                            SongMenu(originalSong = song, navController = navController, onDismiss = menuState::dismiss, onSelect = selectSong)
+                        }
+                    }
+                }
                 PlaylistTrackRow(
                     thumbnailUrl = song.song.thumbnailUrl,
                     songId = song.id,
@@ -354,18 +365,8 @@ fun AlbumScreen(
                             play(startIndex = album.songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0))
                         }
                     },
-                    onLongClick = {
-                        if (!inSelectMode) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            inSelectMode = true
-                            onCheckedChange(true)
-                        }
-                    },
-                    onMenuClick = {
-                        menuState.show {
-                            SongMenu(originalSong = song, navController = navController, onDismiss = menuState::dismiss)
-                        }
-                    },
+                    onLongClick = openMenu,
+                    onMenuClick = openMenu,
                     selected = inSelectMode && song.id in selection,
                     liked = song.song.liked,
                     onLikeClick = {

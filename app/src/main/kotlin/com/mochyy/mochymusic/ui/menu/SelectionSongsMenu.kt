@@ -29,6 +29,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.mochyy.mochymusic.module.navidrome.NavidromeModule
+import com.mochyy.mochymusic.ui.component.TopToaster
+import com.mochyy.mochymusic.viewmodels.NavidromeViewModel
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
@@ -88,18 +92,26 @@ fun SelectionSongMenu(
         )
     }
 
-    var downloadState by remember {
+    val downloadable = remember(songSelection) {
+        songSelection.filterNot { it.song.isLocal || !it.song.localUri.isNullOrBlank() }
+    }
+    val (serverSongs, otherSongs) = remember(downloadable) {
+        downloadable.partition { NavidromeModule.extractSongId(it.id) != null }
+    }
+    val navDownloads = if (serverSongs.isNotEmpty()) hiltViewModel<NavidromeViewModel>() else null
+    var downloadState by remember(downloadable) {
         mutableIntStateOf(Download.STATE_STOPPED)
     }
 
-    LaunchedEffect(songSelection) {
-        if (songSelection.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(downloadable) {
+        if (downloadable.isEmpty()) return@LaunchedEffect
         downloadUtil.downloads.collect { downloads ->
             downloadState =
-                if (songSelection.all { downloads[it.id]?.state == Download.STATE_COMPLETED }) {
+                if (downloadable.all { downloads[it.id]?.state == Download.STATE_COMPLETED }) {
                     Download.STATE_COMPLETED
-                } else if (songSelection.all {
+                } else if (downloadable.all {
                         downloads[it.id]?.state == Download.STATE_QUEUED ||
+                                downloads[it.id]?.state == Download.STATE_RESTARTING ||
                                 downloads[it.id]?.state == Download.STATE_DOWNLOADING ||
                                 downloads[it.id]?.state == Download.STATE_COMPLETED
                     }
@@ -153,7 +165,7 @@ fun SelectionSongMenu(
                 TextButton(
                     onClick = {
                         showRemoveDownloadDialog = false
-                        songSelection.forEach { song ->
+                        downloadable.forEach { song ->
                             DownloadService.sendRemoveDownload(
                                 context,
                                 ExoDownloadService::class.java,
@@ -343,7 +355,7 @@ fun SelectionSongMenu(
         item {
             Material3MenuGroup(
                 items = buildList {
-                    add(
+                    if (downloadable.isNotEmpty()) add(
                         when (downloadState) {
                             Download.STATE_COMPLETED -> {
                                 Material3MenuItemData(
@@ -387,8 +399,8 @@ fun SelectionSongMenu(
                                         )
                                     },
                                     onClick = {
-                                        // imported files are already on the phone, with nothing online to download
-                                        songSelection.filterNot { it.song.isLocal }.forEach { song ->
+                                        navDownloads?.downloadSavedSongs(serverSongs) { TopToaster.show(it) }
+                                        otherSongs.forEach { song ->
                                             val downloadRequest =
                                                 DownloadRequest
                                                     .Builder(song.id, song.id.toUri())

@@ -387,7 +387,7 @@ internal fun listeningTime(totalSeconds: Int): String {
 
 // the grid and list switch at the end of the buttons, the one showing a step brighter
 @Composable
-private fun ViewSwitch(grid: Boolean, onChange: (Boolean) -> Unit) {
+internal fun ViewSwitch(grid: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.08f)).padding(3.dp),

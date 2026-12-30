@@ -211,7 +211,7 @@ fun LibraryManagePill(text: String, onClick: () -> Unit, modifier: Modifier = Mo
 @Immutable
 class LibraryCardEntry(
     val title: String,
-    val count: Int,
+    val count: Int?,
     val covers: List<String?>,
     val onClick: () -> Unit,
     val roundCovers: Boolean = false,

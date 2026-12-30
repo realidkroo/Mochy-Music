@@ -36,6 +36,10 @@ import androidx.compose.ui.unit.toSize
 import com.mochyy.mochymusic.db.entities.Playlist
 import com.mochyy.mochymusic.models.MediaMetadata
 
+// Scroll immediately, drag after a short hold, let the normal long-click win at its deadline.
+internal fun beginsCoverDrag(elapsed: Long, timeout: Long): Boolean =
+    timeout > 0 && elapsed in (timeout / 2) until timeout
+
 internal val LocalSongSelection = staticCompositionLocalOf<SongSelection?> { null }
 
 // the gesture lives above the navigation host, since the row it started on can be recycled, scrolled away or removed while the finger is still down
@@ -104,6 +108,7 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
     private var secondaryDown = 0L
     private var downTime = 0L
     private var tracking = false
+    private var dragTimeout = 0L
     private var liftedAt = 0L
 
     private val lift = Runnable {
@@ -122,18 +127,21 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
     private var pressedId = 0
 
     // a row marks itself only on a real compose hit, so nothing searches song bounds on scroll or hits lists under a sheet or the player
-    fun hit(cover: Boolean, queueUid: Int?, local: Offset, size: IntSize, read: () -> MediaMetadata) {
+    fun hit(cover: Boolean, queueUid: Int?, local: Offset, size: IntSize, timeout: Long, read: () -> MediaMetadata) {
         if (!tracking || busy || settling) return
         source = { Pick(read(), queueUid) }
         pressRow = Rect(origin - local, size.toSize())
         if (primary == -1 && cover) {
             view.removeCallbacks(lift)
-            view.postDelayed(lift, (ViewConfiguration.getLongPressTimeout() * 4L / 5L))
+            // Queue rows still lift on hold. A stationary hold elsewhere belongs to the song menu.
+            if (queueUid != null) view.postDelayed(lift, ViewConfiguration.getLongPressTimeout() * 4L / 5L)
+            else dragTimeout = timeout
         }
     }
 
     private fun cancelPress() {
         tracking = false
+        dragTimeout = 0L
         source = null
         view.removeCallbacks(lift)
     }
@@ -151,6 +159,11 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
             pressedId = id
             downTime = time
             origin = point
+        } else if (tracking && action == MotionEvent.ACTION_MOVE && primary == -1 &&
+            (point - origin).getDistanceSquared() > slop * slop &&
+            beginsCoverDrag(time - downTime, dragTimeout)) {
+            lift.run()
+            return true
         } else if (tracking && (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_POINTER_DOWN ||
                 (point - origin).getDistanceSquared() > slop * slop)) {
             cancelPress()
@@ -247,13 +260,14 @@ internal fun Modifier.selectableSong(
 ): Modifier {
     if (id == null) return this
     val selection = LocalSongSelection.current ?: return this
+    val timeout = androidx.compose.ui.platform.LocalViewConfiguration.current.longPressTimeoutMillis
     val latest by rememberUpdatedState(song)
     val key: Any = queueUid ?: id
-    return this.pointerInput(id, selection, wholeRow, queueUid) {
+    return this.pointerInput(id, selection, wholeRow, queueUid, timeout) {
         awaitEachGesture {
             val down = awaitFirstDown(false, PointerEventPass.Initial)
             if (down.position.x < size.width - 44.dp.toPx() || size.width < 160.dp.toPx()) {
-                selection.hit(wholeRow || down.position.x <= 84.dp.toPx(), queueUid, down.position, size) { latest() }
+                selection.hit(wholeRow || down.position.x <= 84.dp.toPx(), queueUid, down.position, size, timeout) { latest() }
             }
         }
     }.drawWithContent {

@@ -7,6 +7,11 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import com.mochyy.mochymusic.ui.menu.TrackMenuButton
+import com.mochyy.mochymusic.ui.menu.TrackSelection
+import com.mochyy.mochymusic.ui.menu.TrackSelectionBar
+import com.mochyy.mochymusic.ui.menu.rememberTrackSelection
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -536,11 +541,19 @@ internal fun SearchActiveContent(
         return
     }
     val answer = remember(state) { state.withoutLibraryRepeats() }
+    val searchSongs = remember(answer) {
+        (answer.libraryItems.filterIsInstance<SongItem>() + answer.topMatches +
+            answer.recommendedSongs + answer.items.filterIsInstance<SongItem>()).distinctBy { it.id }
+    }
+    val selection = rememberTrackSelection(navController, hiltViewModel(),
+        searchSongs.map { it.id }, answer.navidromeSongs, query)
+    LaunchedEffect(selection.selected != null) {
+        if (selection.selected != null) listState.scrollToItem(0)
+    }
     // plays local songs from Room and Navidrome songs directly via ListQueue (persisting metadata so likes/history work)
     val playFromLibrary: (SongItem) -> Unit = { picked ->
         coroutineScope.launch {
-            val songItems = (answer.libraryItems.filterIsInstance<SongItem>() + answer.topMatches + answer.recommendedSongs + answer.items.filterIsInstance<SongItem>() + picked)
-                .distinctBy { it.id }
+            val songItems = searchSongs
             val ids = songItems.map { it.id }
             val found = database.getSongsByIds(ids).associateBy { it.id }
             val navToInsert = mutableListOf<com.mochyy.mochymusic.models.MediaMetadata>()
@@ -608,6 +621,7 @@ internal fun SearchActiveContent(
             bottom = bottomInset + 24.dp,
         ),
     ) {
+        if (selection.selected != null) item("song_selection") { TrackSelectionBar(selection) }
         if (query.isEmpty()) {
             var renderedEmptySection = false
             if (state.history.isNotEmpty()) {
@@ -652,6 +666,7 @@ internal fun SearchActiveContent(
                     contentType = { "ytItem" },
                 ) { song ->
                     SuggestionResultRow(
+                        selection = selection,
                         item = song,
                         onClick = {
                             if (localOnly) {
@@ -721,7 +736,7 @@ internal fun SearchActiveContent(
                     contentType = { "ytItem" },
                 ) { item ->
                     ArrivingRow("library_${item.id}", revealSeen) {
-                        SuggestionResultRow(item = item, onClick = { openFromLibrary(item) })
+                        SuggestionResultRow(item = item, selection = selection, onClick = { openFromLibrary(item) })
                     }
                 }
             }
@@ -746,6 +761,7 @@ internal fun SearchActiveContent(
                 ) { song ->
                     ArrivingRow("top_match_${song.id}", revealSeen) {
                         TopMatchSongPill(
+                            selection = selection,
                             song = song,
                             onClick = {
                                 if (localOnly) {
@@ -761,7 +777,7 @@ internal fun SearchActiveContent(
 
             if (artist != null) {
                 item(key = "artist_${artist.id}") {
-                    SuggestionResultRow(artist) { navController.navigate("artist/${artist.id}") }
+                    SuggestionResultRow(artist, selection) { navController.navigate("artist/${artist.id}") }
                 }
                 renderedSection = true
             }
@@ -785,6 +801,7 @@ internal fun SearchActiveContent(
                 ) { song ->
                     ArrivingRow("song_rec_${song.id}", revealSeen) {
                         SuggestionResultRow(
+                            selection = selection,
                             item = song,
                             onClick = {
                                 if (localOnly) {
@@ -865,6 +882,7 @@ internal fun SearchActiveContent(
                 ) { item ->
                     ArrivingRow("item_${item.id}", revealSeen) {
                         SuggestionResultRow(
+                            selection = selection,
                             item = item,
                             onClick = { openFromLibrary(item) },
                         )
@@ -929,6 +947,7 @@ private fun RowGlyph(icon: Int, onClick: () -> Unit) {
 @Composable
 private fun TopMatchSongPill(
     song: SongItem,
+    selection: TrackSelection,
     onClick: () -> Unit,
 ) {
     Row(
@@ -938,7 +957,7 @@ private fun TopMatchSongPill(
             .clip(com.mochyy.mochymusic.ui.theme.RoundedCornerShape(18.dp))
             .background(SearchColors.Tile)
             .searchCardBorder(18.dp)
-            .clickable(onClick = onClick)
+            .searchSongGestures(song, selection, onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -969,27 +988,14 @@ private fun TopMatchSongPill(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(modifier = Modifier.width(10.dp))
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.play),
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(16.dp),
-            )
-        }
+        SearchSongButton(selection, song.id)
     }
 }
 
 @Composable
 private fun SuggestionResultRow(
     item: CatalogItem,
+    selection: TrackSelection,
     onClick: () -> Unit,
 ) {
     val albumLabel = stringResource(R.string.item_kind_album)
@@ -1007,7 +1013,7 @@ private fun SuggestionResultRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .searchSongGestures(item, selection, onClick)
             .padding(horizontal = SearchHorizontalPadding, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1037,5 +1043,20 @@ private fun SuggestionResultRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (item is SongItem) SearchSongButton(selection, item.id)
     }
+}
+
+private fun Modifier.searchSongGestures(item: CatalogItem, selection: TrackSelection, play: () -> Unit): Modifier {
+    if (item !is SongItem) return clickable(onClick = play)
+    val toggle = { selection.toggle(item.id) }
+    return if (selection.selected != null) clickable(onClick = toggle)
+    else combinedClickable(onClick = play, onLongClick = { selection.open(item.id) })
+}
+
+@Composable
+private fun SearchSongButton(selection: TrackSelection, id: String) {
+    val selected = selection.selected
+    if (selected != null) androidx.compose.material3.Checkbox(id in selected, onCheckedChange = { selection.toggle(id) })
+    else TrackMenuButton { selection.open(id) }
 }

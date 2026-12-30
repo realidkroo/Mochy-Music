@@ -199,7 +199,7 @@ fun OnlinePlaylistScreen(
         }
     }
 
-    if (isSearching) {
+    if (isSearching && !inSelectMode) {
         BackHandler {
             isSearching = false
             query = TextFieldValue()
@@ -235,7 +235,7 @@ fun OnlinePlaylistScreen(
                 }
             }
         },
-        topBarOverride = if (isSearching) {
+        topBarOverride = if (isSearching && !inSelectMode) {
             {
                 PlaylistSearchBar(
                     query = query,
@@ -366,6 +366,17 @@ fun OnlinePlaylistScreen(
                 queue = { queueSwipeAction { songItem.toMediaItem() } },
             ) {
                 val active = mediaMetadataState.value?.id == songItem.id
+                val selectSong = {
+                    inSelectMode = true
+                    onCheckedChange(true)
+                }
+                val openMenu: () -> Unit = {
+                    if (!inSelectMode) {
+                        menuState.show {
+                            YouTubeSongMenu(songItem, navController, menuState::dismiss, onSelect = selectSong)
+                        }
+                    }
+                }
                 PlaylistTrackRow(
                     thumbnailUrl = songItem.thumbnail,
                     songId = songItem.id,
@@ -397,18 +408,8 @@ fun OnlinePlaylistScreen(
                             )
                         }
                     },
-                    onLongClick = {
-                        if (!inSelectMode) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            inSelectMode = true
-                            onCheckedChange(true)
-                        }
-                    },
-                    onMenuClick = {
-                        menuState.show {
-                            YouTubeSongMenu(songItem, navController, menuState::dismiss)
-                        }
-                    },
+                    onLongClick = openMenu,
+                    onMenuClick = openMenu,
                     selected = inSelectMode && songItem.id in selection,
                     trailing = if (inSelectMode) {
                         { PlaylistSelectTick(checked = songItem.id in selection) }

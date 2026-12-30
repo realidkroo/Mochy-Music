@@ -28,9 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -80,7 +78,6 @@ fun CachePlaylistScreen(
     val context = LocalContext.current
     val menuState = LocalMenuState.current
     val playerConnection = LocalPlayerConnection.current ?: return
-    val haptic = LocalHapticFeedback.current
 
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
@@ -228,6 +225,23 @@ fun CachePlaylistScreen(
                 queue = { queueSwipeAction { song.toMediaItem() } },
             ) {
                 val active = song.id == mediaMetadata?.id
+                val selectSong = {
+                    inSelectMode = true
+                    onCheckedChange(true)
+                }
+                val openMenu: () -> Unit = {
+                    if (!inSelectMode) {
+                        menuState.show {
+                            SongMenu(
+                                originalSong = song,
+                                navController = navController,
+                                onDismiss = menuState::dismiss,
+                                onSelect = selectSong,
+                                isFromCache = true,
+                            )
+                        }
+                    }
+                }
                 PlaylistTrackRow(
                     thumbnailUrl = song.song.thumbnailUrl,
                     songId = song.id,
@@ -249,23 +263,8 @@ fun CachePlaylistScreen(
                             play(startIndex = sortedSongs.indexOfFirst { it.id == song.id }.coerceAtLeast(0))
                         }
                     },
-                    onLongClick = {
-                        if (!inSelectMode) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            inSelectMode = true
-                            onCheckedChange(true)
-                        }
-                    },
-                    onMenuClick = {
-                        menuState.show {
-                            SongMenu(
-                                originalSong = song,
-                                navController = navController,
-                                onDismiss = menuState::dismiss,
-                                isFromCache = true,
-                            )
-                        }
-                    },
+                    onLongClick = openMenu,
+                    onMenuClick = openMenu,
                     selected = inSelectMode && song.id in selection,
                     trailing = if (inSelectMode) {
                         { PlaylistSelectTick(checked = song.id in selection) }

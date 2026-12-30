@@ -71,6 +71,13 @@ fun LazyListScope.libraryHistoryTab(
         }
         items(plays, key = { "history_${it.event.id}" }, contentType = { "historyRow" }) { play ->
             val song = play.song
+            val menu = com.mochyy.mochymusic.ui.component.LocalMenuState.current
+            val openMenu = {
+                menu.show {
+                    com.mochyy.mochymusic.ui.menu.SongMenu(song, event = play.event, navController = navController,
+                        onDismiss = menu::dismiss)
+                }
+            }
             val active = song.id == nowPlaying?.value?.id
             LibraryListRow(
                 title = song.song.title,
@@ -88,7 +95,8 @@ fun LazyListScope.libraryHistoryTab(
                         )
                     }
                 },
-                onLongClick = { navController.navigate("history") },
+                onLongClick = openMenu,
+                trailing = { com.mochyy.mochymusic.ui.menu.TrackMenuButton(openMenu) },
             )
         }
     }

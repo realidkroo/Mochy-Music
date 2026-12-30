@@ -37,6 +37,15 @@
 
 ---
 
+## Finding and queuing songs
+
+Open **Library → Navidrome → Starred** and tap **Filters** to narrow your favorites by artist, album, genre, year, availability, format, duration, or play count. Switch between list and grid views, or sort by **Date starred** to find recent favorites.
+
+- **Tap a song** to play it. **Long-press** a song or tap **⋮** on its row to open the menu in Navidrome, search results, your library, and playlists.
+- **Play next** puts the song immediately after the current track. **Add to queue** puts it after songs you’ve already queued.
+- Choose **Select** to pick several songs. In Starred, **Select all** applies to the filtered results, so you can queue, download, or add just those songs to a playlist.
+- Navidrome downloads wait for an active local file sync to finish and skip songs already on your phone or queued for download.
+
 ## Connecting your Navidrome server
 
 1. Open **Settings → Integrations → Navidrome** (or tap your profile avatar in the top-right → **Connect Navidrome**).

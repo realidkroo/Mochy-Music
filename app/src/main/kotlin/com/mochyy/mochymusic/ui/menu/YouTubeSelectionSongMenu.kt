@@ -248,6 +248,11 @@ fun YouTubeSelectionSongMenu(
                             onDismiss()
                         },
                     ) else null,
+                    songAction(R.drawable.playlist_play, { stringResource(R.string.play_next) }) {
+                        playerConnection.playNext(songSelection.map { it.toMediaItem() })
+                        clearAction()
+                        onDismiss()
+                    },
                     if (true) Material3MenuItemData(
                         icon = { Icon(painterResource(R.drawable.queue_music), null) },
                         title = { Text(stringResource(R.string.add_to_queue)) },

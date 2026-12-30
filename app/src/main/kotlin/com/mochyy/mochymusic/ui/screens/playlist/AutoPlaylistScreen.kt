@@ -49,10 +49,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -137,7 +135,6 @@ fun AutoPlaylistScreen(
     val context = LocalContext.current
     val downloadUtil = com.mochyy.mochymusic.LocalDownloadUtil.current
     val menuState = LocalMenuState.current
-    val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current ?: return
     // read playback states only inside the header and track rows so song or play flips never recompose the playlist screen
@@ -203,7 +200,7 @@ fun AutoPlaylistScreen(
         selection.clear()
     }
 
-    if (isSearching) {
+    if (isSearching && !inSelectMode) {
         BackHandler {
             isSearching = false
             query = TextFieldValue()
@@ -394,7 +391,7 @@ fun AutoPlaylistScreen(
                 )
             }
         },
-        topBarOverride = if (isSearching) {
+        topBarOverride = if (isSearching && !inSelectMode) {
             {
                 PlaylistSearchBar(
                     query = query,
@@ -546,6 +543,22 @@ fun AutoPlaylistScreen(
                 queue = { queueSwipeAction { song.toMediaItem() } },
             ) {
                 val active = song.song.id == mediaMetadataState.value?.id
+                val selectSong = {
+                    inSelectMode = true
+                    onCheckedChange(true)
+                }
+                val openMenu: () -> Unit = {
+                    if (!inSelectMode) {
+                        menuState.show {
+                            SongMenu(
+                                originalSong = song,
+                                navController = navController,
+                                onDismiss = menuState::dismiss,
+                                onSelect = selectSong,
+                            )
+                        }
+                    }
+                }
                 PlaylistTrackRow(
                     thumbnailUrl = song.song.thumbnailUrl,
                     songId = song.id,
@@ -573,22 +586,8 @@ fun AutoPlaylistScreen(
                             playAll(current, startIndex = startAt)
                         }
                     },
-                    onLongClick = {
-                        if (!inSelectMode) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            inSelectMode = true
-                            onCheckedChange(true)
-                        }
-                    },
-                    onMenuClick = {
-                        menuState.show {
-                            SongMenu(
-                                originalSong = song,
-                                navController = navController,
-                                onDismiss = menuState::dismiss,
-                            )
-                        }
-                    },
+                    onLongClick = openMenu,
+                    onMenuClick = openMenu,
                     selected = inSelectMode && song.id in selection,
                     trailing = if (inSelectMode) {
                         { PlaylistSelectTick(checked = song.id in selection) }

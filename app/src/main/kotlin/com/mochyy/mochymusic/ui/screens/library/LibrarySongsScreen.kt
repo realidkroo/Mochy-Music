@@ -39,13 +39,11 @@ import com.mochyy.mochymusic.ui.screens.playlist.playlistSortLabel
 import com.mochyy.mochymusic.db.entities.Song
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.playback.queues.ListQueue
-import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.component.SongSwipeBox
 import com.mochyy.mochymusic.ui.component.detail.PlaylistTrackBones
 import com.mochyy.mochymusic.ui.component.detail.PlaylistTrackRow
 import com.mochyy.mochymusic.ui.component.librarySwipeAction
 import com.mochyy.mochymusic.ui.component.queueSwipeAction
-import com.mochyy.mochymusic.ui.menu.SongMenu
 import com.mochyy.mochymusic.ui.screens.playlist.GeneratedGroupHeader
 import com.mochyy.mochymusic.ui.screens.playlist.GeneratedNoResults
 import com.mochyy.mochymusic.ui.screens.playlist.GeneratedPlaylistPage
@@ -151,7 +149,6 @@ fun LibrarySongsScreen(
     val viewModel: LibraryHomeViewModel = hiltViewModel()
     val songs by viewModel.songs.collectAsState()
     val playerConnection = LocalPlayerConnection.current ?: return
-    val menuState = LocalMenuState.current
     val title = stringResource(R.string.lib_all_songs_title)
     val nowPlaying = playerConnection.mediaMetadata.collectAsState()
     val isPlaying = playerConnection.isEffectivelyPlaying.collectAsState()
@@ -202,6 +199,14 @@ fun LibrarySongsScreen(
         )
     }
 
+    val visibleIds = remember(layout) { layout?.ordered.orEmpty().map { it.id } }
+    val selection = com.mochyy.mochymusic.ui.menu.rememberTrackSelection(
+        navController, hiltViewModel(), visibleIds, emptyList(), query.text,
+    )
+    androidx.compose.runtime.LaunchedEffect(selection.selected != null) {
+        if (selection.selected != null) listState.scrollToItem(0)
+    }
+
     GeneratedPlaylistPage(
         title = title,
         coverUrl = coverUrl,
@@ -239,7 +244,7 @@ fun LibrarySongsScreen(
                 LibraryIndexRail(
                     sections = shown.sections,
                     // +1 for the header above the rows
-                    onSectionSelected = { key -> shown.firstRowOf[key]?.let { row -> glide.glideTo(row + 1) } },
+                    onSectionSelected = { key -> shown.firstRowOf[key]?.let { row -> glide.glideTo(row + if (selection.selected == null) 1 else 2) } },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -256,15 +261,22 @@ fun LibrarySongsScreen(
                 if (query.text.isNotBlank()) GeneratedNoResults(query.text) else LibraryEmptyState()
             }
         }
+        if (selection.selected != null) item("selection") {
+            com.mochyy.mochymusic.ui.menu.TrackSelectionBar(selection)
+        }
         items(shown.rows, key = { it.key }, contentType = { if (it is SongRow.Heading) "heading" else "track" }) { row ->
             when (row) {
                 is SongRow.Heading -> GeneratedGroupHeader(row.text)
                 // left queues the song, right takes it out of the library (it's already in it)
                 is SongRow.Track -> SongSwipeBox(
+                    enabled = selection.selected == null,
                     library = { librarySwipeAction(row.song.song) },
                     queue = { queueSwipeAction { row.song.toMediaItem() } },
                 ) {
                     val active = row.song.id == nowPlaying.value?.id
+                    val selected = selection.selected
+                    val toggle = { selection.toggle(row.song.id) }
+                    val open = { if (selected == null) selection.open(row.song.id) else toggle() }
                     PlaylistTrackRow(
                         thumbnailUrl = row.song.song.thumbnailUrl,
                         songId = row.song.id,
@@ -273,14 +285,14 @@ fun LibrarySongsScreen(
                         isActive = active,
                         isPlaying = active && isPlaying.value,
                         onClick = {
-                            if (active) playerConnection.togglePlayPause() else play(shown.ordered, row.song, shuffle = false)
+                            if (selected != null) toggle() else if (active) playerConnection.togglePlayPause() else play(shown.ordered, row.song, shuffle = false)
                         },
-                        onLongClick = {
-                            menuState.show { SongMenu(originalSong = row.song, navController = navController, onDismiss = menuState::dismiss) }
-                        },
-                        onMenuClick = {
-                            menuState.show { SongMenu(originalSong = row.song, navController = navController, onDismiss = menuState::dismiss) }
-                        },
+                        onLongClick = open,
+                        onMenuClick = open,
+                        selected = row.song.id in selected.orEmpty(),
+                        trailing = if (selected == null) null else ({
+                            androidx.compose.material3.Checkbox(row.song.id in selected, onCheckedChange = { toggle() })
+                        }),
                     )
                 }
             }

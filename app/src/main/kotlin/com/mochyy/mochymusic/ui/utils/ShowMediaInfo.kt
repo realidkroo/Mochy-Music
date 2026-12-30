@@ -62,6 +62,8 @@ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 fun ShowMediaInfo(videoId: String) {
     if (videoId.isBlank() || videoId.isEmpty()) return
 
+    val localOrServer = videoId.startsWith("LOCAL_") ||
+        com.mochyy.mochymusic.module.navidrome.NavidromeModule.extractSongId(videoId) != null
     val windowInsets = WindowInsets.systemBars
     var info by remember { mutableStateOf<MediaInfo?>(null) }
     val database = LocalDatabase.current
@@ -73,7 +75,7 @@ fun ShowMediaInfo(videoId: String) {
     val clipboardManager = LocalClipboard.current
 
     LaunchedEffect(Unit, videoId) {
-        info = CatalogBackend.getMediaInfo(videoId).getOrNull()
+        if (!localOrServer) info = CatalogBackend.getMediaInfo(videoId).getOrNull()
     }
     LaunchedEffect(Unit, videoId) {
         database.song(videoId).collect { song = it }
@@ -121,7 +123,7 @@ fun ShowMediaInfo(videoId: String) {
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 val imageUrl = song?.thumbnailUrl
-                    ?: "https://i.ytimg.com/vi/$videoId/maxresdefault.jpg"
+                    ?: if (localOrServer) null else "https://i.ytimg.com/vi/$videoId/maxresdefault.jpg"
 
                 AsyncImage(
                     model = imageUrl,
@@ -177,40 +179,46 @@ fun ShowMediaInfo(videoId: String) {
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        val viewCount = info?.viewCount?.toInt()?.let { shortNumberFormatter(it) } ?: "N/A"
-                        InfoItem(
-                            label = stringResource(R.string.views),
-                            value = stringResource(R.string.song_info_views_count, viewCount),
-                            modifier = Modifier.weight(1f)
-                        )
-                        val likeCount = info?.like?.toInt()?.let { shortNumberFormatter(it) } ?: "N/A"
-                        InfoItem(
-                            label = stringResource(R.string.likes),
-                            value = stringResource(R.string.song_info_likes_count, likeCount),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    if (localOrServer) {
+                        song?.song?.localFolder?.let { InfoItem("Folder", it) }
+                        song?.song?.localUri?.let { InfoItem("File", it) }
+                        song?.song?.albumName?.let { InfoItem(stringResource(R.string.lib_album), it) }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            val viewCount = info?.viewCount?.toInt()?.let { shortNumberFormatter(it) } ?: "N/A"
+                            InfoItem(
+                                label = stringResource(R.string.views),
+                                value = stringResource(R.string.song_info_views_count, viewCount),
+                                modifier = Modifier.weight(1f)
+                            )
+                            val likeCount = info?.like?.toInt()?.let { shortNumberFormatter(it) } ?: "N/A"
+                            InfoItem(
+                                label = stringResource(R.string.likes),
+                                value = stringResource(R.string.song_info_likes_count, likeCount),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        InfoItem(
-                            label = stringResource(R.string.dislikes),
-                            value = info?.dislike?.let { shortNumberFormatter(it.toInt()) } ?: "N/A",
-                            modifier = Modifier.weight(1f)
-                        )
-                        InfoItem(
-                            label = stringResource(R.string.subscribers),
-                            value = info?.subscribers ?: "N/A",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            InfoItem(
+                                label = stringResource(R.string.dislikes),
+                                value = info?.dislike?.let { shortNumberFormatter(it.toInt()) } ?: "N/A",
+                                modifier = Modifier.weight(1f)
+                            )
+                            InfoItem(
+                                label = stringResource(R.string.subscribers),
+                                value = info?.subscribers ?: "N/A",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
 
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -281,7 +289,7 @@ fun ShowMediaInfo(videoId: String) {
                 }
             }
 
-            item {
+            if (!localOrServer) item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = stringResource(R.string.description),

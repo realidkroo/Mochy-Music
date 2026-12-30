@@ -166,7 +166,7 @@ constructor(
                     )
                 }
             }
-            emit(SearchSuggestionViewState(items = mapped.distinctBy { it.id }))
+            emit(SearchSuggestionViewState(items = mapped.distinctBy { it.id }, navidromeSongs = res.songs))
         }
     }
 }
@@ -182,6 +182,7 @@ data class SearchSuggestionViewState(
     val isFromLink: Boolean = false,
     val isLoading: Boolean = false,
     val forQuery: String = "",
+    val navidromeSongs: List<com.mochyy.mochymusic.module.navidrome.NavidromeSong> = emptyList(),
 )
 
 /** what the phone already has beside what the source sent, past searches aren't offered again as suggestions */

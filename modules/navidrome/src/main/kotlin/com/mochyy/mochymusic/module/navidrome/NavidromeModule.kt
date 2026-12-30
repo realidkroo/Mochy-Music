@@ -71,6 +71,9 @@ data class NavidromeSong(
     val coverArtUrl: String? = null,
     val starred: Boolean = false,
     val playCount: Int = 0,
+    val starredAt: Long? = null,
+    val artists: List<String> = emptyList(),
+    val genres: List<String> = emptyList(),
 )
 
 data class NavidromeAlbum(
@@ -685,7 +688,8 @@ class NavidromeModule : SourceModule, ServiceIntegrationModule, LyricsModule, Mo
         )
         if (!genre.isNullOrBlank()) params["genre"] = genre
         val res = callSubsonic("getAlbumList2", params)
-        return (res.payload?.obj("albumList2")?.get("album") as? JsonArray).orEmpty()
+        val page = res.payload?.obj("albumList2") ?: error("Couldn’t load albums")
+        return (page["album"] as? JsonArray).orEmpty()
             .mapNotNull { (it as? JsonObject)?.let(::parseNavidromeAlbum) }
     }
 
@@ -706,22 +710,24 @@ class NavidromeModule : SourceModule, ServiceIntegrationModule, LyricsModule, Mo
         )
     }
 
-    suspend fun allPlaylists(): List<NavidromePlaylist> {
+    suspend fun allPlaylists(includeStarred: Boolean = true): List<NavidromePlaylist> {
         if (accountState() !is AccountState.SignedIn) return emptyList()
         val out = mutableListOf<NavidromePlaylist>()
-        val starredSongs = (callSubsonic("getStarred2").payload?.obj("starred2")?.get("song") as? JsonArray).orEmpty()
-            .mapNotNull { (it as? JsonObject)?.let(::parseNavidromeSong) }
-        out += NavidromePlaylist(
-            id = StarredId,
-            name = "Starred Songs",
-            comment = "Starred tracks on your Navidrome server",
-            owner = username,
-            songCount = starredSongs.size,
-            durationSec = starredSongs.sumOf { it.durationSec },
-            coverArtUrl = starredSongs.firstNotNullOfOrNull { it.coverArtUrl },
-            isStarredVirtual = true,
-            isEditable = true,
-        )
+        if (includeStarred) {
+            val starredSongs = (callSubsonic("getStarred2").payload?.obj("starred2")?.get("song") as? JsonArray).orEmpty()
+                .mapNotNull { (it as? JsonObject)?.let(::parseNavidromeSong) }
+            out += NavidromePlaylist(
+                id = StarredId,
+                name = "Starred Songs",
+                comment = "Starred tracks on your Navidrome server",
+                owner = username,
+                songCount = starredSongs.size,
+                durationSec = starredSongs.sumOf { it.durationSec },
+                coverArtUrl = starredSongs.firstNotNullOfOrNull { it.coverArtUrl },
+                isStarredVirtual = true,
+                isEditable = true,
+            )
+        }
         val res = callSubsonic("getPlaylists")
         val list = (res.payload?.obj("playlists")?.get("playlist") as? JsonArray).orEmpty()
         list.forEach { el ->
@@ -807,20 +813,34 @@ class NavidromeModule : SourceModule, ServiceIntegrationModule, LyricsModule, Mo
                 "offset" to offset.coerceAtLeast(0).toString(),
             ),
         )
-        return (res.payload?.obj("songsByGenre")?.get("song") as? JsonArray).orEmpty()
+        val page = res.payload?.obj("songsByGenre") ?: error("Couldn’t load genre")
+        return (page["song"] as? JsonArray).orEmpty()
             .mapNotNull { (it as? JsonObject)?.let(::parseNavidromeSong) }
     }
 
-    suspend fun starredItems(): NavidromeStarred {
-        if (accountState() !is AccountState.SignedIn) return NavidromeStarred()
-        val root = callSubsonic("getStarred2").payload?.obj("starred2") ?: return NavidromeStarred()
+    suspend fun starredItems(): NavidromeStarred = starredPage() ?: NavidromeStarred()
+
+    suspend fun starredPage(): NavidromeStarred? {
+        if (accountState() !is AccountState.SignedIn) return null
+        val root = callSubsonic("getStarred2").payload?.obj("starred2") ?: return null
         val songs = (root["song"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::parseNavidromeSong) }
         val albums = (root["album"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::parseNavidromeAlbum) }
         val artists = (root["artist"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::parseNavidromeArtist) }
-        return NavidromeStarred(songs = songs, albums = albums, artists = artists)
+        return NavidromeStarred(songs = songs.map { if (it.starred) it else it.copy(starred = true) }, albums = albums, artists = artists)
     }
 
-    suspend fun searchLibrary(query: String, limit: Int = 25): NavidromeSearchResults {
+    /** An empty search3 query enumerates the signed-in user's songs in server order. */
+    suspend fun songPage(offset: Int, size: Int): List<NavidromeSong>? {
+        if (accountState() !is AccountState.SignedIn) return null
+        val result = callSubsonic("search3", mapOf(
+            "query" to "", "songOffset" to offset.coerceAtLeast(0).toString(),
+            "songCount" to size.coerceIn(1, 500).toString(), "albumCount" to "0", "artistCount" to "0",
+        ))
+        val root = result.payload?.obj("searchResult3") ?: return null
+        return (root["song"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::parseNavidromeSong) }
+    }
+
+    suspend fun searchLibrary(query: String, limit: Int = 25, includePlaylists: Boolean = true): NavidromeSearchResults {
         if (accountState() !is AccountState.SignedIn) return NavidromeSearchResults()
         val clean = query.trim()
         if (clean.isEmpty()) return NavidromeSearchResults()
@@ -838,7 +858,7 @@ class NavidromeModule : SourceModule, ServiceIntegrationModule, LyricsModule, Mo
         val songs = (root["song"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::parseNavidromeSong) }
         val albums = (root["album"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::parseNavidromeAlbum) }
         val artists = (root["artist"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::parseNavidromeArtist) }
-        val playlists = allPlaylists()
+        val playlists = if (!includePlaylists) emptyList() else allPlaylists(includeStarred = false)
             .filter { !it.isStarredVirtual && it.name.contains(clean, ignoreCase = true) }
             .take(10)
         return NavidromeSearchResults(songs = songs, albums = albums, artists = artists, playlists = playlists)
@@ -1181,13 +1201,17 @@ class NavidromeModule : SourceModule, ServiceIntegrationModule, LyricsModule, Mo
 
     override suspend fun addTracksToPlaylist(playlistId: String, trackIds: List<String>): Boolean {
         if (accountState() !is AccountState.SignedIn || playlistId.isBlank() || trackIds.isEmpty()) return false
-        val params = listOf("playlistId" to playlistId) + trackIds
-            .mapNotNull { id -> (extractSongId(id) ?: id).takeIf { it.isNotBlank() } }
-            .map { "songIdToAdd" to it }
-        if (params.size <= 1) return false
-        val ok = callSubsonicMulti("updatePlaylist", params).ok
-        if (ok) playlistsCache = null
-        return ok
+        // Each ID is a query parameter. Keep long selections below typical proxy URL limits.
+        val ids = trackIds.mapNotNull { (extractSongId(it) ?: it).takeIf(String::isNotBlank) }
+        if (ids.isEmpty()) return false
+        val owner = profile()
+        for (batch in ids.chunked(60)) {
+            if (profile() != owner) return false
+            val params = listOf("playlistId" to playlistId) + batch.map { "songIdToAdd" to it }
+            if (!callSubsonicMulti("updatePlaylist", params).ok) return false
+            playlistsCache = null
+        }
+        return true
     }
 
     override suspend fun removeTracksFromPlaylist(playlistId: String, trackIds: List<String>): Boolean {
@@ -1379,6 +1403,9 @@ class NavidromeModule : SourceModule, ServiceIntegrationModule, LyricsModule, Mo
             coverArtUrl = cached.coverArtId?.let(::coverArtUrl),
             starred = obj.str("starred") != null,
             playCount = obj.int("playCount") ?: 0,
+            starredAt = obj.str("starred")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() },
+            artists = (obj["artists"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("name") },
+            genres = (obj["genres"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("name") },
         )
     }
 

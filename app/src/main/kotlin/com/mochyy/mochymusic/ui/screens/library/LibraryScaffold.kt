@@ -108,6 +108,7 @@ fun LibraryScaffold(
 
 internal fun androidx.compose.foundation.lazy.LazyListScope.librarySearchResults(
     results: List<CatalogItem>,
+    selection: com.mochyy.mochymusic.ui.menu.TrackSelection,
     query: String,
     onOpen: (CatalogItem) -> Unit,
 ) {
@@ -122,6 +123,9 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.librarySearchResults
         }
         return
     }
+    if (selection.selected != null) item("selection") {
+        com.mochyy.mochymusic.ui.menu.TrackSelectionBar(selection)
+    }
     items(results, key = { it.id }) { item ->
         val subtitle = when (item) {
             is SongItem -> item.artists.joinToString { it.name }
@@ -129,12 +133,20 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.librarySearchResults
             is ArtistItem -> stringResource(R.string.lib_artist)
             is PlaylistItem -> stringResource(R.string.lib_playlist)
         }
+        val open = { onOpen(item) }
+        val select = { selection.toggle(item.id) }
+        val menu = { selection.open(item.id) }
+        val selecting = selection.selected != null && item is SongItem
         LibraryListRow(
             title = item.title,
             subtitle = subtitle,
             thumbnailUrl = item.thumbnail,
-            onClick = { onOpen(item) },
-            onLongClick = { onOpen(item) },
+            onClick = if (selecting) select else open,
+            onLongClick = if (item !is SongItem) open else if (selecting) select else menu,
+            trailing = if (item is SongItem) ({
+                if (selecting) androidx.compose.material3.Checkbox(item.id in selection.selected.orEmpty(), onCheckedChange = { select() })
+                else com.mochyy.mochymusic.ui.menu.TrackMenuButton(menu)
+            }) else null,
             round = item is ArtistItem,
             songId = (item as? SongItem)?.id,
             // albums and playlists open growing out of their cover, as from Home

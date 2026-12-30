@@ -88,7 +88,7 @@ fun LibraryHomeScreen(
     val accountVersion by navidromeViewModel.accountVersion.collectAsStateWithLifecycle()
     val navidromeSignedIn = remember(accountVersion) { navidromeViewModel.signedIn() }
     val navScope = androidx.compose.runtime.rememberCoroutineScope()
-    var navSection by rememberSaveable { mutableStateOf(NavidromeSection.Albums) }
+    var navSection by rememberSaveable(accountVersion) { mutableStateOf(NavidromeSection.Home) }
     var showCreateNavPlaylist by remember { mutableStateOf(false) }
     var newNavPlaylistName by remember { mutableStateOf("") }
     val playerConnection = LocalPlayerConnection.current
@@ -97,22 +97,18 @@ fun LibraryHomeScreen(
 
     var tab by rememberSaveable { mutableStateOf(LibraryTab.All) }
     val availableTabs = if (navidromeSignedIn) NavidromeLibraryTabs else VisibleLibraryTabs
-    androidx.compose.runtime.LaunchedEffect(tab, navSection, accountVersion) {
+    val navEdits by navidromeViewModel.editVersion.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(tab, accountVersion, navEdits) {
         navidromeViewModel.prepareBrowse(accountVersion)
         if (!navidromeSignedIn && tab == LibraryTab.Navidrome) tab = LibraryTab.All
         if (tab == LibraryTab.Navidrome && navidromeSignedIn) {
-            when (navSection) {
-                NavidromeSection.Albums -> navidromeViewModel.ensureAlbumsLoaded()
-                NavidromeSection.Artists -> navidromeViewModel.loadArtists()
-                NavidromeSection.Playlists -> navidromeViewModel.loadPlaylists()
-                NavidromeSection.Starred -> navidromeViewModel.loadStarred()
-                NavidromeSection.Genres -> navidromeViewModel.loadGenres()
-            }
+            navidromeViewModel.loadOverview()
         }
     }
-    var query by remember { mutableStateOf(TextFieldValue()) }
+    var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    val navOpen = tab == LibraryTab.Navidrome && navidromeSignedIn
     val all = tab == LibraryTab.All
-    val needsLibrary = all || (tab.shelf == null && query.text.isNotBlank())
+    val needsLibrary = all || (!navOpen && tab.shelf == null && query.text.isNotBlank())
     val pinnedItems = if (all) viewModel.pinnedItems.collectAsStateWithLifecycle().value else emptyList()
     val songs = if (needsLibrary) viewModel.songs.collectAsStateWithLifecycle().value else emptyList()
     val artists = if (needsLibrary) viewModel.artists.collectAsStateWithLifecycle().value else emptyList()
@@ -120,7 +116,7 @@ fun LibraryHomeScreen(
     val playlists = if (needsLibrary) viewModel.playlists.collectAsStateWithLifecycle().value else emptyList()
     val likedSongs = if (all) viewModel.likedSongs.collectAsStateWithLifecycle().value else emptyList()
     val importProgress = if (all || tab == LibraryTab.Imported) viewModel.importProgress.collectAsStateWithLifecycle() else null
-    val downloads = if (all || tab == LibraryTab.Offline) importViewModel.downloads.collectAsStateWithLifecycle() else null
+    val downloads = if (all || navOpen || tab == LibraryTab.Offline) importViewModel.downloads.collectAsStateWithLifecycle() else null
     val localImports = if (all || tab == LibraryTab.Local) importViewModel.localImports.collectAsStateWithLifecycle() else null
 
     // only the open tab's shelf is collected; null while it is first read
@@ -130,7 +126,7 @@ fun LibraryHomeScreen(
     val localActions = if (tab == LibraryTab.All || tab == LibraryTab.Local) rememberLocalImportActions(importViewModel) else null
 
     // read inside the Cached and History tabs' rows only, so playback changes don't recompose this screen
-    val showsPlayback = tab == LibraryTab.Offline || tab == LibraryTab.History || tab == LibraryTab.Navidrome
+    val showsPlayback = tab == LibraryTab.Offline || tab == LibraryTab.History
     val nowPlaying = if (showsPlayback) playerConnection?.mediaMetadata?.collectAsStateWithLifecycle() else null
     val isPlaying = if (showsPlayback) playerConnection?.isEffectivelyPlaying?.collectAsStateWithLifecycle() else null
 
@@ -162,7 +158,7 @@ fun LibraryHomeScreen(
     val rewrapCard = if (all) rememberRewrapHero() else null
 
     // filtered off the main thread so typing in a large library never stalls the keyboard frame
-    val results = if (query.text.isBlank()) emptyList() else produceState<List<CatalogItem>>(
+    val results = if (navOpen || query.text.isBlank()) emptyList() else produceState<List<CatalogItem>>(
         initialValue = emptyList(),
         query.text,
         songs,
@@ -212,16 +208,17 @@ fun LibraryHomeScreen(
     val resyncAll = if (tab == LibraryTab.Imported) rememberResyncAll(navController) else null
     val openTransfer = { kind: TransferKind -> menuState.showTransferSheet(kind, importViewModel) }
 
-    val navAlbumSort by navidromeViewModel.albumSort.collectAsStateWithLifecycle()
-    val navAlbums by navidromeViewModel.albums.collectAsStateWithLifecycle()
-    val navAlbumsLoading by navidromeViewModel.albumsLoading.collectAsStateWithLifecycle()
-    val navHasMoreAlbums by navidromeViewModel.hasMoreAlbums.collectAsStateWithLifecycle()
-    val navArtists by navidromeViewModel.artists.collectAsStateWithLifecycle()
-    val navPlaylists by navidromeViewModel.playlists.collectAsStateWithLifecycle()
-    val navStarred by navidromeViewModel.starred.collectAsStateWithLifecycle()
-    val navGenres by navidromeViewModel.genres.collectAsStateWithLifecycle()
-    val navLocalFileIds by navidromeViewModel.localFileSongIds.collectAsStateWithLifecycle()
-    val navLocalSyncState by navidromeViewModel.localSyncState.collectAsStateWithLifecycle()
+    if (navOpen && navSection != NavidromeSection.Home) {
+        val close = { navSection = NavidromeSection.Home }
+        androidx.activity.compose.BackHandler(onBack = close)
+        androidx.compose.runtime.key(accountVersion, navSection) {
+            NavidromeCollection(
+                navSection, navidromeViewModel, navController, close,
+                onCreate = { newNavPlaylistName = ""; showCreateNavPlaylist = true },
+                progress = { libraryProgressCards(downloads?.value, null, openTransfer) },
+            )
+        }
+    }
 
     if (showCreateNavPlaylist) {
         androidx.compose.material3.AlertDialog(
@@ -244,7 +241,9 @@ fun LibraryHomeScreen(
                             newNavPlaylistName = ""
                             navScope.launch {
                                 val created = navidromeViewModel.createPlaylist(trimmed)
-                                if (created != null) {
+                                if (created == null) {
+                                    com.mochyy.mochymusic.ui.component.TopToaster.show("Couldn’t create playlist")
+                                } else {
                                     com.mochyy.mochymusic.ui.component.TopToaster.show("Created \"$trimmed\"")
                                 }
                             }
@@ -260,11 +259,23 @@ fun LibraryHomeScreen(
         )
     }
 
+    if (navOpen && navSection != NavidromeSection.Home) return
+    val searchSelection = if (!navOpen && query.text.isNotBlank()) {
+        com.mochyy.mochymusic.ui.menu.rememberTrackSelection(navController, navidromeViewModel,
+            results.filterIsInstance<SongItem>().map { it.id }, emptyList(), tab to query.text)
+    } else null
+    val overview = if (navOpen) navidromeOverview(
+        navidromeViewModel, navController, query.text, accountVersion,
+        onOpen = { navSection = it },
+        onDownloads = { tab = LibraryTab.Offline; query = TextFieldValue() },
+    ) else null
+
     Box(modifier = modifier.fillMaxSize()) {
         LibraryScaffold(
             title = stringResource(R.string.filter_library),
             subtitle = null,
             searchPlaceholder = when (tab) {
+                LibraryTab.Navidrome -> "Search Navidrome"
                 LibraryTab.Local -> stringResource(R.string.library_local_search)
                 LibraryTab.Offline -> stringResource(R.string.library_offline_search)
                 else -> stringResource(R.string.library_all_search)
@@ -293,15 +304,19 @@ fun LibraryHomeScreen(
             item(key = "tabs") {
                 LibraryTabChips(
                     selected = tab,
-                    onSelect = { tab = it },
+                    onSelect = {
+                        if (it != tab && (navOpen || it == LibraryTab.Navidrome)) query = TextFieldValue()
+                        tab = it
+                    },
                     tabs = availableTabs,
                     modifier = Modifier.padding(horizontal = SearchHorizontalPadding),
                 )
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
-            if (query.text.isNotBlank()) {
+            if (searchSelection != null) {
                 librarySearchResults(
+                    selection = searchSelection,
                     results = results,
                     query = query.text,
                     onOpen = { item ->
@@ -367,66 +382,7 @@ fun LibraryHomeScreen(
 
                 LibraryTab.Navidrome -> {
                     libraryProgressCards(downloads?.value, null, openTransfer)
-                    libraryNavidromeTab(
-                        section = navSection,
-                        onSelectSection = { navSection = it },
-                        albumSort = navAlbumSort,
-                        onSelectAlbumSort = navidromeViewModel::selectAlbumSort,
-                        albums = navAlbums,
-                        albumsLoading = navAlbumsLoading,
-                        hasMoreAlbums = navHasMoreAlbums,
-                        onLoadMoreAlbums = navidromeViewModel::loadMoreAlbums,
-                        artists = navArtists,
-                        playlists = navPlaylists,
-                        starred = navStarred,
-                        genres = navGenres,
-                        localFileIds = navLocalFileIds,
-                        localSyncRunning = navLocalSyncState.running,
-                        nowPlayingId = nowPlaying?.value?.id,
-                        onPlaySongs = { title, list, idx, shuffle ->
-                            navidromeViewModel.playSongs(playerConnection, title, list, idx, shuffle)
-                        },
-                        onDownloadSongs = { list ->
-                            navidromeViewModel.downloadSongs(list) { msg ->
-                                com.mochyy.mochymusic.ui.component.TopToaster.show(msg)
-                            }
-                        },
-                        onToggleSongStar = { song, next ->
-                            navScope.launch {
-                                if (navidromeViewModel.toggleSongStarred(song, next)) {
-                                    navidromeViewModel.loadStarred(force = true)
-                                }
-                            }
-                        },
-                        onNewPlaylist = {
-                            newNavPlaylistName = ""
-                            showCreateNavPlaylist = true
-                        },
-                        onRefresh = navidromeViewModel::refreshAll,
-                        onScanServer = {
-                            navidromeViewModel.triggerServerScan { status ->
-                                val msg = if (status?.scanning == true) "Server library scan started" else "Scan requested"
-                                com.mochyy.mochymusic.ui.component.TopToaster.show(msg)
-                            }
-                        },
-                        onSyncLocalFiles = {
-                            navidromeViewModel.syncLocalFiles { result ->
-                                val parts = buildList {
-                                    if (result.matched > 0) add("Linked ${result.matched} local song(s)")
-                                    if (result.duplicateDownloadsRemoved > 0) add("cleared ${result.duplicateDownloadsRemoved} duplicate download(s)")
-                                    if (result.likesSynced > 0) add("synced ${result.likesSynced} like(s)")
-                                }
-                                val msg = when {
-                                    parts.isNotEmpty() -> parts.joinToString(" • ")
-                                    result.checked == 0 -> "All local songs are already synced"
-                                    else -> "Checked ${result.checked} local song(s) — no exact matches found"
-                                }
-                                com.mochyy.mochymusic.ui.component.TopToaster.show(msg)
-                            }
-                        },
-                        onOpenSettings = { navController.navigate("integration/${com.mochyy.mochymusic.module.ServiceIds.NAVIDROME}") },
-                        navController = navController,
-                    )
+                    overview?.invoke(this)
                 }
 
                 LibraryTab.Offline -> {

@@ -278,4 +278,40 @@ class NavidromeModuleTest {
         mod.signOut()
         assertEquals(null, mod.canAccessSong("track"))
     }
+
+    @Test
+    fun `catalog pages respect offsets and preserve filter metadata without extra calls`() = runBlocking {
+        val host = FakeHost { req ->
+            when {
+                "/rest/ping.view" in req.url -> jsonOk(""""openSubsonic":true""")
+                "/rest/search3.view" in req.url -> jsonOk("""
+                    "searchResult3":{"song":[{"id":"a","title":"North","artist":"Red & Blue",
+                    "artists":[{"name":"Red"},{"name":"Blue"}],"genres":[{"name":"Rock"},{"name":"Pop"}],
+                    "starred":"2025-01-01T00:00:00Z","playCount":12}]}
+                """.trimIndent())
+                "/rest/updatePlaylist.view" in req.url -> jsonOk(""""ok":true""")
+                else -> HttpResponse(503, ByteArray(0))
+            }
+        }
+        val mod = NavidromeModule().apply { attach(host) }
+        mod.onSignInHeader(ServiceHeaders.NAVIDROME_CREDENTIALS,
+            """{"url":"https://music.example.com","username":"alice","password":"test"}""", "")
+        assertTrue(mod.verifyAccount() is AccountState.SignedIn)
+        host.requests.clear()
+        val song = mod.songPage(250, 250)!!.single()
+        assertTrue("songOffset=250" in host.requests.single())
+        assertEquals(listOf("Red", "Blue"), song.artists)
+        assertEquals(listOf("Rock", "Pop"), song.genres)
+        assertEquals(1735689600000L, song.starredAt)
+        assertEquals(12, song.playCount)
+        assertEquals(null, mod.starredPage())
+        host.requests.clear()
+        mod.searchLibrary("North", includePlaylists = false)
+        assertEquals(1, host.requests.size)
+        host.requests.clear()
+        assertTrue(mod.addTracksToPlaylist("p", (1..124).map { "track-$it" }))
+        assertEquals(listOf(60, 60, 4), host.requests.map { Regex("songIdToAdd=").findAll(it).count() })
+        val sent = host.requests.flatMap { url -> Regex("songIdToAdd=([^&]+)").findAll(url).map { it.groupValues[1] } }
+        assertEquals((1..124).map { "track-$it" }, sent)
+    }
 }

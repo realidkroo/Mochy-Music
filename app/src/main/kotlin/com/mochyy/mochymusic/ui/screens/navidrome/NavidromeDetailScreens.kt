@@ -49,24 +49,28 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.media3.exoplayer.offline.Download
-import androidx.media3.exoplayer.offline.DownloadService
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.LocalDownloadUtil
 import com.mochyy.mochymusic.LocalPlayerAwareWindowInsets
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.playback.ExoDownloadService
 import com.mochyy.mochymusic.module.navidrome.NavidromeAlbum
 import com.mochyy.mochymusic.module.navidrome.NavidromeArtist
 import com.mochyy.mochymusic.module.navidrome.NavidromeModule
 import com.mochyy.mochymusic.module.navidrome.NavidromePlaylist
 import com.mochyy.mochymusic.module.navidrome.NavidromeSong
 import com.mochyy.mochymusic.ui.component.TopToaster
+import com.mochyy.mochymusic.ui.component.LocalMenuState
+import com.mochyy.mochymusic.ui.menu.TrackMenuButton
+import com.mochyy.mochymusic.ui.menu.TrackSelectionBar
+import com.mochyy.mochymusic.ui.menu.rememberTrackSelection
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.viewmodels.NavidromeViewModel
+import com.mochyy.mochymusic.viewmodels.NavidromePages
+import com.mochyy.mochymusic.ui.screens.library.LibraryListRow
 import com.mochyy.mochymusic.viewmodels.navidromeAlbumRoute
 import com.mochyy.mochymusic.viewmodels.navidromeArtistRoute
 import kotlinx.coroutines.launch
@@ -103,6 +107,9 @@ fun NavidromeAlbumScreen(
         val data = album ?: return@NavidromeDetailScaffold
         val nowPlayingId = playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()?.value?.id
         val localFileIds by viewModel.localFileSongIds.collectAsStateWithLifecycle()
+        val selection = rememberTrackSelection(navController, viewModel,
+            remember(data.songs) { data.songs.map { NavidromeModule.songMediaId(it.id) } }, data.songs, data.id)
+        TrackSelectionBar(selection)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = bottomInset + 28.dp),
@@ -210,9 +217,9 @@ fun NavidromeAlbumScreen(
                     isActive = nowPlayingId == mid,
                     isOnDevice = mid in localFileIds,
                     onClick = { viewModel.playSongs(playerConnection, data.name, data.songs, index) },
-                    onDownload = {
-                        viewModel.downloadSongs(listOf(song)) { TopToaster.show(it) }
-                    },
+                    vm = viewModel, nav = navController,
+                    onSelect = { selection.toggle(mid) },
+                    selected = selection.selected?.contains(mid),
                     onToggleStar = { next ->
                         scope.launch {
                             if (viewModel.toggleSongStarred(song, next)) {
@@ -260,6 +267,9 @@ fun NavidromeArtistScreen(
         val data = artist ?: return@NavidromeDetailScaffold
         val nowPlayingId = playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()?.value?.id
         val localFileIds by viewModel.localFileSongIds.collectAsStateWithLifecycle()
+        val selection = rememberTrackSelection(navController, viewModel,
+            remember(data.topSongs) { data.topSongs.map { NavidromeModule.songMediaId(it.id) } }, data.topSongs, data.id)
+        TrackSelectionBar(selection)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = bottomInset + 28.dp),
@@ -350,9 +360,9 @@ fun NavidromeArtistScreen(
                         isActive = nowPlayingId == mid,
                         isOnDevice = mid in localFileIds,
                         onClick = { viewModel.playSongs(playerConnection, data.name, data.topSongs, index) },
-                        onDownload = {
-                            viewModel.downloadSongs(listOf(song)) { TopToaster.show(it) }
-                        },
+                        vm = viewModel, nav = navController,
+                        onSelect = { selection.toggle(mid) },
+                        selected = selection.selected?.contains(mid),
                         onToggleStar = { next ->
                             scope.launch {
                                 if (viewModel.toggleSongStarred(song, next)) {
@@ -377,24 +387,15 @@ fun NavidromePlaylistScreen(
     navController: NavController,
     viewModel: NavidromeViewModel = hiltViewModel(),
 ) {
-    val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
-    var playlist by remember { mutableStateOf<NavidromePlaylist?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var showRename by remember { mutableStateOf(false) }
-    var showDelete by remember { mutableStateOf(false) }
+    val account by viewModel.accountVersion.collectAsStateWithLifecycle()
+    var playlist by remember(account, playlistId) { mutableStateOf<NavidromePlaylist?>(null) }
+    var loading by remember(account, playlistId) { mutableStateOf(true) }
+    var showRename by remember(account) { mutableStateOf(false) }
+    var showDelete by remember(account) { mutableStateOf(false) }
     var renameInput by remember { mutableStateOf("") }
 
-    fun reload() {
-        scope.launch {
-            loading = true
-            playlist = viewModel.loadPlaylistDetail(playlistId)
-            loading = false
-        }
-    }
-
-    LaunchedEffect(playlistId, viewModel.accountVersion.collectAsStateWithLifecycle().value) {
-        loading = true
+    LaunchedEffect(playlistId, account) {
         playlist = viewModel.loadPlaylistDetail(playlistId)
         loading = false
     }
@@ -453,126 +454,46 @@ fun NavidromePlaylistScreen(
         )
     }
 
-    NavidromeDetailScaffold(
-        title = playlist?.name ?: "Playlist",
-        onBack = { navController.navigateUp() },
-        loading = loading,
-        empty = playlist == null,
-        emptyMessage = "Couldn't load playlist from Navidrome.",
-    ) { bottomInset ->
-        val data = playlist ?: return@NavidromeDetailScaffold
-        val nowPlayingId = playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()?.value?.id
-        val localFileIds by viewModel.localFileSongIds.collectAsStateWithLifecycle()
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = bottomInset + 28.dp),
-        ) {
-            item(key = "pl_header") {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                ) {
-                    CoverArt(url = data.coverArtUrl, size = 200.dp, round = false)
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        text = data.name,
-                        color = Color.White,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val subtitle = listOfNotNull(
-                        data.owner?.let { "By $it" },
-                        "${data.songs.size} songs",
-                    ).joinToString(" • ")
-                    Spacer(Modifier.height(4.dp))
-                    Text(text = subtitle, color = SearchColors.Secondary, fontSize = 13.sp)
-                    data.comment?.takeIf { it.isNotBlank() }?.let {
-                        Spacer(Modifier.height(4.dp))
-                        Text(text = it, color = SearchColors.Secondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    val downloadUtil = LocalDownloadUtil.current
-                    val allDownloaded = data.songs.isNotEmpty() && data.songs.all {
-                        val mid = NavidromeModule.songMediaId(it.id)
-                        downloadUtil.downloadStates[mid] == Download.STATE_COMPLETED || mid in localFileIds
-                    }
-                    ActionBar(
-                        onPlay = { viewModel.playSongs(playerConnection, data.name, data.songs, 0) },
-                        onShuffle = { viewModel.playSongs(playerConnection, data.name, data.songs, 0, shuffle = true) },
-                        allDownloaded = allDownloaded,
-                        onDownload = {
-                            if (allDownloaded) {
-                                val hasExo = data.songs.any {
-                                    downloadUtil.downloadStates[NavidromeModule.songMediaId(it.id)] == Download.STATE_COMPLETED
-                                }
-                                if (hasExo) {
-                                    viewModel.removeDownloads(data.songs)
-                                    TopToaster.show("Removed offline downloads for \"${data.name}\"")
-                                } else {
-                                    TopToaster.show("\"${data.name}\" is matched to local files on this device")
-                                }
-                            } else {
-                                viewModel.downloadSongs(data.songs) { TopToaster.show(it) }
-                            }
-                        },
-                        starred = null,
-                        onToggleStar = null,
-                    )
-                    if (!data.isStarredVirtual && data.isEditable) {
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            PillButton(label = "Rename", primary = false) {
-                                renameInput = data.name
-                                showRename = true
-                            }
-                            PillButton(label = "Delete", primary = false) {
-                                showDelete = true
-                            }
+    val data = playlist
+    if (data == null) {
+        NavidromeDetailScaffold("Playlist", { navController.navigateUp() }, loading, true,
+            "Couldn’t load playlist from Navidrome.") {}
+        return
+    }
+    androidx.compose.runtime.key(account, playlistId) {
+        NavidromeSongCollection(
+            title = data.name, vm = viewModel, nav = navController, songs = data.songs, back = { navController.navigateUp() },
+            onStar = { song, next ->
+                playlist = playlist?.let { current ->
+                    current.copy(songs = current.songs.mapNotNull {
+                        when {
+                            it.id != song.id -> it
+                            current.isStarredVirtual && !next -> null
+                            else -> it.copy(starred = next)
                         }
+                    })
+                }
+            },
+            onRemove = if (data.isEditable && !data.isStarredVirtual) { song ->
+                scope.launch {
+                    if (viewModel.removeSongFromPlaylist(data.id, song.id)) {
+                        playlist = playlist?.let { current -> current.copy(songs = current.songs.filterNot { it.id == song.id }) }
+                        TopToaster.show("Removed from ${data.name}")
                     }
                 }
-            }
-            itemsIndexed(data.songs, key = { idx, s -> "pl_${s.id}_$idx" }) { index, song ->
-                val mid = NavidromeModule.songMediaId(song.id)
-                NavidromeSongRow(
-                    song = song,
-                    trackNum = null,
-                    isActive = nowPlayingId == mid,
-                    isOnDevice = mid in localFileIds,
-                    onClick = { viewModel.playSongs(playerConnection, data.name, data.songs, index) },
-                    onDownload = {
-                        viewModel.downloadSongs(listOf(song)) { TopToaster.show(it) }
-                    },
-                    onToggleStar = { next ->
-                        scope.launch {
-                            if (viewModel.toggleSongStarred(song, next)) {
-                                playlist = playlist?.copy(
-                                    songs = playlist?.songs.orEmpty().map {
-                                        if (it.id == song.id) it.copy(starred = next) else it
-                                    },
-                                )
-                            }
-                        }
-                    },
-                    onRemove = if (data.isEditable) {
-                        {
-                            scope.launch {
-                                if (viewModel.removeSongFromPlaylist(data.id, song.id)) {
-                                    playlist = playlist?.copy(
-                                        songs = playlist?.songs.orEmpty().filterNot { it.id == song.id },
-                                    )
-                                    TopToaster.show("Removed from ${data.name}")
-                                }
-                            }
-                        }
-                    } else null,
-                )
-            }
-        }
+            } else null,
+            extra = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    data.coverArtUrl?.let { CoverArt(it, 44.dp, false) }
+                    Text(listOfNotNull(data.owner, data.comment).joinToString(" · "), Modifier.weight(1f).padding(start = 10.dp),
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, color = SearchColors.Secondary, fontSize = 12.sp)
+                    if (!data.isStarredVirtual && data.isEditable) {
+                        TextButton({ renameInput = data.name; showRename = true }) { Text("Rename") }
+                        TextButton({ showDelete = true }) { Text("Delete", color = Color(0xFFFF6961)) }
+                    }
+                }
+            },
+        )
     }
 }
 
@@ -582,90 +503,23 @@ fun NavidromeGenreScreen(
     navController: NavController,
     viewModel: NavidromeViewModel = hiltViewModel(),
 ) {
-    val playerConnection = LocalPlayerConnection.current
-    val scope = rememberCoroutineScope()
-    var songs by remember { mutableStateOf<List<NavidromeSong>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-
-    LaunchedEffect(genre, viewModel.accountVersion.collectAsStateWithLifecycle().value) {
-        loading = true
-        songs = viewModel.loadGenreSongs(genre)
-        loading = false
-    }
-
-    NavidromeDetailScaffold(
-        title = genre,
-        onBack = { navController.navigateUp() },
-        loading = loading,
-        empty = songs.isEmpty(),
-        emptyMessage = "No songs found in \"$genre\" on Navidrome.",
-    ) { bottomInset ->
-        val nowPlayingId = playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()?.value?.id
-        val localFileIds by viewModel.localFileSongIds.collectAsStateWithLifecycle()
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = bottomInset + 28.dp),
-        ) {
-            item(key = "genre_header") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                ) {
-                    Text(text = genre, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
-                    Text(text = "${songs.size} songs on Navidrome", color = SearchColors.Secondary, fontSize = 13.sp)
-                    Spacer(Modifier.height(14.dp))
-                    val downloadUtil = LocalDownloadUtil.current
-                    val allDownloaded = songs.isNotEmpty() && songs.all {
-                        val mid = NavidromeModule.songMediaId(it.id)
-                        downloadUtil.downloadStates[mid] == Download.STATE_COMPLETED || mid in localFileIds
-                    }
-                    ActionBar(
-                        onPlay = { viewModel.playSongs(playerConnection, genre, songs, 0) },
-                        onShuffle = { viewModel.playSongs(playerConnection, genre, songs, 0, shuffle = true) },
-                        allDownloaded = allDownloaded,
-                        onDownload = {
-                            if (allDownloaded) {
-                                val hasExo = songs.any {
-                                    downloadUtil.downloadStates[NavidromeModule.songMediaId(it.id)] == Download.STATE_COMPLETED
-                                }
-                                if (hasExo) {
-                                    viewModel.removeDownloads(songs)
-                                    TopToaster.show("Removed offline downloads for \"$genre\"")
-                                } else {
-                                    TopToaster.show("\"$genre\" is matched to local files on this device")
-                                }
-                            } else {
-                                viewModel.downloadSongs(songs) { TopToaster.show(it) }
-                            }
-                        },
-                        starred = null,
-                        onToggleStar = null,
-                    )
-                }
-            }
-            itemsIndexed(songs, key = { idx, s -> "g_${s.id}_$idx" }) { index, song ->
-                val mid = NavidromeModule.songMediaId(song.id)
-                NavidromeSongRow(
-                    song = song,
-                    trackNum = null,
-                    isActive = nowPlayingId == mid,
-                    isOnDevice = mid in localFileIds,
-                    onClick = { viewModel.playSongs(playerConnection, genre, songs, index) },
-                    onDownload = {
-                        viewModel.downloadSongs(listOf(song)) { TopToaster.show(it) }
-                    },
-                    onToggleStar = { next ->
-                        scope.launch {
-                            if (viewModel.toggleSongStarred(song, next)) {
-                                songs = songs.map { if (it.id == song.id) it.copy(starred = next) else it }
-                            }
-                        }
-                    },
-                )
+    val account by viewModel.accountVersion.collectAsStateWithLifecycle()
+    androidx.compose.runtime.key(account, genre) {
+        val scope = rememberCoroutineScope()
+        val pages = remember {
+            NavidromePages<NavidromeSong>(scope, 200, { it.id }) { offset, size ->
+                viewModel.navidromeModule()?.songsByGenre(genre, size, offset)
             }
         }
+        val page by pages.state.collectAsStateWithLifecycle()
+        LaunchedEffect(pages) { pages.start() }
+        NavidromeSongCollection(
+            genre, viewModel, page.items, { navController.navigateUp() }, nav = navController,
+            onStar = { song, next ->
+                pages.replace { if (it.id == song.id) it.copy(starred = next) else it }
+            },
+            page = page, more = pages::next,
+        )
     }
 }
 
@@ -855,117 +709,48 @@ internal fun NavidromeSongRow(
     isActive: Boolean,
     isOnDevice: Boolean = false,
     onClick: () -> Unit,
-    onDownload: () -> Unit,
-    onToggleStar: (Boolean) -> Unit,
+    vm: NavidromeViewModel,
+    nav: NavController,
+    onSelect: () -> Unit,
+    selected: Boolean? = null,
     onRemove: (() -> Unit)? = null,
+    onToggleStar: (Boolean) -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 9.dp),
+    val menu = LocalMenuState.current
+    val open = { menu.showNavidromeSong(song, vm, nav, onSelect, onRemove, onToggleStar) }
+    val id = NavidromeModule.songMediaId(song.id)
+    val download = LocalDownloadUtil.current.downloadStates[id]
+    val detail = buildList {
+        if (song.artist.isNotBlank()) add(song.artist)
+        song.suffix?.uppercase()?.takeIf { it.isNotBlank() }?.let { add(it) }
+        if (song.durationSec > 0) add("%d:%02d".format(song.durationSec / 60, song.durationSec % 60))
+    }.joinToString(" · ")
+    LibraryListRow(
+        title = if (trackNum != null) "$trackNum  ${song.title}" else song.title,
+        subtitle = detail, thumbnailUrl = song.coverArtUrl,
+        onClick = if (selected == null) onClick else onSelect,
+        onLongClick = if (selected == null) open else onSelect,
+        isActive = isActive,
+        isPlaying = isActive && LocalPlayerConnection.current?.isEffectivelyPlaying?.collectAsStateWithLifecycle()?.value == true,
     ) {
-        if (trackNum != null) {
-            Text(
-                text = trackNum.toString(),
-                color = if (isActive) NavidromeBlue else SearchColors.Secondary,
-                fontSize = 13.sp,
-                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                modifier = Modifier.width(28.dp),
-            )
+        if (selected != null) {
+            androidx.compose.material3.Checkbox(selected, onCheckedChange = { onSelect() })
         } else {
-            CoverArt(url = song.coverArtUrl, size = 46.dp, round = false)
-            Spacer(Modifier.width(12.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = song.title,
-                color = if (isActive) NavidromeBlue else Color.White,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val detail = buildList {
-                if (song.artist.isNotBlank()) add(song.artist)
-                song.suffix?.uppercase()?.takeIf { it.isNotBlank() }?.let { add(it) }
-                if (song.durationSec > 0) add("%d:%02d".format(song.durationSec / 60, song.durationSec % 60))
-            }.joinToString(" • ")
-            Text(
-                text = detail,
-                color = SearchColors.Secondary,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        val context = androidx.compose.ui.platform.LocalContext.current
-        val downloadUtil = LocalDownloadUtil.current
-        val mediaId = NavidromeModule.songMediaId(song.id)
-        val downloadState = downloadUtil.downloadStates[mediaId]
-        IconButton(onClick = { onToggleStar(!song.starred) }, modifier = Modifier.size(36.dp)) {
-            Icon(
-                painter = painterResource(if (song.starred) R.drawable.favorite else R.drawable.favorite_border),
-                contentDescription = if (song.starred) "Unstar" else "Star",
-                tint = if (song.starred) Color(0xFFFF4D6D) else SearchColors.Secondary,
-                modifier = Modifier.size(19.dp),
-            )
-        }
-        IconButton(
-            onClick = {
-                when {
-                    isOnDevice -> {
-                        TopToaster.show("\"${song.title}\" is matched to a local file on this device")
-                    }
-                    downloadState == Download.STATE_COMPLETED -> {
-                        DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, mediaId, false)
-                        TopToaster.show("Removed \"${song.title}\" from offline downloads")
-                    }
-                    downloadState == Download.STATE_DOWNLOADING || downloadState == Download.STATE_QUEUED -> {
-                        DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, mediaId, false)
-                        TopToaster.show("Canceled download for \"${song.title}\"")
-                    }
-                    else -> onDownload()
-                }
-            },
-            modifier = Modifier.size(36.dp),
-        ) {
             when {
-                isOnDevice -> Icon(
-                    painter = painterResource(R.drawable.offline),
-                    contentDescription = "Available locally on this device",
-                    tint = Color(0xFF4ADE80),
-                    modifier = Modifier.size(19.dp),
-                )
-                downloadState == Download.STATE_COMPLETED -> Icon(
-                    painter = painterResource(R.drawable.offline),
-                    contentDescription = "Downloaded offline",
-                    tint = Color(0xFF4ADE80),
-                    modifier = Modifier.size(19.dp),
-                )
-                downloadState == Download.STATE_DOWNLOADING || downloadState == Download.STATE_QUEUED -> CircularProgressIndicator(
-                    strokeWidth = 2.dp,
-                    color = NavidromeBlue,
-                    modifier = Modifier.size(16.dp),
-                )
-                else -> Icon(
-                    painter = painterResource(R.drawable.download),
-                    contentDescription = "Download",
-                    tint = SearchColors.Secondary,
-                    modifier = Modifier.size(19.dp),
-                )
+                isOnDevice -> Icon(painterResource(R.drawable.folder), "Local file", Modifier.size(15.dp), tint = Color(0xFF4ADE80))
+                download == Download.STATE_COMPLETED -> Icon(painterResource(R.drawable.offline), "Downloaded", Modifier.size(15.dp), tint = Color(0xFF4ADE80))
+                download == Download.STATE_DOWNLOADING || download == Download.STATE_QUEUED ->
+                    CircularProgressIndicator(Modifier.size(15.dp), color = NavidromeBlue, strokeWidth = 2.dp)
+                else -> Icon(painterResource(R.drawable.cloud), "Streaming only", Modifier.size(15.dp), tint = SearchColors.Secondary)
             }
-        }
-        if (onRemove != null) {
-            IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = { onToggleStar(!song.starred) }, modifier = Modifier.size(40.dp)) {
                 Icon(
-                    painter = painterResource(R.drawable.close),
-                    contentDescription = "Remove",
-                    tint = SearchColors.Secondary,
-                    modifier = Modifier.size(18.dp),
+                    painterResource(if (song.starred) R.drawable.favorite else R.drawable.favorite_border),
+                    if (song.starred) "Unstar" else "Star", Modifier.size(19.dp),
+                    tint = if (song.starred) Color(0xFFFF4D6D) else SearchColors.Secondary,
                 )
             }
+            TrackMenuButton(open)
         }
     }
 }

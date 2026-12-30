@@ -67,10 +67,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -180,7 +178,6 @@ fun LocalPlaylistScreen(
     val menuState = LocalMenuState.current
     val downloadUtil = com.mochyy.mochymusic.LocalDownloadUtil.current
     val database = LocalDatabase.current
-    val haptic = LocalHapticFeedback.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val syncUtils = com.mochyy.mochymusic.LocalSyncUtils.current
     // read playback states only in the header and track rows so playback flips skip recomposing the whole playlist
@@ -302,7 +299,7 @@ fun LocalPlaylistScreen(
         isMixItMode = true
     }
 
-    if (isSearching) {
+    if (isSearching && !inSelectMode) {
         BackHandler {
             isSearching = false
             query = TextFieldValue()
@@ -597,7 +594,7 @@ fun LocalPlaylistScreen(
         contentPadding = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom)
             .union(WindowInsets.ime).asPaddingValues(),
         onMoreClick = openPlaylistMenu,
-        topBarOverride = if (isSearching) {
+        topBarOverride = if (isSearching && !inSelectMode) {
             {
                 PlaylistSearchBar(
                     query = query,
@@ -614,11 +611,11 @@ fun LocalPlaylistScreen(
         modeBar = when {
             inSelectMode -> PlaylistModeBar.Select(
                 count = selection.size,
-                allSelected = selection.size == songs.size && selection.isNotEmpty(),
+                allSelected = selection.size == filteredSongs.size && selection.isNotEmpty(),
                 onToggleAll = {
-                    val selectAll = selection.size != songs.size
+                    val selectAll = selection.size != filteredSongs.size
                     selection.clear()
-                    if (selectAll) selection.addAll(songs.map { it.map.id })
+                    if (selectAll) selection.addAll(filteredSongs.map { it.map.id })
                 },
                 onMore = {
                     val byMapId = songs.associateBy { it.map.id }
@@ -844,6 +841,24 @@ fun LocalPlaylistScreen(
                         "${song.song.artists.joinToString { it.name }} • ${makeTimeString(song.song.song.duration * 1000L)}"
                     }
                     val bpmSuffix = if (isMixItMode && cachedBpm != null) " • $cachedBpm BPM" else ""
+                    val selectSong = {
+                        inSelectMode = true
+                        onCheckedChange(true)
+                    }
+                    val openMenu: () -> Unit = {
+                        if (!inSelectMode && !isMixItMode) {
+                            menuState.show {
+                                SongMenu(
+                                    originalSong = song.song,
+                                    playlistSong = song,
+                                    playlistBrowseId = playlist?.playlist?.browseId,
+                                    navController = navController,
+                                    onDismiss = menuState::dismiss,
+                                    onSelect = selectSong,
+                                )
+                            }
+                        }
+                    }
                     PlaylistTrackRow(
                         thumbnailUrl = song.song.song.thumbnailUrl,
                         songId = song.song.id,
@@ -883,24 +898,8 @@ fun LocalPlaylistScreen(
                                 play(songs, startIndex = startAt)
                             }
                         },
-                        onLongClick = {
-                            if (!inSelectMode && !isMixItMode) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                inSelectMode = true
-                                onCheckedChange(true)
-                            }
-                        },
-                        onMenuClick = {
-                            menuState.show {
-                                SongMenu(
-                                    originalSong = song.song,
-                                    playlistSong = song,
-                                    playlistBrowseId = playlist?.playlist?.browseId,
-                                    navController = navController,
-                                    onDismiss = menuState::dismiss,
-                                )
-                            }
-                        },
+                        onLongClick = openMenu,
+                        onMenuClick = openMenu,
                         selected = inSelectMode && selection.contains(song.map.id),
                         trailing = when {
                             inSelectMode -> {
