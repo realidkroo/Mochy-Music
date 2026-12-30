@@ -46,6 +46,7 @@ constructor(
     val query = MutableStateFlow("")
     // local + Navidrome search: merges device library with live Navidrome search3 (zero recommended songs or other streaming services)
     val viewState = query
+        .combine(com.mochyy.mochymusic.backend.ServiceIntegrationBackend.stateVersion) { text, _ -> text }
         .flatMapLatest { query ->
             val matches = if (query.isEmpty()) {
                 database.searchHistory().map { history ->

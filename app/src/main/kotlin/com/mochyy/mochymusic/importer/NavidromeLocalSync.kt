@@ -215,10 +215,12 @@ class NavidromeLocalSync @Inject constructor(
             ?: return NavidromeLocalSyncResult()
         if (nav.accountState() !is AccountState.SignedIn) return NavidromeLocalSyncResult()
 
+        NavidromeAccess.refresh()
         return mutex.withLock {
             val unlinked = database.unlinkedLocalPhoneSongs()
             val alreadyLinked = database.linkedNavidromeLocalSongs()
             val knownNavByTitle: Map<String, List<NavidromeSong>> = database.unlinkedNavidromeSongs()
+                .filterNot { it.id in NavidromeAccess.hidden.value }
                 .mapNotNull { dbSong ->
                     val rawId = NavidromeModule.extractSongId(dbSong.id) ?: return@mapNotNull null
                     NavidromeSong(

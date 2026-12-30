@@ -17,7 +17,10 @@ import androidx.room.migration.Migration
 import androidx.room.withTransaction as roomWithTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
+import com.mochyy.mochymusic.constants.SongSortType
 import com.mochyy.mochymusic.db.daos.SpeedDialDao
+import com.mochyy.mochymusic.db.entities.Song
+import com.mochyy.mochymusic.importer.NavidromeAccess
 import com.mochyy.mochymusic.db.entities.AlbumArtistMap
 import com.mochyy.mochymusic.db.entities.AlbumEntity
 import com.mochyy.mochymusic.db.entities.ArtistEntity
@@ -59,6 +62,27 @@ import java.util.Date
 class MusicDatabase(
     private val delegate: InternalDatabase,
 ) : DatabaseDao by delegate.dao {
+    private fun Flow<List<Song>>.visibleSongs() =
+        combine(NavidromeAccess.hidden) { songs, hidden ->
+            if (hidden.isEmpty()) songs else songs.filterNot {
+                it.id in hidden && !it.song.isLocal && !it.song.isDownloaded && it.song.localUri.isNullOrBlank()
+            }
+        }
+
+    override fun songs(sortType: SongSortType, descending: Boolean) =
+        delegate.dao.songs(sortType, descending).visibleSongs()
+
+    override fun likedSongs(sortType: SongSortType, descending: Boolean) =
+        delegate.dao.likedSongs(sortType, descending).visibleSongs()
+
+    override fun searchSongs(query: String, previewSize: Int) =
+        delegate.dao.searchSongs(query, previewSize).visibleSongs()
+
+    override fun mostPlayedSongs(fromTimeStamp: Long, limit: Int, offset: Int, toTimeStamp: Long?) =
+        delegate.dao.mostPlayedSongs(fromTimeStamp, limit, offset, toTimeStamp).visibleSongs()
+
+    override fun recentlyPlayedSongs(limit: Int) = delegate.dao.recentlyPlayedSongs(limit).visibleSongs()
+
     val speedDialDao: SpeedDialDao
         get() = delegate.speedDialDao
 
@@ -72,9 +96,9 @@ class MusicDatabase(
 
     // pins with each library playlist's cover as it is now: a redrawn cover deletes the file the pin saved, and the pin went blank on Home
     fun pinnedItems(): Flow<List<CatalogItem>> =
-        combine(speedDialDao.getAll(), playlistsByCreateDateAsc()) { pinned, playlists ->
+        combine(speedDialDao.getAll(), playlistsByCreateDateAsc(), NavidromeAccess.hidden) { pinned, playlists, hidden ->
             val covers = playlists.associate { it.id to it.thumbnailUrl }
-            pinned.map { item ->
+            pinned.filterNot { it.id in hidden }.map { item ->
                 val cover = if (item.type == "PLAYLIST") covers[item.id] ?: item.thumbnailUrl else item.thumbnailUrl
                 item.copy(thumbnailUrl = cover).toYTItem()
             }

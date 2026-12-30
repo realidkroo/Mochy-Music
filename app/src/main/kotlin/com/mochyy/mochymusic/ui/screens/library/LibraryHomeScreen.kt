@@ -85,7 +85,8 @@ fun LibraryHomeScreen(
     val viewModel: LibraryHomeViewModel = hiltViewModel()
     val importViewModel: LibraryImportViewModel = hiltViewModel()
     val navidromeViewModel: com.mochyy.mochymusic.viewmodels.NavidromeViewModel = hiltViewModel()
-    val navidromeSignedIn by navidromeViewModel.isSignedIn.collectAsStateWithLifecycle()
+    val accountVersion by navidromeViewModel.accountVersion.collectAsStateWithLifecycle()
+    val navidromeSignedIn = remember(accountVersion) { navidromeViewModel.signedIn() }
     val navScope = androidx.compose.runtime.rememberCoroutineScope()
     var navSection by rememberSaveable { mutableStateOf(NavidromeSection.Albums) }
     var showCreateNavPlaylist by remember { mutableStateOf(false) }
@@ -96,10 +97,9 @@ fun LibraryHomeScreen(
 
     var tab by rememberSaveable { mutableStateOf(LibraryTab.All) }
     val availableTabs = if (navidromeSignedIn) NavidromeLibraryTabs else VisibleLibraryTabs
-    androidx.compose.runtime.LaunchedEffect(navidromeSignedIn) {
+    androidx.compose.runtime.LaunchedEffect(tab, navSection, accountVersion) {
+        navidromeViewModel.prepareBrowse(accountVersion)
         if (!navidromeSignedIn && tab == LibraryTab.Navidrome) tab = LibraryTab.All
-    }
-    androidx.compose.runtime.LaunchedEffect(tab, navSection, navidromeSignedIn) {
         if (tab == LibraryTab.Navidrome && navidromeSignedIn) {
             when (navSection) {
                 NavidromeSection.Albums -> navidromeViewModel.ensureAlbumsLoaded()

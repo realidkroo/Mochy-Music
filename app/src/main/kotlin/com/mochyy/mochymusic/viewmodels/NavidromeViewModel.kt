@@ -10,6 +10,7 @@ import androidx.media3.exoplayer.offline.DownloadService
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.extensions.toMediaItem
+import com.mochyy.mochymusic.importer.NavidromeAccess
 import com.mochyy.mochymusic.importer.NavidromeLocalSync
 import com.mochyy.mochymusic.importer.NavidromeLocalSyncResult
 import com.mochyy.mochymusic.importer.NavidromeLocalSyncState
@@ -29,7 +30,11 @@ import com.mochyy.mochymusic.playback.PlayerConnection
 import com.mochyy.mochymusic.playback.queues.ListQueue
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -64,13 +69,12 @@ class NavidromeViewModel @Inject constructor(
 
     val localSyncState: StateFlow<NavidromeLocalSyncState> = navidromeLocalSync.state
 
-    val isSignedIn: StateFlow<Boolean> = ServiceIntegrationBackend.stateVersion
-        .map { ServiceIntegrationBackend.isSignedIn(ServiceIds.NAVIDROME) }
-        .stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5_000),
-            ServiceIntegrationBackend.isSignedIn(ServiceIds.NAVIDROME),
-        )
+    val accountVersion = ServiceIntegrationBackend.stateVersion
+    fun signedIn() = ServiceIntegrationBackend.isSignedIn(ServiceIds.NAVIDROME)
+
+    private val browseScope = CoroutineScope(
+        viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]),
+    )
 
     private val _albumSort = MutableStateFlow(NavidromeAlbumSort.Newest)
     val albumSort: StateFlow<NavidromeAlbumSort> = _albumSort.asStateFlow()
@@ -121,7 +125,7 @@ class NavidromeViewModel @Inject constructor(
 
     fun refreshAlbums() {
         val mod = navidromeModule() ?: return
-        viewModelScope.launch {
+        browseScope.launch {
             _albumsLoading.value = true
             _error.value = null
             val sort = _albumSort.value
@@ -142,7 +146,7 @@ class NavidromeViewModel @Inject constructor(
         val mod = navidromeModule() ?: return
         val offset = _albums.value.size
         val sort = _albumSort.value
-        viewModelScope.launch {
+        browseScope.launch {
             _albumsLoading.value = true
             val page = withContext(Dispatchers.IO) {
                 runCatching { mod.albumList(type = sort.apiType, size = PageSize, offset = offset) }
@@ -157,7 +161,7 @@ class NavidromeViewModel @Inject constructor(
     fun loadArtists(force: Boolean = false) {
         if (!force && _artists.value != null) return
         val mod = navidromeModule() ?: return
-        viewModelScope.launch {
+        browseScope.launch {
             _artists.value = withContext(Dispatchers.IO) {
                 runCatching { mod.allArtists() }.getOrDefault(emptyList())
             }
@@ -167,7 +171,7 @@ class NavidromeViewModel @Inject constructor(
     fun loadPlaylists(force: Boolean = false) {
         if (!force && _playlists.value != null) return
         val mod = navidromeModule() ?: return
-        viewModelScope.launch {
+        browseScope.launch {
             _playlists.value = withContext(Dispatchers.IO) {
                 runCatching { mod.allPlaylists() }.getOrDefault(emptyList())
             }
@@ -177,7 +181,7 @@ class NavidromeViewModel @Inject constructor(
     fun loadGenres(force: Boolean = false) {
         if (!force && _genres.value != null) return
         val mod = navidromeModule() ?: return
-        viewModelScope.launch {
+        browseScope.launch {
             _genres.value = withContext(Dispatchers.IO) {
                 runCatching { mod.allGenres() }.getOrDefault(emptyList())
             }
@@ -187,14 +191,39 @@ class NavidromeViewModel @Inject constructor(
     fun loadStarred(force: Boolean = false) {
         if (!force && _starred.value != null) return
         val mod = navidromeModule() ?: return
-        viewModelScope.launch {
+        browseScope.launch {
             _starred.value = withContext(Dispatchers.IO) {
                 runCatching { mod.starredItems() }.getOrDefault(NavidromeStarred())
             }
         }
     }
 
+    private var loadedVersion = accountVersion.value
+
+    fun prepareBrowse(version: Int) {
+        if (loadedVersion == version) return
+        loadedVersion = version
+        clearBrowseResults()
+    }
+
+    private fun clearBrowseResults() {
+        // A response already in flight for a previous account must not repopulate the tab.
+        browseScope.coroutineContext.cancelChildren()
+        albumsLoadedOnce = false
+        _albumsLoading.value = false
+        _hasMoreAlbums.value = true
+        _albums.value = emptyList()
+        _artists.value = null
+        _playlists.value = null
+        _genres.value = null
+        _starred.value = null
+        _scanStatus.value = null
+        _error.value = null
+    }
+
     fun refreshAll() {
+        clearBrowseResults()
+        NavidromeAccess.refresh()
         refreshAlbums()
         loadArtists(force = true)
         loadPlaylists(force = true)

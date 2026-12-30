@@ -85,7 +85,7 @@ fun NavidromeAlbumScreen(
     var loading by remember { mutableStateOf(true) }
     var starred by remember { mutableStateOf(false) }
 
-    LaunchedEffect(albumId) {
+    LaunchedEffect(albumId, viewModel.accountVersion.collectAsStateWithLifecycle().value) {
         loading = true
         val loaded = viewModel.loadAlbumDetail(albumId)
         album = loaded
@@ -242,7 +242,7 @@ fun NavidromeArtistScreen(
     var loading by remember { mutableStateOf(true) }
     var starred by remember { mutableStateOf(false) }
 
-    LaunchedEffect(artistId) {
+    LaunchedEffect(artistId, viewModel.accountVersion.collectAsStateWithLifecycle().value) {
         loading = true
         val loaded = viewModel.loadArtistDetail(artistId)
         artist = loaded
@@ -393,7 +393,11 @@ fun NavidromePlaylistScreen(
         }
     }
 
-    LaunchedEffect(playlistId) { reload() }
+    LaunchedEffect(playlistId, viewModel.accountVersion.collectAsStateWithLifecycle().value) {
+        loading = true
+        playlist = viewModel.loadPlaylistDetail(playlistId)
+        loading = false
+    }
 
     if (showRename && playlist != null) {
         AlertDialog(
@@ -583,7 +587,7 @@ fun NavidromeGenreScreen(
     var songs by remember { mutableStateOf<List<NavidromeSong>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
 
-    LaunchedEffect(genre) {
+    LaunchedEffect(genre, viewModel.accountVersion.collectAsStateWithLifecycle().value) {
         loading = true
         songs = viewModel.loadGenreSongs(genre)
         loading = false
