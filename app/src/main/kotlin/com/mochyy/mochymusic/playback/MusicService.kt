@@ -6367,8 +6367,17 @@ class MusicService :
         val found = upgradedStreams[mediaId] ?: return null
         val module = sourceModules.module(found.providerId)
         val fresh = System.currentTimeMillis() - found.at < QualityAutoUpgrade.UpgradedMemoryMs
+        val stillAhead = sourceModules.order.value
+            .takeWhile { it != com.mochyy.mochymusic.modules.SourceModules.YouTubeId }
+            .contains(found.providerId)
+        val picks = module?.let { sourceModules.playbackPicks(found.providerId, it) }.orEmpty()
+        val validQuality = module != null && (
+            QualityAutoUpgrade.isLosslessConfigured(module, picks) ||
+                (QualityAutoUpgrade.isBetterUpgradeStream(found.stream, "OPUS") &&
+                    picks["quality"]?.let { it !in setOf("160", "96", "low") } != false)
+            )
         if (!fresh || module == null || found.providerId in skip || !sourceModules.isUsableForStream(found.providerId) ||
-            !QualityAutoUpgrade.isLosslessConfigured(module, sourceModules.playbackPicks(found.providerId, module))) {
+            !stillAhead || !validQuality) {
             upgradedStreams.remove(mediaId)
             return null
         }
@@ -6389,21 +6398,32 @@ class MusicService :
 
     private fun cancelQualityUpgrade() = qualityUpgrader.cancel()
 
-    // the copy a provider ahead of youtube has of the song, in the order's own say on who goes first
+    // the copy a provider ahead of youtube has of the song, trying lossless providers before any high-bitrate lossy fallback
     private suspend fun findBetterCopy(mediaId: String): QualityUpgradeDirector.Found? {
         val skip = recentFailures(mediaId)
         if (!canFastStart(skip)) return null
         val track = trackQueryOf(mediaId) ?: return null
+        val from = streamFacts.value[mediaId]?.codec ?: "OPUS"
+        if (QualityAutoUpgrade.isLosslessCodec(from)) return null
+        val orderAhead = sourceModules.order.value.takeWhile { it != com.mochyy.mochymusic.modules.SourceModules.YouTubeId }
+        val lossyAhead = orderAhead.filter { id ->
+            val module = sourceModules.module(id)
+            id !in skip && module != null && sourceModules.isUsableForStream(id) &&
+                !QualityAutoUpgrade.isLosslessConfigured(module, sourceModules.playbackPicks(id, module))
+        }.toSet()
         val preloaded = preloader.takeStream(mediaId, onlySaved = false)?.takeIf {
             com.mochyy.mochymusic.modules.DeviceDecoders.canPlay(it.stream) &&
-                QualityAutoUpgrade.isLosslessConfigured(it.module, sourceModules.playbackPicks(it.module.info.id, it.module))
+                QualityAutoUpgrade.isBetterUpgradeStream(it.stream, from)
         }
-        val route = preloaded
-            ?: (sourceModules.route(track, skip, startAtCd = false) as? com.mochyy.mochymusic.modules.SourceModules.Route.Module)
+        val route = (preloaded
+            ?: (sourceModules.route(track, skip + lossyAhead, startAtCd = false) as? com.mochyy.mochymusic.modules.SourceModules.Route.Module)
+            ?: if (lossyAhead.isNotEmpty()) {
+                val nonLossy = orderAhead.filter { it !in lossyAhead }
+                sourceModules.route(track, skip + nonLossy, startAtCd = false) as? com.mochyy.mochymusic.modules.SourceModules.Route.Module
+            } else null)
             ?: return null
-        val from = streamFacts.value[mediaId]?.codec ?: "OPUS"
+        if (!QualityAutoUpgrade.isBetterUpgradeStream(route.stream, from)) return null
         val to = QualityAutoUpgrade.codecOf(route.stream)
-        if (to.equals(from, ignoreCase = true) || from.uppercase() in setOf("ALAC", "FLAC", "PCM")) return null
         return QualityUpgradeDirector.Found(
             mediaId = mediaId,
             providerId = route.module.info.id,
