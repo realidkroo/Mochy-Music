@@ -91,6 +91,7 @@ class SleepTimer(
             totalDurationMillis = maxOf(totalDurationMillis, newRemaining)
             if (newRemaining == 0L) {
                 clear()
+                player.pause()
             }
         } else if (triggerTime > 0L) {
             val left = (triggerTime - System.currentTimeMillis()) + deltaMillis
