@@ -13,8 +13,9 @@ import java.util.Locale
 
 @Suppress("RegExpRedundantEscape")
 object LyricsUtils {
-    val LINE_REGEX = "((\\[\\d\\d:\\d\\d\\.\\d{2,3}\\] ?)+)(.+)".toRegex()
-    val TIME_REGEX = "\\[(\\d\\d):(\\d\\d)\\.(\\d{2,3})\\]".toRegex()
+    // lrc stamps as players write them: [0:12], [00:12.5], [00:12.50], [00:12.500] and [00:12:50], not only zero-padded ones
+    val LINE_REGEX = "((\\[\\d{1,3}:\\d{1,2}(?:[.:]\\d{1,3})?\\] ?)+)(.+)".toRegex()
+    val TIME_REGEX = "\\[(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,3}))?\\]".toRegex()
 
     private val RICH_SYNC_LINE_REGEX = "\\[(\\d{1,2}):(\\d{2})\\.(\\d{2,3})\\](.+)".toRegex()
     private val RICH_SYNC_WORD_REGEX = "<(\\d{1,2}):(\\d{2})\\.(\\d{2,3})>\\s*([^<]+)".toRegex()
@@ -725,11 +726,9 @@ object LyricsUtils {
             .map { timeMatchResult ->
                 val min = timeMatchResult.groupValues[1].toLong()
                 val sec = timeMatchResult.groupValues[2].toLong()
+                // one fraction digit is tenths, two are hundredths, three are milliseconds
                 val milString = timeMatchResult.groupValues[3]
-                var mil = milString.toLong()
-                if (milString.length == 2) {
-                    mil *= 10
-                }
+                val mil = milString.padEnd(3, '0').take(3).toLong()
                 val time = min * DateUtils.MINUTE_IN_MILLIS + sec * DateUtils.SECOND_IN_MILLIS + mil
                 LyricsEntry(time, text, words, agent = agent, isBackground = isBackground)
             }.toList()
