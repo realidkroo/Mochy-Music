@@ -44,6 +44,28 @@ internal object QualityAutoUpgrade {
     private const val ClearMargin = 0.08f
     private const val MinLevelFrames = 24
 
+    fun isLosslessCodec(codec: String): Boolean =
+        codec.uppercase() in setOf("FLAC", "ALAC", "PCM", "WAV")
+
+    // allows high-bitrate aac (>= 256 kbps, e.g. jiosaavn "AAC 320") when moving off opus/vorbis
+    fun isBetterUpgradeStream(stream: SourceStream, fromCodec: String): Boolean {
+        val from = fromCodec.uppercase()
+        if (isLosslessCodec(from)) return false
+        val to = codecOf(stream).uppercase()
+        if (isLosslessCodec(to) || to == "DOLBY ATMOS") return true
+        if (to != "AAC" || from !in setOf("OPUS", "VORBIS")) return false
+        val kbps = BitrateRegex.find(stream.qualityLabel)?.groupValues?.get(1)?.toIntOrNull() ?: return false
+        return kbps >= 256
+    }
+
+    fun isDecodedUpgrade(decodedCodec: String, fromCodec: String, plannedToCodec: String): Boolean {
+        val actual = decodedCodec.uppercase()
+        if (isLosslessCodec(actual) || actual == "DOLBY ATMOS") return true
+        return actual == "AAC" &&
+            fromCodec.uppercase() in setOf("OPUS", "VORBIS") &&
+            plannedToCodec.equals("AAC", ignoreCase = true)
+    }
+
     fun isLosslessConfigured(module: SourceModule, picks: Map<String, String>): Boolean {
         if (module.info.id == MonochromeModule.Id) return true
         val quality = module.choices.firstOrNull { it.id == "quality" } ?: return false
@@ -188,5 +210,6 @@ internal object QualityAutoUpgrade {
         return found.second.takeIf { abs(found.first - t) <= MaxFrameGapMs / 3 }
     }
 
+    private val BitrateRegex = Regex("\\b(\\d{2,4})\\b")
     private val LosslessWords = listOf("lossless", "hi_res", "hires", "hi-res", "flac", "alac", "original", "24-bit", "24bit")
 }

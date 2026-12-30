@@ -135,8 +135,9 @@ internal class QualityUpgradeDirector(private val scope: () -> CoroutineScope, p
             val alignment = lineUp(loading, outgoing, mediaId) ?: return
             why = "the decoded audio did not improve"
             val decoded = loading.audioFormat ?: return
-            val codec = StreamFacts.codecOf(decoded.sampleMimeType) ?: return
-            if (codec !in setOf("FLAC", "ALAC", "PCM")) return
+            val codec = StreamFacts.codecOf(decoded.sampleMimeType, decoded.codecs) ?: return
+            val outgoingCodec = outgoing.audioFormat?.let { StreamFacts.codecOf(it.sampleMimeType, it.codecs) } ?: found.fromCodec
+            if (!QualityAutoUpgrade.isDecodedUpgrade(codec, outgoingCodec, found.toCodec)) return
             if (previous != null && decoded.sampleRate <= maxOf(48000, outgoing.audioFormat?.sampleRate ?: 0)) return
             val promoteDrift = abs(loading.currentPosition - outgoing.currentPosition - alignment.offsetMs)
             if (host.currentPlayer !== outgoing || !host.canSwap() || !outgoing.isPlaying || !loading.isPlaying ||
