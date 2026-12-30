@@ -92,6 +92,12 @@ enum class SkinFlag(val key: String) {
     Lossless("@lossless"),
     /** the song has a few words about it to show, from {about} */
     About("@about"),
+    /** a section loop's start marker is set */
+    LoopSet("@loopSet"),
+    /** the start marker is set and waiting for an end marker */
+    LoopAwaiting("@loopAwaiting"),
+    /** a section loop is armed */
+    Looping("@looping"),
     /** the block is on the module's lyrics page or its queue page right now, for controls both share */
     LyricsPage("@lyricsPage"),
     QueuePage("@queuePage"),
@@ -110,6 +116,9 @@ enum class SkinFlag(val key: String) {
             return entries.firstOrNull { it.key.equals(clean, ignoreCase = true) } ?: when (clean.lowercase()) {
                 "@next" -> HasNext
                 "@prev", "@previous" -> HasPrev
+                "@loop", "@hasloop", "@loopstart" -> LoopSet
+                "@looppending", "@awaitingloop" -> LoopAwaiting
+                "@loopactive" -> Looping
                 else -> null
             }
         }

@@ -163,7 +163,7 @@ class AudioFxChainProcessor(
             haptic.inspect(cur)
         }
         if ((activeMask and BitCrossmix) != 0) {
-            if (crossmix.canBypass()) {
+            if (crossmix.canBypass(cur.remaining())) {
                 crossmix.advanceIdleClock(cur.remaining())
             } else {
                 crossmix.queueInput(cur)

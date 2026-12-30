@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 class SleepTimer(
     private val scope: CoroutineScope,
     var player: Player,
+    private val deferTrackEnd: () -> Boolean = { false },
 ) : Player.Listener {
     private var sleepTimerJob: Job? = null
     var triggerTime by mutableLongStateOf(-1L)
@@ -148,7 +149,7 @@ class SleepTimer(
     override fun onPlaybackStateChanged(
         @Player.State playbackState: Int,
     ) {
-        if (playbackState == Player.STATE_ENDED && pauseWhenSongEnd) {
+        if (playbackState == Player.STATE_ENDED && pauseWhenSongEnd && !deferTrackEnd()) {
             pauseWhenSongEnd = false
             player.pause()
         }
