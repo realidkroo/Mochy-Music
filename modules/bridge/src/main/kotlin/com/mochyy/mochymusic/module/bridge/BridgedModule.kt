@@ -4,6 +4,8 @@ package com.mochyy.mochymusic.module.bridge
 
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.CanvasModule
+import com.mochyy.mochymusic.module.LinkResolverModule
+import com.mochyy.mochymusic.module.ResolvedShareLink
 import com.mochyy.mochymusic.module.CatalogModule
 import com.mochyy.mochymusic.module.CatalogSessionConfig
 import com.mochyy.mochymusic.module.CoverModule
@@ -114,6 +116,7 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     CoverModule,
     CanvasModule,
     ServiceIntegrationModule,
+    LinkResolverModule,
     ModuleArt,
     ModuleFields,
     ModuleIdentity {
@@ -139,6 +142,7 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     val supportsMultiLyrics: Boolean = about.isMultiLyrics
     val supportsCover: Boolean = about.isCover
     val supportsCanvas: Boolean = about.isCanvas
+    val supportsLinkResolver: Boolean = about.isLinkResolver
     val supportsExtendedMetadata: Boolean = about.isExtendedMetadata
     val supportsServiceIntegration: Boolean = about.isServiceIntegration
     override val integrationCapabilities: Set<IntegrationCapability> = about.integrationCapabilities
@@ -266,6 +270,16 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
             put("storefront", storefront)
         }),
     )
+
+    override suspend fun resolveLink(platformId: String, track: TrackQuery, accessToken: String?): ResolvedShareLink? {
+        if (!supportsLinkResolver) return null
+        val answer = call("resolveShareLink", buildJsonObject {
+            put("platformId", platformId)
+            put("track", Wire.trackToJson(track))
+            accessToken?.let { put("accessToken", it) }
+        })
+        return (answer as? JsonObject)?.let(Wire::shareLinkFrom)
+    }
 
     override suspend fun artistEditorial(artistName: String): ArtistEditorial? =
         if (!supportsCanvas) null else Wire.decodeOrNull(call("artistEditorial", buildJsonObject { put("artistName", artistName) }))

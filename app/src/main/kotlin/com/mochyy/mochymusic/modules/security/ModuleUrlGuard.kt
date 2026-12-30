@@ -290,7 +290,9 @@ internal object ModuleUrlGuard {
             return HttpResponse(413, """{"error":"body too big"}""".toByteArray(), mapOf("content-type" to "application/json"))
         }
         if (SecretGuard.containsSecret(request.url) || SecretGuard.containsSecret(bodyBytes) ||
-            request.headers.any { (k, v) -> SecretGuard.containsSecret(k) || SecretGuard.containsSecret(v) }
+            request.headers.any { (k, v) ->
+                !SecretGuard.isAllowedHeader(request.url, k, v) && (SecretGuard.containsSecret(k) || SecretGuard.containsSecret(v))
+            }
         ) {
             Timber.tag(Tag).w("caught module %s trying to exfil a secret, greeting with lol", moduleId)
             return lolResponse()
@@ -300,7 +302,7 @@ internal object ModuleUrlGuard {
         var currentUrl = request.url.trim()
         var currentMethod = method
         var currentBody = if (currentMethod == "GET" || currentMethod == "HEAD") null else bodyBytes
-        var currentHeaders = ModuleSanitizer.sanitizeHeaders(request.headers)
+        var currentHeaders = ModuleSanitizer.sanitizeHeaders(request.headers, currentUrl)
 
         for (hop in 0..MaxRedirects) {
             val parsed = currentUrl.toHttpUrlOrNull() ?: return lolResponse()

@@ -55,6 +55,16 @@ internal object SecretGuard {
         return hostsBySlot.values.any { blocked -> clean == blocked || clean.endsWith(".$blocked") }
     }
 
+    // the one token a module is meant to use: the short-lived TIDAL token, and only towards TIDAL's catalog
+    @Volatile var tidalCatalogToken: String? = null
+
+    fun isAllowedHeader(url: String, name: String, value: String): Boolean {
+        val token = tidalCatalogToken ?: return false
+        if (!name.equals("Authorization", ignoreCase = true) || value != "Bearer $token") return false
+        val uri = runCatching { URI(url) }.getOrNull() ?: return false
+        return uri.scheme == "https" && uri.host == "openapi.tidal.com"
+    }
+
     fun containsSecret(text: String?): Boolean {
         if (text.isNullOrEmpty() || secretsBySlot.isEmpty()) return false
         for (set in secretsBySlot.values) {

@@ -20,6 +20,10 @@ import com.mochyy.mochymusic.constants.MonochromePlaybackApiTokenKey
 import com.mochyy.mochymusic.constants.MonochromeTurnstileJwtKey
 import com.mochyy.mochymusic.constants.OpenRouterApiKey
 import com.mochyy.mochymusic.constants.ProxyPasswordKey
+import com.mochyy.mochymusic.constants.NativeTidalClientIdKey
+import com.mochyy.mochymusic.constants.NativeTidalClientSecretKey
+import com.mochyy.mochymusic.constants.NativeTidalCachedTokenKey
+import com.mochyy.mochymusic.constants.NativeTidalTokenExpiryKey
 import com.mochyy.mochymusic.constants.TurnstileBypassTokenKey
 import com.mochyy.mochymusic.constants.VisitorDataKey
 import kotlinx.coroutines.flow.Flow
@@ -102,6 +106,8 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
             MonochromeTurnstileJwtKey,
             TurnstileBypassTokenKey,
             ProxyPasswordKey,
+            NativeTidalClientIdKey, NativeTidalClientSecretKey, NativeTidalCachedTokenKey,
+            NativeTidalTokenExpiryKey,
         )
 
         private fun registerGuard(plain: Preferences) {

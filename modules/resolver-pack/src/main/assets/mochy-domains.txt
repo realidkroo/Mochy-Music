@@ -1,0 +1,7 @@
+api.deezer.com
+itunes.apple.com
+musicbrainz.org
+openapi.tidal.com
+www.youtube.com
+open.spotify.com
+soundcloud.com

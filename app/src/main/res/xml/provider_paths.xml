@@ -12,4 +12,7 @@
     <cache-path
         name="recap_share"
         path="recap_share/" />
+    <cache-path
+        name="resolver_diagnostics"
+        path="resolver-diagnostics/" />
 </paths>

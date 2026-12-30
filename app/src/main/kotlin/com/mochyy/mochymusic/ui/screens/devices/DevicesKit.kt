@@ -72,13 +72,23 @@ class DevicesLink(
     private val appContext: android.content.Context,
     private val entry: DevicesEntryPoint,
 ) {
-    val host: PhoneLinkHost get() = entry.phoneLinkHost()
-    val remote: RemoteControl get() = entry.remoteControl()
-    val pairing: PhonePairing get() = entry.phonePairing()
+    val host: PhoneLinkHost
+        get() = entry.phoneLinkHost().also { PhoneLinkHost.markInstantiated() }
 
-    val isActive: Boolean get() = PhoneLinkHost.instantiated.value || PhoneLinkHost.hasPairedDevices(appContext)
-    val hostOrNull: PhoneLinkHost? get() = if (isActive) entry.phoneLinkHost() else null
-    val remoteOrNull: RemoteControl? get() = if (isActive) entry.remoteControl() else null
+    val remote: RemoteControl
+        get() = entry.remoteControl().also { PhoneLinkHost.markInstantiated() }
+
+    val pairing: PhonePairing
+        get() = entry.phonePairing().also { PhoneLinkHost.markInstantiated() }
+
+    val isActive: Boolean
+        get() = PhoneLinkHost.instantiated.value || PhoneLinkHost.hasPairedDevices(appContext)
+
+    val hostOrNull: PhoneLinkHost?
+        get() = if (isActive) host else null
+
+    val remoteOrNull: RemoteControl?
+        get() = if (isActive) remote else null
 }
 
 @Composable

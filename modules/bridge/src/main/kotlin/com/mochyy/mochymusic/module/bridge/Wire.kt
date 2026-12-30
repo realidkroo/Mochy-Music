@@ -4,6 +4,8 @@ package com.mochyy.mochymusic.module.bridge
 
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.CanvasModule
+import com.mochyy.mochymusic.module.LinkResolverModule
+import com.mochyy.mochymusic.module.ResolvedShareLink
 import com.mochyy.mochymusic.module.CatalogModule
 import com.mochyy.mochymusic.module.CoverModule
 import com.mochyy.mochymusic.module.DiagnosticStep
@@ -70,6 +72,7 @@ internal object Wire {
         val isCanvas: Boolean = false,
         val isExtendedMetadata: Boolean = false,
         val isServiceIntegration: Boolean = false,
+        val isLinkResolver: Boolean = false,
         val libExpose: Boolean = false,
         val integrationCapabilities: Set<IntegrationCapability> = emptySet(),
         val category: String? = null,
@@ -124,6 +127,7 @@ internal object Wire {
         put("isMultiLyrics", module is MultiLyricsModule)
         put("isCover", module is CoverModule)
         put("isCanvas", module is CanvasModule)
+        put("isLinkResolver", module is LinkResolverModule)
         put("isExtendedMetadata", module is ExtendedMetadataModule)
         if (module is ServiceIntegrationModule) {
             put("isServiceIntegration", true)
@@ -153,6 +157,7 @@ internal object Wire {
         isMultiLyrics = o.bool("isMultiLyrics"),
         isCover = o.bool("isCover"),
         isCanvas = o.bool("isCanvas"),
+        isLinkResolver = o.bool("isLinkResolver"),
         isExtendedMetadata = o.bool("isExtendedMetadata"),
         isServiceIntegration = o.bool("isServiceIntegration"),
         integrationCapabilities = o.strings("integrationCapabilities").mapNotNull { enumOrNull<IntegrationCapability>(it) }.toSet(),
@@ -317,6 +322,17 @@ internal object Wire {
         put("durationMs", track.durationMs)
         put("isrc", track.isrc)
         put("videoId", track.videoId)
+    }
+
+    fun shareLinkToJson(link: ResolvedShareLink) = buildJsonObject {
+        put("url", link.url)
+        link.title?.let { put("title", it) }
+        link.artist?.let { put("artist", it) }
+        put("exact", link.exact)
+    }
+
+    fun shareLinkFrom(o: JsonObject): ResolvedShareLink? = o.text("url")?.let {
+        ResolvedShareLink(it, o.text("title"), o.text("artist"), o.bool("exact"))
     }
 
     fun trackFrom(o: JsonObject) = TrackQuery(

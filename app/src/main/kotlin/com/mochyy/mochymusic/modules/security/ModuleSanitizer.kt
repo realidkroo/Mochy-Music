@@ -52,7 +52,7 @@ internal object ModuleSanitizer {
     }
 
     // drops crlf injection, forbidden headers, and any secret smuggling
-    fun sanitizeHeaders(headers: Map<String, String>): Map<String, String> {
+    fun sanitizeHeaders(headers: Map<String, String>, url: String? = null): Map<String, String> {
         if (headers.isEmpty()) return emptyMap()
         val out = LinkedHashMap<String, String>()
         for ((rawName, rawValue) in headers) {
@@ -62,7 +62,8 @@ internal object ModuleSanitizer {
             if (name.isEmpty() || name.length > MaxHeaderName || value.length > MaxHeaderValue) continue
             if (hasControlChars(name) || hasControlChars(value)) continue
             if (name.lowercase() in ForbiddenHeaders) continue
-            if (SecretGuard.containsSecret(name) || SecretGuard.containsSecret(value)) continue
+            val allowed = url != null && SecretGuard.isAllowedHeader(url, name, value)
+            if (!allowed && (SecretGuard.containsSecret(name) || SecretGuard.containsSecret(value))) continue
             out[name] = value
         }
         return out

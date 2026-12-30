@@ -15,19 +15,20 @@
     <string name="streaming_share_try_again">Try again</string>
     <string name="streaming_share_copied">%1$s link copied</string>
     <string name="streaming_share_found_by">Found by %1$s</string>
+    <string name="streaming_share_reported">Found by %1$s, not independently verified by Mochy</string>
     <string name="streaming_share_approximate">Approximate: this opens a search on %1$s, not the exact track</string>
     <string name="streaming_share_no_resolver">No link resolver is turned on. Enable one in Settings, under Share to streaming apps.</string>
     <string name="streaming_share_offline">Can\'t reach the link resolvers. Check your connection and try again.</string>
-    <string name="streaming_share_not_found">Couldn\'t find this track on %1$s.</string>
+    <string name="streaming_share_not_found">No verified match was found on %1$s. Try again later or use the provider search link.</string>
 
     <!-- settings -->
-    <string name="settings_share_streaming_title">Share to streaming apps</string>
-    <string name="settings_share_streaming_desc">Adds a row to the share sheet. Sends the track\'s link to the resolvers you pick below.</string>
+    <string name="settings_share_streaming_title">Enable cross-platform resolver</string>
+    <string name="settings_share_streaming_desc">Adds a provider-selection row to the song share sheet. Choose which services appear in Link resolver settings.</string>
     <string name="settings_link_resolvers_title">Link resolvers</string>
-    <string name="settings_link_resolvers_desc">%1$d of %2$d on, tried top to bottom</string>
+    <string name="settings_link_resolvers_desc">Configure providers, matching, and cache</string>
     <string name="link_resolvers_sheet_title">Link resolvers</string>
-    <string name="link_resolvers_sheet_hint">Tried from top to bottom until one finds the track. Hold and drag to reorder.</string>
-    <string name="link_resolvers_add">Add resolver</string>
+    <string name="link_resolvers_sheet_hint">Mochy Native runs first on your device. Optional external resolvers are only used if enabled. Hold and drag to reorder.</string>
+    <string name="link_resolvers_add">Add external fallback</string>
     <string name="link_resolvers_restore">Restore defaults</string>
     <string name="link_resolvers_done">Done</string>
     <string name="link_resolvers_remove">Remove</string>
@@ -35,8 +36,5 @@
     <string name="link_resolvers_testing">Testing…</string>
     <string name="link_resolvers_works">Works</string>
     <string name="link_resolvers_failed">Failed, test again</string>
-    <string name="link_resolvers_kurl_public">Public Kurl instance</string>
-    <string name="link_resolvers_self_host">Host your own Kurl (GitHub)</string>
-    <string name="link_resolvers_custom_title">Kurl-compatible resolver</string>
-    <string name="link_resolvers_custom_endpoint">Address, like https://kurl.example.workers.dev</string>
+    <string name="link_resolvers_native_builtin">Built in · runs on this device</string>
 </resources>

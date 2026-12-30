@@ -21,7 +21,7 @@
     <string name="settings_share_streaming_title">스트리밍 앱으로 공유</string>
     <string name="settings_share_streaming_desc">공유 시트에 항목을 추가해요. 곡 링크를 아래에서 고른 변환기로 보내요.</string>
     <string name="settings_link_resolvers_title">링크 변환기</string>
-    <string name="settings_link_resolvers_desc">%2$d개 중 %1$d개 켜짐, 위에서부터 차례로 시도</string>
+    <string name="settings_link_resolvers_desc">제공자 표시, 일치 설정 및 진단을 구성합니다</string>
     <string name="link_resolvers_sheet_title">링크 변환기</string>
     <string name="link_resolvers_sheet_hint">곡을 찾을 때까지 위에서부터 차례로 시도해요. 길게 눌러 끌면 순서를 바꿀 수 있어요.</string>
     <string name="link_resolvers_add">변환기 추가</string>
@@ -32,8 +32,4 @@
     <string name="link_resolvers_testing">테스트 중…</string>
     <string name="link_resolvers_works">작동함</string>
     <string name="link_resolvers_failed">실패, 다시 테스트</string>
-    <string name="link_resolvers_kurl_public">공개 Kurl 인스턴스</string>
-    <string name="link_resolvers_self_host">직접 Kurl 호스팅하기 (GitHub)</string>
-    <string name="link_resolvers_custom_title">Kurl 호환 변환기</string>
-    <string name="link_resolvers_custom_endpoint">주소 (예: https://kurl.example.workers.dev)</string>
 </resources>

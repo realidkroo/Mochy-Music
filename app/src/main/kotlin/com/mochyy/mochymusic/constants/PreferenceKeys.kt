@@ -181,10 +181,22 @@ val HomeSearchProviderKey = stringPreferencesKey("homeSearchProvider")
 val SpotifyClientModeKey = booleanPreferencesKey("spotifyClientMode")
 /** Preferred link format when copying a song link: "auto", "youtube", "spotify", or "applemusic". */
 val PreferredShareLinkSourceKey = stringPreferencesKey("preferredShareLinkSource")
-// the "Share to streaming apps" tile, off by default since it sends the track link to a resolver
+// The cross-platform song-sharing feature. The resolver settings sheet exposes this master switch.
 val ShareToStreamingAppsKey = booleanPreferencesKey("shareToStreamingApps")
-// the link resolvers as ordered JSON, blank means the defaults
-val LinkResolversKey = stringPreferencesKey("linkResolvers")
+val ShowStreamingProviderSelectionKey = booleanPreferencesKey("showStreamingProviderSelection")
+val LastStreamingProviderKey = stringPreferencesKey("lastStreamingProvider")
+/** Provider visibility only affects the picker; it never disables the corresponding resolver adapter. */
+fun StreamingProviderVisibilityKey(providerId: String) = booleanPreferencesKey("streamingProviderVisible_$providerId")
+// Matching, caching, and diagnostics preferences for cross-platform link resolution.
+val StrictRecordingVerificationKey = booleanPreferencesKey("streamingStrictRecordingVerification") // legacy; used only when accuracy has not been selected
+val MatchingAccuracyKey = stringPreferencesKey("streamingMatchingAccuracy")
+val IsrcFirstMatchingKey = booleanPreferencesKey("streamingIsrcFirstMatching")
+val VersionDetectionKey = booleanPreferencesKey("streamingVersionDetection")
+val AllowApproximateResultsKey = booleanPreferencesKey("streamingAllowApproximateResults")
+val UseResolutionCacheKey = booleanPreferencesKey("streamingUseResolutionCache")
+val ResolverDiagnosticsKey = booleanPreferencesKey("streamingResolverDiagnostics")
+// Native provider credentials are encrypted by SecretPreferences before they reach disk.
+val NativeTidalClientIdKey = stringPreferencesKey("nativeTidalClientId")
 val AppleMusicAutoSyncKey = booleanPreferencesKey("appleMusicAutoSync")
 val AppleMusicSyncHistoryKey = booleanPreferencesKey("appleMusicSyncHistory")
 val AppleMusicSyncLikesKey = booleanPreferencesKey("appleMusicSyncLikes")
@@ -1577,3 +1589,10 @@ val FontCustomizerConfigKey = stringPreferencesKey("fontCustomizerConfig")
 
 // true = redesigned grid settings layout (default), false = classic list layout
 val SettingsGridViewKey = booleanPreferencesKey("settingsGridView")
+
+// TIDAL Client Credentials cache (not user OAuth).
+val NativeTidalClientSecretKey = stringPreferencesKey("nativeTidalClientSecret")
+val NativeTidalCachedTokenKey = stringPreferencesKey("nativeTidalCachedToken")
+val NativeTidalTokenExpiryKey = stringPreferencesKey("nativeTidalTokenExpiry")
+
+val ResolverDiagnosticsLogKey = stringPreferencesKey("streamingResolverDiagnosticsLog")

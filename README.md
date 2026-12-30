@@ -23,6 +23,8 @@
 > YouTube Music is region-restricted. If the service is unavailable in your region, you need a [VPN or proxy in a supported region](https://one.one.one.one/) to use the app. [Changing your DNS](https://developers.cloudflare.com/1.1.1.1/setup/) can bypass some blocks.
 >
 > Full documentation can be found on [mochy.fun/wiki](https://mochy.fun/wiki/)
+>
+> Share songs to other streaming services with the optional Link resolver pack: [setup guide](docs/stream-resolver.md)
 
 ---
 
@@ -106,8 +108,9 @@ Found a bug? Report it on [issues](https://github.com/realidkroo/mochy-music/iss
 | [Monochrome](https://github.com/monochrome-music/monochrome) ([website](https://monochrome.st)) | [monochrome-music](https://github.com/monochrome-music) | FLAC streams |
 | [AutoEq](https://autoeq.app) |  | Equalizer database |
 | [InnerTubeX](https://github.com/MetrolistGroup/innertubex) | [MetrolistGroup](https://github.com/MetrolistGroup) | YouTube stream extraction library |
-| [Kurl](https://github.com/johnshields/kurl) | [John Shields](https://github.com/johnshields) | Default link resolver for sharing to different apps |
-| [Redomi](https://github.com/acszo/Redomi) | [acszo](https://github.com/acszo) | Finding songs across streaming services |
+| [Kurl](https://github.com/johnshields/kurl) | [John Shields](https://github.com/johnshields) | Inspired the early link resolver; no longer used |
+| [Redomi](https://github.com/acszo/Redomi) | [acszo](https://github.com/acszo) | Inspiration for sharing to streaming apps |
+| [MusicBrainz](https://musicbrainz.org) | [MetaBrainz Foundation](https://metabrainz.org) | Recording data and streaming links |
 
 ### Lyrics APIs Mochy uses
 

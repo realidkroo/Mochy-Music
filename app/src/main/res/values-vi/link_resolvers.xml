@@ -24,7 +24,7 @@
     <string name="settings_share_streaming_title">Chia sẻ tới ứng dụng phát trực tuyến</string>
     <string name="settings_share_streaming_desc">Thêm một mục vào bảng chia sẻ. Gửi liên kết của bài hát tới các trình phân giải bạn chọn bên dưới.</string>
     <string name="settings_link_resolvers_title">Trình phân giải liên kết</string>
-    <string name="settings_link_resolvers_desc">%1$d trên %2$d đang bật, thử từ trên xuống dưới</string>
+    <string name="settings_link_resolvers_desc">Cấu hình hiển thị nhà cung cấp, đối sánh và chẩn đoán</string>
     <string name="link_resolvers_sheet_title">Trình phân giải liên kết</string>
     <string name="link_resolvers_sheet_hint">Thử từ trên xuống dưới cho đến khi một trình tìm thấy bài hát. Giữ và kéo để sắp xếp lại.</string>
     <string name="link_resolvers_add">Thêm trình phân giải</string>
@@ -35,8 +35,4 @@
     <string name="link_resolvers_testing">Đang kiểm tra…</string>
     <string name="link_resolvers_works">Hoạt động</string>
     <string name="link_resolvers_failed">Thất bại, kiểm tra lại</string>
-    <string name="link_resolvers_kurl_public">Phiên bản Kurl công khai</string>
-    <string name="link_resolvers_self_host">Tự lưu trữ Kurl của bạn (GitHub)</string>
-    <string name="link_resolvers_custom_title">Trình phân giải tương thích Kurl</string>
-    <string name="link_resolvers_custom_endpoint">Địa chỉ, ví dụ https://kurl.example.workers.dev</string>
 </resources>

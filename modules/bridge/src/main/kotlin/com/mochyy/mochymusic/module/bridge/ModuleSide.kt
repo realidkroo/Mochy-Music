@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.module.bridge
 
 import com.mochyy.mochymusic.module.CanvasModule
+import com.mochyy.mochymusic.module.LinkResolverModule
 import com.mochyy.mochymusic.module.CatalogModule
 import com.mochyy.mochymusic.module.CatalogSessionConfig
 import com.mochyy.mochymusic.module.CoverModule
@@ -169,6 +170,11 @@ class ModuleSide : ModuleBridge, SurfaceBridge, ListenBridge {
         )?.let { Wire.encode(it) } ?: JsonNull
         "artistEditorial" -> (module as? CanvasModule)?.artistEditorial(args.text("artistName").orEmpty())?.let { Wire.encode(it) } ?: JsonNull
         "artistVideoCanvas" -> (module as? CanvasModule)?.artistVideoCanvas(Wire.trackFrom(args.obj("track")))?.let { Wire.encode(it) } ?: JsonNull
+        "resolveShareLink" -> (module as? LinkResolverModule)?.resolveLink(
+            platformId = args.text("platformId").orEmpty(),
+            track = Wire.trackFrom(args.obj("track")),
+            accessToken = args.text("accessToken"),
+        )?.let { Wire.shareLinkToJson(it) } ?: JsonNull
         // catalog backend
         "refreshVisitorData" -> JsonPrimitive(catalog().refreshVisitorData())
         "prewarm" -> JsonNull.also { catalog().prewarm() }

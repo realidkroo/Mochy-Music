@@ -17,11 +17,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,18 +42,39 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.constants.LastStreamingProviderKey
+import com.mochyy.mochymusic.constants.ShowStreamingProviderSelectionKey
+import com.mochyy.mochymusic.constants.StreamingProviderVisibilityKey
+import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.linkresolver.LinkResolverService
+import com.mochyy.mochymusic.linkresolver.ResolveAttempt
 import com.mochyy.mochymusic.linkresolver.ResolveException
 import com.mochyy.mochymusic.linkresolver.ResolveFailure
 import com.mochyy.mochymusic.linkresolver.ResolvedLink
+import com.mochyy.mochymusic.linkresolver.SourceHint
 import com.mochyy.mochymusic.linkresolver.StreamingPlatform
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.TopToaster
-import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
+import com.mochyy.mochymusic.ui.player.menu.resolvedSheetRowSurface
+import com.mochyy.mochymusic.ui.player.menu.resolvedSheetRowCorner
 import com.mochyy.mochymusic.ui.player.share.ShareTitle
+
+// Keep this list explicit so the destination order remains stable and search-only services stay visible.
+private val resolverProviderPlatforms = listOf(
+    StreamingPlatform.SPOTIFY,
+    StreamingPlatform.APPLE_MUSIC,
+    StreamingPlatform.SOUNDCLOUD,
+    StreamingPlatform.YOUTUBE_MUSIC,
+    StreamingPlatform.YOUTUBE,
+    StreamingPlatform.DEEZER,
+    StreamingPlatform.TIDAL,
+    StreamingPlatform.PANDORA,
+    StreamingPlatform.AMAZON_MUSIC,
+)
 
 private sealed interface Lookup {
     data object Loading : Lookup
@@ -67,8 +92,8 @@ internal fun StreamingShareRow(onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(MenuRowSurface)
+            .clip(RoundedCornerShape(resolvedSheetRowCorner()))
+            .background(resolvedSheetRowSurface())
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
             .padding(horizontal = 20.dp),
     ) {
@@ -79,8 +104,8 @@ internal fun StreamingShareRow(onClick: () -> Unit) {
             modifier = Modifier.size(24.dp),
         )
         Column {
-            Text(stringResource(R.string.streaming_share_tile), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(stringResource(R.string.streaming_share_tile_hint), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+            Text(stringResource(R.string.streaming_share_tile), color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.streaming_share_tile_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
     }
 }
@@ -95,7 +120,7 @@ internal fun PopupSheetState.showStreamingProviderPage(session: SongShareSession
         if (sourceUrl == null) {
             Text(
                 stringResource(R.string.streaming_share_local_file),
-                color = Color.White.copy(alpha = 0.75f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp,
                 modifier = Modifier.padding(vertical = 12.dp),
             )
@@ -107,16 +132,83 @@ internal fun PopupSheetState.showStreamingProviderPage(session: SongShareSession
 
 @Composable
 private fun StreamingProviderContent(session: SongShareSession, sourceUrl: String, context: Context) {
-    val resolver = remember(sourceUrl) { LinkResolverService.session(context, sourceUrl) }
-    var selected by remember { mutableStateOf<StreamingPlatform?>(null) }
+    // what the player already knows beats re-reading the song from a link that may carry no artist or duration
+    val hint = remember(session) {
+        SourceHint(session.song.title, session.song.artists.map { it.name }, session.durationMs.takeIf { it > 0L })
+    }
+    val resolver = remember(sourceUrl, hint) { LinkResolverService.session(context, sourceUrl, hint) }
+    val scope = rememberCoroutineScope()
+    var copyingAll by remember { mutableStateOf(false) }
+    val (showProviderSelection) = rememberPreference(ShowStreamingProviderSelectionKey, true)
+    val (lastProvider, setLastProvider) = rememberPreference(LastStreamingProviderKey, StreamingPlatform.SPOTIFY.id)
+    val (spotifyVisible) = rememberPreference(StreamingProviderVisibilityKey(StreamingPlatform.SPOTIFY.id), true)
+    val (appleVisible) = rememberPreference(StreamingProviderVisibilityKey(StreamingPlatform.APPLE_MUSIC.id), true)
+    val (soundCloudVisible) = rememberPreference(StreamingProviderVisibilityKey(StreamingPlatform.SOUNDCLOUD.id), true)
+    val (youtubeMusicVisible) = rememberPreference(StreamingProviderVisibilityKey(StreamingPlatform.YOUTUBE_MUSIC.id), true)
+    val (youtubeVisible) = rememberPreference(StreamingProviderVisibilityKey(StreamingPlatform.YOUTUBE.id), true)
+    val (deezerVisible) = rememberPreference(StreamingProviderVisibilityKey(StreamingPlatform.DEEZER.id), true)
+    val (tidalVisible) = rememberPreference(StreamingProviderVisibilityKey(StreamingPlatform.TIDAL.id), true)
+    val (pandoraVisible) = rememberPreference(StreamingProviderVisibilityKey(StreamingPlatform.PANDORA.id), true)
+    val (amazonVisible) = rememberPreference(StreamingProviderVisibilityKey(StreamingPlatform.AMAZON_MUSIC.id), true)
+    val visibleProviders = buildSet {
+        if (spotifyVisible) add(StreamingPlatform.SPOTIFY)
+        if (appleVisible) add(StreamingPlatform.APPLE_MUSIC)
+        if (soundCloudVisible) add(StreamingPlatform.SOUNDCLOUD)
+        if (youtubeMusicVisible) add(StreamingPlatform.YOUTUBE_MUSIC)
+        if (youtubeVisible) add(StreamingPlatform.YOUTUBE)
+        if (deezerVisible) add(StreamingPlatform.DEEZER)
+        if (tidalVisible) add(StreamingPlatform.TIDAL)
+        if (pandoraVisible) add(StreamingPlatform.PANDORA)
+        if (amazonVisible) add(StreamingPlatform.AMAZON_MUSIC)
+    }
+    val visiblePlatforms = resolverProviderPlatforms.filter { it in visibleProviders }
+    val defaultProvider = visiblePlatforms.firstOrNull { it.id == lastProvider } ?: visiblePlatforms.firstOrNull()
+    var selected by remember(sourceUrl, showProviderSelection, visibleProviders) {
+        mutableStateOf(if (showProviderSelection) null else defaultProvider)
+    }
     var attempt by remember { mutableIntStateOf(0) }
     var lookup by remember { mutableStateOf<Lookup>(Lookup.Loading) }
 
     val target = selected
     if (target == null) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp, bottom = 20.dp)) {
-            StreamingPlatform.entries.forEach { platform ->
-                PillRow(platform.label) { selected = platform }
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 520.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(top = 12.dp, bottom = 20.dp),
+        ) {
+            if (visiblePlatforms.isEmpty()) {
+                Text("All providers are hidden. Turn one on in Link resolver settings.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            } else {
+                visiblePlatforms.forEach { platform ->
+                    PillRow(platform.label) { selected = platform; setLastProvider(platform.id) }
+                }
+                PillRow(if (copyingAll) "Resolving available links…" else "Copy all available links") {
+                    if (!copyingAll) scope.launch {
+                        copyingAll = true
+                        val links = mutableListOf<Pair<String, String>>()
+                        for (platform in visiblePlatforms) {
+                            val link = try {
+                                resolver.resolve(platform)
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                null
+                            }
+                            if (link != null && link.url.startsWith("https://")) {
+                                val label = if (link.exact || link.reported) platform.label else "${platform.label} (search)"
+                                links += label to link.url
+                            }
+                        }
+                        copyingAll = false
+                        if (links.isNotEmpty()) {
+                            copyLink(context, links.joinToString("\n") { (name, url) -> "$name: $url" })
+                            TopToaster.show("Copied ${links.size} available links", thumbnail = session.song.thumbnailUrl)
+                        } else TopToaster.show("No links were available", thumbnail = session.song.thumbnailUrl)
+                    }
+                }
             }
         }
         return
@@ -127,34 +219,44 @@ private fun StreamingProviderContent(session: SongShareSession, sourceUrl: Strin
         lookup = try {
             Lookup.Found(resolver.resolve(target))
         } catch (e: ResolveFailure) {
-            LinkResolverService.logFailure(e)
+            LinkResolverService.logFailure(context, e)
             Lookup.Failed(failureMessage(context, e, target))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // a resolver bug must show "not found", never take the app down from the share sheet
+            val failure = ResolveFailure(listOf(ResolveAttempt("Mochy", ResolveException.Kind.INVALID_RESPONSE, e.message ?: e.javaClass.simpleName)))
+            LinkResolverService.logFailure(context, failure)
+            Lookup.Failed(failureMessage(context, failure, target))
         }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp, bottom = 20.dp)) {
-        Text(target.label, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(target.label, color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         when (val state = lookup) {
             Lookup.Loading -> Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.padding(vertical = 18.dp),
             ) {
-                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                Text(stringResource(R.string.streaming_share_finding), color = Color.White, fontSize = 15.sp)
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                Text(stringResource(R.string.streaming_share_finding), color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp)
             }
             is Lookup.Failed -> {
-                Text(state.message, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
-                PillRow(stringResource(R.string.streaming_share_try_again)) { attempt++ }
+                Text(state.message, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
+                PillRow(stringResource(R.string.streaming_share_try_again)) { scope.launch { resolver.forget(target); attempt++ } }
             }
             is Lookup.Found -> {
                 val link = state.link
-                link.title?.let { Text(it, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
-                link.artist?.let { Text(it, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp) }
+                link.title?.let { Text(it, color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+                link.artist?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp) }
                 Text(
-                    if (link.exact) stringResource(R.string.streaming_share_found_by, link.resolver)
-                    else stringResource(R.string.streaming_share_approximate, target.label),
-                    color = Color.White.copy(alpha = 0.6f),
+                    when {
+                        link.exact -> stringResource(R.string.streaming_share_found_by, link.resolver)
+                        link.reported -> stringResource(R.string.streaming_share_reported, link.resolver)
+                        else -> stringResource(R.string.streaming_share_approximate, target.label)
+                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
@@ -169,8 +271,16 @@ private fun StreamingProviderContent(session: SongShareSession, sourceUrl: Strin
                 PillRow(stringResource(R.string.streaming_share_share)) { shareLink(context, link.url) }
             }
         }
-        PillRow(stringResource(R.string.streaming_share_another)) { selected = null }
+        if (showProviderSelection) {
+            PillRow(stringResource(R.string.streaming_share_another)) { selected = null }
+        }
     }
+}
+
+@Composable
+private fun VisibleStreamingProvider(platform: StreamingPlatform, onClick: () -> Unit) {
+    val (visible) = rememberPreference(StreamingProviderVisibilityKey(platform.id), true)
+    if (visible) PillRow(platform.label, onClick)
 }
 
 // the same grey pill the other share and sort sheets use
@@ -182,12 +292,12 @@ private fun PillRow(text: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(MenuRowSurface)
+            .clip(RoundedCornerShape(resolvedSheetRowCorner()))
+            .background(resolvedSheetRowSurface())
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
             .padding(horizontal = 16.dp),
     ) {
-        Text(text, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(text, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 

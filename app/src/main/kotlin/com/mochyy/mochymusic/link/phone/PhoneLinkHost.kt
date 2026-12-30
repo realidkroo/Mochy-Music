@@ -156,16 +156,6 @@ class PhoneLinkHost @Inject constructor(
     private val peers = PhonePeers(context, this, scope)
     private val streamLocks = StreamLocks(context, scope)
 
-    init {
-        // Defer off the constructor stack so Dispatchers.Main.immediate collectors never re-enter Dagger's DoubleCheck.get() recursively.
-        val mainLooper = runCatching { android.os.Looper.getMainLooper() }.getOrNull()
-        if (mainLooper != null) {
-            android.os.Handler(mainLooper).post { instantiated.value = true }
-        } else {
-            scope.launch { instantiated.value = true }
-        }
-    }
-
     // where the link server listens, -1 while it's down
     val port: Int get() = if (server.isRunning) server.port else -1
 
@@ -618,6 +608,13 @@ class PhoneLinkHost @Inject constructor(
 
         // read without hilt by the boot receiver and App.onCreate
         internal val instantiated = MutableStateFlow(false)
+
+        // Called by DevicesLink only after the Hilt entry-point getter has returned and cached
+        // the requested singleton. Never publish this from the constructor: StateFlow observers
+        // can otherwise re-enter Hilt while PhoneLinkHost is still being created.
+        internal fun markInstantiated() {
+            instantiated.value = true
+        }
 
         fun hasPairedDevices(context: Context): Boolean =
             PairedDeviceStore.hasAny(context.getSharedPreferences(PairedDeviceStore.Prefs, Context.MODE_PRIVATE))

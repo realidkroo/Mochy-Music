@@ -152,10 +152,12 @@ class PlayerConnection(
         if (context.isTelevision()) null
         else dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext, RemoteControlEntryPoint::class.java).remoteControl()
     }
-    // wait to build remote control until a device is paired or the host wakes up; dispatch non-immediately so we never re-enter Hilt's DoubleCheck synchronously
+    // Wait until a device is paired or the host wakes up.
+    // Defer remote resolution to avoid synchronous Hilt re-entry.
     private val steerTarget: StateFlow<RemoteTarget?> = when {
         context.isTelevision() -> MutableStateFlow(null)
-        PhoneLinkHost.hasPairedDevices(context) || PhoneLinkHost.instantiated.value -> remote?.target ?: MutableStateFlow(null)
+        PhoneLinkHost.hasPairedDevices(context) || PhoneLinkHost.instantiated.value ->
+            remote?.target ?: MutableStateFlow(null)
         else -> PhoneLinkHost.instantiated
             .flatMapLatest { active ->
                 if (!active) flowOf<RemoteTarget?>(null)
@@ -167,9 +169,11 @@ class PlayerConnection(
             .flowOn(kotlinx.coroutines.Dispatchers.Main)
             .stateIn(scope, SharingStarted.Lazily, null)
     }
+
     private val steerNow: StateFlow<RemoteNow?> = when {
         context.isTelevision() -> MutableStateFlow(null)
-        PhoneLinkHost.hasPairedDevices(context) || PhoneLinkHost.instantiated.value -> remote?.now ?: MutableStateFlow(null)
+        PhoneLinkHost.hasPairedDevices(context) || PhoneLinkHost.instantiated.value ->
+            remote?.now ?: MutableStateFlow(null)
         else -> PhoneLinkHost.instantiated
             .flatMapLatest { active ->
                 if (!active) flowOf<RemoteNow?>(null)

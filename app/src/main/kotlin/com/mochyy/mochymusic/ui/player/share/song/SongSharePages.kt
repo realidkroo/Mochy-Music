@@ -79,7 +79,10 @@ internal fun PopupSheetState.showKindPage(session: SongShareSession): PopupSheet
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         var preferredProvider by remember { mutableStateOf<String?>(null) }
-        val (streamingShareEnabled) = rememberPreference(ShareToStreamingAppsKey, defaultValue = false)
+        val (streamingSharePreference) = rememberPreference(ShareToStreamingAppsKey, defaultValue = true)
+        // streaming links need the resolver pack installed and on
+        val streamingShareEnabled = streamingSharePreference &&
+            com.mochyy.mochymusic.linkresolver.isResolverPackOn(context)
         LaunchedEffect(session.song.id) {
             preferredProvider = ServiceLinkResolver.preferredSourceLabel(context)
         }

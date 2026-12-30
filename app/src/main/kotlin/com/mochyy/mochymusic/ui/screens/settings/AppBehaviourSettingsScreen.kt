@@ -44,10 +44,10 @@ import com.mochyy.mochymusic.constants.HapticsEnabledKey
 import com.mochyy.mochymusic.constants.HideUpdateNoticeKey
 import com.mochyy.mochymusic.constants.LarpLevelKey
 import com.mochyy.mochymusic.constants.LarpModeKey
-import com.mochyy.mochymusic.constants.LinkResolversKey
 import com.mochyy.mochymusic.constants.LocalSongAutoMetadataKey
 import com.mochyy.mochymusic.constants.OfflineModeKey
 import com.mochyy.mochymusic.constants.PauseSearchHistoryKey
+import com.mochyy.mochymusic.constants.ResolverDiagnosticsKey
 import com.mochyy.mochymusic.constants.ProxyEnabledKey
 import com.mochyy.mochymusic.constants.ProxyUrlKey
 import com.mochyy.mochymusic.constants.SYSTEM_DEFAULT
@@ -56,7 +56,6 @@ import com.mochyy.mochymusic.constants.YtReportPlaysKey
 import com.mochyy.mochymusic.core.updater.saveUpdateNotificationsSetting
 import com.mochyy.mochymusic.i18n.AppLanguage
 import com.mochyy.mochymusic.i18n.activityOrNull
-import com.mochyy.mochymusic.linkresolver.ResolverConfigs
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.HapticCue
 import com.mochyy.mochymusic.ui.component.LocalMochyHaptics
@@ -98,7 +97,7 @@ fun AppBehaviourSettingsScreen(navController: NavController) {
         SettingsSection(stringResource(R.string.settings_section_library_privacy), libraryItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_recommendations), recommendationItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_lyrics), lyricsItems(navController).matching(query))
-        SettingsSection(stringResource(R.string.settings_section_streaming), streamingShareItems().matching(query))
+        SettingsSection(stringResource(R.string.settings_section_streaming), streamingShareItems(navController).matching(query))
         SettingsSection(stringResource(R.string.settings_section_logs), logItems().matching(query))
         SettingsSection(stringResource(R.string.settings_related), relatedItems(navController).matching(query))
         Spacer(Modifier.height(140.dp))
@@ -409,34 +408,89 @@ private fun recommendationItems(): List<SettingsItem> {
 
 // the "Share to streaming apps" row and the resolvers behind it; the resolvers row only shows while the feature is on
 @Composable
-private fun streamingShareItems(): List<SettingsItem> {
-    val (enabled, setEnabled) = rememberPreference(ShareToStreamingAppsKey, defaultValue = false)
-    val (stored, setStored) = rememberPreference(LinkResolversKey, defaultValue = "")
-    val overlay = LocalZoomOutOverlayState.current
-    val resolvers = remember(stored) { ResolverConfigs.decode(stored) }
-    val title = stringResource(R.string.settings_share_streaming_title)
+private fun streamingShareItems(navController: NavController): List<SettingsItem> {
+    val (preference, setEnabled) = rememberPreference(ShareToStreamingAppsKey, defaultValue = true)
+    val (diagnostics, setDiagnostics) = rememberPreference(ResolverDiagnosticsKey, defaultValue = false)
     val resolversTitle = stringResource(R.string.settings_link_resolvers_title)
+    val overlay = LocalZoomOutOverlayState.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val title = stringResource(R.string.settings_share_streaming_title)
+    // the feature stays off until the resolver pack is installed and on
+    val packOn = com.mochyy.mochymusic.linkresolver.isResolverPackOn(context)
+    val enabled = preference && packOn
+    var askForPack by remember { mutableStateOf(false) }
+    val toggle: (Boolean) -> Unit = { if (packOn) setEnabled(it) else askForPack = true }
+    if (askForPack) {
+        com.mochyy.mochymusic.ui.component.DefaultDialog(
+            onDismiss = { askForPack = false },
+            title = { Text("Install the Link resolver pack") },
+            buttons = {
+                androidx.compose.material3.TextButton(onClick = { askForPack = false }) { Text("Not now") }
+                androidx.compose.material3.TextButton(onClick = {
+                    askForPack = false
+                    navController.navigate("modules")
+                }) { Text("Open modules") }
+            },
+        ) {
+            Text("Sharing to streaming apps needs this pack. Import its .mochypck file on the modules page, then turn it on.")
+        }
+    }
     return listOf(
         SettingsItem(
             title = { Text(title) },
             highlightKey = "Share to streaming apps",
             searchText = title,
-            descriptionText = stringResource(R.string.settings_share_streaming_desc),
+            descriptionText = if (packOn) stringResource(R.string.settings_share_streaming_desc) else "Needs the Link resolver pack",
             icon = painterResource(R.drawable.link),
             iconShape = CircleShape,
-            onClick = { setEnabled(!enabled) },
-            trailingContent = { AppSwitch(checked = enabled, onCheckedChange = setEnabled) },
+            onClick = { toggle(!enabled) },
+            trailingContent = { AppSwitch(checked = enabled, onCheckedChange = toggle) },
         ),
         SettingsItem(
             title = { Text(resolversTitle) },
             highlightKey = "Link resolvers",
             searchText = resolversTitle,
-            descriptionText = stringResource(R.string.settings_link_resolvers_desc, resolvers.count { it.enabled }, resolvers.size),
+            descriptionText = stringResource(R.string.settings_link_resolvers_desc),
             icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.Sort),
             iconShape = CircleShape,
             isVisible = enabled,
             isSubOption = true,
-            onClick = { overlay.showLinkResolversSheet(resolvers) { setStored(ResolverConfigs.encode(it)) } },
+            onClick = { overlay.showLinkResolversSheet() },
+        ),
+        SettingsItem(
+            title = { Text("TIDAL Client ID and Secret") },
+            highlightKey = "TIDAL credentials",
+            searchText = "TIDAL Client ID and Secret",
+            descriptionText = "Optional; search links work without it",
+            icon = painterResource(R.drawable.link),
+            iconShape = CircleShape,
+            isVisible = enabled,
+            isSubOption = true,
+            onClick = { overlay.showNativeProviderCredentialsSheet() },
+        ),
+        SettingsItem(
+            title = { Text("Resolution diagnostics") },
+            highlightKey = "Resolution diagnostics",
+            searchText = "Resolution diagnostics",
+            descriptionText = "Record resolver lookup and matching failures",
+            icon = painterResource(R.drawable.link),
+            iconShape = CircleShape,
+            isVisible = enabled,
+            isSubOption = true,
+            onClick = { setDiagnostics(!diagnostics) },
+            trailingContent = { AppSwitch(checked = diagnostics, onCheckedChange = setDiagnostics) },
+        ),
+        SettingsItem(
+            title = { Text("Export diagnostics TXT") },
+            highlightKey = "Export diagnostics",
+            searchText = "Export diagnostics TXT",
+            descriptionText = "Share recent resolver failures",
+            icon = painterResource(R.drawable.link),
+            iconShape = CircleShape,
+            isVisible = enabled,
+            isSubOption = true,
+            onClick = { scope.launch { shareResolverDiagnostics(context) } },
         ),
     )
 }

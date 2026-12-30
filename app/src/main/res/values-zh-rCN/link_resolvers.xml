@@ -21,7 +21,7 @@
     <string name="settings_share_streaming_title">分享到串流应用</string>
     <string name="settings_share_streaming_desc">在分享菜单中添加一行。将歌曲链接发送到你在下方选择的解析器。</string>
     <string name="settings_link_resolvers_title">链接解析器</string>
-    <string name="settings_link_resolvers_desc">%1$d / %2$d 个已开启，按从上到下的顺序尝试</string>
+    <string name="settings_link_resolvers_desc">配置服务显示、匹配和诊断</string>
     <string name="link_resolvers_sheet_title">链接解析器</string>
     <string name="link_resolvers_sheet_hint">按从上到下的顺序尝试，直到找到这首歌。按住拖动可重新排序。</string>
     <string name="link_resolvers_add">添加解析器</string>
@@ -32,8 +32,4 @@
     <string name="link_resolvers_testing">测试中…</string>
     <string name="link_resolvers_works">可用</string>
     <string name="link_resolvers_failed">失败，请重新测试</string>
-    <string name="link_resolvers_kurl_public">公共 Kurl 实例</string>
-    <string name="link_resolvers_self_host">自行托管 Kurl（GitHub）</string>
-    <string name="link_resolvers_custom_title">兼容 Kurl 的解析器</string>
-    <string name="link_resolvers_custom_endpoint">地址，例如 https://kurl.example.workers.dev</string>
 </resources>

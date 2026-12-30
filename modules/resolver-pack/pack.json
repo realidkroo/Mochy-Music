@@ -1,0 +1,22 @@
+{
+  "packId": "com.mochyy.pack.resolver",
+  "name": "Link resolver",
+  "version": "1.6.0",
+  "versionCode": 16,
+  "description": "Cross-platform streaming link resolution",
+  "author": "Mochy",
+  "moduleApiVersion": 4,
+  "providers": [
+    {
+      "id": "linkresolver",
+      "name": "Link resolver",
+      "displayName": "Link resolver",
+      "description": "Cross-platform streaming link resolution",
+      "entryClass": "com.mochyy.mochymusic.module.resolver.ResolverModule",
+      "capabilities": ["integration"],
+      "defaultPriority": 10,
+      "requiresAccount": false,
+      "enabledByDefault": false
+    }
+  ]
+}

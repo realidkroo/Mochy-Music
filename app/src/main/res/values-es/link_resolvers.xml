@@ -21,7 +21,7 @@
     <string name="settings_share_streaming_title">Compartir en apps de streaming</string>
     <string name="settings_share_streaming_desc">Agrega una fila al menú de compartir. Envía el enlace de la canción a los resolvedores que elijas abajo.</string>
     <string name="settings_link_resolvers_title">Resolvedores de enlaces</string>
-    <string name="settings_link_resolvers_desc">%1$d de %2$d activados, se prueban de arriba hacia abajo</string>
+    <string name="settings_link_resolvers_desc">Configura la visibilidad de proveedores, la coincidencia y los diagnósticos</string>
     <string name="link_resolvers_sheet_title">Resolvedores de enlaces</string>
     <string name="link_resolvers_sheet_hint">Se prueban de arriba hacia abajo hasta que uno encuentre la canción. Mantén presionado y arrastra para reordenar.</string>
     <string name="link_resolvers_add">Agregar resolvedor</string>
@@ -32,8 +32,4 @@
     <string name="link_resolvers_testing">Probando…</string>
     <string name="link_resolvers_works">Funciona</string>
     <string name="link_resolvers_failed">Falló, prueba de nuevo</string>
-    <string name="link_resolvers_kurl_public">Instancia pública de Kurl</string>
-    <string name="link_resolvers_self_host">Aloja tu propio Kurl (GitHub)</string>
-    <string name="link_resolvers_custom_title">Resolvedor compatible con Kurl</string>
-    <string name="link_resolvers_custom_endpoint">Dirección, por ejemplo https://kurl.example.workers.dev</string>
 </resources>
