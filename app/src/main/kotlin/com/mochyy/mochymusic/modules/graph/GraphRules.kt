@@ -11,14 +11,14 @@ object GraphRules {
     const val Out = "out"
 
     /** what saved graphs are written as; older ones get the slots added since, once */
-    const val Version = 2
+    const val Version = 3
 
     val FixedNodes = listOf(UserId, ModeId, PacksId)
 
     /** user into mode into packs: always there, offline is the mode pill's job */
     val LockedWires = listOf(GraphWire(UserId, Out, ModeId), GraphWire(ModeId, Out, PacksId))
 
-    fun isLocked(wire: GraphWire): Boolean = wire in LockedWires
+    fun isLocked(wire: GraphWire): Boolean = wire in LockedWires || SignalNodes.isLocked(wire)
 
     /** the node a socket feeds, by kind: a pack socket only fits the slot with its name, a split slot's socket only its own source */
     fun targetOf(fromId: String, socket: String): String? {
@@ -26,21 +26,43 @@ object GraphRules {
             UserId -> return ModeId.takeIf { socket == Out }
             ModeId -> return PacksId.takeIf { socket == Out }
             PacksId -> return Slot.fromWire(socket)?.takeIf { it.parent == null }?.nodeId
+            SignalNodes.DacId -> return DacOption.entries.firstOrNull { it.wire == socket }?.nodeId
         }
+        // folded or split, whatever stream plays leaves for audio lab: from the card, a source, or the quality behind it
+        if (socket == SplitNodes.AudioSocket) return SignalNodes.LabId.takeIf { SplitNodes.slotOf(fromId) == Slot.Stream }
         if (SplitNodes.isSource(fromId)) {
             val (slot, id) = SplitNodes.parse(fromId) ?: return null
-            if (slot == Slot.Stream && socket == SplitNodes.AudioSocket) return SplitNodes.audioId(id)
-            return SplitNodes.qualityId(slot, id).takeIf { socket == SplitNodes.QualitySocket }
+            return SplitNodes.qualityId(slot, id).takeIf { slot.hasQuality && socket == SplitNodes.QualitySocket }
         }
         val slot = Slot.fromNodeId(fromId) ?: return null
         slot.children.firstOrNull { it.wire == socket }?.let { return it.nodeId }
         return if (slot.splittable) SplitNodes.sourceId(slot, socket) else null
     }
 
-    /** the node whose output plugs into [nodeId], and the socket it uses */
+    /** whether a cable from [socket] on [fromId] can end in [toId]; the chain's own socket fits more than one node */
+    fun fits(fromId: String, socket: String, toId: String): Boolean =
+        if (socket == SignalNodes.Signal) SignalNodes.fits(fromId, toId) else targetOf(fromId, socket) == toId
+
+    /** the nodes on the canvas a cable pulled out of [socket] can be dropped on; an effect that's already on needs no cable */
+    fun targetsOf(graph: AppGraph, fromId: String, socket: String): Set<String> {
+        val plugged = if (socket == SignalNodes.Signal) graph.wires.mapTo(HashSet()) { it.to } else emptySet()
+        return graph.nodes.map { it.id }.filterTo(LinkedHashSet()) { it !in plugged && fits(fromId, socket, it) }
+    }
+
+    /** the socket [nodeId] is fed through and every node on the canvas that has it, for a cable pulled back out of an input */
+    fun feedersOf(graph: AppGraph, nodeId: String): Pair<String, Set<String>>? {
+        feederOf(nodeId)?.let { (from, socket) -> return if (graph.node(from) == null) null else socket to setOf(from) }
+        val plugged = graph.wires.mapTo(HashSet()) { it.to }
+        val from = graph.nodes.map { it.id }.filterTo(LinkedHashSet()) { id ->
+            SignalNodes.fits(id, nodeId) && (SignalNodes.effectOf(id) == null || id in plugged)
+        }
+        return if (from.isEmpty()) null else SignalNodes.Signal to from
+    }
+
+    /** the one node whose output plugs into [nodeId], and the socket it uses; null for the chain, where more than one fits */
     fun feederOf(nodeId: String): Pair<String, String>? {
+        SignalNodes.optionOf(nodeId)?.let { return SignalNodes.DacId to it.wire }
         SplitNodes.parse(nodeId)?.let { (slot, id) ->
-            if (SplitNodes.isAudio(nodeId)) return SplitNodes.sourceId(slot, id) to SplitNodes.AudioSocket
             return if (SplitNodes.isQuality(nodeId)) SplitNodes.sourceId(slot, id) to SplitNodes.QualitySocket else slot.nodeId to id
         }
         val slot = Slot.fromNodeId(nodeId) ?: return null
@@ -48,7 +70,7 @@ object GraphRules {
     }
 
     fun canConnect(graph: AppGraph, fromId: String, socket: String, toId: String): Boolean =
-        graph.node(fromId) != null && graph.node(toId) != null && targetOf(fromId, socket) == toId
+        graph.node(fromId) != null && graph.node(toId) != null && fits(fromId, socket, toId)
 
     /** the slot a dragged socket belongs to, for focus and for the add sheet when a wire is dropped on empty canvas */
     fun slotFor(fromId: String, socket: String): Slot? = SplitNodes.slotOf(targetOf(fromId, socket))
@@ -77,7 +99,7 @@ object GraphRules {
     /** a graph with every slot placed and plugged in, what migration and the default template start from */
     fun everything(): AppGraph = AppGraph(
         version = Version,
-        nodes = FixedNodes.map { GraphNode(it, kindOf(it)) } + Slot.entries.map { GraphNode(it.nodeId, NodeKind.Slot) },
+        nodes = FixedNodes.map { GraphNode(it, kindOf(it)) } + Slot.entries.map { GraphNode(it.nodeId, NodeKind.Slot, split = it.splittable) },
         wires = LockedWires + Slot.entries.map(::plugOf),
     )
 
@@ -85,6 +107,9 @@ object GraphRules {
     private val AddedIn = mapOf(
         2 to listOf(Slot.Picks, Slot.Artist, Slot.ArtistPhoto, Slot.ArtistBanner, Slot.ArtistMotion, Slot.ArtistBadge, Slot.ArtistBio, Slot.AlbumInfo),
     )
+
+    // every stack comes folded out since then, so the way from each source to where it's used shows without looking for it
+    private const val SplitSince = 3
 
     /** a graph saved by an older mochy, with the slots added since put in place; a child only joins a parent that's still there */
     fun upgrade(graph: AppGraph): AppGraph {
@@ -97,6 +122,13 @@ object GraphRules {
                 val parent = slot.parent
                 if (parent != null && !out.has(parent)) continue
                 out = out.copy(nodes = out.nodes + GraphNode(slot.nodeId, NodeKind.Slot), wires = out.wires + plugOf(slot))
+            }
+        }
+        if (graph.version < SplitSince) {
+            for (slot in Slot.entries) {
+                if (!slot.splittable || !out.has(slot) || out.isSplit(slot)) continue
+                // a quality unplugged back when the slot was last split stays forgotten, or folding it out here would change what plays
+                out = out.withSplit(slot, true).copy(qualityOff = out.qualityOff - slot.wire)
             }
         }
         return out.copy(version = Version)

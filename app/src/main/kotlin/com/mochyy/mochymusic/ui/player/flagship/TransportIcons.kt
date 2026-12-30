@@ -2,8 +2,6 @@ package com.mochyy.mochymusic.ui.player.flagship
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -31,6 +29,8 @@ import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.Dp
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 
 // how small play and pause get before they swap and spring back
 private const val SquashLow = 0.5f

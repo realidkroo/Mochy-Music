@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 
@@ -39,7 +40,7 @@ fun Material3MenuGroup(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(if (popupMenu() == null) 8.dp else 0.dp)
     ) {
         items.forEach { item ->
             MenuItemRow(
@@ -62,6 +63,10 @@ internal fun MenuItemRow(
     trailing: (@Composable () -> Unit)? = null,
     title: @Composable () -> Unit,
 ) {
+    popupMenu()?.let { menu ->
+        PopupMenuRow(menu, icon, enabled, onClick, trailing = trailing, title = title)
+        return
+    }
     val contentAlpha = if (enabled) 1f else 0.35f
     val rowShape = RoundedCornerShape(16.dp)
     val ink = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White
@@ -71,7 +76,7 @@ internal fun MenuItemRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .animateContentSize()
+            .animateContentSize(tween())
             .clip(rowShape)
             .background(MenuRowSurface)
             .then(if (rowBorder != null) Modifier.border(rowBorder, rowShape) else Modifier)

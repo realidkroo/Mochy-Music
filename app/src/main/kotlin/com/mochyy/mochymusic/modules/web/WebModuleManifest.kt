@@ -63,6 +63,9 @@ internal data class WebModuleManifest(
     val sheets: JsonElement? = null,
     // how the rest of the app looks while it's on: corners, colours, taps, motion, covers, the whole screen and the startup
     val theme: JsonElement? = null,
+    // what moves over the app while it's on, rain, snow or its own pictures, and a scene of its own after mochy's launch animation; only read from a zip
+    val overlay: JsonElement? = null,
+    val opening: JsonElement? = null,
     // effects for the mixer: liveprog scripts in the zip, and for a module with its own code a native library (ModuleAudio.kt)
     val audio: JsonElement? = null,
     // which shelf it sits on and a few short tags, raw json so a list where a word was expected can't sink the manifest
@@ -195,7 +198,7 @@ internal data class WebModuleManifest(
     // anything that changes how mochy looks or what it shows: settings, players, a font, a glass, a nav bar, a mini player, floating lyrics, app background, sheet/menu style, pages, menu rows
     val changesLook: Boolean
         get() = look.isNotEmpty() || player != null || players != null || lockScreen != null || lockScreens != null || bar != null || mini != null || font != null || pages != null || actions != null || glass != null ||
-            floating != null || background != null || appBackground != null || sheet != null || menu != null || theme != null ||
+            floating != null || background != null || appBackground != null || sheet != null || menu != null || theme != null || overlay != null || opening != null ||
             settings.any { it.changesLook }
 
     /** brings effects for the mixer */
@@ -224,7 +227,7 @@ internal data class WebModuleManifest(
         }
 
         private val SiteKeys = listOf("start_url", "display", "short_name", "icons")
-        private val ModuleKeys = listOf("resources", "look", "player", "players", "lockScreen", "lockScreens", "bar", "mini", "font", "pages", "actions", "glass", "floating", "background", "appBackground", "sheet", "menu", "theme", "audio")
+        private val ModuleKeys = listOf("resources", "look", "player", "players", "lockScreen", "lockScreens", "bar", "mini", "font", "pages", "actions", "glass", "floating", "background", "appBackground", "sheet", "menu", "theme", "overlay", "opening", "audio")
 
         // people paste the manifest's own link as often as the service's, both end up as the service's base
         fun baseOf(link: String): String? {

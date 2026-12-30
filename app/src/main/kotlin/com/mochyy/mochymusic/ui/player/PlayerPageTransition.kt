@@ -5,8 +5,6 @@ package com.mochyy.mochymusic.ui.player
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -37,6 +35,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.spring
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -47,13 +48,13 @@ import kotlinx.coroutines.launch
 internal enum class PlayerPage { NONE, LYRICS, QUEUE }
 
 // opening from the player has a subtle tactile land, and a fling carries its speed smoothly into it
-internal val PlayerPageOpenSpring = spring<Float>(dampingRatio = 0.84f, stiffness = 290f, visibilityThreshold = 0.0005f)
+internal val PlayerPageOpenSpring by curved(MotionGroup.PLAYER) { MotionGroup.PLAYER.spring(dampingRatio = 0.92f, stiffness = 230f, visibilityThreshold = 0.0005f) }
 
 /** Closing back into the card: critically-damped iOS settle into its slot. */
-internal val PlayerPageCloseSpring = spring<Float>(dampingRatio = 0.96f, stiffness = 340f, visibilityThreshold = 0.0005f)
+internal val PlayerPageCloseSpring by curved(MotionGroup.PLAYER) { MotionGroup.PLAYER.spring(dampingRatio = 0.98f, stiffness = 260f, visibilityThreshold = 0.0005f) }
 
 /** Switching straight from one page to the other, under a header that stays put: interruptible spring. */
-private val SwitchSpring = com.mochyy.mochymusic.ui.utils.MochyMotion.Morph
+private val SwitchSpring get() = com.mochyy.mochymusic.ui.utils.MochyMotion.Morph
 
 /** A fling faster than this (progress per second) decides the direction on its own. */
 private const val FlingDecides = 1.4f

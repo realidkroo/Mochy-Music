@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.ui.component
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring as softSpring
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -12,6 +13,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /** coordinates scroll-reactive collapsing of a module nav bar without hardcoding any specific theme */
 @Stable
@@ -26,9 +29,37 @@ class ChromeScrollCollapseState {
     // 0 open to 1 folded, one spring the bar and the mini player above it both read, so they fold on the same frames
     val fold = Animatable(0f)
 
+    // the mini player's own way into the bar and the standalone tab's, a little behind and a little ahead of the bar itself
+    val miniFold = Animatable(0f)
+    val endFold = Animatable(0f)
+
+    /** where the folding capsule is against the mini player's own pill, so the real one can travel with it until the capsule has taken over */
+    var capsule: ((CapsuleShift) -> Unit)? by mutableStateOf(null)
+
+    /** true while any of the three is still on its way */
+    val folding: Boolean get() = fold.isRunning || miniFold.isRunning || endFold.isRunning
+
+    /** all of it folded away and still */
+    val landed: Boolean get() = !folding && fold.value > 0.99f
+
+    suspend fun foldTo(folded: Boolean, stiffness: Float, damping: Float, follow: Float) = coroutineScope {
+        val end = if (folded) 1f else 0f
+        // the mini player leads on the way out, or it would still be sitting between the tabs as they come back
+        val behind = if (folded) 1f - 0.42f * follow else 1f + 0.25f * follow
+        launch { fold.animateTo(end, softSpring(damping, stiffness, Rest)) }
+        launch { miniFold.animateTo(end, softSpring(damping, stiffness * behind, Rest)) }
+        launch { endFold.animateTo(end, softSpring(damping, stiffness * 1.15f, Rest)) }
+    }
+
     // how far a scroll has gone toward folding, 0 to 1; the bar and mini player shrink a touch with it first, read only while drawing
     var squeeze: Float by mutableFloatStateOf(0f)
         private set
+
+    /** where the page is and how it's moving, for a bar whose animations follow it */
+    val page = BarScrollState()
+
+    /** how far down the bar has carried the mini player with it, in px; null while it stays put */
+    var carryMini: (() -> Float)? by mutableStateOf(null)
 
     private var accumulatedDown = 0f
     private var accumulatedUp = 0f
@@ -82,6 +113,7 @@ class ChromeScrollCollapseState {
         }
 
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            page.onScrolled(consumed.y, available.y)
             // when the user reaches the top overscroll boundary, expand back cleanly
             if (source == NestedScrollSource.UserInput && available.y > 12f && collapsed) {
                 expand()
@@ -90,6 +122,20 @@ class ChromeScrollCollapseState {
         }
     }
 }
+
+/** one frame of the capsule against the mini player's pill: moved this far, this much of its size */
+class CapsuleShift {
+    var x = 0f
+    var y = 0f
+    var scaleX = 1f
+    var scaleY = 1f
+}
+
+/** how much of the folding capsule's own words show over the mini player's, 0 to 1 */
+internal fun capsuleShown(miniFold: Float): Float = (miniFold / 0.3f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+
+// a spring that stops any earlier snaps the last couple of dp of a bar this wide
+private const val Rest = 0.0006f
 
 val LocalChromeScrollCollapse = staticCompositionLocalOf<ChromeScrollCollapseState?> { null }
 

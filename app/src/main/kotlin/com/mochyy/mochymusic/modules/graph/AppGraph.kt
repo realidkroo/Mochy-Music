@@ -7,18 +7,18 @@ import kotlinx.serialization.json.Json
 
 /** Stable wire names keep saved routes independent of translated labels. */
 enum class AudioStage(val wire: String) {
-    Chain("chain"), Equalizer("eq"), Spatial("spatial"), Reverb("reverb"), Loudness("loudness"), EightD("8d")
+    Chain("chain"), Equalizer("eq"), Mixer("mixer"), Sims("3d"), Spatial("spatial"), Reverb("reverb"), Loudness("loudness"), EightD("8d")
 }
 
-/** Source, quality and audio lab nodes are built from a split slot's stack. */
+/** only the first four are saved: sources and qualities come from a split slot's stack, the rest from the sound's own chain */
 @Serializable
-enum class NodeKind { User, Mode, Packs, Slot, Source, Quality, AudioLab }
+enum class NodeKind { User, Mode, Packs, Slot, Source, Quality, AudioLab, Effect, Dac, DacOption, Output, Player }
 
 @Serializable
 data class GraphNode(
     val id: String,
     val kind: NodeKind,
-    /** stream or download folded out into a node per source */
+    /** a slot's stack folded out into a node per source */
     val split: Boolean = false,
 ) {
     val slot: Slot? get() = if (kind == NodeKind.Slot) Slot.fromNodeId(id) else null
@@ -53,6 +53,9 @@ data class AppGraph(
         val next = if (routed) current - stage.wire else (current + stage.wire).distinct()
         return copy(bypassedFx = if (next.isEmpty()) bypassedFx - id else bypassedFx + (id to next))
     }
+
+    /** whether a source's songs go through audio lab at all */
+    fun isRouted(id: String): Boolean = AudioStage.Chain.wire !in bypassedFx[id].orEmpty()
 
     fun node(id: String): GraphNode? = nodes.firstOrNull { it.id == id }
 

@@ -27,14 +27,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.launch.LaunchGate
 import com.mochyy.mochymusic.ui.utils.MochyMotion
 import com.mochyy.mochymusic.ui.utils.stableSystemBars
 import kotlinx.coroutines.launch
 import com.mochyy.mochymusic.ui.component.backdropClick
 
-private val SetupBackdropShapes = Array(33) { RoundedCornerShape(it.dp) }
+private val SetupBackdropShapes = Array(33) { androidx.compose.foundation.shape.RoundedCornerShape(it.dp) }
 
 // a beat with the bones settled before the sheet slides over them
 private const val SheetAfterIntroMillis = 120L
@@ -66,7 +65,7 @@ fun SetupWizardContainer(
             overlayProgress.animateTo(1f, MochyMotion.Sheet)
         } else {
             isFirstLaunch = false
-            overlayProgress.animateTo(0f, MochyMotion.Sheet)
+            overlayProgress.animateTo(0f, MochyMotion.SheetAway)
         }
     }
 

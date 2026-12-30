@@ -50,14 +50,14 @@ internal object SkinPlayerParser {
                     handle = false,
                     lyricsPage = null,
                     queuePage = null,
-                ),
+                ).turned(::sanitizeLockScreen),
             )
         },
-    )
+    ).turned(::sanitizeLockScreen)
 
     private fun withVariants(o: JsonObject, fallbackName: String, fromZip: Boolean, defaultId: String): SkinPlayer? {
         val id = o.string("id")?.lowercase()?.takeIf { PlayerId.matches(it) } ?: defaultId
-        val base = player(o, fallbackName, fromZip)?.copy(id = id) ?: return null
+        val base = player(o, fallbackName, fromZip)?.let { it.copy(id = id).turned { other -> other.copy(id = id) } } ?: return null
         val list = (o["variants"] as? JsonArray) ?: (o["substyles"] as? JsonArray)
         val variants = list.orEmpty()
             .mapNotNull { (it as? JsonObject)?.let { v -> variant(o, v, base, fallbackName, fromZip) } }
@@ -84,7 +84,8 @@ internal object SkinPlayerParser {
             .mapNotNull { (key, e) -> (e as? JsonPrimitive)?.contentOrNull?.let { key.take(60) to it.take(200) } }
             .take(MaxVariantValues)
             .toMap()
-        return SkinVariant(id, v.string("name")?.take(40) ?: id, player.copy(id = parsed.id, name = parsed.name, editor = parsed.editor), values)
+        fun named(p: SkinPlayer) = p.copy(id = parsed.id, name = parsed.name, editor = parsed.editor)
+        return SkinVariant(id, v.string("name")?.take(40) ?: id, named(player).turned(::named), values)
     }
 
     /** null when it has no block mochy knows; shaders only count from a zip, the same as a glass */
@@ -119,9 +120,50 @@ internal object SkinPlayerParser {
             edit = editParts(o["edit"]),
             menuStyle = SkinExtrasParser.menuStyle(o["menuStyle"] ?: o["menuLook"] ?: o["bubbleMenu"]),
             handle = o.bool("handle") ?: true,
+            morphs = o.string("open")?.lowercase() == "morph",
+            uprightOnly = o.bool("landscape") == false,
+            coverToPages = o.string("pageOpen")?.lowercase() == "cover",
+            controls = controlStrip(o["controls"], reader, (o.float("padding") ?: 24f)),
             lyricsPage = page(o["lyricsPage"], o, fallbackName, fromZip),
             queuePage = page(o["queuePage"], o, fallbackName, fromZip),
+            side = side(o["side"], reader),
+            // "landscape": { ... } is this same player with its own parts laid over it, for a screen that's wider than it's tall
+            landscape = o.takeIf { it["landscape"] is JsonObject }?.let { JsonObject(it - "tablet").laidOver("landscape") }?.let { player(it, fallbackName, fromZip) },
+            // and "tablet" the same for a big screen held upright
+            tablet = o.takeIf { it["tablet"] is JsonObject }?.let { JsonObject(it - "landscape").laidOver("tablet") }?.let { player(it, fallbackName, fromZip) },
         )
+    }
+
+    // "side": { "blocks": [ ... ], "share": 0.5, "height": 440 }, the height being the most the rest takes on a big screen
+    private fun side(element: JsonElement?, reader: Reader): SkinSide? {
+        val o = element as? JsonObject
+        val blocks = reader.blocks(o?.get("blocks") ?: element, depth = 1)
+        if (blocks.isEmpty()) return null
+        return SkinSide(blocks, share = (o?.float("share") ?: 0.5f).coerceIn(0.2f, 0.7f), tallest = o?.float("height")?.coerceIn(200f, 900f)?.dp)
+    }
+
+    // "controls": [ blocks ] or { "blocks": [ ... ], "padding": 32, "hide": true }, "hide" being true or a setting's key
+    private fun controlStrip(element: JsonElement?, reader: Reader, side: Float): SkinControlStrip? {
+        val o = element as? JsonObject
+        val blocks = reader.blocks(o?.get("blocks") ?: element, depth = 1)
+        if (blocks.isEmpty()) return null
+        val hide = o?.string("hide")?.trim()?.removePrefix("$")
+        return SkinControlStrip(
+            blocks = blocks,
+            padding = (o?.float("padding") ?: side).coerceIn(0f, 64f).dp,
+            hide = when (hide?.lowercase()) {
+                null, "", "false" -> null
+                "true" -> SkinCondition(key = "", value = null, negate = true)
+                else -> SkinAnimationParser.condition(hide)
+            },
+        )
+    }
+
+    // the player's strip as a page takes it over: the same blocks at the same margin, whatever the page's own padding is
+    private fun sharedControls(parent: JsonObject): JsonElement? {
+        val strip = parent["controls"] ?: return null
+        val o = strip as? JsonObject ?: JsonObject(mapOf("blocks" to strip))
+        return if ("padding" in o) o else JsonObject(o + ("padding" to JsonPrimitive(parent.float("padding") ?: 24f)))
     }
 
     // a lyrics or queue page is a layout of its own that borrows the player's styles and keyframes by name, and can't open pages itself
@@ -129,13 +171,21 @@ internal object SkinPlayerParser {
         val own = element as? JsonObject ?: return null
         val merged = buildMap {
             putAll(own - "lyricsPage" - "queuePage")
+            // the player's controls carry on onto its pages unless a page brings its own or says "controls": false
+            if ("controls" !in own) sharedControls(parent)?.let { put("controls", it) }
+            // what stands beside the player stands beside its pages too, in the same place
+            if ("side" !in own) parent["side"]?.let { put("side", it) }
+            // and so does the row at the very top, which keeps the same room for the chevron as it does on the player
+            if ("side" in parent) for (key in listOf("header", "menuButton")) if (key !in own) parent[key]?.let { put(key, it) }
+            // laid out for the same screen as the player, or the shared controls would come out a few pixels off
+            if (SizeKeys.none { it in own }) for (key in SizeKeys) parent[key]?.let { put(key, it) }
             for (key in MergedKeys) {
                 val a = parent[key] as? JsonObject
                 val b = own[key] as? JsonObject
                 if (a != null) put(key, if (b != null) JsonObject(a + b) else a)
             }
         }
-        return player(JsonObject(merged), fallbackName, fromZip)?.copy(menu = emptyList(), header = emptyList())
+        return player(JsonObject(merged), fallbackName, fromZip)?.let { it.copy(menu = emptyList(), header = if (it.side == null) emptyList() else it.header) }
     }
 
     /** a module sheet: a layout of blocks in mochy's own sheet ("look": "mochy") or drawn entirely by the module */
@@ -156,7 +206,8 @@ internal object SkinPlayerParser {
 
     /** a look's mini player: blocks in a row over the pill, and no background of its own unless it names one, so mochy's glass shows */
     fun mini(o: JsonObject, fallbackName: String, fromZip: Boolean): SkinPlayer? {
-        val parsed = player(o, fallbackName, fromZip) ?: return null
+        // "lead" is what goes before the cover, it takes the header's place since a pill has none
+        val parsed = player(JsonObject((o - "header") + listOfNotNull(o["lead"]?.let { "header" to it })), fallbackName, fromZip) ?: return null
         return parsed.copy(
             id = "mini",
             padding = (o.float("padding") ?: 0f).coerceIn(0f, 32f).dp,
@@ -387,6 +438,36 @@ internal object SkinPlayerParser {
             return presetEnter(element)
         }
 
+        // true, a setting like "$mirror", or { "when": "mirror", "from": 0.62, "blur": 40 or "$mirrorBlur", "fade": 0.7, "shade": 0.5 }
+        private fun mirror(element: JsonElement?): SkinMirror? = when (element) {
+            is JsonPrimitive -> when (val raw = element.contentOrNull?.trim()?.removePrefix("$").orEmpty()) {
+                "", "false" -> null
+                "true" -> SkinMirror()
+                else -> SkinMirror(shows = SkinAnimationParser.condition(raw))
+            }
+            is JsonObject -> SkinMirror(
+                from = (element.float("from") ?: 0.62f).coerceIn(0.2f, 0.94f),
+                blur = (element.float("blur") ?: 40f).coerceIn(4f, 80f),
+                blurBy = element.string("blur")?.takeIf { it.startsWith("$") }?.drop(1),
+                ramp = (element.float("ramp") ?: 0.36f).coerceIn(0.08f, 1f),
+                fade = (element.float("fade") ?: 0.7f).coerceIn(0f, 1f),
+                shade = (element.float("shade") ?: 0.5f).coerceIn(0f, 1f),
+                shows = element.string("when")?.let(SkinAnimationParser::condition),
+            )
+            else -> null
+        }
+
+        // true, or { "blur": 34, "to": 0.34, "shade": 0.56 }
+        private fun coverTop(element: JsonElement?): SkinCoverTop? = when (element) {
+            is JsonPrimitive -> if (element.contentOrNull?.trim() == "true") SkinCoverTop() else null
+            is JsonObject -> SkinCoverTop(
+                blur = (element.float("blur") ?: 34f).coerceIn(4f, 80f),
+                to = (element.float("to") ?: 0.34f).coerceIn(0.1f, 1f),
+                shade = (element.float("shade") ?: 0.56f).coerceIn(0f, 1f),
+            )
+            else -> null
+        }
+
         private fun block(o: JsonObject, depth: Int): SkinBlock? = when (o.string("type")?.lowercase()) {
             "cover" -> SkinBlock.Cover(
                 shape = when (o.string("shape")?.lowercase()) {
@@ -406,7 +487,9 @@ internal object SkinPlayerParser {
                 fit = o.string("fit")?.lowercase() == "fit",
                 media = coverMedia(o["media"]),
                 effect = (o["effect"] as? JsonObject)?.let(::shader),
-                bleed = o.bool("bleed") ?: o.bool("fadeBottom") ?: false,
+                bleed = o.bool("bleed") ?: o.bool("fadeBottom") ?: (mirror(o["mirror"]) != null),
+                mirror = mirror(o["mirror"]),
+                top = coverTop(o["top"]),
             )
             "title" -> SkinBlock.Title(textOf(o, 24f, FontWeight.Bold, SkinColor.Ink))
             "artist" -> SkinBlock.Artist(textOf(o, 16f, FontWeight.Medium, SkinColor.InkSoft))
@@ -426,7 +509,7 @@ internal object SkinPlayerParser {
             }
             "box", "panel", "card" -> box(o, depth)
             "bottombar", "deck" -> bottomBar(o)
-            "queue", "upnext" -> if (o.string("style")?.lowercase() in MochyStyles) SkinBlock.MochyQueue(fillHeight(o), header = o.bool("header") ?: false) else queueList(o)
+            "queue", "upnext" -> if (o.string("style")?.lowercase() in MochyStyles) SkinBlock.MochyQueue(fillHeight(o), header = o.bool("header") ?: false, bleed = o.bool("bleed") ?: false, nowPlaying = o.bool("nowPlaying") ?: true) else queueList(o)
             "scroll", "scroller" -> scroll(o, depth)
             "volume" -> volume(o)
             "path", "vector", "svg" -> vector(o)
@@ -448,7 +531,7 @@ internal object SkinPlayerParser {
                 color = skinColor(o.string("color")),
                 icon = skinColor(o.string("icon")),
             )
-            "lyrics" -> if (o.string("style")?.lowercase() in MochyStyles) SkinBlock.MochyLyrics(fillHeight(o), header = o.bool("header") ?: false) else {
+            "lyrics" -> if (o.string("style")?.lowercase() in MochyStyles) SkinBlock.MochyLyrics(fillHeight(o), header = o.bool("header") ?: false, bleed = o.bool("bleed") ?: false) else {
                 // a flowing list is small words, the sung-through kind needs room for its big ones
                 val style = o.string("style")?.lowercase()
                 val terminal = style == "terminal"
@@ -522,6 +605,7 @@ internal object SkinPlayerParser {
                     fill = skinColor(o.string("fill")),
                     image = o.string("image"),
                     imageOn = o.string("imageOn"),
+                    tint = skinColor(o.string("tint")),
                 )
             }
             "shape" -> SkinBlock.Shape(
@@ -775,6 +859,7 @@ internal object SkinPlayerParser {
         align = skinAlign(o.string("align")),
         wrap = o.bool("wrap") ?: false,
         spacing = (o.float("spacing") ?: 0f).coerceIn(-0.1f, 1f),
+        leading = o.float("lineHeight")?.coerceIn(0.9f, 2.5f) ?: 0f,
     )
 
     private fun colors(element: JsonElement?): List<SkinColor>? =
@@ -830,6 +915,10 @@ internal object SkinPlayerParser {
         "like", "heart", "favorite" -> ButtonKind.Like
         "shuffle" -> ButtonKind.Shuffle
         "repeat" -> ButtonKind.Repeat
+        "autoplay", "infinitequeue" -> ButtonKind.Autoplay
+        "mix", "transitions" -> ButtonKind.Mix
+        "torch", "flashlight" -> ButtonKind.Torch
+        "camera" -> ButtonKind.Camera
         "lyrics" -> ButtonKind.Lyrics
         "queue" -> ButtonKind.Queue
         "forward", "forward10", "seekforward" -> ButtonKind.Forward
@@ -899,6 +988,7 @@ internal object SkinPlayerParser {
     private const val MaxMedia = 4
     private const val MaxBlocks = 40
     private const val MaxDepth = 4
+    private val SizeKeys = listOf("designWidth", "fit", "scale", "maxFit")
     private const val MaxLoops = 4
     private const val DefaultLoopMs = 2000
     private const val DefaultEnterMs = 600

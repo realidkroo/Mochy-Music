@@ -3,20 +3,16 @@
 package com.mochyy.mochymusic.ui.menu
 
 import androidx.compose.ui.res.pluralStringResource
-import com.mochyy.mochymusic.ui.component.SheetHeaderGap
+import com.mochyy.mochymusic.ui.component.MenuGroupGap
+import com.mochyy.mochymusic.ui.component.MenuHeaderGap
 import com.mochyy.mochymusic.ui.component.SheetHeaderButton
 import com.mochyy.mochymusic.ui.component.SheetHeader
 import android.content.Intent
 import androidx.navigation.NavController
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -29,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.mochyy.mochymusic.ui.component.menuFootRoom
 import com.mochyy.mochymusic.ui.screens.playlist.rememberSongsDownloadState
 import com.mochyy.mochymusic.ui.screens.playlist.toggleSongsDownload
 import androidx.compose.runtime.mutableStateOf
@@ -233,7 +230,7 @@ fun PlaylistMenu(
         } else null,
     )
 
-    Spacer(Modifier.height(SheetHeaderGap))
+    MenuHeaderGap()
 
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
@@ -243,7 +240,7 @@ fun PlaylistMenu(
             start = 0.dp,
             top = 0.dp,
             end = 0.dp,
-            bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
+            bottom = menuFootRoom(),
         ),
     ) {
         item {
@@ -374,7 +371,7 @@ fun PlaylistMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { MenuGroupGap(12.dp) }
 
         item {
             Material3MenuGroup(

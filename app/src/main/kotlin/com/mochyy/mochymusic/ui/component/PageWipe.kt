@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -270,6 +271,8 @@ internal fun Modifier.pageTextDrift(pageOffset: () -> Float, peek: Boolean = fal
     }
     translationX = d * size.width * (PageTextTravel + PageMediaTravel)
     alpha = (1f - abs(d) * 1.9f).coerceIn(0f, 1f)
+    // each piece fades by itself, as one picture the whole hero was buffered every frame for two lines and a button
+    compositingStrategy = CompositingStrategy.ModulateAlpha
 }
 
 // the wide hero's media lags a little behind its card as it slides, zoomed just enough to keep its edges inside the card

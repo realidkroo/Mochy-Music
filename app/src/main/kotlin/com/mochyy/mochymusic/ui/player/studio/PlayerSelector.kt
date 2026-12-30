@@ -3,7 +3,6 @@ package com.mochyy.mochymusic.ui.player.studio
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -74,6 +73,7 @@ import com.mochyy.mochymusic.constants.LockScreenStyleKey
 import com.mochyy.mochymusic.constants.PlayerStyle
 import com.mochyy.mochymusic.modules.skin.ActiveSkin
 import com.mochyy.mochymusic.modules.skin.ModuleStyle
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.lockscreen.FlagshipLockScreen
 import com.mochyy.mochymusic.ui.player.lockscreen.LockScreenController
 import com.mochyy.mochymusic.ui.player.lockscreen.ModuleLockScreenContent
@@ -122,8 +122,9 @@ private val SelectorCornerShapes = android.util.SparseArray<CornerBasedShape>()
 private fun cachedCornerShape(radiusPx: Float): CornerBasedShape {
     // a square theme's shape is one shared object anyway, and caching it would keep it after the theme goes
     if (LookShapes.square) return RoundedCornerShape(0)
-    val key = (radiusPx.coerceAtLeast(0f) * 2f).roundToInt()
-    return SelectorCornerShapes.get(key) ?: RoundedCornerShape(key / 2f).also { SelectorCornerShapes.put(key, it) }
+    // kept by the corner it ends up with, so the rounding slider never brings back an old one
+    val key = (radiusPx.coerceAtLeast(0f) * LookShapes.roundness * 2f).roundToInt()
+    return SelectorCornerShapes.get(key) ?: androidx.compose.foundation.shape.RoundedCornerShape(key / 2f).also { SelectorCornerShapes.put(key, it) }
 }
 
 // applies the selector card transform to the live player sheet, the player shrinks into the card of the style it's showing which follows the selector's scroll, and the backgrounds box shrinks it the same way into a box higher up

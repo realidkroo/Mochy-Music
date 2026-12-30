@@ -21,9 +21,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mochyy.mochymusic.modules.skin.SheetKind
 import com.mochyy.mochymusic.modules.skin.SkinBlock
+import com.mochyy.mochymusic.ui.player.LyricsHeaderArtX
 import com.mochyy.mochymusic.ui.player.LyricsScreen
 import com.mochyy.mochymusic.ui.player.QueueScreen
 
@@ -70,12 +73,17 @@ internal fun SkinScroll(block: SkinBlock.Scroll, context: SkinContext, modifier:
 // the lyrics on mochy's own lyrics page, flowing the way they do there; the small picker card skips them, they're far too much for it
 @Composable
 internal fun SkinMochyLyrics(block: SkinBlock.MochyLyrics, context: SkinContext, modifier: Modifier) {
-    BoxWithConstraints(modifier.fillMaxWidth().fillHeight(block.height).clipToBounds()) {
+    BoxWithConstraints(modifier.fillMaxWidth().fillHeight(block.height).then(if (block.bleed) Modifier.sideBleed(LyricsHeaderArtX, LyricsHeaderArtX) else Modifier).clipToBounds()) {
         if (context.preview) return@BoxWithConstraints
+        val controls = context.page?.controls
+        val openSheet = context.actions.onOpenSheet
         LyricsScreen(
             onClose = {},
             screenHeight = maxHeight,
             contentBottomInset = 0.dp,
+            onImmersiveChange = { controls?.hidden = it },
+            controls = controls,
+            onSwitchSource = if (controls != null && openSheet != null) ({ openSheet(SheetKind.LyricsProvider) }) else null,
             showHeader = block.header,
             modifier = Modifier.fillMaxSize(),
         )
@@ -85,16 +93,31 @@ internal fun SkinMochyLyrics(block: SkinBlock.MochyLyrics, context: SkinContext,
 // mochy's own queue with everything it does: drag to reorder, swipe a song away, its menus and its own buttons
 @Composable
 internal fun SkinMochyQueue(block: SkinBlock.MochyQueue, context: SkinContext, modifier: Modifier) {
-    Box(modifier.fillMaxWidth().fillHeight(block.height).clipToBounds()) {
+    Box(modifier.fillMaxWidth().fillHeight(block.height).then(if (block.bleed) Modifier.sideBleed(LyricsHeaderArtX, QueueHandleEnd) else Modifier).clipToBounds()) {
         if (context.preview) return@Box
+        val controls = context.page?.controls
         QueueScreen(
             onClose = {},
             contentBottomInset = 0.dp,
             controlsClearance = 0.dp,
+            onImmersiveChange = { controls?.hidden = it },
+            controls = controls,
             showHeader = block.header,
+            showPlaying = block.nowPlaying,
             modifier = Modifier.fillMaxSize(),
         )
     }
+}
+
+// how far the row's handle sits from the queue's own right edge
+private val QueueHandleEnd = 41.dp
+
+// wider than its column on both sides, so mochy's own margins inside land on the page's
+private fun Modifier.sideBleed(start: Dp, end: Dp): Modifier = layout { measurable, constraints ->
+    val left = start.roundToPx()
+    val wide = constraints.maxWidth + left + end.roundToPx()
+    val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-left, 0) }
 }
 
 private fun Modifier.fillHeight(height: Dp?): Modifier = if (height != null) height(height) else heightIn(max = MaxFill)

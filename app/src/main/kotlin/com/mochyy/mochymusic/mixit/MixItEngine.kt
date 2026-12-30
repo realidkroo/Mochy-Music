@@ -11,6 +11,7 @@ import com.mochyy.mochymusic.crossmix.CrossmixSettings
 import com.mochyy.mochymusic.crossmix.CrossmixStyle
 import com.mochyy.mochymusic.crossmix.CrossmixTrackInput
 import com.mochyy.mochymusic.crossmix.FxParams
+import com.mochyy.mochymusic.crossmix.LocalGrid
 import com.mochyy.mochymusic.crossmix.TrackAnalysis
 import com.mochyy.mochymusic.crossmix.cutAt
 import com.mochyy.mochymusic.crossmix.entryHighPass
@@ -373,27 +374,29 @@ object MixItPlanner {
             else raw.coerceAtLeast(0L)
         }
 
-        val outGrid = outAnalysis?.takeIf { it.isBeatReliable }?.localGrid(outStartMs)
+        val mode = MixItBeatMatchMode.fromName(transition.beatMatchMode)
+        // the beat is read where the two songs are loudest together, around the middle of the window
+        val middleMs = effectiveDurationMs / 2
+        val outGrid = beatNear(outAnalysis, outStartMs + middleMs, mode)
         val outBeatMs = outGrid?.periodMs
             ?: outAnalysis?.beatMs?.toDouble()?.takeIf { it in 250.0..1_200.0 }
             ?: DefaultBeatMs
 
-        val inGrid = inAnalysis?.takeIf { it.isBeatReliable }?.localGrid(rawInStart)
+        val inGrid = beatNear(inAnalysis, rawInStart + middleMs, mode)
         val inBeatMsRaw = inGrid?.periodMs
             ?: inAnalysis?.beatMs?.toDouble()?.takeIf { it in 250.0..1_200.0 }
 
-        val mode = MixItBeatMatchMode.fromName(transition.beatMatchMode)
         val speeds = resolveSpeeds(
             outBeatMs = outBeatMs,
             inBeatMsRaw = inBeatMsRaw,
-            outReliable = outAnalysis?.isBeatReliable == true,
-            inReliable = inAnalysis?.isBeatReliable == true,
+            outReliable = outGrid != null,
+            inReliable = inGrid != null,
             mode = mode,
             customSpeedRatio = transition.customSpeedRatio,
         )
 
         // true beat phase locking, when beat matched song 2 shifts by at most half a beat so its kicks hit on the exact same millisecond as song 1's
-        val phaseAlignedInStart = if (speeds.beatMatched && outGrid != null && inGrid != null && transition.customSpeedRatio == 0f) {
+        val phaseAlignedInStart = if (speeds.beatMatched && outAnalysis != null && inAnalysis != null && outGrid != null && inGrid != null && transition.customSpeedRatio == 0f) {
             val outPhase = positiveMod((outStartMs - outGrid.firstBeatMs) / outGrid.periodMs, 1.0)
             val inPeriod = speeds.inMediaPerBeat
             val inPhase = positiveMod((rawInStart - inGrid.firstBeatMs) / inPeriod, 1.0)
@@ -404,6 +407,20 @@ object MixItPlanner {
             var aligned = rawInStart - deltaBeats * inPeriod
             if (aligned < 0.0) aligned += inPeriod
             if (inDurationMs > 1_000L && aligned > inDurationMs - 500L) aligned -= inPeriod
+            // someone who turned snapping off wants the spot they picked, so only the beat is locked there
+            if (transition.snapToBeat) {
+                val latest = if (inDurationMs > 1_000L) inDurationMs - 500.0 else Double.MAX_VALUE
+                aligned += barShift(
+                    outBars = outAnalysis.barStartsMs(),
+                    inBars = inAnalysis.barStartsMs(),
+                    outMs = outStartMs.toDouble(),
+                    inMs = aligned,
+                    middleMs = middleMs,
+                    outBeatMs = outBeatMs,
+                    inBeatMs = inPeriod,
+                    latestInMs = latest,
+                ) * inPeriod
+            }
             aligned.toLong().coerceAtLeast(0L)
         } else {
             rawInStart
@@ -448,6 +465,36 @@ object MixItPlanner {
             exactLengthBeats = exactLengthBeats,
             exactSwapBeat = exactSwapBeat,
         )
+    }
+
+    // left to itself it only locks a clear, steady beat; when the user asked for a match by hand, any counted beat will do
+    private fun beatNear(analysis: TrackAnalysis?, ms: Long, mode: MixItBeatMatchMode): LocalGrid? {
+        if (analysis == null || !analysis.isBeatReliable) return null
+        return if (mode == MixItBeatMatchMode.AUTO) analysis.lockableGrid(ms) else analysis.localGrid(ms)
+    }
+
+    /** how many whole beats song 2 has to move so its bars start with song 1's; 0 when either one's bars aren't known */
+    private fun barShift(
+        outBars: LongArray,
+        inBars: LongArray,
+        outMs: Double,
+        inMs: Double,
+        middleMs: Long,
+        outBeatMs: Double,
+        inBeatMs: Double,
+        latestInMs: Double,
+    ): Int {
+        val outBar = outBars.minByOrNull { abs(it - outMs - middleMs) } ?: return 0
+        if (abs(outBar - outMs - middleMs) > outBeatMs * 4.5) return 0
+        // where song 2 is when that bar of song 1 starts
+        val meets = inMs + (outBar - outMs) / outBeatMs * inBeatMs
+        val shifts = inBars.asSequence()
+            .map { (it - meets) / inBeatMs }
+            .filter { abs(it) <= 4.25 && abs(it - it.roundToInt()) < 0.25 }
+            .map { it.roundToInt() }
+            .filter { inMs + it * inBeatMs in 0.0..latestInMs }
+            .toList()
+        return shifts.minByOrNull { abs(it) } ?: 0
     }
 
     private fun positiveMod(value: Double, mod: Double): Double {
@@ -584,7 +631,9 @@ object MixItPlanner {
             )
         }
         val fallbackDur = min(MixItLimits.DefaultDurationMs, (safeOutDur * 0.35f).toLong().coerceAtLeast(MixItLimits.MinDurationMs))
-        val outStart = (safeOutDur - fallbackDur - 2_000L).coerceAtLeast(0L)
+        // the window ends where the music does, not in the silence after it
+        val soundEnd = outAnalysis?.takeIf { it.complete }?.trailingSilenceStartMs?.takeIf { it in safeOutDur / 2..safeOutDur }
+        val outStart = ((soundEnd ?: (safeOutDur - 2_000L)) - fallbackDur).coerceAtLeast(0L)
         val inStart = inAnalysis?.leadingSilenceEndMs?.coerceAtMost(30_000L) ?: 0L
         return PlaylistTransition(
             playlistId = playlistId,
@@ -609,6 +658,15 @@ object MixItPlanner {
         if (beats.isEmpty()) return ms.coerceAtLeast(0L)
         val nearest = beats.minByOrNull { abs(it - ms) } ?: return ms.coerceAtLeast(0L)
         return if (abs(nearest - ms) <= maxSnapMs) nearest.coerceAtLeast(0L) else ms.coerceAtLeast(0L)
+    }
+
+    /** where a dragged edge settles: the start of a bar when one is about a beat away, else the nearest beat */
+    fun snapToBarOrBeat(ms: Long, analysis: TrackAnalysis?): Long {
+        if (analysis == null || !analysis.isBeatReliable) return ms.coerceAtLeast(0L)
+        val grid = analysis.localGrid(ms) ?: return snapToNearestBeat(ms, analysis)
+        val bar = analysis.barStartsMs().minByOrNull { abs(it - ms) }
+        val target = if (bar != null && abs(bar - ms) <= grid.periodMs * 1.1) bar else ms
+        return grid.snap(target).coerceAtLeast(0L)
     }
 
     /** Snaps [ms] directly to the closest bar downbeat when available, else closest beat. */
@@ -653,7 +711,11 @@ object MixItPlanner {
         inAnalysis: TrackAnalysis?,
         mode: MixItBeatMatchMode,
         customSpeedRatio: Float = 0f,
+        window: PlaylistTransition? = null,
     ): TempoMatchSummary {
+        // with a window to look at, it only promises a lock where playback would really make one
+        fun locksAt(analysis: TrackAnalysis?, startMs: Long?) =
+            window == null || startMs == null || beatNear(analysis, startMs + window.durationMs / 2, mode) != null
         val outBpm = outAnalysis?.bpm?.takeIf { outAnalysis.isBeatReliable }
         val inBpm = inAnalysis?.bpm?.takeIf { inAnalysis.isBeatReliable }
         val outBeatMs = outBpm?.let { 60_000.0 / it } ?: DefaultBeatMs
@@ -661,8 +723,8 @@ object MixItPlanner {
         val resolved = resolveSpeeds(
             outBeatMs = outBeatMs,
             inBeatMsRaw = inBeatMs,
-            outReliable = outBpm != null,
-            inReliable = inBpm != null,
+            outReliable = outBpm != null && locksAt(outAnalysis, window?.outStartMs),
+            inReliable = inBpm != null && locksAt(inAnalysis, window?.inStartMs),
             mode = mode,
             customSpeedRatio = customSpeedRatio,
         )

@@ -18,6 +18,8 @@ data class PackBuildSpec(
     val sourceUrl: String? = null,
     val minAppVersion: String? = null,
     val moduleApiVersion: Int = 4,
+    /** a square picture for the pack, its path counted from the spec's own folder */
+    val icon: String? = null,
     val providers: List<PackProviderSpec> = emptyList(),
 )
 
@@ -67,6 +69,9 @@ object PackCli {
         // compile-time DEX validation: guarantee ModuleSide and every declared entryClass exist inside classes*.dex
         validateDexEntries(apkFile, spec.providers.map { it.entryClass })
 
+        val icon = spec.icon?.let { specFile.absoluteFile.parentFile.resolve(it) }
+        require(icon == null || icon.isFile) { "Icon not found: ${icon?.path}" }
+
         val providerEntries = spec.providers.map { p ->
             val capMask = PackCapability.maskOf(p.capabilities.mapNotNull(PackCapability::fromWireName))
             PackProviderEntry(
@@ -93,6 +98,8 @@ object PackCli {
             minAppVersion = spec.minAppVersion,
             builtAtEpochMs = System.currentTimeMillis(),
             codePath = "code/providers.apk",
+            iconPath = icon?.let { "assets/icon.${it.extension}" },
+            nativeAbis = nativeAbis(apkFile),
             providers = providerEntries,
         )
 
@@ -101,7 +108,10 @@ object PackCli {
             outputFile = outFile,
             moduleApiVersion = spec.moduleApiVersion,
             draftIndex = draft,
-            payloadFiles = mapOf("code/providers.apk" to apkBytes),
+            payloadFiles = buildMap {
+                put("code/providers.apk", apkBytes)
+                icon?.let { put("assets/icon.${it.extension}", it.readBytes()) }
+            },
             signed = signed,
         )
 
@@ -110,6 +120,12 @@ object PackCli {
             "Pack self-verification failed: ${(verified as? PackVerifyResult.Invalid)?.reason}"
         }
         println("Compiled ${outFile.path} (${output.totalBytes} bytes, sha256=${output.packSha256})")
+    }
+
+    // the phones this pack's native code runs on, so mochy can say so before it goes in
+    private fun nativeAbis(apkFile: File): List<String> = ZipFile(apkFile).use { zip ->
+        zip.entries().asSequence().filter { it.name.startsWith("lib/") && it.name.endsWith(".so") }
+            .map { it.name.split('/')[1] }.distinct().sorted().toList()
     }
 
     private fun validateDexEntries(apkFile: File, entryClasses: List<String>) {

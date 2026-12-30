@@ -7,7 +7,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.tween as loopTween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -125,46 +125,7 @@ internal fun PopupSheetState.showMixItEffectsPicker(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 options.forEach { fx ->
-                    val isSelected = selected == fx
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (isSelected) MixItColors.GoldSoft else MixItColors.CardSurface)
-                            .border(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) MixItColors.Gold else Color.White.copy(alpha = 0.06f),
-                                shape = RoundedCornerShape(14.dp),
-                            )
-                            .clickable { selected = fx }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                    ) {
-                        Text(
-                            text = stringResource(fx.labelRes),
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
-                            color = if (isSelected) MixItColors.GoldBright else Color.White,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (isSelected) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(MixItColors.Gold),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.check),
-                                    contentDescription = null,
-                                    tint = MixItColors.OnGold,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                            }
-                        }
-                    }
+                    MixItPickRow(stringResource(fx.labelRes), picked = selected == fx, onClick = { selected = fx })
                 }
             }
         }
@@ -581,8 +542,8 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
     ) {
         val haptic = LocalHapticFeedback.current
         val mode = MixItBeatMatchMode.fromName(working.beatMatchMode)
-        val summary = remember(outAnalysis, inAnalysis, mode, working.customSpeedRatio) {
-            MixItPlanner.describeTempoMatch(outAnalysis, inAnalysis, mode, working.customSpeedRatio)
+        val summary = remember(outAnalysis, inAnalysis, mode, working.customSpeedRatio, working.outStartMs, working.inStartMs, working.durationMs) {
+            MixItPlanner.describeTempoMatch(outAnalysis, inAnalysis, mode, working.customSpeedRatio, window = working)
         }
 
         Column(
@@ -882,7 +843,7 @@ private fun VisualBeatMatchStage(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_800, easing = LinearEasing),
+            animation = loopTween(durationMillis = 1_800, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "beatPhase",

@@ -320,7 +320,7 @@ internal object SafeAppSettings {
         Choice(
             "blurquality", "blur", "Blur quality", "Balance glass sharpness and performance", BlurQualityKey,
             default = BlurQuality.HIGH.name,
-            options = listOf(BlurQuality.LOW.name to "Low", BlurQuality.HIGH.name to "High"),
+            options = listOf(BlurQuality.LOW.name to "Low", BlurQuality.MEDIUM.name to "Medium", BlurQuality.HIGH.name to "High"),
         ),
         Slider("blurstrength", "blur", "Blur strength", "Backdrop glass blur radius", BlurStrengthPxKey, default = 25f, min = 10f, max = 50f, step = 1f, unit = "px"),
         Toggle("elementblur", "blur", "Element blur", "Blur on lyric lines, transitions, and open menus", ElementBlurKey, default = true),

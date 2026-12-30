@@ -10,7 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import com.mochyy.mochymusic.ui.component.AppSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,7 +57,7 @@ internal fun PlaylistPermissions(entry: ModuleEntry) {
                     Text(stringResource(R.string.libexpose_explain, entry.module.info.name))
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.libexpose_startup), Modifier.weight(1f))
-                        Switch(checked = startup, onCheckedChange = {
+                        AppSwitch(checked = startup, onCheckedChange = {
                             grants.startup = it
                             startup = it
                         })

@@ -1244,6 +1244,9 @@
     <string name="crossmix_style_desc">Let Mochy pick the one that fits each pair, or hear the same one every time</string>
     <string name="crossmix_style_auto">Let Mochy choose</string>
     <string name="crossmix_style_choose">Choose a transition</string>
+    <string name="crossmix_engine_title">Engine</string>
+    <string name="crossmix_engine_choose">Choose an engine</string>
+    <string name="crossmix_engine_mochy">Mochy</string>
     <string name="crossmix_length_title">Length</string>
     <string name="crossmix_length_desc">How long the two songs play together. Long blends need two songs that lock on the beat.</string>
     <string name="crossmix_length_short">Short</string>

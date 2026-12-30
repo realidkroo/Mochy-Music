@@ -38,10 +38,14 @@ import com.mochyy.mochymusic.ui.component.SettingsScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Paint
@@ -131,7 +135,7 @@ fun AudioLabPage(
         val headerDp = headerHeight.toDp()
 
         val backdrop = subcompose("backdrop") {
-            LabBackdrop(scroll, headerHeight) {
+            LabBackdrop(scroll, headerHeight) { covered ->
                 if (art != null) {
                     // mostly covered and blurred: it stops animating there
                     val hidden = remember(headerHeight) { derivedStateOf { scroll.value >= headerHeight * 0.6f } }
@@ -141,10 +145,14 @@ fun AudioLabPage(
                             .fillMaxWidth(if (wide) 0.4f else 0.5f)
                             // past the header's bottom, so what stands in it dips under the sheet
                             .height(headerDp + LabArtOverhang)
+                            // shrinks toward the screen's side, where its cards are cut off
+                            .sinkUnder(covered, TransformOrigin(1f, 0f))
                             .padding(top = statusTop + 24.dp),
                     ) { art(hidden) }
                 }
-                LabHeader(title, subtitle, inset, statusTop, titleScale)
+                Box(Modifier.sinkUnder(covered, TransformOrigin(0.5f, 0f))) {
+                    LabHeader(title, subtitle, inset, statusTop, titleScale)
+                }
             }
         }.map { it.measure(constraints) }
 
@@ -160,6 +168,7 @@ fun AudioLabPage(
                                 .fillMaxWidth()
                                 // black to the bottom even when there's little on the page
                                 .heightIn(min = viewport - headerDp + SheetCorner)
+                                .blackPastTheEnd(viewport)
                                 // drawn round, never clipped: a two-corner clip is a path, and compose drops every touch past 8192 px down a path
                                 .background(SheetColor, SheetShape),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -190,38 +199,48 @@ fun AudioLabPage(
 /** how far the header's picture reaches below the header, under the sheet */
 internal val LabArtOverhang = 64.dp
 
-// Pre-allocated rounded shapes (0dp..30dp in 0.5dp steps) so scrolling LabBackdrop allocates zero shapes per pixel.
-private const val LabBackdropMaxStep = 60
-private val LabBackdropShapes = Array(LabBackdropMaxStep + 1) { step ->
-    RoundedCornerShape((step * 0.5f).dp)
-}
-
-/** the dotted backdrop with title and picture as one layer, it shrinks, rounds, dims and blurs as the sheet slides over it, blur only on android 12+ */
+// the dotted backdrop: it fills the screen and only dims as the sheet slides over it, so no edge of it ever shows; what stands on it sinks by itself
 @Composable
-private fun LabBackdrop(scroll: ScrollState, headerHeight: Int, content: @Composable BoxScope.() -> Unit) {
+private fun LabBackdrop(scroll: ScrollState, headerHeight: Int, content: @Composable BoxScope.(covered: State<Float>) -> Unit) {
+    val covered = remember(scroll, headerHeight) {
+        derivedStateOf { (scroll.value / headerHeight.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f) }
+    }
+    val corner = with(LocalDensity.current) { SheetCorner.toPx() }
+    // the sheet lies over all of it from here on, so nothing of it is drawn while the rest of the page scrolls
+    val buried = remember(scroll, headerHeight, corner) { derivedStateOf { scroll.value >= headerHeight + corner } }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer {
-                val covered = (scroll.value / headerHeight.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
-                val scale = 1f - 0.07f * covered
-                scaleX = scale
-                scaleY = scale
-                transformOrigin = TransformOrigin(0.5f, 0f)
-                alpha = 1f - 0.4f * covered
-                shape = LabBackdropShapes[(covered * LabBackdropMaxStep + 0.5f).toInt()]
-                clip = covered > 0f
-                // DECAL is android 12's, named outside this check it fails to load on older phones
-                renderEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    BlurEffectCache.element(18.dp.toPx() * covered, android.graphics.Shader.TileMode.DECAL)
-                } else {
-                    null
-                }
-            }
-            .background(PageBackdrop)
-            .dotGrid(),
-        content = content,
-    )
+            .drawWithContent { if (!buried.value) drawContent() },
+    ) {
+        Spacer(Modifier.fillMaxSize().dotGrid { 1f - BackdropDim * covered.value })
+        content(covered)
+    }
+}
+
+// how much of the backdrop's light is gone once the sheet is over it
+private const val BackdropDim = 0.4f
+
+// shrinks, dims and blurs what stands on the backdrop as the sheet comes over it, blur only on android 12+
+private fun Modifier.sinkUnder(covered: State<Float>, origin: TransformOrigin): Modifier = graphicsLayer {
+    val share = covered.value
+    val scale = 1f - 0.07f * share
+    scaleX = scale
+    scaleY = scale
+    transformOrigin = origin
+    alpha = 1f - BackdropDim * share
+    // DECAL is android 12's, named outside this check it fails to load on older phones
+    renderEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        BlurEffectCache.element(18.dp.toPx() * share, android.graphics.Shader.TileMode.DECAL)
+    } else {
+        null
+    }
+}
+
+// the list springs up past its end, and without this the backdrop showed through under the sheet
+private fun Modifier.blackPastTheEnd(reach: Dp): Modifier = drawBehind {
+    // from inside the sheet, so there's no hairline where the two meet
+    drawRect(SheetColor, Offset(0f, size.height - 1f), Size(size.width, reach.toPx()))
 }
 
 /** a section's name over its group, grey and bold, as in the mocks */
@@ -238,8 +257,18 @@ fun LabSheetTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-private val LabGroupShape = RoundedCornerShape(30.dp)
-private val TopScrimBrush = Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = 0.85f), Color.Transparent))
+private val LabGroupShape by squarable { RoundedCornerShape(30.dp) }
+
+// eases out at both ends: a straight ramp left a line across the cards where it stopped
+private val TopScrimBrush = Brush.verticalGradient(
+    0f to Color.Black,
+    0.38f to Color.Black.copy(alpha = 0.94f),
+    0.52f to Color.Black.copy(alpha = 0.8f),
+    0.64f to Color.Black.copy(alpha = 0.56f),
+    0.76f to Color.Black.copy(alpha = 0.3f),
+    0.88f to Color.Black.copy(alpha = 0.1f),
+    1f to Color.Transparent,
+)
 
 /** the rounded group a section's rows sit in */
 @Composable
@@ -342,17 +371,21 @@ private fun LabBadge(text: String) {
     }
 }
 
+// how far under the status bar the scrim runs out
+private val TopScrimReach = 88.dp
+
 /** keeps what scrolls up under the status bar and the back button readable */
 @Composable
 private fun TopScrim(scroll: ScrollState, headerHeight: Int, statusTop: Dp) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(statusTop + 64.dp)
+            .height(statusTop + TopScrimReach)
             .graphicsLayer {
-                // only once the sheet has reached the top
+                // only once the sheet has reached the top, and whole before its first row gets to the back button
                 val reach = headerHeight - (statusTop + 64.dp).toPx()
                 alpha = ((scroll.value - reach) / 48.dp.toPx()).coerceIn(0f, 1f)
+                compositingStrategy = CompositingStrategy.ModulateAlpha
             }
             .background(TopScrimBrush),
     )
@@ -378,8 +411,8 @@ internal fun LabBackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** the faint dot grid of the backdrop: one dot drawn into a tile once and repeated by the gpu, drawing every dot was thousands of circles per paint */
-private fun Modifier.dotGrid(): Modifier = drawWithCache {
+/** the backdrop's colour and its faint dot grid: one dot drawn into a tile once and repeated by the gpu, drawing every dot was thousands of circles per paint */
+private fun Modifier.dotGrid(light: () -> Float): Modifier = drawWithCache {
     val step = 12.dp.toPx().roundToInt().coerceAtLeast(2)
     val tile = ImageBitmap(step, step)
     val paint = Paint().apply {
@@ -388,5 +421,9 @@ private fun Modifier.dotGrid(): Modifier = drawWithCache {
     }
     androidx.compose.ui.graphics.Canvas(tile).drawCircle(Offset(step / 2f, step / 2f), 0.9.dp.toPx(), paint)
     val brush = ShaderBrush(ImageShader(tile, TileMode.Repeated, TileMode.Repeated))
-    onDrawBehind { drawRect(brush) }
+    onDrawBehind {
+        val lit = light()
+        drawRect(PageBackdrop, alpha = lit)
+        drawRect(brush, alpha = lit)
+    }
 }

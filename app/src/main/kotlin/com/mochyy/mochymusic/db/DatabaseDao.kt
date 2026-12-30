@@ -1706,6 +1706,10 @@ interface DatabaseDao {
     @Query("DELETE FROM lyrics WHERE provider NOT IN (:keepProviders)")
     fun clearFetchedLyrics(keepProviders: List<String>): Int
 
+    /** forgets which songs had no lyrics, the lyrics that were found stay */
+    @Query("DELETE FROM lyrics WHERE lyrics = :notFound")
+    fun clearLyricsMisses(notFound: String = LyricsEntity.LYRICS_NOT_FOUND): Int
+
     @Query("UPDATE song SET thumbnailUrl = :thumbnailUrl WHERE id = :songId AND (thumbnailUrl IS NULL OR thumbnailUrl LIKE '%/rest/getCoverArt.view%')")
     fun updateNavidromeSongThumbnail(songId: String, thumbnailUrl: String)
 
