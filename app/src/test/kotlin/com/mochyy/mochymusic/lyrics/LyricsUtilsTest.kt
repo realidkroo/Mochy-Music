@@ -50,6 +50,21 @@ class LyricsUtilsTest {
     }
 
     @Test
+    fun `short lrc stamps keep their lines and times`() {
+        val lines = LyricsUtils.parseLyrics("[1:05]One\n[00:12.3]Two\n[00:12.50]Three\n[00:12.500]Four\n[01:05]Five")
+        // parseLyrics sorts the lines by time
+        assertEquals(listOf("Two", "Three", "Four", "One", "Five"), lines.map { it.text })
+        assertEquals(listOf(12_300L, 12_500L, 12_500L, 65_000L, 65_000L), lines.map { it.time })
+    }
+
+    @Test
+    fun `lrc line with several space separated loose stamps keeps every time`() {
+        val lines = LyricsUtils.parseLyrics("[0:01.5][00:03]Repeat me")
+        assertEquals(listOf("Repeat me", "Repeat me"), lines.map { it.text })
+        assertEquals(listOf(1_500L, 3_000L), lines.map { it.time })
+    }
+
+    @Test
     fun `duet needs two voices, not just tags`() {
         assertTrue(LyricsUtils.hasDistinctVoices("[00:01.00]{agent:v1}one\n[00:03.00]{agent:v2}two"))
         assertFalse(LyricsUtils.hasDistinctVoices("[00:01.00]{agent:v1}one\n[00:03.00]{agent:v1}two"))
