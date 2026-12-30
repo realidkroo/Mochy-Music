@@ -12,7 +12,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -56,6 +55,7 @@ import com.mochyy.mochymusic.extensions.togglePlayPause
 import com.mochyy.mochymusic.ui.component.HapticCue
 import com.mochyy.mochymusic.ui.component.LocalMochyHaptics
 import com.mochyy.mochymusic.ui.component.tapOrHold
+import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.player.flagship.AnimatedPlayGlyph
 import com.mochyy.mochymusic.ui.player.flagship.AnimatedSkipGlyph
 import com.mochyy.mochymusic.ui.player.flagship.SkipCycleState
@@ -92,10 +92,12 @@ internal const val HoldFastFactor = 2f
 internal const val HoldSlowFactor = 0.5f
 
 // temporary speed while a skip button is held, relative to the speed the user set and keeping their pitch, and always put back exactly as it was on release
-internal class HoldSpeed(private val player: androidx.media3.exoplayer.ExoPlayer) {
+internal class HoldSpeed(private val currentPlayer: () -> androidx.media3.exoplayer.ExoPlayer) {
     private var saved: androidx.media3.common.PlaybackParameters? = null
 
     fun start(factor: Float) {
+        // asked for on every hold, since a crossfade or a quality upgrade swaps the player and the old one plays nothing
+        val player = currentPlayer()
         val base = saved ?: player.playbackParameters.also { saved = it }
         player.playbackParameters = androidx.media3.common.PlaybackParameters(
             (base.speed * factor).coerceIn(0.25f, 4f),
@@ -106,7 +108,7 @@ internal class HoldSpeed(private val player: androidx.media3.exoplayer.ExoPlayer
     fun end() {
         val base = saved ?: return
         saved = null
-        player.playbackParameters = base
+        currentPlayer().playbackParameters = base
     }
 }
 
@@ -119,7 +121,7 @@ fun PlayerTransportRow(
     val playerConnection = LocalPlayerConnection.current ?: return
     val transportState by playerConnection.uiState.transportState.collectAsState()
 
-    val holdSpeed = remember(playerConnection) { HoldSpeed(playerConnection.player) }
+    val holdSpeed = remember(playerConnection) { HoldSpeed { playerConnection.player } }
     // A hold that outlives the row (the player closed under the finger) still lets go.
     androidx.compose.runtime.DisposableEffect(holdSpeed) { onDispose { holdSpeed.end() } }
     val hold = remember(holdSpeed) {

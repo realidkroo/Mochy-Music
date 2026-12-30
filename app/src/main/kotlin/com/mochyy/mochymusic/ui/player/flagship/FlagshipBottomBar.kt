@@ -3,7 +3,6 @@ package com.mochyy.mochymusic.ui.player.flagship
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -40,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +77,11 @@ import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.playback.audio.AudioOutputs
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.player.rememberBottomBarRide
+import com.mochyy.mochymusic.ui.player.ridesUp
 import com.mochyy.mochymusic.ui.player.PlayerPageTransition
 import com.mochyy.mochymusic.ui.player.rememberMusicVolume
 import com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction
@@ -109,7 +112,7 @@ private val FlagshipBarBottomGap = 8.dp
 private val BarInset = 18.dp
 
 // barely there, so the picture behind shows through
-internal val PillFill = Color.White.copy(alpha = 0.1f)
+internal val PillFill = Color.White.copy(alpha = 0.18f)
 
 // the volume line at rest and while it's held, and how far past its end it can be stretched
 private val TrackThin = 6.5.dp
@@ -118,7 +121,7 @@ private val StretchMax = 26.dp
 private val SpeakerGap = 10.dp
 
 // no bounce, about a third of a second, quick enough that a held volume key never lags behind
-private val VolumeGlide = spring<Float>(dampingRatio = 1f, stiffness = 400f)
+private val VolumeGlide by curved(MotionGroup.TAPS) { spring<Float>(dampingRatio = 1f, stiffness = 400f) }
 
 private val PillTextCache = com.mochyy.mochymusic.ui.theme.globalTextStyle(
     TextStyle(fontWeight = FontWeight.Bold, fontSize = 9.5.sp, letterSpacing = (-0.03).em, color = Color.White),
@@ -138,7 +141,7 @@ internal fun FlagshipBottomBar(
     isActive: (PlayerMenuAction) -> Boolean,
     onAction: (PlayerMenuAction) -> Unit,
     modifier: Modifier = Modifier,
-    // like the card deck, the bar only shows on the open player
+    // how far the player is open, the bar rides the last of its way up with it
     progressProvider: () -> Float = { 1f },
     // the selector's still picture of it doesn't follow the volume keys
     preview: Boolean = false,
@@ -148,15 +151,16 @@ internal fun FlagshipBottomBar(
     pages: PlayerPageTransition? = null,
 ) {
     if (LocalPlayerConnection.current == null) return
-    val visible by remember { derivedStateOf { progressProvider() > 0.98f } }
-    if (!visible) return
+    val ride = rememberBottomBarRide(progressProvider)
+    if (!ride.built) return
     Column(
         modifier = modifier
+            .ridesUp(ride)
             .fillMaxWidth()
             .height(FlagshipBarHeight)
             .padding(horizontal = BarInset),
     ) {
-        AppleVolume(listening = !preview)
+        AppleVolume(listening = !preview && ride.awake)
         Spacer(Modifier.height(PillGap))
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -276,7 +280,7 @@ private fun AppleVolume(listening: Boolean) {
                     val thickness = (TrackThin.toPx() + (TrackThick.toPx() - TrackThin.toPx()) * h) * (1f - 0.18f * pull)
                     val radius = CornerRadius(thickness / 2f)
                     val top = cy - thickness / 2f
-                    drawRoundRect(Color.White.copy(alpha = 0.22f + 0.08f * h), Offset(left, top), Size(right - left, thickness), radius)
+                    drawRoundRect(Color.White.copy(alpha = 0.32f + 0.08f * h), Offset(left, top), Size(right - left, thickness), radius)
                     val level = if (volume.isDragging) volume.shown else line.value
                     val filled = (right - left) * level.coerceIn(0f, 1f)
                     if (filled > 0.5f) {

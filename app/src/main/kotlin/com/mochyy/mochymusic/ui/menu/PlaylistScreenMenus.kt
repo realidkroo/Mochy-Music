@@ -11,12 +11,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -47,11 +44,13 @@ import com.mochyy.mochymusic.playback.AutoDownloads
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.Material3MenuGroup
 import com.mochyy.mochymusic.ui.component.Material3MenuItemData
+import com.mochyy.mochymusic.ui.component.MenuGroupGap
 import com.mochyy.mochymusic.ui.component.SheetActionCard
 import com.mochyy.mochymusic.ui.component.SheetActionCardRow
 import com.mochyy.mochymusic.ui.component.SheetDownloadCard
 import com.mochyy.mochymusic.ui.component.SheetSearchLauncher
 import com.mochyy.mochymusic.ui.component.TopToaster
+import com.mochyy.mochymusic.ui.component.menuFootRoom
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import kotlinx.coroutines.launch
 
@@ -123,7 +122,7 @@ fun LocalPlaylistMenu(
             .fillMaxWidth()
             // the sheet only caps its height so a short screen or a large font scrolls instead of cutting the last options off
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()),
+            .padding(bottom = menuFootRoom()),
     ) {
         SheetSearchLauncher(
             placeholder = stringResource(R.string.pc_search_playlist_songs),
@@ -133,7 +132,7 @@ fun LocalPlaylistMenu(
             },
         )
 
-        Spacer(Modifier.height(16.dp))
+        MenuGroupGap(16.dp)
 
         SheetActionCardRow {
             // The screen's onDownload starts, cancels or removes, whichever fits the state.
@@ -166,11 +165,11 @@ fun LocalPlaylistMenu(
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        MenuGroupGap(10.dp)
 
         AutoDownloadRow(playlist.id)
 
-        Spacer(Modifier.height(10.dp))
+        MenuGroupGap(10.dp)
 
         Material3MenuGroup(
             items = listOfNotNull(
@@ -291,7 +290,7 @@ fun LocalPlaylistMenu(
             )
         )
 
-        Spacer(Modifier.height(12.dp))
+        MenuGroupGap(12.dp)
 
         Material3MenuGroup(
             items = buildList {
@@ -481,7 +480,7 @@ private fun QueueAndDownloadCards(
     onSearch: (() -> Unit)? = null,
     autoDownloadId: String? = null,
 ) {
-    val bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+    val bottom = menuFootRoom()
     if (onSearch != null) {
         SheetSearchLauncher(
             placeholder = stringResource(R.string.pc_search_songs_here),
@@ -490,7 +489,7 @@ private fun QueueAndDownloadCards(
                 onSearch()
             },
         )
-        Spacer(Modifier.height(16.dp))
+        MenuGroupGap(16.dp)
     }
     SheetActionCardRow(
         modifier = Modifier.padding(bottom = if (autoDownloadId != null) 10.dp else bottom),

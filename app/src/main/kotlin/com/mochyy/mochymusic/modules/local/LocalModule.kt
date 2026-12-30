@@ -44,6 +44,7 @@ internal class LocalModule(val manifest: WebModuleManifest, files: File?) : Look
         floating = manifest.floating, background = manifest.background, appBackground = manifest.appBackground,
         sheet = manifest.sheet, menu = manifest.menu, sheets = manifest.sheets, theme = manifest.theme,
         lockScreen = manifest.lockScreen, lockScreens = manifest.lockScreens,
+        overlay = manifest.overlay, opening = manifest.opening,
     )
 
     // a zip of effects alone is no look, so it isn't listed among them

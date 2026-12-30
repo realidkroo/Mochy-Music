@@ -68,13 +68,13 @@ internal suspend fun preloadAnimations(context: Context) = withContext(Dispatche
             val glass = prefs[DisableBlurKey] != true
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 if (glass) {
-                    val low = (prefs[BlurQualityKey] ?: DefaultBlurQuality.name) == BlurQuality.LOW.name
+                    val quality = BlurQuality.entries.find { it.name == prefs[BlurQualityKey] } ?: DefaultBlurQuality
                     val strength = (prefs[BlurStrengthPxKey] ?: 25f) / 25f
                     val chrome = BlurEffectCache.effectiveRadius(GlassChromeBlurRadius * strength)
-                    BlurEffectCache.get(chrome / glassDownscale(chrome, low))
+                    BlurEffectCache.get(chrome / glassDownscale(chrome, quality))
                     // warm the radii the smaller page layer actually uses on this phone
                     val peak = 16f * context.resources.displayMetrics.density * strength
-                    val scaled = peak / glassDownscale(peak, low)
+                    val scaled = peak / glassDownscale(peak, quality)
                     for (step in 1..16) BlurEffectCache.get(scaled * step / 16f)
                 }
                 if (prefs[ElementBlurKey] != false) {

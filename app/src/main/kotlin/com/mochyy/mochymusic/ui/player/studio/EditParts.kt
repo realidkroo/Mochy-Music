@@ -1,7 +1,6 @@
 package com.mochyy.mochymusic.ui.player.studio
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -38,8 +37,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.constants.PlayerBottomBarStyle
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.player.CoverDrop
+import com.mochyy.mochymusic.ui.player.CoverStage
 import com.mochyy.mochymusic.ui.player.HeldPart
 import com.mochyy.mochymusic.ui.player.PlayerLayoutTweaks
+import com.mochyy.mochymusic.ui.player.customize.coverCardF
 import kotlin.math.roundToInt
 
 /** 0..1 eased in and out, for the stretches of a move that run off one spring */
@@ -61,7 +64,22 @@ class StudioParts(
     internal var fullCover = false
     internal var barStyle = PlayerBottomBarStyle.STACK
 
-    fun layout(): TileLayout = tileLayout(width, height, density, anchors, fullCover, barStyle)
+    /** the full cover's shape right now and how far its top is pulled down */
+    internal var coverStage: CoverStage? = null
+    internal var coverDrop: CoverDrop? = null
+
+    fun layout(): TileLayout {
+        val card = cardCover()
+        return tileLayout(width, height, density, anchors, fullCover && card == null, barStyle, card)
+    }
+
+    // the full cover's square card while it's one, the cover's measured place is always the full one's
+    private fun cardCover(): Rect? {
+        val stage = coverStage ?: return null
+        if (!fullCover || width > height || stage.fullness(null) >= 0.5f) return null
+        val box = coverCardF(width, height, statusTop, density.density, tweaks?.controlsOffset() ?: 0f)
+        return Rect(box.x, box.y, box.x + box.width, box.y + box.height)
+    }
 
     /** the middle part's pieces, lifted off the player while it's being edited */
     internal var pieces: StudioPieces? = null
@@ -407,10 +425,10 @@ private fun DrawScope.drawHoldMarks(parts: StudioParts, glow: Float) {
 }
 
 /** a small open chevron centred on [center], pointing up or down */
-private fun DrawScope.drawChevron(center: Offset, up: Boolean, alpha: Float) {
+internal fun DrawScope.drawChevron(center: Offset, up: Boolean, alpha: Float, width: Dp = ChevronWidth) {
     if (alpha <= 0.01f) return
-    val half = ChevronWidth.toPx() / 2f
-    val rise = ChevronHeight.toPx() / 2f
+    val half = width.toPx() / 2f
+    val rise = half * (ChevronHeight / ChevronWidth)
     val tip = if (up) -rise else rise
     val path = Path().apply {
         moveTo(center.x - half, center.y - tip)
@@ -420,7 +438,7 @@ private fun DrawScope.drawChevron(center: Offset, up: Boolean, alpha: Float) {
     drawPath(
         path,
         Color.White.copy(alpha = alpha.coerceIn(0f, 1f)),
-        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        style = Stroke(width = 2.5.dp.toPx() * (width / ChevronWidth).coerceAtLeast(0.8f), cap = StrokeCap.Round, join = StrokeJoin.Round),
     )
 }
 

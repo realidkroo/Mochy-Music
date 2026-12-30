@@ -52,6 +52,7 @@ object AppMemory {
     }
 
     fun onWindowHidden(context: Context, scope: CoroutineScope) {
+        scope.launch(Dispatchers.IO) { ShaderKeep.save(context) }
         val imageCache = SingletonImageLoader.get(context).memoryCache
         imageCache?.trimToSize(imageCache.size / 2)
         releaseHiddenUi(scope)

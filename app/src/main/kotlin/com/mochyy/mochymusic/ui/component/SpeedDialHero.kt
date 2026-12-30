@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -140,7 +141,11 @@ private fun SpeedDialTiles(covers: List<String>) {
                 // bigger than the card on purpose: required size lets it spill out, centred
                 .requiredSize(gridWidth, gridHeight)
                 .offset(x = maxWidth * (GridCenterX - 0.5f), y = maxHeight * (GridCenterY - 0.5f))
-                .graphicsLayer { rotationZ = TileTilt }
+                .graphicsLayer {
+                    rotationZ = TileTilt
+                    // drawn upright and tilted as one picture, a tilted round corner is cut out on the cpu for every cover on every frame the page drifts
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
         ) {
             repeat(TileRows) { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {

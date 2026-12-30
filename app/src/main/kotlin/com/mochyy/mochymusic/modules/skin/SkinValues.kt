@@ -57,7 +57,11 @@ internal fun skinColor(raw: String?): SkinColor? = when (raw?.trim()?.lowercase(
     "chip" -> SkinColor.Chip
     "cover" -> SkinColor.Cover
     "accent" -> SkinColor.Accent
-    else -> if (raw.trim().startsWith("$")) {
+    "light" -> SkinColor.Light(1f)
+    else -> if (raw.trim().startsWith("light ", ignoreCase = true)) {
+        // "light 60": how much of it shows, in percent
+        raw.trim().substring(6).trim().removeSuffix("%").toFloatOrNull()?.takeIf { it.isFinite() }?.let { SkinColor.Light((it / 100f).coerceIn(0f, 1f)) }
+    } else if (raw.trim().startsWith("$")) {
         // "$glow" or "$glow|#FFFFFF": the setting's colour, and what to use while it isn't one
         val (key, fallback) = raw.trim().removePrefix("$").split('|', limit = 2).let { it[0] to it.getOrNull(1) }
         key.takeIf { it.isNotBlank() }?.let { SkinColor.Setting(it.take(60), skinColor(fallback) ?: SkinColor.Ink) }

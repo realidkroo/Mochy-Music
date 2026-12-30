@@ -54,6 +54,8 @@ class ModulesViewModel @Inject constructor(
     private val registry: ModuleRegistry,
     private val moduleCatalog: ModuleCatalog,
     private val packModules: PackModules,
+    /** the packs offered for a few days, for the special shelf */
+    val specials: com.mochyy.mochymusic.modules.special.SpecialPacks,
 ) : ViewModel() {
 
     val entries = modules.entries

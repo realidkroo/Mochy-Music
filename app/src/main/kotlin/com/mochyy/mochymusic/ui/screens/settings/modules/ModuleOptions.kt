@@ -46,10 +46,12 @@ import com.mochyy.mochymusic.module.FieldKind
 import com.mochyy.mochymusic.module.ModuleField
 import com.mochyy.mochymusic.module.StreamOption
 import com.mochyy.mochymusic.modules.ModuleEntry
+import com.mochyy.mochymusic.modules.skin.SettingRow
 import com.mochyy.mochymusic.modules.web.FieldRange
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.screens.audiolab.LabSlider
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.LookControls
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
 import kotlinx.coroutines.FlowPreview
@@ -78,6 +80,10 @@ internal fun ModuleOptions(
         OptionList(choice.options, picked) { onPick(choice.id, it) }
         Spacer(Modifier.height(16.dp))
     }
+    if (titled && LookControls.settings != null) {
+        ModuleFieldGroup(null, remember(entry.fields) { entry.fields.map { SettingRow(it.id) } }, entry, onField)
+        return
+    }
     entry.fields.forEach { field ->
         val value = entry.values[field.id] ?: field.default
         val range = entry.ranges[field.id]
@@ -97,7 +103,7 @@ internal fun ModuleOptions(
             }
             FieldKind.Text -> {
                 FieldLabel(field.label)
-                TextField(field, value) { onField(field.id, it) }
+                ModuleTextField(field, value) { onField(field.id, it) }
             }
         }
         if (field.description.isNotBlank() && field.kind != FieldKind.Toggle) {
@@ -167,14 +173,14 @@ private fun SliderField(field: ModuleField, saved: String, range: FieldRange, on
     var value by remember(field.id) { mutableFloatStateOf(saved.toFloatOrNull()?.coerceIn(range.start, range.end) ?: range.start) }
     val save by rememberUpdatedState(onSave)
     LaunchedEffect(field.id) {
-        snapshotFlow { value }.drop(1).debounce(120).collect { save(formatNumber(it)) }
+        snapshotFlow { value }.drop(1).debounce(120).collect { save(fieldNumber(it)) }
     }
     // a notch every step, the slider's own steps counting the ones between the ends
     val steps = range.step?.let { (((range.end - range.start) / it).roundToInt() - 1).coerceIn(0, 200) } ?: 0
     PageCard(padding = 14) {
         LabSlider(
             label = field.label,
-            valueText = formatNumber(value),
+            valueText = fieldNumber(value),
             value = value,
             onValueChange = { value = it },
             valueRange = range.start..range.end,
@@ -184,7 +190,7 @@ private fun SliderField(field: ModuleField, saved: String, range: FieldRange, on
 }
 
 // 1.25 stays 1.25, 2.0 reads as 2, so a setting's value looks the way someone would type it
-private fun formatNumber(value: Float): String {
+internal fun fieldNumber(value: Float): String {
     val rounded = (value * 100f).roundToInt() / 100f
     return if (rounded == rounded.toInt().toFloat()) rounded.toInt().toString() else rounded.toString()
 }
@@ -192,7 +198,7 @@ private fun formatNumber(value: Float): String {
 /** a line to type in, kept a moment after typing stops and again when it loses focus, so every key isn't a save */
 @OptIn(FlowPreview::class)
 @Composable
-private fun TextField(field: ModuleField, saved: String, onSave: (String) -> Unit) {
+internal fun ModuleTextField(field: ModuleField, saved: String, onSave: (String) -> Unit) {
     var text by remember(field.id) { mutableStateOf(saved) }
     val save by rememberUpdatedState(onSave)
     val current by rememberUpdatedState(saved)

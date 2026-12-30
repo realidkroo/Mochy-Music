@@ -3,7 +3,6 @@
 package com.mochyy.mochymusic.ui.component
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -34,6 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.tween
+import com.mochyy.mochymusic.ui.overlay.overlayEdge
 import com.mochyy.mochymusic.ui.screens.Screens
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +47,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.size
 import com.mochyy.mochymusic.LocalGlassState
+import com.mochyy.mochymusic.ui.theme.LookShapes
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
 
@@ -125,6 +128,13 @@ private fun owningTabRoute(currentRoute: String?, navigationItems: List<Screens>
     return null
 }
 
+// the route this page was opened with, its arguments filled in, so album/{albumId} is the album that's on
+@Suppress("DEPRECATION")
+fun NavBackStackEntry.openedRoute(): String? =
+    destination.route?.substringBefore('?')?.replace(RouteArgument) { arguments?.get(it.groupValues[1])?.toString().orEmpty() }
+
+private val RouteArgument = Regex("\\{(\\w+)\\}")
+
 // the tab the page on screen belongs to, the nearest tab page under it in the back stack, remembering the last tab from the route alone kept the wrong tab lit for pages no tab claims and reset to home wehn the bar left the screen
 fun owningTab(backStack: List<NavBackStackEntry>, navigationItems: List<Screens>): String {
     val tabRoutes = navigationItems.mapTo(HashSet()) { it.route }
@@ -187,19 +197,23 @@ fun AppNavigationBar(
     currentPage: String? = null,
     /** opens a look's own tab page */
     onOpenRoute: (String) -> Unit = {},
+    /** one page back, for a look's bar with a back button in it */
+    onBack: () -> Unit = {},
     /** the player is over the app, so a look's moving bar can rest */
     obscured: () -> Boolean = { false },
+    /** a look with a nav bar of its own draws it in this one's place */
+    moduleBar: com.mochyy.mochymusic.modules.skin.ActiveBar? = com.mochyy.mochymusic.modules.skin.ActiveSkin.bar,
 ) {
-    // a look with a nav bar of its own draws it in this one's place
-    val moduleBar = com.mochyy.mochymusic.modules.skin.ActiveSkin.bar
     if (moduleBar != null) {
         ModuleNavBar(
             active = moduleBar,
             navigationItems = navigationItems,
             selectedTabRoute = selectedTabRoute,
+            currentRoute = currentRoute,
             currentPage = currentPage,
             onItemClick = onItemClick,
             onOpenRoute = onOpenRoute,
+            onBack = onBack,
             onSearchDoubleTap = onSearchDoubleTap,
             pureBlack = pureBlack,
             obscured = obscured,
@@ -229,10 +243,11 @@ fun AppNavigationBar(
                 .height(NavBarHeight)
                 .press3D(maxTilt = 4f, pressedScale = 0.985f)
                 .then(if (moduleGlass?.shadow == false) Modifier else Modifier.dropShadow(NavBarShape, ChromeShadow))
+                .overlayEdge(NavBarShape, deepest = 6.dp, isTabBar = true)
                 .clip(NavBarShape)
                 .drawWithContent {
                     drawContent()
-                    if (moduleGlass?.outline != false) drawChromeOutline(Offset.Zero, size, cornerRadius = size.height / 2f)
+                    if (moduleGlass?.outline != false) drawChromeOutline(Offset.Zero, size, cornerRadius = LookShapes.pill(size.height))
                 }
         ) {
             FrostedChromeGlass(
@@ -302,7 +317,7 @@ internal fun RowScope.NavTab(
     val lastTap = remember { longArrayOf(0L) }
     val lit = animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
-        animationSpec = tween(200),
+        animationSpec = MotionGroup.TABS.tween(200),
         label = "nav_tab_lit"
     )
 

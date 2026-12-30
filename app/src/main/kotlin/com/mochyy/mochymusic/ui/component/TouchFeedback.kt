@@ -3,8 +3,6 @@
 package com.mochyy.mochymusic.ui.component
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.FocusInteraction
@@ -25,10 +23,15 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
+import com.mochyy.mochymusic.ui.theme.LookShapes
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.theme.flickerOf
+import com.mochyy.mochymusic.ui.theme.rounded
 import kotlinx.coroutines.launch
 
 /** the pressed row from the Figma: #1E1E1E on the black pages, and the same lift on any darker colour */
@@ -76,7 +79,10 @@ private class RoundedHighlightNode(
             var focused = false
             interactionSource.interactions.collect { interaction ->
                 when (interaction) {
-                    is PressInteraction.Press -> presses.add(interaction)
+                    is PressInteraction.Press -> {
+                        presses.add(interaction)
+                        PopupSource.pressing(requireLayoutCoordinates())
+                    }
                     is PressInteraction.Release -> presses.remove(interaction.press)
                     is PressInteraction.Cancel -> presses.remove(interaction.press)
                     // the tv remote resting on it keeps the box lit, so people can see where they are
@@ -115,7 +121,7 @@ private class RoundedHighlightNode(
                     color = color.copy(alpha = color.alpha * s),
                     topLeft = Offset(-dx, -dy),
                     size = Size(size.width + dx * 2f, size.height + dy * 2f),
-                    cornerRadius = CornerRadius(cornerRadius.toPx()),
+                    cornerRadius = CornerRadius(cornerRadius.rounded().toPx().coerceAtMost(LookShapes.pill(size.height + dy * 2f))),
                 )
             }
         }
@@ -147,6 +153,10 @@ private class RemoteFocusNode(private val interactionSource: InteractionSource) 
                 val target = when (interaction) {
                     is FocusInteraction.Focus -> 1f
                     is FocusInteraction.Unfocus -> 0f
+                    is PressInteraction.Press -> {
+                        PopupSource.pressing(requireLayoutCoordinates())
+                        return@collect
+                    }
                     else -> return@collect
                 }
                 launch { strength.animateTo(target, tween(if (target > 0f) 120 else 200)) }

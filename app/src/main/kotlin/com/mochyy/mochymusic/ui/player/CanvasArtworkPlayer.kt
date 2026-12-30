@@ -3,7 +3,6 @@
 package com.mochyy.mochymusic.ui.player
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import com.mochyy.mochymusic.ui.utils.rememberSettled
@@ -166,6 +165,8 @@ fun CanvasArtworkPlayer(
     onFrameColors: ((List<androidx.compose.ui.graphics.Color>) -> Unit)? = null,
     // told the short side of the picture playing, and 0 once it's gone, so the player's menu can say what it shows
     onPlayingSize: ((Int) -> Unit)? = null,
+    // told the picture's shape, width over height, before its first frame is up
+    onAspect: ((Float) -> Unit)? = null,
     // shows the whole picture with room round it instead of zooming past the box, for a module's cover that isn't the video's shape
     fit: Boolean = false,
     // optional cap on decoded short side for secondary surfaces like home hero and artist banners (0 uses the display short side)
@@ -183,6 +184,7 @@ fun CanvasArtworkPlayer(
     var playingSide by remember(initial) { mutableIntStateOf(0) }
     val currentOnReadyChange by rememberUpdatedState(onReadyChange)
     val currentOnPlayingSize by rememberUpdatedState(onPlayingSize)
+    val currentOnAspect by rememberUpdatedState(onAspect)
     val currentSampleActive by rememberUpdatedState(sampleActive)
     // data saver keeps covers on the light version even with the sharpest one picked
     val bestQuality = rememberPreference(CanvasBestQualityKey, defaultValue = true).value && !rememberDataSaverActive()
@@ -268,6 +270,7 @@ fun CanvasArtworkPlayer(
                         // callbacks land on the canvas thread, but the view only takes changes on the main one
                         aspectRatioFrameLayout.post {
                             aspectRatioFrameLayout.setAspectRatio(videoSize.width.toFloat() / videoSize.height)
+                            currentOnAspect?.invoke(videoSize.width.toFloat() / videoSize.height)
                             playingSide = minOf(videoSize.width, videoSize.height)
                         }
                     }

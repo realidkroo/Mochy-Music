@@ -1706,6 +1706,10 @@ interface DatabaseDao {
     @Query("DELETE FROM lyrics WHERE provider NOT IN (:keepProviders)")
     fun clearFetchedLyrics(keepProviders: List<String>): Int
 
+    /** forgets which songs had no lyrics, the lyrics that were found stay */
+    @Query("DELETE FROM lyrics WHERE lyrics = :notFound")
+    fun clearLyricsMisses(notFound: String = LyricsEntity.LYRICS_NOT_FOUND): Int
+
     @Transaction
     fun insert(
         mediaMetadata: MediaMetadata,

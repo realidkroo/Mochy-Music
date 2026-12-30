@@ -3,7 +3,6 @@
 package com.mochyy.mochymusic.ui.player
 
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -69,6 +68,8 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.mochyy.mochymusic.lyrics.LyricsUtils
 import com.mochyy.mochymusic.ui.component.GlassState
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.viewmodels.LyricsScreenViewModel
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -142,8 +143,8 @@ internal fun PlayerBottomCardStack(
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
 
-    val visible by remember { derivedStateOf { progressProvider() > 0.98f } }
-    if (!visible) return
+    val ride = rememberBottomBarRide(progressProvider)
+    if (!ride.built) return
 
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -151,8 +152,9 @@ internal fun PlayerBottomCardStack(
 
     val lyricsViewModel: LyricsScreenViewModel = hiltViewModel()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
-    LaunchedEffect(mediaMetadata?.id) {
-        mediaMetadata?.let(lyricsViewModel::ensureLyricsLoaded)
+    // the deck stays built while the player is down, but only an open player asks for a song's lyrics
+    LaunchedEffect(mediaMetadata?.id, ride.open) {
+        if (ride.open) mediaMetadata?.let(lyricsViewModel::ensureLyricsLoaded)
     }
 
     val lyricsEntity = playerConnection.currentLyrics.collectAsState().value?.takeIf { it.id == mediaMetadata?.id }
@@ -236,7 +238,10 @@ internal fun PlayerBottomCardStack(
         modifier = modifier
             .fillMaxWidth()
             .heightPlus(PlayerDeckHeight, growthProvider)
+            .ridesUp(ride)
             .onGloballyPositioned { coords ->
+                // on the way up this would be a new place every frame, and a page can only grow out of a deck that has landed
+                if (!ride.open) return@onGloballyPositioned
                 deckBounds[0] = coords.boundsInRoot()
                 publishCardRect()
             }
@@ -293,7 +298,7 @@ internal fun PlayerBottomCardStack(
                             deck.flip.animateTo(
                                 targetValue = deck.frontIndex.toFloat(),
                                 initialVelocity = signedVel,
-                                animationSpec = spring(
+                                animationSpec = MotionGroup.PLAYER.spring(
                                     dampingRatio = 0.78f,
                                     stiffness = 340f,
                                 ),
@@ -332,8 +337,10 @@ internal fun PlayerBottomCardStack(
                     closedProvider = closedProvider,
                     ownGrowth = if (page == PlayerPage.LYRICS) lyricsGrowth else queueGrowth,
                     otherGrowth = if (page == PlayerPage.LYRICS) queueGrowth else lyricsGrowth,
+                    landed = { ride.open },
                 ) {
-                    if (page == PlayerPage.LYRICS) {
+                    // the line sweeps on every frame, so it's only there while some of the player is
+                    if (page == PlayerPage.LYRICS && ride.awake) {
                         MiniLyricsTicker(
                             lines = lines,
                             loaded = lyricsEntity != null,
@@ -343,7 +350,7 @@ internal fun PlayerBottomCardStack(
                                 .fillMaxSize()
                                 .padding(start = LyricContentStart, end = LyricContentStart),
                         )
-                    } else {
+                    } else if (page == PlayerPage.QUEUE) {
                         QueueCardContent(
                             nextTitle = nextSong?.title,
                             nextArtist = nextSong?.artist,
@@ -367,6 +374,8 @@ private fun BoxScope.DeckCard(
     /** How much taller than usual this card is, px, and the other card in the deck. */
     ownGrowth: () -> Float,
     otherGrowth: () -> Float,
+    /** The deck has stopped moving with the player, so where things sit can be measured. */
+    landed: () -> Boolean,
     content: @Composable () -> Unit,
 ) {
     // growing into its page the card's surface is handed to the expanding one drawn by the player, and its content flies to where the page has the same thing
@@ -438,7 +447,7 @@ private fun BoxScope.DeckCard(
                 .fillMaxSize()
                 .onGloballyPositioned { coords ->
                     // measured only at rest in front, mid flip the card is scaled and mid flight the numbers would chase themselves
-                    if (flightProgress() > 0.0005f || frontnessProvider() < 0.999f) return@onGloballyPositioned
+                    if (!landed() || flightProgress() > 0.0005f || frontnessProvider() < 0.999f) return@onGloballyPositioned
                     val r = coords.boundsInRoot()
                     with(density) {
                         // the card's own row: all of a usual card, the top of a taller one

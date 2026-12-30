@@ -14,12 +14,11 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.RememberObserver
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +42,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -50,6 +50,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.LocalDetailAccentEntry
 import com.mochyy.mochymusic.ui.theme.LocalDetailAccentState
 import kotlin.math.abs
@@ -67,12 +71,14 @@ const val ContainerOpenStiffness = 150f
 const val ContainerCloseMillis = 600
 val ContainerCloseEasing = CubicBezierEasing(0.26f, 0.04f, 0.0f, 1.0f)
 
-internal val CardOpenSpec = spring(
-    dampingRatio = ContainerOpenDamping,
-    stiffness = ContainerOpenStiffness,
-    visibilityThreshold = Rect.VisibilityThreshold,
-)
-internal val CardCloseSpec = tween<Rect>(ContainerCloseMillis, easing = ContainerCloseEasing)
+internal val CardOpenSpec by curved(MotionGroup.PAGES) {
+    MotionGroup.PAGES.spring(ContainerOpenDamping, ContainerOpenStiffness, Rect.VisibilityThreshold)
+}
+
+// the card and the home behind it both close on this one, so they can't drift apart after the pages curve is changed
+internal val PageCloseTween by curved(MotionGroup.PAGES) {
+    MotionGroup.PAGES.tween<Float>(ContainerCloseMillis, easing = ContainerCloseEasing)
+}
 
 // both sides follow the same spring or the same closing curve
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -176,12 +182,8 @@ private class MorphingCornerClip(
 ) : SharedTransitionScope.OverlayClip {
     private var clipPath: Path? = null
 
-    override fun getClipPath(
-        sharedContentState: SharedTransitionScope.SharedContentState,
-        bounds: Rect,
-        layoutDirection: LayoutDirection,
-        density: Density,
-    ): Path {
+    // how open a page of this size is, 0 as big as its card and 1 all the way up, null when there's no card to compare it with
+    fun openness(bounds: Rect): Float? {
         val fromW = ContainerTransformRegistry.sourceWidths[key]
         val toW = ContainerTransformRegistry.targetWidth
         val fromH = ContainerTransformRegistry.sourceHeights[key]
@@ -189,14 +191,27 @@ private class MorphingCornerClip(
         val dw = if (fromW != null) toW - fromW else 0f
         val dh = if (fromH != null) toH - fromH else 0f
         // use whichever axis travels farther so full-width cards (small width delta, large height delta) morph their corners smoothly too
-        val t = when {
+        return when {
             dh > dw && dh > 1f && fromH != null -> ((bounds.height - fromH) / dh).coerceIn(0f, 1f)
             dw > 1f && fromW != null -> ((bounds.width - fromW) / dw).coerceIn(0f, 1f)
-            else -> 1f
+            else -> null
         }
-        onBounds?.invoke(bounds, t)
+    }
+
+    fun radiusAt(openness: Float, density: Density): Float {
         val start = ContainerTransformRegistry.sourceRadii[key] ?: startRadius
-        val radius = lerp(with(density) { start.toPx() }, endRadiusPx(), t)
+        return lerp(with(density) { start.toPx() }, endRadiusPx(), openness)
+    }
+
+    override fun getClipPath(
+        sharedContentState: SharedTransitionScope.SharedContentState,
+        bounds: Rect,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Path {
+        val t = openness(bounds) ?: 1f
+        onBounds?.invoke(bounds, t)
+        val radius = radiusAt(t, density)
         val path = clipPath ?: Path().also { clipPath = it }
         path.rewind()
         path.addRoundRect(RoundRect(bounds, CornerRadius(radius)))
@@ -443,7 +458,23 @@ fun Modifier.containerTransformTarget(
             }
         }
     }
-    val clip = rememberMorphingCornerClip(scoped, sourceCornerRadius, onBounds)
+    val page = rememberPageFollow(sharedScope, visibilityScope)
+    val bridge = LocalNavBackBridge.current
+    val direction = LocalLayoutDirection.current
+    // while a finger carries the page its real place comes from there, the transition still has it at full size
+    val clipBounds: ((Rect, Float) -> Unit)? = remember(page, onBounds) {
+        if (page == null || onBounds == null) onBounds else { bounds, open -> if (!page.isCarried) onBounds(bounds, open) }
+    }
+    val clip = rememberMorphingCornerClip(scoped, sourceCornerRadius, clipBounds)
+    // a page with no card to go back to rounds its corners as if it had a small one
+    val opennessOf: (Rect) -> Float = remember(clip) {
+        { rect ->
+            clip.openness(rect) ?: ContainerTransformRegistry.targetWidth.let { full ->
+                if (full <= 0f) 1f else ((rect.width / full - SmallestCarriedPage) / (1f - SmallestCarriedPage)).coerceIn(0f, 1f)
+            }
+        }
+    }
+    if (page != null) SideEffect { page.onMoved = onBounds?.let { told -> { rect -> told(rect, opennessOf(rect)) } } }
 
     return with(sharedScope) {
         val sharedContentState = rememberSharedContentState(scoped)
@@ -479,5 +510,18 @@ fun Modifier.containerTransformTarget(
                 ContainerTransformRegistry.targetWidth = it.width.toFloat()
                 ContainerTransformRegistry.targetHeight = it.height.toFloat()
             }
+            .then(
+                if (page == null || bridge == null) {
+                    Modifier
+                } else {
+                    Modifier.followsFinger(
+                        page = page,
+                        bridge = bridge,
+                        direction = direction,
+                        leaving = { visibilityScope.transition.targetState == EnterExitState.PostExit },
+                        radius = { rect -> clip.radiusAt(opennessOf(rect), this) },
+                    )
+                },
+            )
     }
 }

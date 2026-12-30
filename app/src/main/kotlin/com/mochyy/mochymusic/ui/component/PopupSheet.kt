@@ -3,9 +3,8 @@
 package com.mochyy.mochymusic.ui.component
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -87,16 +86,22 @@ import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
 import com.mochyy.mochymusic.ui.player.menu.MenuSurface
 import com.mochyy.mochymusic.ui.player.menu.resolvedSheetRowSurface
 import com.mochyy.mochymusic.ui.player.menu.resolvedSheetSurface
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
+import com.mochyy.mochymusic.ui.theme.LookShapes
+import com.mochyy.mochymusic.ui.theme.MaxRoundness
+import com.mochyy.mochymusic.ui.theme.rounded
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 
 // backing state for a popup sheet stack, three composition local copies exist so menus, info pages and overlays like donate don't fight over one showing slot
 @Stable
-class PopupSheetState {
+class PopupSheetState(
+    /** true for the info pages, which a look may keep as sheets while its menus open as popups */
+    internal val pages: Boolean = false,
+) {
     internal val frames: SnapshotStateList<Frame> = mutableStateListOf()
 
     val isVisible: Boolean get() = frames.isNotEmpty()
@@ -105,9 +110,19 @@ class PopupSheetState {
     internal val presence: Float
         get() {
             var max = 0f
-            for (i in frames.indices) max = maxOf(max, frames[i].presence)
+            for (i in frames.indices) if (frames[i].popup == null) max = maxOf(max, frames[i].presence)
             return max
         }
+
+    /** how dark the app behind gets right now, a popup asks for its own amount */
+    internal fun dimNow(sheetDim: Float): Float {
+        var most = 0f
+        for (i in frames.indices) most = maxOf(most, frames[i].presence * (frames[i].popup?.dim ?: sheetDim))
+        return most
+    }
+
+    /** when the newest of these sheets was opened, so of two stacks the later one sits on top */
+    internal val newest: Float get() = (frames.lastOrNull()?.serial ?: 0).toFloat()
 
     internal class Frame(
         locked: Boolean,
@@ -126,8 +141,15 @@ class PopupSheetState {
         val edgeToEdge: Boolean = false,
         // when set, locks the sheet to a fixed portrait frame (width/height) that never resizes, even on tablets or landscape
         val fixedPortraitAspect: Float? = null,
+        /** set when a look shows this one as a panel growing out of the tap, null for a sheet */
+        val popup: PopupOpening? = null,
         val content: @Composable ColumnScope.() -> Unit,
     ) {
+        val serial = ++opened
+
+        /** true once its closing tick has played */
+        var closed = false
+
         /** Shown unlocked = keeps its handle row even while [locked], so locking can't shift the content. */
         val hasHandle = !locked && !edgeToEdge
 
@@ -193,8 +215,19 @@ class PopupSheetState {
         var index = frames.size
         while (index > 0 && frames[index - 1].closing) index--
         val covered = frames.getOrNull(index - 1)
-        val frame = Frame(locked, buttonBar, fullBleed, covered?.heightPx ?: 0f, onClosed, surface, topFade, tag, edgeToEdge, fixedPortraitAspect, content)
+        // art that runs to the edges and fixed cards are laid out for a sheet, everything else can be a popup
+        val popup = if (fullBleed || edgeToEdge || fixedPortraitAspect != null) null else PopupOpening.now(pages)
+        // a sheet opens at least as tall as the sheet it covers, a popup under it has no height to match
+        val minHeight = covered?.takeIf { it.popup == null }?.heightPx ?: 0f
+        val frame = Frame(locked, buttonBar, fullBleed, minHeight, onClosed, surface, topFade, tag, edgeToEdge, fixedPortraitAspect, popup, content)
         frames.add(index, frame)
+        return PopupSheetHandle(this, frame)
+    }
+
+    /** shows [content] as a popup for a menu that isn't one of these sheets itself, like the player's */
+    internal fun showPopup(popup: PopupOpening, locked: Boolean, onClosed: () -> Unit, content: @Composable ColumnScope.() -> Unit): PopupSheetHandle {
+        val frame = Frame(locked, null, false, 0f, onClosed, null, false, popup = popup, content = content)
+        frames.add(frame)
         return PopupSheetHandle(this, frame)
     }
 
@@ -221,6 +254,11 @@ class PopupSheetState {
 
     internal fun remove(frame: Frame) {
         if (frames.remove(frame)) frame.onClosed?.invoke()
+    }
+
+    private companion object {
+        // counts every sheet of the app, only ever touched on the main thread
+        var opened = 0
     }
 }
 
@@ -268,16 +306,20 @@ typealias ZoomOutOverlayState = PopupSheetState
 
 // kept as separate composition locals so a menu and a page or overlay popup can never clobber each other's content mid transition
 val LocalMenuState = compositionLocalOf { PopupSheetState() }
-val LocalBottomSheetPageState = compositionLocalOf { PopupSheetState() }
-val LocalZoomOutOverlayState = compositionLocalOf { PopupSheetState() }
+val LocalBottomSheetPageState = compositionLocalOf { PopupSheetState(pages = true) }
+val LocalZoomOutOverlayState = compositionLocalOf { PopupSheetState(pages = true) }
+
+// where the player's own menus go when a look turns them into popups, so they open over everything with the app's glass behind them
+internal val LocalMenuPopups = androidx.compose.runtime.staticCompositionLocalOf<PopupSheetState?> { null }
 
 private val TabletBreakpoint = 600.dp
 
 /** Leaves this much of the screen visible above the sheet - status bar, zoomed-out app behind. */
 private const val MaxSheetHeightFraction = 0.86f
 
-// one iOS-calibrated spring for every transition in this file: crisp settle, zero overshoot, preserves drag velocity, and tiny visibility threshold so the tail never hitches
-private val PopupSpring = com.mochyy.mochymusic.ui.utils.MochyMotion.Sheet
+// the sheets' curve from the customize page, coming up and leaving; both keep the finger's speed
+private val PopupSpring get() = com.mochyy.mochymusic.ui.utils.MochyMotion.Sheet
+private val PopupAwaySpring get() = com.mochyy.mochymusic.ui.utils.MochyMotion.SheetAway
 
 /** How much the app behind every sheet zooms out. */
 private const val BackdropRecede = 0.08f
@@ -307,6 +349,9 @@ fun PopupSheetHost(
 ) {
     val active = states.firstOrNull { it.isVisible }
     val playerSheet = LocalPlayerBottomSheetState.current
+    val menuPopups = remember { PopupSheetState() }
+    val glass = remember { GlassState() }
+    val currentActive by rememberUpdatedState(active)
 
     if (focusReturn != null) {
         var sheetWasUp by remember { mutableStateOf(false) }
@@ -316,7 +361,8 @@ fun PopupSheetHost(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalMenuPopups provides menuPopups) {
+    Box(modifier = modifier.fillMaxSize().marksPopupSource()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -327,7 +373,7 @@ fun PopupSheetHost(
                     val scale = 1f - BackdropRecede * p
                     scaleX = scale
                     scaleY = scale
-                    shape = PopupBackdropShapes[(p * PopupBackdropMaxStep + 0.5f).toInt()]
+                    shape = PopupBackdropShapes[(p * PopupBackdropStep * LookShapes.roundness + 0.5f).toInt().coerceAtMost(PopupBackdropShapes.lastIndex)]
                     clip = p > 0f
                     // only check player progress while a popup sheet is actually moving
                     val moving = p > 0f && p < 1f
@@ -337,40 +383,58 @@ fun PopupSheetHost(
                         androidx.compose.ui.graphics.CompositingStrategy.Auto
                     }
                 }
+                // only recorded while a popup is up to blur it, otherwise this draws straight through
+                .glassRoot(glass) { menuPopups.isVisible || currentActive?.frames?.any { it.popup != null } == true }
         ) {
             content()
         }
 
         // only gated on active which changes once per open and close, not the live presence which would recompose everything below on every drag delta
-        if (active != null) {
-            val sheetDim = ActiveSkin.sheet?.sheet?.dim ?: 0.5f
-            if (recedeContent) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = sheetDim * active.presence }
-                        .background(Color.Black)
-                )
-            }
+        if (active != null) SheetLayer(active, dims = recedeContent, glass = glass)
+        MenuPopupLayer(menuPopups, glass, overSheet = { currentActive?.frames?.any { it.popup == null } == true })
+    }
+    }
+}
 
+// the player's menus as popups, in a scope of their own so opening one doesn't run the whole host again
+@Composable
+private fun MenuPopupLayer(popups: PopupSheetState, glass: GlassState, overSheet: () -> Boolean) {
+    if (!popups.isVisible) return
+    val solid = remember { overSheet() }
+    SheetLayer(popups, dims = true, glass = glass.takeUnless { solid })
+}
+
+// the dim, the tap that closes and the sheets of one stack
+@Composable
+private fun SheetLayer(state: PopupSheetState, dims: Boolean, glass: GlassState?) {
+    val sheetDim = ActiveSkin.sheet?.sheet?.dim ?: 0.5f
+    Box(Modifier.fillMaxSize().zIndex(state.newest)) {
+        if (dims) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .backdropClick(active::dismissFromOutside)
+                    .graphicsLayer { alpha = state.dimNow(sheetDim) }
+                    .background(Color.Black)
             )
+        }
 
-            key(active) {
-                PopupSheetStack(state = active)
-            }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .backdropClick(state::dismissFromOutside)
+        )
+
+        key(state) {
+            PopupSheetStack(state = state, glass = glass)
         }
     }
 }
 
 /** Phone/tablet geometry shared by every frame in a stack. */
-// Pre-allocated rounded shapes (0dp..28dp in 0.5dp steps) so popup open/close never allocates shapes per frame.
-private const val PopupBackdropMaxStep = 56
-private val PopupBackdropShapes = Array(PopupBackdropMaxStep + 1) { step ->
-    RoundedCornerShape((step * 0.5f).dp)
+// the app behind a sheet rounds up to 28dp in half dp steps, or as far as the rounding slider takes it; made ahead so no frame makes a shape
+private const val PopupBackdropStep = 56
+private val PopupBackdropShapes = Array((PopupBackdropStep * MaxRoundness).toInt() + 1) { step ->
+    androidx.compose.foundation.shape.RoundedCornerShape((step * 0.5f).dp)
 }
 
 @Immutable
@@ -396,7 +460,7 @@ private data class StackMetrics(
 }
 
 @Composable
-private fun PopupSheetStack(state: PopupSheetState) {
+private fun PopupSheetStack(state: PopupSheetState, glass: GlassState?) {
     var hostOrigin by remember { mutableStateOf(Offset.Zero) }
     BoxWithConstraints(Modifier.fillMaxSize().onPlaced { hostOrigin = it.positionInRoot() }) {
         val metrics = StackMetrics(
@@ -414,7 +478,11 @@ private fun PopupSheetStack(state: PopupSheetState) {
         // one keyed slot per frame at this one call site, so pushing or popping never disturbs the others and the frame behind keeps its scroll position and work
         for (frame in state.frames.toList()) {
             key(frame) {
-                PopupSheetFrame(
+                if (frame.popup != null) {
+                    // the glass only sees the app, so a popup over a sheet is solid instead of showing what's under that sheet
+                    val overSheet = remember { state.frames.any { it.popup == null } }
+                    PopupPanelFrame(state, frame, frame.popup, hostOrigin, glass.takeUnless { overSheet })
+                } else PopupSheetFrame(
                     state = state,
                     frame = frame,
                     metrics = metrics,
@@ -429,24 +497,34 @@ private fun PopupSheetStack(state: PopupSheetState) {
 /** How many sheets are in front of `this[index]`, fractional mid-transition. 0 = it's in front. */
 private fun List<PopupSheetState.Frame>.depthAbove(index: Int): Float {
     var depth = 0f
-    for (i in index + 1 until size) depth += this[i].presence
+    // a popup floats over a sheet without pushing it back
+    for (i in index + 1 until size) if (this[i].popup == null) depth += this[i].presence
     return depth
+}
+
+/** the next real sheet in front of this one, popups don't tuck anything under them */
+private fun List<PopupSheetState.Frame>.sheetInFrontOf(index: Int): Int {
+    for (i in index + 1 until size) if (this[i].popup == null) return i
+    return -1
 }
 
 // where a frame's top edge rests aside from its own slide, tucked a peek above the sheet directly in front of it or flush behind once that has receded too, always a bit up and never down
 private fun List<PopupSheetState.Frame>.restingTopOf(index: Int, metrics: StackMetrics): Float {
     val ownTop = metrics.layoutTop(this[index].heightPx)
-    if (index >= lastIndex) return ownTop
-    val inFront = this[index + 1]
-    val inFrontDepth = depthAbove(index + 1).coerceAtMost(1f)
-    val target = restingTopOf(index + 1, metrics) - metrics.peekPx * (1f - inFrontDepth)
+    val next = sheetInFrontOf(index)
+    if (next < 0) return ownTop
+    val inFront = this[next]
+    val inFrontDepth = depthAbove(next).coerceAtMost(1f)
+    val target = restingTopOf(next, metrics) - metrics.peekPx * (1f - inFrontDepth)
     return ownTop + (target - ownTop) * inFront.presence
 }
 
 // drives one frame's offset, the only thing in this file that animates, one animation at a time and nothign interrupts the exit once it starts
-private class FrameMotion(
+internal class FrameMotion(
     private val frame: PopupSheetState.Frame,
     private val scope: CoroutineScope,
+    private val coming: () -> AnimationSpec<Float> = { PopupSpring },
+    private val leaving: () -> AnimationSpec<Float> = { PopupAwaySpring },
 ) {
     private var job: Job? = null
     private var exiting = false
@@ -473,7 +551,7 @@ private class FrameMotion(
     private fun run(target: Float, velocity: Float, onEnd: () -> Unit) {
         job?.cancel()
         job = scope.launch {
-            animate(frame.offset, target, velocity, PopupSpring) { value, _ -> frame.offset = value }
+            animate(frame.offset, target, velocity, if (exiting) leaving() else coming()) { value, _ -> frame.offset = value }
             onEnd()
         }
     }
@@ -645,7 +723,7 @@ private fun BoxWithConstraintsScope.PopupSheetFrame(
     val effectiveFloating = metrics.floating || tooShortForPortrait
     val centred = metrics.isTablet && !effectiveFloating
     val customCorner = activeSheet?.sheet?.corner
-    val shape = remember(centred, effectiveFloating, customCorner) { sheetSurfaceShape(centred, effectiveFloating, customCorner) }
+    val shape = remember(centred, effectiveFloating, customCorner, LookShapes.roundness) { sheetSurfaceShape(centred, effectiveFloating, customCorner) }
     val minHeight = if (centred || frame.fixedPortraitAspect != null) 0.dp else with(LocalDensity.current) { frame.minHeightPx.toDp() }
     val imeBottomPx = WindowInsets.ime.getBottom(LocalDensity.current).toFloat()
 
@@ -687,9 +765,12 @@ private fun BoxWithConstraintsScope.PopupSheetFrame(
                     scaleY = scale * com.mochyy.mochymusic.ui.theme.glitchScaleY(q)
                     alpha = depthAlpha * com.mochyy.mochymusic.ui.theme.flickerOf(q)
                 } else {
-                    translationY = baseY + frame.offset * metrics.travel(size.height)
+                    val slide = frame.offset * metrics.travel(size.height)
+                    // a bounce past the top stretches a sheet that stands on the screen's edge, lifting it would open a gap under it
+                    val stretch = if (slide < 0f && !centred && !effectiveFloating && size.height > 0f) -slide / size.height else 0f
+                    translationY = baseY + slide
                     scaleX = scale
-                    scaleY = scale
+                    scaleY = scale * (1f + stretch)
                     alpha = depthAlpha
                 }
                 transformOrigin = TransformOrigin(0.5f, 0f)
@@ -736,19 +817,12 @@ private fun BoxWithConstraintsScope.PopupSheetFrame(
     }
 }
 
-private fun sheetSurfaceShape(isTablet: Boolean, floating: Boolean, customCorner: Dp? = null): Shape =
-    if (floating) {
-        RoundedCornerShape(customCorner ?: FloatingCorner)
-    } else {
-        val top = customCorner ?: if (isTablet) 28.dp else 24.dp
-        val bottom = if (isTablet) (customCorner ?: 28.dp) else 0.dp
-        RoundedCornerShape(
-            topStart = top,
-            topEnd = top,
-            bottomStart = bottom,
-            bottomEnd = bottom,
-        )
-    }
+// a look's own sheet corner stays as the look has it, mochy's follow the rounding slider
+private fun sheetSurfaceShape(isTablet: Boolean, floating: Boolean, customCorner: Dp? = null): Shape {
+    val corner = customCorner ?: (if (floating || isTablet) FloatingCorner else 24.dp).rounded()
+    val foot = if (floating || isTablet) corner else 0.dp
+    return ExactCornerShape(topStart = corner, topEnd = corner, bottomEnd = foot, bottomStart = foot)
+}
 
 @Composable
 private fun BoxWithConstraintsScope.sheetSizeModifier(

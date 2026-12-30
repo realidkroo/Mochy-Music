@@ -97,7 +97,18 @@ enum class SkinFlag(val key: String) {
     /** the start marker is set and waiting for an end marker */
     LoopAwaiting("@loopAwaiting"),
     /** a section loop is armed */
-    Looping("@looping");
+    Looping("@looping"),
+    /** the block is on the module's lyrics page or its queue page right now, for controls both share */
+    LyricsPage("@lyricsPage"),
+    QueuePage("@queuePage"),
+    /** the page's controls have slid away */
+    ControlsHidden("@controlsHidden"),
+    /** songs like these keep coming once the queue runs out */
+    Autoplay("@autoplay"),
+    /** songs flow into each other instead of stopping in between */
+    Mix("@mix"),
+    /** the phone's torch is on */
+    Torch("@torch");
 
     companion object {
         fun of(key: String): SkinFlag? {

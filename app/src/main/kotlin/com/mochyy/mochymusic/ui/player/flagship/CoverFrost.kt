@@ -37,6 +37,9 @@ private const val FullAt = (FrostFull - FrostTop) / (FrostBottom - FrostTop)
 
 private val FrostRadius = 40.dp
 
+// medium melts the picture less, so more of it can be made out behind the controls
+private val MediumFrostRadius = 26.dp
+
 // one pass growing from sharp to 70% at the title's middle and full frost just under it, then held all the way down
 private val ProgressiveMask = Brush.verticalGradient(
     0f to Color.Transparent,
@@ -58,6 +61,11 @@ private val FlatMask = Brush.verticalGradient(
     1f to Color.Black,
 )
 
+// true where the frost grows out of the sharp cover, which softens the picture enough that only a little colour has to go over it
+@Composable
+internal fun rememberLiveFrost(): Boolean =
+    Build.VERSION.SDK_INT >= 33 && LocalBlurQuality.current.growsBlur && rememberGlassBlurAvailable()
+
 // the frost over the cover fading into its blurred copy: starts above the title, 70% at the title's middle, full from just under it down
 @Composable
 fun CoverFrost(
@@ -71,9 +79,10 @@ fun CoverFrost(
 ) {
     val drawn by remember { derivedStateOf { progressProvider() > 0.5f && fadeProvider() > 0f } }
     if (!drawn || !rememberGlassBlurAvailable()) return
-    val smooth = Build.VERSION.SDK_INT >= 33 && LocalBlurQuality.current == BlurQuality.HIGH
+    val quality = LocalBlurQuality.current
+    val smooth = rememberLiveFrost()
     val preApi31 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-    val radiusPx = with(LocalDensity.current) { FrostRadius.toPx() }
+    val radiusPx = with(LocalDensity.current) { (if (quality == BlurQuality.MEDIUM) MediumFrostRadius else FrostRadius).toPx() }
     val top = if (smooth || preApi31) FrostTop else FlatTop
     val currentProgress by rememberUpdatedState(progressProvider)
     val currentFade by rememberUpdatedState(fadeProvider)

@@ -65,6 +65,7 @@ import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.homeSharedElement
 import com.mochyy.mochymusic.backend.CanvasBackend
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.appleArtworkUrl
 import com.mochyy.mochymusic.constants.AlbumSortType
 import com.mochyy.mochymusic.constants.ArtistSortType
@@ -87,7 +88,6 @@ import com.mochyy.mochymusic.modules.skin.PlaylistSource
 import com.mochyy.mochymusic.modules.skin.SkinBlurDirection
 import com.mochyy.mochymusic.modules.skin.SongSource
 import com.mochyy.mochymusic.playback.queues.ListQueue
-import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.component.BlurDirection
 import com.mochyy.mochymusic.ui.component.GlassPillBackground
 import com.mochyy.mochymusic.ui.component.GlassState
@@ -112,7 +112,9 @@ import com.mochyy.mochymusic.ui.screens.artist.artistStats
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.screens.search.searchRoute
 import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.lookIcon
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.ArtistHeader
@@ -123,7 +125,6 @@ import com.mochyy.mochymusic.module.catalog.AlbumItem
 import com.mochyy.mochymusic.module.catalog.ArtistItem
 import com.mochyy.mochymusic.module.catalog.PlaylistItem
 import com.mochyy.mochymusic.module.catalog.SongItem
-import com.mochyy.mochymusic.module.catalog.WatchEndpoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -293,7 +294,7 @@ internal fun PageBioBlock(block: PageBlock.Bio, page: PageContext) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(LabColors.Card)
-            .animateContentSize()
+            .animateContentSize(tween())
             .then(if (block.expandable) Modifier.clickable { expanded = !expanded } else Modifier)
             .padding(16.dp),
     ) {
@@ -554,7 +555,7 @@ private fun SongListRow(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onMenu),
                     ) {
-                        Icon(painterResource(R.drawable.more_vert), null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
+                        Icon(lookIcon(R.drawable.more_vert), null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -613,7 +614,7 @@ private fun SongListRow(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onMenu),
                 ) {
-                    Icon(painterResource(R.drawable.more_vert), null, tint = Color.White.copy(alpha = 0.65f), modifier = Modifier.size(18.dp))
+                    Icon(lookIcon(R.drawable.more_vert), null, tint = Color.White.copy(alpha = 0.65f), modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -634,14 +635,14 @@ private fun SongTile(
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier
-            .clip(RoundedCornerShape(corner))
+            .clip(ExactCornerShape(corner))
             .background(LabColors.Card)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(10.dp),
     ) {
         AsyncImage(
             model = song.thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(corner)).background(LabColors.Row),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(ExactCornerShape(corner)).background(LabColors.Row),
         )
         Text(
             song.title, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
@@ -835,7 +836,7 @@ internal fun PagePlaylistsBlock(block: PageBlock.Playlists, page: PageContext) {
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier.size(32.dp).clip(CircleShape).clickable { openMenu(item.entity) },
                             ) {
-                                Icon(painterResource(R.drawable.more_vert), null, tint = Color.White.copy(alpha = 0.65f), modifier = Modifier.size(18.dp))
+                                Icon(lookIcon(R.drawable.more_vert), null, tint = Color.White.copy(alpha = 0.65f), modifier = Modifier.size(18.dp))
                             }
                         } else {
                             Icon(painterResource(R.drawable.navigate_next), null, tint = LabColors.Secondary, modifier = Modifier.size(18.dp))
@@ -959,7 +960,7 @@ internal fun PageAlbumsBlock(block: PageBlock.Albums, page: PageContext) {
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier.size(32.dp).clip(CircleShape).clickable { openMenu(item.entity) },
                             ) {
-                                Icon(painterResource(R.drawable.more_vert), null, tint = Color.White.copy(alpha = 0.65f), modifier = Modifier.size(18.dp))
+                                Icon(lookIcon(R.drawable.more_vert), null, tint = Color.White.copy(alpha = 0.65f), modifier = Modifier.size(18.dp))
                             }
                         } else {
                             Icon(painterResource(R.drawable.navigate_next), null, tint = LabColors.Secondary, modifier = Modifier.size(18.dp))
@@ -1261,82 +1262,6 @@ internal fun PageSearchBarBlock(block: PageBlock.SearchBar, page: PageContext, g
     }
 }
 
-/** pinned Speed Dial items from the user's library */
-@Composable
-internal fun PageSpeedDialBlock(block: PageBlock.SpeedDial, page: PageContext) {
-    val database = LocalDatabase.current
-    val connection = LocalPlayerConnection.current
-    val items by remember(database) { database.speedDialDao.getAll() }.collectAsState(initial = emptyList())
-    val visible = remember(items, block.limit) { items.take(block.limit) }
-    if (visible.isEmpty()) {
-        if (block.empty?.isEmpty() == true) return
-        Text(
-            block.empty?.takeIf { it.isNotBlank() } ?: stringResource(R.string.module_page_empty_speed_dial),
-            fontFamily = InterFontFamily, fontSize = 13.sp, color = LabColors.Secondary,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
-        )
-        return
-    }
-    val openItem: (com.mochyy.mochymusic.db.entities.SpeedDialItem) -> Unit = { item ->
-        when (item.type) {
-            "SONG" -> connection?.playQueue(YouTubeQueue(WatchEndpoint(videoId = item.id)))
-            "ALBUM" -> page.navController.navigate("album/${Uri.encode(item.id)}")
-            "ARTIST" -> page.navController.navigate("artist/${Uri.encode(item.id)}")
-            "PLAYLIST" -> page.navController.navigate("online_playlist/${Uri.encode(item.id)}")
-        }
-    }
-    when (block.layout) {
-        MediaListLayout.Row -> {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            ) {
-                visible.forEach { item ->
-                    MediaCardTile(
-                        title = item.title, subtitle = item.subtitle, cover = item.thumbnailUrl,
-                        fallbackIcon = R.drawable.music_note, corner = block.corner, circle = item.type == "ARTIST",
-                        modifier = Modifier.width(120.dp), onClick = { openItem(item) }, onLongClick = null,
-                    )
-                }
-            }
-        }
-        MediaListLayout.List, MediaListLayout.Compact -> {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                visible.forEach { item ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LabColors.Card).clickable { openItem(item) }.padding(10.dp),
-                    ) {
-                        MediaThumb(item.thumbnailUrl, R.drawable.music_note, 42.dp, block.corner, circle = item.type == "ARTIST")
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(item.title, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            item.subtitle?.let { Text(it, fontFamily = InterFontFamily, fontSize = 12.sp, color = LabColors.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        }
-                    }
-                }
-            }
-        }
-        MediaListLayout.Grid -> {
-            val cols = block.columns.coerceIn(2, 4)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                visible.chunked(cols).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        row.forEach { item ->
-                            MediaCardTile(
-                                title = item.title, subtitle = null, cover = item.thumbnailUrl,
-                                fallbackIcon = R.drawable.music_note, corner = block.corner, circle = item.type == "ARTIST",
-                                modifier = Modifier.weight(1f), onClick = { openItem(item) }, onLongClick = null,
-                            )
-                        }
-                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
-        }
-    }
-}
-
 /** live library & listening stats tiles */
 @Composable
 internal fun PageStatsBlock(block: PageBlock.Stats, glass: GlassState?) {
@@ -1485,7 +1410,7 @@ private fun MediaCardTile(
             .then(
                 if (card) {
                     Modifier
-                        .clip(RoundedCornerShape(corner))
+                        .clip(ExactCornerShape(corner))
                         .background(LabColors.Card)
                         .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                         .padding(10.dp)
@@ -1500,7 +1425,7 @@ private fun MediaCardTile(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .homeSharedElement(transitionKey, corner, cover)
-                .clip(if (circle) CircleShape else RoundedCornerShape(corner))
+                .clip(if (circle) CircleShape else ExactCornerShape(corner))
                 .background(LabColors.Row),
         ) {
             if (cover != null) {
@@ -1522,7 +1447,7 @@ private fun MediaCardTile(
 
 @Composable
 private fun MediaThumb(url: String?, fallbackIcon: Int, size: androidx.compose.ui.unit.Dp, corner: androidx.compose.ui.unit.Dp, circle: Boolean) {
-    val shape = if (circle) CircleShape else RoundedCornerShape(corner)
+    val shape = if (circle) CircleShape else ExactCornerShape(corner)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier.size(size).clip(shape).background(LabColors.Row),

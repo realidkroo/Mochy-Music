@@ -36,6 +36,12 @@ object AppMotion {
         get() = _elementBlur && !LookTheme.noBlur
         set(value) { _elementBlur = value }
 
+    /** true: a cover page swiped sideways shrinks and rides on the finger until it's let go */
+    var pageFollows by mutableStateOf(true)
+
+    /** true: lists carry on past their ends and spring back, false leaves them to android's stretch */
+    var edgeBounce by mutableStateOf(true)
+
     private var systemScale by mutableFloatStateOf(1f)
 
     /** handed to the window's recomposer, so every animation in the app reads it each frame */

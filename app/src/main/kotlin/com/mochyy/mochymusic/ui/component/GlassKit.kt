@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.constants.DisableBlurKey
 import com.mochyy.mochymusic.link.isTelevision
 import com.mochyy.mochymusic.ui.theme.LookTheme
@@ -165,7 +166,7 @@ internal fun android.graphics.Canvas.drawGlassNode(node: Any) {
 }
 
 @RequiresApi(Build.VERSION_CODES.Q)
-private fun damageNode(width: Int, height: Int): Any =
+internal fun damageNode(width: Int, height: Int): Any =
     RenderNode("DamageBoundary").apply {
         setPosition(0, 0, width, height)
         // the renderer only bounds a change by a node's size when the node clips to it, compose's own layers clip by outline so any change in them counted as the whole screen
@@ -185,7 +186,7 @@ private fun android.graphics.Canvas.drawDamageNode(node: Any) {
     drawRenderNode(node as RenderNode)
 }
 
-// keeps whatever animates inside from counting as a change to the rest of the screen, recorded into a node that clips to its bounds so only this rectangle is dirtied, so only use it where nothing draws outside
+// keeps whatever moves inside as a layer (place, scale, fade) from counting as a change to the rest of the screen, so only use it where nothing draws outside; something drawn anew every frame needs loopPaint, compose repaints the window for that whatever is around it
 fun Modifier.damageBoundary(): Modifier =
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
         this
@@ -296,13 +297,13 @@ fun rememberChromeAccentWash(): () -> Color {
 }
 
 // how far below full resolution a glass surface draws what's under it before blurring, a wide blur hides the lost detail so half or quarter size gives the same glass for less work, small radii keep full resolution
-internal fun glassDownscale(effectiveRadius: Float, low: Boolean = false): Int = when {
+internal fun glassDownscale(effectiveRadius: Float, quality: BlurQuality = BlurQuality.HIGH): Int = when {
     effectiveRadius >= 64f -> 4
-    // low quality drops a step sooner: a little softer, a quarter of the pixels to draw and blur
-    low && effectiveRadius >= 32f -> 4
+    // low and medium drop a step sooner: a little softer, a quarter of the pixels to draw and blur
+    quality != BlurQuality.HIGH && effectiveRadius >= 32f -> 4
     effectiveRadius >= 16f -> 2
     // the faint first steps of a low progressive bar are its biggest, and drawn at full size they cost the most for a blur you can hardly see
-    low && effectiveRadius >= 2f -> 2
+    quality == BlurQuality.LOW && effectiveRadius >= 2f -> 2
     else -> 1
 }
 
@@ -316,12 +317,12 @@ private val StrongGlassChips = listOf(
 )
 
 /** the quality a phone starts on until someone picks one in Customisation */
-val DefaultBlurQuality: com.mochyy.mochymusic.constants.BlurQuality by lazy {
+val DefaultBlurQuality: BlurQuality by lazy {
     val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL.lowercase(java.util.Locale.ROOT) else ""
     // high's glass took 11 to 15 ms of gpu per scroll frame on a mid-range 120 hz phone, more than a frame has
     val strong = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         (Build.VERSION.MEDIA_PERFORMANCE_CLASS >= Build.VERSION_CODES.S || StrongGlassChips.any { soc.startsWith(it) })
-    if (strong) com.mochyy.mochymusic.constants.BlurQuality.HIGH else com.mochyy.mochymusic.constants.BlurQuality.LOW
+    if (strong) BlurQuality.HIGH else BlurQuality.LOW
 }
 
 /** Lays its content out [margin] px bigger on every side, centred over the space it takes. */
@@ -381,8 +382,7 @@ private fun Modifier.recedingBlur(radius: Float, progress: State<Float>): Modifi
     val (strength) = rememberPreference(com.mochyy.mochymusic.constants.BlurStrengthPxKey, defaultValue = 25f)
     val peak = radius * (strength / 25f)
     if (peak <= 0.5f) return this
-    val low = LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.LOW
-    val k = glassDownscale(peak, low)
+    val k = glassDownscale(peak, LocalBlurQuality.current)
     val full = remember { FullSize() }
     return clipToBounds()
         .downscaledLayout({ k }, full)
@@ -458,8 +458,8 @@ internal fun DownscaledBlur(
     val currentOffscreen by rememberUpdatedState(offscreen)
     val currentObscured by rememberUpdatedState(obscured)
     // A radius that animates only re-lays this out when it crosses into another resolution step.
-    val low = LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.LOW
-    val downscale by remember(low) { derivedStateOf { glassDownscale(currentRadius(), low) } }
+    val quality = LocalBlurQuality.current
+    val downscale by remember(quality) { derivedStateOf { glassDownscale(currentRadius(), quality) } }
     val maskCache = remember { MaskedEffectCache() }
     val full = remember { FullSize() }
 
@@ -477,6 +477,8 @@ internal fun DownscaledBlur(
                         }
                 } else Modifier
             )
+            // without its own bounds a blur that follows something small repaints the whole window along with itself
+            .damageBoundary()
     ) {
         androidx.compose.foundation.Canvas(
             modifier = Modifier
@@ -664,7 +666,7 @@ fun GlassPillBackground(
             .then(
                 // no blur below android 12 so nothing to read past the edges, low quality keeps to the bar itself, and snapping the margin to 16px steps stops animating radii from creating dozens of scratch render targets
                 if (bleed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.HIGH
+                    LocalBlurQuality.current.growsBlur
                 ) {
                     Modifier.bleed {
                         val raw = kotlin.math.ceil(radius()).toInt()
@@ -732,6 +734,8 @@ fun ProgressiveGlassBackground(
     steps: Int = 5,
     fallbackBlur: Boolean = true,
     obscured: () -> Boolean = { false },
+    // how much of the sharp end the one-pass blur fades in over
+    sharpEnd: Float = 1f / steps.coerceAtLeast(1),
 ) {
     if (LookTheme.noBlur) {
         val flat = LookTheme.cardFill(foundationColor ?: Color.Black)
@@ -801,12 +805,11 @@ fun ProgressiveGlassBackground(
     val smooth = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     if (smooth) {
         // one pass whose radius grows row by row, faded in where the first step used to fade in (low draws it in one band, see BandPlan)
-        val fade = 1f / steps.coerceAtLeast(1)
-        val mask = remember(direction, fade) {
+        val mask = remember(direction, sharpEnd) {
             if (direction == BlurDirection.TopToBottom) {
-                Brush.verticalGradient(0f to Color.Transparent, fade to Color.Black, 1f to Color.Black)
+                Brush.verticalGradient(0f to Color.Transparent, sharpEnd to Color.Black, 1f to Color.Black)
             } else {
-                Brush.verticalGradient(0f to Color.Black, (1f - fade) to Color.Black, 1f to Color.Transparent)
+                Brush.verticalGradient(0f to Color.Black, (1f - sharpEnd) to Color.Black, 1f to Color.Transparent)
             }
         }
         Box(modifier = modifier) {
@@ -823,7 +826,7 @@ fun ProgressiveGlassBackground(
         }
         return
     }
-    val effectiveSteps = if (LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.LOW) {
+    val effectiveSteps = if (LocalBlurQuality.current == BlurQuality.LOW) {
         steps.coerceAtMost(3)
     } else {
         steps

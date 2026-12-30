@@ -110,7 +110,7 @@ private fun ListCard(name: String, detail: String?, icon: String?, working: Bool
     val label = stringResource(R.string.module_remove_short)
     SwipeActionsBox(
         end = if (onRemove != null) {
-            { SwipeAction(R.drawable.delete, SwipeRemoveColor, label, onTrigger = onRemove) }
+            { listOf(SwipeAction(R.drawable.delete, SwipeRemoveColor, label, onTrigger = onRemove)) }
         } else null,
         slab = false,
     ) {

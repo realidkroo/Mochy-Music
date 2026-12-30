@@ -29,6 +29,9 @@ class StageAudioProcessor(private val service: AudioFxService) : AudioProcessor 
     // true while the room only passes the song through, so it can be skipped without the native call
     private var idle = true
 
+    /** the playing song's source skips the room, set on the playback thread by the chain */
+    internal var routeBypassed = false
+
     override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return notSet()
         return when (inputAudioFormat.channelCount) {
@@ -54,7 +57,13 @@ class StageAudioProcessor(private val service: AudioFxService) : AudioProcessor 
 
     // skips both the buffer copy and native library load while stereo stage is switched off
     fun canBypass(): Boolean {
+        // a surround song still needs the room to fold it, or its extra channels have nowhere to go
         if (channels != 2) return false
+        if (routeBypassed) {
+            if (handle != 0L) release()
+            idle = true
+            return true
+        }
         val enabled = service.stage.enabled
         if (idle && !enabled) {
             if (handle != 0L) release()

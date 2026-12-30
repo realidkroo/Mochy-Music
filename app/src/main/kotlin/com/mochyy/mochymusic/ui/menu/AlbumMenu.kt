@@ -2,26 +2,22 @@
 
 package com.mochyy.mochymusic.ui.menu
 
-import com.mochyy.mochymusic.ui.component.SheetHeaderGap
+import com.mochyy.mochymusic.ui.component.MenuGroupGap
+import com.mochyy.mochymusic.ui.component.MenuHeaderGap
 import com.mochyy.mochymusic.ui.component.SheetHeaderButton
 import com.mochyy.mochymusic.ui.component.SheetHeader
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
@@ -84,6 +80,8 @@ import com.mochyy.mochymusic.ui.component.Material3MenuItemData
 import com.mochyy.mochymusic.ui.component.NewAction
 import com.mochyy.mochymusic.ui.component.NewActionGrid
 import com.mochyy.mochymusic.ui.component.SongListItem
+import com.mochyy.mochymusic.ui.component.menuFootRoom
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -289,7 +287,7 @@ fun AlbumMenu(
         },
     )
 
-    Spacer(Modifier.height(SheetHeaderGap))
+    MenuHeaderGap()
 
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
@@ -299,7 +297,7 @@ fun AlbumMenu(
             start = 0.dp,
             top = 0.dp,
             end = 0.dp,
-            bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
+            bottom = menuFootRoom(),
         ),
     ) {
         item {
@@ -503,7 +501,7 @@ fun AlbumMenu(
         // a local album is already on the phone, so there's nothing to download or refetch from youtube
         if (album.album.isLocal) return@LazyColumn
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { MenuGroupGap(12.dp) }
 
         item {
             Material3MenuGroup(
@@ -589,7 +587,7 @@ fun AlbumMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { MenuGroupGap(12.dp) }
 
         item {
             Material3MenuGroup(

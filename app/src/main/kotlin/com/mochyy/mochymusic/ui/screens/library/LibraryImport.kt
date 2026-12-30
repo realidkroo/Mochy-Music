@@ -9,7 +9,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.tween as loopTween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +50,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.importer.ImportProgress
 import com.mochyy.mochymusic.importer.ImportSource
 import com.mochyy.mochymusic.importer.account.AccountService
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderSquircle
@@ -131,7 +132,7 @@ fun LibraryImportBanner(
         label = "libraryImportBanner",
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(),
+            .animateContentSize(tween()),
     ) { running ->
         if (running) {
             ImportProgressBanner(progress = progress, onClick = onOpenProgress)
@@ -204,7 +205,7 @@ private fun ProviderMarquee(modifier: Modifier = Modifier) {
         rememberInfiniteTransition(label = "providerMarquee").animateFloat(
             initialValue = 0f,
             targetValue = setPx,
-            animationSpec = infiniteRepeatable(tween(MarqueeMsPerIcon * BannerServices.size, easing = LinearEasing)),
+            animationSpec = infiniteRepeatable(loopTween(MarqueeMsPerIcon * BannerServices.size, easing = LinearEasing)),
             label = "providerMarqueeTravel",
         )
     }

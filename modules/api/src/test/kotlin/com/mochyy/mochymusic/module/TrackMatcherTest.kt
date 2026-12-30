@@ -51,4 +51,17 @@ class TrackMatcherTest {
         val score = TrackMatcher.score(query, slowed)
         assertTrue("Expected low score for slowed+reverb, got $score", score < 0.65f)
     }
+
+    @Test
+    fun keepsOtherScriptsWhole() {
+        assertEquals("사랑했나봐", TrackMatcher.core("사랑했나봐 (Official Video)"))
+        assertEquals("ガラス", TrackMatcher.core("ガラス"))
+        assertEquals("तुम ही हो", TrackMatcher.core("तुम ही हो"))
+        assertEquals("deja vu", TrackMatcher.core("Déjà Vu"))
+    }
+
+    @Test
+    fun anyDashBeforeARemasterIsCutOff() {
+        for (dash in listOf("-", "\u2013", "\u2014")) assertEquals("paper lanterns", TrackMatcher.core("Paper Lanterns $dash Remastered 2011"))
+    }
 }

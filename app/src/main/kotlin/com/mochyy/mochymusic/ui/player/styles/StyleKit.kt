@@ -867,6 +867,7 @@ fun StyleStage(
     // a new song's tones fade in rather than snap, read only while drawing so the fade repaints the background without recomposing the style
     val played = androidx.compose.animation.animateColorAsState(tones.played, tween(ToneFadeMs), label = "playedTone")
     val remaining = androidx.compose.animation.animateColorAsState(tones.remaining, tween(ToneFadeMs), label = "remainingTone")
+    val morph = LocalPlayerMorph.current
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
         Box(
@@ -875,8 +876,9 @@ fun StyleStage(
                 .then(
                     if (background != null) Modifier else Modifier.drawBehind {
                         val split = splits[landscape]
-                        if (split == null) drawRect(played.value)
-                        else drawSplit(played.value, remaining.value, vertical = !landscape, boundary = split())
+                        val shown = morph?.ground() ?: 1f
+                        if (split == null) drawRect(played.value, alpha = shown)
+                        else drawSplit(played.value.copy(alpha = shown), remaining.value.copy(alpha = shown), vertical = !landscape, boundary = split())
                     }
                 ),
         ) {

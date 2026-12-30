@@ -10,8 +10,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.tween as loopTween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -70,6 +69,10 @@ import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.PlayerHorizontalPadding
 import com.mochyy.mochymusic.ui.component.SeekBarExpandSpring
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.utils.makeTimeString
 import com.mochyy.mochymusic.ui.utils.rubberBand
 import kotlinx.coroutines.delay
@@ -264,7 +267,7 @@ fun PlayerProgressSlider(
                     style = seekBarStyle,
                     fractionProvider = { fill.fraction },
                     activeColor = barActiveColor,
-                    inactiveColor = Color.White.copy(alpha = 0.24f),
+                    inactiveColor = BarRest,
                     animateWave = transportState.isPlaying,
                     active = held,
                     loading = showBuffering,
@@ -337,7 +340,7 @@ internal fun SeekBarStill(fraction: Float, elapsed: String, remaining: String, m
             style = seekBarStyle,
             fraction = fraction,
             activeColor = Color.White,
-            inactiveColor = Color.White.copy(alpha = 0.24f),
+            inactiveColor = BarRest,
             animateWave = false,
             modifier = Modifier
                 .fillMaxWidth()
@@ -383,7 +386,7 @@ private fun Modifier.timeLift(expand: State<Float>, pivotX: Float, stretched: ()
 
 // a drag past either end pulls the bar this far at most, then it springs back with a bounce on letting go
 private val SeekStretchMax = 26.dp
-private val SeekStretchBack = spring<Float>(dampingRatio = 0.45f, stiffness = 420f)
+private val SeekStretchBack by curved(MotionGroup.TAPS) { spring<Float>(dampingRatio = 0.45f, stiffness = 420f) }
 
 // the finger past an end stretches the bar out after it, a little thinner like a band pulled tight
 private fun Modifier.seekStretch(
@@ -436,6 +439,9 @@ private fun Modifier.seekStretch(
 private val TimeDrop = 4.dp
 private const val TimeGrow = 0.1f
 private const val TimeRestAlpha = 0.85f
+
+// the part of the bar that hasn't played yet
+private val BarRest = Color.White.copy(alpha = 0.34f)
 
 // the player has caught up once it reports within this of where the seek went
 private const val SeekLandedMs = 1_500L
@@ -530,7 +536,7 @@ private fun LoadingLabel(style: TextStyle, color: Color) {
                 initialValue = 0.15f,
                 targetValue = 1f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 520),
+                    animation = loopTween(durationMillis = 520),
                     repeatMode = RepeatMode.Reverse,
                     initialStartOffset = StartOffset(index * 170),
                 ),

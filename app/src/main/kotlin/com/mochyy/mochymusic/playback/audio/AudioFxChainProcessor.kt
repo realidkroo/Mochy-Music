@@ -97,6 +97,8 @@ class AudioFxChainProcessor(
             if (AudioStage.Loudness in route && AudioStage.Loudness !in bypassed && (activeMask and BitLoudness) != 0) loudness.flush()
             if (AudioStage.EightD in route && AudioStage.EightD !in bypassed && (activeMask and BitEightD) != 0) eightD.flush()
             eq.routeBypassed = AudioStage.Equalizer in route
+            mixer.routeBypassed = AudioStage.Mixer in route
+            stage.routeBypassed = AudioStage.Sims in route
             bypassed = route
         }
         var cur = inputBuffer

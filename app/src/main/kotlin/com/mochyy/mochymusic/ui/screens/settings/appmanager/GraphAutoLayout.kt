@@ -1,10 +1,11 @@
-// the tidy layout: the core spine down the left, then one column per step away from the packs, each node's branch stacked under it in port order so no two cables cross
+// the tidy layout: the core spine down the left, a column per step away from the packs with each node's branch stacked in port order, then the sound's chain on the right
 
 package com.mochyy.mochymusic.ui.screens.settings.appmanager
 
 import com.mochyy.mochymusic.modules.graph.AppGraph
 import com.mochyy.mochymusic.modules.graph.GraphRules
 import com.mochyy.mochymusic.modules.graph.NodeKind
+import com.mochyy.mochymusic.modules.graph.SignalNodes
 import com.mochyy.mochymusic.modules.graph.Slot
 import com.mochyy.mochymusic.modules.graph.SlotView
 import com.mochyy.mochymusic.modules.graph.Spot
@@ -23,6 +24,8 @@ internal object GraphAutoLayout {
         val rows = view?.rows?.size ?: 0
         val card = when {
             slot.switchOnly -> 112f
+            // folded out, the card is only its title
+            view?.split == true && rows > 0 -> 66f
             rows <= 0 -> 110f
             rows == 1 -> 114f
             rows == 2 -> 164f
@@ -35,24 +38,25 @@ internal object GraphAutoLayout {
     private fun heightOf(id: String, slots: Map<Slot, SlotView>): Float {
         Slot.fromNodeId(id)?.let { return slotHeight(it, slots[it]) }
         val (slot, source) = SplitNodes.parse(id) ?: return 110f
-        if (SplitNodes.isAudio(id)) return 316f
         if (SplitNodes.isSource(id)) return 84f
         val options = slots[slot]?.qualities?.get(source)?.options?.size ?: 0
         return 72f + options * 42f
     }
 
     /** [moved] holds the spots people dragged nodes to, which always win */
-    fun spots(graph: AppGraph, slots: Map<Slot, SlotView>, moved: Map<String, Spot>, wide: Boolean): Map<String, Spot> {
+    fun spots(graph: AppGraph, slots: Map<Slot, SlotView>, moved: Map<String, Spot>, wide: Boolean, signal: SignalShape = SignalShape()): Map<String, Spot> {
         val index = graph.nodes.withIndex().associate { it.value.id to it.index }
         val fixed = setOf(NodeKind.User, NodeKind.Mode, NodeKind.Packs)
+        val branches = graph.nodes.filter { it.kind !in fixed && !SignalNodes.contains(it.id) }
         // what each node feeds: child slots first in their port order, then a split slot's sources in stack order
-        val fed = graph.nodes
-            .filter { it.kind !in fixed }
+        val fed = branches
             .groupBy { GraphRules.feederOf(it.id)?.first }
             .mapValues { (_, nodes) -> nodes.sortedWith(compareBy({ it.slot?.ordinal ?: Int.MAX_VALUE }, { index[it.id] })).map { it.id } }
 
         val out = LinkedHashMap<String, Spot>()
+        var deepest = 1
         fun place(id: String, depth: Int, top: Float): Float {
+            deepest = maxOf(deepest, depth)
             out[id] = Spot(FirstColumn + (depth - 1) * ColumnStep, top)
             var bottom = top + heightOf(id, slots)
             var childTop = top
@@ -67,8 +71,8 @@ internal object GraphAutoLayout {
         var y = 40f
         for (id in fed[GraphRules.PacksId].orEmpty()) y = place(id, 1, y) + Gap
         // a child left behind when its parent was deleted still gets a spot, under everything else
-        for (node in graph.nodes) {
-            if (node.kind in fixed || node.id in out) continue
+        for (node in branches) {
+            if (node.id in out) continue
             out[node.id] = Spot(FirstColumn, y)
             y += heightOf(node.id, slots) + Gap
         }
@@ -79,6 +83,9 @@ internal object GraphAutoLayout {
         out[GraphRules.UserId] = Spot(Left, spineTop)
         out[GraphRules.ModeId] = Spot(Left, spineTop + 150f)
         out[GraphRules.PacksId] = Spot(Left, spineTop + 296f)
+
+        // one column past everything else, level with the stream node it carries on from
+        out += SignalLayout.spots(graph, FirstColumn + deepest * ColumnStep, out[Slot.Stream.nodeId]?.y ?: 40f, signal)
 
         moved.forEach { (id, spot) -> if (id in out) out[id] = spot }
         return out

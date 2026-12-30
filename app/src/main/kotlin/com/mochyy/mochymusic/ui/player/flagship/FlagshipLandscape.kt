@@ -10,7 +10,6 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -104,7 +103,6 @@ import coil3.toBitmap
 import com.mochyy.mochymusic.LocalAppContentObscured
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.constants.BlurStrengthPxKey
 import com.mochyy.mochymusic.constants.PlayerBackgroundStyle
 import com.mochyy.mochymusic.constants.PlayerCoverStyle
@@ -117,8 +115,11 @@ import com.mochyy.mochymusic.ui.component.glassNodeHasContent
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.ui.component.rememberCoverBlurAvailable
 import com.mochyy.mochymusic.ui.component.rememberProgressiveBlur
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.BackdropBlurTransformation
 import com.mochyy.mochymusic.ui.player.CarouselCrossfade
+import com.mochyy.mochymusic.ui.player.ButtonFill
+import com.mochyy.mochymusic.ui.player.ButtonLit
 import com.mochyy.mochymusic.ui.player.CarouselPictures
 import com.mochyy.mochymusic.ui.player.LikeBurstState
 import com.mochyy.mochymusic.ui.player.LikeSlot
@@ -790,7 +791,7 @@ private fun BoxScope.LandscapeBackdrop(
         }
     }
 
-    // for full cover, copy and mirror the blurred cover across its right seam like portrait's CoverReflection + CoverVeil
+    // for full cover, copy and mirror the blurred cover across its right seam like portrait's CoverReflection and CoverMelt
     if (fullCover && !onTv && thumbnailUrl != null) {
         Box(
             modifier = Modifier
@@ -1204,7 +1205,7 @@ private fun BoxScope.LandscapeCoverFrost(
     val progressiveEnabled = rememberProgressiveBlur()
     val (blurStrengthPx) = rememberPreference(BlurStrengthPxKey, defaultValue = 25f)
     val smooth = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        LocalBlurQuality.current == BlurQuality.HIGH &&
+        LocalBlurQuality.current.growsBlur &&
         progressiveEnabled
     val radiusPx = with(LocalDensity.current) { LandscapeFrostRadius.toPx() }
     val frostStart = (coverWidth * (1f - fadeShare - LandscapeFrostLead)).coerceAtLeast(0.dp)
@@ -1311,7 +1312,7 @@ private fun BoxScope.LyricsBand(
     val blurShown by remember { derivedStateOf { glassState != null && pageProgress() > 0.001f && retractProgress() < 0.995f } }
     if (blurShown && glassState != null) {
         val smooth = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            LocalBlurQuality.current == BlurQuality.HIGH &&
+            LocalBlurQuality.current.growsBlur &&
             rememberProgressiveBlur()
         var position by remember { mutableStateOf(Offset.Zero) }
         DownscaledBlur(
@@ -1430,7 +1431,7 @@ private fun CoverButtons(
         PressScaleActionButton(
             icon = if (liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
             tint = Color.White,
-            containerColor = Color.White.copy(alpha = if (liked) 0.3f else 0.18f),
+            containerColor = if (liked) ButtonLit else ButtonFill,
             size = ButtonSize,
             onClick = { likeBurst.likeFromButton(LikeSlot.PLAYER, liked, connection::toggleLike) },
             modifier = Modifier
@@ -1441,7 +1442,7 @@ private fun CoverButtons(
         PressScaleActionButton(
             icon = R.drawable.expand_less,
             tint = Color.White,
-            containerColor = Color.White.copy(alpha = 0.18f),
+            containerColor = ButtonFill,
             size = ButtonSize,
             onClick = onChevron,
             modifier = Modifier

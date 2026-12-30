@@ -18,7 +18,8 @@ object BlurEffectCache {
         tileMode: Shader.TileMode = Shader.TileMode.CLAMP,
         allowLargeRadius: Boolean = false,
     ): RenderEffect? {
-        if (com.mochyy.mochymusic.ui.theme.LookTheme.noBlur || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || radius <= 0.5f) {
+        // asked this way round so a radius that isn't a number (something 0 wide divided by itself) means no blur, rounding one crashes
+        if (com.mochyy.mochymusic.ui.theme.LookTheme.noBlur || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !(radius > 0.5f)) {
             return null
         }
 
@@ -50,7 +51,7 @@ object BlurEffectCache {
         radius: Float,
         tileMode: Shader.TileMode = Shader.TileMode.CLAMP,
     ): RenderEffect? {
-        if (!com.mochyy.mochymusic.ui.utils.AppMotion.elementBlur || radius <= 0.5f) return null
+        if (!com.mochyy.mochymusic.ui.utils.AppMotion.elementBlur || !(radius > 0.5f)) return null
         val snapped = when {
             radius <= 16f -> (radius / 2f).roundToInt().coerceAtLeast(1) * 2f
             radius <= 32f -> (radius / 4f).roundToInt().coerceAtLeast(4) * 4f
@@ -82,7 +83,7 @@ object BlurEffectCache {
         radius: Float,
         tileMode: Shader.TileMode = Shader.TileMode.CLAMP
     ): android.graphics.RenderEffect? {
-        if (com.mochyy.mochymusic.ui.theme.LookTheme.noBlur || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || radius <= 0.5f) {
+        if (com.mochyy.mochymusic.ui.theme.LookTheme.noBlur || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !(radius > 0.5f)) {
             return null
         }
 
