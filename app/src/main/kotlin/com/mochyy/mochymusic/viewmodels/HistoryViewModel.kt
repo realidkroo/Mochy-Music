@@ -20,6 +20,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -59,9 +60,9 @@ constructor(
                 // all of it, not just the newest plays: the search, the totals and play all cover the whole history
                 database
                     .events()
-                    .map { events ->
+                    .combine(com.mochyy.mochymusic.importer.NavidromeAccess.hidden) { events, hidden ->
                         events
-                            .filter { !hideVideoSongs || !it.song.song.isVideo }
+                            .filter { it.song.id !in hidden && (!hideVideoSongs || !it.song.song.isVideo) }
                             // one group per day, newest first, each headed by its own date
                             .groupBy { it.event.timestamp.toLocalDate() }
                             .toSortedMap(compareByDescending { it })

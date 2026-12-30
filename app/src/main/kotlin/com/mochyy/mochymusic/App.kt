@@ -152,6 +152,11 @@ class App : Application(), SingletonImageLoader.Factory {
         initializeStaticHooks()
         observeSettingsChanges()
 
+        if (isMainProcess(this)) applicationScope.launch(Dispatchers.IO) {
+            com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
+            com.mochyy.mochymusic.importer.NavidromeAccess.observe(this@App, musicDatabase.get())
+        }
+
         // potoken webview and innertubex both boot on demand when a song actually needs them, keeping ~80 mb of chromium and quackjs out of startup and background ram
 
         applicationScope.launch(Dispatchers.IO) {
@@ -348,13 +353,17 @@ class App : Application(), SingletonImageLoader.Factory {
         com.mochyy.mochymusic.utils.AppMemory.onTrimMemory(this, level, applicationScope)
     }
 
+    @OptIn(coil3.annotation.ExperimentalCoilApi::class)
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         val tv = isTelevision()
         val lowRam = tv || isLowRamDevice()
         val defaultDiskCacheMb = if (tv) 128 else 512
         return ImageLoader.Builder(this).apply {
             components {
-                add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = { com.mochyy.mochymusic.utils.LanAwareCallFactory(AppProxy.sharedClient) }))
+                add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(
+                    callFactory = { com.mochyy.mochymusic.utils.LanAwareCallFactory(AppProxy.sharedClient) },
+                    cacheStrategy = { com.mochyy.mochymusic.utils.NavidromeCoverCacheStrategy },
+                ))
                 add(SvgDecoder.Factory())
                 add(com.mochyy.mochymusic.utils.NavidromeCoverArtInterceptor)
                 add(com.mochyy.mochymusic.utils.ImageRetry)

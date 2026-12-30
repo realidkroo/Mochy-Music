@@ -1725,6 +1725,9 @@ interface DatabaseDao {
     @Query("SELECT * FROM song WHERE id LIKE 'svc:navidrome:%' AND (localUri IS NULL OR localUri = '')")
     fun unlinkedNavidromeSongs(): List<Song>
 
+    @Query("SELECT id FROM song WHERE id LIKE 'svc:navidrome:%' AND NOT isLocal AND NOT isDownloaded AND (localUri IS NULL OR localUri = '')")
+    fun remoteNavidromeSongIds(): List<String>
+
     @Query("SELECT id FROM song WHERE id LIKE 'svc:navidrome:%' AND localUri IS NOT NULL AND localUri != ''")
     fun navidromeLocalFileSongIds(): Flow<List<String>>
 

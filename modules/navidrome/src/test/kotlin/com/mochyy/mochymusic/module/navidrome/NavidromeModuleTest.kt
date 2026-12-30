@@ -252,4 +252,30 @@ class NavidromeModuleTest {
         // Non-Navidrome URLs are ignored
         assertEquals(null, mod.refreshCoverArtUrl("https://i.ytimg.com/vi/abc/hqdefault.jpg"))
     }
+
+    @Test
+    fun `uncached song checks distinguish permissions from expired login or an invalid reply`() = runBlocking {
+        var reply = jsonOk(""""song":{"id":"track"}""")
+        val host = FakeHost { reply }
+        val mod = NavidromeModule().apply { attach(host) }
+        mod.onSignInHeader(
+            ServiceHeaders.NAVIDROME_CREDENTIALS,
+            """{"url":"https://music.example.com","username":"alice","password":"test"}""",
+            "",
+        )
+        assertTrue(mod.verifyAccount() is AccountState.SignedIn)
+        assertEquals(true, mod.canAccessSong("track"))
+        for (code in listOf(50, 70, 40, 0)) {
+            reply = HttpResponse(200, """{"subsonic-response":{"status":"failed","error":{"code":$code}}}""".toByteArray())
+            assertEquals(if (code == 50 || code == 70) false else null, mod.canAccessSong("track"))
+        }
+        reply = HttpResponse(503, ByteArray(0))
+        assertEquals(null, mod.canAccessSong("track"))
+        reply = jsonOk(""""song":{"id":"other"}""")
+        assertEquals(null, mod.canAccessSong("track"))
+        reply = jsonOk(""""song":{"id":"track"}""")
+        assertEquals(true, mod.canAccessSong("track"))
+        mod.signOut()
+        assertEquals(null, mod.canAccessSong("track"))
+    }
 }

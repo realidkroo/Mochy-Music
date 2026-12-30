@@ -261,28 +261,28 @@ class NavidromeModule : SourceModule, ServiceIntegrationModule, LyricsModule, Mo
     private var serverUrl: String?
         get() = host.storage.get(KeyServerUrl)
         set(value) {
-            cachedCoverPrefix = null
+            trimMemory()
             host.storage.set(KeyServerUrl, value?.let(::normalizeServerUrl)?.takeIf { it.isNotBlank() })
         }
 
     private var username: String?
         get() = host.storage.get(KeyUsername)
         set(value) {
-            cachedCoverPrefix = null
+            trimMemory()
             host.storage.set(KeyUsername, value?.trim()?.takeIf { it.isNotBlank() })
         }
 
     private var password: String?
         get() = host.storage.get(KeyPassword)
         set(value) {
-            cachedCoverPrefix = null
+            trimMemory()
             host.storage.set(KeyPassword, value?.takeIf { it.isNotEmpty() })
         }
 
     private var authMode: String
         get() = host.storage.get(KeyAuthMode) ?: AuthToken
         set(value) {
-            cachedCoverPrefix = null
+            trimMemory()
             host.storage.set(KeyAuthMode, value)
         }
 
@@ -500,6 +500,30 @@ class NavidromeModule : SourceModule, ServiceIntegrationModule, LyricsModule, Mo
                 sampleRateHz = if (qualityPick == OptionRaw || qualityPick == OptionFlac) matched.sampleRateHz else null,
             ),
         )
+    }
+
+    /** A failed connection, expired login or malformed reply tells us nothing about a song's visibility. */
+    fun canAccessSong(songId: String): Boolean? {
+        if (songId.isBlank() || accountState() !is AccountState.SignedIn) return null
+        val result = callSubsonic("getSong", mapOf("id" to songId))
+        val payload = result.payload ?: return null
+        return when {
+            result.ok && payload.obj("song")?.str("id") == songId -> true
+            payload.str("status") == "failed" && payload.obj("error")?.int("code") in setOf(50, 70) -> false
+            else -> null
+        }
+    }
+
+    /** Bulk positive matches save a getSong call per track. Absence from a page never implies denial. */
+    fun visibleSongIds(offset: Int, size: Int): List<String>? {
+        if (accountState() !is AccountState.SignedIn) return null
+        val result = callSubsonic("search3", mapOf(
+            "query" to "", "songOffset" to offset.toString(), "songCount" to size.toString(),
+            "artistCount" to "0", "albumCount" to "0",
+        ))
+        if (!result.ok) return null
+        val page = result.payload?.obj("searchResult3") ?: return null
+        return (page["song"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("id") }
     }
 
     private fun fetchSongById(songId: String): CachedSong? {

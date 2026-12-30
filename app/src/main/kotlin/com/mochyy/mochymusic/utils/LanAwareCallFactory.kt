@@ -43,6 +43,16 @@ internal class LanAwareCallFactory(
         override fun execute(): Response {
             check(executed.compareAndSet(false, true)) { "Already Executed" }
             if (cancelled.get()) throw IOException("Canceled")
+            // The LAN transport has no HTTP cache. A Coil disk-only miss must never reach the server.
+            if (request.cacheControl.onlyIfCached) {
+                return Response.Builder()
+                    .request(request)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(504)
+                    .message("Unsatisfiable Request (only-if-cached)")
+                    .body(ByteArray(0).toResponseBody())
+                    .build()
+            }
             val headers = buildMap {
                 for (i in 0 until request.headers.size) {
                     put(request.headers.name(i), request.headers.value(i))

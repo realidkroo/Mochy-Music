@@ -467,9 +467,11 @@ private fun SearchBrowseContent(
 ) {
     val localGenres by hiltViewModel<com.mochyy.mochymusic.viewmodels.LocalGenresViewModel>().genres.collectAsState()
     val navidromeVm: com.mochyy.mochymusic.viewmodels.NavidromeViewModel = hiltViewModel()
-    val navidromeSignedIn by navidromeVm.isSignedIn.collectAsState()
+    val accountVersion by navidromeVm.accountVersion.collectAsState()
+    val navidromeSignedIn = remember(accountVersion) { navidromeVm.signedIn() }
     val navidromeGenres by navidromeVm.genres.collectAsState()
-    LaunchedEffect(navidromeSignedIn) {
+    LaunchedEffect(accountVersion) {
+        navidromeVm.prepareBrowse(accountVersion)
         if (navidromeSignedIn) navidromeVm.loadGenres()
     }
     val bottomInset = LocalPlayerAwareWindowInsets.current

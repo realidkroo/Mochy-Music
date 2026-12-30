@@ -105,7 +105,9 @@ constructor(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val playlistSongs: StateFlow<List<PlaylistSong>> =
         combine(
-            database.playlistSongs(playlistId),
+            database.playlistSongs(playlistId).combine(com.mochyy.mochymusic.importer.NavidromeAccess.hidden) { songs, hidden ->
+                if (hidden.isEmpty()) songs else songs.filterNot { it.song.id in hidden }
+            },
             context.dataStore.data
                 .map {
                     Triple(

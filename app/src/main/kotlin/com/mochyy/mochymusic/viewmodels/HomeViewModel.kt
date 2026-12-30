@@ -39,6 +39,7 @@ import com.mochyy.mochymusic.db.entities.Album
 import com.mochyy.mochymusic.db.entities.LocalItem
 import com.mochyy.mochymusic.db.entities.Playlist
 import com.mochyy.mochymusic.db.entities.Song
+import com.mochyy.mochymusic.importer.NavidromeAccess
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.db.entities.SpeedDialItem
 import com.mochyy.mochymusic.extensions.filterVideoSongs
@@ -234,7 +235,7 @@ class HomeViewModel @Inject constructor(
     val allYtItems = MutableStateFlow<List<CatalogItem>>(emptyList())
 
     val lastPlayedSong = database.recentEvents(1)
-        .map { it.firstOrNull()?.song?.toMediaMetadata() }
+        .combine(NavidromeAccess.hidden) { events, hidden -> events.firstOrNull { it.song.id !in hidden }?.song?.toMediaMetadata() }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
 
@@ -580,7 +581,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun loadRecentHistory() {
-        recentHistorySongs.value = database.recentEvents(15).first().map { it.song }.distinctBy { it.id }
+        recentHistorySongs.value = database.recentEvents(15).first().map { it.song }.filterNot { it.id in NavidromeAccess.hidden.value }.distinctBy { it.id }
     }
 
     private suspend fun loadAllTimeHits() {
@@ -1075,6 +1076,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun loadNavidromeHomeShelves() {
+        val version = ServiceIntegrationBackend.stateVersion.value
         val offlineMode = context.dataStore.get(OfflineModeKey, false)
         val nav = ServiceIntegrationBackend.module(com.mochyy.mochymusic.module.ServiceIds.NAVIDROME)
             as? com.mochyy.mochymusic.module.navidrome.NavidromeModule
@@ -1088,9 +1090,11 @@ class HomeViewModel @Inject constructor(
             val recent = async(Dispatchers.IO) { runCatching { nav.albumList("recent", size = 12) }.getOrDefault(emptyList()) }
             val frequent = async(Dispatchers.IO) { runCatching { nav.albumList("frequent", size = 12) }.getOrDefault(emptyList()) }
             val newest = async(Dispatchers.IO) { runCatching { nav.albumList("newest", size = 12) }.getOrDefault(emptyList()) }
-            navidromeRecentAlbums.value = recent.await()
-            navidromeFrequentAlbums.value = frequent.await()
-            navidromeNewestAlbums.value = newest.await()
+            val shelves = Triple(recent.await(), frequent.await(), newest.await())
+            if (version != ServiceIntegrationBackend.stateVersion.value) return@coroutineScope
+            navidromeRecentAlbums.value = shelves.first
+            navidromeFrequentAlbums.value = shelves.second
+            navidromeNewestAlbums.value = shelves.third
         }
     }
 
@@ -1440,9 +1444,9 @@ class HomeViewModel @Inject constructor(
                 .collect { finishedWithSongs -> if (finishedWithSongs) refresh() }
         }
 
-        // local-only fork: skip restoring cached online feeds and skip online auto-sync
+        // Rebuild the one-shot Home rows when the current account gains or loses access.
         viewModelScope.launch(Dispatchers.IO) {
-            load()
+            NavidromeAccess.hidden.collect { load() }
         }
 
         // use Navidrome account first when signed in, falling back to local profile username or Guest/Offline when logged out
