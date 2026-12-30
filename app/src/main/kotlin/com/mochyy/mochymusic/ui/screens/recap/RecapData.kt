@@ -71,6 +71,15 @@ data class RecapArtist(
     /** The song by this artist played the most in the period. */
     val topSong: RecapSong?,
 )
+@Immutable
+data class RecapAlbum(
+    val id: String,
+    val title: String,
+    val artistName: String,
+    val thumbnailUrl: String?,
+    val playTimeMs: Long,
+    val plays: Int,
+)
 
 // the one day a single song got played the most, if it's at least a few times
 @Immutable
@@ -115,12 +124,14 @@ class ListeningStats(
     // the period before this one, null when nothing was played then; partial means only up to the same day
     val previousTotalMs: Long? = null,
     val previousIsPartial: Boolean = false,
+    val topAlbums: List<RecapAlbum> = emptyList(),
 ) {
     val isEmpty: Boolean get() = plays == 0
 
     companion object {
         const val MaxSongs = 20
         const val MaxArtists = 25
+        const val MaxAlbums = 20
     }
 }
 
@@ -285,9 +296,26 @@ internal object RecapRepository {
 
         val perArtist = LinkedHashMap<String, ArtistAcc>()
         val albums = HashSet<String>()
+        class AlbumAcc(val id: String, val title: String, val artistName: String, var thumb: String?) {
+            var ms = 0L
+            var plays = 0
+        }
+
+        val perAlbum = LinkedHashMap<String, AlbumAcc>()
         for (s in allSongs) {
             val song = songs[s.id] ?: continue
             song.song.albumId?.let { albums += it }
+            val albumId = song.album?.id ?: song.song.albumId
+            val albumTitle = (song.album?.title ?: song.song.albumName)?.trim()
+            if (albumId != null && !albumTitle.isNullOrBlank()) {
+                val albumArtist = song.artists.firstOrNull()?.name?.trim()?.takeIf { it.isNotEmpty() } ?: RecapStrings.unknownArtist()
+                val albumThumb = (song.album?.thumbnailUrl ?: song.song.thumbnailUrl)?.takeIf { it.isNotBlank() }
+                val acc = perAlbum.getOrPut(albumId) { AlbumAcc(albumId, albumTitle, albumArtist, albumThumb) }
+                if (acc.thumb == null) acc.thumb = albumThumb
+                acc.ms += s.playTimeMs
+                acc.plays += s.plays
+            }
+
             song.artists.distinctBy { it.name.trim().lowercase() }.forEach { artist ->
                 val key = artist.name.trim().lowercase()
                 if (key.isEmpty()) return@forEach
@@ -312,8 +340,22 @@ internal object RecapRepository {
                     topSong = top,
                 )
             }
+        val topAlbums = perAlbum.values
+            .sortedWith(compareByDescending<AlbumAcc> { it.plays }.thenByDescending { it.ms })
+            .take(ListeningStats.MaxAlbums)
+            .map { a ->
+                RecapAlbum(
+                    id = a.id,
+                    title = a.title,
+                    artistName = a.artistName,
+                    thumbnailUrl = a.thumb,
+                    playTimeMs = a.ms,
+                    plays = a.plays,
+                )
+            }
 
         return ListeningStats(
+            topAlbums = topAlbums,
             range = range,
             totalMs = total,
             plays = events.size,
@@ -364,6 +406,7 @@ private fun ListeningStats.withExtras(
     }
 
     return ListeningStats(
+        topAlbums = topAlbums,
         range = range,
         totalMs = totalMs,
         plays = plays,
