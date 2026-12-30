@@ -228,8 +228,21 @@ class Preloader(
         val found = foundStreams.remove(mediaId)?.takeIf { it.fresh && (it.saved || !onlySaved) } ?: return null
         if (OfflineMode.isOn || !AppRoutes.isLive(Slot.Stream)) return null
         val failed = host.recentFailures(mediaId)
-        val first = sourceModules.order.value.firstOrNull { it !in failed && sourceModules.isUsableForStream(it) }
-        return found.route.takeIf { it.module.info.id == first }
+        val id = found.route.module.info.id
+        if (id in failed || !sourceModules.isUsableForStream(id)) return null
+        val askedBefore = answers[mediaId].orEmpty()
+        val ahead = sourceModules.order.value
+            .takeWhile { it != id }
+            .filter { it !in failed && sourceModules.isUsableForStream(it) }
+        if (SourceModules.YouTubeId in ahead) return null
+        // reuse #2/#3 hits only when every active module ahead already missed cleanly
+        val higherAllMissed = ahead.all {
+            val ans = askedBefore[it]
+            ans is SourceModules.Answer.NotFound ||
+                ans is SourceModules.Answer.Unavailable ||
+                ans is SourceModules.Answer.Unplayable
+        }
+        return found.route.takeIf { higherAllMissed }
     }
 
     /** a song the user just picked: its first seconds, when it starts on youtube; it carries on when the caller stops waiting */
