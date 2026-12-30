@@ -40,4 +40,20 @@ class ProviderRaceTest {
         assertEquals("preferred", winner)
         assertNull(firstPlayable(answers, 20, 0) { _, value -> value.takeIf { false } })
     }
+
+    @Test
+    fun fastLowerProviderDoesNotPreemptHigherProviderWithinFullBudget() = runBlocking {
+        val first = CompletableDeferred<String>()
+        val answers = mapOf("first" to first, "fast" to CompletableDeferred("ok"))
+        val winner = firstPlayable(answers, 2_000, 2_000) { id, _ ->
+            if (id == "fast") {
+                Thread {
+                    Thread.sleep(600)
+                    first.complete("ok")
+                }.start()
+            }
+            id
+        }
+        assertEquals("first", winner)
+    }
 }

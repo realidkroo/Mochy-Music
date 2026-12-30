@@ -285,7 +285,8 @@ class SourceModules @Inject constructor(
         }.toMap()
         try {
             val budget = ProviderWait.ms
-            val winner = firstPlayable(answers, budget, if (slot == Slot.Stream) 550L else budget) { id, result ->
+            // fast lower modules still fall back at deadline, while higher modules keep the full wait budget
+            val winner = firstPlayable(answers, budget, budget) { id, result ->
                 val module = module(id) ?: return@firstPlayable null
                 val safe = (result as? ResolveResult.Found)?.let {
                     ModuleUrlGuard.sanitizeStream(it.stream, registry.reachOf(id))
