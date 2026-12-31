@@ -255,7 +255,7 @@ private fun PhoneProfile(
                 textModifier = if (morphState != null) {
                     Modifier.onPlaced { morphState.target.name = it }.landedOnly(morphState)
                 } else Modifier,
-                copyModifier = morphState?.let { Modifier.reveal(it, row = 1) } ?: Modifier,
+                copyModifier = morphState?.let { Modifier.landedOnly(it) } ?: Modifier,
                 onNameLayout = if (morphState != null) { { morphState.target.nameLayout = it } } else null,
             )
         }

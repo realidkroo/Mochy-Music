@@ -144,7 +144,8 @@ internal class ProfileMorphState(private val scope: CoroutineScope, startOpen: B
 
     // only hides the id card's photo and name when flying copies are taking over
     val coversCard: Boolean
-        get() = expectFlyingTargets && (phase == ProfilePhase.Opening || phase == ProfilePhase.Open || phase == ProfilePhase.Closing)
+        get() = expectFlyingTargets && partsReady() &&
+            (phase == ProfilePhase.Opening || phase == ProfilePhase.Open || phase == ProfilePhase.Closing)
 
     // pauses idle mochy page motion while covered
     val holdsPage: Boolean get() = phase == ProfilePhase.Opening || phase == ProfilePhase.Open
@@ -405,7 +406,7 @@ private fun FlyingParts(
             modifier = Modifier
                 .widthIn(max = nameMaxWidth)
                 .graphicsLayer {
-                    flyText(state, state.name.value, state.card.name, state.card.nameLayout, state.target.name, state.target.nameLayout, state.flyingNameLayout, leadX = true)
+                    flyText(state, state.name.value, state.card.name, state.card.nameLayout, state.target.name, state.target.nameLayout, state.flyingNameLayout)
                 },
         )
         // dissolves the card number cleanly at takeoff since the social profile doesn't show usr#
@@ -453,7 +454,6 @@ private fun GraphicsLayerScope.flyText(
     toPart: LayoutCoordinates?,
     toLayout: TextLayoutResult?,
     ownLayout: TextLayoutResult?,
-    leadX: Boolean,
 ) {
     if (fromLayout == null || toLayout == null || ownLayout == null) {
         alpha = 0f
@@ -469,7 +469,7 @@ private fun GraphicsLayerScope.flyText(
     }
     val startScale = fromSize.toPx() * state.pageScale / toSize.toPx()
     val scale = lerpF(startScale, 1f, t)
-    translationX = lerpF(from.x, to.x, if (leadX) lead(t) else t)
+    translationX = lerpF(from.x, to.x, t)
     translationY = lerpF(from.y, to.y, t) - ownLayout.firstBaseline * scale
     scaleX = scale
     scaleY = scale
