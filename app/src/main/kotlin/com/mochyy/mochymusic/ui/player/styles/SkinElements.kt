@@ -106,6 +106,7 @@ internal fun SkinButton(block: SkinBlock.Button, context: SkinContext, modifier:
             modifier = placed,
             active = on && picture == null && block.fill == null,
             picture = picture,
+            pictureTint = block.tint?.let(context::color),
         )
     }
     val kind = (block.target as? SkinTarget.Control)?.kind ?: ((block.target as? SkinTarget.Action)?.target as? ActionTarget.Control)?.kind
@@ -114,16 +115,6 @@ internal fun SkinButton(block: SkinBlock.Button, context: SkinContext, modifier:
     } else {
         button(modifier)
     }
-    StyleCircle(
-        icon = iconFor(block.target, on),
-        tones = tones,
-        size = block.size,
-        onClick = { run(block.target) },
-        modifier = modifier,
-        active = on && picture == null && block.fill == null,
-        picture = picture,
-        pictureTint = block.tint?.let(context::color),
-    )
 }
 
 /** a box, a circle, a pill or a line, filled with one colour or a gradient, or only outlined */
