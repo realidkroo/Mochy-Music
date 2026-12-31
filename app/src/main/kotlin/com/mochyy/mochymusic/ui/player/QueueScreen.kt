@@ -65,6 +65,7 @@ import com.mochyy.mochymusic.ui.component.SwipePlayNextColor
 import com.mochyy.mochymusic.ui.component.SwipeRemoveColor
 import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.models.QueueItemData
+import com.mochyy.mochymusic.ui.player.models.artistLine
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
@@ -733,7 +734,7 @@ private fun QueueSongRow(
             )
             if (item.artist.isNotBlank()) {
                 Text(
-                    text = item.artist,
+                    text = item.artistLine(),
                     fontSize = 13.sp,
                     lineHeight = 17.sp,
                     color = Color.White.copy(alpha = 0.6f),

@@ -44,6 +44,7 @@ import androidx.media3.common.Player
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.PlayerHorizontalPadding
 import com.mochyy.mochymusic.ui.component.BlurEffectCache
+import com.mochyy.mochymusic.ui.component.ShuffleHoldMenu
 import com.mochyy.mochymusic.ui.motion.MotionGroup
 import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.motion.tween
@@ -264,24 +265,26 @@ internal fun ExpandMenuOverlay(
                             val containerColor = if (isToggled) ButtonLit else ButtonFill
 
                             if (!fromLeft) label()
-                            PressScaleActionButton(
-                                icon = item.second,
-                                tint = iconTint,
-                                containerColor = containerColor,
-                                hasShadow = false,
-                                badgeText = if (action == PlayerMenuAction.REPEAT && repeatMode == Player.REPEAT_MODE_ONE) "1" else null,
-                                onClick = {
-                                    when (action) {
-                                        PlayerMenuAction.REPEAT,
-                                        PlayerMenuAction.SHUFFLE,
-                                        PlayerMenuAction.LIKE -> onAction(action)
-                                        else -> {
-                                            onDismiss()
-                                            onAction(action)
+                            ShuffleHoldMenu(enabled = action == PlayerMenuAction.SHUFFLE) {
+                                PressScaleActionButton(
+                                    icon = item.second,
+                                    tint = iconTint,
+                                    containerColor = containerColor,
+                                    hasShadow = false,
+                                    badgeText = if (action == PlayerMenuAction.REPEAT && repeatMode == Player.REPEAT_MODE_ONE) "1" else null,
+                                    onClick = {
+                                        when (action) {
+                                            PlayerMenuAction.REPEAT,
+                                            PlayerMenuAction.SHUFFLE,
+                                            PlayerMenuAction.LIKE -> onAction(action)
+                                            else -> {
+                                                onDismiss()
+                                                onAction(action)
+                                            }
                                         }
-                                    }
-                                },
-                            )
+                                    },
+                                )
+                            }
                             if (fromLeft) label()
                         }
                     }

@@ -1685,19 +1685,22 @@ private fun PlayerSheet(
                                 }
                                 if (queuePageMountedState.value) {
                                     val shuffleOn = transportStateHolder.value.shuffleModeEnabled
-                                    PressScaleActionButton(
-                                        icon = R.drawable.shuffle,
-                                        tint = if (shuffleOn) Color.White else Color.White.copy(alpha = 0.85f),
-                                        containerColor = if (shuffleOn) ButtonLit else ButtonFill,
-                                        onClick = {
-                                            playerHaptics.play(if (shuffleOn) com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_OFF else com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_ON)
-                                            playerConnection.toggleShuffle()
-                                        },
-                                        hasShadow = false,
+                                    com.mochyy.mochymusic.ui.component.ShuffleHoldMenu(
                                         modifier = Modifier.graphicsLayer {
                                             openOutFromChevron(queuePageProgressState.value, PageButtonStep.toPx())
                                         },
-                                    )
+                                    ) {
+                                        PressScaleActionButton(
+                                            icon = R.drawable.shuffle,
+                                            tint = if (shuffleOn) Color.White else Color.White.copy(alpha = 0.85f),
+                                            containerColor = if (shuffleOn) ButtonLit else ButtonFill,
+                                            onClick = {
+                                                playerHaptics.play(if (shuffleOn) com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_OFF else com.mochyy.mochymusic.ui.component.HapticCue.TOGGLE_ON)
+                                                playerConnection.toggleShuffle()
+                                            },
+                                            hasShadow = false,
+                                        )
+                                    }
                                 }
                             }
                             if (queuePageMountedState.value) {

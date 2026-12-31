@@ -42,6 +42,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.modules.skin.QueueTap
 import com.mochyy.mochymusic.modules.skin.SkinBlock
 import com.mochyy.mochymusic.ui.player.models.QueueItemData
+import com.mochyy.mochymusic.ui.player.models.artistLine
 import com.mochyy.mochymusic.ui.player.models.QueueState
 import com.mochyy.mochymusic.utils.makeTimeString
 
@@ -210,7 +211,7 @@ private fun QueueRow(
             )
             if (item.artist.isNotBlank()) {
                 Text(
-                    text = if (block.text.upper) item.artist.uppercase() else item.artist,
+                    text = item.artistLine().let { if (block.text.upper) it.uppercase() else it },
                     color = artistColor,
                     fontSize = block.text.size * 0.85f,
                     maxLines = 1,
@@ -555,7 +556,7 @@ private fun SkinTreeTrackRow(
             if (item.artist.isNotBlank()) {
                 val dur = if (block.times && item.duration > 0L) " [${makeTimeString(item.duration)}]" else ""
                 Text(
-                    text = (if (block.text.upper) item.artist.uppercase() else item.artist) + dur,
+                    text = (item.artistLine().let { if (block.text.upper) it.uppercase() else it }) + dur,
                     color = if (active) bgColor.copy(alpha = 0.8f) else artistColor,
                     fontSize = block.text.size * 0.82f,
                     maxLines = 1,
