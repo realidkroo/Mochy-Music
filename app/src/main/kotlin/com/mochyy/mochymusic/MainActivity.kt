@@ -1460,7 +1460,20 @@ class MainActivity : ComponentActivity() {
                                     val appContentObscured = remember(playerBottomSheetState) {
                                         derivedStateOf { playerBottomSheetState.progress > 0.001f }
                                     }
-                                    SharedTransitionLayout {
+                                    SharedTransitionLayout(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .glassRoot(
+                                                glassState,
+                                                isActive = {
+                                                    !com.mochyy.mochymusic.ui.theme.LookTheme.noBlur &&
+                                                        !hideAppChrome.value &&
+                                                        !isHiddenChromeRoute(navController.currentDestination?.route) &&
+                                                        // Keep the backdrop live while shared content moves through the transition overlay.
+                                                        (!glassState.hasBackdropContent || !chromeCapturePaused.value)
+                                                },
+                                            ),
+                                    ) {
                                     CompositionLocalProvider(
                                         LocalSharedTransitionScope provides this,
                                         LocalAppContentObscured provides appContentObscured,
@@ -1487,18 +1500,6 @@ class MainActivity : ComponentActivity() {
                                         Modifier
                                             .fillMaxSize()
                                             .windowInsetsPadding(WindowInsets.stableSystemBars.only(WindowInsetsSides.Horizontal))
-                                            // the zoom moves the whole layer without recording it again for every finger position
-                                            .glassRoot(
-                                                glassState,
-                                                isActive = {
-                                                    !com.mochyy.mochymusic.ui.theme.LookTheme.noBlur &&
-                                                        !hideAppChrome.value &&
-                                                        !isHiddenChromeRoute(navController.currentDestination?.route) &&
-                                                        // keep the same capture through the visible part of the swipe, including a reversed drag
-                                                        (!glassState.hasBackdropContent ||
-                                                            (!chromeCapturePaused.value && !this@SharedTransitionLayout.isTransitionActive))
-                                                },
-                                            )
                                             // pages slide while a column of places folds, and the glass over the strip they leave would have nothing to show
                                             .then(if (sidebarFold != null) Modifier.background(com.mochyy.mochymusic.ui.theme.LookTheme.background ?: Color.Black) else Modifier)
                                     ) {
