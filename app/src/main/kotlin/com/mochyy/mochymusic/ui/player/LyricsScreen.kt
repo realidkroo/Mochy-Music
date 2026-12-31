@@ -252,7 +252,8 @@ fun LyricsScreen(
     // hoisted once for the whole lyrics list so individual lyric rows don't each attach a preference collector
     val (romanizeAsMain) = rememberPreference(com.mochyy.mochymusic.constants.LyricsRomanizeAsMainKey, defaultValue = false)
 
-    LaunchedEffect(mediaMetadata?.id) {
+    val lyricsConfigVersion by viewModel.configVersion.collectAsState()
+    LaunchedEffect(mediaMetadata?.id, lyricsConfigVersion) {
         mediaMetadata?.let(viewModel::ensureLyricsLoaded)
     }
 

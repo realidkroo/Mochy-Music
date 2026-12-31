@@ -219,13 +219,15 @@ fun LyricsProviderSheet(onDismiss: () -> Unit) {
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val lyricsEntity by playerConnection.currentLyrics.collectAsState(initial = null)
     val sources by viewModel.sources.collectAsState()
+    val providerVersion by LyricsProviderRegistry.version.collectAsState()
+    val configVersion by viewModel.configVersion.collectAsState()
 
-    androidx.compose.runtime.LaunchedEffect(mediaMetadata?.id) {
+    androidx.compose.runtime.LaunchedEffect(mediaMetadata?.id, providerVersion, configVersion) {
         mediaMetadata?.let(viewModel::checkSources)
     }
 
     // Sources with lyrics first, in the order they would be preferred; then the rest.
-    val names = remember(sources) {
+    val names = remember(sources, providerVersion) {
         val rank = { state: LyricsMenuViewModel.SourceState? ->
             when (state) {
                 is LyricsMenuViewModel.SourceState.Available -> 0

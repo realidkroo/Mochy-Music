@@ -10,8 +10,10 @@ import com.mochyy.mochymusic.lyrics.LyricsHelper
 import com.mochyy.mochymusic.models.MediaMetadata
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 @HiltViewModel
@@ -22,11 +24,21 @@ constructor(
     // exposed so the lyrics screen can hand it to the translation helper which saves a finished translation against the sogn row
     val database: MusicDatabase,
 ) : ViewModel() {
-    private val requestedIds = mutableSetOf<String>()
+    val configVersion: StateFlow<Int> = lyricsHelper.configVersion
+
+    private val requestedIds = ConcurrentHashMap.newKeySet<String>()
+    private var requestedConfigVersion = -1
 
     fun ensureLyricsLoaded(mediaMetadata: MediaMetadata) {
         val id = mediaMetadata.id
-        if (!requestedIds.add(id)) return
+        val version = lyricsHelper.configVersion.value
+        synchronized(requestedIds) {
+            if (requestedConfigVersion != version) {
+                requestedIds.clear()
+                requestedConfigVersion = version
+            }
+            if (!requestedIds.add(id)) return
+        }
 
         viewModelScope.launch(Dispatchers.IO) {
             val existing = database.lyrics(id).first()
@@ -34,14 +46,18 @@ constructor(
             val staleSyllableSplit = existing != null &&
                 existing.provider in SyllableFixedProviders &&
                 com.mochyy.mochymusic.lyrics.LyricsUtils.isSyllableSplit(existing.lyrics)
-            // lyrics kept from a source the app no longer asks are fetched again from the ones it does
-            val retiredSource = existing != null && existing.provider in RetiredProviders
-            if (existing != null && existing.stillStands() && !staleSyllableSplit && !retiredSource) return@launch
+            // lyrics kept from a provider that is now disabled or paused are fetched again from active ones
+            val staleProvider = existing != null && lyricsHelper.shouldRefreshStored(existing)
+            if (existing != null && existing.stillStands() && !staleSyllableSplit && !staleProvider) return@launch
 
-            val lyricsWithProvider = lyricsHelper.getLyrics(mediaMetadata)
-            // nothing was asked (offline or packs still loading): allow retry next time and don't poison the 7-day miss cache
-            if (!com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(lyricsWithProvider)) {
-                requestedIds.remove(id)
+            val lyricsWithProvider = lyricsHelper.getLyrics(mediaMetadata, forceRefresh = existing != null)
+            // nothing was asked (offline or packs still loading), or active providers missed while valid lyrics exist
+            if (!lyricsHelper.shouldPersistResult(id, existing, lyricsWithProvider)) {
+                if (!LyricsHelper.shouldCache(lyricsWithProvider)) {
+                    synchronized(requestedIds) {
+                        if (requestedConfigVersion == version) requestedIds.remove(id)
+                    }
+                }
                 return@launch
             }
             database.query {
@@ -52,6 +68,3 @@ constructor(
 }
 
 private val SyllableFixedProviders = setOf("YouLyPlus")
-
-// sources taken out of the app; what they left in the lyrics cache is replaced the next time it's shown
-private val RetiredProviders = setOf("Paxsenix")

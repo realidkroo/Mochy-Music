@@ -567,10 +567,10 @@ constructor(
         if (OfflineMode.isOn) return
         lyricsLock.withLock {
             val stored = database.lyrics(songId).first()
-            if (stored?.stillStands() == true) return
+            if (stored != null && stored.stillStands() && !lyricsHelper.shouldRefreshStored(stored)) return
             val song = database.song(songId).first() ?: return
-            val found = runCatching { lyricsHelper.getLyrics(song.toMediaMetadata()) }.getOrNull() ?: return
-            if (!LyricsHelper.shouldCache(found)) return
+            val found = runCatching { lyricsHelper.getLyrics(song.toMediaMetadata(), forceRefresh = stored != null) }.getOrNull() ?: return
+            if (!lyricsHelper.shouldPersistResult(songId, stored, found)) return
             database.query { upsert(LyricsEntity.fromLookup(songId, found.lyrics, found.provider)) }
         }
     }

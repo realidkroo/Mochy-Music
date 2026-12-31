@@ -115,17 +115,22 @@ constructor(
 
     private val _sources = MutableStateFlow<Map<String, SourceState>>(emptyMap())
     val sources: StateFlow<Map<String, SourceState>> = _sources.asStateFlow()
+    val configVersion: StateFlow<Int> = lyricsHelper.configVersion
     private var sourcesJob: Job? = null
     private var sourcesFor: String? = null
+    private var sourcesConfigVersion: Int = -1
 
     // probes enabled, non-paused sources with bounded concurrency and reuses any already-cached Room lyrics so opening the picker doesn't flood volunteer servers
     fun checkSources(mediaMetadata: MediaMetadata) {
-        if (sourcesFor == mediaMetadata.id && _sources.value.isNotEmpty()) return
+        val currentVersion = lyricsHelper.configVersion.value
+        if (sourcesFor == mediaMetadata.id && sourcesConfigVersion == currentVersion && _sources.value.isNotEmpty()) return
         sourcesJob?.cancel()
         sourcesFor = mediaMetadata.id
+        sourcesConfigVersion = currentVersion
+        val lyricsLive = com.mochyy.mochymusic.modules.graph.AppRoutes.isLive(com.mochyy.mochymusic.modules.graph.Slot.Lyrics)
         val activeProviders = LyricsProviderRegistry.providerNames
         _sources.value = activeProviders.associateWith { name ->
-            if (com.mochyy.mochymusic.modules.graph.AppRoutes.isPaused(com.mochyy.mochymusic.modules.graph.Slot.Lyrics, name)) {
+            if (!lyricsLive || com.mochyy.mochymusic.modules.graph.AppRoutes.isPaused(com.mochyy.mochymusic.modules.graph.Slot.Lyrics, name)) {
                 SourceState.Off
             } else {
                 SourceState.Checking

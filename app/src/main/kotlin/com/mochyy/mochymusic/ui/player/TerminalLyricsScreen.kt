@@ -72,7 +72,8 @@ internal fun TerminalLyricsScreen(
     val transport by playerConnection.uiState.transportState.collectAsState()
     val lyricsOffsetMs by playerConnection.lyricsOffsetMs.collectAsState()
 
-    LaunchedEffect(mediaMetadata?.id) {
+    val lyricsConfigVersion by viewModel.configVersion.collectAsState()
+    LaunchedEffect(mediaMetadata?.id, lyricsConfigVersion) {
         mediaMetadata?.let(viewModel::ensureLyricsLoaded)
     }
 

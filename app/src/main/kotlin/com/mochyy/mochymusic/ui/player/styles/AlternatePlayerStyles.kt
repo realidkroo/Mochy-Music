@@ -585,7 +585,8 @@ internal fun rememberStyleLyrics(readings: Boolean): StyleLyrics {
         val metadata by connection.mediaMetadata.collectAsState()
         // the flagship's bottom card is what asks for a song's lyrics and a style has no card, so it asks itself or the words only came once the flagship had been shown
         val loader: com.mochyy.mochymusic.viewmodels.LyricsScreenViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
-        androidx.compose.runtime.LaunchedEffect(metadata?.id) {
+        val lyricsConfigVersion by loader.configVersion.collectAsState()
+        androidx.compose.runtime.LaunchedEffect(metadata?.id, lyricsConfigVersion) {
             metadata?.let(loader::ensureLyricsLoaded)
         }
         if (all.isNotEmpty()) {
